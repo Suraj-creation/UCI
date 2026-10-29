@@ -446,7 +446,17 @@ The BFS test-layout listing contains 397 files:
 
 - `[web/scripts/run-node-tests.mjs:collectTests]` recursively collects sorted compiled `.test.js` names; `[web/scripts/run-node-tests.mjs:run]` exits on failed child process. The script first clears `dist/node-tests`, compiles tsconfig.node-tests and invokes Node test runner with the alias register.
 - `[web/vitest.config.mts:webRoot]` anchors the `@` alias. The default config uses jsdom at http://localhost/, setup file `tests/setup/rendered.ts`, `tests/**/*.spec.ts`/tsx include and clear/restore mocks.
-- `[web/playwright.config.ts:SERIAL_MODE]` maps PW_SERIAL=1 to one worker/nonparallel mode. Config forbids only in CI, retries twice in CI, HTML/list reporting, first-retry traces and environment-derived base URL. Projects: ui-audit; critical-turns; multi-worker-turns-desktop/mobile; epub-reader-chromium/webkit.
+- `[web/playwright.config.ts:SERIAL_MODE]` maps PW_SERIAL=1 to one worker/nonparallel mode. Config forbids only in CI, retries twice in CI, HTML/list reporting, first-retry traces and environment-derived base URL. Projects: ui-audit; critical-turns; multi-worker-turns-desktop/mobile; epub-reader-chromium/webkit. Project `lesson-journeys` (`tests/e2e/lesson-journeys.audit.ts`) runs on the deterministic model fixture: `node scripts/e2e-fixture-stack.mjs` creates a temporary `DEEPTUTOR_HOME`, starts the backend on loopback with `DEEPTUTOR_TURN_E2E_FIXTURE=1` and the Next dev server, runs the project, then tears everything down. The spec is skipped unless the variable is `1`, and `ui-audit` ignores it.
+
+### Lesson experience tests (PR1)
+
+- **Node:test:** `tests/selection-tutor.test.ts`, covering the unit fields, key stability and `findExplorationForSelection`.
+- **Vitest:** `tests/selection-tutor-reattach.spec.tsx`. Reopening the same selection, including after a remount, reuses the existing `followupSessionId` with no duplicate; the `off_branch` and `source_deleted` banners render correctly.
+- **Playwright `lesson-journeys`, through `scripts/e2e-fixture-stack.mjs`, with the explorations flag on inside the throwaway stack only:**
+  - smoke;
+  - E2E-1: `turn_status=completed`;
+  - E2E-4: after a reload, the same thread is reopened, exactly one thread exists, `source_present`, and the lesson keeps one reply;
+  - E2E-6: a cancelled reply is stored partially with `turn_status=cancelled`.
 
 ## Depends on / used by
 

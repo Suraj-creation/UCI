@@ -1562,6 +1562,9 @@ def start(
         sorted(key for key in derived_keys if common_env.get(key) == runtime_env.get(key))
     )
 
+    from deeptutor.testing.turn_fixture import refuse_unsafe_bind
+
+    refuse_unsafe_bind("0.0.0.0")
     backend_cmd = [
         sys.executable,
         "-m",

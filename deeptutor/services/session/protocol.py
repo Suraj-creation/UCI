@@ -235,6 +235,8 @@ class SessionStoreProtocol(SessionRepository, TurnRepository, MessageRepository,
         workspace_id: str | None = None,
     ) -> list[dict[str, Any]]: ...
 
+    async def list_child_sessions(self, parent_session_id: str) -> list[dict[str, Any]]: ...
+
     async def search_sessions(
         self,
         query: str,

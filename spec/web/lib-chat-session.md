@@ -151,6 +151,17 @@ This contract owns 61 eligible files, including nested modules/assets listed bel
 
 - web/lib/trace-tools.ts: `[web/lib/trace-tools.ts:ToolProvider]`; `[web/lib/trace-tools.ts:mcpToolLabel]` — `mcpToolLabel(toolName: string, serverId: string): string`; `[web/lib/trace-tools.ts:cliArgvLabel]` — `cliArgvLabel(args: unknown): string`; `[web/lib/trace-tools.ts:clipLabel]` — `clipLabel(text: string, max: number): string`; `[web/lib/trace-tools.ts:formatProgressLabel]` — `formatProgressLabel(message: string, max = 64): string`; `[web/lib/trace-tools.ts:ProviderGlyph]`; `[web/lib/trace-tools.ts:ProviderRow]`; `[web/lib/trace-tools.ts:describeProviderTool]` — `describeProviderTool(toolName: string, args: Record<string, unknown> | undefined, provider: ToolProvider | null | undefined, t: (key: string, opts?: Record<string, unknown>) => string): ProviderRow | null`.
 
+### Exploration plumbing (PR1, spec/egm/design_draft.md TP3)
+
+- **`web/lib/session-api.ts`**
+  - `getLessonCapabilities()` shares one cached `/api/sessions/capabilities` fetch with `supportsSubmissionReplacement`. It returns `{explorations, reader, generation, grounded_exploration_anchors}`, and all false on error.
+  - `listExplorations(sessionId)` calls `GET /api/sessions/{id}/explorations`.
+  - New types `SessionExploration` and `ExplorationAnchor`, plus `exploration_anchor?` on `SessionPreferences`.
+- **`web/lib/selection-tutor.ts`**
+  - `SelectionTutorContext` gains optional `unitContract`, `unitId` and `unitHash`. They are sent only when present.
+  - `selectionTutorKey(…, unitId?)` includes `unitId` only when it is set, so existing keys are unchanged.
+  - `findExplorationForSelection(rows, selection)` matches on the source message id, the normalised quote (cut to 500 characters, like the server) and the unit id.
+
 ## Depends on / used by
 
 External imports: `lucide-react`, `react`.

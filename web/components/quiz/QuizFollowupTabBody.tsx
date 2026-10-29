@@ -126,6 +126,10 @@ export default function QuizFollowupTabBody({
   const visibleMessages = thread.messages.filter((m) => m.role !== "system");
   const isCoding = context.question.question_type === "coding";
   const isSelectionTutor = Boolean(context.tutorSelection);
+  const anchorState = context.anchorState ?? "ok";
+  // The source is gone, so the server would reject a new turn: read-only thread.
+  const readOnly =
+    anchorState === "source_deleted" || anchorState === "ungrounded";
 
   return (
     <div className="flex h-full flex-col bg-[var(--card)]">
@@ -160,6 +164,21 @@ export default function QuizFollowupTabBody({
           </div>
         </div>
       </div>
+
+      {anchorState !== "ok" && (
+        <div
+          role="status"
+          className="shrink-0 truncate border-b border-[var(--border)]/40 bg-[var(--muted)]/40 px-4 py-1.5 text-[11px] text-[var(--muted-foreground)]"
+        >
+          {t(
+            anchorState === "off_branch"
+              ? "This passage is on another version of the conversation."
+              : anchorState === "source_unverified"
+                ? "Not checked against the source on this storage backend."
+                : "The passage this was about is no longer in the lesson.",
+          )}
+        </div>
+      )}
 
       {/* Scrollable body: pinned context + chat thread.
           ``data-chat-scroll-root`` opts this surface into the global
@@ -305,9 +324,11 @@ export default function QuizFollowupTabBody({
       {/* Composer — the same ChatComposer used on the main chat page,
           wired through FollowupChatComposer to route sends into the
           QuizFollowupController and keep its own state pool. */}
-      <div className="shrink-0 border-t border-[var(--border)]/50 bg-[var(--card)] px-4 pt-3">
-        <FollowupChatComposer context={context} />
-      </div>
+      {!readOnly && (
+        <div className="shrink-0 border-t border-[var(--border)]/50 bg-[var(--card)] px-4 pt-3">
+          <FollowupChatComposer context={context} />
+        </div>
+      )}
     </div>
   );
 }

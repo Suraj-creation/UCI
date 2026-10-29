@@ -64,7 +64,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 - `class ExistingFrontendRuntime()` [deeptutor/runtime/launcher.py:ExistingFrontendRuntime].
 - `class DetachedLauncherPaths()` [deeptutor/runtime/launcher.py:DetachedLauncherPaths].
 - `stop(home: str | Path | None=None, *, timeout: float=15) -> bool` [deeptutor/runtime/launcher.py:stop] — Request a graceful stop from a detached DeepTutor launcher.
-- `start(home: str | Path | None=None, *, dev: bool=False, detach: bool=False, open_browser: bool=True) -> None` [deeptutor/runtime/launcher.py:start].
+- `start(home: str | Path | None=None, *, dev: bool=False, detach: bool=False, open_browser: bool=True) -> None` [deeptutor/runtime/launcher.py:start]. With `DEEPTUTOR_TURN_E2E_FIXTURE=1` it refuses to spawn the backend, because it binds `0.0.0.0` ([testing](testing.md)).
 - `class ProcessMemory()` [deeptutor/runtime/memory_probe.py:ProcessMemory] — One process in the DeepTutor tree.
 - `class MemorySnapshot()` [deeptutor/runtime/memory_probe.py:MemorySnapshot] — What the app costs right now, and what it is allowed to cost.
 - `capture() -> MemorySnapshot` [deeptutor/runtime/memory_probe.py:capture] — Snapshot the tree's resident memory and the ceiling it runs against.

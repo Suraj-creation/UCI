@@ -1191,7 +1191,18 @@ def _extract_selection_tutor_context(
     source_message_role = str(raw.get("source_message_role", "") or "").strip()
     if source_message_role in {"user", "assistant", "system"}:
         context["source_message_role"] = source_message_role
+    # Optional unit anchor (spec/egm/design_draft.md TP3.1). Invalid values are
+    # dropped like any unknown key, never coerced.
+    unit_contract = str(raw.get("unit_contract", "") or "").strip()
+    unit_id = str(raw.get("unit_id", "") or "").strip()
+    unit_hash = str(raw.get("unit_hash", "") or "").strip().lower()
+    if unit_contract and len(unit_contract) <= 16 and _UNIT_ID_RE.fullmatch(unit_id) and _UNIT_HASH_RE.fullmatch(unit_hash):
+        context.update(unit_contract=unit_contract, unit_id=unit_id, unit_hash=unit_hash)
     return context
+
+
+_UNIT_ID_RE = re.compile(r"\d+-[0-9a-f]{8}")
+_UNIT_HASH_RE = re.compile(r"[0-9a-f]{64}")
 
 
 def _selection_source_excerpt(

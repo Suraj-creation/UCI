@@ -150,6 +150,11 @@ This contract owns 28 eligible files, including nested modules/assets listed bel
 - web/features/chat/transport/reconnect-policy.ts: `[web/features/chat/transport/reconnect-policy.ts:reconnectDelay]` — `reconnectDelay(attempt: number, random: () => number = Math.random): number`; `[web/features/chat/transport/reconnect-policy.ts:shouldReconnect]` — `shouldReconnect(input: { attempt: number; activeTurnId: string | null; pageVisible: boolean; }): boolean`.
 - web/features/chat/transport/socket.ts: `[web/features/chat/transport/socket.ts:SocketMessageEvent]`; `[web/features/chat/transport/socket.ts:TurnSocket]`; `[web/features/chat/transport/socket.ts:TurnSocketFactory]`; `[web/features/chat/transport/socket.ts:SOCKET_CONNECTING]`; `[web/features/chat/transport/socket.ts:SOCKET_OPEN]`; `[web/features/chat/transport/socket.ts:browserSocketFactory]` — `browserSocketFactory(url: string): TurnSocket`.
 
+### Selection triggers and visible path (PR1)
+
+- `ChatWorkspace.handleMessagesSelection` is also triggered by `onPointerUp` and by a 150 ms debounced document `selectionchange` scoped to the messages container. The min-length and same-message rules are unchanged, and there is still a single affordance.
+- `visibleMessageIds` (`buildVisiblePath(state.messages, state.selectedBranches)`) is passed to `SessionViewerPanel` for the `ok` / `off_branch` derivation.
+
 ## Depends on / used by
 
 External imports: `i18next`, `lucide-react`, `next/dynamic`, `next/link`, `next/navigation`, `react`, `react-dom`, `react-i18next`.

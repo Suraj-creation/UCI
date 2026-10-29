@@ -7505,6 +7505,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/sessions/{session_id}/explorations": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /**
+     * List Session Explorations
+     * @description Selection Tutor threads anchored to this session (spec/egm/design_draft.md TP3.2).
+     */
+    readonly get: operations["list_session_explorations_api_sessions__session_id__explorations_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/sessions/{session_id}/messages/{message_id}": {
     readonly parameters: {
       readonly query?: never;
@@ -12793,6 +12813,52 @@ export interface components {
        */
       readonly retryable: boolean;
     };
+    /** ExplorationAnchor */
+    readonly ExplorationAnchor: {
+      /**
+       * Depth
+       * @default 1
+       */
+      readonly depth: number;
+      /**
+       * Quote
+       * @default
+       */
+      readonly quote: string;
+      /**
+       * Root Session Id
+       * @default
+       */
+      readonly root_session_id: string;
+      /** Source Message Id */
+      readonly source_message_id?: number | null;
+      /** Unit Contract */
+      readonly unit_contract?: string | null;
+      /** Unit Hash */
+      readonly unit_hash?: string | null;
+      /** Unit Id */
+      readonly unit_id?: string | null;
+    };
+    /** ExplorationThread */
+    readonly ExplorationThread: {
+      readonly anchor: components["schemas"]["ExplorationAnchor"];
+      /** Anchor State */
+      readonly anchor_state: string;
+      /**
+       * Message Count
+       * @default 0
+       */
+      readonly message_count: number;
+      /** Session Id */
+      readonly session_id: string;
+      /**
+       * Title
+       * @default
+       */
+      readonly title: string;
+      /** Updated At */
+      readonly updated_at?: number | null;
+    };
     /** ExportDocxRequest */
     readonly ExportDocxRequest: {
       /**
@@ -13316,6 +13382,24 @@ export interface components {
       readonly status?: string | null;
       /** User Note */
       readonly user_note?: string | null;
+    };
+    /** LessonExperienceFlags */
+    readonly LessonExperienceFlags: {
+      /**
+       * Explorations
+       * @default false
+       */
+      readonly explorations: boolean;
+      /**
+       * Generation
+       * @default false
+       */
+      readonly generation: boolean;
+      /**
+       * Reader
+       * @default false
+       */
+      readonly reader: boolean;
     };
     /**
      * LightRagConfigUpdate
@@ -15486,6 +15570,12 @@ export interface components {
     };
     /** SessionStoreCapabilities */
     readonly SessionStoreCapabilities: {
+      /**
+       * Grounded Exploration Anchors
+       * @default false
+       */
+      readonly grounded_exploration_anchors: boolean;
+      readonly lesson_experience?: components["schemas"]["LessonExperienceFlags"];
       /** Submission Replacement */
       readonly submission_replacement: boolean;
     };
@@ -17416,6 +17506,10 @@ export type SchemaEntryUpdateRequest =
 export type SchemaEpubPairingRequest =
   components["schemas"]["EpubPairingRequest"];
 export type SchemaErrorEnvelope = components["schemas"]["ErrorEnvelope"];
+export type SchemaExplorationAnchor =
+  components["schemas"]["ExplorationAnchor"];
+export type SchemaExplorationThread =
+  components["schemas"]["ExplorationThread"];
 export type SchemaExportDocxRequest =
   components["schemas"]["ExportDocxRequest"];
 export type SchemaFetchModelsPayload =
@@ -17481,6 +17575,8 @@ export type SchemaLearningCaptureCreateRequest =
   components["schemas"]["LearningCaptureCreateRequest"];
 export type SchemaLearningCaptureUpdateRequest =
   components["schemas"]["LearningCaptureUpdateRequest"];
+export type SchemaLessonExperienceFlags =
+  components["schemas"]["LessonExperienceFlags"];
 export type SchemaLightRagConfigUpdate =
   components["schemas"]["LightRagConfigUpdate"];
 export type SchemaLightRagIndexingSelection =
@@ -34568,6 +34664,41 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly list_session_explorations_api_sessions__session_id__explorations_get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": readonly components["schemas"]["ExplorationThread"][];
         };
       };
       /** @description Validation Error */

@@ -3015,6 +3015,22 @@ class SQLiteSessionStore:
             ).fetchall()
         return [self._session_summary_payload(row) for row in rows]
 
+    def _list_child_sessions_sync(self, parent_session_id: str) -> list[dict[str, Any]]:
+        where = (
+            self._WHERE_NATIVE
+            + "\n            AND json_extract(s.preferences_json, '$.parent_session_id') = ?\n"
+        )
+        with self._connect() as conn:
+            rows = conn.execute(
+                self._SESSION_SUMMARY_SQL.format(where=where),
+                (parent_session_id, 500, 0),
+            ).fetchall()
+        return [self._session_summary_payload(row) for row in rows]
+
+    async def list_child_sessions(self, parent_session_id: str) -> list[dict[str, Any]]:
+        """Direct children (``preferences.parent_session_id``), newest first, capped at 500."""
+        return await self._run(self._list_child_sessions_sync, parent_session_id)
+
     def _list_imported_sessions_sync(
         self,
         limit: int = 50,

@@ -46,13 +46,27 @@ The following selectors identify implementation owners. Signatures retain source
 - `async TurnRequestPreparer.start_turn(self, payload: dict[str, Any], *, replace_assistant_message_id: int | str | None=None) -> tuple[dict[str, Any], dict[str, Any]]` — [deeptutor/services/session/turns/request_preparer.py:TurnRequestPreparer.start_turn].
 - `async TurnRequestPreparer.regenerate_last_turn(self, session_id: str, overrides: dict[str, Any] | None=None) -> tuple[dict[str, Any], dict[str, Any]]` — [deeptutor/services/session/turns/request_preparer.py:TurnRequestPreparer.regenerate_last_turn]. Re-run the prior user message in ``session_id``.
 - `apply_resource_reuse(preferences: dict[str, Any], reuse: object, persistent_kbs: object) -> None` — [deeptutor/services/session/turns/resource_reuse.py:apply_resource_reuse].
-- `SessionTitleService` — [deeptutor/services/session/turns/title_service.py:SessionTitleService].
+- `SessionTitleService` — [deeptutor/services/session/turns/title_service.py:SessionTitleService]. Under the e2e fixture (`DEEPTUTOR_TURN_E2E_FIXTURE=1`) it skips the title model and uses the truncation fallback ([testing](../testing.md)).
 
 
 ### Data shapes
 
 - [deeptutor/services/session/_turn_runtime_shared.py:_LiveSubscriber]: `queue: asyncio.Queue[dict[str, Any]]`.
 - [deeptutor/services/session/_turn_runtime_shared.py:_TurnExecution]: `turn_id: str`; `session_id: str`; `capability: str`; `payload: dict[str, Any]`; `task: asyncio.Task[None] | None = None`; `awaiting_user_reply: bool = False`; `subscribers: list[_LiveSubscriber] = field(default_factory=list)`; `events: list[dict[str, Any]] = field(default_factory=list)`; `next_seq: int = 1`; `flush_lock: asyncio.Lock = field(default_factory=asyncio.Lock)`; `flush_task: asyncio.Task[None] | None = None`; `events_persisted: bool = False`; `persisted_events: list[dict[str, Any]] = field(default_factory=list)`; `events_flushed: bool = False`; `lease: TurnLease | None = None`; `coordination_task: asyncio.Task[None] | None = None`; `lease_lost: bool = False`; `shutdown_requested: bool = False`.
+
+### Exploration anchors and turn status (PR1, spec/egm/design_draft.md TP3.1, TP4.5)
+
+- **Context whitelist.** `_extract_selection_tutor_context` keeps the optional `unit_contract` (16 characters or fewer), `unit_id` (`\d+-[0-9a-f]{8}`) and `unit_hash` (64 hex). Invalid values are dropped.
+- **Anchor write.** The selection-tutor block in `TurnRequestPreparer.start_turn` writes `preferences.exploration_anchor` through `[deeptutor/services/session/explorations.py:build_exploration_anchor]`. The anchor holds `{source_message_id, quote ≤ 500, unit_contract, unit_id, unit_hash, root_session_id, depth}`.
+  - It is written only when `lesson_experience.explorations` is on.
+  - It is written only once, while the child has no anchor.
+  - Depth above 3 raises "Exploration depth limit reached".
+  - Unit fields are kept only when `source_message_id` is an integer, i.e. grounded. String ids, as on PocketBase, never get unit anchors.
+- **Turn status.** While the explorations flag is on, the executor stamps `metadata.turn_status` on every assistant row at insert.
+  - Normal path: the result of `_resolve_turn_outcome`, computed before the insert. It is a pure function of its inputs.
+  - Cancel path: `terminal_status`.
+  - Values: `completed`, `failed` or `cancelled`.
+  - The flag check (`turn_status_stamping_enabled`) never raises, so it cannot drop a cancelled reply.
 
 ## Depends on / used by
 

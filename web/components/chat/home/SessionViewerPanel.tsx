@@ -63,13 +63,24 @@ import {
 } from "@/components/chat/home/SessionActivityPanel";
 import QuizFollowupTabBody from "@/components/quiz/QuizFollowupTabBody";
 import ConsultationTabBody from "@/components/chat/home/ConsultationTabBody";
-import type { QuizFollowupTabContext } from "@/context/QuizFollowupContext";
+import {
+  useAllFollowupThreads,
+  type QuizFollowupTabContext,
+  type TutorAnchorState,
+} from "@/context/QuizFollowupContext";
 import type { GeogebraTabPayload } from "@/context/GeogebraTabContext";
 import { apiUrl } from "@/lib/api";
 import type { MessageAttachment } from "@/features/chat/ChatStateAdapter";
 import type { StreamEvent } from "@/features/chat/model/protocol";
 import Tooltip from "@/shared/ui/Tooltip";
 import {
+  getLessonCapabilities,
+  listExplorations,
+  type LessonCapabilities,
+  type SessionExploration,
+} from "@/lib/session-api";
+import {
+  findExplorationForSelection,
   normalizeSelectedText,
   selectionTutorKey,
   type SelectionTutorContext,
@@ -215,6 +226,30 @@ export interface SessionViewerPanelProps {
   configSection?: ReactNode;
   taskDraftIds?: string[];
   onTaskDraftChange?: (ids: string[]) => void;
+  /** Ids of the messages the chat currently renders (the visible branch path). */
+  visibleMessageIds?: number[];
+}
+
+/** Open selection-tutor tabs of a session, kept as a per-viewer convenience. */
+const viewerTabsKey = (sessionId: string) => `dt:chat:viewer-tabs:${sessionId}`;
+
+interface StoredTutorTab {
+  sessionId: string;
+  quote: string;
+  sourceMessageId: number | null;
+}
+
+function readStoredTutorTabs(sessionId: string): StoredTutorTab[] {
+  const raw = browserStorage.readRaw("local", viewerTabsKey(sessionId));
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((tab) => typeof tab?.sessionId === "string")
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 function fileTabIdFor(a: MessageAttachment, fallback: number): string {
@@ -281,10 +316,11 @@ function SessionViewerPanelInner(
     configSection,
     taskDraftIds,
     onTaskDraftChange,
+    visibleMessageIds,
   }: SessionViewerPanelProps,
   ref: React.Ref<SessionViewerPanelHandle>,
 ) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [tabs, setTabs] = useState<ViewerTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
 
@@ -356,8 +392,12 @@ function SessionViewerPanelInner(
   );
   if (trackedSessionId !== sessionId) {
     setTrackedSessionId(sessionId);
-    setTabs([]);
-    setActiveTabId(null);
+    // A draft (null) getting its first persisted id is the same conversation:
+    // keep tabs opened while the first reply settled instead of wiping them.
+    if (trackedSessionId !== null) {
+      setTabs([]);
+      setActiveTabId(null);
+    }
   }
 
   const openFileTab = useCallback(
@@ -475,64 +515,217 @@ function SessionViewerPanelInner(
     [onAutoOpen],
   );
 
-  const openSelectionTutorTab = useCallback(
-    (selection: SelectionTutorContext, language: string) => {
+  // Threads already created for this session, found again by anchor so a
+  // selection reopens its child instead of creating a duplicate.
+  const threads = useAllFollowupThreads();
+  const [explorations, setExplorations] = useState<SessionExploration[]>([]);
+  const [lessonCaps, setLessonCaps] = useState<LessonCapabilities | null>(null);
+  const explorationsCacheRef = useRef<{
+    sessionId: string;
+    data: Promise<{ caps: LessonCapabilities; rows: SessionExploration[] }>;
+  } | null>(null);
+  const loadExplorations = useCallback(
+    (force = false) => {
+      const cached = explorationsCacheRef.current;
+      if (!force && cached && cached.sessionId === sessionId) return cached.data;
+      const entry: NonNullable<typeof explorationsCacheRef.current> = {
+        sessionId: sessionId ?? "",
+        data: Promise.resolve().then(async () => {
+          const caps = await getLessonCapabilities();
+          let rows: SessionExploration[] = [];
+          if (caps.explorations && sessionId) {
+            try {
+              rows = await listExplorations(sessionId);
+            } catch {
+              // Do not cache a failure: the next open asks again.
+              if (explorationsCacheRef.current === entry) {
+                explorationsCacheRef.current = null;
+              }
+            }
+          }
+          if (explorationsCacheRef.current === entry) {
+            setLessonCaps(caps);
+            setExplorations(rows);
+          }
+          return { caps, rows };
+        }),
+      };
+      explorationsCacheRef.current = entry;
+      return entry.data;
+    },
+    [sessionId],
+  );
+
+  const buildSelectionTutorTab = useCallback(
+    (
+      selection: SelectionTutorContext,
+      language: string,
+      followupSessionId: string | null,
+      grounded: boolean,
+    ): ViewerTab => {
       const selectedText = normalizeSelectedText(selection.selectedText);
-      if (!selectedText) return;
       const questionKey = selectionTutorKey(
         selectedText,
         sessionId,
         selection.sourceMessageId,
+        selection.unitId,
       );
-      const id = selectionTutorTabIdFor(questionKey);
-      const context: QuizFollowupTabContext = {
-        questionKey,
-        question: {
-          question_id: questionKey,
-          question: selectedText,
-          question_type: "concept",
-          correct_answer: "",
-          explanation: "",
-        },
-        userAnswer: "",
-        isCorrect: null,
-        answerImages: [],
-        aiJudgment: "",
-        parentQuizSessionId: null,
-        notebookEntryId: null,
-        followupSessionId: null,
-        language,
-        tabLabel: t("Little Tutor"),
-        tutorSelection: {
-          selectedText,
-          parentSessionId: sessionId,
-          sourceMessageId: selection.sourceMessageId,
-          sourceMessageText: selection.sourceMessageText,
-          sourceMessageRole: selection.sourceMessageRole,
+      return {
+        kind: "selection-tutor",
+        id: selectionTutorTabIdFor(questionKey),
+        label: t("Little Tutor"),
+        context: {
+          questionKey,
+          question: {
+            question_id: questionKey,
+            question: selectedText,
+            question_type: "concept",
+            correct_answer: "",
+            explanation: "",
+          },
+          userAnswer: "",
+          isCorrect: null,
+          answerImages: [],
+          aiJudgment: "",
+          parentQuizSessionId: null,
+          notebookEntryId: null,
+          followupSessionId,
+          language,
+          tabLabel: t("Little Tutor"),
+          tutorSelection: {
+            selectedText,
+            parentSessionId: sessionId,
+            sourceMessageId: selection.sourceMessageId,
+            sourceMessageText: selection.sourceMessageText,
+            sourceMessageRole: selection.sourceMessageRole,
+            // PocketBase cannot check units against the source: never send them.
+            ...(grounded
+              ? {
+                  unitContract: selection.unitContract,
+                  unitId: selection.unitId,
+                  unitHash: selection.unitHash,
+                }
+              : {}),
+          },
         },
       };
+    },
+    [sessionId, t],
+  );
 
-      setTabs((prev) => {
-        const existingIdx = prev.findIndex((tab) => tab.id === id);
-        const tab: ViewerTab = {
-          kind: "selection-tutor",
-          id,
-          label: t("Little Tutor"),
-          context,
-        };
-        if (existingIdx >= 0) {
+  const openSelectionTutorTab = useCallback(
+    (selection: SelectionTutorContext, language: string) => {
+      if (!normalizeSelectedText(selection.selectedText)) return;
+      void loadExplorations().then(({ caps, rows }) => {
+        const existing = findExplorationForSelection(rows, {
+          selectedText: selection.selectedText,
+          sourceMessageId: selection.sourceMessageId,
+          unitId: selection.unitId,
+        });
+        const tab = buildSelectionTutorTab(
+          selection,
+          language,
+          existing?.session_id ?? null,
+          caps.grounded_exploration_anchors,
+        );
+        setTabs((prev) => {
+          const existingIdx = prev.findIndex((item) => item.id === tab.id);
+          setActiveTabId(tab.id);
+          if (existingIdx < 0) return [...prev, tab];
           const next = [...prev];
           next[existingIdx] = tab;
-          setActiveTabId(id);
           return next;
-        }
-        setActiveTabId(id);
-        return [...prev, tab];
+        });
+        onAutoOpen();
       });
-      onAutoOpen();
     },
-    [onAutoOpen, sessionId, t],
+    [buildSelectionTutorTab, loadExplorations, onAutoOpen],
   );
+
+  // Restore the tutor tabs that were open for this session, but only those
+  // whose child thread the server still lists. Tabs are still wiped on a
+  // session change above; this refills them for the session now showing.
+  const restoredForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!sessionId) return;
+    let cancelled = false;
+    void loadExplorations().then(({ caps, rows }) => {
+      if (cancelled) return;
+      restoredForRef.current = sessionId;
+      const restored = readStoredTutorTabs(sessionId).flatMap((stored) => {
+        const row = rows.find((item) => item.session_id === stored.sessionId);
+        if (!row) return [];
+        return [
+          buildSelectionTutorTab(
+            {
+              selectedText: row.anchor.quote,
+              parentSessionId: sessionId,
+              sourceMessageId: row.anchor.source_message_id,
+              // The server re-reads the authoritative source message per turn.
+              sourceMessageText: "",
+              sourceMessageRole: "assistant",
+              unitContract: row.anchor.unit_contract,
+              unitId: row.anchor.unit_id,
+              unitHash: row.anchor.unit_hash,
+            },
+            i18n.language,
+            row.session_id,
+            caps.grounded_exploration_anchors,
+          ),
+        ];
+      });
+      if (restored.length === 0) return;
+      setTabs((prev) => [
+        ...prev,
+        ...restored.filter((tab) => !prev.some((item) => item.id === tab.id)),
+      ]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, loadExplorations, buildSelectionTutorTab, i18n.language]);
+
+  // Persist the open tutor tabs (child thread id + quote + source message).
+  const storedTutorTabsJson = useMemo(
+    () =>
+      JSON.stringify(
+        tabs.flatMap((tab): StoredTutorTab[] => {
+          if (tab.kind !== "selection-tutor") return [];
+          const { context } = tab;
+          const child =
+            context.followupSessionId ?? threads[context.questionKey]?.sessionId;
+          return child && context.tutorSelection
+            ? [
+                {
+                  sessionId: child,
+                  quote: context.question.question,
+                  sourceMessageId: context.tutorSelection.sourceMessageId,
+                },
+              ]
+            : [];
+        }),
+      ),
+    [tabs, threads],
+  );
+  const explorationsEnabled = lessonCaps?.explorations === true;
+  useEffect(() => {
+    if (!sessionId || !explorationsEnabled) return;
+    if (restoredForRef.current !== sessionId) return;
+    browserStorage.writeRaw("local", viewerTabsKey(sessionId), storedTutorTabsJson);
+  }, [sessionId, explorationsEnabled, storedTutorTabsJson]);
+
+  // A tutor thread's first message creates its child session: refresh the list
+  // so the new thread is found again (and survives a reload).
+  useEffect(() => {
+    if (!explorationsEnabled) return;
+    const stored = JSON.parse(storedTutorTabsJson) as StoredTutorTab[];
+    if (stored.length === 0) return;
+    void loadExplorations().then(({ rows }) => {
+      if (stored.some((tab) => !rows.some((row) => row.session_id === tab.sessionId))) {
+        void loadExplorations(true);
+      }
+    });
+  }, [explorationsEnabled, storedTutorTabsJson, loadExplorations]);
 
   const openGeogebraTab = useCallback(
     (payload: GeogebraTabPayload) => {
@@ -680,6 +873,33 @@ function SessionViewerPanelInner(
   const visible = open && entered;
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
 
+  // The server never reports "ok": for `source_present` the browser checks
+  // whether the source message is on the branch path it is rendering.
+  const activeTutorContext = useMemo(() => {
+    if (activeTab?.kind !== "selection-tutor") return null;
+    const context = activeTab.context;
+    const childId =
+      context.followupSessionId ?? threads[context.questionKey]?.sessionId;
+    const row = explorations.find((item) => item.session_id === childId);
+    let anchorState: TutorAnchorState | undefined;
+    if (row) {
+      const sourceId = row.anchor.source_message_id;
+      anchorState =
+        row.anchor_state !== "source_present"
+          ? row.anchor_state
+          : visibleMessageIds &&
+              sourceId !== null &&
+              !visibleMessageIds.includes(sourceId)
+            ? "off_branch"
+            : "ok";
+    } else if (lessonCaps?.explorations && !lessonCaps.grounded_exploration_anchors) {
+      anchorState = "source_unverified";
+    }
+    return anchorState === context.anchorState
+      ? context
+      : { ...context, anchorState };
+  }, [activeTab, threads, explorations, lessonCaps, visibleMessageIds]);
+
   const openLocalFile = useCallback(
     (file: File) => {
       const url = URL.createObjectURL(file);
@@ -755,10 +975,10 @@ function SessionViewerPanelInner(
             key={activeTab.context.questionKey}
             context={activeTab.context}
           />
-        ) : activeTab?.kind === "selection-tutor" ? (
+        ) : activeTab?.kind === "selection-tutor" && activeTutorContext ? (
           <QuizFollowupTabBody
             key={activeTab.context.questionKey}
-            context={activeTab.context}
+            context={activeTutorContext}
           />
         ) : activeTab?.kind === "geogebra" ? (
           <GeogebraTabBody key={activeTab.id} script={activeTab.script} />

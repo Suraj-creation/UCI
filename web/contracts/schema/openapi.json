@@ -3663,6 +3663,114 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "ExplorationAnchor": {
+        "properties": {
+          "depth": {
+            "default": 1,
+            "title": "Depth",
+            "type": "integer"
+          },
+          "quote": {
+            "default": "",
+            "title": "Quote",
+            "type": "string"
+          },
+          "root_session_id": {
+            "default": "",
+            "title": "Root Session Id",
+            "type": "string"
+          },
+          "source_message_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Message Id"
+          },
+          "unit_contract": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Contract"
+          },
+          "unit_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Hash"
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Id"
+          }
+        },
+        "title": "ExplorationAnchor",
+        "type": "object"
+      },
+      "ExplorationThread": {
+        "properties": {
+          "anchor": {
+            "$ref": "#/components/schemas/ExplorationAnchor"
+          },
+          "anchor_state": {
+            "title": "Anchor State",
+            "type": "string"
+          },
+          "message_count": {
+            "default": 0,
+            "title": "Message Count",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "session_id",
+          "anchor",
+          "anchor_state"
+        ],
+        "title": "ExplorationThread",
+        "type": "object"
+      },
       "ExportDocxRequest": {
         "properties": {
           "content": {
@@ -4918,6 +5026,27 @@
           }
         },
         "title": "LearningCaptureUpdateRequest",
+        "type": "object"
+      },
+      "LessonExperienceFlags": {
+        "properties": {
+          "explorations": {
+            "default": false,
+            "title": "Explorations",
+            "type": "boolean"
+          },
+          "generation": {
+            "default": false,
+            "title": "Generation",
+            "type": "boolean"
+          },
+          "reader": {
+            "default": false,
+            "title": "Reader",
+            "type": "boolean"
+          }
+        },
+        "title": "LessonExperienceFlags",
         "type": "object"
       },
       "LightRagConfigUpdate": {
@@ -9359,6 +9488,14 @@
       },
       "SessionStoreCapabilities": {
         "properties": {
+          "grounded_exploration_anchors": {
+            "default": false,
+            "title": "Grounded Exploration Anchors",
+            "type": "boolean"
+          },
+          "lesson_experience": {
+            "$ref": "#/components/schemas/LessonExperienceFlags"
+          },
           "submission_replacement": {
             "title": "Submission Replacement",
             "type": "boolean"
@@ -48754,6 +48891,85 @@
           }
         },
         "summary": "Update Branch Selection",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/explorations": {
+      "get": {
+        "description": "Selection Tutor threads anchored to this session (spec/egm/design_draft.md TP3.2).",
+        "operationId": "list_session_explorations_api_sessions__session_id__explorations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExplorationThread"
+                  },
+                  "title": "Response List Session Explorations Api Sessions  Session Id  Explorations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Session Explorations",
         "tags": [
           "sessions"
         ]

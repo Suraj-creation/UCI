@@ -35,6 +35,15 @@ This contract owns 15 eligible files, including nested modules/assets listed bel
 - `web/i18n/init.ts` forwards `export { APP_LANGUAGES, isAppLanguage, normalizeLanguage } from "./languages";`; `export type { AppLanguage } from "./languages";`. Owning implementations are identified by these module specifiers; the facade does not create separate runtime state. Owning declarations: `[web/i18n/languages.ts:APP_LANGUAGES]`, `[web/i18n/languages.ts:isAppLanguage]`, `[web/i18n/languages.ts:normalizeLanguage]`, `[web/i18n/languages.ts:AppLanguage]`.
 - web/i18n/languages.ts: `[web/i18n/languages.ts:APP_LANGUAGES]`; `[web/i18n/languages.ts:AppLanguage]`; `[web/i18n/languages.ts:isAppLanguage]` — `isAppLanguage(value: unknown): value is AppLanguage`; `[web/i18n/languages.ts:normalizeLanguage]` — `normalizeLanguage(value: unknown): AppLanguage`.
 
+### Lesson experience strings (PR1, owner decision OD8)
+
+Three new keys are added to en, zh, de and pl:
+- "The passage this was about is no longer in the lesson."
+- "This passage is on another version of the conversation."
+- "Not checked against the source on this storage backend."
+
+fr and uk are deferred and fall back to English, within their audit floors.
+
 ## Depends on / used by
 
 External imports: `i18next`, `react`, `react-i18next`.

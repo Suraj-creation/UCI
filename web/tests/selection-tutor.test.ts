@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildSelectionTutorConfig,
   extractTexAnnotationFromHtml,
+  findExplorationForSelection,
   normalizeSelectedText,
   selectionTutorKey,
   wrapLatexSource,
@@ -44,6 +45,40 @@ test("builds selected text context with its containing message", () => {
       },
     },
   );
+});
+
+test("unit fields are sent only when present and split the tab key", () => {
+  const base = {
+    selectedText: "rc",
+    parentSessionId: "p",
+    sourceMessageId: 42,
+    sourceMessageText: "rc",
+    sourceMessageRole: "assistant" as const,
+  };
+  const free = buildSelectionTutorConfig(base).selection_tutor_context as Record<string, unknown>;
+  assert.ok(!("unit_id" in free) && !("unit_hash" in free) && !("unit_contract" in free));
+  const unit = buildSelectionTutorConfig({
+    ...base, unitContract: "lu1", unitId: "3-a1b2c3d4", unitHash: "f".repeat(64),
+  }).selection_tutor_context as Record<string, unknown>;
+  assert.equal(unit.unit_contract, "lu1");
+  assert.equal(unit.unit_id, "3-a1b2c3d4");
+  assert.equal(unit.unit_hash, "f".repeat(64));
+  assert.equal(selectionTutorKey("rc", "p", 42), selectionTutorKey("rc", "p", 42, null));
+  assert.notEqual(selectionTutorKey("rc", "p", 42), selectionTutorKey("rc", "p", 42, "3-a1b2c3d4"));
+});
+
+test("finds the existing exploration by source message, quote and unit", () => {
+  const row = (id: string, mid: number | null, quote: string, unit: string | null = null) => ({
+    session_id: id,
+    anchor: { source_message_id: mid, quote, unit_id: unit },
+  });
+  const rows = [row("a", 1, "rc"), row("b", 2, "rc"), row("c", 2, "x", "1-aaaaaaaa")];
+  assert.equal(findExplorationForSelection(rows, { selectedText: " rc ", sourceMessageId: 2 })?.session_id, "b");
+  assert.equal(findExplorationForSelection(rows, { selectedText: "rc", sourceMessageId: 3 }), undefined);
+  assert.equal(findExplorationForSelection(rows, { selectedText: "x", sourceMessageId: 2 }), undefined);
+  assert.equal(findExplorationForSelection(rows, { selectedText: "x", sourceMessageId: 2, unitId: "1-aaaaaaaa" })?.session_id, "c");
+  const long = "y".repeat(600);
+  assert.equal(findExplorationForSelection([row("d", 5, "y".repeat(500))], { selectedText: long, sourceMessageId: 5 })?.session_id, "d");
 });
 
 test("wrapLatexSource matches Markdown math delimiters", () => {

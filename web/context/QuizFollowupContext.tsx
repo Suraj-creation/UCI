@@ -79,6 +79,14 @@ export function createEmptyThreadState(): FollowupThreadState {
   };
 }
 
+/** Server anchor state, with `source_present` already resolved by the browser. */
+export type TutorAnchorState =
+  | "ok"
+  | "off_branch"
+  | "source_deleted"
+  | "ungrounded"
+  | "source_unverified";
+
 /** Snapshot of the question + answer + judgment that a follow-up tab pins. */
 export interface QuizFollowupTabContext {
   /** Stable key for the question — same key used by ``threads``. */
@@ -115,6 +123,8 @@ export interface QuizFollowupTabContext {
   tabLabel: string;
   /** Present when this thread tutors a selected chat passage, not a quiz. */
   tutorSelection?: SelectionTutorContext;
+  /** Known only for selection-tutor threads with an exploration anchor. */
+  anchorState?: TutorAnchorState;
 }
 
 export interface SendMessageInput {

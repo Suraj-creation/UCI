@@ -100,6 +100,20 @@ This contract owns 40 eligible files, including nested modules/assets listed bel
 - web/components/chat/home/TurnNavigator.tsx: `[web/components/chat/home/TurnNavigator.tsx:TurnNavigator]` — `TurnNavigator({ entries, scrollRootRef, onJump, onJumpToBottom, }: { entries: ChatOutlineEntry[]; scrollRootRef: React.RefObject<HTMLDivElement | null>; /** Scroll the bubble carrying ''key'' into view and flash it. */ onJump: (key: string) => void; onJumpToBottom: () => void; })`.
 - web/components/chat/home/composer-field.tsx: `[web/components/chat/home/composer-field.tsx:INPUT_CLS]`; `[web/components/chat/home/composer-field.tsx:Field]` — `Field({ label, width, children, }: { label: string; width?: string; children: ReactNode; })`; `[web/components/chat/home/composer-field.tsx:CollapsibleConfigSection]` — `CollapsibleConfigSection({ collapsed, summary, onToggleCollapsed, bodyClassName, children, }: { collapsed: boolean; summary?: string; onToggleCollapsed: () => void; bodyClassName?: string; children: ReactNode; })`.
 
+### Selection Tutor reattach (PR1, spec/egm/design_draft.md TP3.2–TP3.5)
+
+`SessionViewerPanel` behaves as below only while `lesson_experience.explorations` is on.
+- **Opening a tutor tab.**
+  - `openSelectionTutorTab` first looks up a per-session cached `listExplorations`.
+  - A matching thread is reopened with `followupSessionId`, so no duplicate child session is created. Otherwise a fresh tab opens.
+  - Opening is asynchronous; a failed lookup is not cached.
+- **Open tabs** persist under `dt:chat:viewer-tabs:${sessionId}` (`browserStorage`, inside try/catch). They are restored only for children the server still lists.
+- **Anchor state.**
+  - For `source_present`, the panel derives `ok` or `off_branch` from the `visibleMessageIds` prop (`buildVisiblePath` in `ChatWorkspace`).
+  - The result is passed to the tab as `anchorState`.
+- **Session change.** Tabs are wiped when the session changes, except when a draft (`null`) gets its first id.
+- **Known limit.** The first reply navigates from `/chat` to `/chat/<id>`, which remounts the page. A tutor tab opened before that, with no message sent yet, is lost. A thread that has messages is recovered.
+
 ## Depends on / used by
 
 External imports: `framer-motion`, `lucide-react`, `next/dynamic`, `next/link`, `next/navigation`, `react`, `react-i18next`.

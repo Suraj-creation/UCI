@@ -77,6 +77,9 @@ def main() -> None:
             "Development reload and backend_workers > 1 are mutually exclusive. "
             "Set backend_workers=1 or disable DEEPTUTOR_DEV_RELOAD."
         )
+    from deeptutor.testing.turn_fixture import refuse_unsafe_bind
+
+    refuse_unsafe_bind("0.0.0.0")
     uvicorn.run(
         "deeptutor.api.main:app",
         host="0.0.0.0",

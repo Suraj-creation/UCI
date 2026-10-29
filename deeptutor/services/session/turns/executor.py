@@ -1111,6 +1111,17 @@ class TurnExecutor:
                 _persisted_answer(),
                 str(payload.get("language", "en") or "en"),
             )
+            # turn_status (spec/egm/design_draft.md TP4.5): written once at
+            # insert. _resolve_turn_outcome is pure over these two inputs, which
+            # are final here; it is called again after the insert unchanged.
+            from deeptutor.services.session.explorations import turn_status_stamping_enabled
+
+            if turn_status_stamping_enabled():
+                stamped_status, _ = _resolve_turn_outcome(assistant_events, pending_done_event)
+                assistant_provider_metadata = {
+                    **(assistant_provider_metadata or {}),
+                    "turn_status": stamped_status,
+                }
 
             # Assistant continues the same branch as the user message it
             # answers. If we just persisted a new user row we chain off
@@ -1291,6 +1302,12 @@ class TurnExecutor:
             # suppressed separately so the status update below always runs —
             # a turn left "running" gets mislabelled as a restart orphan.
             partial_content = _persisted_answer()
+            # Decided before the suppressed insert so it can never drop the row.
+            from deeptutor.services.session.explorations import turn_status_stamping_enabled
+
+            cancel_status_meta = (
+                {"turn_status": terminal_status} if turn_status_stamping_enabled() else {}
+            )
             if partial_content or generated_attachments or assistant_events:
                 with contextlib.suppress(Exception):
                     assistant_message_id = await asyncio.shield(
@@ -1313,6 +1330,7 @@ class TurnExecutor:
                                         if context and context.runtime.model_turn
                                         else {}
                                     ),
+                                    **cancel_status_meta,
                                 }
                                 or None
                             ),

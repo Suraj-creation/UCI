@@ -38,6 +38,10 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
     # Conservative chat -> deep_question routing. Explicit requests only, and
     # callers can still pass config.auto_route=false for a single turn.
     "capability_routing_enabled": False,
+    # Explorable lessons (spec/egm/design_draft.md). Three independent switches,
+    # all off by default: Selection Tutor exploration plumbing, the unit reader,
+    # and lesson generation. Read per call, so no restart is needed.
+    "lesson_experience": {"explorations": False, "reader": False, "generation": False},
     # Reference policy applied after every web-search provider. This belongs in
     # runtime JSON so packaged installs and the settings service share one
     # source of truth; project main.yaml is intentionally not an operator
@@ -939,6 +943,15 @@ class RuntimeSettingsService:
             payload["chat_attachment_max_chars_total"] = value
         if value := self._process_env_value("CHAT_PRIOR_IMAGE_REINJECT_MAX"):
             payload["chat_prior_image_reinject_max"] = value
+        lesson = dict(payload.get("lesson_experience") or {})
+        for env_name, key in (
+            ("DEEPTUTOR_LESSON_EXPLORATIONS", "explorations"),
+            ("DEEPTUTOR_LESSON_READER", "reader"),
+            ("DEEPTUTOR_LESSON_GENERATION", "generation"),
+        ):
+            if value := self._process_env_value(env_name):
+                lesson[key] = value
+        payload["lesson_experience"] = lesson
         guard = dict(payload.get("security_guard") or {})
         for env_name, key in _SECURITY_GUARD_ENV_KEYS:
             if value := self._process_env_value(env_name):
@@ -1364,6 +1377,8 @@ class RuntimeSettingsService:
         )
         # A per-message total below the per-file cap is contradictory; lift it.
         max_total_mb = max(max_total_mb, max_file_mb)
+        raw_lesson = settings.get("lesson_experience")
+        lesson = raw_lesson if isinstance(raw_lesson, dict) else {}
         raw_guard = settings.get("security_guard")
         guard = raw_guard if isinstance(raw_guard, dict) else {}
         guard_defaults = DEFAULT_SYSTEM_SETTINGS["security_guard"]
@@ -1385,6 +1400,10 @@ class RuntimeSettingsService:
             "capability_routing_enabled": _coerce_bool(
                 settings.get("capability_routing_enabled"), False
             ),
+            "lesson_experience": {
+                key: _coerce_bool(lesson.get(key), False)
+                for key in DEFAULT_SYSTEM_SETTINGS["lesson_experience"]
+            },
             "web_search_source_filtering": {
                 "enabled": _coerce_bool(source_filter.get("enabled"), True),
                 "blocked_domains": _string_or_list(source_filter.get("blocked_domains")),
@@ -1511,6 +1530,12 @@ def ensure_runtime_settings_files() -> None:
 
 def load_system_settings() -> dict[str, Any]:
     return get_runtime_settings_service().load_system()
+
+
+def lesson_flags() -> dict[str, bool]:
+    """The three explorable-lesson switches, read at call time (all off by default)."""
+    flags = load_system_settings().get("lesson_experience") or {}
+    return {key: bool(flags.get(key)) for key in DEFAULT_SYSTEM_SETTINGS["lesson_experience"]}
 
 
 @dataclass(frozen=True)
@@ -1681,4 +1706,5 @@ __all__ = [
     "load_mineru_settings",
     "load_query_rewrite_settings",
     "load_system_settings",
+    "lesson_flags",
 ]

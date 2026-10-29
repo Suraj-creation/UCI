@@ -75,6 +75,11 @@ class SessionTitleService:
 
         title = ""
         try:
+            from deeptutor.testing import turn_fixture
+
+            if turn_fixture.is_enabled():
+                # E2E fixture: no model behind this seam; use the truncation fallback.
+                raise RuntimeError("title model disabled under the e2e fixture")
             from deeptutor.services.llm import stream as llm_stream
 
             zh = str(ui_language or "").lower().startswith("zh")

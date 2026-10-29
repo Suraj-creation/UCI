@@ -136,6 +136,7 @@ import { useCapabilityCatalog } from "@/features/capabilities/useCapabilityCatal
 import { browserStorage } from "@/shared/storage";
 import { downloadChatMarkdown } from "@/lib/chat-export";
 import { buildChatOutline, scrollToChatTurn } from "@/lib/chat-outline";
+import { buildVisiblePath } from "@/lib/message-branches";
 import { buildConversationNotebookSave } from "@/lib/conversation-notebook-save";
 import { isPlaceholderSessionTitle } from "@/lib/session-title";
 import type { SpaceMemoryFile } from "@/lib/space-items";
@@ -1013,6 +1014,15 @@ export default function ChatWorkspace() {
     () => buildChatOutline(state.messages, state.selectedBranches),
     [state.messages, state.selectedBranches],
   );
+  // Ids on the branch path the transcript renders; tutor threads anchored to
+  // any other message are "off branch".
+  const visibleMessageIds = useMemo(
+    () =>
+      buildVisiblePath(state.messages, state.selectedBranches).messages.flatMap(
+        (message) => (message.id === undefined ? [] : [message.id]),
+      ),
+    [state.messages, state.selectedBranches],
+  );
   /** Bring a question back on screen and mark where the user landed. */
   const jumpToTurn = useCallback(
     (key: string) => {
@@ -1729,6 +1739,31 @@ export default function ChatWorkspace() {
       top,
     });
   }, [messagesContainerRef, state.messages]);
+
+  // Touch long-press and keyboard selection fire neither mouseup nor keyup, so
+  // also follow `selectionchange` (debounced), but only inside the messages.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onSelectionChange = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const selection = window.getSelection();
+        const container = messagesContainerRef.current;
+        if (
+          container &&
+          selection?.rangeCount &&
+          container.contains(selection.getRangeAt(0).commonAncestorContainer)
+        ) {
+          handleMessagesSelection();
+        }
+      }, 150);
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("selectionchange", onSelectionChange);
+    };
+  }, [messagesContainerRef, handleMessagesSelection]);
 
   const openSelectionTutor = useCallback(() => {
     if (!selectionTutorPrompt) return;
@@ -2534,6 +2569,7 @@ export default function ChatWorkspace() {
                     onClick={handleMessagesClick}
                     onCopy={handleMessagesCopy}
                     onMouseUp={handleMessagesSelection}
+                    onPointerUp={handleMessagesSelection}
                     onKeyUp={handleMessagesSelection}
                     // `both-edges` reserves the scrollbar gutter on both sides so
                     // the inner mx-auto column centers on the same axis as the
@@ -2874,6 +2910,7 @@ export default function ChatWorkspace() {
               ref={viewerPanelRef}
               open={viewerPanelOpen && previewSource === null}
               sessionId={state.sessionId}
+              visibleMessageIds={visibleMessageIds}
               activity={sessionActivity}
               configSection={capabilityConfigSection}
               onClose={() => setViewerOpen(false)}

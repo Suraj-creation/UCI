@@ -94,6 +94,13 @@ The following selectors identify implementation owners. Signatures retain source
 
 `reserve_submission`, `replace_submission` and submission-aware begin/create arguments are concrete SQLite extensions, not members of SessionStoreProtocol. PocketBaseSessionStore does not implement reserve/replace and its begin_turn does not accept submission_id. Request preparation checks for a callable reserve_submission before forwarding submission kwargs, so the SQLite submission replay/replace guarantee must not be generalized to PocketBase [deeptutor/services/session/protocol.py:TurnRepository.begin_turn], [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.reserve_submission], [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.replace_submission], [deeptutor/services/session/pocketbase_store.py:PocketBaseSessionStore.begin_turn], [deeptutor/services/session/turns/request_preparer.py:TurnRequestPreparer.start_turn].
 
+### Exploration children (PR1, spec/egm/design_draft.md TP3.2)
+
+- `async list_child_sessions(parent_session_id: str) -> list[dict]` is on `SessionStoreProtocol`, `[deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.list_child_sessions]` and `[deeptutor/services/session/pocketbase_store.py:PocketBaseSessionStore.list_child_sessions]`.
+  - It returns the direct children, where `preferences.parent_session_id` equals the parent.
+  - The rows are session summaries, newest first, capped at 500.
+  - SQLite filters with `json_extract` within `_WHERE_NATIVE`. PocketBase filters on `preferences_json.parent_session_id` and returns `[]` on error.
+
 ## Depends on / used by
 
 - Direct internal import boundaries: `deeptutor.core.assessment`, `deeptutor.multi_user.context`, `deeptutor.multi_user.identity`, `deeptutor.multi_user.models`, `deeptutor.multi_user.paths`, `deeptutor.services.file_io`, `deeptutor.services.path_service`, `deeptutor.services.pocketbase_client`, `deeptutor.services.practice.storage`, `deeptutor.services.workspace.activity`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.models`, `deeptutor.utils.secret_files`.

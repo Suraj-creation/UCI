@@ -39,15 +39,31 @@ def _turn_application_service():
     return get_application_container().turns
 
 
+class LessonExperienceFlags(BaseModel):
+    explorations: bool = False
+    reader: bool = False
+    generation: bool = False
+
+
 class SessionStoreCapabilities(BaseModel):
     submission_replacement: bool
+    lesson_experience: LessonExperienceFlags = Field(default_factory=LessonExperienceFlags)
+    # False on stores without integer message ids and branch paths (PocketBase):
+    # unit-anchored exploration writes are refused there (design TP3.6 / OD7).
+    grounded_exploration_anchors: bool = False
 
 
 @router.get("/capabilities", response_model=SessionStoreCapabilities)
 async def session_store_capabilities():
     """Expose operations the configured store can perform atomically."""
+    from deeptutor.services.config.runtime_settings import lesson_flags
+    from deeptutor.services.session.explorations import supports_grounded_anchors
+
+    store = get_session_store()
     return SessionStoreCapabilities(
-        submission_replacement=callable(getattr(get_session_store(), "replace_submission", None))
+        submission_replacement=callable(getattr(store, "replace_submission", None)),
+        lesson_experience=LessonExperienceFlags(**lesson_flags()),
+        grounded_exploration_anchors=supports_grounded_anchors(store),
     )
 
 
@@ -469,6 +485,40 @@ async def get_message_events(
     if trace is None:
         raise HTTPException(status_code=404, detail="Message not found")
     return trace
+
+
+class ExplorationAnchor(BaseModel):
+    source_message_id: int | None = None
+    quote: str = ""
+    unit_contract: str | None = None
+    unit_id: str | None = None
+    unit_hash: str | None = None
+    root_session_id: str = ""
+    depth: int = 1
+
+
+class ExplorationThread(BaseModel):
+    session_id: str
+    title: str = ""
+    message_count: int = 0
+    updated_at: float | None = None
+    anchor: ExplorationAnchor
+    # source_present | source_deleted | ungrounded | source_unverified
+    anchor_state: str
+
+
+@router.get("/{session_id}/explorations", response_model=list[ExplorationThread])
+async def list_session_explorations(session_id: str):
+    """Selection Tutor threads anchored to this session (spec/egm/design_draft.md TP3.2)."""
+    from deeptutor.services.config.runtime_settings import lesson_flags
+    from deeptutor.services.session.explorations import list_explorations
+
+    store = get_session_store()
+    if await store.get_session(session_id) is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if not lesson_flags()["explorations"]:
+        return []
+    return await list_explorations(store, session_id)
 
 
 @router.get("/{session_id}/ask-hint")

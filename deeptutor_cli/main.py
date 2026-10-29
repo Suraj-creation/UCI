@@ -171,6 +171,10 @@ def serve(
     import asyncio
     import sys
 
+    from deeptutor.testing.turn_fixture import refuse_unsafe_bind
+
+    refuse_unsafe_bind(host)
+
     set_mode(RunMode.SERVER)
     if port is None:
         from deeptutor.services.setup import get_backend_port

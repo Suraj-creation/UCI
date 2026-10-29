@@ -6,17 +6,42 @@ import { invalidateClientCache, withClientCache } from "@/lib/client-cache";
 import type { LLMSelection, StreamEvent } from "@/features/chat/model/protocol";
 import { browserReturnPath, loginHref } from "@/shared/auth/return-url";
 
-/** Fail closed when the configured backend cannot fence an uncertain send. */
-export async function supportsSubmissionReplacement(): Promise<boolean> {
+export interface LessonCapabilities {
+  explorations: boolean;
+  grounded_exploration_anchors: boolean;
+}
+
+interface SessionStoreCapabilities extends LessonCapabilities {
+  submission_replacement: boolean;
+}
+
+/** One cached read feeds every capability getter below; errors fail closed. */
+async function sessionStoreCapabilities(): Promise<SessionStoreCapabilities> {
   try {
     return await withClientCache("session-store-capabilities", async () => {
       const response = await apiFetch(apiUrl(scopedUrl("/api/sessions/capabilities")));
       if (!response.ok) throw new Error("Session capabilities unavailable");
-      const capabilities: unknown = await response.json();
-      return typeof capabilities === "object" && capabilities !== null &&
-        "submission_replacement" in capabilities && capabilities.submission_replacement === true;
+      const raw = (await response.json()) as Record<string, unknown> | null;
+      const lesson = (raw?.lesson_experience ?? {}) as Record<string, unknown>;
+      return {
+        submission_replacement: raw?.submission_replacement === true,
+        explorations: lesson.explorations === true,
+        grounded_exploration_anchors: raw?.grounded_exploration_anchors === true,
+      };
     });
-  } catch { return false; }
+  } catch {
+    return { submission_replacement: false, explorations: false, grounded_exploration_anchors: false };
+  }
+}
+
+/** Fail closed when the configured backend cannot fence an uncertain send. */
+export async function supportsSubmissionReplacement(): Promise<boolean> {
+  return (await sessionStoreCapabilities()).submission_replacement;
+}
+
+export async function getLessonCapabilities(): Promise<LessonCapabilities> {
+  const { explorations, grounded_exploration_anchors } = await sessionStoreCapabilities();
+  return { explorations, grounded_exploration_anchors };
 }
 
 export interface SessionMessage {
@@ -88,6 +113,32 @@ export interface MessageTracePage {
   complete: boolean;
 }
 
+export interface ExplorationAnchor {
+  source_message_id: number | null;
+  quote: string;
+  unit_contract: string | null;
+  unit_id: string | null;
+  unit_hash: string | null;
+  root_session_id: string;
+  depth: number;
+}
+
+/** "source_present" still needs the browser's visible-path check. */
+export type ExplorationAnchorState =
+  | "source_present"
+  | "source_deleted"
+  | "ungrounded"
+  | "source_unverified";
+
+export interface SessionExploration {
+  session_id: string;
+  title: string;
+  message_count: number;
+  updated_at: number;
+  anchor: ExplorationAnchor;
+  anchor_state: ExplorationAnchorState;
+}
+
 export interface SessionPreferences {
   workspace_id?: string | null;
   capability?: string;
@@ -119,6 +170,8 @@ export interface SessionPreferences {
   course_id?: string;
   /** Source conversation for nested selected-text tutor threads. */
   parent_session_id?: string;
+  /** Written once by the server when a tutor thread's first message creates it. */
+  exploration_anchor?: ExplorationAnchor;
   session_kind?: "chat" | "selection_tutor" | "immersive_reading";
   /** Owning Immersive Reading workspace, present only for reading sessions. */
   reading_workspace_id?: string;
@@ -318,6 +371,17 @@ export async function getSession(
     signal,
   });
   return expectJson<SessionDetail>(response);
+}
+
+/** Direct selection-tutor threads of a session; empty when the flag is off. */
+export async function listExplorations(
+  sessionId: string,
+): Promise<SessionExploration[]> {
+  const response = await apiFetch(
+    apiUrl(`/api/sessions/${sessionId}/explorations`),
+    { cache: "no-store" },
+  );
+  return expectJson<SessionExploration[]>(response);
 }
 
 export type SubmissionReplacementReceipt = {

@@ -39,7 +39,7 @@ These HTTP handlers delegate session/message/branch/submission/resource-referenc
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/sessions.py:session_store_capabilities]`: `async session_store_capabilities()`. Expose operations the configured store can perform atomically. Imported DeepTutor calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:session_store_capabilities]`: `async session_store_capabilities()`. Expose operations the configured store can perform atomically. Imported DeepTutor calls: `get_session_store`. The response also carries `lesson_experience: {explorations, reader, generation}`, from `lesson_flags()`, and `grounded_exploration_anchors`, which is false for stores without integer ids and branch paths, i.e. PocketBase (spec/egm/design_draft.md TP3.6).
 - `[deeptutor/api/routers/sessions.py:replace_submission]`: `async replace_submission(body: SubmissionReplacementRequest)`. Resolve admission atomically before an edited retry is sent.
 - `[deeptutor/api/routers/sessions.py:list_sessions]`: `async list_sessions(limit: int=Query(default=50, ge=1, le=200), offset: int=Query(default=0, ge=0), workspace_id: str \| None=Query(default=None), all_workspaces: bool=False)`. Imported DeepTutor calls: `get_session_store`.
 - `[deeptutor/api/routers/sessions.py:search_sessions]`: `async search_sessions(q: str=Query(..., min_length=1, max_length=MAX_SEARCH_QUERY_CHARS), limit: int=Query(default=50, ge=1, le=100), offset: int=Query(default=0, ge=0), all_workspaces: bool=False)`. Search titles and persisted user/assistant messages for a literal term. Imported DeepTutor calls: `get_session_store`.
@@ -86,6 +86,13 @@ These rules come from class-validator bodies as well as Field declarations. Cond
 - Direct DeepTutor imports: `deeptutor.api.routers.workspace`, `deeptutor.app.container`, `deeptutor.core.turn_request`, `deeptutor.learning.storage`, `deeptutor.reading.catalog_store`, `deeptutor.response_languages`, `deeptutor.services.chat_hints`, `deeptutor.services.courses`, `deeptutor.services.session`, `deeptutor.services.session.organization`, `deeptutor.services.session.provider_response_state`, `deeptutor.services.session.search`, `deeptutor.services.storage.attachment_store`, `deeptutor.services.task_board`, `deeptutor.services.workspace`, `deeptutor.services.workspace.activity`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.navigation`, `deeptutor.services.workspace.session_move`, `deeptutor.video_learning.reading_migration`, `deeptutor.video_learning.service`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/sessions`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
+
+### Explorations (PR1)
+
+- `GET /api/sessions/{session_id}/explorations` (`[deeptutor/api/routers/sessions.py:list_session_explorations]`, response `list[ExplorationThread]`).
+  - It returns 404 for an unknown session, and `[]` when `lesson_experience.explorations` is off.
+  - Otherwise it calls `[deeptutor/services/session/explorations.py:list_explorations]`. That returns the direct `selection_tutor` children carrying `preferences.exploration_anchor`, each with an `anchor_state` of `source_present`, `source_deleted`, `ungrounded` or `source_unverified`.
+  - The server never reports a thread as confirmed `ok`. For `source_present`, the browser decides between `ok` and `off_branch` from the path it renders.
 
 ## Invariants
 

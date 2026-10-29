@@ -690,6 +690,16 @@ class TurnRequestPreparer:
                         "course_id": str(parent_preferences.get("course_id") or ""),
                     }
                 )
+                from deeptutor.services.session.explorations import build_exploration_anchor
+
+                anchor = build_exploration_anchor(
+                    selection_tutor_context,
+                    parent_session_id=parent_session_id,
+                    parent_preferences=parent_preferences,
+                    existing_preferences=session.get("preferences") or {},
+                )
+                if anchor is not None:
+                    preference_update["exploration_anchor"] = anchor
         if llm_selection:
             preference_update["llm_selection"] = llm_selection
         if persona_explicit:

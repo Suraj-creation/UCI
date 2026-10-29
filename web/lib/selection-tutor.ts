@@ -1,5 +1,7 @@
 const MAX_SELECTED_TEXT_LENGTH = 12_000;
 const MAX_SOURCE_MESSAGE_LENGTH = 24_000;
+/** The server stores at most this many characters of the quote. */
+const MAX_ANCHOR_QUOTE_LENGTH = 500;
 
 export interface SelectionTutorContext {
   selectedText: string;
@@ -7,6 +9,10 @@ export interface SelectionTutorContext {
   sourceMessageId: number | null;
   sourceMessageText: string;
   sourceMessageRole: "user" | "assistant" | "system";
+  /** Optional unit anchor; absent for free selections. */
+  unitContract?: string | null;
+  unitId?: string | null;
+  unitHash?: string | null;
 }
 
 /** Collapse selection-only whitespace while preserving paragraph breaks. */
@@ -33,9 +39,10 @@ export function selectionTutorKey(
   selectedText: string,
   parentSessionId: string | null,
   sourceMessageId: number | null = null,
+  unitId: string | null = null,
 ): string {
   let hash = 2166136261;
-  const source = `${parentSessionId ?? "draft"}\u0000${sourceMessageId ?? "live"}\u0000${selectedText}`;
+  const source = `${parentSessionId ?? "draft"}\u0000${sourceMessageId ?? "live"}\u0000${selectedText}${unitId ? `\u0000${unitId}` : ""}`;
   for (let i = 0; i < source.length; i += 1) {
     hash ^= source.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
@@ -55,8 +62,36 @@ export function buildSelectionTutorConfig(
         context.sourceMessageText,
       ),
       source_message_role: context.sourceMessageRole,
+      ...(context.unitContract ? { unit_contract: context.unitContract } : {}),
+      ...(context.unitId ? { unit_id: context.unitId } : {}),
+      ...(context.unitHash ? { unit_hash: context.unitHash } : {}),
     },
   };
+}
+
+/** The existing thread for this selection, so reopening never creates a duplicate child. */
+export function findExplorationForSelection<
+  T extends {
+    anchor: {
+      source_message_id: number | null;
+      quote: string;
+      unit_id: string | null;
+    };
+  },
+>(
+  explorations: T[],
+  selection: { selectedText: string; sourceMessageId: number | null; unitId?: string | null },
+): T | undefined {
+  const quote = normalizeSelectedText(selection.selectedText).slice(
+    0,
+    MAX_ANCHOR_QUOTE_LENGTH,
+  );
+  return explorations.find(
+    ({ anchor }) =>
+      anchor.source_message_id === selection.sourceMessageId &&
+      anchor.quote === quote &&
+      (anchor.unit_id ?? null) === (selection.unitId ?? null),
+  );
 }
 
 /** Wrap KaTeX's raw TeX annotation in the Markdown math delimiters we store. */

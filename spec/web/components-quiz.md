@@ -24,6 +24,13 @@ This contract owns 4 eligible files, including nested modules/assets listed belo
 - web/components/quiz/QuizFollowupTabBody.tsx: `[web/components/quiz/QuizFollowupTabBody.tsx:QuizFollowupTabBody]` (default export) — `QuizFollowupTabBody({ context, }: QuizFollowupTabBodyProps)`.
 - web/components/quiz/QuizViewer.tsx: `[web/components/quiz/QuizViewer.tsx:QuizViewer]` (default export) — `QuizViewer({ questions, sessionId, turnId, language = "en", }: QuizViewerProps)`.
 
+### Anchor-state banner (PR1)
+
+`QuizFollowupTabBody` shows a one-line banner for each `anchorState`:
+- `source_deleted` / `ungrounded`: the composer is removed, so the thread is read-only.
+- `off_branch`: the composer stays.
+- `source_unverified`, or the store cannot ground anchors: the PocketBase note.
+
 ## Depends on / used by
 
 External imports: `lucide-react`, `react`, `react-dom`, `react-i18next`.

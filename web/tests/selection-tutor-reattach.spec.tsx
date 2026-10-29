@@ -1,0 +1,178 @@
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { createRef } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import SessionViewerPanel, {
+  type SessionViewerPanelHandle,
+} from "@/components/chat/home/SessionViewerPanel";
+import { QuizFollowupProvider } from "@/context/QuizFollowupContext";
+import { initI18n } from "@/i18n/init";
+import { buildSessionActivity } from "@/lib/session-activity";
+import {
+  getLessonCapabilities,
+  getSession,
+  listExplorations,
+} from "@/lib/session-api";
+
+vi.mock("@/components/tasks/TaskPanelSection", () => ({ default: () => null }));
+vi.mock("@/components/common/MarkdownRenderer", () => ({
+  default: ({ content }: { content: string }) => <div>{content}</div>,
+}));
+vi.mock("@/components/quiz/FollowupChatComposer", () => ({
+  default: () => <div data-testid="composer" />,
+}));
+
+const sends = vi.hoisted(() => ({ count: 0 }));
+vi.mock("@/features/chat/transport/UnifiedTurnClient", () => ({
+  UnifiedTurnClient: class {
+    connect() {}
+    disconnect() {}
+    send() {
+      sends.count += 1;
+    }
+    sendAwaitingAck() {
+      sends.count += 1;
+      return Promise.resolve(true);
+    }
+  },
+}));
+vi.mock("@/lib/session-api", () => ({
+  getLessonCapabilities: vi.fn(),
+  listExplorations: vi.fn(),
+  getSession: vi.fn(),
+}));
+
+initI18n("en");
+
+const QUOTE = "rc is the child pid";
+const selection = {
+  selectedText: ` ${QUOTE} `,
+  parentSessionId: "s1",
+  sourceMessageId: 7,
+  sourceMessageText: `int rc = fork(); ${QUOTE}`,
+  sourceMessageRole: "assistant" as const,
+};
+const anchor = {
+  source_message_id: 7,
+  quote: QUOTE,
+  unit_contract: null,
+  unit_id: null,
+  unit_hash: null,
+  root_session_id: "s1",
+  depth: 1,
+};
+
+function Panel({
+  panelRef,
+  visibleMessageIds,
+}: {
+  panelRef: React.Ref<SessionViewerPanelHandle>;
+  visibleMessageIds?: number[];
+}) {
+  return (
+    <QuizFollowupProvider>
+      <SessionViewerPanel
+        ref={panelRef}
+        open
+        sessionId="s1"
+        activity={buildSessionActivity([])}
+        onClose={() => {}}
+        onAutoOpen={() => {}}
+        visibleMessageIds={visibleMessageIds}
+      />
+    </QuizFollowupProvider>
+  );
+}
+
+const closeButtons = () => screen.queryAllByRole("button", { name: "Close tab" });
+
+beforeEach(() => {
+  sends.count = 0;
+  vi.mocked(getLessonCapabilities).mockResolvedValue({
+    explorations: true,
+    grounded_exploration_anchors: true,
+  });
+  vi.mocked(listExplorations).mockResolvedValue([
+    {
+      session_id: "child-1",
+      title: "Little Tutor",
+      message_count: 2,
+      updated_at: 1,
+      anchor,
+      anchor_state: "source_present",
+    },
+  ]);
+  vi.mocked(getSession).mockResolvedValue({
+    session_id: "child-1",
+    messages: [
+      { role: "user", content: "what is rc?", events: [] },
+      { role: "assistant", content: "It is the fork result.", events: [] },
+    ],
+  } as unknown as Awaited<ReturnType<typeof getSession>>);
+});
+
+afterEach(cleanup);
+
+it("reopens the existing thread for the same selection, also after a remount", async () => {
+  const ref = createRef<SessionViewerPanelHandle>();
+  const view = render(<Panel panelRef={ref} visibleMessageIds={[7]} />);
+  await waitFor(() => expect(listExplorations).toHaveBeenCalledTimes(1));
+
+  await act(async () => ref.current?.openSelectionTutorTab(selection, "en"));
+  await screen.findByText("It is the fork result.");
+  expect(getSession).toHaveBeenCalledWith("child-1");
+  expect(closeButtons()).toHaveLength(1);
+  expect(screen.queryByText(/another version|no longer in the lesson/)).toBeNull();
+
+  // Same selection again: the same tab, no second thread.
+  await act(async () => ref.current?.openSelectionTutorTab(selection, "en"));
+  expect(closeButtons()).toHaveLength(1);
+
+  // Remount: the open tab is restored from storage, then reused, not duplicated.
+  view.unmount();
+  vi.mocked(getSession).mockClear();
+  render(<Panel panelRef={ref} visibleMessageIds={[7]} />);
+  await waitFor(() => expect(closeButtons()).toHaveLength(1));
+  await act(async () => ref.current?.openSelectionTutorTab(selection, "en"));
+  await screen.findByText("It is the fork result.");
+  expect(closeButtons()).toHaveLength(1);
+  expect(getSession).toHaveBeenCalledTimes(1);
+  expect(getSession).toHaveBeenCalledWith("child-1");
+  expect(sends.count).toBe(0);
+});
+
+it("marks a thread whose source is not on the visible branch", async () => {
+  const ref = createRef<SessionViewerPanelHandle>();
+  render(<Panel panelRef={ref} visibleMessageIds={[1, 2]} />);
+  await waitFor(() => expect(listExplorations).toHaveBeenCalledTimes(1));
+  await act(async () => ref.current?.openSelectionTutorTab(selection, "en"));
+  expect(
+    await screen.findByText(
+      "This passage is on another version of the conversation.",
+    ),
+  ).toBeVisible();
+  expect(screen.getByTestId("composer")).toBeVisible();
+});
+
+it("makes a thread read-only when its source is gone", async () => {
+  vi.mocked(listExplorations).mockResolvedValue([
+    {
+      session_id: "child-1",
+      title: "Little Tutor",
+      message_count: 2,
+      updated_at: 1,
+      anchor,
+      anchor_state: "source_deleted",
+    },
+  ]);
+  const ref = createRef<SessionViewerPanelHandle>();
+  render(<Panel panelRef={ref} visibleMessageIds={[7]} />);
+  await waitFor(() => expect(listExplorations).toHaveBeenCalledTimes(1));
+  await act(async () => ref.current?.openSelectionTutorTab(selection, "en"));
+  expect(
+    await screen.findByText(
+      "The passage this was about is no longer in the lesson.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByTestId("composer")).toBeNull();
+});

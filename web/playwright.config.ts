@@ -25,7 +25,15 @@ export default defineConfig({
         "**/epub-reader.audit.ts",
         "**/e2e/turn-lifecycle.audit.ts",
         "**/e2e/multi-worker-turns.audit.ts",
+        "**/e2e/lesson-journeys.audit.ts",
       ],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Deterministic model fixture (spec/egm/design_draft.md TP14). Start the
+      // stack with `node scripts/e2e-fixture-stack.mjs`, which runs this project.
+      name: "lesson-journeys",
+      testMatch: "**/e2e/lesson-journeys.audit.ts",
       use: { ...devices["Desktop Chrome"] },
     },
     {

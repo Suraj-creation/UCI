@@ -1,0 +1,186 @@
+"""Selection Tutor exploration anchors and states (spec/egm/design_draft.md TP3, PR1)."""
+
+from __future__ import annotations
+
+import asyncio
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+import pytest
+
+from deeptutor.api.routers import sessions as sessions_router
+from deeptutor.services.config import runtime_settings
+from deeptutor.services.session import explorations
+from deeptutor.services.session._turn_runtime_shared import _extract_selection_tutor_context
+from deeptutor.services.session.sqlite_store import SQLiteSessionStore
+
+UNIT_HASH = "a" * 64
+
+
+def _flags(monkeypatch: pytest.MonkeyPatch, explorations_on: bool) -> None:
+    monkeypatch.setattr(
+        runtime_settings,
+        "lesson_flags",
+        lambda: {"explorations": explorations_on, "reader": False, "generation": False},
+    )
+
+
+def test_lesson_flags_default_off_and_env_override(tmp_path, monkeypatch) -> None:
+    service = runtime_settings.RuntimeSettingsService(tmp_path, process_env={})
+    assert service.load_system()["lesson_experience"] == {
+        "explorations": False,
+        "reader": False,
+        "generation": False,
+    }
+    overridden = runtime_settings.RuntimeSettingsService(
+        tmp_path, process_env={"DEEPTUTOR_LESSON_EXPLORATIONS": "1"}
+    )
+    assert overridden.load_system()["lesson_experience"]["explorations"] is True
+
+
+def test_extract_keeps_valid_unit_fields_and_drops_invalid() -> None:
+    base = {"selected_text": "base case", "parent_session_id": "p", "source_message_id": 7}
+    good = _extract_selection_tutor_context(
+        {"selection_tutor_context": {**base, "unit_contract": "lu1", "unit_id": "3-a1b2c3d4", "unit_hash": UNIT_HASH}}
+    )
+    assert (good["unit_contract"], good["unit_id"], good["unit_hash"]) == ("lu1", "3-a1b2c3d4", UNIT_HASH)
+    bad = _extract_selection_tutor_context(
+        {"selection_tutor_context": {**base, "unit_contract": "lu1", "unit_id": "x", "unit_hash": UNIT_HASH}}
+    )
+    assert "unit_id" not in bad and bad["source_message_id"] == 7
+    assert _extract_selection_tutor_context({"selection_tutor_context": {"unit_id": "1-aaaaaaaa"}}) is None
+
+
+def test_anchor_written_once_with_depth_root_and_limit(monkeypatch) -> None:
+    _flags(monkeypatch, True)
+    ctx = {
+        "selected_text": "base case",
+        "source_message_id": 7,
+        "unit_contract": "lu1",
+        "unit_id": "3-a1b2c3d4",
+        "unit_hash": UNIT_HASH,
+    }
+    first = explorations.build_exploration_anchor(
+        ctx, parent_session_id="lesson", parent_preferences={}, existing_preferences={}
+    )
+    assert first["depth"] == 1 and first["root_session_id"] == "lesson" and first["unit_id"] == "3-a1b2c3d4"
+    nested = explorations.build_exploration_anchor(
+        ctx, parent_session_id="tutor1", parent_preferences={"exploration_anchor": first}, existing_preferences={}
+    )
+    assert nested["depth"] == 2 and nested["root_session_id"] == "lesson"
+    assert (
+        explorations.build_exploration_anchor(
+            ctx, parent_session_id="t", parent_preferences={}, existing_preferences={"exploration_anchor": first}
+        )
+        is None
+    )
+    with pytest.raises(RuntimeError, match="depth limit"):
+        explorations.build_exploration_anchor(
+            ctx,
+            parent_session_id="t3",
+            parent_preferences={"exploration_anchor": {**first, "depth": 3}},
+            existing_preferences={},
+        )
+
+
+def test_anchor_not_written_when_flag_off(monkeypatch) -> None:
+    _flags(monkeypatch, False)
+    assert (
+        explorations.build_exploration_anchor(
+            {"selected_text": "x", "source_message_id": 1},
+            parent_session_id="p",
+            parent_preferences={},
+            existing_preferences={},
+        )
+        is None
+    )
+
+
+def test_string_message_id_refuses_unit_anchor(monkeypatch) -> None:
+    """PocketBase ids are strings and are not grounded server-side (OD7)."""
+    _flags(monkeypatch, True)
+    anchor = explorations.build_exploration_anchor(
+        {"selected_text": "base case", "source_message_id": "rec_abc", "unit_id": "3-a1b2c3d4", "unit_hash": UNIT_HASH},
+        parent_session_id="p",
+        parent_preferences={},
+        existing_preferences={},
+    )
+    assert anchor["source_message_id"] is None and anchor["unit_id"] is None
+    assert explorations.anchor_state(anchor, [{"id": "rec_abc", "content": "base case"}]) == "source_unverified"
+
+
+def test_anchor_states() -> None:
+    anchor = {"source_message_id": 5, "quote": "base   case"}
+    assert explorations.anchor_state(anchor, [{"id": 5, "content": "Every base case stops."}]) == "source_present"
+    assert explorations.anchor_state(anchor, [{"id": 6, "content": "base case"}]) == "source_deleted"
+    assert explorations.anchor_state(anchor, [{"id": 5, "content": "something else"}]) == "ungrounded"
+
+
+def test_supports_grounded_anchors_only_with_branch_paths(tmp_path) -> None:
+    assert explorations.supports_grounded_anchors(SQLiteSessionStore(tmp_path / "c.db"))
+    assert not explorations.supports_grounded_anchors(object())
+
+
+def _seed(store: SQLiteSessionStore) -> tuple[str, int, str]:
+    lesson = asyncio.run(store.ensure_session(None))["id"]
+    asyncio.run(store.add_message(lesson, "user", "teach me recursion"))
+    source = asyncio.run(store.add_message(lesson, "assistant", "Every base case stops the calls."))
+    child = asyncio.run(store.ensure_session(None))["id"]
+    asyncio.run(
+        store.update_session_preferences(
+            child,
+            {
+                "parent_session_id": lesson,
+                "session_kind": "selection_tutor",
+                "exploration_anchor": {
+                    "source_message_id": source,
+                    "quote": "base case",
+                    "root_session_id": lesson,
+                    "depth": 1,
+                },
+            },
+        )
+    )
+    unrelated = asyncio.run(store.ensure_session(None))["id"]
+    asyncio.run(store.update_session_preferences(unrelated, {"parent_session_id": "elsewhere"}))
+    return lesson, source, child
+
+
+def test_list_child_sessions_and_explorations_track_source_lifecycle(tmp_path) -> None:
+    store = SQLiteSessionStore(tmp_path / "chat.db")
+    lesson, source, child = _seed(store)
+    children = asyncio.run(store.list_child_sessions(lesson))
+    assert [c["session_id"] for c in children] == [child]
+
+    rows = asyncio.run(explorations.list_explorations(store, lesson))
+    assert [(r["session_id"], r["anchor_state"]) for r in rows] == [(child, "source_present")]
+
+    asyncio.run(store.delete_message(source))  # what regenerate does to the old reply
+    rows = asyncio.run(explorations.list_explorations(store, lesson))
+    assert rows[0]["anchor_state"] == "source_deleted"
+
+
+def test_explorations_endpoint_flag_off_404_and_rows(tmp_path, monkeypatch) -> None:
+    store = SQLiteSessionStore(tmp_path / "chat.db")
+    lesson, _, child = _seed(store)
+    monkeypatch.setattr(sessions_router, "get_session_store", lambda: store)
+    app = FastAPI()
+    app.include_router(sessions_router.router, prefix="/api/sessions")
+    with TestClient(app) as client:
+        _flags(monkeypatch, False)
+        assert client.get(f"/api/sessions/{lesson}/explorations").json() == []
+        assert client.get("/api/sessions/missing/explorations").status_code == 404
+        _flags(monkeypatch, True)
+        body = client.get(f"/api/sessions/{lesson}/explorations").json()
+        assert body[0]["session_id"] == child and body[0]["anchor_state"] == "source_present"
+        caps = client.get("/api/sessions/capabilities").json()
+        assert caps["lesson_experience"]["explorations"] is True
+        assert "grounded_exploration_anchors" in caps
+
+
+def test_turn_status_stamping_never_raises(monkeypatch) -> None:
+    def boom():
+        raise OSError("settings unreadable")
+
+    monkeypatch.setattr(runtime_settings, "lesson_flags", boom)
+    assert explorations.turn_status_stamping_enabled() is False
