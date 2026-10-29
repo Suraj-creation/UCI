@@ -1,5 +1,9 @@
 # The Inevitable logo concepts
 
+The subsequent [21-concept exploration](../logo-exploration-wild/README.md) broadens
+this initial round with seven categories, sourced visual research, editable SVGs
+and a comparative evaluation. This directory preserves the earlier three concepts.
+
 Three original SVG directions for review, grounded in the platform's vision,
 product, memory, and design documents. This is a concept study; a direction has
 not been selected or approved as the final identity.
