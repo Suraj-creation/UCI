@@ -3,7 +3,7 @@
 Agent-native learning platform: Python backend (`deeptutor/`), Next.js web app (`web/`), Typer CLI (`deeptutor_cli/`). No native mobile app; the web app is responsive.
 
 ## Map
-- Architecture and contracts: `spec/README.md` (start here), per-package contracts under `spec/backend`, `spec/web`, `spec/cli-infra`, `spec/tests`.
+- Architecture and contracts: `spec/README.md` (start here), per-package contracts under `spec/backend`, `spec/web`, `spec/cli-infra`, `spec/tests`. Reports: `spec/VERIFICATION_REPORT.md`, `spec/DRIFT_REPORT.md`.
 - Upstream design notes: `AGENTS.md`. CLI usage: `SKILL.md`.
 - Flow: CLI / WebSocket `/ws` / SDK -> `TurnApplicationService` -> `TurnEngine` -> `ChatOrchestrator` -> Tool or Capability registry.
 
@@ -14,5 +14,19 @@ Agent-native learning platform: Python backend (`deeptutor/`), Next.js web app (
 ## Rules
 - Runtime settings live in `data/user/settings/*.json`; `.env` is ignored by design. Never read or commit `.env`, `data/`, or keys.
 - Respect layering in `.importlinter` and `web/.dependency-cruiser.cjs`.
-- Update the matching `spec/` contract when you change a package's interface.
 - Keep diffs small; no unrequested abstractions.
+
+## Spec workflow (Elephant-Goldfish Model, plugin `egm@egm`)
+`spec/` is the source of truth. Read the matching contract before changing a package; update it in the same change.
+EGM artifact directory: spec/egm
+
+Use the skill that fits; skip them for small, clear fixes. All are user-invoked (model invocation is disabled).
+| Need | Skill | Output |
+|---|---|---|
+| Explore a new idea | `egm-brainstorm` | `spec/egm/concepts_brief.md` |
+| Turn it into a design | `egm-draft` | `spec/egm/design_draft.md` |
+| Fresh-context review | `egm-review <draft>` | `spec/egm/goldfish_review_report.md` |
+| Apply review findings | `egm-resolve` | edits the draft |
+| Refresh contracts for a subtree | `egm-bootstrap` | contracts under `spec/` (not source dirs) |
+| Check spec vs code | `egm-drift-report` | drift report in `spec/egm/` |
+Flow: brainstorm -> draft -> review -> resolve -> implement -> drift report. Approved designs are final only after the human approves.

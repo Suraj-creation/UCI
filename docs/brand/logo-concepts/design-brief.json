@@ -1,0 +1,133 @@
+{
+  "brand": "The Inevitable",
+  "product": "Universal Cognitive Infrastructure (UCI)",
+  "status": "Design concepts; not an approved identity or implementation claim",
+  "summary": "Infrastructure in which human and artificial intelligence retains experience, deepens understanding, and compounds capability across time.",
+  "audience": ["Learners", "Researchers and creators", "Educators", "Developers", "Institutions"],
+  "attributes": ["Persistent", "Precise", "Human", "Open", "Ambitious"],
+  "promise": "Carry understanding forward.",
+  "assumptions": [
+    "The Inevitable is the parent brand; UCI is its platform.",
+    "Develop symbols outside the app; do not change the locked UI or imported DeepTutor branding.",
+    "Judge monochrome form before colour."
+  ],
+  "category_cliches_to_avoid": [
+    "AI sparkles",
+    "Neural-node brains",
+    "Graduation caps",
+    "Literal books",
+    "Generic infinity loops",
+    "OpenAI-like radial knots",
+    "Upward arrows"
+  ],
+  "sources": [
+    {
+      "path": "archit/Universal-Cognitive-Infrastructure.md",
+      "sections": ["1\u20134", "8", "10\u201311", "23", "31", "35"]
+    },
+    {
+      "path": "archit/Lifelong-Cognitive-Memory-and-Harness.md",
+      "sections": ["1\u20133", "10\u201311", "26", "40"]
+    },
+    {
+      "path": "spec/vision-application/The_Inevitable_Master_Vision.md",
+      "sections": ["I\u2013II", "IV\u2013V", "XIV", "XVI", "XVIII", "closing"]
+    },
+    {
+      "path": "spec/product/Broader-feature-product.md",
+      "sections": ["1\u20136", "9\u201311", "12.2\u201313", "16\u201318"]
+    },
+    {
+      "path": "spec/persistence/cognitive-continuity-and-rehydration.md",
+      "sections": ["full document"]
+    },
+    {
+      "path": "DESIGN.md",
+      "sections": ["1\u20133"]
+    },
+    {
+      "path": "spec/design/cognitive-design-language-v3.md",
+      "sections": ["full document"]
+    }
+  ],
+  "source_interpretation": "Historical specs supply purpose and context; archit/ and the repository constitution supply the current platform direction. Aspirations are not presented as shipped capabilities.",
+  "concept_longlist": [
+    {
+      "name": "Continuity",
+      "type": "abstract ribbon",
+      "idea": "An unbroken ribbon keeps its earlier turn as it opens into the next.",
+      "scores_out_of_5": [5, 4, 5, 5, 4],
+      "selected": true
+    },
+    {
+      "name": "Invariant",
+      "type": "negative-space letterform",
+      "idea": "A steady I emerges from the space held between two enduring structures.",
+      "scores_out_of_5": [4, 4, 5, 5, 5],
+      "selected": true
+    },
+    {
+      "name": "Root & Reach",
+      "type": "branching abstract",
+      "idea": "One foundation opens into different paths of understanding and creation.",
+      "scores_out_of_5": [4, 4, 5, 4, 5],
+      "selected": true
+    },
+    {
+      "name": "Growth Rings",
+      "type": "pictorial",
+      "idea": "A retained centre gains a new annual layer.",
+      "scores_out_of_5": [5, 2, 3, 5, 2],
+      "selected": false
+    },
+    {
+      "name": "Living Thread",
+      "type": "line mark",
+      "idea": "A thread crosses three episodes without being cut.",
+      "scores_out_of_5": [4, 3, 3, 5, 2],
+      "selected": false
+    },
+    {
+      "name": "First Principle",
+      "type": "letterform",
+      "idea": "An initial rises from a single exact foundation.",
+      "scores_out_of_5": [3, 3, 5, 4, 5],
+      "selected": false
+    },
+    {
+      "name": "Open Horizon",
+      "type": "abstract",
+      "idea": "A stable lower field holds an unfinished upper frontier.",
+      "scores_out_of_5": [3, 3, 4, 4, 4],
+      "selected": false
+    },
+    {
+      "name": "The Bridge",
+      "type": "pictorial",
+      "idea": "Two fields of knowledge share a common span.",
+      "scores_out_of_5": [4, 2, 4, 4, 4],
+      "selected": false
+    },
+    {
+      "name": "Engram",
+      "type": "abstract",
+      "idea": "A new impression keeps the outline of its predecessor.",
+      "scores_out_of_5": [4, 3, 3, 5, 3],
+      "selected": false
+    },
+    {
+      "name": "Inevitable Ligature",
+      "type": "wordmark",
+      "idea": "The initials continue through a shared typographic stroke.",
+      "scores_out_of_5": [3, 3, 4, 3, 2],
+      "selected": false
+    }
+  ],
+  "score_order": ["Clarity", "Distinction", "Simplicity", "Relevance", "Small-size strength"],
+  "font": {
+    "name": "Geist SemiBold",
+    "source": "https://github.com/vercel/geist-font",
+    "license": "SIL Open Font License 1.1",
+    "treatment": "Optically spaced, converted to paths; exploratory shared lockup, typography can be refined for the selected direction."
+  }
+}

@@ -151,3 +151,8 @@ Source extras (.[ extra ], defined in pyproject.toml):
 .[dev]            — Test / lint tooling
 .[all]            — Everything above
 ```
+
+## EGM spec workflow
+See `AGENT.md` and `CODEX.md`; `spec/` holds the architecture contracts.
+
+EGM artifact directory: spec/egm

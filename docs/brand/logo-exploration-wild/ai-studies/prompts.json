@@ -1,0 +1,45 @@
+{
+  "prompts": [
+    {
+      "id": "G1",
+      "name": "Inside / Otherwise",
+      "prompt": "Use case: logo-brand.\nAsset type: original experimental symbol study for The Inevitable, an ambitious humane research initiative building Universal Cognitive Infrastructure. Intelligence carries experience forward; research leaves room for uncertainty and human agency. This is a logo-only exploration, not a brand application.\nStyle/medium: a beautifully resolved, surprising graphic mark, solid pure black ink on a pure white square. Crisp vector-like edges, bold optical balance. One symbol centered, generous white space, no text or lettering. It should feel like a future research institution, intellectually wild yet materially simple.\nConstraints: no brain, circuits, neural network dots, sparkles, sixfold knots, infinity loop, atom, religious motif, generic hexagon, stock app icon, Penrose triangle, gradients, shadows, 3D rendering, mockups, or watermarks. Do not copy an existing brand.\nPrimary request: invent an impossible but planar continuity mark. A broad asymmetric folded ribbon changes from an inner boundary into an outer boundary exactly once. A thick quiet base retains a trace of the previous turn. A startling figure-ground exchange, more like an unfamiliar printed mathematical artifact than a loop or letter. Use just two or three exceptionally clear filled contours. The paradox should be subtle, not a familiar optical illusion."
+    },
+    {
+      "id": "G2",
+      "name": "The Missing Proof",
+      "prompt": "Use case: logo-brand.\nAsset type: original experimental symbol study for The Inevitable, an ambitious humane research initiative building Universal Cognitive Infrastructure. Intelligence carries experience forward; research leaves room for uncertainty and human agency. This is a logo-only exploration, not a brand application.\nStyle/medium: a beautifully resolved, surprising graphic mark, solid pure black ink on a pure white square. Crisp vector-like edges, bold optical balance. One symbol centered, generous white space, no text or lettering. It should feel like a future research institution, intellectually wild yet materially simple.\nConstraints: no brain, circuits, neural network dots, sparkles, sixfold knots, infinity loop, atom, religious motif, generic hexagon, stock app icon, Penrose triangle, gradients, shadows, 3D rendering, mockups, or watermarks. Do not copy an existing brand.\nPrimary request: invent a logo whose most memorable element is an absence. A dense, almost monolithic black object has one broad, deliberately unresolved white cut which nearly but never completely divides it. The opening should read as intellectual humility: the future is kept open for evidence. Asymmetric and uncanny, with a strong stable footing, not a power button, Q, eye, question mark or magnifying glass. Make the missing interval structurally necessary."
+    },
+    {
+      "id": "G3",
+      "name": "Unfinished Becoming",
+      "prompt": "Use case: logo-brand.\nAsset type: original experimental symbol study for The Inevitable, an ambitious humane research initiative building Universal Cognitive Infrastructure. Intelligence carries experience forward; research leaves room for uncertainty and human agency. This is a logo-only exploration, not a brand application.\nStyle/medium: a beautifully resolved, surprising graphic mark, solid pure black ink on a pure white square. Crisp vector-like edges, bold optical balance. One symbol centered, generous white space, no text or lettering. It should feel like a future research institution, intellectually wild yet materially simple.\nConstraints: no brain, circuits, neural network dots, sparkles, sixfold knots, infinity loop, atom, religious motif, generic hexagon, stock app icon, Penrose triangle, gradients, shadows, 3D rendering, mockups, or watermarks. Do not copy an existing brand.\nPrimary request: invent a radical graphic mark showing a single material undergoing a change of state. A calm substantial lower kernel becomes an unexpected living contour at the upper boundary, in one continuous transformation. Half built, half becoming, but fully intentional. Tension between rigorous geometry and one intelligent organic gesture. No flame, plant, bird, arrow, waveform, melting blob or pixel scatter. Keep it resolvable as a bold simple silhouette at tiny scale."
+    }
+  ],
+  "manifest": [
+    {
+      "id": "G1",
+      "tool": "built-in image_gen.imagegen",
+      "raster": "G1-image-study.png",
+      "vector": "../concepts/G1.svg",
+      "relationship": "Original raster study followed by a manual editable vector interpretation; not an automatic trace.",
+      "original_file": "exec-c1b5a2a5-a87b-4957-bd60-47ebb81b42ff.png"
+    },
+    {
+      "id": "G2",
+      "tool": "built-in image_gen.imagegen",
+      "raster": "G2-image-study.png",
+      "vector": "../concepts/G2.svg",
+      "relationship": "Original raster study followed by a manual editable vector interpretation; not an automatic trace. Later geometry revision retained one connected mass after a bean/head reading was identified.",
+      "original_file": "exec-87390820-bc98-4e6e-8e4d-d7956800e406.png"
+    },
+    {
+      "id": "G3",
+      "tool": "built-in image_gen.imagegen",
+      "raster": "G3-image-study.png",
+      "vector": "../concepts/G3.svg",
+      "relationship": "Original raster study followed by a manual editable vector interpretation; not an automatic trace.",
+      "original_file": "exec-e22fe639-9db7-47b9-a016-1ecaba0363f7.png"
+    }
+  ]
+}

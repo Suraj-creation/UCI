@@ -1,5 +1,8 @@
 # Codex
 
-Follow `AGENT.md` (repo rules, commands, map) and `spec/README.md` (architecture).
-Codex also reads `AGENTS.md` (upstream architecture notes); where they differ, `AGENT.md` rules win.
-Stay documentation-only when editing `spec/`; never commit secrets, `.env` or `data/`.
+Follow `AGENT.md` (rules, commands, map, EGM workflow) and `spec/README.md` (architecture). Codex reads `AGENTS.md` for instructions; its EGM section points back here.
+
+- Install once: `codex plugin marketplace add google/elephant-goldfish-model` then `codex plugin add egm@egm`; start a fresh session.
+- Pick the skill (`egm-brainstorm`, `egm-draft`, `egm-review`, `egm-resolve`, `egm-bootstrap`, `egm-drift-report`) from the skill picker and use its installed `SKILL.md` path; read `docs/codex.md` in the plugin first.
+- Goldfish reviewers: spawn fresh subagents with `fork_context: false` (or `fork_turns: "none"`), passing absolute paths only, never the parent transcript.
+- Artifacts go to `spec/egm` (`EGM artifact directory` line). Never commit secrets, `.env` or `data/`.

@@ -112,19 +112,15 @@ export default function AppShell({ sidebar, children }: AppShellProps) {
             </button>
             <Link href="/" className="flex items-center gap-1.5">
               <Image
-                src="/logo.png"
+                src="/logo-a3.png"
                 alt="DeepTutor"
                 width={20}
                 height={20}
-                className="h-5 w-5"
+                className="h-5 w-5 dark:invert"
               />
-              <Image
-                src="/banner.png"
-                alt="DeepTutor"
-                width={897}
-                height={236}
-                className="h-[18px] w-auto"
-              />
+              <span className="text-sm font-semibold tracking-tight text-[var(--foreground)]">
+                The Inevitable
+              </span>
             </Link>
           </div>
 

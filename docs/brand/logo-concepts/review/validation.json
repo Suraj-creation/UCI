@@ -1,0 +1,57 @@
+{
+  "stage": "Concept checkpoint",
+  "iterations": ["v1", "v2"],
+  "inspected": [
+    "concepts-v1.png",
+    "concepts-v2.png",
+    "v2-comparison.png",
+    "v2-continuity.png",
+    "v2-invariant.png",
+    "v2-root-and-reach.png"
+  ],
+  "checks": {
+    "valid_xml": true,
+    "font_independent_svg_artwork": true,
+    "flat_single_color_symbols": true,
+    "no_embedded_raster_or_external_reference": true,
+    "svg_audit_no_issues": true,
+    "browser_rendered": true,
+    "16_32_64_pixel_review": true,
+    "monochrome_and_reverse_review": true,
+    "mirror_and_180_rotation_review": true,
+    "reference_shelf_review": true,
+    "artwork_reproduces_byte_for_byte": true,
+    "relative_documentation_links": true
+  },
+  "recommendation": "A — Continuity",
+  "rationale": "The retained inner turn and the open outer terminal make one continuous form; it expresses the current continuity thesis while fitting the wider parent brand.",
+  "risks": {
+    "A": "An abstract loop needs repeated brand use to acquire its intended meaning; its geometry must remain distinct in a later clearance review.",
+    "B": "The negative I is a quiet discovery; some viewers initially see two brackets.",
+    "C": "Its branching form leans more toward learning and human development than infrastructure."
+  },
+  "not_claimed": [
+    "Global uniqueness or trademark clearance",
+    "Approved final brand identity",
+    "Shipped platform capabilities"
+  ],
+  "next_step": "User chooses a direction before the skill Phase 7 kit.",
+  "local_only_reviews": [
+    "The skill library reference shelf comparison and complete HTML test sheets were inspected locally. Third-party reference marks are not redistributed in this concept package."
+  ],
+  "artwork_sha256": {
+    "concepts/a-continuity-lockup-v1.svg": "57c1da3e8271233f7a374f38f6ee6e02d73cf19cda3b11998e25553a1c19d7e4",
+    "concepts/a-continuity-lockup-v2.svg": "43218ba6c8a952ccc1541483b5cf8a2db3e08ffb37488f0f891ca2c58a0dde80",
+    "concepts/a-continuity-v1.svg": "dce47514c03a9e5f72bd0c8583ac65829d5879d76db087418b7b0bfd4af00514",
+    "concepts/a-continuity-v2.svg": "2b9c045e10c9269262144fea724f2950513d92c51e0d4abe9bb1eede6a912fd8",
+    "concepts/b-invariant-lockup-v1.svg": "acde3033da652395475342537e178b8605dbd2955f372e298e8d86e0f0162189",
+    "concepts/b-invariant-lockup-v2.svg": "40ec721c44a100634526c6d5a9b62d47856cd3bd0307d35528459b9937c503c8",
+    "concepts/b-invariant-v1.svg": "76bcf08d9ddfb5f15b9dac9037373116cdb4e549da7b617d339d964433a86ac5",
+    "concepts/b-invariant-v2.svg": "b52ad5bbf2e923601ebe58ce25cb1f39ccead3655984812191702736511802bb",
+    "concepts/c-root-and-reach-lockup-v1.svg": "e9daa91b3b10f240a0d824091dad2a92e46d463dde0a894ff67b22bca2207940",
+    "concepts/c-root-and-reach-lockup-v2.svg": "74bb5f38e76dfdf037fc52806674e9c8e73c65ce420d82b0ff2d85884416234a",
+    "concepts/c-root-and-reach-v1.svg": "d7f59f0d1c42a38777706aa7a6be281eb00ada9682fc559109aea359f683c0aa",
+    "concepts/c-root-and-reach-v2.svg": "64fa6cd727fe9196dbec7f9025759be56cb4598e9165a136af907b6229f9b4d3"
+  },
+  "font_sha256": "b9f52322d6d20a7ff1e7fe1310ff12ec851aebb83d24f8b4f1d4149298f489b2"
+}

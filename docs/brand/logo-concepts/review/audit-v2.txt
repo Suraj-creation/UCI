@@ -1,0 +1,21 @@
+
+=== a-continuity-v2.svg  (602 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #18181b · gradients 0 · anchors 33
+margins L20.0 R20.0 T20.0 B20.0 · bbox fill 0.712
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== b-invariant-v2.svg  (404 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #18181b · gradients 0 · anchors 22
+margins L24.0 R24.0 T24.0 B24.0 · bbox fill 0.66
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== c-root-and-reach-v2.svg  (378 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #18181b · gradients 0 · anchors 20
+margins L24.0 R24.0 T24.0 B24.0 · bbox fill 0.66
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
