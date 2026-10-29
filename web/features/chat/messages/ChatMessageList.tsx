@@ -40,7 +40,9 @@ import { useTranslation } from "react-i18next";
 import type { SelectedHistorySession } from "@/components/chat/HistorySessionPicker";
 import type { SelectedQuestionEntry } from "@/components/chat/QuestionBankPicker";
 import { ActivityFold, FoldCaret } from "@/components/activity";
+import LessonUnits from "@/components/chat/home/LessonUnits";
 import AssistantResponse from "@/components/common/AssistantResponse";
+import type { LessonUnit, LessonUnitsMeta } from "@/lib/lesson-units";
 import {
   InlineFileCardProvider,
   mergeGeneratedFiles,
@@ -156,6 +158,8 @@ interface ChatMessageItem {
   id?: number;
   role: "user" | "assistant" | "system";
   content: string;
+  rawContent?: string;
+  lessonUnits?: LessonUnitsMeta;
   capability?: string;
   events?: StreamEvent[];
   trace?: MessageTraceMetadata;
@@ -662,6 +666,8 @@ export function GeneratedFileCards({
 export const AssistantMessage = memo(function AssistantMessage({
   msg,
   isStreaming,
+  lessonReader,
+  onExploreUnit,
   outlineStatus,
   sessionId,
   language,
@@ -679,11 +685,17 @@ export const AssistantMessage = memo(function AssistantMessage({
   msg: {
     id?: number;
     content: string;
+    rawContent?: string;
+    lessonUnits?: LessonUnitsMeta;
     capability?: string;
     events?: StreamEvent[];
     trace?: MessageTraceMetadata;
   };
   isStreaming?: boolean;
+  /** Reader flag on AND this session is in lesson mode: answers render as units. */
+  lessonReader?: boolean;
+  /** Explore one settled unit of this message (Selection Tutor, anchored). */
+  onExploreUnit?: (messageId: number, unit: LessonUnit, text: string) => void;
   /**
    * Every mastery verdict in the conversation, by question id. Collected once
    * for the whole list because a question answered in the composer is graded a
@@ -904,6 +916,32 @@ export const AssistantMessage = memo(function AssistantMessage({
         ? stripLeakedHandoffJson(msg.content)
         : msg.content,
     [courseHandoffs.length, isStreaming, msg.content],
+  );
+
+  // Lesson mode: the answer text as instructional units. Only a persisted
+  // (positive integer) message id can anchor an exploration.
+  const exploreMessageId =
+    typeof msg.id === "number" && Number.isInteger(msg.id) && msg.id > 0 ? msg.id : null;
+  const renderLessonUnits = (content: string, key?: string) => (
+    <LessonUnits
+      key={key}
+      rawContent={msg.rawContent ?? msg.content}
+      content={content}
+      lessonUnits={msg.lessonUnits}
+      streaming={Boolean(isStreaming)}
+      onExplore={
+        onExploreUnit && exploreMessageId != null
+          ? (unit, text) => onExploreUnit(exploreMessageId, unit, text)
+          : undefined
+      }
+      exploreDisabledReason={
+        exploreMessageId == null ? t("Available when this part finishes") : undefined
+      }
+      language={language}
+      events={events}
+      readingMaterialId={readingMaterialId}
+      readingMaterialRevision={readingMaterialRevision}
+    />
   );
 
   // Interleaved segments for the default chat surface: the message is laid
@@ -1177,6 +1215,10 @@ export const AssistantMessage = memo(function AssistantMessage({
                 onSubmit={submitReply}
               />
             ) : null
+          ) : block.segment.kind === "text" && lessonReader && block.segment.text === msg.content ? (
+            // Unit spans index the whole message, so only an answer block that
+            // is the whole message can use them.
+            renderLessonUnits(block.segment.text, block.key)
           ) : block.segment.kind === "text" ? (
             <AssistantResponse
               key={block.key}
@@ -1189,6 +1231,8 @@ export const AssistantMessage = memo(function AssistantMessage({
             />
           ) : null,
         )
+      ) : lessonReader && body === msg.content ? (
+        renderLessonUnits(body)
       ) : (
         <AssistantResponse
           content={body}
@@ -2028,6 +2072,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   showModeBadge = true,
   onLoadMessageTrace,
   onReleaseMessageTrace,
+  lessonReader = false,
+  onExploreUnit,
 }: {
   messages: ChatMessageItem[];
   isStreaming: boolean;
@@ -2096,6 +2142,9 @@ export const ChatMessageList = memo(function ChatMessageList({
   showModeBadge?: boolean;
   onLoadMessageTrace?: (messageId: number) => Promise<void>;
   onReleaseMessageTrace?: (messageId: number) => void;
+  /** Reader flag on AND the session is in lesson mode. */
+  lessonReader?: boolean;
+  onExploreUnit?: (messageId: number, unit: LessonUnit, text: string) => void;
 }) {
   const { t } = useTranslation();
   // Visible path: when no branching has happened the result is identical
@@ -2419,6 +2468,8 @@ export const ChatMessageList = memo(function ChatMessageList({
               <AssistantMessage
                 msg={msg}
                 isStreaming={isActiveAssistant}
+                lessonReader={lessonReader}
+                onExploreUnit={onExploreUnit}
                 outlineStatus={outlineStatusByIndex.get(i)}
                 sessionId={sessionId}
                 language={language}

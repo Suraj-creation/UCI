@@ -894,14 +894,14 @@ Every file below was located by reconnaissance:
 
 Line numbers are from the current tree and will move as earlier PRs land. **No code is written until the owner decisions in "Owner decisions before implementation" are made.**
 
-### Implementation status (2026-10-29, uncommitted working tree on `main`)
+### Implementation status (2026-10-30, branch `feat/explorable-lessons-pr0-pr1`)
 
 **PR0 — done.**
 - [baselines.md](baselines.md);
 - the E1 harness (`tests/evals/lesson_routing/`, 5-prompt default);
 - the deterministic fixture (TP14).
 
-**PR1 — implemented behind `lesson_experience.explorations` (default off). PR2 and PR3 not started.** It covers:
+**PR1 — implemented behind `lesson_experience.explorations` (default off).** It covers:
 - the flags and capabilities;
 - the tutor-context unit fields;
 - `exploration_anchor`, written once, with a server depth limit of 3 and a refusal of unit anchors on string ids;
@@ -919,6 +919,25 @@ Line numbers are from the current tree and will move as earlier PRs land. **No c
 - backend: 10 new tests, and the session, API, config and testing suites show only the 11 baseline failures;
 - web: typecheck, lint, contracts, architecture, i18n, `test:node`, and vitest on the touched files (22 tests);
 - Playwright `lesson-journeys`: 4 of 4 pass on the fixture (smoke, E2E-1, E2E-4, E2E-6).
+
+**PR2 — implemented behind `lesson_experience.reader` (default off). PR3 not started.** It covers:
+- `deeptutor/capabilities/lesson/units.py` (`lu1`, TP2.1 v2) and its line-for-line TS port `web/lib/lesson-units.ts`, with 35 shared fixtures in `tests/fixtures/lesson_units_cases.json` (AT1, AT15) and a synchronous SHA-256 in TS;
+- `metadata.lesson_units` at insert on the normal and cancel paths, for lesson sessions and tutor replies, also sent on DONE (TP2.3, TP2.6);
+- `PATCH /api/sessions/{id}/lesson-mode` and a header "Lesson mode" toggle (OD1);
+- the `LessonUnits` renderer: validation, reconciliation (`match` keeps the DOM), roving tabindex, an explore button per unit, and the whole-message fallback;
+- tutor replies as units, nested exploration with depth from the anchor chain, the breadcrumb, Back, Return to lesson, and no explore at depth 3.
+
+**Deviations:**
+- `lesson_mode` travels as `payload["_lesson_mode"]`, read from session preferences in `request_preparer` on every turn, instead of a new `TurnRequest` field (item 21); regenerate keeps it the same way.
+- A thematic break opens the span of the unit after it, so every visible character is covered (needed for TP2.6 validation).
+- R4: a heading may still lead a code block, table or quote (R1), but R6 never absorbs them.
+- Unit React keys are ordinals while streaming and on `match` (the last unit's id changes with every delta); a rebuild keys by id.
+- Known limits: no custom scroll restoration on rebuild; the cancel refetch is a single call; nested tabs are not restored after reload (`/explorations` lists direct children only); the tutor body has its own selection handler without the debounced `selectionchange`; `UnifiedContext.metadata.lesson_mode` is left to PR3.
+
+**Verified (PR2):**
+- backend: 73 splitter tests and 13 exploration tests; the session and API suites show only the 11 baseline failures; layering OK;
+- web: typecheck, lint, contracts, architecture, i18n, `test:node` (1,359), and vitest on the touched files (137);
+- Playwright `lesson-journeys`: 7 of 7 (adds E2E-2 units stored, rendered and explored by unit id; E2E-3 nesting at depth 2, breadcrumb, Return to lesson; E2E-6b cancelled reply with units). Two of four full runs were clean; one failed every test at page load (no composer rendered, a dev-server problem), and one slow run had two timeouts.
 
 ### Change order
 

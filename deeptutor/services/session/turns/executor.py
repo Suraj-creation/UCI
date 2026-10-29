@@ -149,6 +149,7 @@ class TurnExecutor:
         assistant_content = ""
         provider_response_state: dict[str, Any] | None = None
         context: UnifiedContext | None = None
+        selection_tutor_context: dict[str, Any] | None = None
         # Per-round content segments + retracted call_ids: every chat-loop
         # round's text is captured live and kept, commentary written before a
         # tool call included. Only a round a capability retracted is dropped
@@ -1114,13 +1115,27 @@ class TurnExecutor:
             # turn_status (spec/egm/design_draft.md TP4.5): written once at
             # insert. _resolve_turn_outcome is pure over these two inputs, which
             # are final here; it is called again after the insert unchanged.
-            from deeptutor.services.session.explorations import turn_status_stamping_enabled
+            from deeptutor.services.session.explorations import (
+                lesson_units_for_insert,
+                turn_status_stamping_enabled,
+            )
 
             if turn_status_stamping_enabled():
                 stamped_status, _ = _resolve_turn_outcome(assistant_events, pending_done_event)
                 assistant_provider_metadata = {
                     **(assistant_provider_metadata or {}),
                     "turn_status": stamped_status,
+                }
+            # Units over the final stored text (design TP2.3), also sent on DONE.
+            lesson_units_meta = lesson_units_for_insert(
+                assistant_content,
+                lesson_mode=bool(payload.get("_lesson_mode")),
+                tutor=bool(selection_tutor_context),
+            )
+            if lesson_units_meta:
+                assistant_provider_metadata = {
+                    **(assistant_provider_metadata or {}),
+                    **lesson_units_meta,
                 }
 
             # Assistant continues the same branch as the user message it
@@ -1211,7 +1226,11 @@ class TurnExecutor:
                 if value
             }
             if persisted_ids:
-                pending_done_event.metadata = {**pending_done_event.metadata, **persisted_ids}
+                pending_done_event.metadata = {
+                    **pending_done_event.metadata,
+                    **persisted_ids,
+                    **lesson_units_meta,
+                }
             # Commit all non-terminal events and the terminal row before DONE
             # becomes visible. The DONE envelope itself is then appended and
             # synchronously flushed, so a reconnect can never observe a
@@ -1303,11 +1322,19 @@ class TurnExecutor:
             # a turn left "running" gets mislabelled as a restart orphan.
             partial_content = _persisted_answer()
             # Decided before the suppressed insert so it can never drop the row.
-            from deeptutor.services.session.explorations import turn_status_stamping_enabled
-
-            cancel_status_meta = (
-                {"turn_status": terminal_status} if turn_status_stamping_enabled() else {}
+            from deeptutor.services.session.explorations import (
+                lesson_units_for_insert,
+                turn_status_stamping_enabled,
             )
+
+            cancel_status_meta = {
+                **({"turn_status": terminal_status} if turn_status_stamping_enabled() else {}),
+                **lesson_units_for_insert(
+                    partial_content,
+                    lesson_mode=bool(payload.get("_lesson_mode")),
+                    tutor=bool(selection_tutor_context),
+                ),
+            }
             if partial_content or generated_attachments or assistant_events:
                 with contextlib.suppress(Exception):
                     assistant_message_id = await asyncio.shield(

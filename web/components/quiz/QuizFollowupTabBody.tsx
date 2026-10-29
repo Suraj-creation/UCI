@@ -20,9 +20,11 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import { GraduationCap, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import LessonUnits from "@/components/chat/home/LessonUnits";
 import MarkdownRenderer from "@/components/common/MarkdownRenderer";
 import FollowupChatComposer from "@/components/quiz/FollowupChatComposer";
 import {
@@ -33,12 +35,32 @@ import {
 import { StreamingStatus, TraceFlow } from "@/features/chat/trace";
 import { useSmoothStreamText } from "@/hooks/useSmoothStreamText";
 import {
+  type FollowupMessage,
   type QuizFollowupTabContext,
   useFollowupThread,
   useQuizFollowupController,
 } from "@/context/QuizFollowupContext";
 import { apiUrl } from "@/lib/api";
+import {
+  LESSON_UNITS_CONTRACT,
+  type LessonUnit,
+  type LessonUnitsMeta,
+  unitHash,
+} from "@/lib/lesson-units";
+import {
+  normalizeSelectedText,
+  type SelectionTutorContext,
+  textFromDomSelection,
+} from "@/lib/selection-tutor";
 import { getSession } from "@/lib/session-api";
+
+/** Server limit on nested explorations; the chain ends here (TP3.3). */
+const MAX_EXPLORATION_DEPTH = 3;
+
+const clipQuote = (quote: string, max = 40) => {
+  const chars = Array.from(quote.replace(/\s+/g, " ").trim());
+  return chars.length > max ? `${chars.slice(0, max - 1).join("")}\u2026` : chars.join("");
+};
 
 /** Resolve a possibly-relative AttachmentStore URL to an absolute one. */
 function resolveImageSrc(url: string | null | undefined): string {
@@ -49,10 +71,19 @@ function resolveImageSrc(url: string | null | undefined): string {
 
 interface QuizFollowupTabBodyProps {
   context: QuizFollowupTabContext;
+  /** Reader flag: tutor replies that carry units render as units. */
+  lessonReader?: boolean;
+  /** Open a nested tutor tab anchored in this thread (selection tutors only). */
+  onOpenNested?: (selection: SelectionTutorContext) => void;
+  /** Go back to the parent tutor tab, when it is still open. */
+  onBack?: () => void;
 }
 
 export default function QuizFollowupTabBody({
   context,
+  lessonReader = false,
+  onOpenNested,
+  onBack,
 }: QuizFollowupTabBodyProps) {
   const { t } = useTranslation();
   const controller = useQuizFollowupController();
@@ -98,9 +129,13 @@ export default function QuizFollowupTabBody({
         const detail = await getSession(followupSessionId);
         if (cancelled || !detail) return;
         const hydrated = (detail.messages ?? []).map((m) => ({
+          id: m.id,
           role: m.role,
           content: m.content || "",
           events: m.events ?? [],
+          ...(m.metadata?.lesson_units && typeof m.metadata.lesson_units === "object"
+            ? { lessonUnits: m.metadata.lesson_units as LessonUnitsMeta }
+            : {}),
         }));
         controller.hydrateThread(
           context.questionKey,
@@ -130,6 +165,104 @@ export default function QuizFollowupTabBody({
   // The source is gone, so the server would reject a new turn: read-only thread.
   const readOnly =
     anchorState === "source_deleted" || anchorState === "ungrounded";
+
+  // Nesting (TP3.3): explore a reply unit or a selection inside this thread.
+  // The child thread's own session id is the parent of the nested one, and
+  // the chain stops at the depth limit.
+  const nesting = isSelectionTutor ? context.tutorNesting : undefined;
+  const childSessionId = thread.sessionId ?? context.followupSessionId;
+  const canNest = Boolean(
+    onOpenNested &&
+      nesting &&
+      nesting.depth < MAX_EXPLORATION_DEPTH &&
+      childSessionId &&
+      !readOnly,
+  );
+  const openNested = useCallback(
+    (message: FollowupMessage, selectedText: string, unit?: { unit: LessonUnit; text: string }) => {
+      if (!onOpenNested || !childSessionId) return;
+      if (!Number.isInteger(message.id) || (message.id as number) <= 0) return;
+      onOpenNested({
+        selectedText,
+        parentSessionId: childSessionId,
+        sourceMessageId: message.id as number,
+        sourceMessageText: message.content,
+        sourceMessageRole: "assistant",
+        ...(unit
+          ? {
+              unitContract: LESSON_UNITS_CONTRACT,
+              unitId: unit.unit.id,
+              unitHash: unitHash(unit.text),
+            }
+          : {}),
+      });
+    },
+    [onOpenNested, childSessionId],
+  );
+
+  // Selection inside the tutor body: the same single "Ask Little Tutor"
+  // affordance as the main chat, limited to one persisted tutor reply.
+  const [selectionPrompt, setSelectionPrompt] = useState<{
+    text: string;
+    messageIndex: number;
+    left: number;
+    top: number;
+  } | null>(null);
+  const handleSelection = () => {
+    const root = scrollerRef.current;
+    const selection = window.getSelection();
+    if (
+      !canNest ||
+      !root ||
+      !selection ||
+      selection.isCollapsed ||
+      !selection.rangeCount ||
+      !root.contains(selection.getRangeAt(0).commonAncestorContainer)
+    ) {
+      setSelectionPrompt(null);
+      return;
+    }
+    const text = textFromDomSelection(selection);
+    const hostOf = (node: Node | null) =>
+      (node instanceof HTMLElement ? node : node?.parentElement)?.closest<HTMLElement>(
+        "[data-tutor-message-index]",
+      ) ?? null;
+    const host = hostOf(selection.anchorNode);
+    if (text.length < 2 || !host || host !== hostOf(selection.focusNode)) {
+      setSelectionPrompt(null);
+      return;
+    }
+    const rects = selection.getRangeAt(0).getClientRects();
+    const rect = rects.length > 0 ? rects[rects.length - 1] : selection.getRangeAt(0).getBoundingClientRect();
+    const width = 118;
+    const below = rect.bottom + 8;
+    setSelectionPrompt({
+      text,
+      messageIndex: Number(host.dataset.tutorMessageIndex),
+      left: Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12)),
+      top: below + 38 <= window.innerHeight - 12 ? below : Math.max(12, rect.top - 46),
+    });
+  };
+
+  // Return to lesson: bring the lesson passage this chain started from into
+  // view and focus it. The tutor panel stays open.
+  const returnToLesson = useCallback(() => {
+    const root = nesting?.root;
+    if (!root || root.messageId == null) return;
+    const message = document.querySelector<HTMLElement>(
+      `[data-chat-message-id="${root.messageId}"]`,
+    );
+    if (!message) return;
+    const unit = root.unitId
+      ? Array.from(message.querySelectorAll<HTMLElement>("[data-unit-id]")).find(
+          (element) => element.dataset.unitId === root.unitId,
+        )
+      : undefined;
+    const target = unit ?? message;
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.scrollIntoView?.({ block: "center" });
+    target.focus();
+  }, [nesting]);
 
   return (
     <div className="flex h-full flex-col bg-[var(--card)]">
@@ -165,6 +298,44 @@ export default function QuizFollowupTabBody({
         </div>
       </div>
 
+      {nesting && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)]/40 px-4 py-1.5 text-[11px] text-[var(--muted-foreground)]">
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="shrink-0 rounded px-1.5 py-0.5 hover:bg-[var(--muted)]/55 hover:text-[var(--foreground)]"
+            >
+              {t("Back")}
+            </button>
+          ) : null}
+          <nav aria-label={t("Breadcrumb")} className="min-w-0 flex-1">
+            <ol className="flex min-w-0 items-center gap-1.5">
+              {[t("Lesson"), ...nesting.crumbs.map((quote) => `"${clipQuote(quote)}"`), `"${clipQuote(context.question.question)}"`].map(
+                (label, index, all) => (
+                  <li
+                    key={`${index}-${label}`}
+                    aria-current={index === all.length - 1 ? "location" : undefined}
+                    className="flex min-w-0 items-center gap-1.5"
+                  >
+                    {index > 0 ? <span aria-hidden="true">&rsaquo;</span> : null}
+                    <span className="truncate">{label}</span>
+                  </li>
+                ),
+              )}
+            </ol>
+          </nav>
+          <button
+            type="button"
+            onClick={returnToLesson}
+            disabled={anchorState === "off_branch" || readOnly}
+            className="shrink-0 rounded px-1.5 py-0.5 font-medium text-[var(--primary)] hover:bg-[var(--primary)]/10 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {t("Return to lesson")}
+          </button>
+        </div>
+      )}
+
       {anchorState !== "ok" && (
         <div
           role="status"
@@ -187,7 +358,13 @@ export default function QuizFollowupTabBody({
           browser's built-in scroll anchoring. */}
       <div
         ref={scrollerRef}
-        onScroll={handleScroll}
+        onScroll={() => {
+          setSelectionPrompt(null);
+          handleScroll();
+        }}
+        onMouseUp={handleSelection}
+        onPointerUp={handleSelection}
+        onKeyUp={handleSelection}
         data-chat-scroll-root="true"
         className="flex-1 overflow-y-auto px-4 py-3"
       >
@@ -303,7 +480,19 @@ export default function QuizFollowupTabBody({
                   <AssistantThreadMessage
                     key={`assistant-${index}`}
                     message={message}
+                    index={index}
                     isStreaming={isStreamingThis}
+                    lessonReader={lessonReader}
+                    onExploreUnit={
+                      canNest
+                        ? (unit, text) =>
+                            openNested(
+                              message,
+                              Array.from(normalizeSelectedText(text)).slice(0, 500).join(""),
+                              { unit, text },
+                            )
+                        : undefined
+                    }
                     onSubmitUserReply={(reply) =>
                       controller.submitAskUserReply(context.questionKey, reply)
                     }
@@ -320,6 +509,25 @@ export default function QuizFollowupTabBody({
           </div>
         </div>
       </div>
+
+      {selectionPrompt ? (
+        <button
+          type="button"
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => {
+            const message = visibleMessages[selectionPrompt.messageIndex];
+            if (message) openNested(message, selectionPrompt.text);
+            setSelectionPrompt(null);
+            window.getSelection()?.removeAllRanges();
+          }}
+          aria-label={t("Ask Little Tutor")}
+          className="fixed z-[45] inline-flex h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--foreground)] px-3 text-[12px] font-medium text-[var(--background)] shadow-lg transition-transform hover:-translate-y-0.5"
+          style={{ left: selectionPrompt.left, top: selectionPrompt.top }}
+        >
+          <GraduationCap size={15} strokeWidth={1.8} />
+          {t("Ask Little Tutor")}
+        </button>
+      ) : null}
 
       {/* Composer — the same ChatComposer used on the main chat page,
           wired through FollowupChatComposer to route sends into the
@@ -341,15 +549,18 @@ export default function QuizFollowupTabBody({
  */
 function AssistantThreadMessage({
   message,
+  index,
   isStreaming,
+  lessonReader,
+  onExploreUnit,
   onSubmitUserReply,
 }: {
-  message: {
-    role: "user" | "assistant" | "system";
-    content: string;
-    events?: import("@/features/chat/model/protocol").StreamEvent[];
-  };
+  message: FollowupMessage;
+  index: number;
   isStreaming: boolean;
+  lessonReader: boolean;
+  /** Set only while this thread may still nest (below the depth limit). */
+  onExploreUnit?: (unit: LessonUnit, text: string) => void;
   onSubmitUserReply: (reply: {
     text?: string;
     answers?: Array<{ questionId: string; text: string }>;
@@ -362,6 +573,7 @@ function AssistantThreadMessage({
       }),
     [message.events, message.content, isStreaming],
   );
+  const { t } = useTranslation();
   const hasInlineAskUser = segments.some((s) => s.kind === "ask_user");
   // Same split as the main chat surface: rounds that ran after a card
   // render below it, so this top trace keeps only what came before.
@@ -374,9 +586,10 @@ function AssistantThreadMessage({
   // bursty deltas. Off when ``isStreaming`` is false — the hook
   // short-circuits to a pure pass-through in that case.
   const smoothedContent = useSmoothStreamText(message.content, isStreaming);
+  const persisted = Number.isInteger(message.id) && (message.id as number) > 0;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" data-tutor-message-index={index}>
       <TraceFlow events={headerTraceEvents} isStreaming={isStreaming} />
       {hasInlineAskUser ? (
         segments.map((seg) =>
@@ -405,6 +618,16 @@ function AssistantThreadMessage({
           // follow-up chat does not mount the course tools.
           null,
         )
+      ) : lessonReader && message.lessonUnits && !isStreaming && message.content ? (
+        <LessonUnits
+          rawContent={message.content}
+          content={message.content}
+          lessonUnits={message.lessonUnits}
+          streaming={false}
+          className="text-[13px] leading-[1.6] text-[var(--foreground)]"
+          onExplore={onExploreUnit}
+          exploreDisabledReason={persisted ? undefined : t("Available when this part finishes")}
+        />
       ) : smoothedContent ? (
         <div className="text-[13px] leading-[1.6] text-[var(--foreground)]">
           <MarkdownRenderer content={smoothedContent} variant="compact" />

@@ -560,6 +560,23 @@ async def update_session_reply_language(session_id: str, payload: SessionReplyLa
     return {"session": session}
 
 
+class SessionLessonModeRequest(BaseModel):
+    enabled: bool
+
+
+@router.patch("/{session_id}/lesson-mode")
+async def update_session_lesson_mode(session_id: str, payload: SessionLessonModeRequest):
+    """Per-conversation lesson opt-in (owner decision OD1). Ignored unless the reader flag is on."""
+    store = get_session_store()
+    if await store.get_session(session_id) is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    await store.update_session_preferences(session_id, {"lesson_mode": payload.enabled})
+    session = await store.get_session(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return {"session": session}
+
+
 @router.patch("/{session_id}/organization")
 async def update_session_organization(
     session_id: str, payload: SessionOrganizationRequest, request: Request = None

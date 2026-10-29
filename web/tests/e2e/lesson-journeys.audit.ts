@@ -57,6 +57,28 @@ async function storedAssistantMessages(page: Page): Promise<StoredMessage[]> {
   return body.messages.filter((m) => m.role === "assistant");
 }
 
+function currentSessionId(page: Page): string {
+  const match = /\/chat\/([^/?#]+)/.exec(page.url());
+  if (!match) throw new Error(`no session id in ${page.url()}`);
+  return decodeURIComponent(match[1]);
+}
+
+/** Start a session with a direct turn, then opt it into lesson mode (OD1). */
+async function startLessonSession(page: Page): Promise<string> {
+  await page.goto("/chat");
+  await sendPrompt(page, "[[e2e:direct]] What is 2 + 2?");
+  await expect(page.getByText("2 + 2 = 4.")).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/chat\/[^/?#]+/, { timeout: 30_000 });
+  const sessionId = currentSessionId(page);
+  const res = await page.request.patch(`${API_BASE}/api/sessions/${sessionId}/lesson-mode`, {
+    data: { enabled: true },
+  });
+  expect(res.ok()).toBeTruthy();
+  await page.reload();
+  await expect(page.getByText("2 + 2 = 4.")).toBeVisible({ timeout: 60_000 });
+  return sessionId;
+}
+
 test.describe("lesson journeys (fixture)", () => {
   test.skip(!FIXTURE_ENABLED, "Requires the deterministic model fixture (DEEPTUTOR_TURN_E2E_FIXTURE=1).");
 
@@ -149,5 +171,103 @@ test.describe("lesson journeys (fixture)", () => {
     const last = (await storedAssistantMessages(page)).at(-1)!;
     expect(last.content).toContain("Sentence 1 of a long fixture answer.");
     expect(last.content).not.toContain("Sentence 80 of a long fixture answer.");
+  });
+
+  test("E2E-2 (PR2): a lesson-mode reply is stored and rendered as units; the earlier direct answer is not", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await startLessonSession(page);
+    await sendPrompt(page, "[[e2e:lesson-recursion]] Teach me recursion");
+    await expect(page.getByText("Next: how the call stack keeps track of each pending call.")).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect
+      .poll(async () => (await storedAssistantMessages(page)).at(-1)?.metadata?.lesson_units, { timeout: 30_000 })
+      .toBeTruthy();
+    const [direct, lesson] = await storedAssistantMessages(page);
+    expect(direct.metadata?.lesson_units).toBeUndefined();
+    const meta = lesson.metadata!.lesson_units as { status: string; units: { id: string; kind: string }[] };
+    expect(meta.status).toBe("ok");
+    expect(meta.units.map((u) => u.kind)).toEqual(["section", "section", "section", "next"]);
+
+    const lessonHost = page.locator("[data-chat-message-id]").last();
+    await expect(lessonHost.locator("[data-unit-id]")).toHaveCount(4, { timeout: 30_000 });
+    const unit = lessonHost.locator(`[data-unit-id="${meta.units[1].id}"]`);
+    await expect(unit).toContainText("base case");
+    await expect(lessonHost.locator('[data-unit-kind="next"] button')).toHaveCount(0);
+
+    // Explore the unit itself: the thread is anchored to that unit (TP3.1).
+    await unit.hover();
+    await unit.getByRole("button", { name: "Explore this part" }).click();
+    const input = tutorComposer(page);
+    await input.fill("Why does it need one?");
+    await input.press("Enter");
+    await expect(page.getByText("This is the fixture reply about the selected passage.")).toBeVisible({
+      timeout: 60_000,
+    });
+    const threads = await (
+      await page.request.get(`${API_BASE}/api/sessions/${currentSessionId(page)}/explorations`)
+    ).json();
+    expect(threads).toHaveLength(1);
+    expect(threads[0].anchor).toMatchObject({ unit_contract: "lu1", unit_id: meta.units[1].id, depth: 1 });
+    expect(threads[0].anchor_state).toBe("source_present");
+  });
+
+  test("E2E-3 (PR2): a nested exploration from a tutor unit gets depth 2, a breadcrumb, and returns to the lesson", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await startLessonSession(page);
+    await sendPrompt(page, "[[e2e:lesson-recursion]] Teach me recursion");
+    await expect(page.getByText("Next: how the call stack keeps track of each pending call.")).toBeVisible({
+      timeout: 60_000,
+    });
+    const lessonHost = page.locator("[data-chat-message-id]").last();
+    const baseUnit = lessonHost.locator('[data-unit-kind="section"]').nth(1);
+    await expect(baseUnit).toContainText("base case", { timeout: 30_000 });
+    const baseUnitId = await baseUnit.getAttribute("data-unit-id");
+    await baseUnit.hover();
+    await baseUnit.getByRole("button", { name: "Explore this part" }).click();
+    await tutorComposer(page).fill("Why does it need one?");
+    await tutorComposer(page).press("Enter");
+    const reply = "This is the fixture reply about the selected passage.";
+    await expect(page.getByText(reply)).toBeVisible({ timeout: 60_000 });
+
+    // Explore the tutor reply's own unit: a nested thread under the tutor session.
+    const tutorUnit = page.locator("[data-unit-id]", { hasText: reply }).last();
+    await expect(tutorUnit.getByRole("button", { name: "Explore this part" })).toBeEnabled({ timeout: 30_000 });
+    await tutorUnit.hover();
+    await tutorUnit.getByRole("button", { name: "Explore this part" }).click();
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb", includeHidden: true }).last();
+    await expect(crumbs.locator("li")).toHaveCount(3, { timeout: 30_000 });
+    await tutorComposer(page).last().fill("Go deeper");
+    await tutorComposer(page).last().press("Enter");
+
+    const [depthOne] = await (
+      await page.request.get(`${API_BASE}/api/sessions/${currentSessionId(page)}/explorations`)
+    ).json();
+    const nested = async () =>
+      (await (await page.request.get(`${API_BASE}/api/sessions/${depthOne.session_id}/explorations`)).json())[0];
+    await expect.poll(async () => (await nested())?.anchor?.depth, { timeout: 60_000 }).toBe(2);
+    expect((await nested()).anchor).toMatchObject({ unit_contract: "lu1", root_session_id: currentSessionId(page) });
+    expect((await nested()).anchor_state).toBe("source_present");
+    await page.getByRole("button", { name: "Return to lesson" }).last().click();
+    await expect(lessonHost.locator(`[data-unit-id="${baseUnitId}"]`)).toBeFocused();
+  });
+
+  test("E2E-6b (PR2): a cancelled lesson reply is stored with units", async ({ page }) => {
+    test.setTimeout(180_000);
+    await startLessonSession(page);
+    await sendPrompt(page, "[[e2e:slow]] Start a cancellable turn");
+    await expect(page.getByText("Sentence 3 of a long fixture answer.", { exact: false })).toBeVisible({
+      timeout: 60_000,
+    });
+    await page.getByRole("button", { name: /stop generating/i }).click();
+    await expect
+      .poll(async () => (await storedAssistantMessages(page)).at(-1)?.metadata?.turn_status, { timeout: 30_000 })
+      .toBe("cancelled");
+    const last = (await storedAssistantMessages(page)).at(-1)!;
+    expect((last.metadata?.lesson_units as { status: string }).status).toBe("ok");
   });
 });

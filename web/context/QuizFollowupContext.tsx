@@ -41,11 +41,16 @@ import {
 } from "@/features/chat/model/protocol";
 import { UnifiedTurnClient } from "@/features/chat/transport/UnifiedTurnClient";
 import type { QuizQuestion } from "@/lib/quiz-types";
+import type { LessonUnitsMeta } from "@/lib/lesson-units";
 import type { SelectionTutorContext } from "@/lib/selection-tutor";
 
 export interface FollowupMessage {
+  /** Persisted id, known once the turn is done or the thread is hydrated. */
+  id?: number;
   role: "user" | "assistant" | "system";
   content: string;
+  /** Server-written units (`metadata.lesson_units`); spans index `content`. */
+  lessonUnits?: LessonUnitsMeta;
   /**
    * Stream events that produced this message (assistant turns only).
    * Keeping the full event log on the assistant message lets the
@@ -87,6 +92,18 @@ export type TutorAnchorState =
   | "ungrounded"
   | "source_unverified";
 
+/** Where a selection-tutor tab sits in the exploration chain (TP3.3). */
+export interface TutorNesting {
+  /** 1 = a direct child of the lesson; the server limit is 3. */
+  depth: number;
+  /** Ancestor quotes between the lesson and this tab, outermost first. */
+  crumbs: string[];
+  /** Tab to go Back to; null for a direct child of the lesson. */
+  parentTabId: string | null;
+  /** The lesson passage the chain started from, for Return to lesson. */
+  root: { messageId: number | null; unitId: string | null };
+}
+
 /** Snapshot of the question + answer + judgment that a follow-up tab pins. */
 export interface QuizFollowupTabContext {
   /** Stable key for the question — same key used by ``threads``. */
@@ -125,6 +142,8 @@ export interface QuizFollowupTabContext {
   tutorSelection?: SelectionTutorContext;
   /** Known only for selection-tutor threads with an exploration anchor. */
   anchorState?: TutorAnchorState;
+  /** Selection-tutor threads only: position in the exploration chain. */
+  tutorNesting?: TutorNesting;
 }
 
 export interface SendMessageInput {
@@ -155,9 +174,11 @@ export interface SendMessageInput {
 }
 
 export interface HydratedFollowupMessage {
+  id?: number;
   role: "user" | "assistant" | "system";
   content: string;
   events?: StreamEvent[];
+  lessonUnits?: LessonUnitsMeta;
 }
 
 export interface QuizFollowupController {
@@ -321,12 +342,32 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
       }
 
       if (event.type === "done") {
-        updateThread(key, (prev) => ({
-          ...prev,
-          isStreaming: false,
-          currentStage: "",
-          activeTurnId: null,
-        }));
+        const doneMeta = (event.metadata ?? {}) as {
+          assistant_message_id?: number;
+          lesson_units?: LessonUnitsMeta;
+        };
+        updateThread(key, (prev) => {
+          const messages = [...prev.messages];
+          const last = messages[messages.length - 1];
+          // The id (and the units, spans over the stored text) arrive with
+          // DONE; the live text is trimmed to match the stored, stripped one.
+          if (last?.role === "assistant" && doneMeta.assistant_message_id != null) {
+            messages[messages.length - 1] = {
+              ...last,
+              id: doneMeta.assistant_message_id,
+              ...(doneMeta.lesson_units
+                ? { lessonUnits: doneMeta.lesson_units, content: last.content.trim() }
+                : {}),
+            };
+          }
+          return {
+            ...prev,
+            messages,
+            isStreaming: false,
+            currentStage: "",
+            activeTurnId: null,
+          };
+        });
         const runner = runnersRef.current.get(key);
         runner?.client.disconnect();
         runnersRef.current.delete(key);
@@ -603,9 +644,11 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         ...prev,
         sessionId,
         messages: messages.map((m) => ({
+          ...(m.id !== undefined ? { id: m.id } : {}),
           role: m.role,
           content: m.content,
           events: m.events ?? [],
+          ...(m.lessonUnits ? { lessonUnits: m.lessonUnits } : {}),
         })),
       }));
     },

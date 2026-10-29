@@ -31,6 +31,22 @@ This contract owns 4 eligible files, including nested modules/assets listed belo
 - `off_branch`: the composer stays.
 - `source_unverified`, or the store cannot ground anchors: the PocketBase note.
 
+### Tutor replies as units, nesting and breadcrumb (PR2, spec/egm/design_draft.md TP3.3)
+
+- **Units.** Props `lessonReader`, `onOpenNested` and `onBack` are optional; without them the body renders as before.
+  - An assistant reply with `lesson_units` renders through `LessonUnits` (13px) instead of `MarkdownRenderer`, only when `lessonReader` is true and the reply is not streaming.
+  - `QuizFollowupContext` keeps `id` and `lessonUnits` on thread messages. They come from `getSession` on hydration and from the DONE metadata (`assistant_message_id`, `lesson_units`) on a live turn, where the content is trimmed to match the stored text.
+- **Nesting.**
+  - `context.tutorNesting = {depth, crumbs, parentTabId, root}` is set by `SessionViewerPanel`. `depth` is the anchor depth when the server lists the thread, else parent depth + 1.
+  - A nested tab opens from an Explore button on a reply unit, or from the "Ask Little Tutor" button shown for a selection inside one persisted reply. The panel calls `listExplorations(<tutor session id>)` to reuse an existing child.
+  - The body passes `parentSessionId` = the tutor thread's own session id, `sourceMessageId` = the reply's integer id, and, for a unit, `unitContract: "lu1"`, `unitId` and `unitHash`.
+  - The local selection handler is a small copy of `ChatWorkspace`'s: mouse, pointer and key triggers only, with no debounced `selectionchange`.
+- **Breadcrumb** (`nav` named "Breadcrumb"): Lesson, then each ancestor quote, then this tab's quote, each cut to 40 characters.
+  - **Back** appears only when the parent tab is still open.
+  - **Return to lesson** finds `[data-chat-message-id="<root.messageId>"]` in the document, then `[data-unit-id="<root.unitId>"]` inside it. It calls `scrollIntoView({block:"center"})` and `focus()` on the unit, or on the message when the unit is missing. The panel stays open. The button is disabled for `off_branch`, `source_deleted` and `ungrounded`.
+- **Depth limit.** At depth 3 (`nesting.depth >= 3`) the unit Explore buttons and the selection affordance are not rendered. A server "Exploration depth limit reached" error shows in the existing inline `thread.error` row.
+- **Known limits.** `/explorations` lists direct children only, so nested tabs are not restored after a reload (only depth-1 tabs are stored). Return to lesson does nothing when the lesson message is not in the DOM.
+
 ## Depends on / used by
 
 External imports: `lucide-react`, `react`, `react-dom`, `react-i18next`.

@@ -101,8 +101,10 @@ import { listCourses, type StudyCourse } from "@/lib/courses-api";
 import { consumePendingPrompt } from "@/lib/pending-prompt";
 import {
   fetchSessionAskHint,
+  getLessonCapabilities,
   updateSessionOrganization,
 } from "@/lib/session-api";
+import { type LessonUnit, unitHash } from "@/lib/lesson-units";
 import {
   DEFAULT_QUIZ_CONFIG,
   buildQuizWSConfig,
@@ -276,6 +278,7 @@ export default function ChatWorkspace() {
     setPersonaSelection,
     setResourceSelection,
     setReplyLanguageOverride,
+    setLessonMode,
     sendMessage,
     cancelStreamingTurn,
     submitUserReply,
@@ -315,6 +318,25 @@ export default function ChatWorkspace() {
         }
       });
   }, [setReplyLanguageOverride, state.sessionKey, t]);
+
+  // Lesson mode is an internal, per-conversation opt-in: the toggle exists only
+  // while the server's reader flag is on, and units render only when both hold.
+  const [lessonReaderFlag, setLessonReaderFlag] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void getLessonCapabilities().then((caps) => {
+      if (live) setLessonReaderFlag(caps.reader);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const lessonReader = lessonReaderFlag && state.lessonMode === true;
+  const toggleLessonMode = useCallback(() => {
+    void setLessonMode(!state.lessonMode).catch((error: unknown) => {
+      notify(error instanceof Error ? error.message : t("Action failed"));
+    });
+  }, [setLessonMode, state.lessonMode, t]);
 
   const resourceReuse = useResourceReusePolicy(state.sessionKey || "draft", state.messages[0]?.id);
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
@@ -1781,6 +1803,28 @@ export default function ChatWorkspace() {
     window.getSelection()?.removeAllRanges();
   }, [selectionTutorPrompt, state.language, state.sessionId]);
 
+  const exploreLessonUnit = useCallback(
+    (messageId: number, unit: LessonUnit, text: string) => {
+      const source = state.messages.find((message) => message.id === messageId);
+      if (!source) return;
+      viewerPanelRef.current?.openSelectionTutorTab(
+        {
+          // The server keeps at most 500 characters of the quote.
+          selectedText: Array.from(normalizeSelectedText(text)).slice(0, 500).join(""),
+          parentSessionId: state.sessionId,
+          sourceMessageId: messageId,
+          sourceMessageText: source.content,
+          sourceMessageRole: source.role,
+          unitContract: "lu1",
+          unitId: unit.id,
+          unitHash: unitHash(text),
+        },
+        state.language,
+      );
+    },
+    [state.language, state.messages, state.sessionId],
+  );
+
   const handleMessagesCopy = useCallback(
     (event: React.ClipboardEvent<HTMLDivElement>) => {
       const selection = window.getSelection();
@@ -2498,6 +2542,16 @@ export default function ChatWorkspace() {
                 ) : null}
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
+                {lessonReaderFlag ? (
+                  <HeaderActionButton
+                    onClick={toggleLessonMode}
+                    disabled={!state.sessionId}
+                    active={state.lessonMode === true}
+                    icon={GraduationCap}
+                    label={t("Lesson mode")}
+                    title={t("Explore replies part by part")}
+                  />
+                ) : null}
                 <HeaderActionButton
                   onClick={() => setShowSaveModal(true)}
                   disabled={!chatSavePayload}
@@ -2623,6 +2677,8 @@ export default function ChatWorkspace() {
                         onDeleteTurn={deleteTurn}
                         onDiscardFailedSubmission={discardFailedSubmission}
                         onRetryFailedSubmission={retryFailedSubmission}
+                        lessonReader={lessonReader}
+                        onExploreUnit={exploreLessonUnit}
                         selectedBranches={state.selectedBranches}
                         onEditMessage={editMessage}
                         onSwitchBranch={switchBranch}

@@ -114,6 +114,32 @@ This contract owns 40 eligible files, including nested modules/assets listed bel
 - **Session change.** Tabs are wiped when the session changes, except when a draft (`null`) gets its first id.
 - **Known limit.** The first reply navigates from `/chat` to `/chat/<id>`, which remounts the page. A tutor tab opened before that, with no message sent yet, is lost. A thread that has messages is recovered.
 
+### Lesson units renderer (PR2, spec/egm/design_draft.md TP2.5-TP2.6)
+
+- `[web/components/chat/home/LessonUnits.tsx:LessonUnits]` takes `rawContent`, the display `content`, `lessonUnits`, `streaming`, `onExplore(unit, text)` and `exploreDisabledReason`.
+- **What it renders.**
+  - Settled with valid `lesson_units`: one `AssistantResponse` per unit, fed `normalizeMarkdownForDisplay(sliceByCodePoints(raw, start, end))`, in an element with `data-unit-id`, `data-unit-kind`, a roving `tabindex` (ArrowUp/ArrowDown move focus) and `Enter` to explore.
+  - Streaming, or a legacy message with no `lesson_units`: provisional units from `lessonUnitsMetadata(raw)`. Display only.
+  - Invalid, `fallback` or empty units, a live `<think` block, or a render error (error boundary): the whole message through one `AssistantResponse` on `content`, with a single `console.info` reason.
+- **Explore.**
+  - There is one hover/focus-revealed button per non-`next` unit.
+  - `onExplore` fires only for settled units; while streaming the button is `aria-disabled` with "Available when this part finishes".
+- **Reconcile.**
+  - Provisional and matching settled units use ordinal React keys, so the DOM is preserved (`reconcileUnits` = match). Ids change as the last unit grows, so ids cannot be keys while streaming.
+  - On a rebuild the units are keyed by id and remount, and focus moves to the settled unit containing the offset of the previously focused unit, else to the container.
+  - There is no scroll restoration.
+
+### Nested tutor tabs (PR2, spec/egm/design_draft.md TP3.3)
+
+- `SessionViewerPanel` opens tutor tabs through an internal `openTutorTab(selection, language, parent?)`. The public `openSelectionTutorTab` handle is unchanged and calls it without `parent`.
+- **Nested open.**
+  - The tab's `questionKey` is built from `selection.parentSessionId ?? sessionId`, so a nested selection is a child of the tutor thread.
+  - The existing-thread lookup uses `listExplorations(selection.parentSessionId)`.
+  - The tab's `tutorNesting` is `{depth: existing anchor depth ?? parent depth + 1, crumbs: [...parent crumbs, parent quote], parentTabId, root: parent root}`.
+  - A root tab gets `{depth: 1, crumbs: [], parentTabId: null, root: {messageId, unitId}}`; the active context's depth is then replaced by the listed anchor depth when the server lists the thread.
+- **Wiring into the body.** `QuizFollowupTabBody` receives `lessonReader` (from the reader capability), `onOpenNested` (only while the explorations flag is on) and `onBack` (only while the parent tab is open).
+- **Storage.** Only tabs with no `parentTabId` are persisted; nested tabs are not restored on reload.
+
 ## Depends on / used by
 
 External imports: `framer-motion`, `lucide-react`, `next/dynamic`, `next/link`, `next/navigation`, `react`, `react-i18next`.

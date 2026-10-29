@@ -40,6 +40,34 @@ def turn_status_stamping_enabled() -> bool:
         return False
 
 
+def lesson_units_for_insert(content: str, *, lesson_mode: bool, tutor: bool) -> dict[str, Any]:
+    """``{"lesson_units": ...}`` to merge into a reply's metadata at insert, or ``{}``.
+
+    Only for lesson sessions and Selection Tutor replies, with the reader flag
+    on (design TP2.3). Never raises: it runs on the cancel path too.
+    """
+    if not (lesson_mode or tutor):
+        return {}
+    try:
+        from deeptutor.capabilities.lesson.units import lesson_units_metadata
+        from deeptutor.services.config.runtime_settings import lesson_flags
+
+        if not lesson_flags()["reader"]:
+            return {}
+        meta = lesson_units_metadata(content)
+    except Exception:
+        logger.warning("lesson units not computed", exc_info=True)
+        return {}
+    logger.info(
+        "lesson.units status=%s reason=%s units=%d tutor=%s",
+        meta["status"],
+        meta["reason"],
+        len(meta["units"]),
+        tutor,
+    )
+    return {"lesson_units": meta}
+
+
 def supports_grounded_anchors(store: Any) -> bool:
     """True for stores with integer message ids and branch paths (SQLite).
 

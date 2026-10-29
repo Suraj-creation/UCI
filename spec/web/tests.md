@@ -458,6 +458,21 @@ The BFS test-layout listing contains 397 files:
   - E2E-4: after a reload, the same thread is reopened, exactly one thread exists, `source_present`, and the lesson keeps one reply;
   - E2E-6: a cancelled reply is stored partially with `turn_status=cancelled`.
 
+### Lesson reader tests (PR2)
+
+- **Vitest:** `tests/lesson-units-render.spec.tsx` (units render with `data-unit-id`; malformed and `fallback` metadata render whole; no explore button on `next`; explore disabled while streaming; roving focus; AT16 text equality; `ChatMessageList` uses units only when `lessonReader` is set). `tests/lesson-units-reconcile.spec.tsx` (match keeps DOM nodes, differing ids rebuild, focus follows the offset, no explore from provisional units).
+- `scripts/e2e-fixture-stack.mjs` also sets `DEEPTUTOR_LESSON_READER` (default `1`) in the throwaway stack.
+
+### Nested tutor tests (PR2)
+
+- **Vitest:** `tests/selection-tutor-nested.spec.tsx`, using the real `SessionViewerPanel` with the composer stubbed to print its parent and source ids. It checks:
+  - the breadcrumb chain;
+  - a nested open uses the tutor child session as `parentSessionId` and the reply id as the source;
+  - Back returns to the parent tab;
+  - Explore is hidden at depth 3;
+  - Return to lesson calls `focus()` on the root passage's `[data-unit-id]` element and leaves the tab open.
+- `tests/selection-tutor-reattach.spec.tsx` now queries "Close tab" with `hidden: true`, because the panel is `aria-hidden` for its first two animation frames, which made the test flaky.
+
 ## Depends on / used by
 
 The scripts depend on installed TypeScript, Node, Vitest/jsdom and Playwright. Package test/check/audit commands select runners; production application behavior is separate from this test layout.

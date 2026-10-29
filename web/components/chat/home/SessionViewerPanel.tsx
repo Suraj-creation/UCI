@@ -67,6 +67,7 @@ import {
   useAllFollowupThreads,
   type QuizFollowupTabContext,
   type TutorAnchorState,
+  type TutorNesting,
 } from "@/context/QuizFollowupContext";
 import type { GeogebraTabPayload } from "@/context/GeogebraTabContext";
 import { apiUrl } from "@/lib/api";
@@ -562,11 +563,13 @@ function SessionViewerPanelInner(
       language: string,
       followupSessionId: string | null,
       grounded: boolean,
+      nesting?: TutorNesting,
     ): ViewerTab => {
       const selectedText = normalizeSelectedText(selection.selectedText);
+      // A nested selection is a child of the tutor thread, not of the lesson.
       const questionKey = selectionTutorKey(
         selectedText,
-        sessionId,
+        selection.parentSessionId ?? sessionId,
         selection.sourceMessageId,
         selection.unitId,
       );
@@ -592,9 +595,18 @@ function SessionViewerPanelInner(
           followupSessionId,
           language,
           tabLabel: t("Little Tutor"),
+          tutorNesting: nesting ?? {
+            depth: 1,
+            crumbs: [],
+            parentTabId: null,
+            root: {
+              messageId: selection.sourceMessageId,
+              unitId: selection.unitId ?? null,
+            },
+          },
           tutorSelection: {
             selectedText,
-            parentSessionId: sessionId,
+            parentSessionId: selection.parentSessionId ?? sessionId,
             sourceMessageId: selection.sourceMessageId,
             sourceMessageText: selection.sourceMessageText,
             sourceMessageRole: selection.sourceMessageRole,
@@ -613,20 +625,41 @@ function SessionViewerPanelInner(
     [sessionId, t],
   );
 
-  const openSelectionTutorTab = useCallback(
-    (selection: SelectionTutorContext, language: string) => {
+  // `parent` is set when the selection was made inside an open tutor tab: the
+  // new tab then continues that tab's chain one level deeper.
+  const openTutorTab = useCallback(
+    (
+      selection: SelectionTutorContext,
+      language: string,
+      parent?: { tabId: string; context: QuizFollowupTabContext },
+    ) => {
       if (!normalizeSelectedText(selection.selectedText)) return;
-      void loadExplorations().then(({ caps, rows }) => {
-        const existing = findExplorationForSelection(rows, {
+      void loadExplorations().then(async ({ caps, rows }) => {
+        // The list holds only direct children, so a nested selection asks
+        // for the children of its own (tutor) parent session.
+        let candidates = rows;
+        if (parent && selection.parentSessionId && selection.parentSessionId !== sessionId) {
+          candidates = await listExplorations(selection.parentSessionId).catch(() => []);
+        }
+        const existing = findExplorationForSelection(candidates, {
           selectedText: selection.selectedText,
           sourceMessageId: selection.sourceMessageId,
           unitId: selection.unitId,
         });
+        const parentNesting = parent?.context.tutorNesting;
         const tab = buildSelectionTutorTab(
           selection,
           language,
           existing?.session_id ?? null,
           caps.grounded_exploration_anchors,
+          parent && parentNesting
+            ? {
+                depth: existing?.anchor.depth ?? parentNesting.depth + 1,
+                crumbs: [...parentNesting.crumbs, parent.context.question.question],
+                parentTabId: parent.tabId,
+                root: parentNesting.root,
+              }
+            : undefined,
         );
         setTabs((prev) => {
           const existingIdx = prev.findIndex((item) => item.id === tab.id);
@@ -639,7 +672,12 @@ function SessionViewerPanelInner(
         onAutoOpen();
       });
     },
-    [buildSelectionTutorTab, loadExplorations, onAutoOpen],
+    [buildSelectionTutorTab, loadExplorations, onAutoOpen, sessionId],
+  );
+  const openSelectionTutorTab = useCallback(
+    (selection: SelectionTutorContext, language: string) =>
+      openTutorTab(selection, language),
+    [openTutorTab],
   );
 
   // Restore the tutor tabs that were open for this session, but only those
@@ -690,7 +728,10 @@ function SessionViewerPanelInner(
     () =>
       JSON.stringify(
         tabs.flatMap((tab): StoredTutorTab[] => {
-          if (tab.kind !== "selection-tutor") return [];
+          // Nested tabs are not restored: the list holds direct children only.
+          if (tab.kind !== "selection-tutor" || tab.context.tutorNesting?.parentTabId) {
+            return [];
+          }
           const { context } = tab;
           const child =
             context.followupSessionId ?? threads[context.questionKey]?.sessionId;
@@ -895,9 +936,14 @@ function SessionViewerPanelInner(
     } else if (lessonCaps?.explorations && !lessonCaps.grounded_exploration_anchors) {
       anchorState = "source_unverified";
     }
-    return anchorState === context.anchorState
+    const depth = row?.anchor.depth;
+    const tutorNesting =
+      context.tutorNesting && depth !== undefined && depth !== context.tutorNesting.depth
+        ? { ...context.tutorNesting, depth }
+        : context.tutorNesting;
+    return anchorState === context.anchorState && tutorNesting === context.tutorNesting
       ? context
-      : { ...context, anchorState };
+      : { ...context, anchorState, tutorNesting };
   }, [activeTab, threads, explorations, lessonCaps, visibleMessageIds]);
 
   const openLocalFile = useCallback(
@@ -979,6 +1025,22 @@ function SessionViewerPanelInner(
           <QuizFollowupTabBody
             key={activeTab.context.questionKey}
             context={activeTutorContext}
+            lessonReader={lessonCaps?.reader === true}
+            onOpenNested={
+              explorationsEnabled
+                ? (selection) =>
+                    openTutorTab(selection, activeTutorContext.language, {
+                      tabId: activeTab.id,
+                      context: activeTutorContext,
+                    })
+                : undefined
+            }
+            onBack={
+              activeTutorContext.tutorNesting?.parentTabId &&
+              tabs.some((tab) => tab.id === activeTutorContext.tutorNesting?.parentTabId)
+                ? () => setActiveTabId(activeTutorContext.tutorNesting?.parentTabId ?? null)
+                : undefined
+            }
           />
         ) : activeTab?.kind === "geogebra" ? (
           <GeogebraTabBody key={activeTab.id} script={activeTab.script} />

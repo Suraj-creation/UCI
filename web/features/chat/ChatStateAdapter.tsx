@@ -49,6 +49,7 @@ import {
   updateBranchSelection,
   updateSessionTitle,
   updateSessionReplyLanguage,
+  updateSessionLessonMode,
   type MessageTracePage,
   type SessionMessage,
   type OrphanedFailedTurn,
@@ -66,6 +67,7 @@ import {
   repairChineseEmphasis,
 } from "@/lib/markdown-display";
 import { normalizeMessageContent } from "@/lib/message-content";
+import type { LessonUnitsMeta } from "@/lib/lesson-units";
 import {
   buildVisiblePath,
   persistedBranchSelections,
@@ -212,6 +214,8 @@ export interface ChatState {
   language: string;
   /** Explicit conversation choice; null follows the account reply language. */
   replyLanguageOverride: string | null;
+  /** Per-conversation lesson opt-in (`preferences.lesson_mode`). */
+  lessonMode?: boolean;
   /** Edit-branching: keyed by stringified parent_message_id (or "null"
    *  for the root). Empty means "default to latest sibling everywhere". */
   selectedBranches: Record<string, number>;
@@ -329,6 +333,8 @@ export interface MessageItem {
   /** Original model text accumulated during a live stream. Kept separate from
    * `content`, which may be Markdown-normalized for display. */
   rawContent?: string;
+  /** Server-written instructional units (`metadata.lesson_units`); spans index `rawContent`. */
+  lessonUnits?: LessonUnitsMeta;
   capability?: string;
   events?: StreamEvent[];
   attachments?: MessageAttachment[];
@@ -389,6 +395,7 @@ interface SessionSnapshot {
   resourceSelection?: ResourceSelection;
   language?: string;
   replyLanguageOverride?: string | null;
+  lessonMode?: boolean;
   selectedBranches?: Record<string, number>;
 }
 
@@ -408,6 +415,7 @@ type Action =
   | { type: "SET_RESOURCE_SELECTION"; selection: ResourceSelection }
   | { type: "SET_LANGUAGE"; lang: string }
   | { type: "SET_REPLY_LANGUAGE_OVERRIDE"; key: string; language: string | null }
+  | { type: "SET_LESSON_MODE"; key: string; enabled: boolean }
   | {
       type: "ADD_USER_MSG";
       key: string;
@@ -450,6 +458,7 @@ type Action =
       turnId?: string | null;
       userMessageId?: number | null;
       assistantMessageId?: number | null;
+      lessonUnits?: LessonUnitsMeta | null;
     }
   | {
       type: "SET_MESSAGE_TRACE";
@@ -749,6 +758,17 @@ function reducer(state: ProviderState, action: Action): ProviderState {
             replyLanguageOverride: action.language,
             language: action.language ?? readStoredResponseLanguage(),
           },
+        },
+      };
+    }
+    case "SET_LESSON_MODE": {
+      const session = state.sessions[action.key];
+      if (!session) return state;
+      return {
+        ...state,
+        sessions: {
+          ...state.sessions,
+          [action.key]: { ...session, lessonMode: action.enabled },
         },
       };
     }
@@ -1261,6 +1281,10 @@ function reducer(state: ProviderState, action: Action): ProviderState {
               action.replyLanguageOverride !== undefined
                 ? action.replyLanguageOverride
                 : existing.replyLanguageOverride,
+            lessonMode:
+              action.lessonMode !== undefined
+                ? action.lessonMode
+                : existing.lessonMode,
             selectedBranches:
               action.selectedBranches ?? existing.selectedBranches,
             updatedAt: Date.now(),
@@ -1301,14 +1325,29 @@ function reducer(state: ProviderState, action: Action): ProviderState {
           assistantMessageId: action.assistantMessageId,
         },
       );
-      if (!result.changed) return state;
+      // The server's spans index the stored (stripped) text, so align the live
+      // raw copy's outer whitespace before the renderer validates them.
+      const lessonUnits = action.lessonUnits;
+      const messages =
+        lessonUnits && action.assistantMessageId != null
+          ? result.messages.map((message) =>
+              message.role === "assistant" && message.id === action.assistantMessageId
+                ? {
+                    ...message,
+                    lessonUnits,
+                    rawContent: (message.rawContent ?? message.content).trim(),
+                  }
+                : message,
+            )
+          : result.messages;
+      if (!result.changed && messages === result.messages) return state;
       return {
         ...state,
         sessions: {
           ...state.sessions,
           [action.key]: {
             ...session,
-            messages: result.messages,
+            messages,
             selectedBranches: result.selectedBranches,
             updatedAt: Date.now(),
           },
@@ -1551,6 +1590,7 @@ interface ChatContextValue {
   setResourceSelection: (selection: ResourceSelection) => void;
   setLanguage: (lang: string) => void;
   setReplyLanguageOverride: (language: string | null) => Promise<void>;
+  setLessonMode: (enabled: boolean) => Promise<void>;
   sendMessage: (
     content: string,
     attachments?: OutgoingAttachment[],
@@ -1879,7 +1919,11 @@ export function ChatStateAdapterProvider({
   // ``loadSession`` in source order) can trigger a server refresh after
   // a turn finishes without taking a stale closure of ``loadSession``.
   const loadSessionRef = useRef<
-    ((sessionId: string) => Promise<MessageItem[] | undefined>) | null
+    | ((
+        sessionId: string,
+        options?: { revalidate?: boolean },
+      ) => Promise<MessageItem[] | undefined>)
+    | null
   >(null);
   const principalRef = useRef(recoveryPrincipal());
   const principalResolvedRef = useRef(principalRef.current !== null);
@@ -1992,6 +2036,16 @@ export function ChatStateAdapterProvider({
               message.role === "assistant"
                 ? normalizeMarkdownForDisplay(raw)
                 : raw,
+            ...(message.role === "assistant"
+              ? {
+                  // Unit spans index the raw stored text, not the display text.
+                  rawContent: raw,
+                  ...(message.metadata?.lesson_units &&
+                  typeof message.metadata.lesson_units === "object"
+                    ? { lessonUnits: message.metadata.lesson_units as LessonUnitsMeta }
+                    : {}),
+                }
+              : {}),
             capability: message.capability || "",
             events: Array.isArray(message.events) ? message.events : [],
             attachments,
@@ -2177,6 +2231,7 @@ export function ChatStateAdapterProvider({
         const doneMeta = event.metadata as {
           user_message_id?: number;
           assistant_message_id?: number;
+          lesson_units?: LessonUnitsMeta;
         } | null;
         const userMessageId = doneMeta?.user_message_id ?? null;
         const assistantMessageId = doneMeta?.assistant_message_id ?? null;
@@ -2190,6 +2245,7 @@ export function ChatStateAdapterProvider({
             turnId: event.turn_id || null,
             userMessageId,
             assistantMessageId,
+            lessonUnits: doneMeta?.lesson_units ?? null,
           });
           if (assistantMessageId != null) {
             // Compact the trace from the reducer, which sees the just-arrived
@@ -2657,6 +2713,7 @@ export function ChatStateAdapterProvider({
         // default. The dedicated selector is the durable conversation choice.
         language: replyLanguageOverride ?? readStoredResponseLanguage(),
         replyLanguageOverride,
+        lessonMode: session.preferences?.lesson_mode === true,
         selectedBranches: normalizeSelectedBranches(
           session.preferences?.selected_branches,
         ),
@@ -3285,6 +3342,13 @@ export function ChatStateAdapterProvider({
         status: pendingSubmission && !turnId ? "failed" : "cancelled",
         submissionFailed: Boolean(pendingSubmission && !turnId),
       });
+      // The cancelled partial is stored server-side with its units; the
+      // client only learns them (and the message id) from a refetch.
+      if (turnId && session.sessionId) {
+        void loadSessionRef.current?.(session.sessionId, { revalidate: true })?.catch(() => {
+          /* non-fatal: the partial stays readable, just not explorable */
+        });
+      }
     }
   }, []);
 
@@ -3529,6 +3593,7 @@ export function ChatStateAdapterProvider({
       currentStage: current.currentStage,
       language: current.language,
       replyLanguageOverride: current.replyLanguageOverride,
+      lessonMode: current.lessonMode,
       selectedBranches: current.selectedBranches,
       lastTurnFailed: isFailedTurnVisible(
         current.messages,
@@ -3638,6 +3703,19 @@ export function ChatStateAdapterProvider({
       key,
       language: isResponseLanguage(saved) ? saved : null,
     });
+  }, []);
+
+  const setLessonMode = useCallback(async (enabled: boolean) => {
+    const currentState = stateRef.current;
+    const key = currentState.selectedKey;
+    const session = key ? currentState.sessions[key] : undefined;
+    if (!key || !session?.sessionId) return;
+    const updated = await updateSessionLessonMode(
+      session.sessionId,
+      enabled,
+      session.workspaceId ?? undefined,
+    );
+    dispatch({ type: "SET_LESSON_MODE", key, enabled: updated.preferences?.lesson_mode === true });
   }, []);
 
   const renameSessionTitle = useCallback(async (title: string) => {
@@ -3901,6 +3979,7 @@ export function ChatStateAdapterProvider({
       setResourceSelection,
       setLanguage,
       setReplyLanguageOverride,
+      setLessonMode,
       sendMessage,
       cancelStreamingTurn,
       submitUserReply,
@@ -3935,6 +4014,7 @@ export function ChatStateAdapterProvider({
       setResourceSelection,
       setLanguage,
       setReplyLanguageOverride,
+      setLessonMode,
       sendMessage,
       cancelStreamingTurn,
       submitUserReply,

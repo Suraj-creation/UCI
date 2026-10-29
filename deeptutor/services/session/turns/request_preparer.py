@@ -190,6 +190,9 @@ class TurnRequestPreparer:
         if reply_language_override:
             payload["language"] = reply_language_override
         payload["_reply_language_fixed"] = bool(reply_language_override)
+        # Per-session lesson opt-in (owner decision OD1); read by the executor
+        # to write instructional units at insert (design TP2.3).
+        payload["_lesson_mode"] = bool(preferences.get("lesson_mode"))
 
         # Freeze the content binding at admission, before scheduling the turn.
         # Existing conversations are moved through the organization endpoint;

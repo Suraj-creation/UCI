@@ -155,6 +155,24 @@ This contract owns 28 eligible files, including nested modules/assets listed bel
 - `ChatWorkspace.handleMessagesSelection` is also triggered by `onPointerUp` and by a 150 ms debounced document `selectionchange` scoped to the messages container. The min-length and same-message rules are unchanged, and there is still a single affordance.
 - `visibleMessageIds` (`buildVisiblePath(state.messages, state.selectedBranches)`) is passed to `SessionViewerPanel` for the `ok` / `off_branch` derivation.
 
+### Lesson reader (PR2, spec/egm/design_draft.md TP2.3-TP2.6)
+
+- **State (`ChatStateAdapter.tsx`).**
+  - `MessageItem.lessonUnits?: LessonUnitsMeta`; the session entry and `ChatState` carry `lessonMode` (`preferences.lesson_mode`), set on load and by `SET_LESSON_MODE`.
+  - Hydration keeps `rawContent` (the raw stored text) for assistant rows and copies `metadata.lesson_units`. Spans index `rawContent`, never the display `content`.
+  - `RECONCILE_TURN` carries `lessonUnits` from the DONE metadata and trims the live `rawContent` so its outer whitespace matches the server's stripped text.
+  - `cancelStreamingTurn` reloads the session with `loadSessionRef.current(sessionId, { revalidate: true })` after `STREAM_END(cancelled)`, so the stored units and the message id arrive. One refetch is made; if the server has not stored the partial yet, the message stays provisional and not explorable.
+  - `setLessonMode(enabled)` calls `updateSessionLessonMode` and stores the saved value.
+- **`ChatWorkspace`.**
+  - It reads `getLessonCapabilities().reader`. While the flag is on, the header shows a "Lesson mode" toggle (disabled for a draft with no session id).
+  - `lessonReader = reader flag && state.lessonMode` is passed to `ChatMessageList`.
+  - `exploreLessonUnit(messageId, unit, text)` calls `openSelectionTutorTab` with `selectedText` = the unit text (normalised, cut to 500 code points), `sourceMessageId`, `unitContract: "lu1"`, `unitId` and `unitHash: unitHash(text)` (full SHA-256).
+- **`ChatMessageList` / `AssistantMessage`.**
+  - With `lessonReader`, the plain body, and a segment-layout answer block that equals the whole `msg.content`, render `LessonUnits` instead of `AssistantResponse`.
+  - Process fold, research, quiz and visualise branches are untouched.
+  - Only a positive integer message id can explore; otherwise `exploreDisabledReason` is "Available when this part finishes".
+- **Known limits.** There is no custom scroll restoration on a rebuild. A streamed message whose live text differs from the stored text beyond outer whitespace (think tags, zh emphasis repair) fails span validation and renders whole. A segment layout whose answer block is only part of the message renders as today.
+
 ## Depends on / used by
 
 External imports: `i18next`, `lucide-react`, `next/dynamic`, `next/link`, `next/navigation`, `react`, `react-dom`, `react-i18next`.

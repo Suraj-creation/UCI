@@ -184,3 +184,36 @@ def test_turn_status_stamping_never_raises(monkeypatch) -> None:
 
     monkeypatch.setattr(runtime_settings, "lesson_flags", boom)
     assert explorations.turn_status_stamping_enabled() is False
+
+
+def test_lesson_units_written_only_for_lesson_or_tutor_with_reader_flag(monkeypatch) -> None:
+    text = "## Base case\n\nStop here.\n\nNext: the call stack."
+    flags = {"explorations": False, "reader": False, "generation": False}
+    monkeypatch.setattr(runtime_settings, "lesson_flags", lambda: flags)
+    assert explorations.lesson_units_for_insert(text, lesson_mode=True, tutor=False) == {}
+    flags["reader"] = True
+    assert explorations.lesson_units_for_insert(text, lesson_mode=False, tutor=False) == {}
+    for lesson_mode, tutor in ((True, False), (False, True)):
+        meta = explorations.lesson_units_for_insert(text, lesson_mode=lesson_mode, tutor=tutor)
+        assert meta["lesson_units"]["status"] == "ok"
+        assert [u["kind"] for u in meta["lesson_units"]["units"]] == ["section", "next"]
+
+
+def test_lesson_units_for_insert_never_raises(monkeypatch) -> None:
+    def boom():
+        raise OSError("settings unreadable")
+
+    monkeypatch.setattr(runtime_settings, "lesson_flags", boom)
+    assert explorations.lesson_units_for_insert("x", lesson_mode=True, tutor=False) == {}
+
+
+def test_lesson_mode_endpoint_writes_preference(tmp_path, monkeypatch) -> None:
+    store = SQLiteSessionStore(tmp_path / "chat.db")
+    lesson, _, _ = _seed(store)
+    monkeypatch.setattr(sessions_router, "get_session_store", lambda: store)
+    app = FastAPI()
+    app.include_router(sessions_router.router, prefix="/api/sessions")
+    with TestClient(app) as client:
+        res = client.patch(f"/api/sessions/{lesson}/lesson-mode", json={"enabled": True})
+        assert res.json()["session"]["preferences"]["lesson_mode"] is True
+        assert client.patch("/api/sessions/missing/lesson-mode", json={"enabled": True}).status_code == 404

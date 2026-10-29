@@ -141,6 +141,9 @@ vi.mock('@/lib/courses-api', () => ({
 
 vi.mock('@/lib/session-api', () => ({
   fetchSessionAskHint: vi.fn(async () => ''),
+  getLessonCapabilities: vi.fn(async () => ({
+    explorations: false, reader: false, generation: false, grounded_exploration_anchors: false,
+  })),
   updateSessionOrganization: vi.fn(async () => ({})),
 }))
 

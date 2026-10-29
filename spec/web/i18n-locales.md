@@ -44,6 +44,10 @@ Three new keys are added to en, zh, de and pl:
 
 fr and uk are deferred and fall back to English, within their audit floors.
 
+### Lesson experience strings (PR2)
+
+Four more keys are added to en, zh, de and pl: "Available when this part finishes", "Explore this part", "Lesson mode" and "Explore replies part by part". fr and uk fall back to English.
+
 ## Depends on / used by
 
 External imports: `i18next`, `react`, `react-i18next`.

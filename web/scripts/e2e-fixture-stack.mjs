@@ -41,6 +41,7 @@ const fixtureEnv = {
   DEEPTUTOR_HOME: home,
   DEEPTUTOR_TURN_E2E_FIXTURE: "1",
   DEEPTUTOR_LESSON_EXPLORATIONS: process.env.DEEPTUTOR_LESSON_EXPLORATIONS ?? "1",
+  DEEPTUTOR_LESSON_READER: process.env.DEEPTUTOR_LESSON_READER ?? "1",
 };
 const children = [];
 

@@ -8,6 +8,8 @@ import { browserReturnPath, loginHref } from "@/shared/auth/return-url";
 
 export interface LessonCapabilities {
   explorations: boolean;
+  reader: boolean;
+  generation: boolean;
   grounded_exploration_anchors: boolean;
 }
 
@@ -26,11 +28,19 @@ async function sessionStoreCapabilities(): Promise<SessionStoreCapabilities> {
       return {
         submission_replacement: raw?.submission_replacement === true,
         explorations: lesson.explorations === true,
+        reader: lesson.reader === true,
+        generation: lesson.generation === true,
         grounded_exploration_anchors: raw?.grounded_exploration_anchors === true,
       };
     });
   } catch {
-    return { submission_replacement: false, explorations: false, grounded_exploration_anchors: false };
+    return {
+      submission_replacement: false,
+      explorations: false,
+      reader: false,
+      generation: false,
+      grounded_exploration_anchors: false,
+    };
   }
 }
 
@@ -40,8 +50,9 @@ export async function supportsSubmissionReplacement(): Promise<boolean> {
 }
 
 export async function getLessonCapabilities(): Promise<LessonCapabilities> {
-  const { explorations, grounded_exploration_anchors } = await sessionStoreCapabilities();
-  return { explorations, grounded_exploration_anchors };
+  const { explorations, reader, generation, grounded_exploration_anchors } =
+    await sessionStoreCapabilities();
+  return { explorations, reader, generation, grounded_exploration_anchors };
 }
 
 export interface SessionMessage {
@@ -151,6 +162,8 @@ export interface SessionPreferences {
   language?: string;
   /** Null/absent follows the account default; a code fixes this conversation. */
   reply_language_override?: string | null;
+  /** Per-conversation lesson opt-in (reader flag must also be on). */
+  lesson_mode?: boolean;
   llm_selection?: LLMSelection | null;
   /** Persistent mastery state associated with this conversation. */
   mastery_path_id?: string;
@@ -455,6 +468,24 @@ export async function updateSessionReplyLanguage(
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ language }),
+    },
+  );
+  const data = await expectJson<{ session: { preferences?: SessionPreferences } }>(response);
+  invalidateClientCache("sessions:");
+  return data.session;
+}
+
+export async function updateSessionLessonMode(
+  sessionId: string,
+  enabled: boolean,
+  workspaceId?: string,
+): Promise<{ preferences?: SessionPreferences }> {
+  const response = await apiFetch(
+    apiUrl(scopedUrl(`/api/sessions/${sessionId}/lesson-mode`, workspaceId)),
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
     },
   );
   const data = await expectJson<{ session: { preferences?: SessionPreferences } }>(response);

@@ -1,0 +1,226 @@
+"use client";
+
+import {
+  Component,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { GraduationCap } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import AssistantResponse from "@/components/common/AssistantResponse";
+import type { StreamEvent } from "@/features/chat/model/protocol";
+import {
+  type LessonUnit,
+  type LessonUnitsMeta,
+  lessonUnitsMetadata,
+  reconcileUnits,
+  sliceByCodePoints,
+  validateLessonUnits,
+} from "@/lib/lesson-units";
+import { normalizeMarkdownForDisplay } from "@/lib/markdown-display";
+import Tooltip from "@/shared/ui/Tooltip";
+
+export interface LessonUnitsProps {
+  /** Raw stored (or live) text. Unit spans index this, never the display text. */
+  rawContent: string;
+  /** Display text, rendered whole whenever units cannot be used. */
+  content: string;
+  lessonUnits?: LessonUnitsMeta;
+  streaming: boolean;
+  /** Called for settled, non-`next` units only. */
+  onExplore?: (unit: LessonUnit, text: string) => void;
+  /** Why explore is unavailable right now (shown on the disabled button). */
+  exploreDisabledReason?: string;
+  /** Text size/leading for each rendered unit; the chat default when omitted. */
+  className?: string;
+  language?: string;
+  events?: StreamEvent[];
+  readingMaterialId?: string;
+  readingMaterialRevision?: number;
+}
+
+type Plan = {
+  units: LessonUnit[] | null;
+  provisional: boolean;
+  /** Settled units differ from what was on screen: remount instead of reuse. */
+  rebuilt: boolean;
+  reason: string | null;
+};
+
+function WholeMessage({ content, streaming, ...rest }: LessonUnitsProps) {
+  return (
+    <AssistantResponse
+      content={content}
+      isStreaming={streaming}
+      className={rest.className}
+      language={rest.language}
+      events={rest.events}
+      readingMaterialId={rest.readingMaterialId}
+      readingMaterialRevision={rest.readingMaterialRevision}
+    />
+  );
+}
+
+class UnitsBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.info("[lesson-units] render failed, showing the whole message", error);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function LessonUnitsBody(props: LessonUnitsProps) {
+  const { rawContent, lessonUnits, streaming, onExplore, exploreDisabledReason } = props;
+  const { t } = useTranslation();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const focusOffsetRef = useRef<number | null>(null);
+  const loggedRef = useRef<string | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const provisional = useMemo(() => lessonUnitsMetadata(rawContent), [rawContent]);
+  const plan = useMemo<Plan>(() => {
+    if (streaming && rawContent.includes("<think")) {
+      return { units: null, provisional: true, rebuilt: false, reason: "think_tags" };
+    }
+    if (!streaming && lessonUnits) {
+      const valid = validateLessonUnits(lessonUnits, rawContent);
+      if (!valid.ok) {
+        return { units: null, provisional: false, rebuilt: false, reason: valid.reason };
+      }
+      const match =
+        provisional.status === "ok" && reconcileUnits(provisional.units, valid.units) === "match";
+      return { units: valid.units, provisional: false, rebuilt: !match, reason: null };
+    }
+    if (provisional.status !== "ok") {
+      return { units: null, provisional: true, rebuilt: false, reason: provisional.reason };
+    }
+    return { units: provisional.units, provisional: true, rebuilt: false, reason: null };
+  }, [streaming, rawContent, lessonUnits, provisional]);
+
+  useEffect(() => {
+    if (!plan.reason || loggedRef.current === plan.reason) return;
+    loggedRef.current = plan.reason;
+    console.info(`[lesson-units] rendering the whole message: ${plan.reason}`);
+  }, [plan.reason]);
+
+  const units = plan.units;
+  const unitElement = (index: number) =>
+    rootRef.current?.querySelector<HTMLElement>(`[data-unit-index="${index}"]`) ?? null;
+
+  // A rebuild remounts every unit; if focus was inside one, follow its offset.
+  useLayoutEffect(() => {
+    const offset = focusOffsetRef.current;
+    if (offset == null || !units || plan.provisional || !plan.rebuilt) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    focusOffsetRef.current = null;
+    const index = units.findIndex((unit) => offset >= unit.start && offset < unit.end);
+    (index >= 0 ? unitElement(index) : rootRef.current)?.focus();
+  }, [units, plan.provisional, plan.rebuilt]);
+
+  if (!units) return <WholeMessage {...props} />;
+
+  const reason = streaming ? t("Available when this part finishes") : exploreDisabledReason;
+  const canExplore = !reason && !plan.provisional && Boolean(onExplore);
+  // Ordinal keys keep the DOM across stream -> settled when the units match
+  // (ids change while the last unit grows); a rebuild keys by id and remounts.
+  const keyFor = (unit: LessonUnit, index: number) =>
+    plan.rebuilt && !plan.provisional ? `s-${unit.id}` : `u-${index}`;
+  const active = Math.min(activeIndex, units.length - 1);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number, unit: LessonUnit, text: string) => {
+    if (event.target !== event.currentTarget) return;
+    const move = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (move) {
+      const target = unitElement(index + move);
+      if (!target) return;
+      event.preventDefault();
+      target.focus();
+    } else if (event.key === "Enter" && canExplore && unit.kind !== "next") {
+      event.preventDefault();
+      onExplore?.(unit, text);
+    }
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      tabIndex={-1}
+      data-lesson-units={plan.provisional ? "provisional" : "settled"}
+      className="outline-none"
+      onBlur={(event) => {
+        const next = event.relatedTarget as Node | null;
+        if (next && !rootRef.current?.contains(next)) focusOffsetRef.current = null;
+      }}
+    >
+      {units.map((unit, index) => {
+        const text = sliceByCodePoints(rawContent, unit.start, unit.end);
+        const showButton = unit.kind !== "next" && Boolean(onExplore) && (Boolean(reason) || canExplore);
+        return (
+          <div
+            key={keyFor(unit, index)}
+            data-unit-id={unit.id}
+            data-unit-kind={unit.kind}
+            data-unit-index={index}
+            tabIndex={index === active ? 0 : -1}
+            onFocus={(event) => {
+              if (event.target !== event.currentTarget) return;
+              setActiveIndex(index);
+              focusOffsetRef.current = unit.start;
+            }}
+            onKeyDown={(event) => onKeyDown(event, index, unit, text)}
+            className="group/unit relative rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]/40"
+          >
+            <AssistantResponse
+              content={normalizeMarkdownForDisplay(text)}
+              isStreaming={streaming && index === units.length - 1}
+              className={props.className}
+              language={props.language}
+              events={props.events}
+              readingMaterialId={props.readingMaterialId}
+              readingMaterialRevision={props.readingMaterialRevision}
+            />
+            {showButton ? (
+              <Tooltip label={reason || t("Explore this part")} side="top">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={reason || t("Explore this part")}
+                  aria-disabled={!canExplore}
+                  onClick={() => {
+                    if (canExplore) onExplore?.(unit, text);
+                  }}
+                  className="absolute right-0 top-0 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] opacity-0 shadow-sm transition hover:text-[var(--foreground)] focus-visible:opacity-100 group-focus-within/unit:opacity-100 group-hover/unit:opacity-100 aria-disabled:cursor-not-allowed aria-disabled:text-[var(--muted-foreground)]/50"
+                >
+                  <GraduationCap size={14} strokeWidth={1.8} />
+                </button>
+              </Tooltip>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Renders an assistant answer as instructional units; the whole message on any doubt. */
+export default function LessonUnits(props: LessonUnitsProps) {
+  return (
+    <UnitsBoundary fallback={<WholeMessage {...props} />}>
+      <LessonUnitsBody {...props} />
+    </UnitsBoundary>
+  );
+}

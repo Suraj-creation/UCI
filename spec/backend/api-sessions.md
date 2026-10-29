@@ -93,6 +93,7 @@ These rules come from class-validator bodies as well as Field declarations. Cond
   - It returns 404 for an unknown session, and `[]` when `lesson_experience.explorations` is off.
   - Otherwise it calls `[deeptutor/services/session/explorations.py:list_explorations]`. That returns the direct `selection_tutor` children carrying `preferences.exploration_anchor`, each with an `anchor_state` of `source_present`, `source_deleted`, `ungrounded` or `source_unverified`.
   - The server never reports a thread as confirmed `ok`. For `source_present`, the browser decides between `ok` and `off_branch` from the path it renders.
+- `PATCH /api/sessions/{session_id}/lesson-mode` (body `{"enabled": bool}`, PR2) writes `preferences.lesson_mode` and returns `{session}`; 404 for an unknown session. The server ignores the preference unless `lesson_experience.reader` is on (owner decision OD1: per-session, internal only).
 
 ## Invariants
 

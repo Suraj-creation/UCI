@@ -162,6 +162,12 @@ This contract owns 61 eligible files, including nested modules/assets listed bel
   - `selectionTutorKey(…, unitId?)` includes `unitId` only when it is set, so existing keys are unchanged.
   - `findExplorationForSelection(rows, selection)` matches on the source message id, the normalised quote (cut to 500 characters, like the server) and the unit id.
 
+### Lesson reader plumbing (PR2)
+
+- `LessonCapabilities` now also carries `reader` and `generation` (from `lesson_experience`; false on error).
+- `updateSessionLessonMode(sessionId, enabled, workspaceId?)` calls `PATCH /api/sessions/{id}/lesson-mode` and returns the session preferences. `SessionPreferences` gains `lesson_mode?: boolean`.
+- Client units live in `web/lib/lesson-units.ts` (`splitUnits`, `lessonUnitsMetadata`, `sliceByCodePoints`, `validateLessonUnits`, `reconcileUnits`, `unitHash`).
+
 ## Depends on / used by
 
 External imports: `lucide-react`, `react`.

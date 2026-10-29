@@ -84,12 +84,14 @@ function Panel({
   );
 }
 
-const closeButtons = () => screen.queryAllByRole("button", { name: "Close tab" });
+const closeButtons = () => screen.queryAllByRole("button", { name: "Close tab", hidden: true });
 
 beforeEach(() => {
   sends.count = 0;
   vi.mocked(getLessonCapabilities).mockResolvedValue({
     explorations: true,
+    reader: false,
+    generation: false,
     grounded_exploration_anchors: true,
   });
   vi.mocked(listExplorations).mockResolvedValue([

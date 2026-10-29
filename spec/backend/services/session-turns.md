@@ -67,6 +67,12 @@ The following selectors identify implementation owners. Signatures retain source
   - Cancel path: `terminal_status`.
   - Values: `completed`, `failed` or `cancelled`.
   - The flag check (`turn_status_stamping_enabled`) never raises, so it cannot drop a cancelled reply.
+- **Instructional units (PR2, design TP2.3).** `request_preparer` copies the session's `preferences.lesson_mode` into `payload["_lesson_mode"]` on every turn, regenerate included.
+  - With `lesson_experience.reader` on, the executor merges `lesson_units_for_insert(...)` into the assistant row's metadata for lesson sessions and for Selection Tutor replies: `metadata.lesson_units = {v, status, reason, units}` ([capabilities-lesson](../capabilities-lesson.md)).
+  - Normal path: computed on the final stored content (after the zh emphasis repair) and also added to the DONE event metadata next to `assistant_message_id`.
+  - Cancel path: computed on `partial_content` before the suppressed insert. `lesson_units_for_insert` never raises.
+  - `selection_tutor_context` is initialised to `None` before the turn's `try`, so a cancel before it is resolved cannot raise a `NameError`.
+  - One `lesson.units status=… reason=… units=N tutor=…` log line per insert.
 
 ## Depends on / used by
 
