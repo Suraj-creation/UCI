@@ -1,0 +1,2533 @@
+[
+  {
+    "strategy": "baseline",
+    "id": "L1-llm",
+    "category": "lesson",
+    "total_s": 16.27,
+    "ttft_s": 6.25,
+    "first_unit_s": 6.84,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 1418,
+      "prompt_tokens": 203,
+      "total_tokens": 1621,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Great! I’ll guide you step-by-step from the basics to a deep technical understanding of how large language models (LLMs) work. Since you have no background in machine learning, I’ll start with foundational concepts but keep the explanations rigorous and precise.\n\n---\n\n## 1. What is a Large Language Model (LLM)?\n\nA **large language model** is a type of machine learning model designed to understand and generate human language. Examples include GPT-3, GPT-4, and others. These models can write essays, answer questions, translate languages, and more.\n\nAt its core, an LLM is a mathematical function that, given some text input, predicts the next word or token in a sequence. It learns patterns from vast amounts of text data.\n\n---\n\n## 2. Core Concepts Before Diving In\n\n### a) Tokens and Vocabulary\n\n- **Tokens**: The basic units of text the model processes. Tokens can be words, subwords, or even characters. For example, \"playing\" might be split into \"play\" + \"ing\".\n- **Vocabulary**: The set of all possible tokens the model knows.\n\n### b) Probability and Language Modeling\n\nThe model learns to estimate the probability of a token given the previous tokens:\n\n$$\nP(\\text{token}_t \\mid \\text{token}_1, \\text{token}_2, ..., \\text{token}_{t-1})\n$$\n\nThe goal: maximize the likelihood of real sequences of text.\n\n---\n\n## 3. The Building Block: Neural Networks\n\nLLMs are based on **neural networks**, which are functions composed of layers of simple units called **neurons**.\n\n- Each neuron computes a weighted sum of its inputs, adds a bias, and applies a nonlinear function (activation).\n- The network parameters (weights and biases) are learned from data.\n\n---\n\n## 4. From Simple Networks to Transformers\n\nEarly language models used Recurrent Neural Networks (RNNs) or LSTMs, but modern LLMs use the **Transformer architecture** (introduced in 2017 by Vaswani et al.).\n\n### Why Transformers?\n\n- They handle long-range dependencies better.\n- They allow parallel processing of tokens.\n- They scale efficiently to billions of parameters.\n\n---\n\n## 5. Transformer Architecture Overview\n\nA Transformer has two main parts:\n\n- **Encoder**: Processes input text (used in tasks like translation).\n- **Decoder**: Generates output text token-by-token (used in language generation).\n\nLLMs like GPT use the **decoder-only Transformer**.\n\n---\n\n## 6. Key Components of a Transformer Decoder\n\n### a) Input Embeddings\n\n- Each token is converted into a dense vector (embedding) representing its meaning.\n- Positional embeddings are added to encode the order of tokens.\n\n### b) Self-Attention Mechanism\n\nThis is the core idea.\n\n- For each token, the model computes a weighted sum of all tokens in the sequence.\n- The weights (attention scores) measure how much each token should \"attend\" to every other token.\n- This allows the model to capture context dynamically.\n\nFormally, given queries $Q$, keys $K$, and values $V$ (all derived from input embeddings via learned linear projections):\n\n$$\n\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right) V\n$$\n\nwhere $d_k$ is the dimension of the key vectors (scaling factor).\n\n### c) Multi-Head Attention\n\n- Multiple attention \"heads\" run in parallel, each learning different relationships.\n- Their outputs are concatenated and linearly transformed.\n\n### d) Feed-Forward Network (FFN)\n\n- After attention, each token embedding passes through a small neural network (usually two linear layers with a ReLU or GELU activation).\n- This adds nonlinearity and complexity.\n\n### e) Residual Connections and Layer Normalization\n\n- Residual (skip) connections help gradients flow and stabilize training.\n- Layer normalization standardizes activations, improving convergence.\n\n---\n\n## 7. Stacking Layers\n\nThe Transformer decoder stacks many identical layers (e.g., 12, 24, or even 96 layers) to build deep representations.\n\n---\n\n## 8. Training the Model\n\n### Objective: Next Token Prediction\n\nThe model is trained on huge text corpora to minimize the cross-entropy loss between predicted token probabilities and actual next tokens.\n\nMathematically, for a sequence of tokens $(x_1, x_2, ..., x_T)$, minimize:\n\n$$\n\\mathcal{L} = - \\sum_{t=1}^T \\log P(x_t \\mid x_1, ..., x_{t-1})\n$$\n\n### Optimization\n\n- Use gradient descent variants like Adam.\n- Backpropagation computes gradients through the entire network.\n\n---\n\n## 9. Inference: Generating Text\n\nAt inference time:\n\n- Start with a prompt (initial tokens).\n- Predict the next token's probability distribution.\n- Sample or select the most probable next token.\n- Append it to the input and repeat.\n\n---\n\n## 10. Scaling Up: What Makes LLMs “Large”?\n\n- **Parameters**: Billions of learned weights.\n- **Data**: Trained on terabytes of text.\n- **Compute**: Trained on thousands of GPUs over weeks/months.\n\nLarger models capture more nuanced language patterns and knowledge.\n\n---\n\n## 11. Advanced Details (Optional Deep Dive)\n\n### a) Positional Encoding\n\nSince Transformers have no recurrence, they add positional information via sinusoidal functions or learned embeddings:\n\n$$\nPE_{(pos, 2i)} = \\sin\\left(\\frac{pos}{10000^{2i/d_{model}}}\\right), \\quad PE_{(pos, 2i+1)} = \\cos\\left(\\frac{pos}{10000^{2i/d_{model}}}\\right)\n$$\n\n### b) Masking in Decoder\n\nTo prevent attending to future tokens during training/generation, a causal mask is applied in attention.\n\n### c) Layer Normalization\n\nNormalizes inputs across features for stable training:\n\n$$\n\\text{LayerNorm}(x) = \\frac{x - \\mu}{\\sigma} \\times \\gamma + \\beta\n$$\n\nwhere $\\mu$ and $\\sigma$ are mean and stddev, $\\gamma$ and $\\beta$ are learned parameters.\n\n---\n\n## Summary\n\n- LLMs are deep neural networks trained to predict the next token.\n- They use the Transformer decoder architecture with self-attention.\n- Training maximizes the likelihood of real text sequences.\n- Large scale and massive data enable impressive language understanding and generation.\n\n---\n\nIf you want, I can now explain any of these components in more detail or help you understand the math behind self-attention or training algorithms! Would you like to dive deeper into any part?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 98,
+      "unit_kinds": [
+        "formula",
+        "heading",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 98,
+      "chars": 6085,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "baseline",
+    "id": "L2-backprop",
+    "category": "lesson",
+    "total_s": 13.7,
+    "ttft_s": 5.33,
+    "first_unit_s": 5.82,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 1196,
+      "prompt_tokens": 194,
+      "total_tokens": 1390,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Great! Let’s build a solid understanding of backpropagation starting from the chain rule in calculus, then apply it step-by-step to neural networks.\n\n---\n\n### Step 1: Understand the Chain Rule\n\nThe **chain rule** allows us to compute the derivative of a composite function.\n\nIf you have functions \\( f \\) and \\( g \\), and a composite function:\n\n$$\nh(x) = f(g(x))\n$$\n\nthen the derivative of \\( h \\) with respect to \\( x \\) is:\n\n$$\n\\frac{dh}{dx} = \\frac{df}{dg} \\cdot \\frac{dg}{dx}\n$$\n\nIn words: the rate of change of \\( h \\) with respect to \\( x \\) is the rate of change of \\( f \\) with respect to \\( g \\) times the rate of change of \\( g \\) with respect to \\( x \\).\n\n---\n\n### Step 2: Why the Chain Rule is Important for Neural Networks\n\nNeural networks are composed of layers, each applying a function to the output of the previous layer. For example, a simple 3-layer network:\n\n$$\nx \\xrightarrow{\\text{Layer 1}} a^{(1)} \\xrightarrow{\\text{Layer 2}} a^{(2)} \\xrightarrow{\\text{Layer 3}} \\hat{y}\n$$\n\nEach layer applies a function, so the output \\(\\hat{y}\\) is a composition of functions:\n\n$$\n\\hat{y} = f^{(3)}(f^{(2)}(f^{(1)}(x)))\n$$\n\nTo train the network, we need to compute how changes in parameters (weights and biases) affect the final output error. This requires derivatives through these compositions, so the chain rule is essential.\n\n---\n\n### Step 3: Set Up a Simple Example\n\nConsider one neuron with input \\( x \\), weight \\( w \\), bias \\( b \\), activation function \\( \\sigma \\) (e.g., sigmoid), output:\n\n$$\nz = w x + b \\\\\na = \\sigma(z)\n$$\n\nSuppose we have a loss function \\( L(a, y) \\) measuring how close output \\( a \\) is to true label \\( y \\).\n\nOur goal: **Find \\(\\frac{\\partial L}{\\partial w}\\) and \\(\\frac{\\partial L}{\\partial b}\\)** to update weights via gradient descent.\n\n---\n\n### Step 4: Apply the Chain Rule to Find Gradients\n\nUsing chain rule:\n\n$$\n\\frac{\\partial L}{\\partial w} = \\frac{\\partial L}{\\partial a} \\cdot \\frac{\\partial a}{\\partial z} \\cdot \\frac{\\partial z}{\\partial w}\n$$\n\nSimilarly,\n\n$$\n\\frac{\\partial L}{\\partial b} = \\frac{\\partial L}{\\partial a} \\cdot \\frac{\\partial a}{\\partial z} \\cdot \\frac{\\partial z}{\\partial b}\n$$\n\nCalculate each term:\n\n- \\( \\frac{\\partial L}{\\partial a} \\): depends on the loss function. For example, if \\( L = \\frac{1}{2}(a - y)^2 \\), then\n\n$$\n\\frac{\\partial L}{\\partial a} = a - y\n$$\n\n- \\( \\frac{\\partial a}{\\partial z} \\): derivative of activation. For sigmoid \\( \\sigma(z) = \\frac{1}{1+e^{-z}} \\),\n\n$$\n\\frac{\\partial a}{\\partial z} = \\sigma(z)(1 - \\sigma(z)) = a(1 - a)\n$$\n\n- \\( \\frac{\\partial z}{\\partial w} = x \\), since \\( z = w x + b \\)\n\n- \\( \\frac{\\partial z}{\\partial b} = 1 \\)\n\n---\n\n### Step 5: Put it all together\n\n$$\n\\boxed{\n\\begin{aligned}\n\\frac{\\partial L}{\\partial w} &= (a - y) \\cdot a(1 - a) \\cdot x \\\\\n\\frac{\\partial L}{\\partial b} &= (a - y) \\cdot a(1 - a) \\cdot 1 = (a - y) \\cdot a(1 - a)\n\\end{aligned}\n}\n$$\n\n---\n\n### Step 6: Extending to Multiple Layers (Backpropagation)\n\nFor multiple layers, the error gradient at layer \\( l \\) depends on the gradients from layer \\( l+1 \\). This is where backpropagation shines: it efficiently computes gradients layer-by-layer going backward, using the chain rule repeatedly.\n\nIf \\( \\delta^{(l)} = \\frac{\\partial L}{\\partial z^{(l)}} \\) is the error term at layer \\( l \\), then\n\n$$\n\\delta^{(l)} = \\left( W^{(l+1)} \\right)^T \\delta^{(l+1)} \\circ \\sigma'(z^{(l)})\n$$\n\nwhere:\n\n- \\( W^{(l+1)} \\) is the weight matrix of layer \\( l+1 \\),\n- \\( \\circ \\) denotes element-wise product,\n- \\( \\sigma' \\) is the derivative of the activation function.\n\n---\n\n### Summary\n\n- The **chain rule** lets us break down derivatives of composed functions.\n- Neural networks are compositions of layers, so chain rule is fundamental.\n- Backpropagation applies the chain rule efficiently from output back to input.\n- Gradients of weights and biases are computed via chain rule to update parameters.\n\n---\n\nWould you like me to walk through a concrete multi-layer example next? Or show how this works with matrices and vectors?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 55,
+      "unit_kinds": [
+        "formula",
+        "heading",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 55,
+      "chars": 4018,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "baseline",
+    "id": "L3-fourier",
+    "category": "lesson",
+    "total_s": 10.4,
+    "ttft_s": 5.3,
+    "first_unit_s": 5.3,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 693,
+      "prompt_tokens": 190,
+      "total_tokens": 883,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Sure! Let’s start from the beginning and build up an intuitive understanding of the Fourier transform.\n\n---\n\n### What is the Fourier Transform?\n\nThe Fourier transform is a mathematical tool that takes a function (usually a signal or waveform) defined in the **time domain** and transforms it into a function in the **frequency domain**.\n\n- **Time domain**: How a signal changes over time (e.g., sound wave amplitude over seconds).\n- **Frequency domain**: How much of each frequency is present in the signal (e.g., which musical notes make up a sound).\n\nIn simple terms: **It breaks down any signal into its basic building blocks — sine and cosine waves of different frequencies.**\n\n---\n\n### Why do we want to do this?\n\nMany signals are complicated, but sine waves are very simple and well-understood. By expressing a complicated signal as a sum of sine and cosine waves, we can analyze, filter, compress, or modify the signal more easily.\n\n---\n\n### The basic idea: decomposing into sinusoids\n\nAny reasonable function \\( f(t) \\) can be represented as an integral (continuous sum) of sine and cosine waves with different frequencies. This is the essence of Fourier analysis.\n\n---\n\n### The Fourier Transform formula\n\nThe Fourier transform \\( F(\\omega) \\) of a function \\( f(t) \\) is defined as:\n\n$$\nF(\\omega) = \\int_{-\\infty}^{\\infty} f(t) \\, e^{-i \\omega t} \\, dt\n$$\n\n- \\( t \\) is the time variable.\n- \\( \\omega \\) (omega) is the angular frequency variable (in radians per second).\n- \\( e^{-i \\omega t} = \\cos(\\omega t) - i \\sin(\\omega t) \\) is a complex exponential combining sine and cosine.\n- \\( F(\\omega) \\) tells you how much of frequency \\( \\omega \\) is in the original signal.\n\n---\n\n### The inverse Fourier transform\n\nTo get back the original function \\( f(t) \\) from its frequency components \\( F(\\omega) \\):\n\n$$\nf(t) = \\frac{1}{2\\pi} \\int_{-\\infty}^{\\infty} F(\\omega) \\, e^{i \\omega t} \\, d\\omega\n$$\n\nThis shows that the original signal is reconstructed by adding up all the frequency components weighted by \\( F(\\omega) \\).\n\n---\n\n### Why does this work?\n\n- The complex exponentials \\( e^{i \\omega t} \\) form an **orthogonal basis** for functions (like vectors in a space).\n- Orthogonality means different frequencies don’t “overlap” or interfere, so you can isolate each frequency component cleanly.\n- The integral computes the \"projection\" of \\( f(t) \\) onto each frequency basis function, extracting how much of that frequency is present.\n- The inverse transform sums all these frequency components back to reconstruct the original function.\n\n---\n\n### Summary\n\n- The Fourier transform converts a time function into a frequency function.\n- It expresses any signal as a sum of sine and cosine waves.\n- This is useful for signal analysis, filtering, and many applications in physics, engineering, and data science.\n\n---\n\nIf you want, I can now show you a simple example or explain the connection to sine and cosine more visually! Would you like that?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 39,
+      "unit_kinds": [
+        "formula",
+        "heading",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 39,
+      "chars": 2957,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "baseline",
+    "id": "L4-entropy",
+    "category": "lesson",
+    "total_s": 8.14,
+    "ttft_s": 3.46,
+    "first_unit_s": 3.75,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 818,
+      "prompt_tokens": 190,
+      "total_tokens": 1008,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Great! Entropy is a fundamental concept that appears in both thermodynamics and information theory, and understanding their connection gives deep insight into disorder, uncertainty, and information. Let’s explore both meanings step-by-step and then link them.\n\n---\n\n### 1. Entropy in Thermodynamics\n\n**What is it?**  \nIn thermodynamics, entropy ($S$) measures the degree of disorder or randomness in a physical system. It is a state function that quantifies how spread out or dispersed energy is within a system.\n\n**Key points:**\n\n- **Second Law of Thermodynamics:** In an isolated system, entropy never decreases; it either increases or stays constant. This explains why natural processes tend to move toward disorder or equilibrium.\n  \n- **Statistical interpretation (Boltzmann):**  \n  Boltzmann gave a microscopic meaning to entropy:\n  $$\n  S = k_B \\ln \\Omega\n  $$\n  where  \n  - $S$ = entropy  \n  - $k_B$ = Boltzmann constant  \n  - $\\Omega$ = number of microstates consistent with the macroscopic state\n\n  Here, microstates are the different ways particles can be arranged without changing the overall observable state.\n\n- **Physical intuition:**  \n  If a gas expands to fill a larger volume, the number of possible microstates increases, so entropy increases.\n\n---\n\n### 2. Entropy in Information Theory\n\n**What is it?**  \nIn information theory, entropy measures the uncertainty or unpredictability of information content in a message source.\n\n**Shannon entropy formula:**\n$$\nH(X) = - \\sum_{i} p_i \\log_2 p_i\n$$\nwhere  \n- $X$ = random variable representing the source  \n- $p_i$ = probability of the $i$-th symbol/event  \n\n**Interpretation:**\n\n- If the source always outputs the same symbol, entropy is zero (no uncertainty).\n- If all symbols are equally likely, entropy is maximal (maximum uncertainty).\n- Entropy quantifies the average amount of \"surprise\" or information per message.\n\n---\n\n### 3. How They Relate\n\n**Common ground:**\n\n- Both entropies measure **uncertainty** or **disorder**.\n- Both use logarithms to quantify the number of possibilities.\n- Both are additive for independent systems/sources.\n\n**Connecting Boltzmann and Shannon:**\n\n- Boltzmann’s formula $S = k_B \\ln \\Omega$ counts microstates (physical configurations).\n- Shannon’s entropy sums over probabilities of messages, which can be thought of as distributions over microstates.\n  \nIn fact, if you think of a thermodynamic system as a \"source\" emitting microstates with probabilities $p_i$, the thermodynamic entropy becomes proportional to the Shannon entropy of this distribution:\n$$\nS = -k_B \\sum_i p_i \\ln p_i\n$$\n\nThis is the **Gibbs entropy formula**, a generalization of Boltzmann's formula for systems where microstates have different probabilities.\n\n---\n\n### Summary\n\n| Aspect                 | Thermodynamic Entropy                           | Information Entropy                          |\n|------------------------|------------------------------------------------|---------------------------------------------|\n| Measures               | Disorder, energy dispersal                      | Uncertainty, information content             |\n| Formula                | $S = k_B \\ln \\Omega$ (Boltzmann) or $S = -k_B \\sum p_i \\ln p_i$ (Gibbs) | $H = -\\sum p_i \\log_2 p_i$ (Shannon)        |\n| Units                  | Joules per Kelvin (J/K)                         | Bits (if log base 2)                         |\n| Interpretation         | Number of microstates compatible with macrostate | Average surprise or information per symbol  |\n| Physical vs Abstract   | Physical systems and energy                      | Messages, data, signals                       |\n\n---\n\nIf you want, I can also guide you through examples or mathematical derivations in either domain! Would you like that?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 43,
+      "unit_kinds": [
+        "formula",
+        "heading",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 43,
+      "chars": 3769,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "baseline",
+    "id": "L5-tcp",
+    "category": "lesson",
+    "total_s": 7.47,
+    "ttft_s": 2.76,
+    "first_unit_s": 3.45,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 743,
+      "prompt_tokens": 190,
+      "total_tokens": 933,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Sure! Let’s build your understanding of TCP step-by-step, starting from the basics and moving into key mechanisms like the handshake, sequence numbers, and congestion control.\n\n---\n\n### 1. What is TCP?\n\nTCP (Transmission Control Protocol) is a fundamental protocol in the Internet protocol suite. It provides **reliable, ordered, error-checked delivery** of data between applications running on hosts communicating over an IP network.\n\n- **Reliable** means data sent arrives intact and in order.\n- **Connection-oriented** means a connection must be established before data transfer.\n- Runs on top of IP, which is unreliable and connectionless.\n\n---\n\n### 2. Establishing a Connection: The TCP Three-Way Handshake\n\nBefore two devices can exchange data via TCP, they perform a handshake to establish a connection and synchronize initial sequence numbers.\n\n- **Step 1: SYN**  \n  The client sends a TCP segment with the SYN (synchronize) flag set and an initial sequence number (ISN), e.g., `seq = x`.\n\n- **Step 2: SYN-ACK**  \n  The server responds with a segment that has both SYN and ACK flags set. It acknowledges the client’s ISN (`ack = x+1`) and also sends its own ISN (`seq = y`).\n\n- **Step 3: ACK**  \n  The client sends an ACK segment acknowledging the server’s ISN (`ack = y+1`).\n\nAfter this, the connection is established, and data transfer can begin.\n\n---\n\n### 3. Sequence Numbers and Acknowledgments\n\n- **Sequence numbers** identify the position of each byte in the byte stream sent by the sender.\n- The **ACK number** in a TCP segment indicates the next expected byte the receiver wants.\n\nExample:  \nIf the sender sends bytes 0 to 99 (100 bytes), the ACK will be 100, meaning \"I have received up to byte 99, please send from 100 onward.\"\n\nThis allows TCP to:\n\n- Detect lost or out-of-order packets.\n- Retransmit missing data.\n- Provide in-order data delivery.\n\n---\n\n### 4. Reliable Data Transfer Mechanisms\n\n- **Acknowledgments (ACKs):** Receiver sends ACKs to confirm receipt.\n- **Retransmission:** If sender doesn’t receive ACK within a timeout, it retransmits.\n- **Flow control:** Using the **window size** field, the receiver tells sender how much buffer space it has, preventing overflow.\n\n---\n\n### 5. Congestion Control\n\nTCP must avoid overwhelming the network. Congestion control algorithms adjust the sending rate based on network conditions.\n\nKey algorithms:\n\n- **Slow Start:**  \n  Start sending a small amount of data (congestion window, cwnd), then increase cwnd exponentially each round-trip time (RTT) until a threshold.\n\n- **Congestion Avoidance:**  \n  Once the threshold is reached, increase cwnd linearly to probe for available bandwidth.\n\n- **Fast Retransmit and Fast Recovery:**  \n  On detecting packet loss (via duplicate ACKs), retransmit lost packet immediately and reduce cwnd to avoid congestion.\n\n---\n\n### Summary\n\n| Concept            | Purpose                                     |\n|--------------------|---------------------------------------------|\n| **Three-way handshake** | Establishes connection, synchronizes seq numbers |\n| **Sequence numbers** | Track bytes sent, ensure order and reliability |\n| **Acknowledgments** | Confirm receipt, enable retransmission     |\n| **Flow control**    | Prevent receiver buffer overflow             |\n| **Congestion control** | Adapt sending rate to network capacity      |\n\n---\n\nWould you like me to explain any part in more detail or show diagrams/examples?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 40,
+      "unit_kinds": [
+        "heading",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 40,
+      "chars": 3436,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "baseline",
+    "id": "L6-bayes",
+    "category": "lesson",
+    "total_s": 12.68,
+    "ttft_s": 4.25,
+    "first_unit_s": 4.25,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 1040,
+      "prompt_tokens": 192,
+      "total_tokens": 1232,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Absolutely! Let’s explore **Bayes’ theorem** step-by-step: its derivation, meaning of each term, and an intuitive example.\n\n---\n\n### 1. Background: Conditional Probability\n\nBayes’ theorem is about **conditional probabilities**, which measure the likelihood of an event given that another event has occurred.\n\n- The conditional probability of event $A$ given event $B$ is:\n\n$$\nP(A \\mid B) = \\frac{P(A \\cap B)}{P(B)}\n$$\n\nwhere:\n- $P(A \\cap B)$ is the probability that both $A$ and $B$ happen.\n- $P(B)$ is the probability that $B$ happens.\n\nSimilarly,\n\n$$\nP(B \\mid A) = \\frac{P(A \\cap B)}{P(A)}\n$$\n\n---\n\n### 2. Deriving Bayes’ Theorem\n\nFrom the two conditional probabilities above:\n\n$$\nP(A \\cap B) = P(A \\mid B) P(B) = P(B \\mid A) P(A)\n$$\n\nEquate the two expressions for $P(A \\cap B)$:\n\n$$\nP(A \\mid B) P(B) = P(B \\mid A) P(A)\n$$\n\nRearranging to solve for $P(A \\mid B)$:\n\n$$\n\\boxed{\nP(A \\mid B) = \\frac{P(B \\mid A) P(A)}{P(B)}\n}\n$$\n\nThis is **Bayes’ theorem**.\n\n---\n\n### 3. Explanation of Each Term\n\n- $P(A \\mid B)$: **Posterior probability** — the probability of hypothesis/event $A$ after observing evidence/event $B$.\n- $P(B \\mid A)$: **Likelihood** — the probability of observing evidence $B$ assuming $A$ is true.\n- $P(A)$: **Prior probability** — the initial probability of $A$ before seeing $B$.\n- $P(B)$: **Marginal likelihood** or **evidence** — the total probability of observing $B$ under all possible scenarios.\n\n---\n\n### 4. Intuition with an Example\n\n**Problem:** Suppose a medical test for a disease is 99% accurate:\n- If a person has the disease ($D$), the test is positive ($T$) 99% of the time: $P(T \\mid D) = 0.99$.\n- If a person does not have the disease ($\\neg D$), the test is negative 99% of the time: $P(\\neg T \\mid \\neg D) = 0.99$.\n- The disease is rare, affecting 1 in 10,000 people: $P(D) = 0.0001$.\n\n**Question:** If a person tests positive, what is the probability they actually have the disease? That is, find $P(D \\mid T)$.\n\n---\n\n**Step 1:** Identify known values:\n\n- $P(T \\mid D) = 0.99$\n- $P(D) = 0.0001$\n- $P(\\neg D) = 1 - 0.0001 = 0.9999$\n- $P(T \\mid \\neg D) = 1 - P(\\neg T \\mid \\neg D) = 1 - 0.99 = 0.01$\n\n---\n\n**Step 2:** Calculate $P(T)$, the total probability of testing positive:\n\n$$\nP(T) = P(T \\mid D) P(D) + P(T \\mid \\neg D) P(\\neg D)\n= (0.99)(0.0001) + (0.01)(0.9999) = 0.000099 + 0.009999 = 0.010098\n$$\n\n---\n\n**Step 3:** Use Bayes’ theorem:\n\n$$\nP(D \\mid T) = \\frac{P(T \\mid D) P(D)}{P(T)} = \\frac{0.99 \\times 0.0001}{0.010098} \\approx \\frac{0.000099}{0.010098} \\approx 0.0098\n$$\n\n---\n\n**Interpretation:**\n\nEven if the test is positive, the probability the person actually has the disease is only about **0.98%**! This is because the disease is very rare, so false positives (people without the disease testing positive) dominate the positive test results.\n\n---\n\n### Summary\n\n- Bayes’ theorem lets you **update your belief** about $A$ after seeing evidence $B$.\n- It balances **prior knowledge** ($P(A)$) with **new evidence** ($P(B \\mid A)$).\n- The denominator $P(B)$ normalizes the probability to ensure it sums to 1.\n- It’s widely used in statistics, machine learning, and decision-making under uncertainty.\n\n---\n\nIf you'd like, I can help you practice with more examples or explain related concepts like prior/posterior distributions!",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 56,
+      "unit_kinds": [
+        "formula",
+        "heading",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 56,
+      "chars": 3276,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "baseline",
+    "id": "D1-add",
+    "category": "direct",
+    "total_s": 2.57,
+    "ttft_s": 2.47,
+    "first_unit_s": 2.57,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 15,
+      "prompt_tokens": 178,
+      "total_tokens": 193,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "The sum of \\(2 + 2\\) is \\(4\\).",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 30,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "baseline",
+    "id": "D2-translate",
+    "category": "direct",
+    "total_s": 2.88,
+    "ttft_s": 2.75,
+    "first_unit_s": 2.76,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 20,
+      "prompt_tokens": 182,
+      "total_tokens": 202,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "\"Good morning, how are you?\" in French is:\n\n**Bonjour, comment ça va ?**",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 2,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 2,
+      "chars": 72,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "baseline",
+    "id": "D3-capital",
+    "category": "direct",
+    "total_s": 2.19,
+    "ttft_s": 2.18,
+    "first_unit_s": 2.19,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 7,
+      "prompt_tokens": 177,
+      "total_tokens": 184,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "The capital of Australia is Canberra.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 37,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "baseline",
+    "id": "D4-code",
+    "category": "direct",
+    "total_s": 3.77,
+    "ttft_s": 3.38,
+    "first_unit_s": 3.38,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 59,
+      "prompt_tokens": 180,
+      "total_tokens": 239,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Here's a simple Python function that reverses a string:\n\n```python\ndef reverse_string(s):\n    return s[::-1]\n```\n\nThis uses Python's slicing syntax to reverse the string. For example:\n\n```python\nprint(reverse_string(\"hello\"))  # Output: \"olleh\"\n```",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 4,
+      "unit_kinds": [
+        "code",
+        "paragraph"
+      ],
+      "maths_ok_units": 4,
+      "chars": 248,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "baseline",
+    "id": "D5-convert",
+    "category": "direct",
+    "total_s": 2.8,
+    "ttft_s": 2.46,
+    "first_unit_s": 2.46,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 75,
+      "prompt_tokens": 177,
+      "total_tokens": 252,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "To convert kilometers to miles, use the conversion factor:\n\n$$1 \\text{ km} \\approx 0.621371 \\text{ miles}$$\n\nSo,\n\n$$5 \\text{ km} \\times 0.621371 = 3.106855 \\text{ miles}$$\n\nTherefore, 5 km is approximately **3.11 miles**.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 5,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 5,
+      "chars": 221,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "baseline",
+    "id": "D6-date",
+    "category": "direct",
+    "total_s": 2.91,
+    "ttft_s": 2.9,
+    "first_unit_s": 2.91,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 11,
+      "prompt_tokens": 179,
+      "total_tokens": 190,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "World War II ended in the year 1945.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 36,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "baseline",
+    "id": "M1-gradient",
+    "category": "ambiguous",
+    "total_s": 3.55,
+    "ttft_s": 2.53,
+    "first_unit_s": 2.6,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 188,
+      "prompt_tokens": 175,
+      "total_tokens": 363,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "A **gradient** is a vector that shows the direction and rate of the fastest increase of a function. \n\nMore precisely, if you have a function \\( f(x_1, x_2, \\dots, x_n) \\) of several variables, its gradient is the vector of all its partial derivatives:\n\n$$\n\\nabla f = \\left( \\frac{\\partial f}{\\partial x_1}, \\frac{\\partial f}{\\partial x_2}, \\dots, \\frac{\\partial f}{\\partial x_n} \\right)\n$$\n\n- The gradient points in the direction where the function increases most rapidly.\n- The magnitude (length) of the gradient tells you how steep the increase is in that direction.\n\nFor example, if \\( f(x, y) \\) represents the height of a hill at point \\((x, y)\\), then the gradient points uphill, showing the steepest slope.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 6,
+      "unit_kinds": [
+        "formula",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 6,
+      "chars": 713,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "baseline",
+    "id": "M2-recursion",
+    "category": "ambiguous",
+    "total_s": 4.67,
+    "ttft_s": 4.09,
+    "first_unit_s": 4.3,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 275,
+      "prompt_tokens": 173,
+      "total_tokens": 448,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Recursion is a concept in programming and mathematics where a function calls itself to solve a smaller instance of the same problem. The idea is to break down a complex problem into simpler subproblems until reaching a base case, which can be solved directly.\n\n### Key parts of recursion:\n1. **Base case:** The condition under which the recursion stops. Without a base case, the function would call itself indefinitely.\n2. **Recursive case:** The part where the function calls itself with a smaller or simpler input.\n\n### Example: Factorial function\nThe factorial of a number $n$ (written as $n!$) is the product of all positive integers up to $n$.\n\n- Base case: $0! = 1$\n- Recursive case: $n! = n \\times (n-1)!$\n\nIn code (Python):\n\n```python\ndef factorial(n):\n    if n == 0:\n        return 1            # base case\n    else:\n        return n * factorial(n - 1)   # recursive case\n```\n\n### Why use recursion?\n- It simplifies code for problems naturally defined in terms of smaller subproblems (e.g., tree traversal, Fibonacci numbers, divide and conquer algorithms).\n- It can replace complex loops with clearer logic.\n\nWould you like me to show more examples or explain how recursion compares to iteration?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 14,
+      "unit_kinds": [
+        "code",
+        "heading",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 14,
+      "chars": 1206,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "baseline",
+    "id": "M3-sky",
+    "category": "ambiguous",
+    "total_s": 3.88,
+    "ttft_s": 3.26,
+    "first_unit_s": 3.27,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 192,
+      "prompt_tokens": 176,
+      "total_tokens": 368,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "The sky appears blue because of a phenomenon called **Rayleigh scattering**. Here’s how it works:\n\n1. **Sunlight composition:** Sunlight looks white but is actually made up of many colors, each with different wavelengths. Blue light has a shorter wavelength, while red light has a longer wavelength.\n\n2. **Atmosphere interaction:** When sunlight enters Earth’s atmosphere, it collides with molecules and tiny particles in the air.\n\n3. **Scattering effect:** Shorter wavelengths (blue and violet) scatter more than longer wavelengths (red and yellow). Because blue light scatters in all directions more efficiently, the sky around us looks blue.\n\n4. **Why not violet?** Although violet light scatters even more, our eyes are less sensitive to violet, and some violet light is absorbed by the upper atmosphere, so blue dominates.\n\nIn summary, the sky is blue because the atmosphere scatters the shorter blue wavelengths of sunlight more than other colors.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 6,
+      "unit_kinds": [
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 6,
+      "chars": 953,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "C",
+    "id": "L1-llm",
+    "category": "lesson",
+    "total_s": 4.9,
+    "ttft_s": 2.17,
+    "first_unit_s": 2.36,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 449,
+      "prompt_tokens": 369,
+      "total_tokens": 818,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Great! Let’s start from the fundamentals of how large language models (LLMs) work, building a solid foundation step by step.\n\n---\n\n**1. What is a Language Model?**\n\nA language model is a system designed to understand and generate human language. At its core, it predicts the next word in a sentence given the previous words. For example, given “The cat sat on the”, it might predict “mat” as the next word.\n\n---\n\n**2. Why Predict Next Words?**\n\nThis next-word prediction task forces the model to learn patterns in language—grammar, syntax, semantics, and even some world knowledge—because to guess the next word well, it must understand the context.\n\n---\n\n**3. Representing Words as Numbers**\n\nComputers don’t understand words directly, so each word is converted into a numerical form called an embedding. Think of embeddings as vectors (lists of numbers) that capture semantic meaning, so similar words have similar vectors.\n\n---\n\n**4. Neural Networks: The Basic Building Block**\n\nA neural network is a computational model inspired by the brain, made of layers of interconnected nodes (neurons). Each neuron applies a mathematical function to its inputs and passes the output to the next layer. The network learns by adjusting parameters (weights) to minimize prediction errors.\n\n---\n\n**5. Sequence Modeling**\n\nLanguage is sequential, so the model must handle sequences of words. Traditional neural networks process fixed-size inputs, but language requires handling variable-length sequences and remembering previous context.\n\n---\n\n**6. Enter the Transformer Architecture**\n\nTransformers are a type of neural network architecture designed specifically for sequence data like language. They use a mechanism called self-attention to weigh the importance of different words in the input sequence when predicting the next word.\n\n---\n\n**7. Self-Attention Mechanism**\n\nSelf-attention allows the model to look at all words in the input sentence simultaneously and decide which words are most relevant to predicting the next word. This is crucial for capturing long-range dependencies in language.\n\n---\n\nThis first stretch covers the foundations: what language models do, how words are represented, and the architecture that powers modern LLMs. Next, we will dive deeper into the transformer’s self-attention math and how training works.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 24,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 24,
+      "chars": 2330,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "C",
+    "id": "L2-backprop",
+    "category": "lesson",
+    "total_s": 6.67,
+    "ttft_s": 2.57,
+    "first_unit_s": 2.97,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 459,
+      "prompt_tokens": 360,
+      "total_tokens": 819,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Great! To understand backpropagation deeply, we need to start with the chain rule from calculus, since backpropagation is an application of it in neural networks.\n\n### 1. The Chain Rule: Intuition\n\nThe chain rule lets us find the derivative of a composite function. Suppose you have two functions, $f$ and $g$, and a variable $x$. The composite function is:\n\n$$h(x) = f(g(x))$$\n\nThe chain rule says the derivative of $h$ with respect to $x$ is:\n\n$$\\frac{dh}{dx} = f'(g(x)) \\cdot g'(x)$$\n\nIn words: to find how $h$ changes with $x$, multiply how $f$ changes with its input by how $g$ changes with $x$.\n\n### 2. Chain Rule: Example\n\nIf $g(x) = x^2$ and $f(u) = \\sin(u)$, then:\n\n$$h(x) = \\sin(x^2)$$\n\nUsing the chain rule:\n\n$$\\frac{dh}{dx} = \\cos(x^2) \\cdot 2x$$\n\nHere, $f'(u) = \\cos(u)$ and $g'(x) = 2x$.\n\n### 3. Why Chain Rule Matters for Neural Networks\n\nNeural networks are made of layers where each layer applies a function to the output of the previous layer. To train the network, we want to know how changing parameters (weights) affects the final output error. This requires computing derivatives through many layers — a perfect job for the chain rule.\n\n### 4. Formal Setup for Backpropagation\n\nConsider a simple network with input $x$, parameters (weights) $w$, and output $y = f(w, x)$. We have a loss function $L(y, t)$ measuring error with target $t$. Our goal is to compute:\n\n$$\\frac{\\partial L}{\\partial w}$$\n\nThe chain rule lets us break down this derivative into parts related to each layer's operations.\n\n---\n\nNext, we'll look at a concrete example of a small neural network and apply the chain rule step-by-step to compute gradients. Would you like to continue?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 21,
+      "unit_kinds": [
+        "formula",
+        "heading",
+        "paragraph"
+      ],
+      "maths_ok_units": 21,
+      "chars": 1676,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "C",
+    "id": "L3-fourier",
+    "category": "lesson",
+    "total_s": 5.73,
+    "ttft_s": 2.23,
+    "first_unit_s": 2.23,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 394,
+      "prompt_tokens": 356,
+      "total_tokens": 750,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Let's start by understanding what the Fourier transform is and why it matters.\n\nThe Fourier transform is a mathematical tool that takes a signal or function—often a function of time—and breaks it down into its basic building blocks: sine and cosine waves of different frequencies. Think of it as a way to see what frequencies make up a complex signal.\n\nWhy do we want to do this? Many signals in nature and engineering are complicated, but they can be understood better by looking at their frequency components. For example, music is a combination of different notes (frequencies), and the Fourier transform helps us analyze these notes.\n\nThe basic idea comes from the fact that any reasonable function can be represented as a sum (or integral) of sine and cosine waves. This is called a Fourier series for periodic functions, and the Fourier transform generalizes this to non-periodic functions.\n\nNow, the Fourier transform formula for a function $f(t)$ is:\n\n$$\nF(\\omega) = \\int_{-\\infty}^{\\infty} f(t) \\, e^{-i \\omega t} \\, dt\n$$\n\nHere:\n\n- $f(t)$ is the original function (signal) in the time domain.\n\n- $F(\\omega)$ is the Fourier transform, a function of frequency $\\omega$.\n\n- $e^{-i \\omega t}$ is a complex exponential, which can be thought of as a combination of sine and cosine waves.\n\nThe transform converts $f(t)$ into $F(\\omega)$, showing how much of each frequency $\\omega$ is present in $f(t)$.\n\nWhy does this work? The complex exponential functions $e^{i \\omega t}$ form an orthogonal basis for functions, meaning they are like independent building blocks. By projecting $f(t)$ onto these bases, we find the \"weight\" or contribution of each frequency.\n\nNext, we can explore how to interpret the transform, the inverse formula, and some examples.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 13,
+      "unit_kinds": [
+        "formula",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 13,
+      "chars": 1758,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "C",
+    "id": "L4-entropy",
+    "category": "lesson",
+    "total_s": 5.45,
+    "ttft_s": 2.36,
+    "first_unit_s": 2.64,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 387,
+      "prompt_tokens": 356,
+      "total_tokens": 743,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Let's start by understanding entropy in **thermodynamics** first, since it is the original context where the concept was developed.\n\n---\n\n**1. Entropy in Thermodynamics:**\n\nEntropy is a measure of disorder or randomness in a physical system. More precisely, it quantifies the number of microscopic configurations (ways the particles can be arranged) that correspond to the same macroscopic state (like temperature, pressure, volume).\n\n- When a system changes from an ordered state to a more disordered state, its entropy increases.\n- The Second Law of Thermodynamics states that in an isolated system, entropy never decreases; it either increases or remains constant. This explains the irreversibility of natural processes.\n- For example, ice melting into water increases entropy because the molecules in liquid water have more possible arrangements than in solid ice.\n\n---\n\n**2. Mathematical Definition in Thermodynamics:**\n\nEntropy change $\\Delta S$ for a reversible process is defined as:\n\n$$\n\\Delta S = \\int \\frac{\\delta Q_{\\text{rev}}}{T}\n$$\n\nwhere $\\delta Q_{\\text{rev}}$ is the infinitesimal heat added reversibly, and $T$ is the absolute temperature.\n\nThis definition ties entropy to heat flow and temperature, linking microscopic disorder to macroscopic measurable quantities.\n\n---\n\n**3. Statistical Mechanics View:**\n\nLudwig Boltzmann gave a microscopic interpretation of entropy:\n\n$$\nS = k_B \\ln \\Omega\n$$\n\nwhere $S$ is entropy, $k_B$ is Boltzmann’s constant, and $\\Omega$ is the number of microstates consistent with the macroscopic state.\n\nThis formula shows entropy as the logarithm of the count of microscopic configurations, connecting thermodynamics to probability.\n\n---\n\nNext, we will explore **entropy in information theory**, how it measures uncertainty or information content, and then discuss the connection between the two concepts. Would you like to continue?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 21,
+      "unit_kinds": [
+        "formula",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 21,
+      "chars": 1883,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "C",
+    "id": "L5-tcp",
+    "category": "lesson",
+    "total_s": 6.21,
+    "ttft_s": 2.71,
+    "first_unit_s": 2.72,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 287,
+      "prompt_tokens": 356,
+      "total_tokens": 643,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Let's start with the basics of TCP (Transmission Control Protocol) and how it establishes a connection.\n\n**1. TCP Overview:**  \nTCP is a core protocol of the Internet Protocol Suite that provides reliable, ordered, and error-checked delivery of a stream of data between applications running on hosts communicating via an IP network.\n\n**2. Connection-Oriented Protocol:**  \nTCP is connection-oriented, meaning that before data is transmitted, a connection must be established between the sender and receiver.\n\n**3. Three-Way Handshake:**  \nThe connection establishment uses a three-way handshake to synchronize sequence numbers and agree on parameters:\n- **SYN:** The client sends a segment with the SYN (synchronize) flag set and an initial sequence number (ISN).\n- **SYN-ACK:** The server responds with a segment that has both SYN and ACK (acknowledgment) flags set, acknowledges the client’s ISN, and sends its own ISN.\n- **ACK:** The client sends an ACK segment acknowledging the server’s ISN.\n\nThis handshake ensures both sides agree on the initial sequence numbers and are ready to communicate.\n\n**4. Sequence Numbers:**  \nSequence numbers label each byte in the TCP stream. They help both ends keep track of which data has been sent, received, and acknowledged, enabling reliable, in-order delivery.\n\nNext, we will explore how TCP uses these sequence numbers to manage data transmission and acknowledgments.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 10,
+      "unit_kinds": [
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 10,
+      "chars": 1413,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "C",
+    "id": "L6-bayes",
+    "category": "lesson",
+    "total_s": 7.65,
+    "ttft_s": 3.56,
+    "first_unit_s": 3.57,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 421,
+      "prompt_tokens": 358,
+      "total_tokens": 779,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Let's start with the basics of Bayes' theorem by understanding conditional probability and deriving the formula.\n\n**1. Conditional Probability**\n\nConditional probability is the probability of an event $A$ occurring given that another event $B$ has occurred. We write it as\n\n$$\nP(A|B) = \\frac{P(A \\cap B)}{P(B)},\n$$\n\nwhere $P(A \\cap B)$ is the probability that both $A$ and $B$ occur, and $P(B) > 0$.\n\n**2. Symmetry of Joint Probability**\n\nNotice that the joint probability $P(A \\cap B)$ can also be expressed as\n\n$$\nP(A \\cap B) = P(B \\cap A) = P(B|A) P(A).\n$$\n\nThis means the probability that both $A$ and $B$ occur equals the probability that $A$ occurs times the probability that $B$ occurs given $A$.\n\n**3. Deriving Bayes' Theorem**\n\nCombining the two expressions for $P(A \\cap B)$, we get\n\n$$\nP(A|B) P(B) = P(B|A) P(A).\n$$\n\nRearranging for $P(A|B)$ gives Bayes' theorem:\n\n$$\n\\boxed{\nP(A|B) = \\frac{P(B|A) P(A)}{P(B)}.\n}\n$$\n\n**4. Explanation of Terms**\n\n- $P(A|B)$: Posterior probability — the probability of hypothesis $A$ after seeing evidence $B$.\n- $P(B|A)$: Likelihood — the probability of observing evidence $B$ assuming hypothesis $A$ is true.\n- $P(A)$: Prior probability — the initial probability of hypothesis $A$ before seeing evidence.\n- $P(B)$: Marginal likelihood or evidence — the total probability of observing $B$ under all possible hypotheses.\n\nNext, I will build intuition with a concrete example applying Bayes' theorem. Let me know if you want to proceed!",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 20,
+      "unit_kinds": [
+        "formula",
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 20,
+      "chars": 1478,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "C",
+    "id": "D1-add",
+    "category": "direct",
+    "total_s": 2.19,
+    "ttft_s": 2.08,
+    "first_unit_s": 2.19,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 9,
+      "prompt_tokens": 344,
+      "total_tokens": 353,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "$2 + 2 = 4$",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 11,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "C",
+    "id": "D2-translate",
+    "category": "direct",
+    "total_s": 2.79,
+    "ttft_s": 2.69,
+    "first_unit_s": 2.79,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 22,
+      "prompt_tokens": 348,
+      "total_tokens": 370,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "\"Good morning, how are you?\" in French is:  \n**\"Bonjour, comment ça va ?\"**",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 75,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "C",
+    "id": "D3-capital",
+    "category": "direct",
+    "total_s": 2.83,
+    "ttft_s": 2.82,
+    "first_unit_s": 2.83,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 7,
+      "prompt_tokens": 343,
+      "total_tokens": 350,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "The capital of Australia is Canberra.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 37,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "C",
+    "id": "D4-code",
+    "category": "direct",
+    "total_s": 2.52,
+    "ttft_s": 2.29,
+    "first_unit_s": 2.29,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 52,
+      "prompt_tokens": 346,
+      "total_tokens": 398,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Here's a simple Python function that reverses a string:\n\n```python\ndef reverse_string(s):\n    return s[::-1]\n```\n\nYou can use it like this:\n\n```python\nprint(reverse_string(\"hello\"))  # Output: \"olleh\"\n```",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 4,
+      "unit_kinds": [
+        "code",
+        "paragraph"
+      ],
+      "maths_ok_units": 4,
+      "chars": 204,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "C",
+    "id": "D5-convert",
+    "category": "direct",
+    "total_s": 4.27,
+    "ttft_s": 3.38,
+    "first_unit_s": 3.39,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 74,
+      "prompt_tokens": 343,
+      "total_tokens": 417,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "To convert kilometers to miles, use the conversion factor:\n\n$$1 \\text{ km} \\approx 0.621371 \\text{ miles}$$\n\nSo,\n\n$$5 \\text{ km} \\times 0.621371 = 3.106855 \\text{ miles}$$\n\nTherefore, 5 km is approximately 3.11 miles.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 5,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 5,
+      "chars": 217,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "C",
+    "id": "D6-date",
+    "category": "direct",
+    "total_s": 2.17,
+    "ttft_s": 2.14,
+    "first_unit_s": 2.17,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 9,
+      "prompt_tokens": 345,
+      "total_tokens": 354,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "World War II ended in 1945.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 27,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "C",
+    "id": "M1-gradient",
+    "category": "ambiguous",
+    "total_s": 4.02,
+    "ttft_s": 3.05,
+    "first_unit_s": 3.38,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 166,
+      "prompt_tokens": 341,
+      "total_tokens": 507,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "A gradient is a vector that points in the direction of the greatest rate of increase of a function. It tells you how the function changes as you move in different directions from a point.\n\nFor a function of several variables, like $f(x, y, z)$, the gradient is made up of the partial derivatives with respect to each variable:\n\n$$\n\\nabla f = \\left( \\frac{\\partial f}{\\partial x}, \\frac{\\partial f}{\\partial y}, \\frac{\\partial f}{\\partial z} \\right)\n$$\n\nEach component shows how sensitive the function is to changes in that variable.\n\nThe length (magnitude) of the gradient vector indicates how steep the slope is at that point.\n\nIn summary, the gradient points uphill and tells you how steep the hill is in that direction.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 6,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 6,
+      "chars": 722,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "C",
+    "id": "M2-recursion",
+    "category": "ambiguous",
+    "total_s": 4.71,
+    "ttft_s": 4.16,
+    "first_unit_s": 4.29,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 191,
+      "prompt_tokens": 339,
+      "total_tokens": 530,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Recursion is a method in programming and mathematics where a function calls itself to solve smaller instances of the same problem. The idea is to break a complex problem into simpler subproblems until reaching a base case, which is solved directly.\n\nA recursive function has two main parts:\n1. **Base case:** The simplest instance of the problem that can be answered immediately without further recursion.\n2. **Recursive case:** The part where the function calls itself with a smaller or simpler input.\n\nFor example, calculating the factorial of a number $n$ (denoted $n!$) can be done recursively:\n- Base case: $0! = 1$\n- Recursive case: $n! = n \\times (n-1)!$\n\nRecursion is powerful for problems like traversing trees, searching, and sorting algorithms, but it requires careful design to avoid infinite loops.\n\nWould you like me to show how a recursive function works step-by-step?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 9,
+      "unit_kinds": [
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 9,
+      "chars": 883,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "C",
+    "id": "M3-sky",
+    "category": "ambiguous",
+    "total_s": 3.49,
+    "ttft_s": 2.57,
+    "first_unit_s": 2.78,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 149,
+      "prompt_tokens": 342,
+      "total_tokens": 491,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "The sky appears blue because of a phenomenon called Rayleigh scattering. Sunlight is made up of many colors, each with different wavelengths. When sunlight enters Earth's atmosphere, it collides with molecules and small particles.\n\nShorter wavelengths of light, like blue and violet, scatter more than longer wavelengths like red and yellow. Although violet light scatters even more, our eyes are more sensitive to blue, and some violet is absorbed by the upper atmosphere.\n\nBecause blue light is scattered in all directions, it fills the sky and makes it look blue to us when we look away from the sun. Near sunrise or sunset, the light path is longer, scattering out most blue light and letting red and orange dominate, which is why the sky looks reddish then.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "units": 3,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 3,
+      "chars": 762,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "B",
+    "id": "L1-llm",
+    "category": "lesson",
+    "total_s": 7.57,
+    "ttft_s": 2.71,
+    "first_unit_s": 2.97,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 415,
+      "prompt_tokens": 431,
+      "total_tokens": 846,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Great! Let's start with the fundamentals of how large language models (LLMs) work. I'll introduce key concepts step by step to build a solid foundation.\n\n---\n\n**1. What is a Language Model?**  \nA [[language model]] is a system designed to understand and generate human language. It learns patterns in text data and predicts the next word or sequence of words given some input. For example, if you input \"The cat sat on the,\" the model predicts the next likely word, such as \"mat.\"\n\n---\n\n**2. Tokens: The Building Blocks of Text**  \nInstead of processing raw text as characters or words, language models work with [[tokens]]. Tokens can be words, subwords, or even characters depending on the model’s design. Tokenizing text breaks it into manageable pieces for the model to analyze and generate.\n\n---\n\n**3. Representing Tokens as Vectors**  \nComputers understand numbers, not words. Each token is converted into a [[vector]], a list of numbers that captures semantic information about the token. These vectors live in a high-dimensional space where similar tokens have similar vectors, allowing the model to grasp relationships between words.\n\n---\n\n**4. Neural Networks: The Core Computation**  \nAt the heart of LLMs are [[neural networks]], computational structures inspired by the brain. They consist of layers of interconnected nodes (\"neurons\") that transform input vectors into output vectors through weighted sums and nonlinear functions. The network learns by adjusting these weights to minimize prediction errors.\n\n---\n\n**5. Training via Prediction Tasks**  \nLLMs are trained on massive text corpora by trying to predict the next token in a sequence (called [[autoregressive]] training) or fill in missing tokens ([[masked language modeling]]). The model’s parameters are optimized using algorithms like [[gradient descent]] to reduce the difference between predicted and actual tokens.\n\n---\n\nThis is the first stretch. Next, we will explore the architecture of the most common LLMs, focusing on the Transformer model and its key components like attention mechanisms. Would you like to continue?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [
+        "language model",
+        "tokens",
+        "vector",
+        "neural networks",
+        "autoregressive",
+        "masked language modeling",
+        "gradient descent"
+      ],
+      "mark_problems": [],
+      "units": 13,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 13,
+      "chars": 2075,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "B",
+    "id": "L2-backprop",
+    "category": "lesson",
+    "total_s": 3.96,
+    "ttft_s": 2.81,
+    "first_unit_s": 2.82,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 218,
+      "prompt_tokens": 422,
+      "total_tokens": 640,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Great! Let's start with the foundation: the [[chain rule]] from calculus, which is essential for understanding backpropagation.\n\nThe chain rule tells us how to compute the derivative of a composite function. Suppose you have two functions, $f$ and $g$, and a variable $x$. The composite function is $h(x) = f(g(x))$. The chain rule states that the derivative of $h$ with respect to $x$ is:\n\n$$\n\\frac{dh}{dx} = \\frac{df}{dg} \\cdot \\frac{dg}{dx}\n$$\n\nThis means you first take the derivative of the outer function $f$ with respect to its input $g(x)$, then multiply it by the derivative of the inner function $g$ with respect to $x$.\n\nIn the context of neural networks, this allows us to find how a change in an input affects the output through multiple layers of functions.\n\nNext, we'll see how to apply the chain rule to functions with multiple variables, which is key for understanding gradients in neural networks.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [
+        "chain rule"
+      ],
+      "mark_problems": [],
+      "units": 6,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 6,
+      "chars": 911,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "B",
+    "id": "L3-fourier",
+    "category": "lesson",
+    "total_s": 4.9,
+    "ttft_s": 2.21,
+    "first_unit_s": 2.22,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 285,
+      "prompt_tokens": 418,
+      "total_tokens": 703,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Let's start with the basics of the [[Fourier transform]].\n\nThe Fourier transform is a mathematical tool that lets us analyze a function or signal by breaking it down into its basic building blocks: sine and cosine waves of different frequencies. Think of it like taking a complex sound and figuring out which musical notes make it up.\n\nIf you have a function $f(t)$ that depends on time $t$, the Fourier transform converts this into a function $F(\\omega)$ that depends on frequency $\\omega$. This helps us understand the frequency content of the original function.\n\nThe formula for the Fourier transform of $f(t)$ is:\n\n$$\nF(\\omega) = \\int_{-\\infty}^{\\infty} f(t) \\, e^{-i \\omega t} \\, dt\n$$\n\nHere, $e^{-i \\omega t}$ is a complex exponential that can be thought of as a combination of sine and cosine waves of frequency $\\omega$. The integral sums up how much of this frequency is present in $f(t)$.\n\nWhy does this work? Because any reasonable function can be represented as a sum (or integral) of sine and cosine waves of different frequencies. The Fourier transform measures the \"amount\" of each frequency in the function by projecting $f(t)$ onto these complex exponentials.\n\nNext, we will explore how this formula is derived and how the inverse transform recovers the original function.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [
+        "Fourier transform"
+      ],
+      "mark_problems": [],
+      "units": 8,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 8,
+      "chars": 1285,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "B",
+    "id": "L4-entropy",
+    "category": "lesson",
+    "total_s": 7.37,
+    "ttft_s": 3.2,
+    "first_unit_s": 3.2,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 479,
+      "prompt_tokens": 418,
+      "total_tokens": 897,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Let's start by exploring entropy in thermodynamics first, then we will move to information theory, and finally see how they connect.\n\n---\n\nEntropy in thermodynamics is a measure of the degree of disorder or randomness in a physical system. It quantifies how spread out or dispersed the energy in a system is. When a system evolves naturally, its entropy tends to increase, reflecting a move toward more probable, disordered states. This is the essence of the Second Law of Thermodynamics, which says that the total entropy of an isolated system never decreases.\n\n---\n\nThe thermodynamic entropy $S$ can be formally defined through the relation:\n\n$$\ndS = \\frac{\\delta Q_\\text{rev}}{T}\n$$\n\nwhere $dS$ is the infinitesimal change in entropy, $\\delta Q_\\text{rev}$ is the infinitesimal reversible heat added to the system, and $T$ is the absolute temperature. This definition ties entropy to heat flow and temperature, grounding it in physical processes.\n\n---\n\nFrom a microscopic viewpoint, Ludwig Boltzmann gave a statistical interpretation of entropy:\n\n$$\nS = k_B \\ln \\Omega\n$$\n\nHere, $k_B$ is Boltzmann's constant, and $\\Omega$ is the number of microstates consistent with the macroscopic state. This formula tells us entropy measures the number of ways the system's particles can be arranged without changing its observable properties.\n\n---\n\nNow, switching to information theory, entropy measures the uncertainty or the average amount of information contained in a message source. Introduced by Claude Shannon, the entropy $H$ of a discrete random variable $X$ with possible outcomes $\\{x_i\\}$ and probabilities $\\{p_i\\}$ is:\n\n$$\nH(X) = -\\sum_i p_i \\log_2 p_i\n$$\n\nThis quantifies how unpredictable or surprising the outcomes are; higher entropy means more uncertainty.\n\n---\n\nIn both contexts, entropy reflects a kind of uncertainty or disorder: in thermodynamics, it's physical disorder of particles and energy; in information theory, it's uncertainty in data or messages. The link is deeper when considering that information entropy can be seen as a measure of missing information about the microscopic state of a thermodynamic system.\n\n---\n\nNext, we can explore how the mathematical forms relate and the conceptual bridges between thermodynamic and information entropy. Would you like to continue?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [],
+      "mark_problems": [],
+      "units": 19,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 19,
+      "chars": 2298,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "B",
+    "id": "L5-tcp",
+    "category": "lesson",
+    "total_s": 3.29,
+    "ttft_s": 2.22,
+    "first_unit_s": 2.22,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 206,
+      "prompt_tokens": 418,
+      "total_tokens": 624,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Let's start with the basics of TCP and its core purpose.\n\nTransmission Control Protocol (TCP) is a [[connection-oriented]] protocol used to send data reliably over the internet. Unlike UDP, TCP ensures that data arrives intact and in order by establishing a connection between sender and receiver before transmitting data.\n\nThe first step in TCP communication is the [[three-way handshake]], which sets up this connection. It involves three messages:\n\n1. The client sends a SYN (synchronize) packet to the server to request a connection.\n2. The server replies with a SYN-ACK (synchronize-acknowledge) packet to acknowledge the request and synchronize its own sequence numbers.\n3. The client sends an ACK (acknowledge) packet back to the server, confirming the connection is established.\n\nThis handshake also initializes the [[sequence numbers]], which are used to keep track of bytes sent and received, ensuring data is reassembled in the correct order.\n\nNext, we will explore how sequence numbers work in detail and how TCP manages reliable data transfer.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [
+        "connection-oriented",
+        "three-way handshake",
+        "sequence numbers"
+      ],
+      "mark_problems": [],
+      "units": 8,
+      "unit_kinds": [
+        "list_item",
+        "paragraph"
+      ],
+      "maths_ok_units": 8,
+      "chars": 1044,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "B",
+    "id": "L6-bayes",
+    "category": "lesson",
+    "total_s": 5.14,
+    "ttft_s": 2.65,
+    "first_unit_s": 2.65,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 327,
+      "prompt_tokens": 420,
+      "total_tokens": 747,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Let's start with the basics of Bayes' theorem and its derivation.\n\nProbability theory deals with the likelihood of events. Suppose we have two events, $A$ and $B$. The [[conditional probability]] of $A$ given $B$, written $P(A|B)$, is the probability that $A$ happens assuming $B$ is true.\n\nBy definition of conditional probability:\n\n$$\nP(A|B) = \\frac{P(A \\cap B)}{P(B)}\n$$\n\nwhere $P(A \\cap B)$ is the probability that both $A$ and $B$ happen, and $P(B) > 0$.\n\nSimilarly, the conditional probability of $B$ given $A$ is:\n\n$$\nP(B|A) = \\frac{P(A \\cap B)}{P(A)}\n$$\n\nFrom these, we can express the joint probability $P(A \\cap B)$ in two ways:\n\n$$\nP(A \\cap B) = P(A|B) P(B) = P(B|A) P(A)\n$$\n\nSetting these equal gives:\n\n$$\nP(A|B) P(B) = P(B|A) P(A)\n$$\n\nRearranging to solve for $P(A|B)$ yields Bayes' theorem:\n\n$$\n\\boxed{\nP(A|B) = \\frac{P(B|A) P(A)}{P(B)}\n}\n$$\n\nThis formula lets us update the probability of $A$ after observing $B$.\n\nNext, I will explain each term in the formula and then provide an intuitive example.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [
+        "conditional probability"
+      ],
+      "mark_problems": [],
+      "units": 15,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 15,
+      "chars": 1010,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "B",
+    "id": "D1-add",
+    "category": "direct",
+    "total_s": 3.37,
+    "ttft_s": 3.34,
+    "first_unit_s": 3.37,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 8,
+      "prompt_tokens": 406,
+      "total_tokens": 414,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "2 + 2 is 4.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [],
+      "mark_problems": [],
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 11,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "B",
+    "id": "D2-translate",
+    "category": "direct",
+    "total_s": 2.71,
+    "ttft_s": 2.7,
+    "first_unit_s": 2.71,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 21,
+      "prompt_tokens": 410,
+      "total_tokens": 431,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "\"Good morning, how are you?\" in French is:  \n**Bonjour, comment ça va ?**",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [],
+      "mark_problems": [],
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 73,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "B",
+    "id": "D3-capital",
+    "category": "direct",
+    "total_s": 3.08,
+    "ttft_s": 3.0,
+    "first_unit_s": 3.08,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 7,
+      "prompt_tokens": 405,
+      "total_tokens": 412,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "The capital of Australia is Canberra.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [],
+      "mark_problems": [],
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 37,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "B",
+    "id": "D4-code",
+    "category": "direct",
+    "total_s": 6.66,
+    "ttft_s": 3.01,
+    "first_unit_s": 3.01,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 66,
+      "prompt_tokens": 408,
+      "total_tokens": 474,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Here's a simple Python function that reverses a string:\n\n```python\ndef reverse_string(s):\n    return s[::-1]\n```\n\nThis uses Python's slicing syntax to return the string in reverse order. You can use it like this:\n\n```python\nprint(reverse_string(\"hello\"))  # Output: \"olleh\"\n```",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [],
+      "mark_problems": [],
+      "units": 4,
+      "unit_kinds": [
+        "code",
+        "paragraph"
+      ],
+      "maths_ok_units": 4,
+      "chars": 277,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "B",
+    "id": "D5-convert",
+    "category": "direct",
+    "total_s": 6.82,
+    "ttft_s": 6.61,
+    "first_unit_s": 6.61,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 74,
+      "prompt_tokens": 405,
+      "total_tokens": 479,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "To convert kilometers to miles, use the conversion factor:\n\n$$1 \\text{ km} \\approx 0.621371 \\text{ miles}$$\n\nSo,\n\n$$5 \\text{ km} \\times 0.621371 = 3.106855 \\text{ miles}$$\n\nTherefore, 5 km is approximately 3.11 miles.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [],
+      "mark_problems": [],
+      "units": 5,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 5,
+      "chars": 217,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "B",
+    "id": "D6-date",
+    "category": "direct",
+    "total_s": 5.95,
+    "ttft_s": 5.94,
+    "first_unit_s": 5.95,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 9,
+      "prompt_tokens": 407,
+      "total_tokens": 416,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "World War II ended in 1945.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [],
+      "mark_problems": [],
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 27,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "B",
+    "id": "M1-gradient",
+    "category": "ambiguous",
+    "total_s": 4.19,
+    "ttft_s": 3.07,
+    "first_unit_s": 3.41,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 183,
+      "prompt_tokens": 403,
+      "total_tokens": 586,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "A **gradient** is a vector that shows the direction and rate of fastest increase of a function. For a function of several variables, the gradient points in the direction where the function grows most quickly.\n\nIf you have a function $f(x, y, z, \\ldots)$, the gradient is written as\n\n$$\n\\nabla f = \\left( \\frac{\\partial f}{\\partial x}, \\frac{\\partial f}{\\partial y}, \\frac{\\partial f}{\\partial z}, \\ldots \\right)\n$$\n\nwhere each component is a partial derivative showing how $f$ changes as you vary one variable while keeping others fixed.\n\nThe magnitude (length) of the gradient vector tells you how steep the increase is, and the direction tells you which way to move to increase the function most rapidly.\n\nWould you like me to explain how gradients are used in optimization or give examples?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [],
+      "mark_problems": [],
+      "units": 6,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 6,
+      "chars": 793,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "B",
+    "id": "M2-recursion",
+    "category": "ambiguous",
+    "total_s": 5.3,
+    "ttft_s": 2.97,
+    "first_unit_s": 3.49,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 255,
+      "prompt_tokens": 401,
+      "total_tokens": 656,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Recursion is a way of solving problems where a function calls itself to break down a complex problem into simpler versions of the same problem. Each time the function calls itself, it works on a smaller part until it reaches the simplest case, which can be solved directly. This simplest case is called the [[base case]].\n\nThink of recursion like looking into two mirrors facing each other: the image repeats infinitely but gets smaller each time. Similarly, recursive calls keep happening but get closer to the base case.\n\nA classic example is calculating the factorial of a number $n$, written as $n!$. The factorial of $n$ is the product of all positive integers up to $n$. It can be defined recursively as:\n\n$$\nn! = \\begin{cases}\n1 & \\text{if } n = 0 \\\\\nn \\times (n-1)! & \\text{if } n > 0\n\\end{cases}\n$$\n\nHere, the base case is $0! = 1$, and the recursive case reduces the problem from $n!$ to $(n-1)!$.\n\nNext, I can explain how recursion works step-by-step in a function or discuss common pitfalls like infinite recursion. Would you like me to continue?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [
+        "base case"
+      ],
+      "mark_problems": [],
+      "units": 6,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 6,
+      "chars": 1054,
+      "split_formula_units": 0
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "B",
+    "id": "M3-sky",
+    "category": "ambiguous",
+    "total_s": 3.56,
+    "ttft_s": 2.62,
+    "first_unit_s": 3.03,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 114,
+      "prompt_tokens": 404,
+      "total_tokens": 518,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "The sky appears blue because of a phenomenon called [[Rayleigh scattering]]. When sunlight enters Earth's atmosphere, it collides with molecules and tiny particles. Sunlight is made up of many colors, each with different wavelengths.\n\nShorter wavelengths (blue and violet light) scatter more than longer wavelengths (red and yellow). Although violet light scatters even more than blue, our eyes are more sensitive to blue, and some violet light is absorbed by the upper atmosphere.\n\nAs a result, the scattered blue light reaches us from all directions, making the sky look blue during the day.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "key_terms": [
+        "Rayleigh scattering"
+      ],
+      "mark_problems": [],
+      "units": 3,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 3,
+      "chars": 589,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "A",
+    "id": "L1-llm",
+    "category": "lesson",
+    "total_s": 5.55,
+    "ttft_s": 1.97,
+    "first_unit_s": 2.57,
+    "finish_reason": "tool_calls",
+    "usage": {
+      "completion_tokens": 470,
+      "prompt_tokens": 535,
+      "total_tokens": 1005,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "",
+    "tool_name": "present_lesson_stretch",
+    "tool_args_raw": "{\"units\":[{\"kind\":\"concept\",\"markdown\":\"Large language models (LLMs) are a type of machine learning model designed to understand and generate human language. At their core, they predict the next word in a sentence given the previous words, enabling them to generate coherent text.\",\"key_terms\":[\"large language model\",\"machine learning\",\"predict next word\"]},{\"kind\":\"concept\",\"markdown\":\"LLMs are based on neural networks, which are computational structures inspired by the brain. Neural networks consist of layers of interconnected nodes (neurons) that transform input data through weighted connections.\",\"key_terms\":[\"neural network\",\"neurons\",\"layers\",\"weights\"]},{\"kind\":\"concept\",\"markdown\":\"Training an LLM involves feeding it vast amounts of text data and adjusting the weights of the network to minimize the difference between its predicted next word and the actual next word in the training data. This process is called supervised learning.\",\"key_terms\":[\"training\",\"weights adjustment\",\"supervised learning\"]},{\"kind\":\"concept\",\"markdown\":\"The architecture commonly used in modern LLMs is the Transformer, which uses self-attention mechanisms to weigh the importance of different words in the input sequence, allowing the model to capture context effectively over long distances.\",\"key_terms\":[\"Transformer\",\"self-attention\",\"context\"]},{\"kind\":\"definition\",\"markdown\":\"**Self-attention** is a mechanism that computes a weighted sum of all words in the input sequence for each word, where the weights represent how relevant each word is to understanding the current word.\",\"key_terms\":[\"self-attention\",\"weighted sum\"]},{\"kind\":\"example\",\"markdown\":\"For example, in the sentence \\\"The cat that chased the mouse was fast,\\\" self-attention helps the model understand that \\\"was fast\\\" refers to \\\"The cat,\\\" not \\\"the mouse.\\\"\",\"key_terms\":[\"example\",\"self-attention\",\"context\"]},{\"kind\":\"summary\",\"markdown\":\"In summary, LLMs use neural networks trained on huge text datasets, with Transformer architectures employing self-attention to capture language context, enabling them to predict and generate text effectively.\",\"key_terms\":[\"summary\",\"LLM\",\"neural networks\",\"Transformer\",\"self-attention\"]}],\"next_preview\":\"Next, we will explore the mathematical formulation of the Transformer architecture and how self-attention is computed in detail.\",\"complete\":false}",
+    "metrics": {
+      "tool_called": true,
+      "json_valid": true,
+      "units": 7,
+      "complete_flag": false,
+      "key_terms": [
+        "large language model",
+        "machine learning",
+        "predict next word",
+        "neural network",
+        "neurons",
+        "layers",
+        "weights",
+        "training",
+        "weights adjustment",
+        "supervised learning",
+        "Transformer",
+        "self-attention",
+        "context",
+        "self-attention",
+        "weighted sum",
+        "example",
+        "self-attention",
+        "context",
+        "summary",
+        "LLM",
+        "neural networks",
+        "Transformer",
+        "self-attention"
+      ],
+      "latex_control_chars": 0,
+      "maths_ok_units": 7,
+      "terms_not_in_text": 2,
+      "kinds": [
+        "concept",
+        "definition",
+        "example",
+        "summary"
+      ]
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "A",
+    "id": "L2-backprop",
+    "category": "lesson",
+    "total_s": 9.21,
+    "ttft_s": 3.1,
+    "first_unit_s": 4.08,
+    "finish_reason": "tool_calls",
+    "usage": {
+      "completion_tokens": 579,
+      "prompt_tokens": 526,
+      "total_tokens": 1105,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "",
+    "tool_name": "present_lesson_stretch",
+    "tool_args_raw": "{\"units\":[{\"kind\":\"concept\",\"markdown\":\"Backpropagation is a method used in training neural networks to efficiently compute gradients of the loss function with respect to the network's parameters. Understanding it requires a solid grasp of the chain rule from calculus, as it allows us to propagate derivatives backward through the layers.\",\"key_terms\":[\"Backpropagation\",\"gradients\",\"chain rule\"]},{\"kind\":\"definition\",\"markdown\":\"**Chain Rule:** If you have two functions $f$ and $g$, and a composition $h(x) = f(g(x))$, then the derivative of $h$ with respect to $x$ is given by:\\n\\n$$\\n\\\\frac{dh}{dx} = \\\\frac{df}{dg} \\\\cdot \\\\frac{dg}{dx}\\n$$\",\"key_terms\":[\"Chain Rule\",\"derivative\",\"composition\"]},{\"kind\":\"example\",\"markdown\":\"For example, if $h(x) = \\\\sin(x^2)$, then we can write $h(x) = f(g(x))$ where $g(x) = x^2$ and $f(u) = \\\\sin(u)$. Using the chain rule:\\n\\n$$\\n\\\\frac{dh}{dx} = \\\\cos(g(x)) \\\\cdot 2x = 2x \\\\cos(x^2)\\n$$\",\"key_terms\":[\"chain rule\",\"example\"]},{\"kind\":\"concept\",\"markdown\":\"In neural networks, each layer applies a function to the output of the previous layer. The overall output is a composition of many functions. To find how changing a parameter affects the final output (or loss), we use the chain rule repeatedly, which is the essence of backpropagation.\",\"key_terms\":[\"neural networks\",\"layers\",\"composition\",\"backpropagation\"]},{\"kind\":\"definition\",\"markdown\":\"Suppose a neural network has layers $L_1, L_2, ..., L_n$ with outputs $a_1, a_2, ..., a_n$ where $a_k = f_k(a_{k-1})$. The loss $\\\\mathcal{L}$ depends on $a_n$. The derivative of the loss with respect to $a_k$ is:\\n\\n$$\\n\\\\frac{\\\\partial \\\\mathcal{L}}{\\\\partial a_k} = \\\\frac{\\\\partial \\\\mathcal{L}}{\\\\partial a_n} \\\\cdot \\\\prod_{j=k+1}^n \\\\frac{\\\\partial a_j}{\\\\partial a_{j-1}}\\n$$\",\"key_terms\":[\"neural network layers\",\"loss\",\"derivative\",\"chain rule\"]}],\"next_preview\":\"Next, we'll explore how to apply backpropagation to compute gradients with respect to weights and biases in a simple neural network layer.\",\"complete\":false}",
+    "metrics": {
+      "tool_called": true,
+      "json_valid": true,
+      "units": 5,
+      "complete_flag": false,
+      "key_terms": [
+        "Backpropagation",
+        "gradients",
+        "chain rule",
+        "Chain Rule",
+        "derivative",
+        "composition",
+        "chain rule",
+        "example",
+        "neural networks",
+        "layers",
+        "composition",
+        "backpropagation",
+        "neural network layers",
+        "loss",
+        "derivative",
+        "chain rule"
+      ],
+      "latex_control_chars": 0,
+      "maths_ok_units": 5,
+      "terms_not_in_text": 1,
+      "kinds": [
+        "concept",
+        "definition",
+        "example"
+      ]
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "A",
+    "id": "L3-fourier",
+    "category": "lesson",
+    "total_s": 7.71,
+    "ttft_s": 2.39,
+    "first_unit_s": 3.73,
+    "finish_reason": "tool_calls",
+    "usage": {
+      "completion_tokens": 458,
+      "prompt_tokens": 522,
+      "total_tokens": 980,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "",
+    "tool_name": "present_lesson_stretch",
+    "tool_args_raw": "{\"units\":[{\"kind\":\"concept\",\"markdown\":\"The Fourier transform is a mathematical tool that transforms a function of time (or space) into a function of frequency. It helps us understand the frequency components present in signals or functions, like breaking down a musical chord into individual notes.\",\"key_terms\":[\"Fourier transform\",\"frequency\",\"signal\"]},{\"kind\":\"concept\",\"markdown\":\"Imagine a function $f(t)$ that varies over time. The Fourier transform expresses $f(t)$ as a sum (or integral) of complex exponentials $e^{i \\\\omega t}$, each representing a frequency $\\\\omega$. This decomposition reveals how much of each frequency is present in the original function.\",\"key_terms\":[\"function\",\"complex exponential\",\"frequency decomposition\"]},{\"kind\":\"definition\",\"markdown\":\"The Fourier transform $\\\\hat{f}(\\\\omega)$ of a function $f(t)$ is defined by the integral:\\n\\n$$\\n\\\\hat{f}(\\\\omega) = \\\\int_{-\\\\infty}^{\\\\infty} f(t) e^{-i \\\\omega t} \\\\, dt\\n$$\\n\\nHere, $\\\\omega$ is the angular frequency, $t$ is the time variable, and $i$ is the imaginary unit.\",\"key_terms\":[\"Fourier transform formula\",\"angular frequency\",\"imaginary unit\"]},{\"kind\":\"concept\",\"markdown\":\"Why does this formula work? The complex exponential $e^{-i \\\\omega t}$ acts like a \\\"frequency detector\\\". When you multiply $f(t)$ by $e^{-i \\\\omega t}$ and integrate over all time, you effectively measure how much of frequency $\\\\omega$ is in $f(t)$.\",\"key_terms\":[\"frequency detector\",\"integration\",\"complex exponential\"]},{\"kind\":\"example\",\"markdown\":\"For example, if $f(t) = \\\\cos(\\\\omega_0 t)$, its Fourier transform will be zero everywhere except at $\\\\omega = \\\\pm \\\\omega_0$, showing that the signal contains only those frequencies.\",\"key_terms\":[\"cosine function\",\"frequency components\",\"example\"]}],\"next_preview\":\"Next, we'll explore the inverse Fourier transform and how to recover the original function from its frequency components.\",\"complete\":false}",
+    "metrics": {
+      "tool_called": true,
+      "json_valid": true,
+      "units": 5,
+      "complete_flag": false,
+      "key_terms": [
+        "Fourier transform",
+        "frequency",
+        "signal",
+        "function",
+        "complex exponential",
+        "frequency decomposition",
+        "Fourier transform formula",
+        "angular frequency",
+        "imaginary unit",
+        "frequency detector",
+        "integration",
+        "complex exponential",
+        "cosine function",
+        "frequency components",
+        "example"
+      ],
+      "latex_control_chars": 0,
+      "maths_ok_units": 5,
+      "terms_not_in_text": 4,
+      "kinds": [
+        "concept",
+        "definition",
+        "example"
+      ]
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "A",
+    "id": "L4-entropy",
+    "category": "lesson",
+    "total_s": 7.78,
+    "ttft_s": 2.86,
+    "first_unit_s": 4.41,
+    "finish_reason": "tool_calls",
+    "usage": {
+      "completion_tokens": 570,
+      "prompt_tokens": 522,
+      "total_tokens": 1092,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "",
+    "tool_name": "present_lesson_stretch",
+    "tool_args_raw": "{\"units\":[{\"kind\":\"concept\",\"markdown\":\"Entropy is a fundamental concept that appears in different fields such as thermodynamics and information theory. At its core, entropy measures disorder, uncertainty, or the number of ways a system can be arranged. Understanding entropy deeply involves exploring its definitions, interpretations, and mathematical formulations in these contexts.\",\"key_terms\":[\"entropy\",\"disorder\",\"uncertainty\"]},{\"kind\":\"definition\",\"markdown\":\"In thermodynamics, entropy (usually denoted as $S$) quantifies the amount of disorder or randomness in a physical system. It is a state function, meaning it depends only on the state of the system, not the path taken to reach that state.\",\"key_terms\":[\"thermodynamics\",\"entropy\",\"state function\"]},{\"kind\":\"definition\",\"markdown\":\"In information theory, entropy (denoted as $H$) measures the uncertainty or unpredictability of information content in a message source. It quantifies the average amount of information produced by a stochastic source of data.\",\"key_terms\":[\"information theory\",\"entropy\",\"uncertainty\",\"information content\"]},{\"kind\":\"concept\",\"markdown\":\"Although these two entropies arise in different domains, they share a conceptual similarity: both measure the number of possible configurations or outcomes. Thermodynamic entropy counts microscopic states compatible with a macroscopic state, while information entropy counts possible messages or symbols.\",\"key_terms\":[\"microscopic states\",\"macroscopic state\",\"possible messages\"]},{\"kind\":\"formula\",\"markdown\":\"The thermodynamic entropy change for a reversible process is given by:\\n\\n$$\\\\Delta S = \\\\int \\\\frac{dQ_{rev}}{T}$$\\n\\nwhere $dQ_{rev}$ is the infinitesimal heat added reversibly and $T$ is the temperature.\",\"key_terms\":[\"thermodynamic entropy\",\"reversible process\",\"heat\",\"temperature\"]},{\"kind\":\"formula\",\"markdown\":\"The Shannon entropy in information theory for a discrete random variable $X$ with possible outcomes $\\\\{x_i\\\\}$ and probabilities $\\\\{p_i\\\\}$ is:\\n\\n$$H(X) = -\\\\sum_i p_i \\\\log_2 p_i$$\\n\\nThis formula measures the average uncertainty or information content per symbol.\",\"key_terms\":[\"Shannon entropy\",\"probabilities\",\"uncertainty\"]},{\"kind\":\"summary\",\"markdown\":\"In this stretch, we've introduced entropy as a measure of disorder or uncertainty, defined it in thermodynamics and information theory, highlighted their conceptual link, and presented the key formulas. Next, we will explore the microscopic interpretation of thermodynamic entropy and how statistical mechanics bridges the two concepts.\",\"key_terms\":[\"summary\",\"entropy\",\"thermodynamics\",\"information theory\"]}],\"next_preview\":\"Microscopic interpretation of thermodynamic entropy and statistical mechanics connection.\",\"complete\":false}",
+    "metrics": {
+      "tool_called": true,
+      "json_valid": true,
+      "units": 7,
+      "complete_flag": false,
+      "key_terms": [
+        "entropy",
+        "disorder",
+        "uncertainty",
+        "thermodynamics",
+        "entropy",
+        "state function",
+        "information theory",
+        "entropy",
+        "uncertainty",
+        "information content",
+        "microscopic states",
+        "macroscopic state",
+        "possible messages",
+        "thermodynamic entropy",
+        "reversible process",
+        "heat",
+        "temperature",
+        "Shannon entropy",
+        "probabilities",
+        "uncertainty",
+        "summary",
+        "entropy",
+        "thermodynamics",
+        "information theory"
+      ],
+      "latex_control_chars": 0,
+      "maths_ok_units": 7,
+      "terms_not_in_text": 1,
+      "kinds": [
+        "concept",
+        "definition",
+        "formula",
+        "summary"
+      ]
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "A",
+    "id": "L5-tcp",
+    "category": "lesson",
+    "total_s": 6.35,
+    "ttft_s": 2.78,
+    "first_unit_s": 3.92,
+    "finish_reason": "tool_calls",
+    "usage": {
+      "completion_tokens": 494,
+      "prompt_tokens": 522,
+      "total_tokens": 1016,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "",
+    "tool_name": "present_lesson_stretch",
+    "tool_args_raw": "{\"units\":[{\"kind\":\"concept\",\"markdown\":\"TCP (Transmission Control Protocol) is a core protocol of the Internet Protocol Suite that provides reliable, ordered, and error-checked delivery of data between applications running on hosts communicating via an IP network.\",\"key_terms\":[\"TCP\",\"Internet Protocol Suite\",\"reliable delivery\"]},{\"kind\":\"concept\",\"markdown\":\"TCP operates at the transport layer and establishes a connection between two endpoints before data transfer begins. This connection-oriented nature ensures that data is delivered without loss, duplication, or errors.\",\"key_terms\":[\"transport layer\",\"connection-oriented\"]},{\"kind\":\"concept\",\"markdown\":\"One key feature of TCP is the three-way handshake used to establish a connection. It involves three steps: SYN, SYN-ACK, and ACK. This handshake synchronizes sequence numbers and sets up parameters for communication.\",\"key_terms\":[\"three-way handshake\",\"SYN\",\"SYN-ACK\",\"ACK\",\"sequence numbers\"]},{\"kind\":\"definition\",\"markdown\":\"**Three-way handshake steps:**\\n\\n1. Client sends a SYN packet with an initial sequence number (ISN).\\n2. Server responds with SYN-ACK, acknowledging the client's ISN and sending its own ISN.\\n3. Client sends ACK, acknowledging the server's ISN. Connection is established.\",\"key_terms\":[\"SYN\",\"ACK\",\"SYN-ACK\",\"initial sequence number\",\"ISN\"]},{\"kind\":\"concept\",\"markdown\":\"Sequence numbers in TCP are used to keep track of bytes sent and received, ensuring data is assembled in order and duplicates are detected. Each byte of data has a sequence number, and the sequence number in the header refers to the first byte in the segment.\",\"key_terms\":[\"sequence numbers\",\"bytes\",\"data ordering\"]},{\"kind\":\"concept\",\"markdown\":\"Acknowledgments (ACKs) are sent by the receiver to confirm receipt of data. The acknowledgment number indicates the next expected byte, allowing the sender to know which data has arrived successfully.\",\"key_terms\":[\"acknowledgments\",\"ACK number\",\"flow control\"]},{\"kind\":\"concept\",\"markdown\":\"TCP also implements flow control using a window size, which tells the sender how much data it can send before waiting for an acknowledgment. This prevents overwhelming the receiver's buffer.\",\"key_terms\":[\"flow control\",\"window size\",\"buffer\"]}],\"next_preview\":\"Next, we'll explore how TCP handles retransmissions and error recovery, followed by congestion control mechanisms.\",\"complete\":false}",
+    "metrics": {
+      "tool_called": true,
+      "json_valid": true,
+      "units": 7,
+      "complete_flag": false,
+      "key_terms": [
+        "TCP",
+        "Internet Protocol Suite",
+        "reliable delivery",
+        "transport layer",
+        "connection-oriented",
+        "three-way handshake",
+        "SYN",
+        "SYN-ACK",
+        "ACK",
+        "sequence numbers",
+        "SYN",
+        "ACK",
+        "SYN-ACK",
+        "initial sequence number",
+        "ISN",
+        "sequence numbers",
+        "bytes",
+        "data ordering",
+        "acknowledgments",
+        "ACK number",
+        "flow control",
+        "flow control",
+        "window size",
+        "buffer"
+      ],
+      "latex_control_chars": 0,
+      "maths_ok_units": 7,
+      "terms_not_in_text": 3,
+      "kinds": [
+        "concept",
+        "definition"
+      ]
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "A",
+    "id": "L6-bayes",
+    "category": "lesson",
+    "total_s": 9.72,
+    "ttft_s": 2.65,
+    "first_unit_s": 3.78,
+    "finish_reason": "tool_calls",
+    "usage": {
+      "completion_tokens": 881,
+      "prompt_tokens": 524,
+      "total_tokens": 1405,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "",
+    "tool_name": "present_lesson_stretch",
+    "tool_args_raw": "{\"units\":[{\"kind\":\"concept\",\"markdown\":\"Bayes' theorem is a fundamental rule in probability theory that describes how to update the probability of a hypothesis given new evidence. It connects conditional probabilities in a mathematically precise way.\",\"key_terms\":[\"Bayes' theorem\",\"probability\",\"conditional probability\"]},{\"kind\":\"definition\",\"markdown\":\"The theorem states that for events $A$ and $B$ with $P(B) > 0$:\\n\\n$$\\nP(A|B) = \\\\frac{P(B|A) \\\\cdot P(A)}{P(B)}\\n$$\\n\\nHere, $P(A|B)$ is the probability of $A$ given $B$, $P(B|A)$ is the probability of $B$ given $A$, $P(A)$ is the prior probability of $A$, and $P(B)$ is the total probability of $B$.\",\"key_terms\":[\"conditional probability\",\"prior probability\",\"Bayes' theorem formula\"]},{\"kind\":\"derivation_step\",\"markdown\":\"We start with the definition of conditional probability:\\n\\n$$\\nP(A|B) = \\\\frac{P(A \\\\cap B)}{P(B)}\\n$$\\nand similarly\\n\\n$$\\nP(B|A) = \\\\frac{P(A \\\\cap B)}{P(A)}\\n$$\\nRearranging the second gives:\\n\\n$$\\nP(A \\\\cap B) = P(B|A) \\\\cdot P(A)\\n$$\\nSubstitute this into the first equation:\\n\\n$$\\nP(A|B) = \\\\frac{P(B|A) \\\\cdot P(A)}{P(B)}\\n$$\",\"key_terms\":[\"conditional probability\",\"intersection\",\"rearrangement\"]},{\"kind\":\"concept\",\"markdown\":\"Each term has an intuitive meaning:\\n\\n- $P(A|B)$: Posterior probability — the updated probability of $A$ after observing $B$.\\n- $P(B|A)$: Likelihood — the probability of observing $B$ if $A$ is true.\\n- $P(A)$: Prior probability — the initial belief about $A$ before seeing $B$.\\n- $P(B)$: Evidence or marginal likelihood — the total probability of observing $B$ under all possibilities.\",\"key_terms\":[\"posterior probability\",\"likelihood\",\"prior probability\",\"evidence\"]},{\"kind\":\"example\",\"markdown\":\"Suppose a medical test for a disease is 99% accurate: if a person has the disease, the test is positive 99% of the time; if they don't, it's negative 99% of the time. The disease prevalence is 1% in the population.\\n\\nLet $D$ be \\\"person has disease\\\" and $T$ be \\\"test is positive\\\".\\n\\n- $P(D) = 0.01$ (prior)\\n- $P(T|D) = 0.99$ (likelihood)\\n- $P(T|\\\\neg D) = 0.01$ (false positive rate)\\n\\nWe want $P(D|T)$, the probability the person has the disease given a positive test.\",\"key_terms\":[\"medical test\",\"disease prevalence\",\"false positive\",\"posterior probability\"]},{\"kind\":\"formula\",\"markdown\":\"Using Bayes' theorem:\\n\\n$$\\nP(D|T) = \\\\frac{P(T|D) \\\\cdot P(D)}{P(T|D) \\\\cdot P(D) + P(T|\\\\neg D) \\\\cdot P(\\\\neg D)}\\n$$\\n\\nSubstituting values:\\n\\n$$\\nP(D|T) = \\\\frac{0.99 \\\\times 0.01}{0.99 \\\\times 0.01 + 0.01 \\\\times 0.99} = \\\\frac{0.0099}{0.0099 + 0.0099} = 0.5\\n$$\",\"key_terms\":[\"Bayes' theorem\",\"posterior probability calculation\"]}],\"next_preview\":\"Next, we can explore more complex examples and applications, including continuous cases and Bayesian inference.\",\"complete\":false}",
+    "metrics": {
+      "tool_called": true,
+      "json_valid": true,
+      "units": 6,
+      "complete_flag": false,
+      "key_terms": [
+        "Bayes' theorem",
+        "probability",
+        "conditional probability",
+        "conditional probability",
+        "prior probability",
+        "Bayes' theorem formula",
+        "conditional probability",
+        "intersection",
+        "rearrangement",
+        "posterior probability",
+        "likelihood",
+        "prior probability",
+        "evidence",
+        "medical test",
+        "disease prevalence",
+        "false positive",
+        "posterior probability",
+        "Bayes' theorem",
+        "posterior probability calculation"
+      ],
+      "latex_control_chars": 0,
+      "maths_ok_units": 6,
+      "terms_not_in_text": 4,
+      "kinds": [
+        "concept",
+        "definition",
+        "derivation_step",
+        "example",
+        "formula"
+      ]
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "A",
+    "id": "D1-add",
+    "category": "direct",
+    "total_s": 3.38,
+    "ttft_s": 3.37,
+    "first_unit_s": 3.38,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 13,
+      "prompt_tokens": 510,
+      "total_tokens": 523,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "The sum of 2 + 2 is 4.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "tool_called": false,
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 22,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "A",
+    "id": "D2-translate",
+    "category": "direct",
+    "total_s": 2.5,
+    "ttft_s": 2.48,
+    "first_unit_s": 2.5,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 20,
+      "prompt_tokens": 514,
+      "total_tokens": 534,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "\"Good morning, how are you?\" in French is: \"Bonjour, comment ça va ?\"",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "tool_called": false,
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 69,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "A",
+    "id": "D3-capital",
+    "category": "direct",
+    "total_s": 2.2,
+    "ttft_s": 2.07,
+    "first_unit_s": 2.2,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 8,
+      "prompt_tokens": 509,
+      "total_tokens": 517,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "The capital of Australia is Canberra.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "tool_called": false,
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 37,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "A",
+    "id": "D4-code",
+    "category": "direct",
+    "total_s": 2.67,
+    "ttft_s": 2.43,
+    "first_unit_s": 2.43,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 54,
+      "prompt_tokens": 512,
+      "total_tokens": 566,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "Here is a simple Python function that reverses a string:\n\n```python\ndef reverse_string(s):\n    return s[::-1]\n```\n\nYou can use it like this:\n\n```python\nprint(reverse_string(\"hello\"))  # Output: \"olleh\"\n```",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "tool_called": false,
+      "units": 4,
+      "unit_kinds": [
+        "code",
+        "paragraph"
+      ],
+      "maths_ok_units": 4,
+      "chars": 205,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "A",
+    "id": "D5-convert",
+    "category": "direct",
+    "total_s": 2.69,
+    "ttft_s": 2.46,
+    "first_unit_s": 2.48,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 75,
+      "prompt_tokens": 509,
+      "total_tokens": 584,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "To convert kilometers to miles, use the conversion factor:\n\n$$1 \\text{ km} \\approx 0.621371 \\text{ miles}$$\n\nSo,\n\n$$5 \\text{ km} \\times 0.621371 = 3.106855 \\text{ miles}$$\n\nTherefore, 5 kilometers is approximately 3.11 miles.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "tool_called": false,
+      "units": 5,
+      "unit_kinds": [
+        "formula",
+        "paragraph"
+      ],
+      "maths_ok_units": 5,
+      "chars": 225,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "A",
+    "id": "D6-date",
+    "category": "direct",
+    "total_s": 2.2,
+    "ttft_s": 2.07,
+    "first_unit_s": 2.2,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 12,
+      "prompt_tokens": 511,
+      "total_tokens": 523,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "World War II ended in the year 1945.",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "tool_called": false,
+      "units": 1,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 1,
+      "chars": 36,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  },
+  {
+    "strategy": "A",
+    "id": "M1-gradient",
+    "category": "ambiguous",
+    "total_s": 7.37,
+    "ttft_s": 3.09,
+    "first_unit_s": 4.19,
+    "finish_reason": "tool_calls",
+    "usage": {
+      "completion_tokens": 391,
+      "prompt_tokens": 507,
+      "total_tokens": 898,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "",
+    "tool_name": "present_lesson_stretch",
+    "tool_args_raw": "{\"units\":[{\"kind\":\"concept\",\"markdown\":\"A gradient is a vector that represents the rate and direction of change of a function with respect to its input variables. It points in the direction of the steepest increase of the function.\",\"key_terms\":[\"gradient\",\"vector\",\"rate of change\"]},{\"kind\":\"definition\",\"markdown\":\"Formally, for a function $f(x_1, x_2, \\\\dots, x_n)$ of several variables, the gradient is the vector of partial derivatives:  \\n$$\\\\nabla f = \\\\left( \\\\frac{\\\\partial f}{\\\\partial x_1}, \\\\frac{\\\\partial f}{\\\\partial x_2}, \\\\dots, \\\\frac{\\\\partial f}{\\\\partial x_n} \\\\right)$$\",\"key_terms\":[\"gradient\",\"partial derivatives\"]},{\"kind\":\"concept\",\"markdown\":\"Each component of the gradient vector tells how much the function changes if you change just one variable while keeping the others fixed.\",\"key_terms\":[\"gradient component\",\"partial derivative\"]},{\"kind\":\"example\",\"markdown\":\"For example, if $f(x,y) = x^2 + y^2$, then the gradient is  \\n$$\\\\nabla f = \\\\left( \\\\frac{\\\\partial}{\\\\partial x}(x^2 + y^2), \\\\frac{\\\\partial}{\\\\partial y}(x^2 + y^2) \\\\right) = (2x, 2y)$$\",\"key_terms\":[\"gradient\",\"example\",\"partial derivatives\"]},{\"kind\":\"concept\",\"markdown\":\"The gradient is useful in optimization because it points in the direction where the function increases fastest. Moving opposite to the gradient moves toward a minimum of the function.\",\"key_terms\":[\"optimization\",\"gradient descent\"]}],\"next_preview\":\"Next, we can explore how to compute gradients for more complex functions and their applications.\",\"complete\":false}",
+    "metrics": {
+      "tool_called": true,
+      "json_valid": true,
+      "units": 5,
+      "complete_flag": false,
+      "key_terms": [
+        "gradient",
+        "vector",
+        "rate of change",
+        "gradient",
+        "partial derivatives",
+        "gradient component",
+        "partial derivative",
+        "gradient",
+        "example",
+        "partial derivatives",
+        "optimization",
+        "gradient descent"
+      ],
+      "latex_control_chars": 0,
+      "maths_ok_units": 5,
+      "terms_not_in_text": 3,
+      "kinds": [
+        "concept",
+        "definition",
+        "example"
+      ]
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "A",
+    "id": "M2-recursion",
+    "category": "ambiguous",
+    "total_s": 5.73,
+    "ttft_s": 2.02,
+    "first_unit_s": 2.61,
+    "finish_reason": "tool_calls",
+    "usage": {
+      "completion_tokens": 454,
+      "prompt_tokens": 505,
+      "total_tokens": 959,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "",
+    "tool_name": "present_lesson_stretch",
+    "tool_args_raw": "{\"units\":[{\"kind\":\"concept\",\"markdown\":\"Recursion is a method in programming and mathematics where a function calls itself to solve smaller instances of the same problem until it reaches a base case that stops the recursion.\",\"key_terms\":[\"Recursion\",\"function call\",\"base case\"]},{\"kind\":\"concept\",\"markdown\":\"The key idea is to break down a complex problem into simpler subproblems of the same type, solve each subproblem recursively, and combine the results.\",\"key_terms\":[\"subproblems\",\"recursive solution\"]},{\"kind\":\"definition\",\"markdown\":\"**Base case:** The condition under which the recursive function stops calling itself to prevent infinite loops.\",\"key_terms\":[\"Base case\"]},{\"kind\":\"definition\",\"markdown\":\"**Recursive case:** The part of the function where it calls itself with a simpler or smaller input.\",\"key_terms\":[\"Recursive case\"]},{\"kind\":\"example\",\"markdown\":\"For example, the factorial function $n!$ can be defined recursively as:\\n$$\\n\\\\text{factorial}(n) = \\\\begin{cases} 1 & \\\\text{if } n = 0 \\\\\\\\ n \\\\times \\\\text{factorial}(n-1) & \\\\text{if } n > 0 \\\\end{cases}\\n$$\",\"key_terms\":[\"factorial\",\"recursive definition\"]},{\"kind\":\"example\",\"markdown\":\"If we want to calculate $\\\\text{factorial}(3)$, the function calls itself with smaller values:\\n- $\\\\text{factorial}(3) = 3 \\\\times \\\\text{factorial}(2)$\\n- $\\\\text{factorial}(2) = 2 \\\\times \\\\text{factorial}(1)$\\n- $\\\\text{factorial}(1) = 1 \\\\times \\\\text{factorial}(0)$\\n- $\\\\text{factorial}(0) = 1$ (base case)\\n\\nThen the results multiply back up to get $6$.\",\"key_terms\":[\"factorial example\",\"recursive calls\"]}],\"next_preview\":\"Next, we can explore how recursion works in programming with code examples and discuss common pitfalls like infinite recursion.\",\"complete\":false}",
+    "metrics": {
+      "tool_called": true,
+      "json_valid": true,
+      "units": 6,
+      "complete_flag": false,
+      "key_terms": [
+        "Recursion",
+        "function call",
+        "base case",
+        "subproblems",
+        "recursive solution",
+        "Base case",
+        "Recursive case",
+        "factorial",
+        "recursive definition",
+        "factorial example",
+        "recursive calls"
+      ],
+      "latex_control_chars": 0,
+      "maths_ok_units": 6,
+      "terms_not_in_text": 4,
+      "kinds": [
+        "concept",
+        "definition",
+        "example"
+      ]
+    },
+    "became_lesson": true
+  },
+  {
+    "strategy": "A",
+    "id": "M3-sky",
+    "category": "ambiguous",
+    "total_s": 3.45,
+    "ttft_s": 2.9,
+    "first_unit_s": 3.17,
+    "finish_reason": "stop",
+    "usage": {
+      "completion_tokens": 124,
+      "prompt_tokens": 508,
+      "total_tokens": 632,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cached_tokens": 0
+      }
+    },
+    "content": "The sky appears blue because of a phenomenon called Rayleigh scattering. When sunlight enters Earth's atmosphere, it is made up of different colors of light, each with different wavelengths. The shorter wavelengths, like blue and violet, are scattered in all directions by the gases and particles in the atmosphere more than the longer wavelengths, like red and yellow.\n\nOur eyes are more sensitive to blue light, and some violet light is absorbed by the upper atmosphere, so the scattered blue light dominates what we see, making the sky look blue during the day.\n\nWould you like a more detailed explanation or a lesson on the physics of light scattering?",
+    "tool_name": null,
+    "tool_args_raw": null,
+    "metrics": {
+      "tool_called": false,
+      "units": 3,
+      "unit_kinds": [
+        "paragraph"
+      ],
+      "maths_ok_units": 3,
+      "chars": 656,
+      "split_formula_units": 0
+    },
+    "became_lesson": false
+  }
+]

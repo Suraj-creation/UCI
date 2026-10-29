@@ -1,0 +1,179 @@
+commit: 002965f2077617d82f096bf74f84b05ed81d78b1
+started: 2026-10-29T19:39:31+05:30
+cmd: python -m pytest tests/services/session tests/api tests/capabilities tests/core tests/config tests/architecture -m 'not integration and not redis_integration' -q -p no:cacheprovider
+E   ModuleNotFoundError: No module named 'json_repair'
+____ ERROR collecting tests/capabilities/test_mastery_deferred_outline.py _____
+ImportError while importing test module 'C:\Users\Govin\Desktop\deeptutor\DeepTutor\tests\capabilities\test_mastery_deferred_outline.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+tests\capabilities\test_mastery_deferred_outline.py:7: in <module>
+    from deeptutor.agents.loop.pipeline import AgenticLoopPipeline
+deeptutor\agents\loop\__init__.py:15: in <module>
+    from deeptutor.agents.loop.pipeline import AgenticLoopPipeline
+deeptutor\agents\loop\pipeline.py:44: in <module>
+    from deeptutor.agents.loop.agent_loop import AgentLoop
+deeptutor\agents\loop\agent_loop.py:44: in <module>
+    from deeptutor.agents.loop.ask_user_drafts import AskUserDraftEmitter
+deeptutor\agents\loop\ask_user_drafts.py:35: in <module>
+    from deeptutor.tools.ask_user import build_ask_user_preview
+deeptutor\tools\ask_user.py:26: in <module>
+    import json_repair
+E   ModuleNotFoundError: No module named 'json_repair'
+___ ERROR collecting tests/capabilities/test_mastery_demand_preparation.py ____
+ImportError while importing test module 'C:\Users\Govin\Desktop\deeptutor\DeepTutor\tests\capabilities\test_mastery_demand_preparation.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+tests\capabilities\test_mastery_demand_preparation.py:8: in <module>
+    from deeptutor.capabilities.mastery.pipeline import MasteryLoopPipeline
+deeptutor\capabilities\mastery\pipeline.py:28: in <module>
+    from deeptutor.agents.loop.pipeline import AgenticLoopPipeline
+deeptutor\agents\loop\__init__.py:15: in <module>
+    from deeptutor.agents.loop.pipeline import AgenticLoopPipeline
+deeptutor\agents\loop\pipeline.py:44: in <module>
+    from deeptutor.agents.loop.agent_loop import AgentLoop
+deeptutor\agents\loop\agent_loop.py:44: in <module>
+    from deeptutor.agents.loop.ask_user_drafts import AskUserDraftEmitter
+deeptutor\agents\loop\ask_user_drafts.py:35: in <module>
+    from deeptutor.tools.ask_user import build_ask_user_preview
+deeptutor\tools\ask_user.py:26: in <module>
+    import json_repair
+E   ModuleNotFoundError: No module named 'json_repair'
+______ ERROR collecting tests/capabilities/test_mastery_loop_pipeline.py ______
+ImportError while importing test module 'C:\Users\Govin\Desktop\deeptutor\DeepTutor\tests\capabilities\test_mastery_loop_pipeline.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+tests\capabilities\test_mastery_loop_pipeline.py:14: in <module>
+    from deeptutor.agents.chat.agentic_pipeline import AgenticChatPipeline
+deeptutor\agents\chat\__init__.py:8: in <module>
+    from .agentic_pipeline import AgenticChatPipeline
+deeptutor\agents\chat\agentic_pipeline.py:20: in <module>
+    from deeptutor.agents.loop.pipeline import (
+deeptutor\agents\loop\__init__.py:15: in <module>
+    from deeptutor.agents.loop.pipeline import AgenticLoopPipeline
+deeptutor\agents\loop\pipeline.py:44: in <module>
+    from deeptutor.agents.loop.agent_loop import AgentLoop
+deeptutor\agents\loop\agent_loop.py:44: in <module>
+    from deeptutor.agents.loop.ask_user_drafts import AskUserDraftEmitter
+deeptutor\agents\loop\ask_user_drafts.py:35: in <module>
+    from deeptutor.tools.ask_user import build_ask_user_preview
+deeptutor\tools\ask_user.py:26: in <module>
+    import json_repair
+E   ModuleNotFoundError: No module named 'json_repair'
+____ ERROR collecting tests/capabilities/test_mastery_teaching_delivery.py ____
+ImportError while importing test module 'C:\Users\Govin\Desktop\deeptutor\DeepTutor\tests\capabilities\test_mastery_teaching_delivery.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+tests\capabilities\test_mastery_teaching_delivery.py:7: in <module>
+    from deeptutor.agents.loop.agent_loop import AgentLoop, LLMCallResult
+deeptutor\agents\loop\__init__.py:15: in <module>
+    from deeptutor.agents.loop.pipeline import AgenticLoopPipeline
+deeptutor\agents\loop\pipeline.py:44: in <module>
+    from deeptutor.agents.loop.agent_loop import AgentLoop
+deeptutor\agents\loop\agent_loop.py:44: in <module>
+    from deeptutor.agents.loop.ask_user_drafts import AskUserDraftEmitter
+deeptutor\agents\loop\ask_user_drafts.py:35: in <module>
+    from deeptutor.tools.ask_user import build_ask_user_preview
+deeptutor\tools\ask_user.py:26: in <module>
+    import json_repair
+E   ModuleNotFoundError: No module named 'json_repair'
+_________ ERROR collecting tests/capabilities/test_rag_consistency.py _________
+ImportError while importing test module 'C:\Users\Govin\Desktop\deeptutor\DeepTutor\tests\capabilities\test_rag_consistency.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+tests\capabilities\test_rag_consistency.py:27: in <module>
+    from deeptutor.agents.chat.agentic_pipeline import AgenticChatPipeline
+deeptutor\agents\chat\__init__.py:8: in <module>
+    from .agentic_pipeline import AgenticChatPipeline
+deeptutor\agents\chat\agentic_pipeline.py:20: in <module>
+    from deeptutor.agents.loop.pipeline import (
+deeptutor\agents\loop\__init__.py:15: in <module>
+    from deeptutor.agents.loop.pipeline import AgenticLoopPipeline
+deeptutor\agents\loop\pipeline.py:44: in <module>
+    from deeptutor.agents.loop.agent_loop import AgentLoop
+deeptutor\agents\loop\agent_loop.py:44: in <module>
+    from deeptutor.agents.loop.ask_user_drafts import AskUserDraftEmitter
+deeptutor\agents\loop\ask_user_drafts.py:35: in <module>
+    from deeptutor.tools.ask_user import build_ask_user_preview
+deeptutor\tools\ask_user.py:26: in <module>
+    import json_repair
+E   ModuleNotFoundError: No module named 'json_repair'
+__________ ERROR collecting tests/core/test_capabilities_runtime.py ___________
+ImportError while importing test module 'C:\Users\Govin\Desktop\deeptutor\DeepTutor\tests\core\test_capabilities_runtime.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+tests\core\test_capabilities_runtime.py:13: in <module>
+    import deeptutor.agents.chat.agentic_pipeline as chat_pipeline
+deeptutor\agents\chat\__init__.py:8: in <module>
+    from .agentic_pipeline import AgenticChatPipeline
+deeptutor\agents\chat\agentic_pipeline.py:20: in <module>
+    from deeptutor.agents.loop.pipeline import (
+deeptutor\agents\loop\__init__.py:15: in <module>
+    from deeptutor.agents.loop.pipeline import AgenticLoopPipeline
+deeptutor\agents\loop\pipeline.py:44: in <module>
+    from deeptutor.agents.loop.agent_loop import AgentLoop
+deeptutor\agents\loop\agent_loop.py:44: in <module>
+    from deeptutor.agents.loop.ask_user_drafts import AskUserDraftEmitter
+deeptutor\agents\loop\ask_user_drafts.py:35: in <module>
+    from deeptutor.tools.ask_user import build_ask_user_preview
+deeptutor\tools\ask_user.py:26: in <module>
+    import json_repair
+E   ModuleNotFoundError: No module named 'json_repair'
+=========================== short test summary info ===========================
+ERROR tests/api/routers/test_quiz_judge_unit.py
+ERROR tests/api/test_book_permission_api.py
+ERROR tests/api/test_book_shared_access.py
+ERROR tests/api/test_canonical_route_surface.py
+ERROR tests/api/test_codex_oauth_callback.py
+ERROR tests/api/test_cors_settings.py
+ERROR tests/api/test_file_preview.py
+ERROR tests/api/test_knowledge_progress_ws.py
+ERROR tests/api/test_knowledge_router.py
+ERROR tests/api/test_knowledge_zip_upload.py
+ERROR tests/api/test_linked_folder_routes.py
+ERROR tests/api/test_marginnote4_router.py
+ERROR tests/api/test_mcp_settings_auth.py
+ERROR tests/api/test_partners_channel_schema.py
+ERROR tests/api/test_session_handoff.py
+ERROR tests/api/test_space_cli_apps.py
+ERROR tests/api/test_subagents_router.py
+ERROR tests/api/test_system_router.py
+ERROR tests/api/test_unified_ws_protocol.py
+ERROR tests/api/test_upload_off_event_loop.py
+ERROR tests/api/test_websocket_routing.py
+ERROR tests/capabilities/test_course_study.py
+ERROR tests/capabilities/test_course_study_dispatch.py
+ERROR tests/capabilities/test_mastery_capability.py
+ERROR tests/capabilities/test_mastery_deferred_outline.py
+ERROR tests/capabilities/test_mastery_demand_preparation.py
+ERROR tests/capabilities/test_mastery_loop_pipeline.py
+ERROR tests/capabilities/test_mastery_teaching_delivery.py
+ERROR tests/capabilities/test_rag_consistency.py
+ERROR tests/core/test_capabilities_runtime.py
+!!!!!!!!!!!!!!!!!! Interrupted: 30 errors during collection !!!!!!!!!!!!!!!!!!!
+30 errors in 91.85s (0:01:31)
+exit: 2
+--- check_architecture
+Architecture boundaries: OK
+exit: 0
+--- export_frontend_contracts --check
+Traceback (most recent call last):
+  File "C:\Users\Govin\Desktop\deeptutor\DeepTutor\scripts\export_frontend_contracts.py", line 14, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "C:\Users\Govin\Desktop\deeptutor\DeepTutor\deeptutor\api\contracts\export.py", line 100, in main
+    changed = write_contracts(args.output_dir, check=args.check)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Govin\Desktop\deeptutor\DeepTutor\deeptutor\api\contracts\export.py", line 80, in write_contracts
+    rendered = render_contracts()
+               ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Govin\Desktop\deeptutor\DeepTutor\deeptutor\api\contracts\export.py", line 63, in render_contracts
+    from deeptutor.api.main import app
+  File "C:\Users\Govin\Desktop\deeptutor\DeepTutor\deeptutor\api\main.py", line 533, in <module>
+    from deeptutor.api.routers import (
+  File "C:\Users\Govin\Desktop\deeptutor\DeepTutor\deeptutor\api\routers\auth.py", line 55, in <module>
+    from deeptutor.multi_user.session_handoff import (
+  File "C:\Users\Govin\Desktop\deeptutor\DeepTutor\deeptutor\multi_user\session_handoff.py", line 24, in <module>
+    from jose import jwe
+ModuleNotFoundError: No module named 'jose'
+exit: 0
+finished: 2026-10-29T19:42:41+05:30
