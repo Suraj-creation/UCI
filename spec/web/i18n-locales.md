@@ -1,0 +1,60 @@
+# Web i18n-locales
+
+## Overview
+
+Language normalization, lazy locale loading and React i18next bridge, with shipped language dictionaries and English key baseline.
+
+## Key files
+
+This contract owns 15 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
+
+| Source file | Declared boundary |
+| --- | --- |
+| `web/i18n/I18nClientBridge.tsx` | `I18nClientBridge` |
+| `web/i18n/I18nProvider.tsx` | `I18nProvider` |
+| `web/i18n/index.ts` | Re-export facade |
+| `web/i18n/init.ts` | `initI18n`, `ensureLanguage` |
+| `web/i18n/languages.ts` | `APP_LANGUAGES`, `AppLanguage`, `isAppLanguage`, `normalizeLanguage` |
+| `web/locales/de/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/de/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/en/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/en/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/fr/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/fr/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/pl/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/uk/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/zh/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/zh/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+
+## Interface
+
+- web/i18n/I18nClientBridge.tsx: `[web/i18n/I18nClientBridge.tsx:I18nClientBridge]` — `I18nClientBridge({ children }: { children: React.ReactNode })`.
+- web/i18n/I18nProvider.tsx: `[web/i18n/I18nProvider.tsx:I18nProvider]` — `I18nProvider({ language, enabled = true, children, }: { language: AppLanguage | string; enabled?: boolean; children: React.ReactNode; })`.
+- `web/i18n/index.ts` forwards `export { I18nProvider } from "./I18nProvider";`; `export { I18nClientBridge } from "./I18nClientBridge";`; `export { initI18n, normalizeLanguage } from "./init";`; `export type { AppLanguage } from "./init";`. Owning implementations are identified by these module specifiers; the facade does not create separate runtime state. Owning declarations: `[web/i18n/I18nProvider.tsx:I18nProvider]`, `[web/i18n/I18nClientBridge.tsx:I18nClientBridge]`, `[web/i18n/init.ts:initI18n]`, `[web/i18n/languages.ts:normalizeLanguage]`, `[web/i18n/languages.ts:AppLanguage]`.
+- web/i18n/init.ts: `[web/i18n/init.ts:initI18n]` — `initI18n(language?: unknown)`; `[web/i18n/init.ts:ensureLanguage]` — `ensureLanguage(language: AppLanguage)`.
+- `web/i18n/init.ts` forwards `export { APP_LANGUAGES, isAppLanguage, normalizeLanguage } from "./languages";`; `export type { AppLanguage } from "./languages";`. Owning implementations are identified by these module specifiers; the facade does not create separate runtime state. Owning declarations: `[web/i18n/languages.ts:APP_LANGUAGES]`, `[web/i18n/languages.ts:isAppLanguage]`, `[web/i18n/languages.ts:normalizeLanguage]`, `[web/i18n/languages.ts:AppLanguage]`.
+- web/i18n/languages.ts: `[web/i18n/languages.ts:APP_LANGUAGES]`; `[web/i18n/languages.ts:AppLanguage]`; `[web/i18n/languages.ts:isAppLanguage]` — `isAppLanguage(value: unknown): value is AppLanguage`; `[web/i18n/languages.ts:normalizeLanguage]` — `normalizeLanguage(value: unknown): AppLanguage`.
+
+## Depends on / used by
+
+External imports: `i18next`, `react`, `react-i18next`.
+Cross-contract implementation dependencies: `web/context/AppShellContext.tsx`.
+Observed direct importers: `web/app/layout.tsx`, `web/components/settings/ModelCards.tsx`, `web/components/settings/ServiceConfigEditor.tsx`, `web/components/settings/SettingsOverview.tsx`, `web/components/settings/shared.tsx`, `web/context/AppShellContext.tsx`, `web/context/app-shell-storage.ts`, `web/features/settings/store/SettingsStore.tsx`, `web/hooks/useSetupSync.ts`, `web/lib/datetime.ts`, `web/lib/tool-availability.ts`.
+
+## Invariants
+
+- `[web/i18n/languages.ts:APP_LANGUAGES]` offers en/zh/fr/de/uk/pl; `[web/i18n/languages.ts:normalizeLanguage]` maps supported names/region prefixes to those codes and otherwise English.
+- `[web/i18n/init.ts:initI18n]` initializes once, eagerly loads English, sets fallback English, one `app` namespace, disabled key separator/interpolation escaping, and disallows null/empty translations.
+- `[web/i18n/init.ts:ensureLanguage]` dynamically loads the five non-English app bundles only when missing. `[web/i18n/I18nProvider.tsx:I18nProvider]` waits for the requested bundle/language, ignores cancelled completion and synchronizes document language before rendering children.
+
+
+## Side Effects
+
+- `[web/i18n/I18nProvider.tsx:I18nProvider]` changes the global i18next language/resource store and assigns document.documentElement.lang after a noncancelled bundle load. `[web/i18n/init.ts:initI18n]` initializes the singleton at the provider module boundary; dynamic bundle imports are asynchronous.
+
+
+## Verification
+
+- Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
+- Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
+- No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.

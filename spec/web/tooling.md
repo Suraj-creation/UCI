@@ -1,0 +1,183 @@
+# Web tooling
+
+## Overview
+
+Frontend scripts/configuration, dependency boundaries, Proxy entry point, lint extension and shipped public assets. This contract documents configuration without executing it.
+
+## Key files
+
+This contract owns 115 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
+
+| Source file | Declared boundary |
+| --- | --- |
+| `web/.dependency-cruiser.cjs` | Module/global declarations or configuration |
+| `web/.prettierignore` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/.prettierrc.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/eslint.config.mjs` | Module/global declarations or configuration |
+| `web/eslint/i18n-plugin.mjs` | Module/global declarations or configuration |
+| `web/next-env.d.ts` | Module/global declarations or configuration |
+| `web/next.config.js` | Module/global declarations or configuration |
+| `web/package-lock.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/package.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/playwright.config.ts` | Module/global declarations or configuration |
+| `web/postcss.config.js` | Module/global declarations or configuration |
+| `web/proxy.ts` | `proxy`, `config` |
+| `web/public/agent-icons/README.md` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/agent-icons/deepseek-harness.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/agent-icons/hermes.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/agent-icons/kimi.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/agent-icons/mimo-code.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/agent-icons/openclaw.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/agent-icons/opencode.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/apple-touch-icon.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/banner.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/favicon-16x16.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/favicon-32x32.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/knowledge-engine-icons/README.md` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/knowledge-engine-icons/graphrag.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/knowledge-engine-icons/lightrag.jpg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/knowledge-engine-icons/llamaindex.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/knowledge-engine-icons/marginnote.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/knowledge-engine-icons/obsidian.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/knowledge-engine-icons/pageindex.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/knowledge-engine-icons/tencent-ima.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/logo-ver2.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/logo.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/logo_black.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/LICENSE.llama-brand` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/LICENSE.lobehub` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/aihubmix-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/alibabacloud-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/anthropic.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/api-route.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/atlascloud.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/azure-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/baidu-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/baiducloud-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/bailian-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/bocha-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/brave.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/bytedance-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/byteplus.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/cheaperinference.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/codebuddy-official.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/cohere-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/deepseek-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/doubao.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/duckduckgo.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/edenai-dark.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/edenai.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/exa-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/firecrawl-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/futureinfra.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/gemini-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/githubcopilot.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/groq.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/jina.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/lemonade.ico` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/llama-BRAND-USAGE.txt` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/llama-cpp-dark.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/llama-cpp.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/lmstudio.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/minimax-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/mistral-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/moonshot.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/novita-official.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/nvidia-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/ollama.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/onomeo.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/openai.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/openrouter.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/openvino.ico` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/opper-dark.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/opper.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/orcarouter.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/perplexity-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/qwen-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/requesty.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/searxng.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/serper.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/serply.png` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/siliconcloud-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/sources.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/stepfun-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/tavily-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/unifically.webp` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/vllm-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/volcengine-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/xiaomimimo.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/public/provider-icons/zhipu-color.svg` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/scripts/build-brand-icons.mts` | Module/global declarations or configuration |
+| `web/scripts/build.mjs` | `packageStandaloneAssets` |
+| `web/scripts/compact-locale-loader.cjs` | Module/global declarations or configuration |
+| `web/scripts/copy-pdfjs-assets.mjs` | `copyPdfjsAssets` |
+| `web/scripts/dev.mjs` | Module/global declarations or configuration |
+| `web/scripts/generate-contracts.mjs` | Module/global declarations or configuration |
+| `web/scripts/i18n_audit.mjs` | Module/global declarations or configuration |
+| `web/scripts/i18n_parity.mjs` | Module/global declarations or configuration |
+| `web/scripts/next-type-includes.mjs` | `configureTypeIncludes`, `removeNextTypeIncludes` |
+| `web/scripts/probe-right-edge.mjs` | Module/global declarations or configuration |
+| `web/scripts/register-node-test-aliases.cjs` | Module/global declarations or configuration |
+| `web/scripts/route_budgets.mjs` | Module/global declarations or configuration |
+| `web/scripts/run-node-tests.mjs` | Module/global declarations or configuration |
+| `web/scripts/typecheck.mjs` | Module/global declarations or configuration |
+| `web/tailwind.config.js` | Module/global declarations or configuration |
+| `web/tsconfig.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/tsconfig.node-tests.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/vitest.config.mts` | Module/global declarations or configuration |
+
+## Interface
+
+### Configured commands and build boundary
+
+`web/package.json` declares dev/predev/dev:turbo/predev:turbo, build/start, lint/typecheck, test:node/test:unit/test:unit:watch, contracts:generate/contracts:check, check:fast/check, perf:check/build:perf, i18n:parity/i18n:audit/i18n:audit:strict/i18n:check, architecture:check, audit/audit:ui/audit:report, test:e2e:critical/test:e2e:multi-worker, build:brand-icons. This is the full script-name surface; each value remains authoritative in the manifest.
+
+- `[web/scripts/build.mjs:packageStandaloneAssets]` verifies standalone server/static output, copies static assets under the active dist name and copies public assets. The entry wrapper snapshots/restores generated Next inputs, uses a process-specific build tsconfig, copies PDF.js WASM, and uses Webpack locally/Docker while leaving Vercel's builder choice intact.
+- `[web/scripts/next-type-includes.mjs:configureTypeIncludes]` binds generated type globs to the active output directory; `[web/scripts/next-type-includes.mjs:removeNextTypeIncludes]` removes all historical Next generated globs for isolated source typecheck.
+- `[web/scripts/copy-pdfjs-assets.mjs:copyPdfjsAssets]` requires the installed pdfjs-dist WASM source and replaces the public decoder destination; predev and build invoke it.
+- `[web/next.config.js:nextConfig]` sets standalone output/tracing root, configurable dist/tsconfig paths, Mermaid transpilation, Cytoscape aliases, locale compaction loader, 210 MiB Proxy clone limit and 30-minute proxy timeout. Its configuration reads JSON settings and deployment environment overrides when executed; this task read only configuration source, never those runtime files.
+- `[web/scripts/dev.mjs:memoryBudgetMB]` considers host/cgroup memory; the dev wrapper preserves explicit NODE_OPTIONS heap limits or uses half available memory capped at 4096 MiB, then forwards terminal signals to Next.
+- `[web/scripts/route_budgets.mjs:main]` measures raw production client JS for eight routes plus root shell using a temporary Next server; it expects `.next` and checks root redirect. It is an executable performance check, not passive metadata.
+
+### Dependency/lint contract
+
+`web/.dependency-cruiser.cjs` rejects circular dependencies; contracts importing upward; shared importing app/components/context/features; feature model/store/transport importing UI (SettingsStore exception); lib importing UI; and any route-page imports. The configured command scans app/components/context/contracts/features/hooks/lib/shared using tsconfig resolution.
+
+`web/eslint.config.mjs` enables the local i18n literal-text rule as warning, requires canonical shared Tooltip imports, disallows full `motion` imports under strict LazyMotion, and narrowly disables set-state-in-effect for vendored upstream hooks. Generated build/dependency/report/PDF assets are excluded. `web/eslint/i18n-plugin.mjs` checks human JSX text and literal title/placeholder/alt/aria-label strings.
+
+- web/proxy.ts: `[web/proxy.ts:proxy]` — `proxy(req: NextRequest): NextResponse`; `[web/proxy.ts:config]`.
+- web/scripts/build.mjs: `[web/scripts/build.mjs:packageStandaloneAssets]` — `packageStandaloneAssets(sourceRoot, distDir)`.
+- `web/scripts/build.mjs` forwards `export { restoreAll };`. Owning implementations are identified by these module specifiers; the facade does not create separate runtime state.
+- web/scripts/copy-pdfjs-assets.mjs: `[web/scripts/copy-pdfjs-assets.mjs:copyPdfjsAssets]` — `copyPdfjsAssets()`.
+- web/scripts/next-type-includes.mjs: `[web/scripts/next-type-includes.mjs:configureTypeIncludes]` — `configureTypeIncludes(contents, distDir)`; `[web/scripts/next-type-includes.mjs:removeNextTypeIncludes]` — `removeNextTypeIncludes(contents)`.
+
+## Depends on / used by
+
+External imports: `@playwright/test`, `eslint-config-next`, `next/server`, `node:child_process`, `node:fs`, `node:net`, `node:os`, `node:path`, `node:url`, `playwright`, `prettier`, `simple-icons`, `typescript`, `vitest/config`.
+Cross-contract implementation dependencies: `web/lib/api.ts`, `web/lib/backend-forward.ts`, `web/lib/backend-runtime-config.ts`, `web/lib/brand-slugs.ts`, `web/lib/proxy-policy.ts`.
+Observed direct importers: No direct importer found in the eligible JS/TS inventory; framework discovery, dynamic import and asset use are separate mechanisms.
+
+## Invariants
+
+- Build/typecheck wrappers use temporary process-specific tsconfig paths and restore generated inputs in finally. These safeguards apply when scripts execute; no such execution occurred during documentation.
+- Generated contract checking compares formatted generated types against checked-in outputs using temporary files, exits nonzero for drift in check mode, and cleans temporary directories. It consumes saved schemas; it does not import the backend exporter.
+- Configured `check:fast` sequences contract, architecture, type, Node/unit tests, lint and i18n checks; `check` adds build and performance budget check. A script's existence is not evidence of a passing check.
+
+- `[web/scripts/build.mjs:packageStandaloneAssets]` has an explicit failure branch: `throw new Error( 'Next build did not produce a complete standalone bundle in ${distRoot}', );`.
+- `[web/scripts/copy-pdfjs-assets.mjs:copyPdfjsAssets]` has an explicit failure branch: `throw new Error( 'Missing PDF.js decoder assets at ${sourceDir}. Run npm install first.', );`.
+- `[web/scripts/route_budgets.mjs:assertBuildPresent]` has an explicit failure branch: `throw new Error("Missing .next build output. Run 'npm run build' before 'npm run perf:check'.");`.
+- `[web/scripts/route_budgets.mjs:waitForServer]` has an explicit failure branch: `throw new Error('Next server exited before readiness:\n${processState.output}');`.
+- `[web/scripts/route_budgets.mjs:waitForServer]` has an explicit failure branch: `throw new Error('Timed out waiting for the production server:\n${processState.output}');`.
+- `[web/scripts/route_budgets.mjs:loadRouteChunks]` has an explicit failure branch: `throw new Error('${requestPath} returned HTTP ${response.status} during route measurement');`.
+- `[web/scripts/route_budgets.mjs:assertRootRedirect]` has an explicit failure branch: `throw new Error('/ must redirect to /chat, got HTTP ${response.status} to ${location || "(none)"}');`.
+- `[web/scripts/route_budgets.mjs:chunkSize]` has an explicit failure branch: `throw new Error('Build HTML references missing client chunk ${chunkPath}');`.
+
+## Side Effects
+
+- `web/scripts/route_budgets.mjs`: explicit calls to `server.close`, `fetch`, `setTimeout`.
+
+## Verification
+
+- Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
+- Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
+- No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.

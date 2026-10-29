@@ -1,0 +1,77 @@
+# Backend test structure and configuration
+
+## Overview
+
+Test layout, runner configuration and shared test infrastructure. Individual test bodies/fixture data are excluded from architectural behavior inference; the root conftest infrastructure was reviewed statically, and no test suite was executed in this docs-only analysis.
+
+## Key files
+
+- `pyproject.toml` — pytest configuration, markers and dev dependencies.
+- `tests/conftest.py` — shared test infrastructure (owned here, not imported/executed).
+- `tests/` — domain/service/runtime/API/CLI test groups.
+- `deeptutor/learning/tests/` — second configured test root.
+- `.github/workflows/tests.yml` — CI setup, matrix, Redis/optional dependencies and exact test command.
+
+## Interface
+
+- `[pyproject.toml:testpaths]`: `["tests", "deeptutor/learning/tests"]`; pythonpath `["."]`.
+- `[pyproject.toml:addopts]`: `["--strict-markers", "--strict-config", "--disable-warnings", "--tb=short", "--import-mode=importlib"]`.
+- `[pyproject.toml:markers]`: `asyncio: mark async tests that require pytest-asyncio`; `integration: requires explicitly configured external services`; `redis_integration: requires DEEPTUTOR_TEST_REDIS_URL`; `real_llm_resolver: exercises LLM config resolution itself, so it keeps the real resolver`.
+
+### Test groups and counts (metadata only)
+
+| Group | Python file count |
+| --- | ---: |
+| `(root)` | 5 |
+| `agents` | 55 |
+| `api` | 87 |
+| `app` | 9 |
+| `architecture` | 1 |
+| `book` | 30 |
+| `capabilities` | 43 |
+| `cli` | 19 |
+| `config` | 1 |
+| `core` | 32 |
+| `fixtures` | 3 |
+| `i18n` | 4 |
+| `integration` | 1 |
+| `knowledge` | 23 |
+| `logging` | 7 |
+| `multi_user` | 38 |
+| `partners` | 4 |
+| `plugins` | 12 |
+| `reading` | 28 |
+| `runtime` | 33 |
+| `scripts` | 11 |
+| `services` | 369 |
+| `textbook_struct` | 1 |
+| `tools` | 26 |
+| `utils` | 10 |
+| `video_learning` | 7 |
+| `visualizers` | 2 |
+
+### Shared infrastructure and reusable fixtures
+
+- `[tests/conftest.py:_guard_real_owner_secrets]` snapshots real owner-state file names before each test. On teardown it removes newly created files and fails the test if production owner state was touched; it does not establish a generic read-only sandbox or restore changes to pre-existing files.
+- `[tests/conftest.py:_guard_legacy_multi_user_migration]` redirects the legacy root to a nonexistent path and resets the migration flag; migration-specific tests can explicitly opt back in through monkeypatching.
+- `[tests/conftest.py:_isolate_codebuddy_login]` points OAuth/local-storage discovery at nonexistent fixture paths and removes relevant CodeBuddy process variables so real operator sign-in does not influence tests.
+- `[tests/conftest.py:_isolate_llm_config]` installs a deterministic fake resolver and clears the LLM config cache. The real_llm_resolver marker bypasses the fake while preserving before/after cache clearing.
+- `[tests/conftest.py:_isolate_application_container]` clears the process-wide container before and after a test. `[tests/conftest.py:_restore_process_env]` snapshots/restores the entire process environment even for assignments made outside monkeypatch.
+- `[tests/conftest.py:_isolate_usage_ledger]` redirects usage persistence to a temporary SQLite path.
+- `[tests/conftest.py:stream_bus]`, `[tests/conftest.py:minimal_context]` and `[tests/conftest.py:rich_context]` provide reusable stream/context values. `[tests/conftest.py:tmp_db_path]` and `[tests/conftest.py:sqlite_store]` provide temporary session storage. `[tests/conftest.py:_StubCapability]`, `[tests/conftest.py:stub_capability]` and `[tests/conftest.py:fake_llm_config]` provide reusable capability/model stubs; their presence does not establish production-provider correctness.
+
+## Depends on / used by
+
+pytest/pytest-asyncio plus source module dependencies; CI adds server/Partner requirements, optional guard, selected LightRAG/GraphRAG SDKs and Redis. Frontend Node/Vitest/Playwright layout is [documented separately](../web/tests.md). The workflow gates are in [workflow contracts](../cli-infra/workflows.md).
+
+## Invariants
+
+Strict markers/config and importlib import mode are configured. Integration/Redis/real-LLM-resolver markers describe explicit external/runtime requirements; directory names or presence of a test do not establish successful coverage. Python CI includes3.11–3.14, and import-check adds macOS/Windows3.14 cases. The local environment's dependencies/readiness are not inferred from those matrices.
+
+## Side Effects
+
+None from this metadata/config/source inspection. Running tests can create temporary/runtime settings, start Redis/browser/processes, import effectful application modules or invoke explicitly configured integrations. Root conftest installs/restores monkeypatches, context/cache/global-container isolation and process-environment snapshots; its real-owner-state guard deletes newly created files and fails if a test wrote into the protected operator-state trees. No fixture or test execution occurred here.
+
+## Verification
+
+Configured roots/markers/options and on-disk test-group names/counts were checked without importing tests. The complete root conftest source was read to verify its shared fixtures, autouse guards and teardown effects; individual test bodies and real owner state were not read. Suggested future suite: `python -m pytest tests deeptutor/learning/tests` from repository root with the source-defined dependency/marker setup. This is a documented command, not a passing result.

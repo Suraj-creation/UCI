@@ -1,0 +1,145 @@
+# Web components-chat-home
+
+## Overview
+
+Chat home/session presentation, composer/resource/model/agent selection, continuation cards, trace/activity panels and nested viewer bridges.
+
+## Key files
+
+This contract owns 40 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
+
+| Source file | Declared boundary |
+| --- | --- |
+| `web/components/chat/home/AgentSelector.tsx` | `AgentSelector` |
+| `web/components/chat/home/AskUserOptions.tsx` | `AskUserOption`, `AskUserQuestion`, `AskUserPayload`, `AskUserAnswer`, `AskUserCardData`, `extractAskUserPayload`, `MessageSegment`, `extractMessageSegments`, `leadingTraceEvents`, `AskUserOptions` |
+| `web/components/chat/home/AttachmentProcessingStatus.tsx` | `AttachmentProcessingStatus` |
+| `web/components/chat/home/CapabilityConfigCard.tsx` | `ConfigurableCapability` |
+| `web/components/chat/home/ChatComposer.module.css` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/components/chat/home/ChatComposer.tsx` | `ChatComposer` |
+| `web/components/chat/home/ChatMarkdownNoteTab.tsx` | `ChatMarkdownNoteTab` |
+| `web/components/chat/home/ChatViewerBridges.tsx` | `ChatViewerBridges` |
+| `web/components/chat/home/ComposerInput.tsx` | `ComposerInputHandle`, `shouldOpenAtPopup`, `stripTrailingAtMention`, `atMentionQuery`, `matchingSlashCommands`, `shouldOpenSlashPopup`, `ComposerInput` |
+| `web/components/chat/home/ComposerRail.tsx` | `RailSlot` |
+| `web/components/chat/home/ComposerResources.tsx` | `ComposerResourceItem`, `ComposerResources` |
+| `web/components/chat/home/ConsultationTabBody.tsx` | `ConsultationTabBody` |
+| `web/components/chat/home/ContextBudgetChip.tsx` | `ContextBudgetSegment`, `ContextBudget`, `ContextBudgetChip` |
+| `web/components/chat/home/ContextReferenceTree.tsx` | `ContextTreeItem`, `ContextReferenceTree` |
+| `web/components/chat/home/CourseHandoffCard.tsx` | `CourseHandoffCards` |
+| `web/components/chat/home/CoursePill.tsx` | `CoursePill` |
+| `web/components/chat/home/KnowledgeSelector.tsx` | `KnowledgeSelector` |
+| `web/components/chat/home/LazySessionViewerPanel.tsx` | Re-export facade |
+| `web/components/chat/home/MasteryHandoffCard.tsx` | `MasteryHandoffCards` |
+| `web/components/chat/home/MasteryQuestionCard.tsx` | `MasteryQuestionCard` |
+| `web/components/chat/home/MasterySourcePresentation.tsx` | `MasterySourcePresentation` |
+| `web/components/chat/home/ModelSelector.tsx` | `ModelSelector` |
+| `web/components/chat/home/PartnerDraftCard.tsx` | `PartnerDraftCard` |
+| `web/components/chat/home/PartnerGroupSelector.tsx` | `PartnerGroupSelector` |
+| `web/components/chat/home/PartnerSelector.tsx` | `PartnerSelector` |
+| `web/components/chat/home/PersonaSelector.tsx` | `PersonaSelector` |
+| `web/components/chat/home/ResourceReuse.tsx` | `useResourceReusePolicy`, `ResourceReuseContext`, `useResourceReuse`, `ResourceReuseControl` |
+| `web/components/chat/home/ResourceSelector.tsx` | `ResourceSelector` |
+| `web/components/chat/home/SelectedResources.tsx` | `SelectedResources` |
+| `web/components/chat/home/SessionActivityPanel.tsx` | `ACTIVITY_LABEL`, `ACTIVITY_TILE`, `ACTIVITY_ROW_HOVER`, `ActivityBody` |
+| `web/components/chat/home/SessionLoadingView.tsx` | `SessionLoadingView` |
+| `web/components/chat/home/SessionViewerPanel.tsx` | `SessionViewerPanelHandle`, `SessionViewerPanelProps` |
+| `web/components/chat/home/SetupCredentialCard.tsx` | `SetupCredentialCard` |
+| `web/components/chat/home/StandaloneComposer.tsx` | `StandaloneComposerSubmission` |
+| `web/components/chat/home/StarterSuggestions.tsx` | `StarterSuggestions` |
+| `web/components/chat/home/SubagentRunTranscript.tsx` | `SubagentRunTranscript` |
+| `web/components/chat/home/SubagentTabBody.tsx` | `SubagentTabBody` |
+| `web/components/chat/home/ToolbarLabel.tsx` | `ToolbarLabel` |
+| `web/components/chat/home/TurnNavigator.tsx` | `TurnNavigator` |
+| `web/components/chat/home/composer-field.tsx` | `INPUT_CLS`, `Field`, `CollapsibleConfigSection` |
+
+## Interface
+
+- web/components/chat/home/AgentSelector.tsx: `[web/components/chat/home/AgentSelector.tsx:AgentSelector]` (default export).
+- web/components/chat/home/AskUserOptions.tsx: `[web/components/chat/home/AskUserOptions.tsx:AskUserOption]`; `[web/components/chat/home/AskUserOptions.tsx:AskUserQuestion]`; `[web/components/chat/home/AskUserOptions.tsx:AskUserPayload]`; `[web/components/chat/home/AskUserOptions.tsx:AskUserAnswer]`; `[web/components/chat/home/AskUserOptions.tsx:AskUserCardData]`; `[web/components/chat/home/AskUserOptions.tsx:extractAskUserPayload]` — `extractAskUserPayload(events: StreamEvent[] | undefined, { streaming = false }: { streaming?: boolean } = {}): AskUserCardData | null`; `[web/components/chat/home/AskUserOptions.tsx:MessageSegment]`; `[web/components/chat/home/AskUserOptions.tsx:extractMessageSegments]` — `extractMessageSegments(events: StreamEvent[] | undefined, answerContent = "", { streaming = false }: { streaming?: boolean } = {}): MessageSegment[]`; `[web/components/chat/home/AskUserOptions.tsx:leadingTraceEvents]` — `leadingTraceEvents(events: StreamEvent[] | undefined, segments: MessageSegment[]): StreamEvent[]`; `[web/components/chat/home/AskUserOptions.tsx:AskUserOptions]`.
+- web/components/chat/home/AttachmentProcessingStatus.tsx: `[web/components/chat/home/AttachmentProcessingStatus.tsx:AttachmentProcessingStatus]` (default export) — `AttachmentProcessingStatus({ items, }: { items: AttachmentProcessingItem[]; })`.
+- web/components/chat/home/CapabilityConfigCard.tsx: `[web/components/chat/home/CapabilityConfigCard.tsx:ConfigurableCapability]`.
+- web/components/chat/home/ChatComposer.tsx: `[web/components/chat/home/ChatComposer.tsx:ChatComposer]` (default export).
+- web/components/chat/home/ChatMarkdownNoteTab.tsx: `[web/components/chat/home/ChatMarkdownNoteTab.tsx:ChatMarkdownNoteTab]` (default export) — `ChatMarkdownNoteTab({ sessionId, }: { sessionId: string | null; })`.
+- web/components/chat/home/ChatViewerBridges.tsx: `[web/components/chat/home/ChatViewerBridges.tsx:ChatViewerBridges]` — `ChatViewerBridges({ viewerPanelRef, }: { viewerPanelRef: React.MutableRefObject<SessionViewerPanelHandle | null>; })`.
+- web/components/chat/home/ComposerInput.tsx: `[web/components/chat/home/ComposerInput.tsx:ComposerInputHandle]`; `[web/components/chat/home/ComposerInput.tsx:shouldOpenAtPopup]` — `shouldOpenAtPopup(value: string, cursorPos: number): boolean`; `[web/components/chat/home/ComposerInput.tsx:stripTrailingAtMention]` — `stripTrailingAtMention(value: string): string`; `[web/components/chat/home/ComposerInput.tsx:atMentionQuery]` — `atMentionQuery(value: string, cursorPos: number): string`; `[web/components/chat/home/ComposerInput.tsx:matchingSlashCommands]` — `matchingSlashCommands(value: string, cursorPos: number, enabled: readonly SlashCommand[] = ["persona", "language"]): SlashCommand[]`; `[web/components/chat/home/ComposerInput.tsx:shouldOpenSlashPopup]` — `shouldOpenSlashPopup(value: string, cursorPos: number): boolean`; `[web/components/chat/home/ComposerInput.tsx:ComposerInput]`.
+- web/components/chat/home/ComposerRail.tsx: `[web/components/chat/home/ComposerRail.tsx:RailSlot]` — `RailSlot({ children, onClear, clearLabel, }: { children: React.ReactNode; onClear?: () => void; clearLabel?: string; })`.
+- web/components/chat/home/ComposerResources.tsx: `[web/components/chat/home/ComposerResources.tsx:ComposerResourceItem]`; `[web/components/chat/home/ComposerResources.tsx:ComposerResources]` (default export) — `ComposerResources({ items, open, onOpenChange, requestedKey, onBack, triggerRef, panelRef, materials, selectedCount = 0, }: { selectedCount?: number; items: ComposerResourceItem[]; open: boolean; onOpenChange: (open: boolean) => void; requestedKey?: string; onBack: () => void; triggerRef: RefObject<HTMLButtonElement | null>; panelRef: RefObject<HTMLDivElement | null>; materials: (query: string) => ReactNode; })`.
+- web/components/chat/home/ConsultationTabBody.tsx: `[web/components/chat/home/ConsultationTabBody.tsx:ConsultationTabBody]` (default export) — `ConsultationTabBody({ tabEvents, sessionId, }: { tabEvents: StreamEvent[] sessionId: string | null })`.
+- web/components/chat/home/ContextBudgetChip.tsx: `[web/components/chat/home/ContextBudgetChip.tsx:ContextBudgetSegment]`; `[web/components/chat/home/ContextBudgetChip.tsx:ContextBudget]`; `[web/components/chat/home/ContextBudgetChip.tsx:ContextBudgetChip]` (default export) — `ContextBudgetChip({ budget, }: { budget: ContextBudget; })`.
+- web/components/chat/home/ContextReferenceTree.tsx: `[web/components/chat/home/ContextReferenceTree.tsx:ContextTreeItem]`; `[web/components/chat/home/ContextReferenceTree.tsx:ContextReferenceTree]` (default export).
+- web/components/chat/home/CourseHandoffCard.tsx: `[web/components/chat/home/CourseHandoffCard.tsx:CourseHandoffCards]`.
+- web/components/chat/home/CoursePill.tsx: `[web/components/chat/home/CoursePill.tsx:CoursePill]` — `CoursePill({ courses, courseId, onSelect, needsCourse, }: { courses: StudyCourse[]; courseId: string; onSelect: (courseId: string) => void; /** True in Course Study, where an unbound conversation cannot do anything. */ needsCourse: boolean; })`.
+- web/components/chat/home/KnowledgeSelector.tsx: `[web/components/chat/home/KnowledgeSelector.tsx:KnowledgeSelector]` (default export) — `KnowledgeSelector({ knowledgeBases, selected, onToggle, placement = "top", pinned = false, embedded = false, }: { knowledgeBases: { id?: string; name: string; provenance_label?: string }[]; selected: string[]; onToggle: (name: string) => void; placement?: "top" | "bottom"; /** Keep the label visible instead of collapsing to the icon at rest. * Set by the composer rail, where there is room for it. */ pinned?: boolean; /** Render the picker contents inside a shared resource panel. */ embedded?: boolean; })`.
+- `web/components/chat/home/LazySessionViewerPanel.tsx` forwards `export type { SessionViewerPanelHandle } from "./SessionViewerPanel";`. Owning implementations are identified by these module specifiers; the facade does not create separate runtime state. Owning declarations: `[web/components/chat/home/SessionViewerPanel.tsx:SessionViewerPanelHandle]`.
+- web/components/chat/home/MasteryHandoffCard.tsx: `[web/components/chat/home/MasteryHandoffCard.tsx:MasteryHandoffCards]`.
+- web/components/chat/home/MasteryQuestionCard.tsx: `[web/components/chat/home/MasteryQuestionCard.tsx:MasteryQuestionCard]`.
+- web/components/chat/home/MasterySourcePresentation.tsx: `[web/components/chat/home/MasterySourcePresentation.tsx:MasterySourcePresentation]` — `MasterySourcePresentation({ events }: { events: StreamEvent[] })`.
+- web/components/chat/home/ModelSelector.tsx: `[web/components/chat/home/ModelSelector.tsx:ModelSelector]` (default export).
+- web/components/chat/home/PartnerDraftCard.tsx: `[web/components/chat/home/PartnerDraftCard.tsx:PartnerDraftCard]`.
+- web/components/chat/home/PartnerGroupSelector.tsx: `[web/components/chat/home/PartnerGroupSelector.tsx:PartnerGroupSelector]` (default export) — `PartnerGroupSelector({ groups, selected, onSelect, error, loading, }: { groups: PartnerGroup[] selected: string | null onSelect: (id: string | null) => void error: boolean loading: boolean })`.
+- web/components/chat/home/PartnerSelector.tsx: `[web/components/chat/home/PartnerSelector.tsx:PartnerSelector]` (default export) — `PartnerSelector({ partners, selected, onSelect, loading, error, }: { partners: PartnerInfo[] selected: string | null onSelect: (id: string | null) => void loading: boolean error: boolean })`.
+- web/components/chat/home/PersonaSelector.tsx: `[web/components/chat/home/PersonaSelector.tsx:PersonaSelector]` (default export).
+- web/components/chat/home/ResourceReuse.tsx: `[web/components/chat/home/ResourceReuse.tsx:useResourceReusePolicy]` — `useResourceReusePolicy(scope: string, continuityKey?: number)`; `[web/components/chat/home/ResourceReuse.tsx:ResourceReuseContext]`; `[web/components/chat/home/ResourceReuse.tsx:useResourceReuse]` — `useResourceReuse()`; `[web/components/chat/home/ResourceReuse.tsx:ResourceReuseControl]` — `ResourceReuseControl({ kind }: { kind: ResourceKind })`.
+- web/components/chat/home/ResourceSelector.tsx: `[web/components/chat/home/ResourceSelector.tsx:ResourceSelector]` (default export) — `ResourceSelector({ kind, options, selected, onToggle, placement = "top", pinned = false, embedded = false, }: { kind: "skills" | "mcp"; options: WorkspaceResourceOption[]; selected: string[]; onToggle: (id: string) => void; placement?: "top" | "bottom"; /** Keep the label visible instead of collapsing to the icon at rest. */ pinned?: boolean; /** Render the picker contents inside a shared resource panel. */ embedded?: boolean; })`.
+- web/components/chat/home/SelectedResources.tsx: `[web/components/chat/home/SelectedResources.tsx:SelectedResources]` (default export) — `SelectedResources({ items, }: { items: ContextTreeItem[]; })`.
+- web/components/chat/home/SessionActivityPanel.tsx: `[web/components/chat/home/SessionActivityPanel.tsx:ACTIVITY_LABEL]`; `[web/components/chat/home/SessionActivityPanel.tsx:ACTIVITY_TILE]`; `[web/components/chat/home/SessionActivityPanel.tsx:ACTIVITY_ROW_HOVER]`; `[web/components/chat/home/SessionActivityPanel.tsx:ActivityBody]` — `ActivityBody({ activity, open, onOpenAttachment, configSection, }: { activity: SessionActivity; open: boolean; onOpenAttachment: (a: MessageAttachment) => void; configSection?: ReactNode; })`.
+- `web/components/chat/home/SessionActivityPanel.tsx` forwards `export type {
+   AttachmentWithOrigin,
+   SessionActivity,
+   SpaceReferenceSummary,
+   ToolUsage,
+ } from "@/lib/session-activity";`; `export { buildSessionActivity } from "@/lib/session-activity";`. Owning implementations are identified by these module specifiers; the facade does not create separate runtime state. Owning declarations: `[web/lib/session-activity.ts:AttachmentWithOrigin]`, `[web/lib/session-activity.ts:SessionActivity]`, `[web/lib/session-activity.ts:SpaceReferenceSummary]`, `[web/lib/session-activity.ts:ToolUsage]`, `[web/lib/session-activity.ts:buildSessionActivity]`.
+- web/components/chat/home/SessionLoadingView.tsx: `[web/components/chat/home/SessionLoadingView.tsx:SessionLoadingView]` (default export) — `SessionLoadingView({ onCancel, failed = false, onRetry, }: SessionLoadingViewProps)`.
+- web/components/chat/home/SessionViewerPanel.tsx: `[web/components/chat/home/SessionViewerPanel.tsx:SessionViewerPanelHandle]`; `[web/components/chat/home/SessionViewerPanel.tsx:SessionViewerPanelProps]`.
+- web/components/chat/home/SetupCredentialCard.tsx: `[web/components/chat/home/SetupCredentialCard.tsx:SetupCredentialCard]`.
+- web/components/chat/home/StandaloneComposer.tsx: `[web/components/chat/home/StandaloneComposer.tsx:StandaloneComposerSubmission]`.
+- `web/components/chat/home/StandaloneComposer.tsx` forwards `export type { StandaloneComposerProps };`. Owning implementations are identified by these module specifiers; the facade does not create separate runtime state.
+- web/components/chat/home/StarterSuggestions.tsx: `[web/components/chat/home/StarterSuggestions.tsx:StarterSuggestions]` (default export) — `StarterSuggestions({ onPick, disabled = false, workspaceId = activeWorkspaceId(), }: { /** Send this text as the learner's message, starting the session. */ onPick: (prompt: string) => void; disabled?: boolean; workspaceId?: string; })`.
+- web/components/chat/home/SubagentRunTranscript.tsx: `[web/components/chat/home/SubagentRunTranscript.tsx:SubagentRunTranscript]` (default export) — `SubagentRunTranscript({ events, className = "", }: { events: StreamEvent[]; className?: string; })`.
+- web/components/chat/home/SubagentTabBody.tsx: `[web/components/chat/home/SubagentTabBody.tsx:SubagentTabBody]` (default export) — `SubagentTabBody({ tabEvents, sessionId, }: { tabEvents: StreamEvent[]; sessionId: string | null; })`.
+- web/components/chat/home/ToolbarLabel.tsx: `[web/components/chat/home/ToolbarLabel.tsx:ToolbarLabel]` (default export) — `ToolbarLabel({ expanded, children, fullWidth = false, }: { expanded: boolean; children: ReactNode; fullWidth?: boolean; })`.
+- web/components/chat/home/TurnNavigator.tsx: `[web/components/chat/home/TurnNavigator.tsx:TurnNavigator]` — `TurnNavigator({ entries, scrollRootRef, onJump, onJumpToBottom, }: { entries: ChatOutlineEntry[]; scrollRootRef: React.RefObject<HTMLDivElement | null>; /** Scroll the bubble carrying ''key'' into view and flash it. */ onJump: (key: string) => void; onJumpToBottom: () => void; })`.
+- web/components/chat/home/composer-field.tsx: `[web/components/chat/home/composer-field.tsx:INPUT_CLS]`; `[web/components/chat/home/composer-field.tsx:Field]` — `Field({ label, width, children, }: { label: string; width?: string; children: ReactNode; })`; `[web/components/chat/home/composer-field.tsx:CollapsibleConfigSection]` — `CollapsibleConfigSection({ collapsed, summary, onToggleCollapsed, bodyClassName, children, }: { collapsed: boolean; summary?: string; onToggleCollapsed: () => void; bodyClassName?: string; children: ReactNode; })`.
+
+## Depends on / used by
+
+External imports: `framer-motion`, `lucide-react`, `next/dynamic`, `next/link`, `next/navigation`, `react`, `react-i18next`.
+Cross-contract implementation dependencies: `web/components/activity/index.ts`, `web/components/agents/agent-icons.tsx`, `web/components/chat/HistorySessionPicker.tsx`, `web/components/chat/QuestionBankPicker.tsx`, `web/components/chat/preview/previewerFor.ts`, `web/components/chat/preview/previewers/ImagePreview.tsx`, `web/components/chat/preview/previewers/useBinarySource.ts`, `web/components/chat/space/ChatSpaceMenu.tsx`, `web/components/common/InlineMarkdown.tsx`, `web/components/common/ProviderIcon.tsx`, `web/components/partners/PartnerAvatar.tsx`, `web/components/partners/PartnerChat.tsx`, `web/components/partners/group/PartnerGroupChat.tsx`, `web/components/quiz/QuizFollowupTabBody.tsx`, `web/components/space/learning/format.ts`, `web/components/tasks/TaskLinkSelector.tsx`, `web/components/tasks/TaskPanelSection.tsx`, `web/components/workspaces/WorkspacePill.tsx`, `web/context/GeogebraTabContext.tsx`, `web/context/QuizFollowupContext.tsx`, `web/features/capabilities/presentation.tsx`, `web/features/chat/ChatStateAdapter.tsx`, `web/features/chat/controllers/pending-attachments.ts`, `web/features/chat/messages/index.ts`, `web/features/chat/model/protocol.ts`, `web/features/chat/selectors/attachment-processing.ts`, `web/features/chat/trace/index.ts`, `web/features/chat/trace/selectors.ts`, `web/features/knowledge/api/catalog.ts`, `web/hooks/use-card-submission.ts`, `web/hooks/use-linger-expand.ts`, `web/hooks/use-outside-click.ts`, `web/hooks/useAuthStatus.ts`, `web/hooks/useComposerResources.ts`, `web/hooks/useVoiceRecorder.ts`, `web/lib/api.ts`, `web/lib/ask-user-state.ts`, `web/lib/attachment-limits.ts`, `web/lib/book-api.ts`, `web/lib/book-references.ts`, `web/lib/book-types.ts`, `web/lib/chat-markdown-note.ts`, `web/lib/chat-outline.ts`, `web/lib/co-writer-api.ts`, `web/lib/co-writer-events.ts`, `web/lib/composer-keyboard.ts`, `web/lib/course-handoff.ts`, `web/lib/courses-api.ts`, `web/lib/doc-attachments.ts`, `web/lib/file-attachments.ts`, `web/lib/knowledge-helpers.ts`, `web/lib/learning-routes.ts`, `web/lib/llm-options.ts`, `web/lib/markdown-display.ts`, `web/lib/mastery-handoff.ts`, `web/lib/mastery-question.ts`, `web/lib/notebook-api.ts`, `web/lib/notebook-selection-types.ts`, `web/lib/partner-draft.ts`, `web/lib/partner-groups-api.ts`, `web/lib/partners-api.ts`, `web/lib/pending-prompt.ts`, `web/lib/personas-api.ts`, `web/lib/picker-origin.ts`, `web/lib/quiz-types.ts`, `web/lib/reading-references.ts`, `web/lib/research-types.ts`, `web/lib/resource-reuse.ts`, `web/lib/selection-tutor.ts`, `web/lib/session-activity.ts`, `web/lib/session-api.ts`, `web/lib/setup-signals.ts`, `web/lib/space-items.ts`, `web/lib/stream.ts`, `web/lib/subagents-api.ts`, `web/lib/task-board-api.ts`, `web/lib/task-board-store.ts`, `web/lib/use-auto-sized-textarea.ts`, `web/lib/use-ime-composing.ts`, `web/lib/visualize-types.ts`, `web/lib/workspace-drafts.ts`, `web/lib/workspace-mode.ts`, `web/lib/workspace-scope.ts`, `web/lib/workspaces-api.ts`, `web/shared/storage/index.ts`, `web/shared/ui/Tooltip.tsx`.
+Observed direct importers: `web/components/common/PickerHeader.tsx`, `web/components/partners/group/PartnerGroupChat.tsx`, `web/components/quiz/FollowupChatComposer.tsx`, `web/components/quiz/QuizConfigPanel.tsx`, `web/components/quiz/QuizFollowupTabBody.tsx`, `web/components/reading/workspace/ReadingCompanion.tsx`, `web/components/reading/workspace/ReadingComposer.tsx`, `web/components/research/ResearchConfigPanel.tsx`, `web/components/space/learning/MasteryComposer.tsx`, `web/components/space/learning/MasteryStudy.tsx`, `web/components/visualize/VisualizeConfigPanel.tsx`, `web/components/workspaces/WorkspacePill.tsx`, `web/features/chat/components/ChatWorkspace.tsx`, `web/features/chat/messages/ChatMessageList.tsx`, `web/features/co-writer/components/CoWriterWorkspace.tsx`, `web/hooks/useContextBudget.ts`.
+
+## Invariants
+
+- `[web/components/chat/home/ComposerResources.tsx:ComposerResources]` positions from the trigger before paint, clamps to a 12px viewport margin, uses viewport-minus24 width below768 and336px otherwise, and keeps header anchoring while filtering/navigating. It resets selection/query on close and guards interrupted Back animation with a navigation generation.
+- `[web/components/chat/home/ChatViewerBridges.tsx:ChatViewerBridges]` registers quiz/GeoGebra tab-opening handlers on the shared contexts and unregisters each handler on cleanup; the bridge returns null rather than rendering another viewer.
+
+- `[web/components/chat/home/StarterSuggestions.tsx:StarterSuggestions]` has an explicit failure branch: `throw new Error('Suggestion refresh failed');`.
+
+## Side Effects
+
+- ComposerResources owns local selected-resource/query/position state, animation controls, focus/scroll writes and resize/capture-scroll listeners while open; listeners and animations clean up. Escape either returns from a nested resource or closes/refocuses the trigger, and Tab cycles within the resource panel.
+- ChatViewerBridges mutates context callback registrations so in-message actions target the current viewer ref. Resource/model/agent selections flow through caller callbacks into chat state.
+
+
+- `web/components/chat/home/AgentSelector.tsx`: explicit calls to `document.addEventListener`, `document.removeEventListener`.
+- `web/components/chat/home/AskUserOptions.tsx`: explicit calls to `window.addEventListener`, `window.removeEventListener`.
+- `web/components/chat/home/ComposerInput.tsx`: explicit calls to `requestAnimationFrame`, `document.addEventListener`, `document.removeEventListener`.
+- `web/components/chat/home/ComposerResources.tsx`: explicit calls to `window.addEventListener`, `window.removeEventListener`.
+- `web/components/chat/home/ContextBudgetChip.tsx`: explicit calls to `document.addEventListener`, `document.removeEventListener`.
+- `web/components/chat/home/CourseHandoffCard.tsx`: explicit calls to `router.push`.
+- `web/components/chat/home/CoursePill.tsx`: explicit calls to `document.addEventListener`, `document.removeEventListener`.
+- `web/components/chat/home/MasteryHandoffCard.tsx`: explicit calls to `router.push`.
+- `web/components/chat/home/PartnerDraftCard.tsx`: explicit calls to `router.push`.
+- `web/components/chat/home/PersonaSelector.tsx`: explicit calls to `requestAnimationFrame`, `cancelAnimationFrame`, `document.addEventListener`, `document.removeEventListener`.
+- `web/components/chat/home/SessionLoadingView.tsx`: explicit calls to `setTimeout`.
+- `web/components/chat/home/SessionViewerPanel.tsx`: explicit calls to `browserStorage.readRaw`, `requestAnimationFrame`, `cancelAnimationFrame`, `window.removeEventListener`, `browserStorage.writeRaw`, `window.addEventListener`, `document.addEventListener`, `document.removeEventListener`, `URL.createObjectURL`, `window.open`.
+- `web/components/chat/home/SetupCredentialCard.tsx`: explicit calls to `router.push`.
+- `web/components/chat/home/StandaloneComposer.tsx`: explicit calls to `document.addEventListener`, `document.removeEventListener`, `setTimeout`.
+- `web/components/chat/home/StarterSuggestions.tsx`: explicit calls to `apiFetch`, `setTimeout`.
+- `web/components/chat/home/SubagentTabBody.tsx`: explicit calls to `setTimeout`.
+- `web/components/chat/home/TurnNavigator.tsx`: explicit calls to `requestAnimationFrame`, `container.addEventListener`, `container.removeEventListener`, `cancelAnimationFrame`, `window.addEventListener`, `window.removeEventListener`.
+
+## Verification
+
+- Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
+- Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
+- No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
