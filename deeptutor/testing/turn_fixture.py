@@ -12,8 +12,9 @@ system temp directory, and the server entry points refuse a non-loopback bind
 while it is enabled (:func:`refuse_unsafe_bind`).
 
 A script is chosen by a ``[[e2e:<name>]]`` marker in the latest user message;
-messages without a marker (for example Selection Tutor questions) get the
-``default`` script.
+a learning-action turn gets its action's script (found from the instruction
+in the system context); other messages without a marker (for example typed
+Selection Tutor questions) get the ``default`` script.
 """
 
 from __future__ import annotations
@@ -61,7 +62,22 @@ SCRIPTS: dict[str, tuple[str, float]] = {
     "slow": (" ".join(f"Sentence {i} of a long fixture answer." for i in range(1, 81)), 0.25),
     "default": ("This is the fixture reply about the selected passage.", 0.02),
     "lesson-continue": (_CONTINUE, 0.02),
+    # Learning actions (Slice 2): chosen by the instruction the server adds to
+    # the tutor's system context, so a journey proves that instruction reached
+    # the model rather than only the label the learner sees.
+    "action-analogy": (
+        "Analogy: recursion is like two mirrors facing each other, each showing a smaller "
+        "copy of the same picture. Where it stops matching: a recursive function stops at "
+        "its base case, and the mirrors never do.",
+        0.03,
+    ),
+    "action-example": (
+        "Example: factorial(3) calls factorial(2), which calls factorial(1), the base case "
+        "that answers directly. Each call solves a smaller version of the same problem.",
+        0.03,
+    ),
 }
+_ACTION_INSTRUCTION = re.compile(r"Begin with '(Analogy|Example):'")
 
 _CHUNK_CHARS = 40
 
@@ -103,6 +119,11 @@ def select_script(messages: list[dict[str, Any]]) -> str:
     latest = _latest_user_text(messages)
     if latest.strip() == CONTINUE_TEXT:
         return "lesson-continue"
+    for message in messages or []:
+        if message.get("role") == "system":
+            action = _ACTION_INSTRUCTION.search(str(message.get("content") or ""))
+            if action:
+                return f"action-{action.group(1).lower()}"
     match = _MARKER.search(latest)
     name = match.group(1) if match else "default"
     return name if name in SCRIPTS else "default"

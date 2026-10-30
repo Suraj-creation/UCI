@@ -164,3 +164,10 @@ test("a lesson Continue turn maps to lesson_continue and is otherwise omitted", 
   );
   assert.equal("lesson_continue" in buildStartTurnInput({ content: "hello" }), false);
 });
+
+test("lessonStart maps to lesson_start only when set", () => {
+  assert.equal(buildStartTurnInput({ content: "teach me", lessonStart: true }).lesson_start, true);
+  for (const input of [{ content: "teach me" }, { content: "teach me", lessonStart: false }]) {
+    assert.equal("lesson_start" in buildStartTurnInput(input), false);
+  }
+});

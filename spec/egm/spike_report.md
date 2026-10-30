@@ -1,7 +1,7 @@
 # Unit-strategy spike: C vs B vs A on the configured Azure model
 
 * **Date:** 2026-10-29
-* **Brief:** `spec/egm/concepts_brief.md` (owner decision O8)
+* **Brief:** `spec/egm/concepts_brief_slice1.md` (owner decision O8)
 * **Harness:** `spec/egm/spike/unit_strategy_spike.py`. Raw outputs: `spec/egm/spike/results/raw.json`.
 
 ## What was run

@@ -43,6 +43,7 @@ class LessonExperienceFlags(BaseModel):
     explorations: bool = False
     reader: bool = False
     generation: bool = False
+    selection_actions: bool = False
 
 
 class SessionStoreCapabilities(BaseModel):
@@ -51,6 +52,9 @@ class SessionStoreCapabilities(BaseModel):
     # False on stores without integer message ids and branch paths (PocketBase):
     # unit-anchored exploration writes are refused there (design TP3.6 / OD7).
     grounded_exploration_anchors: bool = False
+    # Learning-action ids the server accepts now. Empty unless the flag and
+    # explorations are on and the store can verify a selection's source.
+    selection_actions: list[str] = Field(default_factory=list)
 
 
 @router.get("/capabilities", response_model=SessionStoreCapabilities)
@@ -58,12 +62,15 @@ async def session_store_capabilities():
     """Expose operations the configured store can perform atomically."""
     from deeptutor.services.config.runtime_settings import lesson_flags
     from deeptutor.services.session.explorations import supports_grounded_anchors
+    from deeptutor.services.session.selection_actions import available_selection_actions
 
     store = get_session_store()
+    grounded = supports_grounded_anchors(store)
     return SessionStoreCapabilities(
         submission_replacement=callable(getattr(store, "replace_submission", None)),
         lesson_experience=LessonExperienceFlags(**lesson_flags()),
-        grounded_exploration_anchors=supports_grounded_anchors(store),
+        grounded_exploration_anchors=grounded,
+        selection_actions=available_selection_actions() if grounded else [],
     )
 
 

@@ -1,4 +1,4 @@
-"""Unit-strategy spike for explorable lessons (spec/egm/concepts_brief.md, O8).
+"""Unit-strategy spike for explorable lessons (spec/egm/concepts_brief_slice1.md, O8).
 
 Compares three ways to get instructional units out of the configured chat
 model, through the same client the chat agent loop uses:

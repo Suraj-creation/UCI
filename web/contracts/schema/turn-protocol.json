@@ -1005,6 +1005,11 @@
           ],
           "default": null
         },
+        "lesson_start": {
+          "default": false,
+          "title": "Lesson Start",
+          "type": "boolean"
+        },
         "llm_selection": {
           "anyOf": [
             {

@@ -874,6 +874,24 @@ class TurnExecutor:
             # history. The preparer already dropped it if generation is off.
             lesson_continue = payload.get("lesson_continue") or None
             lesson_summary: dict[str, Any] | None = None
+            if lesson_continue and persist_user_message and not is_regenerate:
+                # A Continue must follow the stretch it names: the pinned branch
+                # parent, or else the latest message the store appends to. A
+                # stale one (another reply came after it) is an ordinary turn.
+                from deeptutor.services.session.explorations import continue_follows_stretch
+
+                stretch_id = lesson_continue.get("stretch_message_id")
+                follows = continue_follows_stretch(
+                    stretch_id,
+                    pinned_parent=branch_parent_id if branch_parent_explicit else None,
+                    pinned=branch_parent_explicit,
+                    stored_messages=(
+                        [] if branch_parent_explicit else await self.store.get_messages(session_id)
+                    ),
+                )
+                if not follows:
+                    logger.info("lesson.continue rejected stretch=%s (not the latest reply)", stretch_id)
+                    lesson_continue = None
             if lesson_continue:
                 from deeptutor.capabilities.lesson.summary import build_exploration_summary
 
@@ -919,6 +937,11 @@ class TurnExecutor:
                         # assistant row. Keep its exact user-row association.
                         "turn_id": turn_id,
                         **({"lesson_summary": lesson_summary} if lesson_continue else {}),
+                        **(
+                            {"selection_action": selection_tutor_context["action"]}
+                            if selection_tutor_context and selection_tutor_context.get("action")
+                            else {}
+                        ),
                     },
                     **parent_kwargs,
                 )
@@ -938,9 +961,10 @@ class TurnExecutor:
                 session_id=session_id,
                 user_message=effective_user_message,
                 conversation_history=conversation_history,
-                enabled_tools=payload.get("tools"),
-                # Selected-text tutoring must stay isolated from global
-                # memory and every other auto-mounted built-in.
+                # Selected-text tutoring must stay isolated from global memory,
+                # every auto-mounted built-in and every requested tool (the
+                # preparer already clears ``tools``; this holds for any caller).
+                enabled_tools=[] if selection_tutor_context else payload.get("tools"),
                 allowed_builtin_tools=[] if selection_tutor_context else None,
                 active_capability=payload.get("capability"),
                 knowledge_bases=payload.get("knowledge_bases", []),
@@ -981,6 +1005,7 @@ class TurnExecutor:
                     "lesson": {
                         "mode": bool(payload.get("_lesson_mode")),
                         "continue": bool(lesson_continue),
+                        "start": bool(payload.get("lesson_start")),
                         "summary": (lesson_summary or {}).get("text"),
                     },
                     "notebook_references": notebook_references,
@@ -1160,7 +1185,9 @@ class TurnExecutor:
                 **lesson_marker_for_insert(
                     assistant_content,
                     lesson_mode=bool(payload.get("_lesson_mode")),
-                    is_continue=bool(lesson_continue),
+                    # Continue and an explicit start are lesson turns by
+                    # request: the reply is a stretch even without the marker.
+                    is_continue=bool(lesson_continue or payload.get("lesson_start")),
                 ),
             }
             if lesson_insert_meta:
@@ -1366,10 +1393,13 @@ class TurnExecutor:
                     lesson_mode=bool(payload.get("_lesson_mode")),
                     tutor=bool(selection_tutor_context),
                 ),
+                # A cancelled reply is a stretch only if its own text ends with
+                # the marker; a cancelled Continue is not, so regenerate (which
+                # repeats the Continue) stays the way forward.
                 **lesson_marker_for_insert(
                     partial_content,
                     lesson_mode=bool(payload.get("_lesson_mode")),
-                    is_continue=bool(lesson_continue),
+                    is_continue=False,
                 ),
             }
             if partial_content or generated_attachments or assistant_events:

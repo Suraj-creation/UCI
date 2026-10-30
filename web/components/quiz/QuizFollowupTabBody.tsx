@@ -36,6 +36,7 @@ import { StreamingStatus, TraceFlow } from "@/features/chat/trace";
 import { useSmoothStreamText } from "@/hooks/useSmoothStreamText";
 import {
   type FollowupMessage,
+  loadFollowupThread,
   type QuizFollowupTabContext,
   useFollowupThread,
   useQuizFollowupController,
@@ -44,7 +45,6 @@ import { apiUrl } from "@/lib/api";
 import {
   LESSON_UNITS_CONTRACT,
   type LessonUnit,
-  type LessonUnitsMeta,
   unitHash,
 } from "@/lib/lesson-units";
 import {
@@ -52,7 +52,6 @@ import {
   type SelectionTutorContext,
   textFromDomSelection,
 } from "@/lib/selection-tutor";
-import { getSession } from "@/lib/session-api";
 
 /** Server limit on nested explorations; the chain ends here (TP3.3). */
 const MAX_EXPLORATION_DEPTH = 3;
@@ -123,33 +122,12 @@ export default function QuizFollowupTabBody({
     const followupSessionId = context.followupSessionId;
     if (!followupSessionId) return;
     if (thread.messages.length > 0 || thread.sessionId) return;
-    let cancelled = false;
-    const run = async () => {
-      try {
-        const detail = await getSession(followupSessionId);
-        if (cancelled || !detail) return;
-        const hydrated = (detail.messages ?? []).map((m) => ({
-          id: m.id,
-          role: m.role,
-          content: m.content || "",
-          events: m.events ?? [],
-          ...(m.metadata?.lesson_units && typeof m.metadata.lesson_units === "object"
-            ? { lessonUnits: m.metadata.lesson_units as LessonUnitsMeta }
-            : {}),
-        }));
-        controller.hydrateThread(
-          context.questionKey,
-          followupSessionId,
-          hydrated,
+    // Best-effort: on failure the thread stays empty so the user can re-ask.
+    // Hydration itself is a no-op once the thread holds state, so a late
+    // result after unmount cannot overwrite anything.
+    void loadFollowupThread(controller, context.questionKey, followupSessionId).catch(
+      () => undefined,
     );
-      } catch {
-        /* best-effort — leave the thread empty so the user can re-ask */
-      }
-    };
-    void run();
-    return () => {
-      cancelled = true;
-    };
   }, [
     context.followupSessionId,
     context.questionKey,
@@ -545,9 +523,11 @@ export default function QuizFollowupTabBody({
  * Per-assistant-message renderer for the follow-up thread. Splits the
  * event stream into ordered text + ``ask_user`` segments so the picker
  * card lives inline with the surrounding narration — mirroring the
- * default chat surface's behaviour from ``ChatMessages``.
+ * default chat surface's behaviour from ``ChatMessages``. Also renders the
+ * latest answer in the selection answer window, so both views of a thread
+ * show the same thing.
  */
-function AssistantThreadMessage({
+export function AssistantThreadMessage({
   message,
   index,
   isStreaming,
@@ -589,7 +569,7 @@ function AssistantThreadMessage({
   const persisted = Number.isInteger(message.id) && (message.id as number) > 0;
 
   return (
-    <div className="flex flex-col gap-1.5" data-tutor-message-index={index}>
+    <div className="learning-content flex flex-col gap-1.5" data-tutor-message-index={index}>
       <TraceFlow events={headerTraceEvents} isStreaming={isStreaming} />
       {hasInlineAskUser ? (
         segments.map((seg) =>

@@ -3,6 +3,7 @@ import { createRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import SessionViewerPanel, {
+  TUTOR_LOOKUP_WAIT_MS,
   type SessionViewerPanelHandle,
 } from "@/components/chat/home/SessionViewerPanel";
 import { QuizFollowupProvider } from "@/context/QuizFollowupContext";
@@ -177,4 +178,47 @@ it("makes a thread read-only when its source is gone", async () => {
     ),
   ).toBeVisible();
   expect(screen.queryByTestId("composer")).toBeNull();
+});
+
+it("opens after a bounded wait when the thread lookup stalls, then adopts the existing thread", async () => {
+  let resolveList: (rows: Awaited<ReturnType<typeof listExplorations>>) => void = () => {};
+  vi.mocked(listExplorations).mockImplementation(
+    () => new Promise((resolve) => {
+      resolveList = resolve;
+    }),
+  );
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const ref = createRef<SessionViewerPanelHandle>();
+    render(<Panel panelRef={ref} visibleMessageIds={[7]} />);
+    await act(async () => ref.current?.openSelectionTutorTab(selection, "en"));
+    expect(closeButtons()).toHaveLength(0);
+
+    await act(async () => {
+      vi.advanceTimersByTime(TUTOR_LOOKUP_WAIT_MS);
+    });
+    // The click is not lost: a new-thread tab is open while the lookup stalls.
+    expect(closeButtons()).toHaveLength(1);
+    expect(getSession).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+
+  await act(async () =>
+    resolveList([
+      {
+        session_id: "child-1",
+        title: "Little Aven",
+        message_count: 2,
+        updated_at: 1,
+        anchor,
+        anchor_state: "source_present",
+      },
+    ]),
+  );
+  // Nothing was sent from the tab yet, so it adopts the existing thread.
+  await screen.findByText("It is the fork result.");
+  expect(getSession).toHaveBeenCalledWith("child-1");
+  expect(closeButtons()).toHaveLength(1);
+  expect(sends.count).toBe(0);
 });

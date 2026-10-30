@@ -53,6 +53,7 @@ import Tooltip from "@/shared/ui/Tooltip";
 import SessionViewerPanel, {
   type SessionViewerPanelHandle,
 } from "@/components/chat/home/LazySessionViewerPanel";
+import SelectionLearningLayer from "@/components/chat/home/SelectionLearningLayer";
 import {
   QuizFollowupProvider,
   useQuizFollowupController,
@@ -328,12 +329,16 @@ export default function ChatWorkspace() {
       if (!live) return;
       setLessonReaderFlag(caps.reader);
       setLessonGenerationFlag(caps.generation);
+      setSelectionActions(caps.selection_actions ?? []);
     });
     return () => {
       live = false;
     };
   }, []);
   const [lessonGenerationFlag, setLessonGenerationFlag] = useState(false);
+  // Learning actions the server accepts on a selection; empty keeps today's
+  // single "Ask Little Aven" button (feature flag off).
+  const [selectionActions, setSelectionActions] = useState<string[]>([]);
   const lessonReader = lessonReaderFlag && state.lessonMode === true;
   const toggleLessonMode = useCallback(() => {
     void setLessonMode(!state.lessonMode).catch((error: unknown) => {
@@ -447,6 +452,8 @@ export default function ChatWorkspace() {
     sourceMessageRole: SelectionTutorContext["sourceMessageRole"];
     left: number;
     top: number;
+    /** The selection's bounding box, for the learning-action menu. */
+    rect: { left: number; top: number; right: number; bottom: number };
   } | null>(null);
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1755,6 +1762,7 @@ export default function ChatWorkspace() {
       below + buttonHeight <= window.innerHeight - 12
         ? below
         : Math.max(12, rect.top - buttonHeight - 8);
+    const box = range.getBoundingClientRect();
     setSelectionTutorPrompt({
       text,
       sourceMessageId,
@@ -1762,6 +1770,7 @@ export default function ChatWorkspace() {
       sourceMessageRole: sourceMessage.role,
       left,
       top,
+      rect: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
     });
   }, [messagesContainerRef, state.messages]);
 
@@ -1805,6 +1814,19 @@ export default function ChatWorkspace() {
     setSelectionTutorPrompt(null);
     window.getSelection()?.removeAllRanges();
   }, [selectionTutorPrompt, state.language, state.sessionId]);
+  const dismissSelectionPrompt = useCallback(() => setSelectionTutorPrompt(null), []);
+  // Learning actions need the reply the passage came from to be finished and
+  // saved (the server checks the stored text); a live reply says so instead.
+  const selectionPromptActions =
+    selectionTutorPrompt?.sourceMessageRole === "assistant" ? selectionActions : [];
+  const selectionActionsUnavailable = (() => {
+    if (!selectionTutorPrompt) return null;
+    const last = state.messages[state.messages.length - 1];
+    const live =
+      selectionTutorPrompt.sourceMessageId <= 0 ||
+      (state.isStreaming && last?.id === selectionTutorPrompt.sourceMessageId);
+    return live ? t("Available when this reply finishes") : null;
+  })();
 
   const exploreLessonUnit = useCallback(
     (messageId: number, unit: LessonUnit, text: string) => {
@@ -1924,7 +1946,7 @@ export default function ChatWorkspace() {
   }, []);
 
   const handleSend = useCallback(
-    async (content: string) => {
+    async (content: string, lessonStart = false) => {
       // An existing session saves its selector before the next turn starts.
       // The composer may be used immediately after changing the dropdown.
       if (!(await waitForReplyLanguageSave(
@@ -2073,6 +2095,7 @@ export default function ChatWorkspace() {
         {
           bookReferences: bookReferencesPayload,
           readingReferences: readingReferencesPayload,
+          ...(lessonStart ? { lessonStart: true } : {}),
         },
         questionNotebookReferencesPayload,
         undefined,
@@ -2733,7 +2756,18 @@ export default function ChatWorkspace() {
                       />
                     </div>
                   </div>
-                  {selectionTutorPrompt ? (
+                  {selectionActions.length > 0 ? (
+                    <SelectionLearningLayer
+                      prompt={selectionTutorPrompt}
+                      sessionId={state.sessionId}
+                      language={state.language}
+                      availableActions={selectionPromptActions}
+                      unavailableReason={selectionActionsUnavailable}
+                      viewerPanelRef={viewerPanelRef}
+                      onAsk={openSelectionTutor}
+                      onDismissPrompt={dismissSelectionPrompt}
+                    />
+                  ) : selectionTutorPrompt ? (
                     <button
                       type="button"
                       onPointerDown={(event) => event.preventDefault()}
@@ -2891,6 +2925,13 @@ export default function ChatWorkspace() {
                 onResourceSelectionChange={setResourceSelection}
                 onToggleMemoryFile={handleToggleMemoryFile}
                 onSend={handleSend}
+                onSendLessonStart={
+                  lessonGenerationFlag &&
+                  !state.workspaceMode &&
+                  (activeCap.value === "" || activeCap.value === "chat")
+                    ? (content) => void handleSend(content, true)
+                    : undefined
+                }
                 awaitingUserReply={awaitingUserReply}
                 onRemoveAttachment={removeAttachment}
                 onPreviewAttachment={handlePreviewPendingAttachment}

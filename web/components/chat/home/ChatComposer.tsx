@@ -26,6 +26,7 @@ import {
   ChevronRight,
   ClipboardList,
   Database,
+  GraduationCap,
   Loader2,
   MessageSquare,
   Mic,
@@ -282,6 +283,7 @@ export default memo(function ChatComposer({
   agentsAvailable = true,
   onToggleMemoryFile,
   onSend,
+  onSendLessonStart,
   onRemoveAttachment,
   onPreviewAttachment,
   onRemoveHistory,
@@ -435,6 +437,9 @@ export default memo(function ChatComposer({
   agentsAvailable?: boolean;
   onToggleMemoryFile: (file: SpaceMemoryFile) => void;
   onSend: (content: string) => void;
+  /** "Teach me this step by step": sends the composer text as a lesson start.
+   *  Omit to hide the button (every surface but the ordinary home chat). */
+  onSendLessonStart?: (content: string) => void;
   onRemoveAttachment: (index: number) => void;
   onPreviewAttachment?: (index: number) => void;
   onRemoveHistory: (sessionId: string) => void;
@@ -693,13 +698,16 @@ export default memo(function ChatComposer({
   // Functional-update form keeps `handleInputChange` identity stable across
   // every keystroke (no `hasContent` in deps), so the memoized ComposerInput
   // doesn't get re-rendered just because we observed a content-empty toggle.
+  // One lesson-start send per composed message: cleared when new text arrives.
+  const lessonStartSentRef = useRef(false);
   const handleInputChange = useCallback((val: string) => {
     const next = !!val.trim();
+    if (next) lessonStartSentRef.current = false;
     setHasContent((prev) => (prev === next ? prev : next));
   }, []);
 
   const doSend = useCallback(
-    (content: string) => {
+    (content: string, send: (content: string) => void = onSend) => {
       // Keyboard and button submissions share the same admission checks.
       // A refused submission must leave the draft in the input.
       if (isStreaming && !awaitingUserReply) return false;
@@ -707,7 +715,7 @@ export default memo(function ChatComposer({
         onRequestConfigConfirm();
         return false;
       }
-      onSend(content);
+      send(content);
       if (!restoreFailedRef.current) {
         void saveWorkspaceDraft({ text: "", attachments: [] }).catch(() => {});
       }
@@ -722,6 +730,12 @@ export default memo(function ChatComposer({
     [awaitingUserReply, capabilityConfigConfirmed, capabilityNeedsConfig,
       focusTextarea, isStreaming, onRequestConfigConfirm, onSend],
   );
+
+  const handleLessonStart = useCallback(() => {
+    const content = inputHandleRef.current?.getValue() || "";
+    if (!onSendLessonStart || !content.trim() || lessonStartSentRef.current) return;
+    if (doSend(content, onSendLessonStart)) lessonStartSentRef.current = true;
+  }, [doSend, onSendLessonStart]);
 
   const { board: taskBoard } = useTaskBoard();
   const linkedTaskIds = taskSessionId
@@ -1400,6 +1414,20 @@ export default memo(function ChatComposer({
                 />
 
                 {contextBudget ? <ContextBudgetChip budget={contextBudget} /> : null}
+
+                {onSendLessonStart ? (
+                  <Tooltip label={t("Teach me this step by step")} side="top">
+                    <button
+                      type="button"
+                      onClick={handleLessonStart}
+                      disabled={!hasContent || streamingBlocksSend}
+                      aria-label={t("Teach me this step by step")}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[var(--muted-foreground)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--muted)]/55 hover:text-[var(--foreground)] active:scale-90 disabled:opacity-40 disabled:hover:bg-transparent"
+                    >
+                      <GraduationCap size={16} strokeWidth={1.9} />
+                    </button>
+                  </Tooltip>
+                ) : null}
 
                 <Tooltip
                   label={recorder.state === "recording" ? t("Stop recording") : t("Record voice")}

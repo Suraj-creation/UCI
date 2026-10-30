@@ -66,7 +66,9 @@ class LessonLoopCapability:
             return None
         lesson = context.metadata["lesson"]
         stretch = _load(language, "stretch")
-        if lesson.get("continue"):
+        if lesson.get("start"):
+            content = _load(language, "start").replace("{stretch}", stretch)
+        elif lesson.get("continue"):
             content = (
                 _load(language, "continue")
                 .replace("{stretch}", stretch)

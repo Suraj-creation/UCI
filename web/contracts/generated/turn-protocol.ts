@@ -41,6 +41,7 @@ export type HistoryReferences = string[];
 export type KnowledgeBases = string[];
 export type Language = string | null;
 export type StretchMessageId = number | string;
+export type LessonStart = boolean;
 export type ModelId = string;
 export type ProfileId = string;
 export type Answers = {
@@ -295,6 +296,7 @@ export interface StartTurnCommand {
   knowledge_bases?: KnowledgeBases;
   language?: Language;
   lesson_continue?: LessonContinue | null;
+  lesson_start?: LessonStart;
   llm_selection?: LLMSelection | null;
   mastery_answer?: MasteryCardAnswer | null;
   mastery_path_id?: MasteryPathId;

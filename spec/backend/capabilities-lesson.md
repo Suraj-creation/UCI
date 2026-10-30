@@ -12,7 +12,7 @@ A pure, import-light module that splits a stored assistant reply into instructio
 | [deeptutor/capabilities/lesson/units.py](../../deeptutor/capabilities/lesson/units.py) | `split_units`, `lesson_units_metadata`, `unit_id`, `unit_hash`, `CONTRACT`. |
 | [deeptutor/capabilities/lesson/loop.py](../../deeptutor/capabilities/lesson/loop.py) | `LessonLoopCapability` (`name="lesson"`, no tools): one prompt block. |
 | [deeptutor/capabilities/lesson/summary.py](../../deeptutor/capabilities/lesson/summary.py) | `build_exploration_summary(store, session_id, stretch_message_id)`. |
-| `deeptutor/capabilities/lesson/prompts/{en,zh}/{activation,stretch,continue}.md` | The activation rule, the stretch rules, and the Continue rule with `{stretch}` and `{summary}` placeholders. |
+| `deeptutor/capabilities/lesson/prompts/{en,zh}/{activation,start,stretch,continue}.md` | The activation rule, the explicit-start rule, the stretch rules, and the Continue rule with `{stretch}` and `{summary}` placeholders. |
 
 ## Interface
 
@@ -40,6 +40,7 @@ A pure, import-light module that splits a stored assistant reply into instructio
 - **Active** when `context.metadata["lesson"]["mode"]` (the session's `lesson_mode`) and `lesson_experience.generation` are on, and the turn is not mastery, immersive reading, a Selection Tutor turn, a partner group or partner authoring. A flag read error makes it inactive.
 - **Ordinary turn:** the activation block. Only an explicit request to be taught starts a lesson; short "What is X?" / "Explain X" requests stay ordinary and may end with one sentence offering a lesson, with no `Next:` line. The same rule covers a new question inside an active lesson, so no separate "lesson active" state is computed. No second classifier call (OD4).
 - **Continue turn** (`metadata["lesson"]["continue"]`): the next-stretch block plus the summary text.
+- **Explicit start** (`metadata["lesson"]["start"]`, the "Teach me this step by step" action): the `start` block, which delivers the first stretch without the "decide whether this starts a lesson" condition; it reuses the stretch rules unchanged.
 - **Stretch rules:** at most 3 new concepts, a bold lead line per concept, display formulas introduced by a sentence ending in `:`, and one final `Next:` (`下一步：`) line unless the lesson is complete.
 - Prompts: en and zh; other reply languages use the en prompt, and a reply with no recognised marker simply gets no Continue (OD8).
 
@@ -49,7 +50,7 @@ A pure, import-light module that splits a stored assistant reply into instructio
 - **Path:** `get_message_path` up to the stretch on SQLite (`branch_scope="active_path"`); on stores without it, messages up to the stretch in stored order (`"unknown"`).
 - **Goal:** the user message before the first stretch on the path, clipped to 200 characters.
 - **Threads:** `selection_tutor` children (recursively) whose anchor `root_session_id` is this session; a depth-1 thread must be anchored to an assistant message on the path at or after the first stretch, and deeper threads follow their parent. A thread counts only with a learner message created after the stretch being continued.
-- **Unresolved:** the last learner message has no later assistant reply with `turn_status == "completed"` and content, and no later reply lacks `turn_status` (a missing status makes no claim and is listed under Explored).
+- **Unresolved:** the last learner message has no later assistant reply with `turn_status == "completed"` and content, and no later reply lacks `turn_status` (a missing status makes no claim and is listed under Explored). A thread whose tutor turn is still running (`get_active_turn`) is unresolved and rendered as "an answer was still in progress" instead of "no answer was completed".
 - **Order:** unresolved first, then by most recent learner message, then depth, then session id.
 - **Budget:** 300 tokens, estimated at 4 characters per token for Latin text and 1 per CJK character. Items are added whole; the rest become `(+k more explorations not shown)`. Fields are clipped at word boundaries.
 

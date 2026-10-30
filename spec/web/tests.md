@@ -483,6 +483,41 @@ The BFS test-layout listing contains 397 files:
 - **Node:test:** `tests/start-turn-input.test.ts` checks the `lesson_continue` mapping.
 - `scripts/e2e-fixture-stack.mjs` also sets `DEEPTUTOR_LESSON_GENERATION` (default `1`).
 
+### Lesson journeys and the fixture stack (2026-10-30)
+
+- **`scripts/e2e-fixture-stack.mjs`**
+  - Readiness: the backend's `/health/live` and the web's `/chat` must both answer 200 (a dev server with a broken cache answers `/chat` with 404).
+  - Each run uses a throwaway Next build dir, `web/.next-e2e` (`DEEPTUTOR_NEXT_DIST_DIR`), removed at start and at teardown, so a cache the dev server was killed while writing cannot serve `/chat` as 404 on the next run. The developer's `.next` is never touched. Because Next rewrites the checked-in `next-env.d.ts` and `tsconfig.json` for its dist dir, the stack snapshots both, gives the dev server a throwaway `tsconfig.deeptutor-e2e-<pid>.json` (`DEEPTUTOR_NEXT_TSCONFIG`, as `scripts/build.mjs` does) and restores both at teardown.
+  - E2E-9: "Teach me this step by step" from a new chat: a double click sends one turn, the "Step-by-step lesson" label shows, `preferences.lesson_mode` is persisted, the reply is a marked stretch with units and Continue without a reload, and a following typed question stays ordinary.
+  - Server output is always drained into `test-results/fixture-logs/{backend,web}.log`; the last 40 lines of each are printed when a run fails. `E2E_VERBOSE=1` also echoes them live. An undrained pipe used to block the backend mid-run.
+  - Playwright runs through async `spawn` (not `spawnSync`, which stopped draining the pipes) with `--workers=1`.
+  - Free memory is logged at start, with servers up, and at the end.
+  - Teardown asks the process trees to exit and force-kills only those still running after 5 s.
+- **`tests/e2e/lesson-journeys.audit.ts`**
+  - A `beforeEach`/`afterEach` pair records browser console errors, page errors, failed requests and HTTP 5xx responses, and attaches and prints them only for a failed journey.
+  - E2E-7: Ask Little Aven right after the first reply's navigation and right after a reload, with no settle wait; the thread has the right source anchor and is reopened, not duplicated.
+  - E2E-8: in lesson mode a direct answer has no `metadata.lesson` and no Continue; a stretch has both.
+  - E2E-6b also checks on screen that the cancelled partial never disappears and settles into stored units with its real id.
+- **Vitest:** `selection-tutor-reattach.spec.tsx` covers a stalled thread lookup (the tab opens after `TUTOR_LOOKUP_WAIT_MS`, then adopts the existing thread); `lesson-units-reconcile.spec.tsx` covers node reuse on a rebuild and an unchanged unit keeping its text node.
+
+### Lesson-start tests (PR3)
+
+- **Vitest:** `tests/lesson-start.spec.tsx`.
+  - The composer button: hidden without the handler, disabled when empty or streaming, and exactly one lesson-start call on a double click with the composer cleared.
+  - The adapter:
+    - `lesson_start` is sent and local `lessonMode` becomes true, including after the draft is bound to its session id;
+    - an ordinary send carries no `lesson_start`;
+    - a failed lesson-start submission keeps `lesson_start` on retry.
+  - The "Step-by-step lesson" label on a user row.
+- `tests/chat/ChatWorkspace.smoke.spec.tsx` covers the button gating (generation flag, mastery and reading modes) and that `sendMessage` gets `{lessonStart: true}` while a normal Send omits it.
+- **Node:test:** `tests/start-turn-input.test.ts` checks the `lesson_start` mapping.
+
+### Learning-action tests (Slice 2, spec/egm/concepts_brief.md)
+
+- **Vitest:** `tests/selection-learning-layer.spec.tsx` — actions fit the selection (Derive only for a whole formula) and Ask stays; selecting sends nothing and a live reply disables actions with a linked reason; Analogy then Example run in one thread with the latest answer in the window, "Earlier answers in Little Aven: 1" and the side-panel hand-off; a stored thread is continued (its session id is sent) instead of a second one; a failed lookup and a refused turn both show an alert, and Try again repeats the action; Escape order and focus return; a second action while answering is disabled with its reason. `tests/lazy-session-viewer-panel.spec.tsx` covers queueing `prepareSelectionTutorTab` and `revealTab`.
+- **Node:test:** `tests/selection-actions.test.ts` (formula rule, action order, the action in the tutor context but not in the thread key); `tests/learning-content-tokens.test.ts` (every learning-content token pair meets 4.5:1 text / 3:1 non-text in cream, dark, snow and glass, with translucent glass tokens composited over `--popover`/`--card` and over each glass backdrop colour; no prose styling).
+- **Playwright (fixture):** E2E-10 — select a passage (nothing is generated), Analogy in the floating window (the fixture answers with its analogy script only when the server's analogy instruction reached the model), Escape keeps the conversation and reading position, Example on the same passage shows the latest answer with the earlier one counted, one exploration thread with stored labels and `metadata.selection_action`, then "Continue in Little Aven" shows both answers in the side panel and continues the same thread. E2E-10b — at 390×844 the menu and the answer are bottom sheets. The fixture stack sets `DEEPTUTOR_LESSON_SELECTION_ACTIONS=1`, so E2E-3, E2E-4 and E2E-7 reach "Ask Little Aven" through the menu.
+
 ## Depends on / used by
 
 The scripts depend on installed TypeScript, Node, Vitest/jsdom and Playwright. Package test/check/audit commands select runners; production application behavior is separate from this test layout.

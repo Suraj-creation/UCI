@@ -128,6 +128,16 @@ def test_unresolved_rules_and_cutoff(store) -> None:
     assert "No exploration." in _run(build_exploration_summary(store, lesson, later))["text"]
 
 
+def test_running_tutor_turn_is_unresolved_but_marked_in_progress(store) -> None:
+    lesson, stretch = _lesson(store)
+    child = _thread(store, lesson, lesson, stretch, "call stack", 1, [("user", "Where is it stored?", None)])
+    _thread(store, lesson, lesson, stretch, "base case", 1, [("user", "Why stop?", None)])
+    _run(store.create_turn(child, capability="chat"))
+    text = _run(build_exploration_summary(store, lesson, stretch))["text"]
+    assert '"call stack" the learner asked: "Where is it stored?" — an answer was still in progress.' in text
+    assert '"base case" the learner asked: "Why stop?" — no answer was completed.' in text
+
+
 def test_budget_and_invalid_stretch(store) -> None:
     lesson, stretch = _lesson(store)
     for i in range(40):

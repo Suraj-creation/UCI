@@ -40,8 +40,14 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
     "capability_routing_enabled": False,
     # Explorable lessons (spec/egm/design_draft.md). Three independent switches,
     # all off by default: Selection Tutor exploration plumbing, the unit reader,
-    # and lesson generation. Read per call, so no restart is needed.
-    "lesson_experience": {"explorations": False, "reader": False, "generation": False},
+    # lesson generation, and learning actions on a selection (effective only
+    # with explorations on). Read per call, so no restart is needed.
+    "lesson_experience": {
+        "explorations": False,
+        "reader": False,
+        "generation": False,
+        "selection_actions": False,
+    },
     # Reference policy applied after every web-search provider. This belongs in
     # runtime JSON so packaged installs and the settings service share one
     # source of truth; project main.yaml is intentionally not an operator
@@ -948,6 +954,7 @@ class RuntimeSettingsService:
             ("DEEPTUTOR_LESSON_EXPLORATIONS", "explorations"),
             ("DEEPTUTOR_LESSON_READER", "reader"),
             ("DEEPTUTOR_LESSON_GENERATION", "generation"),
+            ("DEEPTUTOR_LESSON_SELECTION_ACTIONS", "selection_actions"),
         ):
             if value := self._process_env_value(env_name):
                 lesson[key] = value
@@ -1533,7 +1540,7 @@ def load_system_settings() -> dict[str, Any]:
 
 
 def lesson_flags() -> dict[str, bool]:
-    """The three explorable-lesson switches, read at call time (all off by default)."""
+    """The explorable-lesson switches, read at call time (all off by default)."""
     flags = load_system_settings().get("lesson_experience") or {}
     return {key: bool(flags.get(key)) for key in DEFAULT_SYSTEM_SETTINGS["lesson_experience"]}
 

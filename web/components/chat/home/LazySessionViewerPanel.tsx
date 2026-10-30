@@ -92,6 +92,15 @@ const LazySessionViewerPanel = forwardRef<
         callPanel((panel) => panel.openQuizFollowupTab(context)),
       openSelectionTutorTab: (selection, language) =>
         callPanel((panel) => panel.openSelectionTutorTab(selection, language)),
+      // Queued like the rest; a call dropped by a session switch never
+      // settles, and the answer window closes on that switch anyway.
+      prepareSelectionTutorTab: (selection, language) =>
+        new Promise((resolve, reject) =>
+          callPanel((panel) =>
+            panel.prepareSelectionTutorTab(selection, language).then(resolve, reject),
+          ),
+        ),
+      revealTab: (tabId) => callPanel((panel) => panel.revealTab(tabId)),
       openGeogebraTab: (payload) =>
         callPanel((panel) => panel.openGeogebraTab(payload)),
       openSubagentTab: (callId, label, events, focus) =>

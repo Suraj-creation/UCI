@@ -119,6 +119,14 @@
     --info: #2563eb;
     --info-foreground: #1e3a8a;
     --info-surface: #eff6ff;
+    /* Learning content (Slice 2): known structure only, see design. */
+    --learning-formula-surface: #fbf3e2;
+    --learning-formula-border: #a8670f;
+    --learning-table-head: #f3ede0;
+    --learning-quote-border: #b9a98c;
+    --learning-action-surface: #f6e2d6;
+    --learning-action-foreground: #86360f;
+    --learning-passage-highlight: rgba(176, 80, 30, 0.18);
     --surface-raised: #ffffff;
     --shadow-raised: 0 16px 40px rgba(69, 49, 31, 0.12);
   }
@@ -155,6 +163,14 @@
     --info: #7ba7ff;
     --info-foreground: #bfdbfe;
     --info-surface: #172641;
+    /* Learning content (Slice 2): known structure only, see design. */
+    --learning-formula-surface: #2b2318;
+    --learning-formula-border: #d9a441;
+    --learning-table-head: #2c2927;
+    --learning-quote-border: #776b60;
+    --learning-action-surface: #3b251b;
+    --learning-action-foreground: #f2ab86;
+    --learning-passage-highlight: rgba(212, 115, 75, 0.32);
     --surface-raised: #2a2826;
     --shadow-raised: 0 16px 44px rgba(0, 0, 0, 0.32);
   }
@@ -194,6 +210,14 @@
     --info: #2563eb;
     --info-foreground: #1e3a8a;
     --info-surface: #eff6ff;
+    /* Learning content (Slice 2): known structure only, see design. */
+    --learning-formula-surface: #fff7e3;
+    --learning-formula-border: #a8670f;
+    --learning-table-head: #f4f4f5;
+    --learning-quote-border: #a3a3a3;
+    --learning-action-surface: #e6eefd;
+    --learning-action-foreground: #1d4ed8;
+    --learning-passage-highlight: rgba(37, 99, 235, 0.16);
     --surface-raised: #ffffff;
     --shadow-raised: 0 16px 40px rgba(13, 13, 13, 0.12);
   }
@@ -231,6 +255,14 @@
     --info: #9ab7ff;
     --info-foreground: #dbeafe;
     --info-surface: rgba(59, 130, 246, 0.16);
+    /* Learning content (Slice 2): known structure only, see design. */
+    --learning-formula-surface: rgba(247, 198, 90, 0.12);
+    --learning-formula-border: #f7c65a;
+    --learning-table-head: rgba(255, 255, 255, 0.07);
+    --learning-quote-border: rgba(255, 255, 255, 0.45);
+    --learning-action-surface: rgba(168, 85, 247, 0.24);
+    --learning-action-foreground: #ede0ff;
+    --learning-passage-highlight: rgba(168, 85, 247, 0.38);
     --surface-raised: rgba(35, 32, 51, 0.96);
     --shadow-raised: 0 18px 48px rgba(0, 0, 0, 0.42);
   }
@@ -1453,4 +1485,34 @@ a[href^="#dt-locator-"]:hover {
 .watching-surface[data-browsing] .watching-mobile-tabs {
   visibility: hidden;
   pointer-events: none;
+}
+
+/* Learning content (Slice 2, spec/egm/concepts_brief.md). Styles only content
+   whose type is known from its structure, in Little Aven's answers (side
+   panel and selection answer window share one renderer). Ordinary prose
+   keeps the page's own styles; tokens are per theme above. */
+.learning-content .katex-display {
+  background: var(--learning-formula-surface);
+  border-left: 3px solid var(--learning-formula-border);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+}
+.learning-content blockquote {
+  border-left-color: var(--learning-quote-border);
+}
+.learning-content th {
+  background: var(--learning-table-head);
+}
+.selection-action-label {
+  background: var(--learning-action-surface);
+  color: var(--learning-action-foreground);
+}
+/* The passage highlight rule (`::highlight(aven-selection-passage)`) is
+   injected at runtime by SelectionLearningLayer: the build's CSS parser does
+   not accept the ::highlight pseudo-element. */
+@media (forced-colors: active) {
+  .learning-content .katex-display {
+    border-left-color: CanvasText;
+  }
 }

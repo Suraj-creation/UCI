@@ -166,6 +166,8 @@ export interface SendMessageOptions {
   capability?: string;
   /** Continue a lesson stretch (see StartTurnInput.lessonContinue). */
   lessonContinue?: { stretchMessageId: number | string };
+  /** Start a step-by-step lesson from this message (see StartTurnInput.lessonStart). */
+  lessonStart?: boolean;
 }
 
 /** Per-conversation narrowing of the workspace's skill and MCP selections.
@@ -323,6 +325,8 @@ export interface MessageRequestSnapshot {
   capabilityOnce?: boolean;
   /** A Continue turn: replays send the same stretch id. */
   lessonContinue?: { stretchMessageId: number | string };
+  /** A lesson-start turn: retries and regenerates keep the intent. */
+  lessonStart?: boolean;
 }
 
 export interface ReadingSelectionSnapshot {
@@ -1598,6 +1602,9 @@ const POST_DONE_DISCONNECT_DELAY_MS = 15_000;
  * with no second chance, and the cost is one list fetch per turn.
  */
 const POST_DONE_TITLE_REFRESH_MS = 5_000;
+// After a cancel, waits before each check that the server has closed the turn
+// (about 5.5 s in total) before the stored partial is refetched.
+const CANCEL_REFETCH_DELAYS_MS = [0, 300, 700, 1500, 3000];
 
 interface ChatContextValue {
   state: ChatState;
@@ -1885,6 +1892,7 @@ function hydrateRequestSnapshot(
   if (timedMediaId) snapshot.timedMediaId = timedMediaId;
   if (readingSelection) snapshot.readingSelection = readingSelection;
   if (stored.capabilityOnce === true) snapshot.capabilityOnce = true;
+  if (stored.lessonStart === true) snapshot.lessonStart = true;
   const lessonContinue = asRecord(stored.lessonContinue);
   if (
     typeof lessonContinue?.stretchMessageId === "number" ||
@@ -2934,6 +2942,9 @@ export function ChatStateAdapterProvider({
       const lessonContinue = replaySnapshot
         ? replaySnapshot.lessonContinue
         : options?.lessonContinue;
+      const lessonStart = replaySnapshot
+        ? replaySnapshot.lessonStart === true
+        : options?.lessonStart === true;
       const effectiveWorkspaceMode =
         exactReplay ? (replaySnapshot?.workspaceMode ?? null) :
         replaySnapshot?.workspaceMode ?? session.workspaceMode;
@@ -3113,6 +3124,7 @@ export function ChatStateAdapterProvider({
           : {}),
         ...(capabilityOnce ? { capabilityOnce: true } : {}),
         ...(lessonContinue ? { lessonContinue } : {}),
+        ...(lessonStart ? { lessonStart: true } : {}),
         ...(effectiveTimedMediaId
           ? { timedMediaId: effectiveTimedMediaId }
           : {}),
@@ -3169,6 +3181,9 @@ export function ChatStateAdapterProvider({
         dispatch({ type: "STREAM_START", key, startedAt: Date.now() / 1000 });
       };
       if (!replacesSubmissionId) showSubmission();
+      // The server persists lesson mode with the turn; mirror it locally on this
+      // session (the draft key is re-keyed to the session id with its fields).
+      if (lessonStart) dispatch({ type: "SET_LESSON_MODE", key, enabled: true });
       const {
         _persist_user_message: legacyPersistUserMessage,
         _course_id: _legacyCourseId,
@@ -3254,6 +3269,7 @@ export function ChatStateAdapterProvider({
         autoRoute: typeof autoRoute === "boolean" ? autoRoute : null,
         capabilityOnce,
         ...(lessonContinue ? { lessonContinue } : {}),
+        ...(lessonStart ? { lessonStart: true } : {}),
         attachments: effectiveAttachments,
         language: effectiveLanguage,
         // A draft has no session to PATCH yet. Persist its selector with the
@@ -3385,9 +3401,25 @@ export function ChatStateAdapterProvider({
         submissionFailed: Boolean(pendingSubmission && !turnId),
       });
       // The cancelled partial is stored server-side with its units; the
-      // client only learns them (and the message id) from a refetch.
+      // client only learns them (and the message id) from a refetch. The
+      // server stores the partial before it closes the turn, so wait until it
+      // lists no active turn: refetching earlier would replace the partial on
+      // screen with a transcript that does not have it yet. Bounded; if the
+      // server never settles, the partial stays as shown (readable, units not
+      // explorable).
       if (turnId && session.sessionId) {
-        void loadSessionRef.current?.(session.sessionId, { revalidate: true })?.catch(() => {
+        const sessionId = session.sessionId;
+        void (async () => {
+          for (const delayMs of CANCEL_REFETCH_DELAYS_MS) {
+            if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+            if (generation !== runtimeGeneration.current) return;
+            const snapshot = await getSession(sessionId).catch(() => null);
+            if (snapshot && !(Array.isArray(snapshot.active_turns) && snapshot.active_turns.length)) {
+              await loadSessionRef.current?.(sessionId, { revalidate: true });
+              return;
+            }
+          }
+        })().catch(() => {
           /* non-fatal: the partial stays readable, just not explorable */
         });
       }

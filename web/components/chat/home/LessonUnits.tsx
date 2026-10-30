@@ -121,24 +121,27 @@ function LessonUnitsBody(props: LessonUnitsProps) {
   const unitElement = (index: number) =>
     rootRef.current?.querySelector<HTMLElement>(`[data-unit-index="${index}"]`) ?? null;
 
-  // A rebuild remounts every unit; if focus was inside one, follow its offset.
+  // On a rebuild the unit boundaries move: if focus was in a unit, follow its
+  // code-point offset to the settled unit that now holds it.
   useLayoutEffect(() => {
     const offset = focusOffsetRef.current;
     if (offset == null || !units || plan.provisional || !plan.rebuilt) return;
-    if (document.activeElement && document.activeElement !== document.body) return;
-    focusOffsetRef.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && !rootRef.current?.contains(active)) return;
     const index = units.findIndex((unit) => offset >= unit.start && offset < unit.end);
-    (index >= 0 ? unitElement(index) : rootRef.current)?.focus();
+    const target = index >= 0 ? unitElement(index) : rootRef.current;
+    focusOffsetRef.current = index >= 0 ? units[index].start : null;
+    if (target && target !== active) target.focus();
   }, [units, plan.provisional, plan.rebuilt]);
 
   if (!units) return <WholeMessage {...props} />;
 
   const reason = streaming ? t("Available when this part finishes") : exploreDisabledReason;
   const canExplore = !reason && !plan.provisional && Boolean(onExplore);
-  // Ordinal keys keep the DOM across stream -> settled when the units match
-  // (ids change while the last unit grows); a rebuild keys by id and remounts.
-  const keyFor = (unit: LessonUnit, index: number) =>
-    plan.rebuilt && !plan.provisional ? `s-${unit.id}` : `u-${index}`;
+  // Ordinal keys, also on a rebuild: units keep their DOM nodes, so unchanged
+  // units keep their text (and any selection in it) and the browser's scroll
+  // anchoring keeps the viewport steady while the boundaries move.
+  const keyFor = (_unit: LessonUnit, index: number) => `u-${index}`;
   const active = Math.min(activeIndex, units.length - 1);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number, unit: LessonUnit, text: string) => {

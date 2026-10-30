@@ -65,6 +65,9 @@ export interface StartTurnInput {
   /** Continue a lesson stretch; the server builds the summary and ignores it
    *  unless generation is on and the session is in lesson mode. */
   lessonContinue?: { stretchMessageId: number | string };
+  /** "Teach me this step by step": the server honours it only for an ordinary
+   *  chat turn with generation on, and then puts the conversation in lesson mode. */
+  lessonStart?: boolean;
 }
 
 export interface LegacySendMessageArguments {

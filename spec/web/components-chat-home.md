@@ -125,9 +125,26 @@ This contract owns 40 eligible files, including nested modules/assets listed bel
   - There is one hover/focus-revealed button per non-`next` unit.
   - `onExplore` fires only for settled units; while streaming the button is `aria-disabled` with "Available when this part finishes".
 - **Reconcile.**
-  - Provisional and matching settled units use ordinal React keys, so the DOM is preserved (`reconcileUnits` = match). Ids change as the last unit grows, so ids cannot be keys while streaming.
-  - On a rebuild the units are keyed by id and remount, and focus moves to the settled unit containing the offset of the previously focused unit, else to the container.
-  - There is no scroll restoration.
+  - Units always use ordinal React keys (ids change as the last unit grows). On a match the DOM is unchanged.
+  - On a rebuild (server boundaries differ) the units keep their DOM nodes by position: an unchanged unit keeps its text nodes, so a selection inside it survives, and the browser's scroll anchoring keeps the viewport steady. If focus was in a unit, it moves to the settled unit that now holds that unit's start offset, else to the container. (Changed 2026-10-30: rebuilds used to remount every unit.)
+  - No custom scroll restoration beyond browser scroll anchoring; a selection inside a unit whose text changes is lost.
+
+### Opening a tutor tab while the thread lookup is slow (2026-10-30)
+
+- `openTutorTab` waits for the `/explorations` lookup (to reopen an existing thread) for at most `TUTOR_LOOKUP_WAIT_MS` (4 s). After that the tab opens as a new thread without unit fields, so a stalled lookup never swallows the click.
+- When the lookup then resolves with an existing thread and nothing has been sent from that tab yet, the tab adopts the existing thread (`followupSessionId`), so no duplicate is created. If the learner already sent a message, the new thread stays.
+
+### Learning actions on a selection (Slice 2, spec/egm/concepts_brief.md)
+
+Mounted by `ChatWorkspace` only while `GET /api/sessions/capabilities` lists `selection_actions`; otherwise the single "Ask Little Aven" button stays as before.
+- **`SelectionLearningLayer`** (`web/components/chat/home/SelectionLearningLayer.tsx`), rendered inside `QuizFollowupProvider`:
+  - **Menu.** `role="toolbar"` "Learning actions" beside the selection (bottom sheet below 768 px). It shows `selectionActionsFor(text, available)` from `web/lib/selection-actions.ts` (Derive only for a whole `$…$`/`$$…$$` formula, the server's own rule) plus "Ask Little Aven", which calls the existing `openSelectionTutor`. Selecting never sends anything. Buttons keep the selection (`pointerdown` default prevented). With `unavailableReason` (the source reply is live or unsaved) the actions are disabled and linked to the visible reason with `aria-describedby`.
+  - **Keys.** Alt+L focuses the first enabled action; ArrowLeft/Right move within the toolbar. Escape, handled in the capture phase before the panel's own listener, closes the menu first (the selection stays), then the answer window.
+  - **Run.** An action calls `viewerPanelRef.prepareSelectionTutorTab(selection, language)`, loads a stored thread with `loadFollowupThread`, refuses with a message while the thread is already answering, then `controller.sendMessage({questionKey, sessionId: followupSessionId, content: <server label>, config: buildSelectionTutorConfig(selection, action)})`. "Try another way" reuses the same tab context (no second lookup).
+  - **Return.** Closing (Escape, ×, or a press outside) returns focus to the passage's message element without scrolling. The passage is marked with the CSS Custom Highlight `aven-selection-passage` while its answer is open. A session switch closes the window.
+- **`SelectionAnswerWindow`** (`SelectionAnswerWindow.tsx`, loaded lazily): a non-modal `role="dialog"` named by the action label. It reads `useFollowupThread(questionKey)`, the same state as the side-panel tab, and renders the thread's latest assistant message with `AssistantThreadMessage` (exported from `QuizFollowupTabBody`). It shows the quoted passage, a loading state, errors with "Try again" (which clears the thread's stale error and stream flag), the other actions (disabled with "One answer at a time" while answering), "Earlier answers in Little Aven: N", and "Continue in Little Aven" (`revealTab`). Desktop: placed below the passage (above when there is more room there), clamped to the viewport, re-measured on scroll and resize from the live range. Phone: a bottom sheet. A polite status region announces loading, ready and failure.
+- **Panel handle additions.** `prepareSelectionTutorTab(selection, language)` waits for the thread lookup (no fallback timer, so no duplicate thread), adds the tab without opening the panel (an open tab for the passage keeps its context) and resolves `{tabId, context}`. `revealTab(tabId)` activates it and opens the panel. `LazySessionViewerPanel` queues both like the other calls.
+- **Thread loading.** `loadFollowupThread(controller, questionKey, sessionId)` in `QuizFollowupContext` is the one history loader; the tab body uses it too. `SendMessageInput.sessionId` continues a just-loaded stored thread before the thread state catches up.
 
 ### Nested tutor tabs (PR2, spec/egm/design_draft.md TP3.3)
 
@@ -144,6 +161,14 @@ This contract owns 40 eligible files, including nested modules/assets listed bel
 
 - `[web/components/chat/home/LessonContinue.tsx:LessonContinue]` takes `{next, disabled?, onContinue}` and renders one button named "Continue" inside `[data-lesson-continue]`. `next` is only the tooltip, because the reply already ends with its own "Next: ..." line.
 - `ChatMessageList` decides when it shows (see features-chat PR3). It sits below the message's action row.
+
+### Lesson-start button in the composer (PR3)
+
+- `ChatComposer` takes an optional `onSendLessonStart(content)`. Without it (the Little Aven composer, mastery, reading) nothing renders.
+- With it, a secondary icon button named "Teach me this step by step" sits in the action cluster before the voice button.
+  - It is disabled when the text is empty or an ordinary turn is streaming.
+  - A click uses the same admission checks and the same clear/focus-restore path as Send (`doSend`), then calls `onSendLessonStart`.
+  - A per-message ref makes a second click on the same text a no-op. It resets when the learner types again.
 
 ## Depends on / used by
 

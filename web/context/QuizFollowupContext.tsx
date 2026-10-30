@@ -28,6 +28,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { updateNotebookEntry } from "@/lib/notebook-api";
+import { getSession } from "@/lib/session-api";
 import { shouldAppendEventContent } from "@/lib/stream";
 import { hasPendingAskUser } from "@/lib/ask-user-state";
 import {
@@ -149,6 +150,12 @@ export interface QuizFollowupTabContext {
 export interface SendMessageInput {
   questionKey: string;
   content: string;
+  /**
+   * Stored child session to continue when the thread state may not have
+   * caught up yet (a send right after ``loadFollowupThread``); the thread's
+   * own session id wins when it is set.
+   */
+  sessionId?: string | null;
   /** Files / images / docs the user is attaching to this turn. */
   attachments: Array<{
     type: string;
@@ -526,7 +533,7 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         tools: [],
         capability: "chat",
         knowledge_bases: input.knowledgeBases ?? [],
-        session_id: current.sessionId,
+        session_id: current.sessionId ?? input.sessionId ?? null,
         attachments: input.attachments,
         language: input.language,
         ...(Object.keys(capabilityConfig).length
@@ -715,6 +722,37 @@ export function useQuizFollowupController(): QuizFollowupController {
 export function useFollowupThread(questionKey: string): FollowupThreadState {
   const threads = useContext(QuizFollowupStateCtx);
   return threads[questionKey] ?? createEmptyThreadState();
+}
+
+/**
+ * Load a persisted thread's history into ``questionKey`` once. Every view of
+ * a thread (the side-panel tab, the selection answer window) loads through
+ * here, so a new turn always continues the stored child session instead of
+ * starting another one. No-op when the thread already holds local state.
+ * Throws when the history cannot be read.
+ */
+export async function loadFollowupThread(
+  controller: QuizFollowupController,
+  questionKey: string,
+  followupSessionId: string,
+): Promise<void> {
+  const current = controller.getThread(questionKey);
+  if (current.messages.length > 0 || current.sessionId) return;
+  const detail = await getSession(followupSessionId);
+  if (!detail) throw new Error("Session not found");
+  controller.hydrateThread(
+    questionKey,
+    followupSessionId,
+    (detail.messages ?? []).map((m) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content || "",
+      events: m.events ?? [],
+      ...(m.metadata?.lesson_units && typeof m.metadata.lesson_units === "object"
+        ? { lessonUnits: m.metadata.lesson_units as LessonUnitsMeta }
+        : {}),
+    })),
+  );
 }
 
 /** Returns the full threads record — used by QuizViewer for "any thread

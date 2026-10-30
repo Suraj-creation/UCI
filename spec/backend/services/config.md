@@ -204,9 +204,9 @@ The canonical catalog/runtime-service settings are JSON, but agent budgets and l
 
 ### Lesson experience flags (spec/egm/design_draft.md TP12)
 
-- **Setting.** `DEFAULT_SYSTEM_SETTINGS["lesson_experience"] = {"explorations": False, "reader": False, "generation": False}`, normalised with `_coerce_bool` in `_normalize_system`.
-- **Env overrides:** `DEEPTUTOR_LESSON_EXPLORATIONS`, `DEEPTUTOR_LESSON_READER` and `DEEPTUTOR_LESSON_GENERATION`.
-- **Reader.** `[deeptutor/services/config/runtime_settings.py:lesson_flags]` reads the three booleans at call time, so no restart is needed.
+- **Setting.** `DEFAULT_SYSTEM_SETTINGS["lesson_experience"] = {"explorations": False, "reader": False, "generation": False, "selection_actions": False}`, normalised with `_coerce_bool` in `_normalize_system`. `selection_actions` (Slice 2, learning actions on a selection) takes effect only together with `explorations`.
+- **Env overrides:** `DEEPTUTOR_LESSON_EXPLORATIONS`, `DEEPTUTOR_LESSON_READER`, `DEEPTUTOR_LESSON_GENERATION` and `DEEPTUTOR_LESSON_SELECTION_ACTIONS`.
+- **Reader.** `[deeptutor/services/config/runtime_settings.py:lesson_flags]` reads the booleans at call time, so no restart is needed.
 - **Admin view.** `lesson_experience` is listed in `settings_profile._SYSTEM_FIELDS`.
 
 ## Invariants

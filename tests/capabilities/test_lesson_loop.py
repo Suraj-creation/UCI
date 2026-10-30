@@ -58,3 +58,14 @@ def test_activation_block_vs_continue_block_with_summary(flags) -> None:
 
     zh = cap.system_block(_ctx(lesson={"mode": True}), language="zh", prompts={})
     assert "下一步：" in zh.content and "{stretch}" not in zh.content
+
+
+def test_explicit_start_block_delivers_the_first_stretch(flags) -> None:
+    cap = LessonLoopCapability()
+    block = cap.system_block(_ctx(lesson={"mode": True, "start": True}), language="en", prompts={})
+    assert "Teach me this step by step" in block.content
+    assert "Deliver only the first stretch" in block.content
+    assert "only when the learner explicitly asks" not in block.content  # no "decide" rule
+    assert "{stretch}" not in block.content and "Next:" in block.content
+    zh = cap.system_block(_ctx(lesson={"mode": True, "start": True}), language="zh", prompts={})
+    assert "一步一步教我" in zh.content and "下一步：" in zh.content

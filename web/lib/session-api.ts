@@ -11,6 +11,8 @@ export interface LessonCapabilities {
   reader: boolean;
   generation: boolean;
   grounded_exploration_anchors: boolean;
+  /** Learning-action ids the server accepts now; empty or absent means none. */
+  selection_actions?: string[];
 }
 
 interface SessionStoreCapabilities extends LessonCapabilities {
@@ -31,6 +33,11 @@ async function sessionStoreCapabilities(): Promise<SessionStoreCapabilities> {
         reader: lesson.reader === true,
         generation: lesson.generation === true,
         grounded_exploration_anchors: raw?.grounded_exploration_anchors === true,
+        selection_actions: Array.isArray(raw?.selection_actions)
+          ? (raw.selection_actions as unknown[]).filter(
+              (item): item is string => typeof item === "string",
+            )
+          : [],
       };
     });
   } catch {
@@ -40,6 +47,7 @@ async function sessionStoreCapabilities(): Promise<SessionStoreCapabilities> {
       reader: false,
       generation: false,
       grounded_exploration_anchors: false,
+      selection_actions: [],
     };
   }
 }
@@ -50,9 +58,9 @@ export async function supportsSubmissionReplacement(): Promise<boolean> {
 }
 
 export async function getLessonCapabilities(): Promise<LessonCapabilities> {
-  const { explorations, reader, generation, grounded_exploration_anchors } =
+  const { explorations, reader, generation, grounded_exploration_anchors, selection_actions } =
     await sessionStoreCapabilities();
-  return { explorations, reader, generation, grounded_exploration_anchors };
+  return { explorations, reader, generation, grounded_exploration_anchors, selection_actions };
 }
 
 export interface SessionMessage {

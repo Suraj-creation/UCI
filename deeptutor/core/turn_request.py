@@ -193,6 +193,9 @@ class TurnRequest(BaseModel):
     mastery_answer: MasteryCardAnswer | None = None
     mastery_skip: MasteryCardSkip | None = None
     lesson_continue: LessonContinue | None = None
+    #: The learner chose "Teach me this step by step" (design TP4.2 fallback).
+    #: Ignored unless ``lesson_experience.generation`` is on.
+    lesson_start: bool = False
     reading_material_id: str | None = None
     reading_material_revision: int | None = Field(default=None, ge=1)
     reading_workspace_id: str | None = None

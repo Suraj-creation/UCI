@@ -672,6 +672,131 @@
    }
   },
   {
+   "name": "span_emoji_zwj_flags_skin_tones",
+   "content": "👩‍💻 codes; 🇮🇳 and 🇵🇱 flags.\n\n👍🏽 thumbs up with tone.\n\nNext: 🧑‍🏫 the teacher.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-9d597bb3",
+      "start": 0,
+      "end": 27,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-3710f272",
+      "start": 29,
+      "end": 52,
+      "kind": "paragraph"
+     },
+     {
+      "id": "3-e7204237",
+      "start": 54,
+      "end": 76,
+      "kind": "next"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_combining_marks_at_unit_edges",
+   "content": "é̂ starts herè\n\ńorphan mark leads this paragraph.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-0f6251f6",
+      "start": 0,
+      "end": 16,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-f023f289",
+      "start": 18,
+      "end": 52,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_astral_heading_and_list",
+   "content": "## 𝔽 fields 🧮\n\n- 𝑥 is real\n- 😀 is happy\n\n**𝛼 lead:**\nGreek in a lead line.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-457d6952",
+      "start": 0,
+      "end": 39,
+      "kind": "section"
+     },
+     {
+      "id": "2-e48046ee",
+      "start": 41,
+      "end": 74,
+      "kind": "section"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_fullwidth_colon_lead_in",
+   "content": "由公式可得：\n\n$$E = mc^2$$",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-77a21225",
+      "start": 0,
+      "end": 20,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_bom_mid_text",
+   "content": "Before﻿ mid BOM.\n\n﻿\n\nAfter.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-13820159",
+      "start": 0,
+      "end": 16,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-0306b48a",
+      "start": 21,
+      "end": 27,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_cross_ref_with_emoji",
+   "content": "Link 😀 [docs][d].\n\n[d]: https://example.com",
+   "expected": {
+    "v": "lu1",
+    "status": "fallback",
+    "reason": "cross_unit_refs",
+    "units": []
+   }
+  },
+  {
    "name": "spike_L2_backprop",
    "content": "Great! Let’s start from the foundation: the **chain rule** in calculus, which is essential for understanding backpropagation.\n\n### 1. The Chain Rule\n\nThe chain rule helps us find the derivative of a composite function. Suppose you have two functions, $f$ and $g$, and a variable $x$. If $y = f(g(x))$, then the derivative of $y$ with respect to $x$ is:\n\n$$\n\\frac{dy}{dx} = \\frac{df}{dg} \\cdot \\frac{dg}{dx}\n$$\n\nThis means we first differentiate the outer function $f$ with respect to the inner function $g$, then multiply by the derivative of $g$ with respect to $x$.\n\n### 2. Intuition Behind the Chain Rule\n\nImagine $x$ changes by a small amount $\\Delta x$. This causes $g(x)$ to change by about $\\frac{dg}{dx} \\Delta x$. Then, $f(g)$ changes by about $\\frac{df}{dg} \\cdot \\frac{dg}{dx} \\Delta x$. So the total rate of change of $y$ with respect to $x$ is the product of these two rates.\n\n### 3. Applying the Chain Rule to Neural Networks\n\nIn neural networks, the output is a composition of many functions (layers). To find how changing an input affects the output, you apply the chain rule repeatedly through each layer.\n\nNext: How to express derivatives in vector/matrix form for layers in a neural network.",
    "expected": {

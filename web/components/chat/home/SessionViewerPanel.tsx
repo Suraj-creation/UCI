@@ -207,6 +207,17 @@ export interface SessionViewerPanelHandle {
     selection: SelectionTutorContext,
     language: string,
   ): void;
+  /**
+   * Finds the passage's existing Little Aven thread (or places a new tab for
+   * it) without opening the panel, for the selection answer window. Resolves
+   * with the tab, whose `questionKey` both views share.
+   */
+  prepareSelectionTutorTab(
+    selection: SelectionTutorContext,
+    language: string,
+  ): Promise<{ tabId: string; context: QuizFollowupTabContext }>;
+  /** Opens the panel on a tab that already exists. */
+  revealTab(tabId: string): void;
   /** Opens (or focuses) an interactive GeoGebra applet tab. */
   openGeogebraTab(payload: GeogebraTabPayload): void;
   /** Opens (first time) or live-updates a connected subagent's run tab. */
@@ -233,6 +244,8 @@ export interface SessionViewerPanelProps {
 
 /** Open selection-tutor tabs of a session, kept as a per-viewer convenience. */
 const viewerTabsKey = (sessionId: string) => `dt:chat:viewer-tabs:${sessionId}`;
+// How long Ask Little Aven waits for the thread lookup before opening anyway.
+export const TUTOR_LOOKUP_WAIT_MS = 4000;
 
 interface StoredTutorTab {
   sessionId: string;
@@ -324,6 +337,10 @@ function SessionViewerPanelInner(
   const { t, i18n } = useTranslation();
   const [tabs, setTabs] = useState<ViewerTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const tabsRef = useRef(tabs);
+  useEffect(() => {
+    tabsRef.current = tabs;
+  }, [tabs]);
 
   // Drag-to-resize width. The width is NOT React state — the panel reads it
   // from the ``--viewer-width`` CSS var (so does the chat shell's squeeze),
@@ -519,6 +536,10 @@ function SessionViewerPanelInner(
   // Threads already created for this session, found again by anchor so a
   // selection reopens its child instead of creating a duplicate.
   const threads = useAllFollowupThreads();
+  const threadsRef = useRef(threads);
+  useEffect(() => {
+    threadsRef.current = threads;
+  }, [threads]);
   const [explorations, setExplorations] = useState<SessionExploration[]>([]);
   const [lessonCaps, setLessonCaps] = useState<LessonCapabilities | null>(null);
   const explorationsCacheRef = useRef<{
@@ -634,7 +655,7 @@ function SessionViewerPanelInner(
       parent?: { tabId: string; context: QuizFollowupTabContext },
     ) => {
       if (!normalizeSelectedText(selection.selectedText)) return;
-      void loadExplorations().then(async ({ caps, rows }) => {
+      const lookup = loadExplorations().then(async ({ caps, rows }) => {
         // The list holds only direct children, so a nested selection asks
         // for the children of its own (tutor) parent session.
         let candidates = rows;
@@ -646,12 +667,15 @@ function SessionViewerPanelInner(
           sourceMessageId: selection.sourceMessageId,
           unitId: selection.unitId,
         });
+        return { caps, existing };
+      });
+      const place = (grounded: boolean, existing: SessionExploration | undefined) => {
         const parentNesting = parent?.context.tutorNesting;
         const tab = buildSelectionTutorTab(
           selection,
           language,
           existing?.session_id ?? null,
-          caps.grounded_exploration_anchors,
+          grounded,
           parent && parentNesting
             ? {
                 depth: existing?.anchor.depth ?? parentNesting.depth + 1,
@@ -670,9 +694,73 @@ function SessionViewerPanelInner(
           return next;
         });
         onAutoOpen();
+        return tab.id;
+      };
+      // A slow or stalled thread lookup must not swallow the click: after a
+      // bounded wait the tab opens as a new thread, without unit fields (they
+      // need the server's grounding capability, which is not known yet).
+      let fallbackTabId: string | null = null;
+      const timer = setTimeout(() => {
+        fallbackTabId = place(false, undefined);
+      }, TUTOR_LOOKUP_WAIT_MS);
+      void lookup.then(({ caps, existing }) => {
+        clearTimeout(timer);
+        if (fallbackTabId === null) {
+          place(caps.grounded_exploration_anchors, existing);
+          return;
+        }
+        // Already opened as a new thread: adopt the existing one only while
+        // nothing has been sent from that tab, so no duplicate is created.
+        const adoptInto = fallbackTabId;
+        if (!existing) return;
+        setTabs((prev) =>
+          prev.map((item) =>
+            item.id === adoptInto &&
+            item.kind === "selection-tutor" &&
+            !item.context.followupSessionId &&
+            !threadsRef.current[item.context.questionKey]?.sessionId &&
+            !threadsRef.current[item.context.questionKey]?.messages.length
+              ? { ...item, context: { ...item.context, followupSessionId: existing.session_id } }
+              : item,
+          ),
+        );
       });
     },
     [buildSelectionTutorTab, loadExplorations, onAutoOpen, sessionId],
+  );
+  // Unlike openTutorTab this waits for the thread lookup (no fallback timer):
+  // an action is sent at once, so adopting the old thread later is not
+  // possible, and a guess here would create a duplicate thread.
+  const prepareSelectionTutorTab = useCallback(
+    async (selection: SelectionTutorContext, language: string) => {
+      const { caps, rows } = await loadExplorations();
+      const existing = findExplorationForSelection(rows, {
+        selectedText: selection.selectedText,
+        sourceMessageId: selection.sourceMessageId,
+        unitId: selection.unitId,
+      });
+      const built = buildSelectionTutorTab(
+        selection,
+        language,
+        existing?.session_id ?? null,
+        caps.grounded_exploration_anchors,
+      );
+      // An open tab for the passage keeps its own context (it may already
+      // know its child session); otherwise the new tab joins quietly.
+      const open = tabsRef.current.find((item) => item.id === built.id);
+      const tab = open ?? built;
+      if (tab.kind !== "selection-tutor") throw new Error("Not a Little Aven tab");
+      if (!open) setTabs((prev) => (prev.some((item) => item.id === tab.id) ? prev : [...prev, tab]));
+      return { tabId: tab.id, context: tab.context };
+    },
+    [buildSelectionTutorTab, loadExplorations],
+  );
+  const revealTab = useCallback(
+    (tabId: string) => {
+      setActiveTabId(tabId);
+      onAutoOpen();
+    },
+    [onAutoOpen],
   );
   const openSelectionTutorTab = useCallback(
     (selection: SelectionTutorContext, language: string) =>
@@ -843,6 +931,8 @@ function SessionViewerPanelInner(
       openMarkdownNoteTab,
       openQuizFollowupTab,
       openSelectionTutorTab,
+      prepareSelectionTutorTab,
+      revealTab,
       openGeogebraTab,
       openSubagentTab,
       focusActivityHome,
@@ -853,6 +943,8 @@ function SessionViewerPanelInner(
       openMarkdownNoteTab,
       openQuizFollowupTab,
       openSelectionTutorTab,
+      prepareSelectionTutorTab,
+      revealTab,
       openGeogebraTab,
       openSubagentTab,
       focusActivityHome,

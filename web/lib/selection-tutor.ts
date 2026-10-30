@@ -50,11 +50,17 @@ export function selectionTutorKey(
   return `selection-tutor:${parentSessionId ?? "draft"}:${(hash >>> 0).toString(36)}`;
 }
 
+/**
+ * `action` is a learning-action id (lib/selection-actions). It is not part of
+ * the tab key: every action on a passage runs in that passage's one thread.
+ */
 export function buildSelectionTutorConfig(
   context: SelectionTutorContext,
+  action?: string,
 ): Record<string, unknown> {
   return {
     selection_tutor_context: {
+      ...(action ? { action } : {}),
       selected_text: normalizeSelectedText(context.selectedText),
       parent_session_id: context.parentSessionId ?? "",
       source_message_id: context.sourceMessageId,

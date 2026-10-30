@@ -67,6 +67,46 @@ Each test fails identically with and without the edits, and their names point to
 - Under the owner's cost rule, these gates stay `insufficient_evidence` until the owner approves a larger run. Alternatively, R4 can be filled from internal-rollout traffic once Stage 3 runs (OD1: internal only).
 - The baseline marker rate of 0 is expected, because the product has no lesson mode yet. The R3 baseline is therefore 0, and R3's threshold acts as an absolute ceiling of X percentage points (OD3).
 
+### Full E1 (2026-10-30, owner-requested, code at `4021c63c` plus the verification-pass changes; no prompt was changed)
+
+| Run | Arm | Prompts × contexts | Measured turns | Errors | Result file |
+|---|---|---|---|---|---|
+| `e1-pr3-full` | lesson mode, reader + generation on | 50 × (fresh, in-lesson) | 98 (+50 priming, +1 warm-up) | 0 | `baselines/e1_pr3_full.rows.jsonl` |
+| `e1-pr3-rerun-hung` | same | L19, L20 × fresh | 2 | 0 | `baselines/e1_pr3_rerun.rows.jsonl` |
+| `e1-baseline-ambiguous` | no extension (flags off) | 10 ambiguous × (fresh, in-lesson) | 20 (+10 priming, +1 warm-up) | 0 | `baselines/e1_baseline_ambiguous.json` |
+
+- **Model:** `azure_openai` / `gpt-4.1-mini` (recorded by the harness; names only).
+- **Infrastructure invalidation and rerun rule** (fixed before results were read): the PR3 arm hung for about 50 minutes on L19 and L20 (fresh) with no row written, because the harness had no per-turn timeout. The process was stopped; both rows were rerun once, unchanged; the harness now has a 240 s per-turn timeout that records a hang as a row error. Combined report: `baselines/e1_pr3_full.json` (100 rows).
+- **Time to first content (PR3 arm):** median 7.3 s, p90 16.6 s over 100 turns. Not an R4 sample (R4 needs 200 turns per side over 7 days).
+- Results and gate evaluation: design_draft.md, "Verification pass (2026-10-30)".
+
+### E1 rerun protocol (written 2026-10-30 12:55 +0530, before the rerun started)
+
+Fixed before any result of this rerun was seen. Nothing below changes after the results.
+
+- **Change under test:** the explicit "Teach me this step by step" action (`TurnRequest.lesson_start`, design "Activation fix"). Typed messages are unchanged.
+- **Cases:** the same 50 predefined items (`dataset.json`, version unchanged), both contexts (fresh, in-lesson), 1 rep. No item is added, removed or replaced.
+- **Request modes (PR3 arm, `--lesson-mode --explicit-start`):** `lesson` items are sent with `lesson_start: true`; the in-lesson priming turn is sent with `lesson_start: true`; `ordinary` and `ambiguous_ordinary` items are typed exactly as before.
+- **Baseline arm:** rerun in the same session with the same command as before (`--ids M01..M10 --contexts fresh,in_lesson`, no extension). R3 compares against this baseline.
+- **Model and flags:** the configured Azure deployment (`azure_openai` / `gpt-4.1-mini`); generation and reader enabled only inside the harness's temporary home; ordinary users unaffected.
+- **Timeout and reruns:** 240 s per turn; every row that errors or times out is rerun once, unchanged, automatically; both attempts are reported; the gate uses the final attempt. A gate with an error left in its denominator is `inconclusive`.
+- **Activation:** the stored reply's final non-empty line matches `^(Next|下一步)\s*[:：]`. The server's `metadata.lesson.stretch` is also recorded, but for explicit starts it is set by request, so it is never used for G1.
+- **Gates (computed by `metrics.gate_report`):**
+  - R1: `ordinary` runs, denominator 40; pass only with 0 activations.
+  - R3: `ambiguous_ordinary` runs, denominator 20; pass if (rate - same-session baseline rate) ≤ 5.0 percentage points (absolute points, not relative growth).
+  - G1/R5: `lesson` runs in en and zh only, denominator 36; pass at ≥ 90% (at least 33 of 36).
+  - de and pl `lesson` runs (4) are reported separately and never counted: their replies cannot carry the marker (OD8).
+- **Prompts:** no existing prompt is changed. The new `start` block reuses the existing stretch rules unchanged and only drops the "decide whether this request starts a lesson" condition; it was written from the design, not from E1 outputs. No development-set tuning was done, so there is nothing to hold out beyond the E1 cases themselves.
+
+### E1 rerun results (run 2026-10-30 12:55–13:25 under the protocol above)
+
+| Run | Arm | Measured runs | Initial errors | Reruns | Errors after rerun | Files |
+|---|---|---|---|---|---|---|
+| `e1-explicit-start` | lesson mode; lesson items and priming via `lesson_start`; prompt version `0faaa92b23a7` | 100 (+50 priming, +1 warm-up) | 1 (L16 in-lesson, `TimeoutError` at 240 s) | 1 | 0 | `baselines/e1_explicit_start.json`, `.rows.jsonl` |
+| `e1-baseline-ambiguous-rerun` | no extension | 20 (+10 priming, +1 warm-up) | 0 | 0 | 0 | `baselines/e1_baseline_ambiguous_rerun.json` |
+
+Gate calculation (`metrics.gate_report`, saved in `baselines/e1_explicit_start_gates.json`): R1 0/40 pass; R3 1/20 vs 0/20, +5.0 pp, pass at the limit; G1/R5 34/36 en+zh = 94.4%, pass; de/pl 4/4 reported separately and not counted. Details and interpretation: design_draft.md, "Activation fix and E1 rerun".
+
 **Abandoned run:** the first attempt at a 300-turn baseline (`baselines/e1_baseline_stdout.txt`) saved no results.
 - **Correction:** this record first said a 10-minute timeout killed it. That was wrong. It was still running, because the pre-fix harness wrote rows only at the end, and it was **stopped at the owner's request** under the new cost rule. No partial rows exist.
 - **Errors logged:** 164 "Token … was created in a different Context" errors.

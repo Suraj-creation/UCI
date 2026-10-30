@@ -13,12 +13,17 @@ const API_BASE = process.env.E2E_API_BASE || "http://127.0.0.1:8011";
 
 type StoredMessage = { role: string; content: string; metadata?: Record<string, unknown> };
 
-/** Select a phrase in the latest persisted assistant message and open Little Tutor on it. */
-async function askLittleTutorAbout(page: Page, phrase: string): Promise<void> {
-  // Known limit: a click made while the page is still loading the session and
-  // its threads (right after navigation or reload) can be dropped. Wait for the
-  // requests to settle, as a learner reading the reply would.
-  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
+/** Select a phrase in the latest persisted assistant message and open Little Aven on it.
+ *  `settle: false` clicks without waiting for the page's requests to finish (E2E-7). */
+async function askLittleTutorAbout(page: Page, phrase: string, { settle = true } = {}): Promise<void> {
+  await selectInLatestReply(page, phrase, { settle });
+  // position:fixed button; the list clears it on scroll, so click it in-page.
+  await page.getByRole("button", { name: /Ask Little Aven/i }).evaluate((el) => (el as HTMLButtonElement).click());
+}
+
+/** Select a phrase in the latest persisted assistant message, as a mouse selection would. */
+async function selectInLatestReply(page: Page, phrase: string, { settle = true } = {}): Promise<void> {
+  if (settle) await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
   await page.waitForFunction(() => {
     const el = Array.from(document.querySelectorAll("[data-chat-message-id]")).pop();
     return Boolean(el && Number(el.getAttribute("data-chat-message-id")) > 0);
@@ -43,8 +48,6 @@ async function askLittleTutorAbout(page: Page, phrase: string): Promise<void> {
     }
     throw new Error(`phrase not found: ${text}`);
   }, phrase);
-  // position:fixed button; the list clears it on scroll, so click it in-page.
-  await page.getByRole("button", { name: /Ask Little Tutor/i }).evaluate((el) => (el as HTMLButtonElement).click());
 }
 
 /** The Little Aven tab's composer (not the main chat composer). */
@@ -85,6 +88,29 @@ async function startLessonSession(page: Page): Promise<string> {
 
 test.describe("lesson journeys (fixture)", () => {
   test.skip(!FIXTURE_ENABLED, "Requires the deterministic model fixture (DEEPTUTOR_TURN_E2E_FIXTURE=1).");
+
+  // Failure diagnostics: browser console errors and failed requests, printed
+  // only when a journey fails, to tell product failures from stack failures.
+  const diagnostics = new WeakMap<Page, string[]>();
+  test.beforeEach(({ page }) => {
+    const lines: string[] = [];
+    diagnostics.set(page, lines);
+    page.on("console", (m) => {
+      if (m.type() === "error") lines.push(`console.error ${m.text().slice(0, 300)}`);
+    });
+    page.on("pageerror", (e) => lines.push(`pageerror ${e.message.slice(0, 300)}`));
+    page.on("requestfailed", (r) => lines.push(`requestfailed ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ""}`));
+    page.on("response", (r) => {
+      if (r.status() >= 500) lines.push(`http ${r.status()} ${r.request().method()} ${r.url()}`);
+    });
+  });
+  test.afterEach(async ({ page }, testInfo) => {
+    if (testInfo.status === testInfo.expectedStatus) return;
+    const lines = diagnostics.get(page) ?? [];
+    const report = [`url ${page.url()}`, ...lines.slice(-40)].join("\n");
+    await testInfo.attach("diagnostics", { body: report, contentType: "text/plain" });
+    console.log(`--- diagnostics: ${testInfo.title}\n${report}`);
+  });
 
   test("scripted stretch streams and a Selection Tutor thread is served", async ({ page }) => {
     test.setTimeout(120_000);
@@ -306,6 +332,39 @@ test.describe("lesson journeys (fixture)", () => {
       .toEqual({ stretch: true, next: "tail recursion." });
   });
 
+  test("E2E-7: Ask Little Aven right after navigation and right after reload opens the right thread", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await page.goto("/chat");
+    await sendPrompt(page, "[[e2e:lesson-recursion]] Teach me recursion");
+    await expect(page.getByText("Next: how the call stack keeps track of each pending call.")).toBeVisible({
+      timeout: 60_000,
+    });
+    // No settle wait: the first reply's navigation (/chat -> /chat/<id>) is still landing.
+    await askLittleTutorAbout(page, "base case", { settle: false });
+    await expect(tutorComposer(page)).toBeVisible({ timeout: 15_000 });
+    await tutorComposer(page).fill("Asked during navigation");
+    await tutorComposer(page).press("Enter");
+    await expect(page.getByText("This is the fixture reply about the selected passage.")).toBeVisible({
+      timeout: 60_000,
+    });
+    const sessionId = currentSessionId(page);
+    const source = (await storedAssistantMessages(page)).at(-1) as StoredMessage & { id: number };
+    const [thread] = await (await page.request.get(`${API_BASE}/api/sessions/${sessionId}/explorations`)).json();
+    expect(thread.anchor).toMatchObject({ source_message_id: source.id, quote: "base case", depth: 1 });
+
+    // Right after a reload: re-asking must reopen the same thread, not a new one.
+    await page.reload();
+    await expect(page.getByText("Next: how the call stack keeps track of each pending call.")).toBeVisible({
+      timeout: 60_000,
+    });
+    await askLittleTutorAbout(page, "base case", { settle: false });
+    await expect(page.getByText("Asked during navigation")).toBeVisible({ timeout: 15_000 });
+    const threads = await (await page.request.get(`${API_BASE}/api/sessions/${sessionId}/explorations`)).json();
+    expect(threads).toHaveLength(1);
+  });
+
   test("E2E-6b (PR2): a cancelled lesson reply is stored with units", async ({ page }) => {
     test.setTimeout(180_000);
     await startLessonSession(page);
@@ -319,5 +378,181 @@ test.describe("lesson journeys (fixture)", () => {
       .toBe("cancelled");
     const last = (await storedAssistantMessages(page)).at(-1)!;
     expect((last.metadata?.lesson_units as { status: string }).status).toBe("ok");
+    // On screen: the partial never disappears, and once the server has closed
+    // the turn it settles into the stored units with its real message id.
+    const host = page.locator("[data-chat-message-id]").last();
+    await expect(host).toContainText("Sentence 1 of a long fixture answer.");
+    await expect(host.locator('[data-lesson-units="settled"]')).toBeVisible({ timeout: 20_000 });
+    await expect(host).toHaveAttribute("data-chat-message-id", /^[1-9][0-9]*$/);
+    await expect(host).toContainText("Sentence 1 of a long fixture answer.");
+  });
+
+  test("E2E-9: Teach me this step by step from a new chat starts a lesson once, persists lesson mode, and Continue follows", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await page.goto("/chat");
+    const composer = page.getByRole("textbox").last();
+    await expect(composer).toBeVisible();
+    await composer.fill("[[e2e:lesson-recursion]] Teach me recursion");
+    const teach = page.getByRole("button", { name: "Teach me this step by step" });
+    // A double click must send exactly one turn.
+    await teach.dblclick();
+    await expect(page.getByText("Next: how the call stack keeps track of each pending call.")).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page).toHaveURL(/\/chat\/[^/?#]+/, { timeout: 30_000 });
+    await expect(page.locator('[data-lesson-start-label="true"]')).toContainText("Step-by-step lesson");
+
+    const sessionId = currentSessionId(page);
+    const detail = (await (await page.request.get(`${API_BASE}/api/sessions/${sessionId}`)).json()) as {
+      preferences?: Record<string, unknown>;
+      messages: StoredMessage[];
+    };
+    expect(detail.preferences?.lesson_mode).toBe(true);
+    expect(detail.messages.filter((m) => m.role === "user")).toHaveLength(1);
+    const reply = detail.messages.filter((m) => m.role === "assistant").at(-1)!;
+    expect(reply.metadata?.lesson).toMatchObject({ stretch: true });
+    // Units render without a reload, and Continue follows the existing rules.
+    await expect(page.locator("[data-chat-message-id]").last().locator("[data-unit-id]")).toHaveCount(4, {
+      timeout: 30_000,
+    });
+    await expect(page.locator('[data-lesson-continue="true"]').getByRole("button", { name: "Continue" })).toBeVisible();
+
+    // An ordinary typed question in the same conversation stays ordinary.
+    await sendPrompt(page, "[[e2e:direct]] What is 2 + 2?");
+    await expect
+      .poll(async () => (await storedAssistantMessages(page)).length, { timeout: 60_000 })
+      .toBe(2);
+    expect((await storedAssistantMessages(page)).at(-1)?.metadata?.lesson).toBeUndefined();
+  });
+
+  test("E2E-8 (PR3): in lesson mode a direct answer gets no stretch marker and no Continue; a stretch gets both", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await startLessonSession(page);
+    await sendPrompt(page, "[[e2e:direct]] What is 3 + 3?");
+    await expect
+      .poll(async () => (await storedAssistantMessages(page)).length, { timeout: 60_000 })
+      .toBe(2);
+    expect((await storedAssistantMessages(page)).at(-1)?.metadata?.lesson).toBeUndefined();
+    await expect(page.locator('[data-lesson-continue="true"]')).toHaveCount(0);
+
+    await sendPrompt(page, "[[e2e:lesson-recursion]] Teach me recursion");
+    await expect(page.locator('[data-lesson-continue="true"]').getByRole("button", { name: "Continue" })).toBeVisible({
+      timeout: 60_000,
+    });
+    expect((await storedAssistantMessages(page)).at(-1)?.metadata?.lesson).toMatchObject({ stretch: true });
+  });
+
+  // Slice 2 (spec/egm/concepts_brief.md): learning actions on a selection.
+  const PASSAGE = "Every recursive function needs a base case";
+  const ANALOGY = "Analogy: recursion is like two mirrors facing each other";
+  const EXAMPLE = "Example: factorial(3) calls factorial(2)";
+
+  async function finishedLessonReply(page: Page): Promise<string> {
+    await page.goto("/chat");
+    await sendPrompt(page, "[[e2e:lesson-recursion]] Teach me recursion");
+    await expect(page.getByText("Next: how the call stack keeps track of each pending call.")).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page).toHaveURL(/\/chat\/[^/?#]+/, { timeout: 30_000 });
+    return currentSessionId(page);
+  }
+
+  /** Where the source reply sits on screen: unchanged means the reading position held. */
+  async function replyTop(page: Page): Promise<number> {
+    return page.evaluate(() => {
+      const el = Array.from(document.querySelectorAll("[data-chat-message-id]")).pop();
+      return Math.round(el?.getBoundingClientRect().top ?? Number.NaN);
+    });
+  }
+
+  async function chooseAction(page: Page, name: string): Promise<void> {
+    const menu = page.getByRole("toolbar", { name: "Learning actions" });
+    await expect(menu).toBeVisible({ timeout: 15_000 });
+    // position:fixed, like the Ask button: click it in-page.
+    await menu.getByRole("button", { name, exact: true }).evaluate((el) => (el as HTMLButtonElement).click());
+  }
+
+  test("E2E-10 (Slice 2): Analogy and then Example on one passage, in one thread, continued in Little Aven", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const sessionId = await finishedLessonReply(page);
+    const explorations = async () =>
+      (await (await page.request.get(`${API_BASE}/api/sessions/${sessionId}/explorations`)).json()) as Array<{
+        session_id: string;
+      }>;
+
+    // Selecting opens the menu only; nothing is generated yet.
+    await selectInLatestReply(page, PASSAGE);
+    await expect(page.getByRole("toolbar", { name: "Learning actions" })).toBeVisible({ timeout: 15_000 });
+    expect(await explorations()).toEqual([]);
+
+    await chooseAction(page, "Analogy");
+    const analogy = page.getByRole("dialog", { name: "Analogy" });
+    await expect(analogy).toBeVisible({ timeout: 15_000 });
+    await expect(analogy).toContainText(PASSAGE);
+    // The fixture answers with the analogy script only when the server's
+    // analogy instruction reached the model's system context.
+    await expect(analogy).toContainText(ANALOGY, { timeout: 60_000 });
+
+    // Dismiss: the window goes, the conversation and reading position stay.
+    const top = await replyTop(page);
+    await page.keyboard.press("Escape");
+    await expect(analogy).toBeHidden();
+    expect(await replyTop(page)).toBe(top);
+    await expect(page.getByText("Next: how the call stack keeps track of each pending call.")).toBeVisible();
+
+    // Same passage, another way: the latest answer shows, the earlier one is kept.
+    await selectInLatestReply(page, PASSAGE);
+    await chooseAction(page, "Example");
+    const example = page.getByRole("dialog", { name: "Example" });
+    await expect(example).toContainText(EXAMPLE, { timeout: 60_000 });
+    await expect(example).not.toContainText("two mirrors");
+    await expect(example).toContainText("Earlier answers in Little Aven: 1");
+
+    const threads = await explorations();
+    expect(threads).toHaveLength(1);
+    const child = (await (await page.request.get(`${API_BASE}/api/sessions/${threads[0].session_id}`)).json()) as {
+      messages: StoredMessage[];
+    };
+    const asked = child.messages.filter((m) => m.role === "user");
+    expect(asked.map((m) => m.content)).toEqual(["Give an analogy", "Give an example"]);
+    expect(asked.map((m) => m.metadata?.selection_action)).toEqual(["analogy", "example"]);
+
+    // Hand off: the side panel shows the same thread, both answers, and continues it.
+    await example.getByRole("button", { name: /Continue in Little Aven/ }).click();
+    await expect(example).toBeHidden();
+    await expect(tutorComposer(page)).toBeVisible({ timeout: 15_000 });
+    const thread = page.locator("[data-tutor-message-index]");
+    await expect(thread.filter({ hasText: "two mirrors" })).toHaveCount(1);
+    await expect(thread.filter({ hasText: "factorial(3)" })).toHaveCount(1);
+    await tutorComposer(page).fill("Why does the base case matter?");
+    await tutorComposer(page).press("Enter");
+    await expect(page.getByText("This is the fixture reply about the selected passage.")).toBeVisible({
+      timeout: 60_000,
+    });
+    const after = await explorations();
+    expect(after.map((t) => t.session_id)).toEqual([threads[0].session_id]);
+  });
+
+  test("E2E-10b (Slice 2): on a phone-sized screen the menu and the answer are bottom sheets", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await finishedLessonReply(page);
+    await selectInLatestReply(page, PASSAGE);
+    const menu = page.getByRole("toolbar", { name: "Learning actions" });
+    await expect(menu).toBeVisible({ timeout: 15_000 });
+    const menuBox = await menu.boundingBox();
+    expect(Math.round((menuBox?.y ?? 0) + (menuBox?.height ?? 0))).toBe(844);
+    await chooseAction(page, "Explain");
+    const sheet = page.getByRole("dialog", { name: "Explain" });
+    await expect(sheet).toContainText("This is the fixture reply about the selected passage.", { timeout: 60_000 });
+    const box = await sheet.boundingBox();
+    expect(Math.round(box?.width ?? 0)).toBe(390);
+    expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(844);
   });
 });

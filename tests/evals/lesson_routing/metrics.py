@@ -97,3 +97,57 @@ def latency_summary(values: Iterable[float | None], *, min_sample: int) -> dict[
         "p90_s": round(present[min(len(present) - 1, int(0.9 * len(present)))], 3),
         "evidence": "ok" if len(present) >= min_sample else "insufficient_evidence",
     }
+
+
+# Gate calculation for the E1 rerun, fixed before any result was read
+# (spec/egm/baselines.md, "E1 rerun protocol"). Denominators are runs
+# (prompt x context). Lesson rows in languages whose replies cannot carry the
+# marker are reported separately and never counted toward G1.
+MARKER_LANGS = ("en", "zh")
+R3_MAX_PP = 5.0
+G1_TARGET = 0.90
+
+
+def _gate(passed: bool, rows: list[Mapping[str, Any]]) -> str:
+    if any(r.get("error") for r in rows):
+        return "inconclusive"
+    return "pass" if passed else "fail"
+
+
+def gate_report(rows: Iterable[Mapping[str, Any]], baseline_rows: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    rows = list(rows)
+    baseline = [r for r in baseline_rows if r["expected"] == "ambiguous_ordinary"]
+    direct = [r for r in rows if r["expected"] == "ordinary"]
+    ambiguous = [r for r in rows if r["expected"] == "ambiguous_ordinary"]
+    lesson = [r for r in rows if r["expected"] == "lesson" and r["lang"] in MARKER_LANGS]
+    unsupported = [r for r in rows if r["expected"] == "lesson" and r["lang"] not in MARKER_LANGS]
+
+    def hits(group: list[Mapping[str, Any]]) -> int:
+        return sum(1 for r in group if r.get("activated") and not r.get("error"))
+
+    amb_rate = hits(ambiguous) / len(ambiguous) if ambiguous else 0.0
+    base_rate = hits(baseline) / len(baseline) if baseline else 0.0
+    delta_pp = round((amb_rate - base_rate) * 100, 2)
+    lesson_rate = hits(lesson) / len(lesson) if lesson else 0.0
+    return {
+        "R1": {
+            "activated": hits(direct), "denominator": len(direct), "allowed": 0,
+            "status": _gate(hits(direct) == 0 and len(direct) > 0, direct),
+        },
+        "R3": {
+            "activated": hits(ambiguous), "denominator": len(ambiguous),
+            "baseline_activated": hits(baseline), "baseline_denominator": len(baseline),
+            "rate_pp": round(amb_rate * 100, 2), "baseline_rate_pp": round(base_rate * 100, 2),
+            "delta_pp": delta_pp, "max_delta_pp": R3_MAX_PP,
+            "status": _gate(delta_pp <= R3_MAX_PP and len(ambiguous) > 0 and len(baseline) > 0, ambiguous + baseline),
+        },
+        "G1_R5": {
+            "activated": hits(lesson), "denominator": len(lesson), "languages": list(MARKER_LANGS),
+            "rate": round(lesson_rate, 4), "target": G1_TARGET,
+            "status": _gate(lesson_rate >= G1_TARGET and len(lesson) > 0, lesson),
+        },
+        "unsupported_language_lessons": {
+            "activated": hits(unsupported), "denominator": len(unsupported),
+            "note": "never counted toward G1: replies in these languages cannot be marked (OD8)",
+        },
+    }

@@ -5066,6 +5066,11 @@
             "default": false,
             "title": "Reader",
             "type": "boolean"
+          },
+          "selection_actions": {
+            "default": false,
+            "title": "Selection Actions",
+            "type": "boolean"
           }
         },
         "title": "LessonExperienceFlags",
@@ -9531,6 +9536,13 @@
           "lesson_experience": {
             "$ref": "#/components/schemas/LessonExperienceFlags"
           },
+          "selection_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selection Actions",
+            "type": "array"
+          },
           "submission_replacement": {
             "title": "Submission Replacement",
             "type": "boolean"
@@ -11110,6 +11122,11 @@
               }
             ],
             "default": null
+          },
+          "lesson_start": {
+            "default": false,
+            "title": "Lesson Start",
+            "type": "boolean"
           },
           "llm_selection": {
             "anyOf": [

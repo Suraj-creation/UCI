@@ -1879,6 +1879,13 @@ export const UserMessage = memo(function UserMessage({
             </span>
           </div>
         )}
+        {msg.requestSnapshot?.lessonStart && (
+          <div className="flex justify-end pr-1" data-lesson-start-label="true">
+            <span className="text-[10px] tracking-wide text-[var(--muted-foreground)]">
+              {t("Step-by-step lesson")}
+            </span>
+          </div>
+        )}
         {editing ? (
           <div className="w-[min(620px,75vw)] rounded-2xl border border-[var(--primary)]/40 bg-[var(--secondary)] px-3 py-2.5 text-[14px] leading-relaxed text-[var(--foreground)] shadow-sm">
             <textarea

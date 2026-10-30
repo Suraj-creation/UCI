@@ -31,6 +31,7 @@ def test_lesson_flags_default_off_and_env_override(tmp_path, monkeypatch) -> Non
         "explorations": False,
         "reader": False,
         "generation": False,
+        "selection_actions": False,
     }
     overridden = runtime_settings.RuntimeSettingsService(
         tmp_path, process_env={"DEEPTUTOR_LESSON_EXPLORATIONS": "1"}
@@ -51,19 +52,30 @@ def test_extract_keeps_valid_unit_fields_and_drops_invalid() -> None:
     assert _extract_selection_tutor_context({"selection_tutor_context": {"unit_id": "1-aaaaaaaa"}}) is None
 
 
-def test_anchor_written_once_with_depth_root_and_limit(monkeypatch) -> None:
-    _flags(monkeypatch, True)
+LESSON_TEXT = "## Base case\n\nEvery base case stops the calls.\n\nNext: the call stack."
+
+
+def _unit_ctx(content: str = LESSON_TEXT, index: int = 0) -> tuple[dict, dict]:
+    from deeptutor.capabilities.lesson.units import split_units, unit_hash
+
+    unit = split_units(content)[index]
     ctx = {
         "selected_text": "base case",
         "source_message_id": 7,
         "unit_contract": "lu1",
-        "unit_id": "3-a1b2c3d4",
-        "unit_hash": UNIT_HASH,
+        "unit_id": unit["id"],
+        "unit_hash": unit_hash(content[unit["start"] : unit["end"]]),
     }
+    return ctx, {"id": 7, "content": content, "metadata": {}}
+
+
+def test_anchor_written_once_with_depth_root_and_limit(monkeypatch) -> None:
+    _flags(monkeypatch, True)
+    ctx, source = _unit_ctx()
     first = explorations.build_exploration_anchor(
-        ctx, parent_session_id="lesson", parent_preferences={}, existing_preferences={}
+        ctx, parent_session_id="lesson", parent_preferences={}, existing_preferences={}, source_message=source
     )
-    assert first["depth"] == 1 and first["root_session_id"] == "lesson" and first["unit_id"] == "3-a1b2c3d4"
+    assert first["depth"] == 1 and first["root_session_id"] == "lesson" and first["unit_id"] == ctx["unit_id"]
     nested = explorations.build_exploration_anchor(
         ctx, parent_session_id="tutor1", parent_preferences={"exploration_anchor": first}, existing_preferences={}
     )
@@ -107,6 +119,46 @@ def test_string_message_id_refuses_unit_anchor(monkeypatch) -> None:
     )
     assert anchor["source_message_id"] is None and anchor["unit_id"] is None
     assert explorations.anchor_state(anchor, [{"id": "rec_abc", "content": "base case"}]) == "source_unverified"
+
+
+def test_unit_fields_kept_only_when_the_source_has_that_unit(monkeypatch) -> None:
+    """Only the Python splitter decides (TP2.3); a mismatch keeps a quote-only anchor."""
+    _flags(monkeypatch, True)
+    build = explorations.build_exploration_anchor
+    ctx, source = _unit_ctx()
+    kw = {"parent_session_id": "lesson", "parent_preferences": {}, "existing_preferences": {}}
+    assert build(ctx, source_message=source, **kw)["unit_id"] == ctx["unit_id"]
+    # Wrong hash, unknown id, other contract, no source, different (regenerated) text.
+    for bad_ctx, bad_source in (
+        ({**ctx, "unit_hash": UNIT_HASH}, source),
+        ({**ctx, "unit_id": "9-deadbeef"}, source),
+        ({**ctx, "unit_contract": "lu0"}, source),
+        (ctx, None),
+        (ctx, {**source, "content": LESSON_TEXT.replace("stops", "ends")}),
+    ):
+        anchor = build(bad_ctx, source_message=bad_source, **kw)
+        assert anchor["unit_id"] is None and anchor["source_message_id"] == 7 and anchor["quote"] == "base case"
+    # Stored lesson_units are authoritative over a fresh split.
+    from deeptutor.capabilities.lesson.units import lesson_units_metadata
+
+    stored = {**source, "metadata": {"lesson_units": lesson_units_metadata(LESSON_TEXT)}}
+    assert build(ctx, source_message=stored, **kw)["unit_id"] == ctx["unit_id"]
+    shifted = {**source, "metadata": {"lesson_units": {"v": "lu1", "status": "ok", "units": []}}}
+    assert build(ctx, source_message=shifted, **kw)["unit_id"] is None
+
+
+def test_insert_units_never_raise_when_the_splitter_fails(monkeypatch) -> None:
+    from deeptutor.capabilities.lesson import units
+
+    monkeypatch.setattr(
+        runtime_settings, "lesson_flags", lambda: {"explorations": True, "reader": True, "generation": True}
+    )
+
+    def boom(_content: str):
+        raise ValueError("splitter bug")
+
+    monkeypatch.setattr(units, "lesson_units_metadata", boom)
+    assert explorations.lesson_units_for_insert("x", lesson_mode=True, tutor=False) == {}
 
 
 def test_anchor_states() -> None:
@@ -176,6 +228,8 @@ def test_explorations_endpoint_flag_off_404_and_rows(tmp_path, monkeypatch) -> N
         caps = client.get("/api/sessions/capabilities").json()
         assert caps["lesson_experience"]["explorations"] is True
         assert "grounded_exploration_anchors" in caps
+        # Learning actions stay unlisted unless their own flag is on too.
+        assert caps["selection_actions"] == []
 
 
 def test_turn_status_stamping_never_raises(monkeypatch) -> None:
@@ -244,3 +298,14 @@ def test_turn_request_accepts_lesson_continue_and_rejects_extra_keys() -> None:
     assert req.to_payload()["lesson_continue"] == {"stretch_message_id": 7}
     with pytest.raises(ValidationError):
         TurnRequest(content="x", lesson_continue={"stretch_message_id": 7, "summary": "forged"})
+
+
+def test_continue_must_follow_the_stretch_it_names() -> None:
+    follows = explorations.continue_follows_stretch
+    stored = [{"id": 1}, {"id": 2}, {"id": 3}]
+    assert follows(3, pinned_parent=None, pinned=False, stored_messages=stored)
+    assert not follows(2, pinned_parent=None, pinned=False, stored_messages=stored)  # stale
+    assert not follows(3, pinned_parent=None, pinned=False, stored_messages=[])
+    assert follows(2, pinned_parent=2, pinned=True, stored_messages=[])  # an older branch, pinned
+    assert not follows(2, pinned_parent=3, pinned=True, stored_messages=[])
+    assert not follows(None, pinned_parent=None, pinned=False, stored_messages=stored)

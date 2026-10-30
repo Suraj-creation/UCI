@@ -13431,6 +13431,11 @@ export interface components {
        * @default false
        */
       readonly reader: boolean;
+      /**
+       * Selection Actions
+       * @default false
+       */
+      readonly selection_actions: boolean;
     };
     /**
      * LightRagConfigUpdate
@@ -15612,6 +15617,8 @@ export interface components {
        */
       readonly grounded_exploration_anchors: boolean;
       readonly lesson_experience?: components["schemas"]["LessonExperienceFlags"];
+      /** Selection Actions */
+      readonly selection_actions?: readonly string[];
       /** Submission Replacement */
       readonly submission_replacement: boolean;
     };
@@ -16347,6 +16354,11 @@ export interface components {
       readonly language: string | null;
       /** @default null */
       readonly lesson_continue: components["schemas"]["LessonContinue"] | null;
+      /**
+       * Lesson Start
+       * @default false
+       */
+      readonly lesson_start: boolean;
       /** @default null */
       readonly llm_selection: components["schemas"]["LLMSelection"] | null;
       /** @default null */

@@ -43,7 +43,9 @@ def _is_stretch(message: dict[str, Any]) -> bool:
     return message.get("role") == "assistant" and isinstance(lesson, dict) and bool(lesson.get("stretch"))
 
 
-def _thread_item(anchor: dict[str, Any], messages: list[dict[str, Any]], cutoff: Any) -> dict | None:
+def _thread_item(
+    anchor: dict[str, Any], messages: list[dict[str, Any]], cutoff: Any, in_progress: bool = False
+) -> dict | None:
     learner = [
         (i, m) for i, m in enumerate(messages) if m.get("role") == "user" and (m.get("created_at") or 0) > cutoff
     ]
@@ -66,6 +68,8 @@ def _thread_item(anchor: dict[str, Any], messages: list[dict[str, Any]], cutoff:
         "more": len(learner) - 1,
         "tutor_reply": tutor[-1].get("content") if tutor else "",
         "unresolved": unresolved,
+        # A tutor turn still running: not resolved, but not "no answer" either.
+        "in_progress": unresolved and in_progress,
         "recency": last.get("created_at") or 0,
     }
 
@@ -73,7 +77,8 @@ def _thread_item(anchor: dict[str, Any], messages: list[dict[str, Any]], cutoff:
 def _render(item: dict[str, Any]) -> str:
     quote = _clip(item["quote"], 80)
     if item["unresolved"]:
-        return f'- On "{quote}" the learner asked: "{_clip(item["last"], 140)}" — no answer was completed.'
+        outcome = "an answer was still in progress" if item["in_progress"] else "no answer was completed"
+        return f'- On "{quote}" the learner asked: "{_clip(item["last"], 140)}" — {outcome}.'
     line = f'- "{quote}" (depth {item["depth"]}): learner asked "{_clip(item["first"], 120)}"'
     if item["more"]:
         line += f"; +{item['more']} more"
@@ -117,7 +122,12 @@ async def build_exploration_summary(
             if top and anchor.get("source_message_id") not in sources:
                 continue
             child_id = child.get("session_id") or child.get("id")
-            item = _thread_item(anchor, await store.get_messages(child_id), cutoff)
+            item = _thread_item(
+                anchor,
+                await store.get_messages(child_id),
+                cutoff,
+                in_progress=bool(await store.get_active_turn(child_id)),
+            )
             if item:
                 items.append({**item, "session_id": str(child_id)})
             frontier.append((child_id, False))

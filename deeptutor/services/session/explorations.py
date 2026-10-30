@@ -97,6 +97,21 @@ def lesson_marker_for_insert(content: str, *, lesson_mode: bool, is_continue: bo
     return {"lesson": {"stretch": True, "next": match.group(1).strip() if match else None}}
 
 
+def continue_follows_stretch(
+    stretch_id: Any, *, pinned_parent: Any, pinned: bool, stored_messages: list[dict[str, Any]]
+) -> bool:
+    """Whether a Continue attaches right after the stretch it names (design TP4.4).
+
+    With a pinned branch parent that parent must be the stretch; otherwise the
+    store appends to the latest message, which must be the stretch.
+    """
+    if stretch_id is None:
+        return False
+    if pinned:
+        return pinned_parent == stretch_id
+    return bool(stored_messages) and stored_messages[-1].get("id") == stretch_id
+
+
 def supports_grounded_anchors(store: Any) -> bool:
     """True for stores with integer message ids and branch paths (SQLite).
 
@@ -107,12 +122,36 @@ def supports_grounded_anchors(store: Any) -> bool:
     return callable(getattr(store, "get_message_path", None))
 
 
+def unit_matches_source(selection_context: dict[str, Any], source_message: dict[str, Any] | None) -> bool:
+    """Whether the claimed unit exists in the source message with the same text.
+
+    Only the Python splitter decides (design TP2.3): the unit comes from the
+    message's stored ``lesson_units`` or, for messages stored before them, from
+    splitting the stored content now, and its span must hash to ``unit_hash``.
+    """
+    from deeptutor.capabilities.lesson.units import CONTRACT, split_units, unit_hash
+
+    if not source_message or selection_context.get("unit_contract") != CONTRACT:
+        return False
+    content = str(source_message.get("content") or "")
+    stored = (source_message.get("metadata") or {}).get("lesson_units")
+    if isinstance(stored, dict) and stored.get("v") == CONTRACT and stored.get("status") == "ok":
+        units = stored.get("units") or []
+    else:
+        units = split_units(content)
+    unit = next((u for u in units if u.get("id") == selection_context.get("unit_id")), None)
+    if unit is None:
+        return False
+    return unit_hash(content[unit["start"] : unit["end"]]) == selection_context.get("unit_hash")
+
+
 def build_exploration_anchor(
     selection_context: dict[str, Any],
     *,
     parent_session_id: str,
     parent_preferences: dict[str, Any],
     existing_preferences: dict[str, Any],
+    source_message: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """Anchor for a new exploration thread, or ``None`` when nothing should be written.
 
@@ -140,10 +179,19 @@ def build_exploration_anchor(
         "depth": depth,
     }
     if grounded and selection_context.get("unit_id"):
+        if unit_matches_source(selection_context, source_message):
             anchor.update(
                 unit_contract=selection_context.get("unit_contract"),
                 unit_id=selection_context.get("unit_id"),
                 unit_hash=selection_context.get("unit_hash"),
+            )
+        else:
+            # Never tie a thread to a unit the source does not have: keep the
+            # quote-only anchor, which is still checked against the message.
+            logger.info(
+                "lesson.anchor unit_rejected source=%s unit=%s",
+                source_message_id,
+                selection_context.get("unit_id"),
             )
     return anchor
 

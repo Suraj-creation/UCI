@@ -37,6 +37,7 @@ from .._turn_runtime_shared import (
     _reading_references,
     _reading_workspace_id,
     _resolve_selection_tutor_context,
+    _selected_latex_body,
     _timed_media_id,
     _TurnExecution,
     _workspace_mode,
@@ -74,6 +75,7 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "mastery_session_mode": "masterySessionMode",
     "mastery_answer": "masteryAnswer",
     "lesson_continue": "lessonContinue",
+    "lesson_start": "lessonStart",
     "mastery_skip": "masterySkip",
     "reading_material_id": "readingMaterialId",
     "reading_material_revision": "readingMaterialRevision",
@@ -154,6 +156,18 @@ class TurnRequestPreparer:
         payload = TurnRequest.model_validate(
             {key: value for key, value in payload.items() if key != "type"}
         ).to_payload()
+        if isinstance(payload.get("selection_tutor_context"), dict):
+            # Selected-text tutoring is plain chat with no tools, whatever the
+            # request says: an omitted ``tools`` would otherwise be back-filled
+            # from the learner's settings, and a capability or workspace mode
+            # could mount its own tools on a turn that carries selected text.
+            payload = {
+                **payload,
+                "capability": "chat",
+                "tools": [],
+                "auto_route": False,
+                "workspace_mode": "",
+            }
         persona_explicit = "persona" in payload
         if not payload.get("language"):
             from deeptutor.services.settings.interface_settings import (
@@ -626,6 +640,21 @@ class TurnRequestPreparer:
 
             task_links = LinkTasks(workspace_id=current_workspace_id(), task_ids=linked_task_ids)
             await asyncio.to_thread(get_task_board_store().link_tasks, session["id"], task_links)
+        if payload.get("lesson_start"):
+            from deeptutor.services.config.runtime_settings import lesson_flags
+
+            # Explicit "Teach me this step by step" (design TP4.2 fallback):
+            # only for an ordinary chat turn with generation on. It switches the
+            # conversation into lesson mode through the existing preference.
+            if (
+                lesson_flags()["generation"]
+                and not payload.get("selection_tutor_context")
+                and workspace_mode not in (WORKSPACE_MODE_MASTERY, WORKSPACE_MODE_READING)
+                and not is_partner_user_id(get_current_user().id)
+            ):
+                payload["_lesson_mode"] = True
+            else:
+                payload["lesson_start"] = False
         preference_update: dict[str, Any] = {
             # Auto-routing is a one-turn execution choice; keep the durable
             # preference on what the caller explicitly selected.
@@ -639,6 +668,8 @@ class TurnRequestPreparer:
             preference_update.pop("capability")
         if "reply_language_override" in payload:
             preference_update["reply_language_override"] = reply_language_override
+        if payload.get("lesson_start"):
+            preference_update["lesson_mode"] = True
         if content_workspace_enabled and "workspace_id" not in preferences:
             preference_update["workspace_id"] = content_workspace_id or None
         # Missing legacy chat fields should not manufacture an empty stored
@@ -663,6 +694,29 @@ class TurnRequestPreparer:
                 )
             except ValueError as exc:
                 raise RuntimeError(str(exc)) from exc
+            requested_action = str(raw_selection_context.get("action") or "").strip()
+            if requested_action:
+                from deeptutor.services.session.selection_actions import (
+                    selection_action_label,
+                    validate_selection_action,
+                )
+
+                try:
+                    validate_selection_action(
+                        requested_action,
+                        selection_tutor_context,
+                        is_formula=_selected_latex_body(
+                            str(selection_tutor_context.get("selected_text") or "")
+                        )
+                        is not None,
+                    )
+                except ValueError as exc:
+                    raise RuntimeError(str(exc)) from exc
+                # The thread shows the server's label for the action; the
+                # browser's text for an action turn is not used.
+                payload["content"] = selection_action_label(
+                    requested_action, payload.get("language")
+                )
             payload["selection_tutor_context"] = selection_tutor_context
             parent_session_id = str(selection_tutor_context.get("parent_session_id") or "").strip()
             if parent_session_id == session["id"]:
@@ -703,11 +757,25 @@ class TurnRequestPreparer:
                 )
                 from deeptutor.services.session.explorations import build_exploration_anchor
 
+                # The source message is read only when a unit is claimed, so the
+                # server can check that unit against what is stored.
+                source_message = None
+                source_id = selection_tutor_context.get("source_message_id")
+                if selection_tutor_context.get("unit_id") and isinstance(source_id, int):
+                    source_message = next(
+                        (
+                            message
+                            for message in await self.store.get_messages(parent_session_id)
+                            if message.get("id") == source_id
+                        ),
+                        None,
+                    )
                 anchor = build_exploration_anchor(
                     selection_tutor_context,
                     parent_session_id=parent_session_id,
                     parent_preferences=parent_preferences,
                     existing_preferences=session.get("preferences") or {},
+                    source_message=source_message,
                 )
                 if anchor is not None:
                     preference_update["exploration_anchor"] = anchor

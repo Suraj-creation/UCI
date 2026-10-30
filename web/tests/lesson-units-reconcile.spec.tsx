@@ -52,7 +52,29 @@ describe("LessonUnits reconcile", () => {
     rerender(<LessonUnits {...base} streaming={false} lessonUnits={whole} />);
     const after = unitEls(container);
     expect(after.map((el) => el.getAttribute("data-unit-id"))).toEqual(["1-deadbeef"]);
-    before.forEach((node) => expect(node.isConnected).toBe(false));
+    // Ordinal keys: the first unit's node is reused, the surplus ones are gone.
+    expect(after[0]).toBe(before[0]);
+    before.slice(1).forEach((node) => expect(node.isConnected).toBe(false));
+    expect(after[0].textContent).toContain("Next: try computing the slope");
+  });
+
+  it("keeps an unchanged unit's text node (and a selection in it) when a later boundary moves", () => {
+    const { container, rerender } = render(<LessonUnits {...base} streaming />);
+    const firstText = () => {
+      const walker = document.createTreeWalker(unitEls(container)[0], NodeFilter.SHOW_TEXT);
+      return walker.nextNode();
+    };
+    const before = firstText();
+    // The server merges the last two units: everything before them is unchanged.
+    const units = meta.units.slice(0, -2);
+    const tail = meta.units.slice(-2);
+    const merged: LessonUnitsMeta = {
+      ...meta,
+      units: [...units, { id: `${units.length + 1}-0badc0de`, start: tail[0].start, end: tail[1].end, kind: "list" }],
+    };
+    rerender(<LessonUnits {...base} streaming={false} lessonUnits={merged} />);
+    expect(container.querySelector('[data-lesson-units="settled"]')).not.toBeNull();
+    expect(firstText()).toBe(before);
   });
 
   it("follows focus to the settled unit holding the same offset on a rebuild", () => {

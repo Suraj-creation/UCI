@@ -161,12 +161,13 @@ This contract owns 28 eligible files, including nested modules/assets listed bel
   - `MessageItem.lessonUnits?: LessonUnitsMeta`; the session entry and `ChatState` carry `lessonMode` (`preferences.lesson_mode`), set on load and by `SET_LESSON_MODE`.
   - Hydration keeps `rawContent` (the raw stored text) for assistant rows and copies `metadata.lesson_units`. Spans index `rawContent`, never the display `content`.
   - `RECONCILE_TURN` carries `lessonUnits` from the DONE metadata and trims the live `rawContent` so its outer whitespace matches the server's stripped text.
-  - `cancelStreamingTurn` reloads the session with `loadSessionRef.current(sessionId, { revalidate: true })` after `STREAM_END(cancelled)`, so the stored units and the message id arrive. One refetch is made; if the server has not stored the partial yet, the message stays provisional and not explorable.
+  - `cancelStreamingTurn` refetches after `STREAM_END(cancelled)` so the stored units and the message id arrive. The server stores the partial before it closes the turn, so the client polls `getSession` with delays `CANCEL_REFETCH_DELAYS_MS` (0, 0.3, 0.7, 1.5, 3 s) until the session lists no active turn, then calls `loadSessionRef.current(sessionId, { revalidate: true })`. Refetching earlier would replace the partial on screen with a transcript that does not have it yet. If the server never settles, nothing is refetched: the partial stays as shown, readable, with provisional units that cannot be explored.
   - `setLessonMode(enabled)` calls `updateSessionLessonMode` and stores the saved value.
 - **`ChatWorkspace`.**
   - It reads `getLessonCapabilities().reader`. While the flag is on, the header shows a "Lesson mode" toggle (disabled for a draft with no session id).
   - `lessonReader = reader flag && state.lessonMode` is passed to `ChatMessageList`.
   - `exploreLessonUnit(messageId, unit, text)` calls `openSelectionTutorTab` with `selectedText` = the unit text (normalised, cut to 500 code points), `sourceMessageId`, `unitContract: "lu1"`, `unitId` and `unitHash: unitHash(text)` (full SHA-256).
+  - **Learning actions (Slice 2).** It also reads `getLessonCapabilities().selection_actions`. When that list is non-empty, the selection prompt (which now also records the selection's bounding box, `rect`) is rendered by `SelectionLearningLayer` ([components-chat-home](components-chat-home.md)) instead of the single "Ask Little Aven" button. Actions are offered only on assistant messages; they are disabled with "Available when this reply finishes" while the source has a non-positive (optimistic) id or is the reply still streaming.
 - **`ChatMessageList` / `AssistantMessage`.**
   - With `lessonReader`, the plain body, and a segment-layout answer block that equals the whole `msg.content`, render `LessonUnits` instead of `AssistantResponse`.
   - Process fold, research, quiz and visualise branches are untouched.
@@ -190,6 +191,17 @@ This contract owns 28 eligible files, including nested modules/assets listed bel
     - the id is a positive integer.
   - A `lessonContinue` user row (not a failed submission) renders as a divider. The wrapper keeps `data-chat-message-id` and `data-chat-message-role`, and adds `data-lesson-continue-divider`.
 - **Known limit.** Continue is hidden in a reply language the server does not detect the marker for (anything but en and zh), because `lesson.next` is absent.
+
+### Teach me this step by step (PR3, spec/egm/design_draft.md TP4.2 fallback)
+
+- **Request.**
+  - `StartTurnInput.lessonStart?: boolean` maps to `lesson_start: true`, and the key is omitted otherwise, so ordinary sends are unchanged.
+  - `SendMessageOptions` and `MessageRequestSnapshot` carry `lessonStart`, which is also read back from a stored snapshot. A failed-submission retry, a resend and a regenerate therefore repeat the intent.
+- **Local state.** `sendMessage` dispatches `SET_LESSON_MODE` for the session key it sends on. The draft entry is re-keyed to the server session id by `BIND_SERVER_SESSION` with its fields, so `lessonMode` survives the `/chat` to `/chat/<id>` hop. The PATCH endpoint is not called; the server persists the mode with the turn. If the submission never reaches the server, the local flag is wrong until the next session load.
+- **`ChatWorkspace`.**
+  - `handleSend(content, lessonStart = false)` adds `lessonStart: true` to the `sendMessage` options only when set.
+  - `onSendLessonStart` is passed to the composer only when the generation flag is on, `workspaceMode` is empty and the active capability is plain chat.
+- **User row.** A user row whose `requestSnapshot.lessonStart` is true shows a small "Step-by-step lesson" label (`[data-lesson-start-label]`).
 
 ## Depends on / used by
 

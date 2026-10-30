@@ -3,7 +3,7 @@
 *   **Author:** shuva.b@dsetconsulting.com
 *   **Status:** Draft
 *   **Date:** 2026-10-29
-*   **Predecessors:** [concepts brief](concepts_brief.md) (owner decisions O1–O9), [spike report](spike_report.md)
+*   **Predecessors:** [concepts brief](concepts_brief_slice1.md) (owner decisions O1–O9), [spike report](spike_report.md)
 
 --------------------------------------------------------------------------------
 
@@ -812,7 +812,7 @@ Generation (Stage 3) and the reader (Stage 2) are separate switches with separat
 
 ## Alternatives Considered
 
-Sources: the brief's "Alternatives Weighed" ([concepts_brief.md](concepts_brief.md)), owner decisions O1–O9, the TP2.3 decision, and the spike re-run. Each entry states why it was not chosen. "Deferred" means it may come back with new evidence; "Rejected" means it does not fit the product as designed.
+Sources: the brief's "Alternatives Weighed" ([concepts_brief_slice1.md](concepts_brief_slice1.md)), owner decisions O1–O9, the TP2.3 decision, and the spike re-run. Each entry states why it was not chosen. "Deferred" means it may come back with new evidence; "Rejected" means it does not fit the product as designed.
 
 ### A1. Strategy A: units from a `present_lesson_stretch` tool with a strict schema — Deferred (reference for richer units, O7)
 *   **Pros**: The model labels unit kinds (definition, example, derivation step). JSON is schema-checked, and the deployment accepts strict nested schemas (spike finding 6). No LaTeX corruption was seen in 8 calls (finding 5).
@@ -954,9 +954,126 @@ Line numbers are from the current tree and will move as earlier PRs land. **No c
 
 **Verified (PR3):**
 - backend: 99 lesson tests (splitter, loop, summary golden, marker, request field); the broad suites (session, api, capabilities, core, config, agents, runtime) show only the 22 recorded baseline failures; layering OK; contracts regenerated;
-- live (5 prompts, lesson mode, configured Azure deployment): L07 lesson activated; D01, D08 direct and M04, M05 ambiguous stayed ordinary (`spec/egm/baselines/e1_pr3_check.json`). Every gate is still `insufficient_evidence`;
-- Playwright: E2E-5 (Continue after exploring: the summary reaches the model and is stored, the divider shows, the next stretch is marked) passes. Every journey has passed, but no full serial run of all 8 was clean on this machine: the best run was 7 of 8, and the last clean-cache run was 6 of 8, where E2E-3 and E2E-5 timed out in a 37-minute run (normally 3–4 minutes) with about 0.6 GB of 8 GB RAM free.
+- live (5 prompts, lesson mode, configured Azure deployment): L07 lesson activated; D01, D08 direct and M04, M05 ambiguous stayed ordinary (`spec/egm/baselines/e1_pr3_check.json`). Superseded by the full E1 run below;
+- Playwright at commit time: see the verification pass below for the current suite result.
 - Test-stack fixes found on the way: `e2e-fixture-stack.mjs` ran Playwright with `spawnSync`, which stopped draining the backend's piped output so the backend could block mid-run; it now uses async `spawn` and one worker. The `askLittleTutorAbout` helper waits for network idle, because a selection made while the page is still loading the session can be dropped (a known limit of the PR1 tutor opening, not fixed here).
+
+### Verification pass (2026-10-30, uncommitted on top of `4021c63c`)
+
+Scope: resolve PR2/PR3 correctness and reliability issues, verify the whole slice, and run the full E1. PR0–PR3 were already committed as four commits on `feat/explorable-lessons-pr0-pr1`; this pass's changes are uncommitted. All three flags stay off by default.
+
+**Defects fixed in this pass (each with a regression test):**
+
+| Defect | Fix | Evidence |
+|---|---|---|
+| Unit anchors were trusted from the browser: any `unit_id`/`unit_hash` was stored if the quote was grounded (contrary to TP2.3). | `unit_matches_source`: the unit must exist in the source message's stored `lesson_units` (or the Python split of older content) and the span must hash to `unit_hash`; otherwise a quote-only anchor. | `test_unit_fields_kept_only_when_the_source_has_that_unit` (wrong hash, unknown id, other contract, no source, regenerated text, stored vs recomputed units). E2E-2/3/5 still get unit anchors. |
+| A stale Continue (another reply after the named stretch) built a summary for the wrong point. | `continue_follows_stretch`: the pinned parent, or the latest stored message, must be the stretch; otherwise an ordinary turn. | `test_continue_must_follow_the_stretch_it_names`. |
+| A cancelled Continue reply was marked a stretch with `next: null`, which hid Continue with no way forward. | On the cancel path a reply is a stretch only if its own text ends with the marker. | Spec `session-turns.md`; E2E-6/6b. |
+| The summary called a still-running tutor turn "no answer was completed". | Uses `get_active_turn`: "an answer was still in progress" (still unresolved). | `test_running_tutor_turn_is_unresolved_but_marked_in_progress`. |
+| The cancel refetch could run before the server stored the partial, and the revalidate could then replace the partial on screen. | Poll until the server lists no active turn (0, 0.3, 0.7, 1.5, 3 s), then revalidate; otherwise keep the partial as shown. | E2E-6b asserts on screen that the partial stays and settles into stored units with its real id. |
+| A stalled `/explorations` lookup made Ask Little Tutor do nothing. | Bounded wait (`TUTOR_LOOKUP_WAIT_MS`, 4 s), then open a new thread; adopt the existing thread later if nothing was sent. | Vitest stalled-lookup test; E2E-7. |
+| A unit rebuild remounted every unit (scroll and selection loss). | Ordinal keys always; focus follows the code-point offset. | Reconcile spec: node reuse, an unchanged unit keeps its text node, focus moves. |
+| E2E stack: `spawnSync` stopped draining backend output, so the backend blocked mid-run; readiness accepted a 404 `/chat`; no logs or diagnostics on failure. | Async spawn; output always drained to `test-results/fixture-logs/`; readiness needs 200; memory logged; log tails and browser diagnostics printed on failure; graceful teardown before force. | "Browser suite" below. |
+| The E1 harness waited forever on a hung stream. | A 240 s per-turn timeout records a row error. | Two hung rows rerun under the recorded rule. |
+
+**Investigated, not a product defect:**
+- **"Ask Little Tutor click lost after navigation."** Not reproduced in 7 runs of E2E-7, which clicks with no settle wait right after the first reply's navigation and right after a reload, on fresh and warm stacks. The earlier failures coincided with the stack's undrained-pipe bug: the click waited on `/explorations`, which the blocked backend never answered. The lazy panel already queues calls made before it loads. The bounded wait above covers a genuinely slow lookup.
+- **Unicode coordinates.** Python and TypeScript agree on boundaries, kinds, ids and code-point spans for 41 shared fixtures, including emoji ZWJ sequences, flags, skin tones, combining marks at unit edges, astral characters in headings and lists, a fullwidth-colon lead-in, a mid-text BOM, CRLF and a reference-link fallback.
+- **Unsupported surfaces.** Cron (`services/cron/executor.py`) and Partner/IM (`services/partners/runtime.py`) build their own `UnifiedContext` without `metadata["lesson"]`, so the `lesson` extension is inactive there (`test_active_only_in_lesson_mode_with_generation_and_no_other_mode`). Partner Group and partner-authoring turns are excluded explicitly. CLI and SDK turns go through the session executor and enter lesson mode only for a conversation that was explicitly opted in; accepted as intended, not accidental.
+- **Lesson mode scope.** Per conversation, persisted in `preferences.lesson_mode` and read on every turn, including regenerate; a new conversation starts without it; Continue is dropped unless generation is on and the session is in lesson mode (`test_lesson_mode_follows_the_conversation_and_continue_is_gated`).
+- **Flags.** Each is checked on the server per call (`lesson_flags()` reads the settings file each time; environment overrides apply at process start). Off means: no anchors and `/explorations` returns `[]`; no `lesson_units` written and plain Markdown; no `lesson` block, no marker, and Continue dropped. Stored metadata is additive and ignored when a flag is off, so rollback is a flag change, not a data change or a code revert.
+
+**E1 (full, owner-requested): results against the gates**
+
+Denominators are runs (prompt × context). Activation means the stored reply ends with the `Next:` / `下一步：` marker; the server's `metadata.lesson.stretch` agreed on all 100 rows. Raw data: `baselines/e1_pr3_full.json`, `baselines/e1_baseline_ambiguous.json`; run details in [baselines.md](baselines.md).
+
+| Group | Fresh | In-lesson | Total | By language |
+|---|---|---|---|---|
+| Direct (`ordinary`) | 0 / 20 | 0 / 20 | **0 / 40** | en 0/28, zh 0/8, de 0/2, pl 0/2 |
+| Ambiguous (`ambiguous_ordinary`) | 0 / 10 | 1 / 10 | **1 / 20 (5%)** | en 1/16 (M01 "What is a gradient?", in-lesson), zh 0/4 |
+| Lesson-worthy (`lesson`) | 11 / 20 | 15 / 20 | **26 / 40 (65%)** | en 18/28, zh 8/8, de 0/2, pl 0/2 |
+
+- Baseline arm (no extension), ambiguous: **0 / 20**.
+- Units per activated stretch (excluding `next`): median 3, range 3–5 (G2 target 3–8: met on this sample).
+
+| Gate | Result | Status |
+|---|---|---|
+| R1 direct misfire (eval): 0 allowed | 0 / 40 | **Pass** |
+| R3 ambiguous lesson rate ≤ baseline + 5 pp (X provisional) | 5% against a 0% baseline: +5.0 percentage points | **Pass at the threshold**: one more ambiguous activation would fail |
+| G1 / R5 stretch rate in E1 ≥ 90% | 65% overall; 72% (26/36) excluding de/pl, which cannot be marked by design (OD8) | **Fail** |
+| R2, R4, R6, R7 | Need live internal traffic | `insufficient_evidence` |
+| R8 / G5 teaching quality | E2 not built or run | **Outstanding** |
+
+**What the lesson misses show.** In 12 of the 14 misses the model taught the material but ended with an offer ("Would you like me to…?") instead of the `Next:` line, mostly in fresh sessions (en L01, L03, L04, L06, L08, L12, L14). The other 2 are de and pl, which cannot be marked by design. Most misses are therefore marker adherence, not routing. A missed marker is safe (no Continue; the reply reads as an ordinary answer), so direct answers are not at risk; the problem is that lesson mode does not reliably deliver lessons. No prompt was tuned against this sample, as instructed.
+
+**Decision implied by the gates:** generation stays off. G1/R5 fails, and R3 passes with no margin. Before any internal enablement the owner chooses between a prompt revision (then a full E1 rerun, judged on held-out items) and the TP4.2 fallback, an explicit "Teach me this step by step" control (a product change). Passing E1 would still not permit broad rollout; E2 with independent human review (OD6) is required for that.
+
+**Known limitations accepted for this slice:**
+- Nested tutor tabs are not restored after a reload (`/explorations` lists direct children only); root threads are.
+- No custom scroll restoration on a unit rebuild beyond browser scroll anchoring; a selection inside a unit whose text changes is lost.
+- If the server never closes a cancelled turn, the partial stays readable with provisional, non-explorable units.
+- A thread lookup slower than 4 s, followed by a message sent before it resolves, creates a second thread for that passage.
+- The lesson prompts exist in en and zh; de/pl replies are never marked (OD8). fr/uk UI strings are deferred within their audit floors.
+- The Continue summary's token budget uses an estimate (4 characters per token; 1 per CJK character).
+
+**Deferred:**
+- The E2 adaptation harness and the 20 blinded human pairs (OD6): required before broad rollout, not before internal testing; not started.
+- Restoring nested tabs after a reload: needs a nested listing endpoint.
+
+**Commands and results (this pass):**
+- Backend: `.venv/Scripts/python.exe -m pytest tests/services/session tests/api tests/capabilities tests/core tests/config tests/agents tests/runtime tests/testing tests/evals -m "not integration and not redis_integration"`: 3,323 passed, 24 failed, 26 skipped. 22 failures are the recorded baseline (Windows symlink and signal tests, POSIX exec paths, the partners extra, the untraced subagents test). The other 2 are load-sensitive and pass on rerun: `test_turn_repository.py::test_only_one_process_can_begin_an_active_turn_per_session` (3 of 3 with this pass's changes; it also passes without them) and `test_mastery_source_assistance.py::test_previous_teaching_does_not_contaminate_new_assessment[s-later]` (passes alone).
+- `python scripts/check_architecture.py`: OK. `python scripts/export_frontend_contracts.py --check`: OK.
+- Web (`web/`): `typecheck`, `lint` (0 errors, 51 pre-existing warnings), `architecture:check`, `contracts:check` and `i18n:check` pass. `test:node`: 1,366 of 1,366. Vitest on the touched specs: 128 of 128. Full `npx vitest run`: 818 passed and 3 failed under full-suite load (`settings-unified-draft`, `consultation-message-reference`, `mermaid-error-recovery`, none touched by this work); all 3 pass alone (23 of 23).
+- Browser suite (`node scripts/e2e-fixture-stack.mjs`, 10 journeys, one worker): **not three consecutive clean runs.** Of 5 full runs: 4 completed, of which 3 were 10 of 10 (12:05, 12:13 and 12:23) and 1 was 9 of 10. In the 9 of 10 run, E2E-6 never started its turn: the page stayed on `/chat` and the browser logged "WebSocket failed to connect after retries" on a fresh, uncompiled build dir with about 0.5 GB of RAM free. The diagnostics point to the stack, not product code, but this is not proven. The 5th run (12:17) failed before any test: the reused Next dev cache answered `/chat` with 404. The new readiness check caught it, and the stack now uses a throwaway build dir (`.next-e2e`, via the existing `DEEPTUTOR_NEXT_DIST_DIR`) per run. A 6th run was stopped at the owner's request. **Evidence gap:** three consecutive clean runs of the final stack configuration were not achieved on this 8 GB machine; the next attempt should use a machine with more free memory.
+
+### Activation fix and E1 rerun (2026-10-30, uncommitted)
+
+**Change: explicit "Teach me this step by step" action** (the TP4.2 fallback, chosen by the owner after the first full E1 failed G1).
+- **Web:** an icon button in the home-chat composer, next to Send (`ChatComposer`, accessible name "Teach me this step by step"). Shown only with `lesson_experience.generation` on, in ordinary chat mode (not mastery, reading or the Little Tutor composer). Disabled while the text is empty or a turn is streaming. A ref guard lets exactly one send through per composed message (double click → one turn). It sends through the composer's normal send path with `lessonStart: true`; the user row shows a "Step-by-step lesson" label. Local `lessonMode` is set at once and survives the draft → session-id rebinding. `lessonStart` is kept in the request snapshot, so failed-submission retry, resend and regenerate repeat it.
+- **Server:** `TurnRequest.lesson_start`, honoured in `request_preparer` only with generation on and for an ordinary chat turn (not a Selection Tutor turn, mastery or immersive-reading mode, or a partner user); it then persists the existing `preferences.lesson_mode = true`. The executor passes `metadata["lesson"]["start"]`; the `lesson` extension renders a `start` block that reuses the stretch rules and drops the "decide whether this starts a lesson" condition; the reply is marked a stretch by request (normal path only). Typed messages are unchanged and still go through the activation rule.
+- **Not exposed elsewhere:** cron and Partner/IM build their own context without `metadata["lesson"]`; the CLI has no option for it; partner users are refused on the server. The SDK request model accepts the field like every other web field, still subject to the generation flag.
+- **Prompts:** no existing prompt changed. New `prompts/{en,zh}/start.md` (prompt version `0faaa92b23a7`), written from the design, not from E1 outputs. No development-set tuning was done.
+- **Mechanism, from evidence:** in the first full E1, 12 of 14 lesson misses taught the material but ended with an offer instead of `Next:`, and lessons inside an existing lesson followed the format more often (15/20 vs 11/20). The conditional activation rule leaves the model to decide whether a stretch is wanted; the explicit action removes that decision.
+
+**Tests added:** `test_explicit_start_block_delivers_the_first_stretch`, `test_explicit_lesson_start_turns_on_lesson_mode_only_when_allowed` (generation off, ordinary typed turn, mastery mode, snapshot); `web/tests/lesson-start.spec.tsx` (11: visibility gating, disabled states, one send per double click, local lesson mode across draft binding, ordinary Send unchanged, retry keeps the intent, label); 4 workspace smoke tests; the `lesson_start` mapping in `start-turn-input.test.ts`; E2E-9 (from a new chat: one turn on a double click, label, `lesson_mode` persisted, stretch marked, units and Continue without a reload, then an ordinary typed question stays ordinary); `tests/evals/lesson_routing/test_gates.py` (gate calculation and rerun replacement).
+
+**Browser suite (this pass, one full run as the owner allowed):** focused E2E-8 and E2E-9 passed. One full run (11 journeys, 9.1 min, 541 MB free with the servers up): **10 of 11**. E2E-7 failed after its reload: the stored reply did not render within 60 s. Rerun alone (E2E-7 first on a cold stack, about 580 MB free), it failed earlier: the first turn never completed, and the page showed "The worker executing this turn was lost; regenerate to retry". That message comes from turn-lease recovery (`runtime/coordination/recovery.py`; the in-memory lease is 30 s), so the backend's event loop stalled longer than the lease while the machine was swapping. E2E-7 passed 7 of 7 runs in the verification pass, and the other journeys send turns the same way. Classified as an environment failure, **not proven**; rerun the suite on a machine with more free memory before calling it clean. Also found: Playwright clears `test-results/` at start, so the stack's saved server logs (`test-results/fixture-logs/`) do not survive a run; the failure tail printed to the console is the only server log kept. The logs should move outside `test-results/`.
+
+**E1 rerun** (protocol written in [baselines.md](baselines.md) at 12:55 before the run; same 50 cases, both contexts; lesson items and in-lesson priming via `lesson_start`, direct and ambiguous items typed; 240 s per-turn timeout; automatic single rerun of errored rows):
+
+| | Explicit-start arm (12:55–13:20) | Same-session baseline (13:20–13:25) |
+|---|---|---|
+| Measured runs | 100 initial + 1 rerun | 20 |
+| Initial errors | 1 (L16 in-lesson, timeout) | 0 |
+| Errors after rerun | 0 (the rerun activated) | 0 |
+| Model, flags | `azure_openai` / `gpt-4.1-mini`; reader and generation on in the temp home only | same model; no extension |
+
+| Group | Fresh | In-lesson | Total |
+|---|---|---|---|
+| Direct (typed) | 0 / 20 | 0 / 20 | 0 / 40 |
+| Ambiguous (typed) | 0 / 10 | 1 / 10 (M04) | 1 / 20 |
+| Lesson via the action, en + zh | 16 / 18 | 18 / 18 | **34 / 36** |
+| Lesson via the action, de + pl (not counted) | 2 / 2 | 2 / 2 | 4 / 4 |
+
+Lesson misses: L06 and L08, fresh, en. All 50 priming turns ended with the marker. Units per stretch: median 3, range 3–4 (38 stretches). Time to first content: median 10.5 s, p90 19.8 s (not an R4 sample).
+
+| Gate | Calculation | Result |
+|---|---|---|
+| R1 | 0 activations / 40 direct runs; 0 allowed | **Pass** |
+| R3 | 1/20 = 5.0% vs baseline 0/20 = 0.0% → +5.0 percentage points; limit +5.0 | **Pass, at the limit** (no margin; also at the limit in the first full E1, M01 then, M04 now) |
+| G1/R5 (E1) | 34 / 36 en+zh lesson runs = 94.4%; target ≥ 90% (≥ 33) | **Pass** |
+| de/pl lessons | 4 / 4, reported separately | Not counted: the design does not support marking these languages (OD8); here the model wrote the English `Next:` marker in those replies |
+| R2, R4, R6, R7 | Need live internal traffic | `insufficient_evidence` |
+| R8 / G5 | E2 not run | **Outstanding** |
+
+**What the pass does and does not mean.**
+- G1 now measures the explicit action, the product's way to start a lesson. Typed "teach me" requests in lesson mode were not changed and were not re-measured; the first full E1 put them at 26/40.
+- R3 has no margin in either full run. A single extra ambiguous activation fails it. It is safe to keep the typed activation rule only because a misfire is visible and harmless (one stretch with a Continue the learner can ignore), but this should be watched in internal use (R2 sampling).
+- This is the first E1 execution on this prompt version. The gate held on held-out and tuned items alike (the two misses are a tuned item, L06, and the owner's verbatim probe, L08).
+
+**Release recommendation.**
+- R1 pass, R3 pass (at the limit), G1/R5 pass: generation **may be enabled for internal testing only** (Stage 3, OD1), per conversation, when the owner decides. It stays off by default and is not enabled for general users by this pass.
+- **Not ready for broad rollout:** E2 (10 scripted lessons, automated judge reported separately) and at least 20 blinded human comparisons (OD6) are required first, plus the live gates (R2, R4, R6, R7) from internal traffic.
 
 ### Change order
 

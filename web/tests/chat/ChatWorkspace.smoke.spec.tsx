@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { initI18n } from '@/i18n/init'
@@ -490,5 +490,54 @@ describe('ChatWorkspace smoke', () => {
       undefined,
       { lessonContinue: { stretchMessageId: 2 } },
     )
+  })
+  describe('Teach me this step by step', () => {
+    async function mount(generation: boolean, patch: Partial<ChatState> = {}) {
+      const { getLessonCapabilities } = await import('@/lib/session-api')
+      vi.mocked(getLessonCapabilities).mockResolvedValue({
+        explorations: false, reader: false, generation, grounded_exploration_anchors: false,
+      })
+      applyState(patch)
+      renderWorkspace()
+      // Let the capabilities read settle.
+      await act(async () => {})
+      await waitFor(() => expect(fixture.composerProps).not.toBeNull())
+    }
+    const lessonStart = () =>
+      (fixture.composerProps as { onSendLessonStart?: (content: string) => void }).onSendLessonStart
+
+    it('is offered only with the generation flag on, in ordinary chat', async () => {
+      await mount(true)
+      expect(lessonStart()).toBeTypeOf('function')
+    })
+
+    it('is not offered without the generation flag', async () => {
+      await mount(false)
+      expect(lessonStart()).toBeUndefined()
+    })
+
+    it('is not offered in mastery or immersive reading workspace modes', async () => {
+      await mount(true, { workspaceMode: 'mastery_path' })
+      expect(lessonStart()).toBeUndefined()
+      cleanup()
+      await mount(true, { workspaceMode: 'immersive_reading' })
+      expect(lessonStart()).toBeUndefined()
+    })
+
+    it('sends through sendMessage with lessonStart, while a normal Send omits it', async () => {
+      await mount(true)
+      await act(async () => {
+        lessonStart()?.('Teach me slope')
+      })
+      await waitFor(() => expect(fixture.adapter.sendMessage).toHaveBeenCalledTimes(1))
+      expect(fixture.adapter.sendMessage.mock.calls[0][0]).toBe('Teach me slope')
+      expect(fixture.adapter.sendMessage.mock.calls[0][5]).toMatchObject({ lessonStart: true })
+
+      fixture.adapter.sendMessage.mockClear()
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+      })
+      expect(fixture.adapter.sendMessage.mock.calls[0][5]).not.toHaveProperty('lessonStart')
+    })
   })
 })
