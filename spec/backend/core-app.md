@@ -14,7 +14,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 | [deeptutor/app/container.py](../../deeptutor/app/container.py) | Process-level dependency container and scoped runtime registry. |
 | [deeptutor/app/contracts.py](../../deeptutor/app/contracts.py) | Public re-exports for backend-owned, adapter-neutral turn contracts. |
 | [deeptutor/app/engine.py](../../deeptutor/app/engine.py) | Compatibility re-export for the runtime-owned turn engine. |
-| [deeptutor/app/facade.py](../../deeptutor/app/facade.py) | Stable application-layer facade for DeepTutor entry points. |
+| [deeptutor/app/facade.py](../../deeptutor/app/facade.py) | Stable application-layer facade for AVEN entry points. |
 | [deeptutor/app/service.py](../../deeptutor/app/service.py) | One application service used by WebSocket, CLI, and Python SDK adapters. |
 
 ## Interface

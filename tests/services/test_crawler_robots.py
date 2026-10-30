@@ -26,7 +26,7 @@ def test_specific_agent_groups_merge_and_support_wildcards_queries_and_escaped_p
     policy = robots.parse_robots_txt("""
 User-agent: *
 Disallow: /
-User-agent: DeepTutor
+User-agent: AVEN
 Disallow: /docs/*?private=*
 Disallow: /caf%C3%A9
 Allow: /docs/open$

@@ -113,7 +113,7 @@ export default function AppShell({ sidebar, children }: AppShellProps) {
             <Link href="/" className="flex items-center gap-1.5">
               <Image
                 src="/logo-a3.png"
-                alt="DeepTutor"
+                alt="AVEN"
                 width={20}
                 height={20}
                 className="h-5 w-5 dark:invert"

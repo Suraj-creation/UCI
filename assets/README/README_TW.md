@@ -1,8 +1,8 @@
 <div align="center">
 
-<p align="center"><img src="../../assets/figs/logo/logo.png" alt="DeepTutor 標誌" height="56" style="vertical-align: middle;">&nbsp;<img src="../../assets/figs/logo/banner.png" alt="DeepTutor" height="48" style="vertical-align: middle;"></p>
+<p align="center"><img src="../../assets/figs/logo/logo.png" alt="AVEN 標誌" height="56" style="vertical-align: middle;"></p>
 
-# DeepTutor：終身個人化學習導師
+# AVEN: A lifelong pursuit of understanding.
 
 <p align="center">
   <a href="https://deeptutor.info" target="_blank"><img alt="文件 — deeptutor.info" src="https://img.shields.io/badge/Docs-deeptutor.info%20%E2%86%97-0A0A0A?style=for-the-badge&labelColor=F5F5F4" height="36"></a>&nbsp;
@@ -38,7 +38,7 @@
 [![Feishu](https://img.shields.io/badge/Feishu-Group-00D4AA?style=flat-square&logo=feishu&logoColor=white)](../../Communication.md)
 [![WeChat](https://img.shields.io/badge/WeChat-Group-07C160?style=flat-square&logo=wechat&logoColor=white)](https://github.com/HKUDS/DeepTutor/issues/78)
 
-[主要功能](#-主要功能) · [開始使用](#-開始使用) · [探索](#-探索-deeptutor) · [CLI](#️-deeptutor-cli--代理程式原生介面) · [生態系](#-生態系--eduhub-與技能社群) · [社群](#-社群)
+[主要功能](#-主要功能) · [開始使用](#-開始使用) · [探索](#-探索-aven) · [CLI](#️-aven-cli--代理程式原生介面) · [生態系](#-生態系--eduhub-與技能社群) · [社群](#-社群)
 
 </div>
 
@@ -48,17 +48,17 @@
 
 ### 📰 最新消息
 
-- **2026-09-20** 🎉 9 個月內突破 4 萬顆 Star！我們將持續擴展 DeepTutor 的學習生態系。
+- **2026-09-20** 🎉 9 個月內突破 4 萬顆 Star！我們將持續擴展 AVEN 的學習生態系。
 - **2026-05-22** 🌐 官方文件網站 [**deeptutor.info**](https://deeptutor.info/) 正式上線 — 指南、參考資料與能力導覽集中在同一處。
 - **2026-04-19** 🎉 111 天內突破 2 萬顆 Star！感謝大家對真正個人化智慧教學的支持。
-- **2026-04-10** 📄 論文已登上 arXiv — 閱讀[預印本](https://arxiv.org/abs/2604.26962)，了解 DeepTutor 背後的設計與理念。
+- **2026-04-10** 📄 論文已登上 arXiv — 閱讀[預印本](https://arxiv.org/abs/2604.26962)，了解 AVEN 背後的設計與理念。
 - **2026-02-06** 🚀 僅 39 天便突破 1 萬顆 Star！衷心感謝傑出的社群。
-- **2026-01-01** 🎊 新年快樂！加入我們的 [Discord](https://discord.gg/eRsjPgMU4t)、[WeChat](https://github.com/HKUDS/DeepTutor/issues/78) 或 [Discussions](https://github.com/HKUDS/DeepTutor/discussions) — 一起塑造 DeepTutor。
-- **2025-12-29** 🎓 DeepTutor 正式發布！
+- **2026-01-01** 🎊 新年快樂！加入我們的 [Discord](https://discord.gg/eRsjPgMU4t)、[WeChat](https://github.com/HKUDS/DeepTutor/issues/78) 或 [Discussions](https://github.com/HKUDS/DeepTutor/discussions) — 一起塑造 AVEN。
+- **2025-12-29** 🎓 AVEN 正式發布！
 
 ## ✨ 主要功能
 
-DeepTutor 是代理程式原生的學習工作區，在同一個可擴充系統中串聯教學、解題、測驗生成、研究、視覺化與精熟練習。
+AVEN 是代理程式原生的學習工作區，在同一個可擴充系統中串聯教學、解題、測驗生成、研究、視覺化與精熟練習。
 
 - **所有模式共用一套執行階段** — Chat、Ask Questions、Quiz、Research、Visualize、Solve、Course Study、Mastery Path、Immersive Reading 與 Audio Overview 共用同一套能力執行階段與工作階段情境，同時保有針對各自用途設計的迴圈與管線。
 - **Task Board** — 以待辦、進行中與已完成追蹤學習任務，並可加入備註、透過拖放或支援鍵盤操作的移動按鈕調整狀態，也能從封存中還原任務。卡片會保留在目前的工作區，沿用既有的外觀與語言設定；無須設定模型。
@@ -73,12 +73,12 @@ DeepTutor 是代理程式原生的學習工作區，在同一個可擴充系統�
 
 ## 🚀 開始使用
 
-### 讓你的代理程式設定 DeepTutor
+### 讓你的代理程式設定 AVEN
 
 將這段提示複製到可使用終端機的 AI 代理程式（例如 Codex 或 Claude Code）：
 
 ```text
-Help me install and configure DeepTutor locally from https://github.com/HKUDS/DeepTutor.
+Help me install and configure AVEN locally from https://github.com/HKUDS/DeepTutor.
 Clone the repository, or reuse my existing checkout, and read SKILL.md and
 docs-for-user/AGENT_SETUP.md first. Follow that guide to prepare the environment,
 configure my model provider, verify the setup, and start the Web app.
@@ -89,7 +89,7 @@ with the access URL and the results of your checks.
 
 [代理程式設定指南](../../docs-for-user/AGENT_SETUP.md)涵蓋完整流程，包括非互動式 CLI 設定。若要自行安裝，請選擇下列其中一種方式。
 
-DeepTutor 提供四種安裝方式，皆共用同一套執行環境目錄配置：私有設定會儲存在啟動目錄下的 `data/user/settings/`（若明確設定 `DEEPTUTOR_HOME` 或 `deeptutor start --home`，則改儲存在該位置）。完整應用程式的建議流程是：**選擇一個執行環境目錄 → 安裝 → `deeptutor init` → `deeptutor start`**。
+AVEN 提供四種安裝方式，皆共用同一套執行環境目錄配置：私有設定會儲存在啟動目錄下的 `data/user/settings/`（若明確設定 `DEEPTUTOR_HOME` 或 `deeptutor start --home`，則改儲存在該位置）。完整應用程式的建議流程是：**選擇一個執行環境目錄 → 安裝 → `deeptutor init` → `deeptutor start`**。
 
 ### 一行指令試用 Docker
 
@@ -106,7 +106,7 @@ docker run --rm --name deeptutor \
 
 ### 內容工作區
 
-**內容工作區（Content Workspace）**與 DeepTutor 的私有執行環境目錄是分開的。這是代理程式可以讀取的資料夾，生成的檔案會放在 `outputs/<capability>/<session>/<turn>/` 下。自訂工作區會將對話、學習素材、進度與快取隔離在私有的 `.deeptutor/data/` 目錄樹中，檔案工具無法瀏覽此目錄。設定、憑證與 Memory 則維持帳號層級共用。
+**內容工作區（Content Workspace）**與 AVEN 的私有執行環境目錄是分開的。這是代理程式可以讀取的資料夾，生成的檔案會放在 `outputs/<capability>/<session>/<turn>/` 下。自訂工作區會將對話、學習素材、進度與快取隔離在私有的 `.deeptutor/data/` 目錄樹中，檔案工具無法瀏覽此目錄。設定、憑證與 Memory 則維持帳號層級共用。
 
 在未經設定的情況下，內容工作區位於 `<runtime-home>/data/user/workspace`。本機的 PyPI、CLI 與原始碼安裝可在 **Settings → Workspaces** 中選擇資料夾；以下列指令設定預設資料夾：
 
@@ -138,7 +138,7 @@ deeptutor start    # starts backend + frontend; keep the terminal open
 
 執行 `deeptutor start` 後，開啟終端機顯示的前端 URL；預設為 [http://127.0.0.1:3782](http://127.0.0.1:3782)。在該終端機按下 `Ctrl+C`，即可同時停止後端與前端。若只是快速試用，也可以略過 `deeptutor init`；應用程式會以預設連接埠與空白模型設定啟動，之後再到 **Settings → Providers** 與 **Language models** 設定即可。
 
-**瀏覽器麥克風轉錄：** 相容 OpenAI 的 STT 介接器會將瀏覽器音訊直接傳送給供應商，無須在本機轉換。DashScope 與 Volcengine 的原生 STT 介接器會將瀏覽器 WebM/Opus 轉換為 16 kHz WAV，因此 DeepTutor 的 `PATH` 中必須有可執行的 `ffmpeg`。標準的 16 kHz 單聲道 PCM WAV 不需要此轉換。在 Windows 上透過 PyPI 安裝且使用任一原生介接器時，請安裝 FFmpeg、將其 `bin` 目錄加入服務的 `PATH`，然後重新啟動 DeepTutor。轉換失敗時，錯誤會顯示在聊天輸入框下方。
+**瀏覽器麥克風轉錄：** 相容 OpenAI 的 STT 介接器會將瀏覽器音訊直接傳送給供應商，無須在本機轉換。DashScope 與 Volcengine 的原生 STT 介接器會將瀏覽器 WebM/Opus 轉換為 16 kHz WAV，因此 AVEN 的 `PATH` 中必須有可執行的 `ffmpeg`。標準的 16 kHz 單聲道 PCM WAV 不需要此轉換。在 Windows 上透過 PyPI 安裝且使用任一原生介接器時，請安裝 FFmpeg、將其 `bin` 目錄加入服務的 `PATH`，然後重新啟動 AVEN。轉換失敗時，錯誤會顯示在聊天輸入框下方。
 
 </details>
 
@@ -149,7 +149,7 @@ deeptutor start    # starts backend + frontend; keep the terminal open
 
 ```bash
 git clone https://github.com/HKUDS/DeepTutor.git
-cd DeepTutor
+cd AVEN
 
 # Create a venv (macOS/Linux). Windows PowerShell:
 #   py -3.11 -m venv .venv ; .\.venv\Scripts\Activate.ps1
@@ -226,7 +226,7 @@ docker run --rm --name deeptutor \
   ghcr.io/hkuds/deeptutor:latest
 ```
 
-若要在容器啟動時選擇主機端的內容資料夾，請將它掛載到固定的容器路徑，並把 DeepTutor 鎖定到該路徑：
+若要在容器啟動時選擇主機端的內容資料夾，請將它掛載到固定的容器路徑，並把 AVEN 鎖定到該路徑：
 
 ```bash
 mkdir -p "$PWD/deeptutor-workspace/outputs"
@@ -256,7 +256,7 @@ docker run --rm --name deeptutor \
 }
 ```
 
-`next_public_api_base_external`（及其別名 `public_api_base`）可作為優先順序較低的備援值。CORS 使用前端 **origin**，而不是 API URL。停用驗證時，DeepTutor 預設允許一般 HTTP／HTTPS 瀏覽器 origin；啟用驗證時，請加入精確的前端 origin：
+`next_public_api_base_external`（及其別名 `public_api_base`）可作為優先順序較低的備援值。CORS 使用前端 **origin**，而不是 API URL。停用驗證時，AVEN 預設允許一般 HTTP／HTTPS 瀏覽器 origin；啟用驗證時，請加入精確的前端 origin：
 
 ```json
 {
@@ -300,7 +300,7 @@ Docker Desktop（macOS／Windows）通常不加 `--add-host` 也能解析 `host.
 
 ```bash
 git clone https://github.com/HKUDS/DeepTutor.git
-cd DeepTutor
+cd AVEN
 
 # Create a venv (macOS/Linux). Windows PowerShell:
 #   py -3.11 -m venv .venv-cli ; .\.venv-cli\Scripts\Activate.ps1
@@ -336,7 +336,7 @@ deeptutor config show
 <details>
 <summary><b>程式碼執行沙箱（office skills）</b> · 執行模型為 docx／pdf／pptx／xlsx 產生的程式碼</summary>
 
-內建的 office skills（**docx／pdf／pptx／xlsx**）會讓模型撰寫一段簡短的 Python 指令碼（`python-docx`、`reportlab`、`openpyxl` 等），透過唯一的 `exec` 工具執行，再呈現已儲存的工作區檔案。只要有啟用中的沙箱後端，這些工具就會掛載。DeepTutor 會依下列順序選用已設定的最強後端：
+內建的 office skills（**docx／pdf／pptx／xlsx**）會讓模型撰寫一段簡短的 Python 指令碼（`python-docx`、`reportlab`、`openpyxl` 等），透過唯一的 `exec` 工具執行，再呈現已儲存的工作區檔案。只要有啟用中的沙箱後端，這些工具就會掛載。AVEN 會依下列順序選用已設定的最強後端：
 
 - **Runner sidecar：** `DEEPTUTOR_SANDBOX_RUNNER_URL` 會將執行工作導向 `Dockerfile.runner` 所提供、經過強化且採最低權限的服務。
 - **Linux bubblewrap：** 若可使用 `bwrap`，它會隔離處理程序與檔案。
@@ -388,12 +388,12 @@ Web Search 參考來源預設會經過篩選：只會顯示未內嵌憑證、未
 <details>
 <summary><b>解除安裝與清理</b></summary>
 
-DeepTutor 會將已安裝的程式碼、私有執行環境目錄與選用的內容工作區分開管理。預設情況下，執行環境目錄就是你執行 `deeptutor init`／`deeptutor start` 的目錄；`--home PATH` 或 `DEEPTUTOR_HOME` 可覆寫此位置。私有應用程式狀態位於該目錄內的 `data` 子目錄，因此啟動橫幅中以 `Workspace:` 開頭的那一行，指出的就是這個執行環境位置。若 **Settings → Workspace** 指向其他資料夾，請另行備份或移除該內容資料夾；解除安裝 DeepTutor 並不會清除它，這是刻意的設計。
+AVEN 會將已安裝的程式碼、私有執行環境目錄與選用的內容工作區分開管理。預設情況下，執行環境目錄就是你執行 `deeptutor init`／`deeptutor start` 的目錄；`--home PATH` 或 `DEEPTUTOR_HOME` 可覆寫此位置。私有應用程式狀態位於該目錄內的 `data` 子目錄，因此啟動橫幅中以 `Workspace:` 開頭的那一行，指出的就是這個執行環境位置。若 **Settings → Workspace** 指向其他資料夾，請另行備份或移除該內容資料夾；解除安裝 AVEN 並不會清除它，這是刻意的設計。
 
 1. 停止應用程式。在執行 `deeptutor start` 的終端機按下 `Ctrl+C`；若 launcher 是以 `--detach` 啟動，請執行 `deeptutor stop [--home PATH]`。刪除資料前，也請停止所有執行中的 Partner 與 detached Docker 容器。
 2. 只有在你也想清除所有本機狀態時，才移除執行階段資料。這包括設定與 API key、聊天記錄、工作階段、Memory、Notebooks、Books、Reading 狀態、Skills、Partners 狀態、記錄、Knowledge Bases、解析快取、生成的產物，以及套件化前端的執行階段快取。
 
-   請先從啟動橫幅複製完整的 `Workspace:` 路徑，確認其 `data` 子目錄確實是預期的 DeepTutor 資料目錄。如日後可能需要其中任何內容，請先備份，再將該確切目錄移至作業系統的垃圾桶。切勿對相對路徑或尚未解析的環境變數執行遞迴刪除命令。
+   請先從啟動橫幅複製完整的 `Workspace:` 路徑，確認其 `data` 子目錄確實是預期的 AVEN 資料目錄。如日後可能需要其中任何內容，請先備份，再將該確切目錄移至作業系統的垃圾桶。切勿對相對路徑或尚未解析的環境變數執行遞迴刪除命令。
 
 3. 移除已安裝的套件。請使用與發行版相符的命令：
 
@@ -402,7 +402,7 @@ DeepTutor 會將已安裝的程式碼、私有執行環境目錄與選用的內�
    python -m pip uninstall deeptutor-cli
    ```
 
-   如果虛擬環境只為 DeepTutor 建立，請透過環境管理工具移除。若是從原始碼安裝，請停用環境、離開原始碼目錄，並在該確切 checkout 中執行 `git status --short`。確認其中沒有不相關或尚未提交的工作後，才可將 checkout 移至垃圾桶。
+   如果虛擬環境只為 AVEN 建立，請透過環境管理工具移除。若是從原始碼安裝，請停用環境、離開原始碼目錄，並在該確切 checkout 中執行 `git status --short`。確認其中沒有不相關或尚未提交的工作後，才可將 checkout 移至垃圾桶。
 
 4. 若使用 Docker，移除前請檢查確切容器與具名 volume。移除 volume 會永久清除 Docker 管理的資料：
 
@@ -415,14 +415,14 @@ DeepTutor 會將已安裝的程式碼、私有執行環境目錄與選用的內�
 
 </details>
 
-## 📖 探索 DeepTutor
+## 📖 探索 AVEN
 
 先從日常最常使用的主要介面開始：Chat、Partners、My Agents、Co-Writer、Book、Knowledge Center、Learning Space、Memory 與 Settings。導覽最後會介紹用於共享且相互隔離工作區的 Multi-User 部署。
 
 如果回答遺漏先前限制、引用薄弱證據，或與所選素材不一致，請先將診斷資料收集到 [`REASONING_SAFETY_CHECKLIST.md`](../../docs-for-user/REASONING_SAFETY_CHECKLIST.md)，再建立 issue。
 
 <div align="center">
-<img src="../../assets/figs/web-1.6.5/OVERVIEW.png" alt="DeepTutor 首頁 — 側邊欄包含所有功能入口的 Chat 工作區" width="900">
+<img src="../../assets/figs/web-1.6.5/OVERVIEW.png" alt="AVEN 首頁 — 側邊欄包含所有功能入口的 Chat 工作區" width="900">
 </div>
 
 > **截圖狀態：** 總覽圖已更新到 v1.6.5。下方功能截圖仍是 v1.4.6 參考圖，正在分批替換。它們適合說明工作流，不代表目前精確導覽。
@@ -431,7 +431,7 @@ DeepTutor 會將已安裝的程式碼、私有執行環境目錄與選用的內�
 <summary><b>🏗️ 系統架構</b></summary>
 
 <div align="center">
-<img src="../../assets/figs/system/system%20architecture.png" alt="DeepTutor 系統架構" width="900">
+<img src="../../assets/figs/system/system%20architecture.png" alt="AVEN 系統架構" width="900">
 </div>
 
 </details>
@@ -442,13 +442,13 @@ DeepTutor 會將已安裝的程式碼、私有執行環境目錄與選用的內�
 Chat 是預設能力，也是大多數工作的起點。單一對話可以進行一般交談、呼叫工具、根據選定的知識庫建立回答依據、讀取附件、生成影像、諮詢子代理程式、寫入筆記本紀錄，並在各回合之間沿用相同情境。
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/home/00-overview.png" alt="DeepTutor Chat 工作區" width="900">
+<img src="../../assets/figs/web-1.4.6+/home/00-overview.png" alt="AVEN Chat 工作區" width="900">
 </div>
 
 這個迴圈刻意保持簡單：模型分輪思考、在有幫助時呼叫工具、觀察結果，最後以不含工具呼叫的訊息完成回合。`ask_user` 比較特殊；代理程式不必猜測，而是可以暫停回合、提出結構化的釐清問題，並在你回答後繼續。
 
 <div align="center">
-<img src="../../assets/figs/system/chat-agent-loop.png" alt="DeepTutor Chat 代理程式迴圈" width="900">
+<img src="../../assets/figs/system/chat-agent-loop.png" alt="AVEN Chat 代理程式迴圈" width="900">
 </div>
 
 使用者可切換的工具包括 `brainstorm`、`web_search`、`paper_search`、`zotero_search`、`reason` 與 `geogebra_analysis`；設定對應的生成模型後，還會有 `imagegen` 與 `videogen`。`rag`、`kb_files`、`knowledge_frontier`、`read_source`、`read_memory`、`write_memory`、`read_skill`、`load_tools`、`exec`、`web_fetch`、`ask_user`、`list_notebook`、`write_note`、`question_bank`、`github`、`consult_subagent`、`workspace_list`、`workspace_read`、`workspace_search`、`workspace_present` 與 `workspace_export` 等情境式工具，會在回合具有相符情境時自動掛載。
@@ -463,13 +463,13 @@ Home 讓 **Chat**、**Ask Questions**、**Quiz** 與 **Visualize** 一鍵可達�
 <summary><b>🤝 Partner — 共用同一套核心的持續型夥伴</b></summary>
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/partners/00-partners%20overview.png" alt="DeepTutor Partners 工作區" width="900">
+<img src="../../assets/figs/web-1.4.6+/partners/00-partners%20overview.png" alt="AVEN Partners 工作區" width="900">
 </div>
 
 Partners 是持續運作的夥伴，各自擁有 soul、模型政策、知識庫、記憶與頻道。它們不是另一套 bot 引擎；每一則從 Web 或 IM 收到的訊息，都會在限定於該 partner 的工作區內成為一般的 `ChatOrchestrator` 回合。Partner 就像是「擁有個性與電話號碼的聊天」。
 
 <div align="center">
-<img src="../../assets/figs/system/partners-architecture.png" alt="DeepTutor Partners 架構" width="900">
+<img src="../../assets/figs/system/partners-architecture.png" alt="AVEN Partners 架構" width="900">
 </div>
 
 每個 partner 都有 `SOUL.md`、模型選擇、頻道、工具政策與指派的資源庫。其資源庫可將知識庫、技能與筆記本複製到 `data/partners/<id>/workspace/`，或保持與既有工作區的檔案和資源連結；soul、對話與 Partner 記憶仍各自獨立。已驗證的非管理員使用者擁有私有的 Partner 工作階段與關係記憶，而 Partner 只能以唯讀方式讀取其個人記憶；管理員、群組與未繫結流量則使用共享的 Partner 範圍。
@@ -488,22 +488,22 @@ Partners 是持續運作的夥伴，各自擁有 soul、模型政策、知識庫
 <summary><b>🧑‍🚀 My Agents — 諮詢與匯入其他代理程式</b></summary>
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/myagents/00-overview.png" alt="DeepTutor My Agents 工作區" width="900">
+<img src="../../assets/figs/web-1.4.6+/myagents/00-overview.png" alt="AVEN My Agents 工作區" width="900">
 </div>
 
-My Agents 會將其他代理程式變成 DeepTutor 的情境，並提供兩項不同功能。**連接即時代理程式** — 連接你電腦上的 Claude Code、Codex、Grok CLI、Antigravity、Kimi、opencode、MiMo Code、Hermes Agent、OpenClaw 或 DeepSeek Harness、遠端 Hermes gateway，或你的一位 Partner，並從聊天回合內諮詢它。DeepTutor 會實際*執行*其他代理程式，再透過 `consult_subagent` 工具將其工作即時串流至 Activity 面板。使用 Agent chip 選取代理程式及其回合上限，或透過 `@` 篩選同一份已連接代理程式清單；這項選擇會保留在工作階段中。
+My Agents 會將其他代理程式變成 AVEN 的情境，並提供兩項不同功能。**連接即時代理程式** — 連接你電腦上的 Claude Code、Codex、Grok CLI、Antigravity、Kimi、opencode、MiMo Code、Hermes Agent、OpenClaw 或 DeepSeek Harness、遠端 Hermes gateway，或你的一位 Partner，並從聊天回合內諮詢它。AVEN 會實際*執行*其他代理程式，再透過 `consult_subagent` 工具將其工作即時串流至 Activity 面板。使用 Agent chip 選取代理程式及其回合上限，或透過 `@` 篩選同一份已連接代理程式清單；這項選擇會保留在工作階段中。
 
-**連接 Grok CLI。** 在執行 DeepTutor 後端的機器上安裝 xAI 的 Grok CLI，於該處執行 `grok login`，並確認 `grok --help` 有列出 `--output-format streaming-json`。接著開啟 **My Agents → Connect**，選擇 **Grok CLI**，並選定工作目錄。偵測步驟只會檢查執行檔的協定支援，並不會驗證登入狀態或模型存取權。此連接器已在 Grok CLI 1.0.3 上驗證過；同名但不相關的第三方 `grok` 指令不受支援。
+**連接 Grok CLI。** 在執行 AVEN 後端的機器上安裝 xAI 的 Grok CLI，於該處執行 `grok login`，並確認 `grok --help` 有列出 `--output-format streaming-json`。接著開啟 **My Agents → Connect**，選擇 **Grok CLI**，並選定工作目錄。偵測步驟只會檢查執行檔的協定支援，並不會驗證登入狀態或模型存取權。此連接器已在 Grok CLI 1.0.3 上驗證過；同名但不相關的第三方 `grok` 指令不受支援。
 
 在 **Settings → Partners & Agents → Grok CLI** 中，將模型與推理強度留空即可使用 CLI 預設值，或輸入你帳號的 `grok models` 輸出所支援的值。系統指示會透過 `--rules` 傳入。預設的權限模式是 `dontAsk`：Grok 會使用自己既有的規則與內建的唯讀處理方式，並拒絕需要核准的操作。這是一種 CLI 權限政策，而不是檔案系統沙箱。可在設定中明確選擇更寬鬆的模式；進階 CLI 旗標仍可透過子代理程式設定 API 中的 `backends.grok.extra_args` 使用。
 
-Grok 使用自己的驗證與工作階段儲存機制，DeepTutor 不會複製其憑證。後續諮詢會在同一個工作目錄中續接該連線的工作階段。文字與工具活動會即時串流；私密的思考內容則會被省略。跨工作階段的 Grok 記憶預設為停用。此連接器支援文字問答與 CLI 工具，不支援影像轉發或匯入過往的 Grok 對話。在 Docker 中，請於後端容器內安裝並驗證 Grok；只安裝在瀏覽器所在電腦上的 CLI 無法被存取。
+Grok 使用自己的驗證與工作階段儲存機制，AVEN 不會複製其憑證。後續諮詢會在同一個工作目錄中續接該連線的工作階段。文字與工具活動會即時串流；私密的思考內容則會被省略。跨工作階段的 Grok 記憶預設為停用。此連接器支援文字問答與 CLI 工具，不支援影像轉發或匯入過往的 Grok 對話。在 Docker 中，請於後端容器內安裝並驗證 Grok；只安裝在瀏覽器所在電腦上的 CLI 無法被存取。
 
 <div align="center">
 <img src="../../assets/figs/web-1.4.6+/home/08-subagent%20demo%20with%20claude%20code.png" alt="即時諮詢 Claude Code 子代理程式" width="900">
 </div>
 
-**匯入過往對話** — 將現有的 ChatGPT、Claude Code 與 Codex 記錄匯入為可搜尋、可繼續的對話。選取官方 ChatGPT 資料匯出中的 `conversations.json`，即可進行安全且具冪等性的快照匯入；Claude 記錄依專案／工作目錄選取，Codex 記錄則依日曆日期選取。以資料夾為基礎的代理程式仍可重新整理，讓其選定範圍拉取新對話。你可以在 Chat 回合中透過 `+` → My Agents 參照其中一段對話；DeepTutor 會將其讀作第三方逐字稿，保留為*對方*的對話，而不是 DeepTutor 自己的口吻。
+**匯入過往對話** — 將現有的 ChatGPT、Claude Code 與 Codex 記錄匯入為可搜尋、可繼續的對話。選取官方 ChatGPT 資料匯出中的 `conversations.json`，即可進行安全且具冪等性的快照匯入；Claude 記錄依專案／工作目錄選取，Codex 記錄則依日曆日期選取。以資料夾為基礎的代理程式仍可重新整理，讓其選定範圍拉取新對話。你可以在 Chat 回合中透過 `+` → My Agents 參照其中一段對話；AVEN 會將其讀作第三方逐字稿，保留為*對方*的對話，而不是 AVEN 自己的口吻。
 
 </details>
 
@@ -511,7 +511,7 @@ Grok 使用自己的驗證與工作階段儲存機制，DeepTutor 不會複製�
 <summary><b>✍️ Co-Writer — 能感知選取範圍的 Markdown 寫作</b></summary>
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/co-writer/00-overview.png" alt="DeepTutor Co-Writer 工作區" width="900">
+<img src="../../assets/figs/web-1.4.6+/co-writer/00-overview.png" alt="AVEN Co-Writer 工作區" width="900">
 </div>
 
 Co-Writer 是用於報告、教學文章、筆記與長篇學習作品的分割檢視 Markdown 工作區。文件會自動儲存並呈現即時預覽（KaTeX 數學式、圖解 fences）；草稿成為可重複使用的情境後，也能存回筆記本。可匯入 `.docx` 開新草稿，也可將目前編輯器匯出為 Markdown 或 Word。
@@ -520,7 +520,7 @@ Co-Writer 是用於報告、教學文章、筆記與長篇學習作品的分割�
 <img src="../../assets/figs/web-1.4.6+/co-writer/01-edit%20panel.png" alt="Co-Writer 編輯器與即時預覽" width="900">
 </div>
 
-它的核心概念是**精準編輯**：選取一段內容，請 DeepTutor 改寫、擴寫或縮短。你可以選擇編輯模型；它可以知識庫或 Web 證據作為修改依據，並保留工具呼叫軌跡。若模型工作期間草稿未發生變更，結果會直接取代所選文字，且仍可使用 **Undo** 復原。
+它的核心概念是**精準編輯**：選取一段內容，請 AVEN 改寫、擴寫或縮短。你可以選擇編輯模型；它可以知識庫或 Web 證據作為修改依據，並保留工具呼叫軌跡。若模型工作期間草稿未發生變更，結果會直接取代所選文字，且仍可使用 **Undo** 復原。
 
 </details>
 
@@ -528,7 +528,7 @@ Co-Writer 是用於報告、教學文章、筆記與長篇學習作品的分割�
 <summary><b>📖 Book — 從你的素材建立活書</b></summary>
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/book/00-book_overview.png" alt="DeepTutor 書籍庫" width="900">
+<img src="../../assets/figs/web-1.4.6+/book/00-book_overview.png" alt="AVEN 書籍庫" width="900">
 </div>
 
 Book 會將選定來源轉換成互動式**活書**；它不是靜態 PDF，而是由具型別區塊組成的閱讀環境。書籍可從知識庫、筆記本、題庫或聊天記錄建立；生成內容前，建立流程會先提出章節大綱，讓你審視整體架構，而非直接接受無從確認的單次輸出。
@@ -549,7 +549,7 @@ Book 會將選定來源轉換成互動式**活書**；它不是靜態 PDF，而�
 <summary><b>📚 Knowledge Center — 多引擎 RAG 知識庫</b></summary>
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/knowledge/00-overview.png" alt="DeepTutor Knowledge Center" width="900">
+<img src="../../assets/figs/web-1.4.6+/knowledge/00-overview.png" alt="AVEN Knowledge Center" width="900">
 </div>
 
 知識庫是 RAG 背後的文件集合，可為 Chat 回合、Co-Writer 編輯、Book 生成與 Partner 對話提供依據。其特色在於可**選擇檢索引擎**：**LlamaIndex**（預設，混合 vector＋BM25，並可選用 cross-encoder reranking 與 exact-flat 或 HNSW FAISS 索引）、**PageIndex**（可推理的檢索並附頁面層級引用，支援託管式或自架 OSS）、**GraphRAG** 與 **LightRAG**（知識圖譜檢索）、**LightRAG Server**（透過 HTTP 連接的外部 LightRAG 執行個體負責檢索）、**WeKnora**（從自架部署中的知識庫檢索，無須建立本機索引或複製文件）、**Tencent IMA**（在 IMA 中整理的知識庫 — 透過其 OpenAPI 進行搜尋、瀏覽與寫回）、**MarginNote 4**（你的 MN4 學習資料 — 文件、摘錄、思維導圖卡片及彼此之間的連結 — 由該應用程式的 Add-on 推送匯入，並透過專用工具進行導覽）、**Kiwix**（透過 HTTP 提供的可搜尋 ZIM 封存檔，無須建立本機索引），或讓導師就地讀寫的已連結 **Obsidian** vault。每個知識庫都會繫結至單一引擎。
@@ -578,7 +578,7 @@ Book 會將選定來源轉換成互動式**活書**；它不是靜態 PDF，而�
 <summary><b>🌐 Learning Space — 技能、角色設定與可重複使用的情境</b></summary>
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/learning-space/00-overview.png" alt="DeepTutor Learning Space 中心" width="900">
+<img src="../../assets/figs/web-1.4.6+/learning-space/00-overview.png" alt="AVEN Learning Space 中心" width="900">
 </div>
 
 Learning Space 是資源庫、組織與個人化層。**Conversations & Materials** 包含 Chat History、支援搬移紀錄與匯出 Markdown 的筆記本，以及含答案與解說的題庫。從選定的題庫題目或 Personalized Learning 啟動 **Practice**，即可進行複習工作階段、錯題追蹤與定期複習。**Personalization** 包含角色設定、技能（`SKILL.md` 操作手冊）、一鍵安裝的 **MCP Services**，以及來自 [CLI-Anything](https://github.com/HKUDS/CLI-Anything) 型錄的 **CLI Apps**，每個應用程式的使用指南會按需載入。獨立的 **My Courses** 工作區會依科目歸納對話與導師討論串；每項資產只會出現在支援它的工作流程中。
@@ -595,13 +595,13 @@ Learning Space 是資源庫、組織與個人化層。**Conversations & Material
 <summary><b>🧠 Memory — 可檢視的個人化</b></summary>
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/memory/00-overview.png" alt="DeepTutor Memory 總覽" width="900">
+<img src="../../assets/figs/web-1.4.6+/memory/00-overview.png" alt="AVEN Memory 總覽" width="900">
 </div>
 
 Memory 是以檔案為基礎、可讀取、整理及稽核的三層系統；它刻意*不使用*隱藏的向量儲存區。**L1** 是工作區鏡像與僅附加的事件軌跡（`trace/<surface>/<date>.jsonl`）；**L2** 是各介面整理後的事實（`L2/<surface>.md`），並附有對 L1 實體的參照；**L3** 是跨介面的綜整（`L3/<profile|recent|scope|preferences>.md`），會記錄其貢獻來源 L2 介面。
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/memory/01-3%20layer%20memory%20graph.png" alt="DeepTutor Memory Graph" width="900">
+<img src="../../assets/figs/web-1.4.6+/memory/01-3%20layer%20memory%20graph.png" alt="AVEN Memory Graph" width="900">
 </div>
 
 Memory Graph 會呈現完整金字塔：L3 綜整位於中央、L2 位於中圈、L1 軌跡則在外圈，並提供精確的 L2 → L1 證據邊與 L3 → 貢獻來源介面連結。Memory 會追蹤 `chat`、`notebook`、`quiz`、`kb`、`book`、partner 與 `cowriter` 等介面；綜整器的 Update／Audit／Dedup 預算可在 **Settings → Memory** 調整。
@@ -612,7 +612,7 @@ Memory Graph 會呈現完整金字塔：L3 綜整位於中央、L2 位於中圈�
 <summary><b>⚙️ Settings — 統一控制中心</b></summary>
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/settings/00-setting%20overview.png" alt="DeepTutor Settings 中心" width="900">
+<img src="../../assets/figs/web-1.4.6+/settings/00-setting%20overview.png" alt="AVEN Settings 中心" width="900">
 </div>
 
 Settings 是操作控制中心，開啟時會顯示用於設定介面與模型輸出語言的 **General** 頁面。可搜尋的導覽選單連結至各個獨立頁面：**Personal** 包含 Workspaces、Data migration、Appearance 與 Usage statistics；**Learning & conversation** 包含起始提示、附件、Video Learning、學習者與監護人控制、Learning progress，以及 Memory；**Models & services** 包含 Providers、Language models、Task models、Embedding、Search、Voice 與 Multimodal generation；**Features & integrations** 包含工具、能力參數、Partners & agents，以及 Knowledge & documents。**System** 包含 Network、Runtime status 與 About；**Archived chats** 可搜尋、還原或永久刪除已封存的對話。Runtime status 包含後端健康狀況、常駐記憶體，以及評估各項能力阻礙、警告與建議的 **Readiness** 矩陣。Workspaces 讓不同主題的檔案與學習狀態保持獨立，Data migration 則提供經驗證的遷移與匯出功能。**供應商（provider）**保存廠商位址與憑證，供其服務模型重複使用；模型頁面可選擇已儲存的供應商，並設定模型名稱與能力。**任務模型**可為命名對話、撰寫起始提示等背景工作指定小型快速模型；留空時則使用目前的預設模型。Voice 集合語音合成與轉錄；Multimodal generation 集合影像與影片模型。Partners & agents 可設定本機代理程式執行框架與遠端 Hermes gateway。
@@ -625,14 +625,14 @@ Settings 是操作控制中心，開啟時會顯示用於設定介面與模型�
 **Video Learning** 位於 Settings → Learning & conversation，可設定 Reading 使用的 YouTube 字幕與 Invidious 存取。若要使用 Invidious，請設定由管理員管理的後端 API 來源（例如 `http://127.0.0.1:3000`）與瀏覽器可存取的公開來源、測試連線、選擇 Invidious 並儲存。Reading 新增素材對話框中的 **Browse Invidious** 可搜尋影片，並存取已連接的訂閱與播放清單。YouTube 播放使用官方隱私強化版播放器；缺少字幕的狀態會明確顯示，並限制導師可用的證據，但不會阻擋原生播放。安裝 `.[video-learning]` 可使用預設的 YouTube 字幕載入器。既有的 Watching 連結會遷移至 Reading，保留對話記錄、相容的逐字稿、筆記與進度；新的時間戳筆記則是 Reading 註解。Bilibili 使用自己的播放與字幕路徑。
 
 <div align="center">
-<img src="../../assets/figs/web-1.4.6+/settings/01-appearance%20settings.png" alt="DeepTutor 外觀設定與主題" width="900">
+<img src="../../assets/figs/web-1.4.6+/settings/01-appearance%20settings.png" alt="AVEN 外觀設定與主題" width="900">
 </div>
 
 大多數區段採用草稿後套用的流程，因此可先測試供應商再確認變更。你也可以直接在 Chat 中提出要求：助理會讀取目前設定、套用變更，並告知是否需要重新啟動或重新建立索引 — 在正式套用新模型前先行探測，因此不會把自己切換到無法連線的設定上。API key 絕不會經過模型，助理會改為替你開啟對應的表單。內建四種主題：Default、Cream、Dark 與 Glass。系統會刻意忽略專案根目錄的 `.env` 檔案；除非 `DEEPTUTOR_HOME` 或 `deeptutor start --home` 將應用程式指向其他位置，否則執行階段設定位於 `data/user/settings/*.json`。
 
-**OpenAI Codex OAuth（實驗性功能）。** 在 Settings → Providers 下新增 **OpenAI Codex** 後，會開啟瀏覽器登入自己的 ChatGPT 方案，因此不需要 `OPENAI_API_KEY`。Token 只會存放在 `data/system/user-secrets/<owner>/private/openai-codex/`；在多容器 Compose 部署中，此位置不屬於 exec 沙箱可觸及的任何目錄，而 DeepTutor 絕不會讀取或修改 `~/.codex` CLI 登入。模型清單來自該帳號的即時型錄；登入會發布設定檔，但只有在尚未設定 LLM 時，才會將其設為目前使用的模型。由於 token 授權的是個人方案，該設定檔不能透過使用者授權分享；每個帳號（包括一般使用者）都要自行登入。其登入卡片位於 Providers，產生的模型、型錄與登出狀態也只屬於該帳號。
+**OpenAI Codex OAuth（實驗性功能）。** 在 Settings → Providers 下新增 **OpenAI Codex** 後，會開啟瀏覽器登入自己的 ChatGPT 方案，因此不需要 `OPENAI_API_KEY`。Token 只會存放在 `data/system/user-secrets/<owner>/private/openai-codex/`；在多容器 Compose 部署中，此位置不屬於 exec 沙箱可觸及的任何目錄，而 AVEN 絕不會讀取或修改 `~/.codex` CLI 登入。模型清單來自該帳號的即時型錄；登入會發布設定檔，但只有在尚未設定 LLM 時，才會將其設為目前使用的模型。由於 token 授權的是個人方案，該設定檔不能透過使用者授權分享；每個帳號（包括一般使用者）都要自行登入。其登入卡片位於 Providers，產生的模型、型錄與登出狀態也只屬於該帳號。
 
-登入與按下 **Refresh models** 時，DeepTutor 會從官方 npm registry 讀取最新穩定版的 `@openai/codex`，並將其作為型錄請求的 `client_version`。這僅屬於中繼資料：並不會安裝、下載或升級 Codex CLI，且該 npm 請求不會夾帶任何 OAuth 憑證。探測動作設有三秒的時限與 64 KiB 的回應大小上限。若探測失敗，DeepTutor 會改用該帳號最近一次成功取得的版本；若尚無快取版本，則改用內建的備援版本。只有成功解析的即時型錄才會儲存新版本；驗證器絕不會跨版本或跨憑證世代重複使用。版本被拒絕或型錄結構不相容時，允許以先前版本重試一次；驗證失敗、達到速率限制與 TLS 失敗則不會被當成版本問題重試。手動重新整理失敗時會回報錯誤，而不是把舊的快取型錄當成已更新的結果呈現。
+登入與按下 **Refresh models** 時，AVEN 會從官方 npm registry 讀取最新穩定版的 `@openai/codex`，並將其作為型錄請求的 `client_version`。這僅屬於中繼資料：並不會安裝、下載或升級 Codex CLI，且該 npm 請求不會夾帶任何 OAuth 憑證。探測動作設有三秒的時限與 64 KiB 的回應大小上限。若探測失敗，AVEN 會改用該帳號最近一次成功取得的版本；若尚無快取版本，則改用內建的備援版本。只有成功解析的即時型錄才會儲存新版本；驗證器絕不會跨版本或跨憑證世代重複使用。版本被拒絕或型錄結構不相容時，允許以先前版本重試一次；驗證失敗、達到速率限制與 TLS 失敗則不會被當成版本問題重試。手動重新整理失敗時會回報錯誤，而不是把舊的快取型錄當成已更新的結果呈現。
 
 同一帳號的 token 更新，以及型錄驗證錯誤，都不會影響先前已成功記錄的版本歷史；但這不會讓已失效的模型資料或 ETag 重新變得可用。登出會清除該帳號的本機快取，包括版本歷史。一般的狀態讀取與推理呼叫不會查詢 npm。新的型錄項目不會取代你已選用的模型，也不會重新啟動學習工作階段；出現在型錄中並不代表已完整相容於推理協定。目前沒有背景版本更新程式，也沒有使用者可設定的版本選項。
 
@@ -644,7 +644,7 @@ Settings 是操作控制中心，開啟時會顯示用於設定介面與模型�
 ssh -N -L 1455:127.0.0.1:3782 <ssh-user>@<server-host>
 ```
 
-若 DeepTutor 回報備援 callback 連接埠 `1457`，請使用：
+若 AVEN 回報備援 callback 連接埠 `1457`，請使用：
 
 ```bash
 ssh -N -L 1457:127.0.0.1:3782 <ssh-user>@<server-host>
@@ -661,7 +661,7 @@ CLI 會顯示通道指令，接著立即嘗試開啟瀏覽器。在遠端部署�
 <details>
 <summary><b>👥 Multi-User — 共享部署</b> · 選用驗證、相互隔離的每位使用者工作區</summary>
 
-驗證功能**預設關閉**，DeepTutor 會以單一使用者模式執行。開啟後，一個 `data/` 目錄樹便能並列容納管理員工作區、相互隔離的每位使用者工作區，以及 partner 工作區：
+驗證功能**預設關閉**，AVEN 會以單一使用者模式執行。開啟後，一個 `data/` 目錄樹便能並列容納管理員工作區、相互隔離的每位使用者工作區，以及 partner 工作區：
 
 ```text
 data/
@@ -682,9 +682,9 @@ data/
 
 </details>
 
-## ⌨️ DeepTutor CLI — 代理程式原生介面
+## ⌨️ AVEN CLI — 代理程式原生介面
 
-一個 `deeptutor` 執行檔，提供兩種入口：給終端機使用者的互動式 **REPL**，以及讓其他代理程式驅動 DeepTutor 的結構化 **JSON**。兩者使用相同的能力、工具與知識庫。
+一個 `deeptutor` 執行檔，提供兩種入口：給終端機使用者的互動式 **REPL**，以及讓其他代理程式驅動 AVEN 的結構化 **JSON**。兩者使用相同的能力、工具與知識庫。
 
 <details>
 <summary><b>自行操作</b></summary>
@@ -707,7 +707,7 @@ deeptutor run deep_research "Survey 2026 papers on RAG" \
 <details>
 <summary><b>讓代理程式操作</b></summary>
 
-DeepTutor 從設計上就能*由其他代理程式操作*。對任何 `run` 加上 `--format json`，每個回合便會以 **NDJSON — 每行一個事件**（`content`、`tool_call`、`tool_result`、`done` 等）串流，且每行都會標上 `session_id`。執行流程可安全用於 headless 環境：若 `ask_user` 在沒有 TTY 的情況下暫停，系統會自動以空白回覆處理，而不會無限等待。
+AVEN 從設計上就能*由其他代理程式操作*。對任何 `run` 加上 `--format json`，每個回合便會以 **NDJSON — 每行一個事件**（`content`、`tool_call`、`tool_result`、`done` 等）串流，且每行都會標上 `session_id`。執行流程可安全用於 headless 環境：若 `ask_user` 在沒有 TTY 的情況下暫停，系統會自動以空白回覆處理，而不會無限等待。
 
 ```bash
 # One shot, machine-readable
@@ -750,7 +750,7 @@ repo 根目錄附有 [`SKILL.md`](../../SKILL.md)，這是一份精簡的 CLI �
 | `deeptutor config apply FILE [--check] [--home PATH]` | 不經提示套用設定 JSON，或僅驗證而不寫入設定 |
 | `deeptutor provider login <provider>` | 供應商驗證（`openai-codex` OAuth 登入；`github-copilot` GitHub 裝置登入；`codebuddy` 會驗證 CodeBuddy SDK 驗證狀態，並在需要時開始登入） |
 
-GitHub Copilot 憑證屬於已登入的 DeepTutor 擁有者，只會儲存在
+GitHub Copilot 憑證屬於已登入的 AVEN 擁有者，只會儲存在
 `<runtime-home>/data/system/user-secrets/<owner-id>/private/github-copilot/credentials.v1.json`，
 位於沙箱工作區之外。CLI／管理員的 Partners 使用管理員憑證；
 其他使用者須分別登入，Copilot 設定檔也不能透過模型授權分享。
@@ -781,12 +781,12 @@ python -m pip install -e ./packaging/deeptutor-cli
 
 ## 🧩 生態系 — EduHub 與技能社群
 
-DeepTutor 技能採用開放的 **Agent-Skills** 格式，也就是包含 `SKILL.md` 操作手冊（YAML frontmatter＋Markdown）與選用參考檔案的資料夾。這個格式並非 DeepTutor 專屬，因此任何支援此格式的 registry 都能成為你的知識庫來源。DeepTutor 內建我們以教育為核心的技能 registry **[EduHub](https://eduhub.deeptutor.info/)**，並將其設為預設 hub。
+AVEN 技能採用開放的 **Agent-Skills** 格式，也就是包含 `SKILL.md` 操作手冊（YAML frontmatter＋Markdown）與選用參考檔案的資料夾。這個格式並非 AVEN 專屬，因此任何支援此格式的 registry 都能成為你的知識庫來源。AVEN 內建我們以教育為核心的技能 registry **[EduHub](https://eduhub.deeptutor.info/)**，並將其設為預設 hub。
 
 <details>
-<summary><b>EduHub — DeepTutor 的技能生態系</b></summary>
+<summary><b>EduHub — AVEN 的技能生態系</b></summary>
 
-[**EduHub**](https://eduhub.deeptutor.info/) 是 DeepTutor 推出的社群中心，用於分享教學導向的代理程式技能，包括蘇格拉底式導師、單字卡建立工具、文章回饋、考試藍圖、概念解說等。它已整合至 DeepTutor，無須任何設定；只輸入 slug 或加上 `eduhub:` 前置字串都會解析至此。
+[**EduHub**](https://eduhub.deeptutor.info/) 是 AVEN 推出的社群中心，用於分享教學導向的代理程式技能，包括蘇格拉底式導師、單字卡建立工具、文章回饋、考試藍圖、概念解說等。它已整合至 AVEN，無須任何設定；只輸入 slug 或加上 `eduhub:` 前置字串都會解析至此。
 
 **尋找並安裝** — 在瀏覽器中開啟 **Learning Space → Skills → Import from EduHub**，即可瀏覽型錄並將技能直接下載到知識庫。若從終端機操作：
 
@@ -805,7 +805,7 @@ deeptutor skill publish ./my-skill                    # interactive: pick a trac
 deeptutor skill update                                # roll back or release a new version
 ```
 
-EduHub 也是獨立且相容於 ClawHub 的 registry，因此不是 DeepTutor 的代理程式（Claude Code、Codex 等）也能直接透過 `eduhub` CLI 使用：`npx eduhub install socratic-tutor`。
+EduHub 也是獨立且相容於 ClawHub 的 registry，因此不是 AVEN 的代理程式（Claude Code、Codex 等）也能直接透過 `eduhub` CLI 使用：`npx eduhub install socratic-tutor`。
 
 </details>
 
@@ -816,7 +816,7 @@ EduHub 也是獨立且相容於 ClawHub 的 registry，因此不是 DeepTutor �
 
 - 系統會先檢查 registry 的**安全性判定**；除非傳入 `--allow-unverified`，否則會拒絕標記有問題的套件；
 - 壓縮檔會進行防禦性解壓縮，並檢查路徑穿越、項目數量、大小、壓縮率、副檔名與符號連結；可執行位元會被移除，而無副檔名檔案仍允許保留；
-- frontmatter 會正規化成 DeepTutor 的結構描述，並**移除** `always:`，因此下載的技能無法強迫自己進入每一個系統提示；
+- frontmatter 會正規化成 AVEN 的結構描述，並**移除** `always:`，因此下載的技能無法強迫自己進入每一個系統提示；
 - 來源資訊（hub、版本、判定與安裝時間）會寫入 `.hub-lock.json`，供稽核與更新使用。
 
 在多使用者部署中，瀏覽器匯入會進入已驗證呼叫者的技能層，CLI 與管理員控制台安裝則以擁有者／管理員工作區為目標；管理員技能在授權前會對一般使用者保持隱藏及唯讀。
@@ -826,7 +826,7 @@ EduHub 也是獨立且相容於 ClawHub 的 registry，因此不是 DeepTutor �
 <details>
 <summary><b>同時相容於 ClawHub</b></summary>
 
-由於 DeepTutor 支援開放的 Agent-Skills 格式，**[ClawHub](https://clawhub.ai/)** 也是第一級來源，並與 EduHub 一同內建。可透過 hub 前置字串選擇：
+由於 AVEN 支援開放的 Agent-Skills 格式，**[ClawHub](https://clawhub.ai/)** 也是第一級來源，並與 EduHub 一同內建。可透過 hub 前置字串選擇：
 
 ```bash
 deeptutor skill search "git release notes" --hub clawhub
@@ -870,13 +870,13 @@ deeptutor skill install clawhub:udiedrichsen/stock-analysis
 
 ### 📮 聯絡方式
 
-DeepTutor 是由 [HKUDS](https://github.com/HKUDS) 團隊的 [Bingxi Zhao](https://github.com/pancacake) 主導的開放原始碼專案，並以**完全開放原始碼的形式**持續迭代，與社群共同打造。目前我們**不提供**任何形式的付費線上產品。如欲討論、分享構想或洽談合作，歡迎來信 **bingxizhao39@gmail.com**。
+AVEN 是由 [HKUDS](https://github.com/HKUDS) 團隊的 [Bingxi Zhao](https://github.com/pancacake) 主導的開放原始碼專案，並以**完全開放原始碼的形式**持續迭代，與社群共同打造。目前我們**不提供**任何形式的付費線上產品。如欲討論、分享構想或洽談合作，歡迎來信 **bingxizhao39@gmail.com**。
 
 ### 🙏 致謝
 
-衷心感謝香港大學 Data Intelligence Lab 主任 [**Chao Huang**](https://sites.google.com/view/chaoh)，以及 HKUDS 實驗室夥伴的熱情支持；特別感謝 [**Jiahao Zhang**](https://github.com/zzhtx258)、[**Zirui Guo**](https://github.com/LarFii) 與 [**Xubin Ren**](https://github.com/Re-bin)。我們也深深感謝**開放原始碼社群**；你們的 stars、issues、pull requests 與 discussions 每一天都在形塑 DeepTutor。
+衷心感謝香港大學 Data Intelligence Lab 主任 [**Chao Huang**](https://sites.google.com/view/chaoh)，以及 HKUDS 實驗室夥伴的熱情支持；特別感謝 [**Jiahao Zhang**](https://github.com/zzhtx258)、[**Zirui Guo**](https://github.com/LarFii) 與 [**Xubin Ren**](https://github.com/Re-bin)。我們也深深感謝**開放原始碼社群**；你們的 stars、issues、pull requests 與 discussions 每一天都在形塑 AVEN。
 
-DeepTutor 也站在許多傑出開放原始碼專案的肩膀上；它們同時提供了工具與靈感：
+AVEN 也站在許多傑出開放原始碼專案的肩膀上；它們同時提供了工具與靈感：
 
 | 專案 | 角色／啟發 |
 |:---|:---|
@@ -887,16 +887,16 @@ DeepTutor 也站在許多傑出開放原始碼專案的肩膀上；它們同時�
 | [**AI-Researcher**](https://github.com/HKUDS/AI-Researcher) | 自動化研究管線（*HKUDS*） |
 | [**OpenClaw**](https://github.com/openclaw/openclaw) | ClawHub 背後的開放代理程式閘道與技能生態系 |
 | [**Codex**](https://github.com/openai/codex) | 啟發 CLI 工作流程的代理程式原生程式設計 CLI |
-| [**Claude Code**](https://github.com/anthropics/claude-code) | 啟發 DeepTutor 代理程式迴圈的代理式程式設計 CLI |
+| [**Claude Code**](https://github.com/anthropics/claude-code) | 啟發 AVEN 代理程式迴圈的代理式程式設計 CLI |
 | [**ManimCat**](https://github.com/Wing900/ManimCat) | AI 驅動的 Math Animator 數學動畫生成 |
 
 ### 🗺️ Roadmap 與貢獻
 
-我們希望 DeepTutor 持續迭代與進步，最終成為回饋開放原始碼社群的一份禮物。我們會持續更新[**roadmap**](https://github.com/HKUDS/DeepTutor/issues/498)；歡迎到該處為項目投票或提出新構想。如果你想參與貢獻，請參閱[**貢獻指南**](../../CONTRIBUTING.md)，了解分支策略、程式碼規範與開始方式。
+我們希望 AVEN 持續迭代與進步，最終成為回饋開放原始碼社群的一份禮物。我們會持續更新[**roadmap**](https://github.com/HKUDS/DeepTutor/issues/498)；歡迎到該處為項目投票或提出新構想。如果你想參與貢獻，請參閱[**貢獻指南**](../../CONTRIBUTING.md)，了解分支策略、程式碼規範與開始方式。
 
 <div align="center">
 
-我們希望 DeepTutor 成為送給社群的一份禮物。🎁
+我們希望 AVEN 成為送給社群的一份禮物。🎁
 
 <a href="https://github.com/HKUDS/DeepTutor/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=HKUDS/DeepTutor&max=999" alt="貢獻者" />

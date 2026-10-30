@@ -117,7 +117,7 @@ const nextConfig = {
 
   // Keep the standalone bundle rooted at this frontend directory. Without an
   // explicit root, Next.js can mirror the absolute checkout path inside
-  // `.next-deeptutor/standalone`, while the DeepTutor launcher expects
+  // `.next-deeptutor/standalone`, while the AVEN launcher expects
   // `.next-deeptutor/standalone/server.js` directly.
   outputFileTracingRoot: __dirname,
 

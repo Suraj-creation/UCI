@@ -98,7 +98,7 @@ def test_real_stable_raw_bridge_reaches_processed(monkeypatch, tmp_path: Path) -
     working = tmp_path / "version-1"
     working.mkdir()
     source = tmp_path / "notes.md"
-    source.write_text("DeepTutor native LightRAG fixture.", encoding="utf-8")
+    source.write_text("AVEN native LightRAG fixture.", encoding="utf-8")
     staged = ingress.freeze_document(
         working,
         source,
@@ -150,7 +150,7 @@ def test_real_stable_sidecar_bridge_reaches_processed(monkeypatch, tmp_path: Pat
             markdown="# Structured fixture",
             blocks=[
                 {"type": "text", "text": "Structured fixture", "text_level": 1, "page_idx": 0},
-                {"type": "text", "text": "DeepTutor structured body.", "page_idx": 0},
+                {"type": "text", "text": "AVEN structured body.", "page_idx": 0},
                 {
                     "type": "table",
                     "table_body": "<table><tr><td>value</td></tr></table>",

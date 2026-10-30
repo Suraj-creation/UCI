@@ -90,13 +90,13 @@ async def test_real_pptx_exec_stays_in_outputs_and_is_presented(
             "import zipfile\n"
             "prs = Presentation()\n"
             "slide = prs.slides.add_slide(prs.slide_layouts[0])\n"
-            "slide.shapes.title.text = 'DeepTutor PPTX smoke test'\n"
+            "slide.shapes.title.text = 'AVEN PPTX smoke test'\n"
             "slide.placeholders[1].text = 'Generated through unified exec'\n"
             "path = 'deeptutor_smoke.pptx'\n"
             "prs.save(path)\n"
             "reopened = Presentation(path)\n"
             "assert len(reopened.slides) == 1\n"
-            "assert reopened.slides[0].shapes.title.text == 'DeepTutor PPTX smoke test'\n"
+            "assert reopened.slides[0].shapes.title.text == 'AVEN PPTX smoke test'\n"
             "with zipfile.ZipFile(path) as package:\n"
             "    assert 'ppt/presentation.xml' in package.namelist()\n"
             "print('verified deeptutor_smoke.pptx')\n"
@@ -185,5 +185,5 @@ async def test_real_pptx_exec_stays_in_outputs_and_is_presented(
         }
     ]
     await fill_preview_text(preview_attachments)
-    assert "DeepTutor PPTX smoke test" in preview_attachments[0]["extracted_text"]
+    assert "AVEN PPTX smoke test" in preview_attachments[0]["extracted_text"]
     assert "Verified revision" in preview_attachments[0]["extracted_text"]

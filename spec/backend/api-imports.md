@@ -23,8 +23,8 @@ Transport boundary: 2 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/imports.py:import_chat_history]`: `async import_chat_history(payload: ChatHistoryImportRequest) -> dict[str, Any]`. Imported DeepTutor calls: `get_sqlite_session_store`, `make_imported_session_id`.
-- `[deeptutor/api/routers/imports.py:list_imported_chat_history]`: `async list_imported_chat_history(limit: int=Query(default=50, ge=1, le=200), offset: int=Query(default=0, ge=0)) -> dict[str, Any]`. Imported DeepTutor calls: `get_sqlite_session_store`.
+- `[deeptutor/api/routers/imports.py:import_chat_history]`: `async import_chat_history(payload: ChatHistoryImportRequest) -> dict[str, Any]`. Imported AVEN calls: `get_sqlite_session_store`, `make_imported_session_id`.
+- `[deeptutor/api/routers/imports.py:list_imported_chat_history]`: `async list_imported_chat_history(limit: int=Query(default=50, ge=1, le=200), offset: int=Query(default=0, ge=0)) -> dict[str, Any]`. Imported AVEN calls: `get_sqlite_session_store`.
 
 ### Local schema / class surface
 
@@ -43,7 +43,7 @@ These rules come from class-validator bodies as well as Field declarations. Cond
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.services.session`.
+- Direct AVEN imports: `deeptutor.services.session`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/imports`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

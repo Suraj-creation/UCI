@@ -83,12 +83,12 @@ async def _run_turn(app: Any, request: dict[str, Any]) -> dict[str, Any]:
     # ContextVar reset fails (deeptutor/services/workspace/context.py:101).
     stream = app.stream_turn(turn["id"])
     try:
-        async for event in stream:
-            if first_content is None and _is_answer_content(event):
-                first_content = time.perf_counter() - started
-            if event.get("type") == "done":
-                status = (event.get("metadata") or {}).get("status")
-                break
+            async for event in stream:
+                if first_content is None and _is_answer_content(event):
+                    first_content = time.perf_counter() - started
+                if event.get("type") == "done":
+                    status = (event.get("metadata") or {}).get("status")
+                    break
     finally:
         await stream.aclose()
     # DONE is published before the turn row settles; the next turn in this

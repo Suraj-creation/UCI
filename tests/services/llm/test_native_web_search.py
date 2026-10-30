@@ -2,7 +2,7 @@
 
 Covers the four seams a native web search crosses:
 
-* ``convert_tools`` — DeepTutor's ``web_search`` function tool declared as the
+* ``convert_tools`` — AVEN's ``web_search`` function tool declared as the
   provider's native ``{"type": "web_search"}`` tool.
 * provider gating — only DeepSeek's supported Responses model takes this path.
 * parsing — ``web_search_call`` remains provider metadata and the answer is

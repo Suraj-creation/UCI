@@ -111,7 +111,7 @@ The table records surrounding local branch/exception contexts, not a claim that 
 | `if not transitioned` | `asyncio.CancelledError` | [deeptutor/services/session/turns/executor.py:TurnExecutor._run_turn] |
 | `except PathLeaseConflictError` | `RuntimeError` | [deeptutor/services/session/turns/learning_adapter.py:LearningTurnAdapter._acquire_mastery_path_lease] |
 | `if expected and requested_path_id != expected` | `RuntimeError` | [deeptutor/services/session/turns/learning_adapter.py:LearningTurnAdapter._validate_mastery_session_topic] |
-| `if self._turns_blocked_for_update_locked()` | `RuntimeError` — DeepTutor is preparing an update; try again after it reconnects | [deeptutor/services/session/turns/lifecycle.py:TurnLifecycle._ensure_accepting_turns] |
+| `if self._turns_blocked_for_update_locked()` | `RuntimeError` — AVEN is preparing an update; try again after it reconnects | [deeptutor/services/session/turns/lifecycle.py:TurnLifecycle._ensure_accepting_turns] |
 | `if active_scope is not None and active_scope.archived` | `RuntimeError` — Restore this workspace before starting a conversation. | [deeptutor/services/session/turns/request_preparer.py:TurnRequestPreparer.start_turn] |
 | `if payload.get('session_id') and await self.store.get_session(payload['session_id']) is None` | `RuntimeError` — Conversation not found in this workspace. | [deeptutor/services/session/turns/request_preparer.py:TurnRequestPreparer.start_turn] |
 

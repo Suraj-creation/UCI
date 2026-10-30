@@ -39,28 +39,28 @@ Transport boundary: 22 explicit mounted method/path registrations. The table bel
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/partner_groups.py:list_partner_groups]`: `async list_partner_groups()`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:list_discussion_modes]`: `async list_discussion_modes()`. Imported DeepTutor calls: `discussion_mode_registry.describe`.
-- `[deeptutor/api/routers/partner_groups.py:list_shared_memory_types]`: `async list_shared_memory_types()`. Imported DeepTutor calls: `shared_memory_registry.describe`.
-- `[deeptutor/api/routers/partner_groups.py:create_partner_group]`: `async create_partner_group(payload: CreatePartnerGroupRequest)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:get_partner_group]`: `async get_partner_group(group_id: str)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:update_partner_group]`: `async update_partner_group(group_id: str, payload: UpdatePartnerGroupRequest)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:delete_partner_group]`: `async delete_partner_group(group_id: str)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:partner_group_history]`: `async partner_group_history(group_id: str, session_key: str=Query('default', min_length=1, max_length=120), limit: int=Query(200, ge=1, le=500))`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:list_partner_group_sessions]`: `async list_partner_group_sessions(group_id: str)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:create_partner_group_session]`: `async create_partner_group_session(group_id: str)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:delete_partner_group_session]`: `async delete_partner_group_session(group_id: str, session_key: str)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:partner_group_whiteboard]`: `async partner_group_whiteboard(group_id: str, limit: int=Query(200, ge=1, le=500))`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:pin_partner_group_whiteboard]`: `async pin_partner_group_whiteboard(group_id: str, payload: WhiteboardPinRequest)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:unpin_partner_group_whiteboard]`: `async unpin_partner_group_whiteboard(group_id: str, event_id: str)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:partner_group_invocations]`: `async partner_group_invocations(group_id: str, session_key: str=Query('default', min_length=1, max_length=120), limit: int=Query(200, ge=1, le=500))`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:create_partner_invocation]`: `async create_partner_invocation(group_id: str, payload: CreatePartnerInvocationRequest)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:send_partner_group_message]`: `async send_partner_group_message(group_id: str, payload: PartnerGroupMessageRequest)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:retry_partner_group_seat]`: `async retry_partner_group_seat(group_id: str, turn_id: str, partner_id: str, payload: PartnerSeatRetryRequest)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:summarize_partner_group_round]`: `async summarize_partner_group_round(group_id: str, turn_id: str, payload: RoundSummaryRequest)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:approve_partner_invocation]`: `async approve_partner_invocation(group_id: str, invocation_id: str, payload: PartnerInvocationActionRequest)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:reject_partner_invocation]`: `async reject_partner_invocation(group_id: str, invocation_id: str, payload: PartnerInvocationActionRequest)`. Imported DeepTutor calls: `get_partner_group_manager`.
-- `[deeptutor/api/routers/partner_groups.py:partner_group_ws]`: `async partner_group_ws(ws: WebSocket, group_id: str)`. Stream Group messages plus owner-visible, speaker-scoped traces. Imported DeepTutor calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:list_partner_groups]`: `async list_partner_groups()`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:list_discussion_modes]`: `async list_discussion_modes()`. Imported AVEN calls: `discussion_mode_registry.describe`.
+- `[deeptutor/api/routers/partner_groups.py:list_shared_memory_types]`: `async list_shared_memory_types()`. Imported AVEN calls: `shared_memory_registry.describe`.
+- `[deeptutor/api/routers/partner_groups.py:create_partner_group]`: `async create_partner_group(payload: CreatePartnerGroupRequest)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:get_partner_group]`: `async get_partner_group(group_id: str)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:update_partner_group]`: `async update_partner_group(group_id: str, payload: UpdatePartnerGroupRequest)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:delete_partner_group]`: `async delete_partner_group(group_id: str)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:partner_group_history]`: `async partner_group_history(group_id: str, session_key: str=Query('default', min_length=1, max_length=120), limit: int=Query(200, ge=1, le=500))`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:list_partner_group_sessions]`: `async list_partner_group_sessions(group_id: str)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:create_partner_group_session]`: `async create_partner_group_session(group_id: str)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:delete_partner_group_session]`: `async delete_partner_group_session(group_id: str, session_key: str)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:partner_group_whiteboard]`: `async partner_group_whiteboard(group_id: str, limit: int=Query(200, ge=1, le=500))`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:pin_partner_group_whiteboard]`: `async pin_partner_group_whiteboard(group_id: str, payload: WhiteboardPinRequest)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:unpin_partner_group_whiteboard]`: `async unpin_partner_group_whiteboard(group_id: str, event_id: str)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:partner_group_invocations]`: `async partner_group_invocations(group_id: str, session_key: str=Query('default', min_length=1, max_length=120), limit: int=Query(200, ge=1, le=500))`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:create_partner_invocation]`: `async create_partner_invocation(group_id: str, payload: CreatePartnerInvocationRequest)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:send_partner_group_message]`: `async send_partner_group_message(group_id: str, payload: PartnerGroupMessageRequest)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:retry_partner_group_seat]`: `async retry_partner_group_seat(group_id: str, turn_id: str, partner_id: str, payload: PartnerSeatRetryRequest)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:summarize_partner_group_round]`: `async summarize_partner_group_round(group_id: str, turn_id: str, payload: RoundSummaryRequest)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:approve_partner_invocation]`: `async approve_partner_invocation(group_id: str, invocation_id: str, payload: PartnerInvocationActionRequest)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:reject_partner_invocation]`: `async reject_partner_invocation(group_id: str, invocation_id: str, payload: PartnerInvocationActionRequest)`. Imported AVEN calls: `get_partner_group_manager`.
+- `[deeptutor/api/routers/partner_groups.py:partner_group_ws]`: `async partner_group_ws(ws: WebSocket, group_id: str)`. Stream Group messages plus owner-visible, speaker-scoped traces. Imported AVEN calls: `get_partner_group_manager`.
 
 ### Local schema / class surface
 
@@ -75,7 +75,7 @@ Transport boundary: 22 explicit mounted method/path registrations. The table bel
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.auth`, `deeptutor.multi_user.context`, `deeptutor.services.partner_groups`.
+- Direct AVEN imports: `deeptutor.api.routers.auth`, `deeptutor.multi_user.context`, `deeptutor.services.partner_groups`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/partner-groups`, `ws_router` at `/ws/partner-groups`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

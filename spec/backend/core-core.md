@@ -35,7 +35,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 - `class InteractionState()` [deeptutor/core/context.py:InteractionState] — Mutable state exchanged between the loop and interactive tools.
 - `class CapabilityOutput()` [deeptutor/core/context.py:CapabilityOutput] — Structured terminal output published by a turn capability.
 - `class UnifiedContext()` [deeptutor/core/context.py:UnifiedContext] — Everything a capability or tool needs to process a single user turn. Attributes: session_id: Persistent conversation identifier. user_message: The current user input. conversation_history: Previous messages in OpenAI format. enabled_tools: Tool names the user has toggled on (Level 1). ``None`` me...
-- `class DeepTutorError(Exception)` [deeptutor/core/errors.py:DeepTutorError] — Base class for all application errors in DeepTutor.
+- `class DeepTutorError(Exception)` [deeptutor/core/errors.py:DeepTutorError] — Base class for all application errors in AVEN.
 - `class ConfigurationError(DeepTutorError)` [deeptutor/core/errors.py:ConfigurationError] — Raised when there's a configuration-related error.
 - `class ValidationError(DeepTutorError)` [deeptutor/core/errors.py:ValidationError] — Raised when input validation fails.
 - `class ServiceError(DeepTutorError)` [deeptutor/core/errors.py:ServiceError] — Base class for service layer errors.

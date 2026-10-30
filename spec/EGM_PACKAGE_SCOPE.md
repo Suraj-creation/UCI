@@ -1,4 +1,4 @@
-# DeepTutor EGM package scope
+# AVEN EGM package scope
 
 Preparation snapshot: 2026-10-29 (Asia/Calcutta), repository HEAD `a31d82624c27d75f4e771d4fcb78dce16470b383`.
 

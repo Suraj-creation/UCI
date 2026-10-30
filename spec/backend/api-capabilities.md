@@ -26,7 +26,7 @@ Transport boundary: 1 explicit mounted method/path registrations. The table belo
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.runtime.registry.capability_registry`.
+- Direct AVEN imports: `deeptutor.runtime.registry.capability_registry`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/capabilities`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

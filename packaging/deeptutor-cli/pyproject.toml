@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "deeptutor-cli"
 dynamic = ["version"]
-description = "CLI-only distribution for DeepTutor"
+description = "CLI-only distribution for AVEN"
 # Match the main package: Python 3.14 is supported, while the forward cap keeps
 # future interpreters out until compiled dependencies publish compatible wheels.
 requires-python = ">=3.11,<3.15"

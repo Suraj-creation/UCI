@@ -11,10 +11,10 @@ Every source file owned by this contract is listed below; nested packages are in
 | File | Source role |
 | --- | --- |
 | `deeptutor/services/partner_groups/__init__.py` | First-class Partner Group services. |
-| `deeptutor/services/partner_groups/consultation.py` | The idle boundary between a live Group discussion and DeepTutor's answer. |
+| `deeptutor/services/partner_groups/consultation.py` | The idle boundary between a live Group discussion and AVEN's answer. |
 | `deeptutor/services/partner_groups/manager.py` | Application service coordinating Group storage, routing and Partner turns. |
 | `deeptutor/services/partner_groups/memory.py` | Extensible shared-memory registry; the first implementation is a whiteboard. |
-| `deeptutor/services/partner_groups/models.py` | Domain models for first-class groups of DeepTutor Partners. |
+| `deeptutor/services/partner_groups/models.py` | Domain models for first-class groups of AVEN Partners. |
 | `deeptutor/services/partner_groups/modes.py` | Discussion-mode protocol and built-in Partner Group implementations. |
 | `deeptutor/services/partner_groups/store.py` | User-scoped atomic storage for Partner Groups and speaker-aware transcripts. |
 

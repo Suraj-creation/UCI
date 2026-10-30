@@ -274,7 +274,7 @@ async def test_evidence_matches_across_margin_line_numbers(monkeypatch):
     async def complete(**_kwargs):
         return _model_response(
             evidence="fall short in delivering personalized, guided feedback. "
-            "To bridge this gap, we present DeepTutor"
+            "To bridge this gap, we present AVEN"
         )
 
     monkeypatch.setattr("deeptutor.reading.quiz.complete", complete)

@@ -64,7 +64,7 @@ def test_mapping_falls_back_when_model_dump_is_unusable() -> None:
 
 
 def test_counts_from_plain_dict() -> None:
-    # The shape DeepTutor's own TutorStreamChunk and native adapters emit.
+    # The shape AVEN's own TutorStreamChunk and native adapters emit.
     assert token_counts(
         {"prompt_tokens": 1200, "completion_tokens": 400, "total_tokens": 1600}
     ) == {

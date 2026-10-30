@@ -345,7 +345,7 @@ export default memo(function ChatComposer({
   onSelectPartnerGroup?: (id: string | null) => void;
   selectedAgent?: string | null;
   onSelectAgent?: (name: string | null) => void;
-  /** Max times DeepTutor may consult the selected agent this turn. */
+  /** Max times AVEN may consult the selected agent this turn. */
   subagentBudget?: number | null;
   onSubagentBudgetChange?: (budget: number) => void;
   llmOptions: LLMOption[];

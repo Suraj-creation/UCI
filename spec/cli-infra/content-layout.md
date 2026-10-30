@@ -66,7 +66,7 @@ Structure-only runtime-data inventory and repository documentation/example asset
 - `[examples/plugins/learning_echo/learning_echo/worker.py:run_capability]`: `run_capability(context: dict[str, Any])`. 
 - `[examples/plugins/learning_echo/learning_echo/worker.py:handle_http]`: `handle_http(http: dict[str, Any])`. 
 
-The Learning Echo worker `[examples/plugins/learning_echo/learning_echo/worker.py:main]` reads one JSON stdin request and writes one JSON stdout response without importing host DeepTutor modules. It supports describe_tool/execute_tool/describe_capability/run_capability/handle_http. Tool execution rejects blank messages; capability execution emits a responding content event; HTTP handling returns a no-store echo envelope. Its frontend app.js writes the status DOM element in the restricted asset context. The example package initializer is a docstring-only marker.
+The Learning Echo worker `[examples/plugins/learning_echo/learning_echo/worker.py:main]` reads one JSON stdin request and writes one JSON stdout response without importing host AVEN modules. It supports describe_tool/execute_tool/describe_capability/run_capability/handle_http. Tool execution rejects blank messages; capability execution emits a responding content event; HTTP handling returns a no-store echo envelope. Its frontend app.js writes the status DOM element in the restricted asset context. The example package initializer is a docstring-only marker.
 
 ## Depends on / used by
 

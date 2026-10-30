@@ -27,7 +27,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/llm/provider_core/codebuddy_models.py` | Model catalog lookup for CodeBuddy. |
 | `deeptutor/services/llm/provider_core/codebuddy_provider.py` | CodeBuddy Agent SDK provider. |
 | `deeptutor/services/llm/provider_core/github_copilot_provider.py` | GitHub Copilot provider backed by a persisted GitHub device login. |
-| `deeptutor/services/llm/provider_core/openai_codex_provider.py` | OpenAI Codex Responses provider backed by DeepTutor's private OAuth service. |
+| `deeptutor/services/llm/provider_core/openai_codex_provider.py` | OpenAI Codex Responses provider backed by AVEN's private OAuth service. |
 | `deeptutor/services/llm/provider_core/openai_compat_provider.py` | OpenAI-compatible provider for all non-Anthropic LLM APIs. |
 | `deeptutor/services/llm/provider_core/openai_responses/__init__.py` | Shared helpers for Responses API providers. |
 | `deeptutor/services/llm/provider_core/openai_responses/converters.py` | Convert Chat Completions messages/tools to Responses API format. |

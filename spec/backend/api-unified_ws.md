@@ -41,7 +41,7 @@ Mutating commands go through TurnApplicationService. Subscription/active checks 
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.contracts.turn_protocol`, `deeptutor.api.routers.auth`, `deeptutor.app.container`, `deeptutor.multi_user.context`, `deeptutor.services.workspace.models`.
+- Direct AVEN imports: `deeptutor.api.contracts.turn_protocol`, `deeptutor.api.routers.auth`, `deeptutor.app.container`, `deeptutor.multi_user.context`, `deeptutor.services.workspace.models`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

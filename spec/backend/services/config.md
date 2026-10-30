@@ -22,13 +22,13 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/config/model_catalog.py` | Defines `_is_secret_field`, `_redact_secret_value`, `_redact_profile`, `redact_catalog_secrets`, `_restore_secret_value`, `_restore_profile_secrets`, `restore_catalog_secrets`, `_service_shell`, `_search_shell`, `_normalize_model_capabilities`, `_normalize_profile_api_format`, `_connection_base_url_for`. |
 | `deeptutor/services/config/origins.py` | Defines `_raw_origin_items`, `normalize_origin`, `normalize_origins`. |
 | `deeptutor/services/config/provider_links.py` | Provider references layered over legacy profiles, preserving all model IDs. |
-| `deeptutor/services/config/provider_runtime.py` | Nanobot-style normalized runtime configuration for DeepTutor. |
+| `deeptutor/services/config/provider_runtime.py` | Nanobot-style normalized runtime configuration for AVEN. |
 | `deeptutor/services/config/readiness.py` | Value-free capability readiness matrix for the Settings overview. |
 | `deeptutor/services/config/runtime_settings.py` | Defines `_coerce_bool`, `_coerce_int`, `_coerce_clamped_int`, `_coerce_port`, `_coerce_origins`, `_deepcopy_default`, `_json_object`, `_string`, `_host_list`, `_string_or_list`, `RuntimeSettingsService`, `_bool_env`. |
 | `deeptutor/services/config/settings_draft.py` | Unapplied settings, held off the runtime path. |
 | `deeptutor/services/config/settings_presets.py` | Value-free named Settings presets. |
 | `deeptutor/services/config/settings_profile.py` | Value-free Settings profile export and review-only import diff. |
-| `deeptutor/services/config/settings_spec.py` | Machine-readable description of what a DeepTutor install can be told to be. |
+| `deeptutor/services/config/settings_spec.py` | Machine-readable description of what a AVEN install can be told to be. |
 | `deeptutor/services/config/test_runner.py` | Defines `_redact`, `_coerce_int`, `_coerce_float`, `TestRun`, `ConfigTestRunner`, `get_config_test_runner`. |
 
 ## Interface

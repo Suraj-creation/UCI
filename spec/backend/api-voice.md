@@ -19,8 +19,8 @@ Transport boundary: 2 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/voice.py:text_to_speech]`: `async text_to_speech(payload: TTSRequest) -> Response`. Synthesize ``text`` to audio using the active TTS provider. Imported DeepTutor calls: `_parse_pcm_content_type`, `_pcm16_to_wav`, `synthesize_speech`.
-- `[deeptutor/api/routers/voice.py:speech_to_text]`: `async speech_to_text(file: UploadFile=File(...), language: str \| None=Form(default=None)) -> dict[str, str]`. Transcribe an uploaded audio clip using the active STT provider. Imported DeepTutor calls: `transcribe_audio`.
+- `[deeptutor/api/routers/voice.py:text_to_speech]`: `async text_to_speech(payload: TTSRequest) -> Response`. Synthesize ``text`` to audio using the active TTS provider. Imported AVEN calls: `_parse_pcm_content_type`, `_pcm16_to_wav`, `synthesize_speech`.
+- `[deeptutor/api/routers/voice.py:speech_to_text]`: `async speech_to_text(file: UploadFile=File(...), language: str \| None=Form(default=None)) -> dict[str, str]`. Transcribe an uploaded audio clip using the active STT provider. Imported AVEN calls: `transcribe_audio`.
 
 ### Local schema / class surface
 
@@ -28,7 +28,7 @@ Transport boundary: 2 explicit mounted method/path registrations. The table belo
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.services.voice`, `deeptutor.services.voice.audio`, `deeptutor.services.voice.base`.
+- Direct AVEN imports: `deeptutor.services.voice`, `deeptutor.services.voice.audio`, `deeptutor.services.voice.base`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/voice`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

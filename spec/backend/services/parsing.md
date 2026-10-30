@@ -103,9 +103,9 @@ The following selectors identify implementation owners. Signatures retain source
 - `docling_models_dir() -> Path` — [deeptutor/services/parsing/engines/docling/engine.py:docling_models_dir]. Docling's default model cache, where ``docling-tools models download`` writes (honors the ``DOCLING_CACHE_DIR`` override; default ~/.cache/docling).
 - `DoclingParser` — [deeptutor/services/parsing/engines/docling/engine.py:DoclingParser].
 - `DoclingParser.parse(self, source_path: Path, workdir: Path, *, config: DoclingConfig, on_output: Optional[Callable[[str], None]]=None) -> None` — [deeptutor/services/parsing/engines/docling/engine.py:DoclingParser.parse].
-- `docling_supported_formats() -> frozenset[str]` — [deeptutor/services/parsing/engines/docling/formats.py:docling_supported_formats]. Return the formats supported by DeepTutor's Docling compatibility floor.
+- `docling_supported_formats() -> frozenset[str]` — [deeptutor/services/parsing/engines/docling/formats.py:docling_supported_formats]. Return the formats supported by AVEN's Docling compatibility floor.
 - `installed_docling_version() -> str` — [deeptutor/services/parsing/engines/docling/formats.py:installed_docling_version].
-- `docling_version_is_current(version: str | None=None) -> bool` — [deeptutor/services/parsing/engines/docling/formats.py:docling_version_is_current]. Whether ``version`` satisfies DeepTutor's Docling compatibility floor.
+- `docling_version_is_current(version: str | None=None) -> bool` — [deeptutor/services/parsing/engines/docling/formats.py:docling_version_is_current]. Whether ``version`` satisfies AVEN's Docling compatibility floor.
 - `parse_local(source_path: Path, workdir: Path, *, config: DoclingConfig, on_output: Optional[Callable[[str], None]]=None) -> None` — [deeptutor/services/parsing/engines/docling/local_worker.py:parse_local]. Convert one document in a fresh interpreter and stream worker output.
 - `main(argv: Optional[Sequence[str]]=None) -> int` — [deeptutor/services/parsing/engines/docling/local_worker.py:main].
 - `parse_remote(source_path: Path, workdir: Path, config: DoclingConfig, *, on_output: Callable[[str], None] | None=None) -> None` — [deeptutor/services/parsing/engines/docling/remote.py:parse_remote]. Send ``source_path`` to the Docling Serve server; write ``<stem>.md``.

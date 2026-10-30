@@ -634,7 +634,7 @@ export default function ChatWorkspace() {
     prefillInputRef.current?.(text);
   }, []);
 
-  // A message handed over by another page (Settings' "set up with DeepTutor"
+  // A message handed over by another page (Settings' "set up with AVEN"
   // button). Prefilled rather than sent: the user reads what will be asked and
   // presses enter themselves. Consumed once, so a refresh does not retype it.
   //
@@ -1911,7 +1911,7 @@ export default function ChatWorkspace() {
     () => state.knowledgeBases.find((name) => agentNameSet.has(name)) ?? null,
     [state.knowledgeBases, agentNameSet],
   );
-  // How many times DeepTutor may consult the selected agent this turn. Seeded
+  // How many times AVEN may consult the selected agent this turn. Seeded
   // from the configured default; the composer's stepper overrides it per turn.
   const [subagentBudget, setSubagentBudget] = useState<number | null>(null);
   const [selectedPartner, setSelectedPartner] = useState<string | null>(null);
@@ -2028,7 +2028,7 @@ export default function ChatWorkspace() {
         config = buildResearchWSConfig(researchConfig);
       }
       // When a connected agent is selected, carry the per-turn consult budget
-      // (how many times DeepTutor may ask it) so the subagent capability uses it.
+      // (how many times AVEN may ask it) so the subagent capability uses it.
       if (selectedAgent && subagentBudget) {
         config = { ...(config ?? {}), subagent_consult_budget: subagentBudget };
       }
@@ -2617,7 +2617,7 @@ export default function ChatWorkspace() {
                   <div className="w-full max-w-[960px] flex items-center justify-center gap-4">
                     <img
                       src="/logo_black.png"
-                      alt="DeepTutor"
+                      alt="AVEN"
                       width={40}
                       height={40}
                       className="h-10 w-10 select-none"
@@ -2738,7 +2738,7 @@ export default function ChatWorkspace() {
                       type="button"
                       onPointerDown={(event) => event.preventDefault()}
                       onClick={openSelectionTutor}
-                      aria-label={t("Ask Little Tutor")}
+                      aria-label={t("Ask Little Aven")}
                       className="fixed z-[45] inline-flex h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--foreground)] px-3 text-[12px] font-medium text-[var(--background)] shadow-lg transition-transform hover:-translate-y-0.5"
                       style={{
                         left: selectionTutorPrompt.left,
@@ -2746,7 +2746,7 @@ export default function ChatWorkspace() {
                       }}
                     >
                       <GraduationCap size={15} strokeWidth={1.8} />
-                      {t("Ask Little Tutor")}
+                      {t("Ask Little Aven")}
                     </button>
                   ) : null}
                   <TurnNavigator
@@ -3061,7 +3061,7 @@ function SubagentTabWatcher({
   viewerPanelRef: React.MutableRefObject<SessionViewerPanelHandle | null>;
 }) {
   useEffect(() => {
-    // Group by turn so all of one turn's consults (DeepTutor may ask the agent
+    // Group by turn so all of one turn's consults (AVEN may ask the agent
     // several questions in a row, each its own tool call) land in one tab as a
     // single running dialogue; fall back to the call id when no turn is set.
     const groups = new Map<string, { label: string; events: StreamEvent[] }>();

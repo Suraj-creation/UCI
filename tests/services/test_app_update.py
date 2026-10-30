@@ -20,7 +20,7 @@ def _client_factory(payload: dict, *, status_code: int = 200):
 def _release(**overrides: object) -> dict:
     payload = {
         "tag_name": "v1.7.0",
-        "name": "DeepTutor 1.7",
+        "name": "AVEN 1.7",
         "published_at": "2026-08-30T00:00:00Z",
         "html_url": "https://github.com/HKUDS/DeepTutor/releases/tag/v1.7.0",
         "body": "A stable release.",
@@ -130,7 +130,7 @@ async def test_release_excerpt_is_clean_plain_text() -> None:
         client_factory=_client_factory(
             _release(
                 body=(
-                    "# DeepTutor release notes\n\n"
+                    "# AVEN release notes\n\n"
                     "**Release Date:** 2026.08.30\n\n"
                     "Use the [new updater](https://example.com) with **one confirmation**."
                 )
@@ -229,7 +229,7 @@ def test_detect_installation_prefers_source_checkout_when_metadata_is_shadowed(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    checkout_root = tmp_path / "DeepTutor"
+    checkout_root = tmp_path / "AVEN"
     module_path = checkout_root / "deeptutor" / "services" / "app_update.py"
     module_path.parent.mkdir(parents=True)
     module_path.touch()

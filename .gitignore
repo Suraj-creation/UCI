@@ -1,5 +1,5 @@
 # ============================================
-# DeepTutor Project .gitignore
+# AVEN Project .gitignore
 # ============================================
 
 # ============================================
@@ -222,7 +222,7 @@ $RECYCLE.BIN/
 *.backup
 
 # Local scripts
-启动 DeepTutor.bat
+启动 AVEN.bat
 
 # ============================================
 # Testing and Coverage

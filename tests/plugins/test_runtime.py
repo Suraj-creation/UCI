@@ -30,7 +30,7 @@ def _raw_manifest() -> dict:
         "name": "Learning Echo Example",
         "version": "1.0.0",
         "description_i18n": {"en": "Example"},
-        "author": "DeepTutor",
+        "author": "AVEN",
         "license": "Apache-2.0",
         "homepage": "https://example.com",
         "source_url": "https://example.com/source",

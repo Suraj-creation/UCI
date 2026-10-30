@@ -47,7 +47,7 @@ async function askLittleTutorAbout(page: Page, phrase: string): Promise<void> {
   await page.getByRole("button", { name: /Ask Little Tutor/i }).evaluate((el) => (el as HTMLButtonElement).click());
 }
 
-/** The Little Tutor tab's composer (not the main chat composer). */
+/** The Little Aven tab's composer (not the main chat composer). */
 function tutorComposer(page: Page) {
   return page.getByPlaceholder("Ask anything about this question, your answer, or the AI judgment.");
 }

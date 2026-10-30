@@ -54,17 +54,17 @@ Transport boundary: 34 explicit mounted method/path registrations. The table bel
 - `[deeptutor/api/routers/book.py:health_check]`: `async health_check() -> dict[str, str]`.
 - `[deeptutor/api/routers/book.py:estimate_basis]`: `async estimate_basis(depth: str='standard') -> dict[str, Any]`. Per-chapter generation cost, keyed by content type.
 - `[deeptutor/api/routers/book.py:block_types]`: `async block_types() -> dict[str, list[dict[str, str \| bool]]]`.
-- `[deeptutor/api/routers/book.py:list_books]`: `async list_books() -> dict[str, Any]`. Imported DeepTutor calls: `accessible_books`, `can_create_book`.
+- `[deeptutor/api/routers/book.py:list_books]`: `async list_books() -> dict[str, Any]`. Imported AVEN calls: `accessible_books`, `can_create_book`.
 - `[deeptutor/api/routers/book.py:list_learning_captures]`: `async list_learning_captures(book_id: str, status: str \| None=Query(default=None)) -> dict[str, Any]`.
-- `[deeptutor/api/routers/book.py:create_learning_capture]`: `async create_learning_capture(book_id: str, req: LearningCaptureCreateRequest) -> dict[str, Any]`. Imported DeepTutor calls: `LearningCapture`.
+- `[deeptutor/api/routers/book.py:create_learning_capture]`: `async create_learning_capture(book_id: str, req: LearningCaptureCreateRequest) -> dict[str, Any]`. Imported AVEN calls: `LearningCapture`.
 - `[deeptutor/api/routers/book.py:update_learning_capture]`: `async update_learning_capture(book_id: str, capture_id: str, req: LearningCaptureUpdateRequest) -> dict[str, Any]`.
 - `[deeptutor/api/routers/book.py:get_book]`: `async get_book(book_id: str, include_blocks: bool=True) -> dict[str, Any]`.
 - `[deeptutor/api/routers/book.py:get_spine]`: `async get_spine(book_id: str) -> dict[str, Any]`.
 - `[deeptutor/api/routers/book.py:get_page]`: `async get_page(book_id: str, page_id: str) -> dict[str, Any]`.
-- `[deeptutor/api/routers/book.py:delete_book]`: `async delete_book(book_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `get_current_user`, `log_admin_action`, `remove_book_permission_overrides`.
-- `[deeptutor/api/routers/book.py:create_book]`: `async create_book(req: CreateBookRequest) -> dict[str, Any]`. Stage 1: capture inputs + run IdeationAgent. Imported DeepTutor calls: `can_create_book`.
-- `[deeptutor/api/routers/book.py:confirm_proposal]`: `async confirm_proposal(req: ConfirmProposalRequest) -> dict[str, Any]`. Stage 2: user confirms (and possibly edits) the proposal → SpineAgent. Imported DeepTutor calls: `BookProposal.model_validate`.
-- `[deeptutor/api/routers/book.py:confirm_spine]`: `async confirm_spine(req: ConfirmSpineRequest) -> dict[str, Any]`. Stage 3: user confirms the spine → create pending page shells. Imported DeepTutor calls: `Spine.model_validate`.
+- `[deeptutor/api/routers/book.py:delete_book]`: `async delete_book(book_id: str) -> dict[str, Any]`. Imported AVEN calls: `get_current_user`, `log_admin_action`, `remove_book_permission_overrides`.
+- `[deeptutor/api/routers/book.py:create_book]`: `async create_book(req: CreateBookRequest) -> dict[str, Any]`. Stage 1: capture inputs + run IdeationAgent. Imported AVEN calls: `can_create_book`.
+- `[deeptutor/api/routers/book.py:confirm_proposal]`: `async confirm_proposal(req: ConfirmProposalRequest) -> dict[str, Any]`. Stage 2: user confirms (and possibly edits) the proposal → SpineAgent. Imported AVEN calls: `BookProposal.model_validate`.
+- `[deeptutor/api/routers/book.py:confirm_spine]`: `async confirm_spine(req: ConfirmSpineRequest) -> dict[str, Any]`. Stage 3: user confirms the spine → create pending page shells. Imported AVEN calls: `Spine.model_validate`.
 - `[deeptutor/api/routers/book.py:compile_page]`: `async compile_page(req: CompilePageRequest) -> dict[str, Any]`. Drive the compiler for the page the user just opened (current-page priority).
 - `[deeptutor/api/routers/book.py:regenerate_block]`: `async regenerate_block(req: RegenerateBlockRequest) -> dict[str, Any]`.
 - `[deeptutor/api/routers/book.py:insert_block]`: `async insert_block(req: InsertBlockRequest) -> dict[str, Any]`.
@@ -72,19 +72,19 @@ Transport boundary: 34 explicit mounted method/path registrations. The table bel
 - `[deeptutor/api/routers/book.py:move_block]`: `async move_block(req: MoveBlockRequest) -> dict[str, Any]`.
 - `[deeptutor/api/routers/book.py:change_block_type]`: `async change_block_type(req: ChangeBlockTypeRequest) -> dict[str, Any]`.
 - `[deeptutor/api/routers/book.py:deep_dive]`: `async deep_dive(req: DeepDiveRequest) -> dict[str, Any]`.
-- `[deeptutor/api/routers/book.py:quiz_attempt]`: `async quiz_attempt(req: QuizAttemptRequest) -> dict[str, Any]`. Imported DeepTutor calls: `progress_ops.record_attempt`.
+- `[deeptutor/api/routers/book.py:quiz_attempt]`: `async quiz_attempt(req: QuizAttemptRequest) -> dict[str, Any]`. Imported AVEN calls: `progress_ops.record_attempt`.
 - `[deeptutor/api/routers/book.py:update_block]`: `async update_block(req: UpdateBlockRequest) -> dict[str, Any]`. Edit a block's prose in place.
-- `[deeptutor/api/routers/book.py:mark_visited]`: `async mark_visited(req: ProgressRequest) -> dict[str, Any]`. Remember the reader's position so the book can be resumed later. Imported DeepTutor calls: `progress_ops.mark_visited`.
-- `[deeptutor/api/routers/book.py:toggle_bookmark]`: `async toggle_bookmark(req: ProgressRequest) -> dict[str, Any]`. Imported DeepTutor calls: `progress_ops.toggle_bookmark`.
-- `[deeptutor/api/routers/book.py:export_book]`: `async export_book(book_id: str) -> Response`. Download the whole book as a single Markdown file. Imported DeepTutor calls: `content_disposition`, `export_filename`, `render_book_markdown`.
+- `[deeptutor/api/routers/book.py:mark_visited]`: `async mark_visited(req: ProgressRequest) -> dict[str, Any]`. Remember the reader's position so the book can be resumed later. Imported AVEN calls: `progress_ops.mark_visited`.
+- `[deeptutor/api/routers/book.py:toggle_bookmark]`: `async toggle_bookmark(req: ProgressRequest) -> dict[str, Any]`. Imported AVEN calls: `progress_ops.toggle_bookmark`.
+- `[deeptutor/api/routers/book.py:export_book]`: `async export_book(book_id: str) -> Response`. Download the whole book as a single Markdown file. Imported AVEN calls: `content_disposition`, `export_filename`, `render_book_markdown`.
 - `[deeptutor/api/routers/book.py:book_health]`: `async book_health(book_id: str) -> dict[str, Any]`.
 - `[deeptutor/api/routers/book.py:refresh_fingerprints]`: `async refresh_fingerprints(book_id: str, force: bool=False, expected_revision: int \| None=Query(default=None, ge=1)) -> dict[str, Any]`. Mark the current KB state as seen.
 - `[deeptutor/api/routers/book.py:supplement]`: `async supplement(req: SupplementRequest) -> dict[str, Any]`.
-- `[deeptutor/api/routers/book.py:set_page_chat_session]`: `async set_page_chat_session(req: PageChatSessionRequest) -> dict[str, Any]`. Imported DeepTutor calls: `log_usage`.
+- `[deeptutor/api/routers/book.py:set_page_chat_session]`: `async set_page_chat_session(req: PageChatSessionRequest) -> dict[str, Any]`. Imported AVEN calls: `log_usage`.
 - `[deeptutor/api/routers/book.py:resume_book]`: `async resume_book(req: ResumeBookRequest) -> dict[str, Any]`. Re-queue unfinished pages without discarding what already compiled.
 - `[deeptutor/api/routers/book.py:pause_book]`: `async pause_book(req: PauseBookRequest) -> dict[str, Any]`. Persist a manual pause, cancel in-flight work, and keep completed output.
 - `[deeptutor/api/routers/book.py:rebuild_book]`: `async rebuild_book(req: RebuildBookRequest) -> dict[str, Any]`.
-- `[deeptutor/api/routers/book.py:book_websocket]`: `async book_websocket(ws: WebSocket) -> None`. Streaming endpoint. Imported DeepTutor calls: `BookProposal.model_validate`, `Spine.model_validate`, `StreamBus`, `can_create_book`.
+- `[deeptutor/api/routers/book.py:book_websocket]`: `async book_websocket(ws: WebSocket) -> None`. Streaming endpoint. Imported AVEN calls: `BookProposal.model_validate`, `Spine.model_validate`, `StreamBus`, `can_create_book`.
 
 ### Local schema / class surface
 
@@ -112,7 +112,7 @@ Transport boundary: 34 explicit mounted method/path registrations. The table bel
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.auth`, `deeptutor.api.utils.http_headers`, `deeptutor.book`, `deeptutor.book.agents.page_planner`, `deeptutor.book.engine`, `deeptutor.book.errors`, `deeptutor.book.estimate`, `deeptutor.book.event_hub`, `deeptutor.book.export`, `deeptutor.book.models`, `deeptutor.book.storage`, `deeptutor.book.streaming`, `deeptutor.learning.assessment`, `deeptutor.multi_user.audit`, `deeptutor.multi_user.book_access`, `deeptutor.multi_user.context`, `deeptutor.multi_user.identity`, `deeptutor.runtime.stream_bus`, `deeptutor.services.auth`, `deeptutor.services.session`, `deeptutor.services.workspace.activity`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.models`.
+- Direct AVEN imports: `deeptutor.api.routers.auth`, `deeptutor.api.utils.http_headers`, `deeptutor.book`, `deeptutor.book.agents.page_planner`, `deeptutor.book.engine`, `deeptutor.book.errors`, `deeptutor.book.estimate`, `deeptutor.book.event_hub`, `deeptutor.book.export`, `deeptutor.book.models`, `deeptutor.book.storage`, `deeptutor.book.streaming`, `deeptutor.learning.assessment`, `deeptutor.multi_user.audit`, `deeptutor.multi_user.book_access`, `deeptutor.multi_user.context`, `deeptutor.multi_user.identity`, `deeptutor.runtime.stream_bus`, `deeptutor.services.auth`, `deeptutor.services.session`, `deeptutor.services.workspace.activity`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.models`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api`, `ws_router` at `/ws`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

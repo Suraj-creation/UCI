@@ -1,12 +1,12 @@
-# Codex handoff: finish the DeepTutor EGM spec
+# Codex handoff: finish the AVEN EGM spec
 
-Paste the prompt below into Codex, with the working directory set to `C:\Users\Govin\Desktop\deeptutor\DeepTutor`.
+Paste the prompt below into Codex, with the working directory set to `C:\Users\Govin\Desktop\deeptutor\AVEN`.
 
 ---
 
 ## Prompt
 
-You are finishing a documentation-only architecture analysis of the DeepTutor repository (Python backend `deeptutor/`, Next.js frontend `web/`, CLI `deeptutor_cli/`). All output goes under `spec/`. Do NOT modify any source code, do NOT run git add/commit, do NOT read `.env`, secrets, or `data/user/**`.
+You are finishing a documentation-only architecture analysis of the AVEN repository (Python backend `deeptutor/`, Next.js frontend `web/`, CLI `deeptutor_cli/`). All output goes under `spec/`. Do NOT modify any source code, do NOT run git add/commit, do NOT read `.env`, secrets, or `data/user/**`.
 
 Method: Elephant-Goldfish Model (Google, github.com/google/elephant-goldfish-model), bootstrap flavour.
 - Read the contract template at `C:\Users\Govin\.claude\plugins\cache\egm\egm\0.1.0\skills\egm-bootstrap\references\templates.md`. If that path is missing, clone https://github.com/google/elephant-goldfish-model into a scratch folder and read `skills/egm-bootstrap/`.

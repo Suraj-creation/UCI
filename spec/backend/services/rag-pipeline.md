@@ -19,7 +19,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/rag/pipelines/base.py` | Structural contract every RAG pipeline implements. |
 | `deeptutor/services/rag/pipelines/modes.py` | Shared retrieval-mode resolution for mode-aware pipelines (LightRAG, GraphRAG). |
 | `deeptutor/services/rag/pipelines/graphrag/__init__.py` | GraphRAG (microsoft/graphrag) local RAG pipeline. |
-| `deeptutor/services/rag/pipelines/graphrag/config.py` | Bridge DeepTutor's runtime config into a GraphRAG ``settings.yaml``. |
+| `deeptutor/services/rag/pipelines/graphrag/config.py` | Bridge AVEN's runtime config into a GraphRAG ``settings.yaml``. |
 | `deeptutor/services/rag/pipelines/graphrag/pipeline.py` | GraphRAG-backed RAG pipeline orchestration. |
 | `deeptutor/services/rag/pipelines/ima/__init__.py` | Tencent IMA integration — retrieval, inventory and authoring over a live library. |
 | `deeptutor/services/rag/pipelines/ima/config.py` | Connection config for the Tencent IMA engine. |
@@ -27,14 +27,14 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/rag/pipelines/kiwix/__init__.py` | Read-only retrieval from ZIM archives already served by kiwix-serve. |
 | `deeptutor/services/rag/pipelines/kiwix/pipeline.py` | Retrieval-only RAG pipeline over an existing kiwix-serve ZIM archive. |
 | `deeptutor/services/rag/pipelines/lightrag/__init__.py` | Native LightRAG knowledge-base engine. |
-| `deeptutor/services/rag/pipelines/lightrag/config.py` | Bridge DeepTutor runtime configuration into the LightRAG 1.5 native SDK. |
-| `deeptutor/services/rag/pipelines/lightrag/pipeline.py` | DeepTutor orchestration for the LightRAG 1.5 native document pipeline. |
+| `deeptutor/services/rag/pipelines/lightrag/config.py` | Bridge AVEN runtime configuration into the LightRAG 1.5 native SDK. |
+| `deeptutor/services/rag/pipelines/lightrag/pipeline.py` | AVEN orchestration for the LightRAG 1.5 native document pipeline. |
 | `deeptutor/services/rag/pipelines/lightrag/roles.py` | Resolve native LightRAG role choices inside the initiating user's scope. |
 | `deeptutor/services/rag/pipelines/lightrag_server/__init__.py` | Retrieval-only RAG pipeline backed by an external LightRAG server. |
 | `deeptutor/services/rag/pipelines/lightrag_server/config.py` | Per-KB connection config and retrieval modes for the LightRAG Server engine. |
 | `deeptutor/services/rag/pipelines/lightrag_server/pipeline.py` | Retrieval-only pipeline backed by an external LightRAG server. |
 | `deeptutor/services/rag/pipelines/llamaindex/__init__.py` | LlamaIndex RAG pipeline implementation package. |
-| `deeptutor/services/rag/pipelines/llamaindex/config.py` | Configuration helpers for DeepTutor's LlamaIndex RAG pipeline. |
+| `deeptutor/services/rag/pipelines/llamaindex/config.py` | Configuration helpers for AVEN's LlamaIndex RAG pipeline. |
 | `deeptutor/services/rag/pipelines/llamaindex/pipeline.py` | LlamaIndex-backed RAG pipeline orchestration. |
 | `deeptutor/services/rag/pipelines/pageindex/__init__.py` | PageIndex Cloud and OSS knowledge-base lifecycle. |
 | `deeptutor/services/rag/pipelines/pageindex/config.py` | Resolve PageIndex Cloud credentials and OSS readiness. |
@@ -89,14 +89,14 @@ The following selectors identify implementation owners. Signatures retain source
 - `async RAGPipeline.delete(self, kb_name: str, **kwargs: Any) -> bool` — [deeptutor/services/rag/pipelines/base.py:RAGPipeline.delete]. Delete ``kb_name`` and any engine-side resources.
 - `resolve_kb_mode(kb_base_dir: str | Path, kb_name: Optional[str], provider: str, *, explicit: Any=None, supported: Sequence[str], default: str) -> str` — [deeptutor/services/rag/pipelines/modes.py:resolve_kb_mode].
 - `GraphRagNotAvailableError` (RuntimeError) — [deeptutor/services/rag/pipelines/graphrag/config.py:GraphRagNotAvailableError]. Raised when the optional ``graphrag`` dependency is not installed.
-- `GraphRagNotConfiguredError` (RuntimeError) — [deeptutor/services/rag/pipelines/graphrag/config.py:GraphRagNotConfiguredError]. Raised when DeepTutor's LLM / embedding config can't back GraphRAG.
+- `GraphRagNotConfiguredError` (RuntimeError) — [deeptutor/services/rag/pipelines/graphrag/config.py:GraphRagNotConfiguredError]. Raised when AVEN's LLM / embedding config can't back GraphRAG.
 - `is_graphrag_available() -> bool` — [deeptutor/services/rag/pipelines/graphrag/config.py:is_graphrag_available]. True when the optional ``graphrag`` package can be imported.
 - `normalize_mode(mode: str | None) -> str` — [deeptutor/services/rag/pipelines/graphrag/config.py:normalize_mode]. Coerce a stored ``search_mode`` to a valid GraphRAG search method.
-- `graphrag_embedding_api_base(binding: str | None, endpoint: str | None) -> str` — [deeptutor/services/rag/pipelines/graphrag/config.py:graphrag_embedding_api_base]. Translate a DeepTutor embedding endpoint into GraphRAG ``api_base``.
+- `graphrag_embedding_api_base(binding: str | None, endpoint: str | None) -> str` — [deeptutor/services/rag/pipelines/graphrag/config.py:graphrag_embedding_api_base]. Translate a AVEN embedding endpoint into GraphRAG ``api_base``.
 - `ensure_graphrag_embedding_transport(binding: str | None, endpoint: str | None) -> None` — [deeptutor/services/rag/pipelines/graphrag/config.py:ensure_graphrag_embedding_transport]. Reject native embedding transports that GraphRAG cannot call safely.
 - `GraphRagQueryConfig` — [deeptutor/services/rag/pipelines/graphrag/config.py:GraphRagQueryConfig]. Query-time knobs read from the persisted ``graphrag.json`` slice.
 - `query_config_from_settings() -> GraphRagQueryConfig` — [deeptutor/services/rag/pipelines/graphrag/config.py:query_config_from_settings]. Load GraphRAG query knobs from runtime settings (defaults on any error).
-- `build_settings(*, llm_cfg: Any=None, embedding_cfg: Any=None) -> dict[str, Any]` — [deeptutor/services/rag/pipelines/graphrag/config.py:build_settings]. Assemble the GraphRAG ``settings.yaml`` payload from DeepTutor config.
+- `build_settings(*, llm_cfg: Any=None, embedding_cfg: Any=None) -> dict[str, Any]` — [deeptutor/services/rag/pipelines/graphrag/config.py:build_settings]. Assemble the GraphRAG ``settings.yaml`` payload from AVEN config.
 - `write_settings_payload(root_dir: Path, settings: dict[str, Any]) -> Path` — [deeptutor/services/rag/pipelines/graphrag/config.py:write_settings_payload]. Write a previously-built settings snapshot into ``root_dir``.
 - `write_settings(root_dir: Path, *, llm_cfg: Any=None, embedding_cfg: Any=None) -> Path` — [deeptutor/services/rag/pipelines/graphrag/config.py:write_settings]. Build and write ``settings.yaml`` into ``root_dir``.
 - `GraphRagPipeline` — [deeptutor/services/rag/pipelines/graphrag/pipeline.py:GraphRagPipeline]. Index/retrieve KB content via a local microsoft/graphrag project.
@@ -126,7 +126,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `async KiwixPipeline.add_documents(self, kb_name: str, file_paths: list[str], **kwargs: Any) -> bool` — [deeptutor/services/rag/pipelines/kiwix/pipeline.py:KiwixPipeline.add_documents].
 - `async KiwixPipeline.delete(self, kb_name: str, **kwargs: Any) -> bool` — [deeptutor/services/rag/pipelines/kiwix/pipeline.py:KiwixPipeline.delete].
 - `LightRagNotAvailableError` (RuntimeError) — [deeptutor/services/rag/pipelines/lightrag/config.py:LightRagNotAvailableError]. Raised when the optional ``lightrag-hku`` dependency is not installed.
-- `LightRagNotConfiguredError` (RuntimeError) — [deeptutor/services/rag/pipelines/lightrag/config.py:LightRagNotConfiguredError]. Raised when DeepTutor's LLM / embedding config can't back LightRAG.
+- `LightRagNotConfiguredError` (RuntimeError) — [deeptutor/services/rag/pipelines/lightrag/config.py:LightRagNotConfiguredError]. Raised when AVEN's LLM / embedding config can't back LightRAG.
 - `is_lightrag_available() -> bool` — [deeptutor/services/rag/pipelines/lightrag/config.py:is_lightrag_available]. True when the native LightRAG SDK can be imported.
 - `normalize_mode(mode: str | None) -> str` — [deeptutor/services/rag/pipelines/lightrag/config.py:normalize_mode]. Coerce a stored ``search_mode`` to a valid LightRAG query mode.
 - `query_kwargs_from_settings() -> dict` — [deeptutor/services/rag/pipelines/lightrag/config.py:query_kwargs_from_settings]. ``QueryParam`` values from runtime settings.
@@ -135,9 +135,9 @@ The following selectors identify implementation owners. Signatures retain source
 - `lightrag_llm_selection_from_settings() -> dict[str, str] | None` — [deeptutor/services/rag/pipelines/lightrag/config.py:lightrag_llm_selection_from_settings]. Return the released query-model selection with its fallback semantics.
 - `lightrag_indexing_selection_from_settings() -> dict[str, str] | None` — [deeptutor/services/rag/pipelines/lightrag/config.py:lightrag_indexing_selection_from_settings]. Return the indexing default, rejecting unreadable or partial settings.
 - `resolve_lightrag_query_llm_config()` — [deeptutor/services/rag/pipelines/lightrag/config.py:resolve_lightrag_query_llm_config]. Resolve legacy settings, access-checking the active fallback as well.
-- `build_llm_model_func(*, io_bridge: OwnerLoopBridge | None=None, llm_config: LLMConfig | None=None, owner: CurrentUser | None=None)` — [deeptutor/services/rag/pipelines/lightrag/config.py:build_llm_model_func]. Wrap DeepTutor's unified LLM callable for LightRAG.
-- `build_vision_model_func(*, io_bridge: OwnerLoopBridge | None=None, llm_config: LLMConfig | None=None, owner: CurrentUser | None=None)` — [deeptutor/services/rag/pipelines/lightrag/config.py:build_vision_model_func]. Map rc2 ``image_inputs`` to DeepTutor's vision callable.
-- `vision_model_available() -> bool` — [deeptutor/services/rag/pipelines/lightrag/config.py:vision_model_available]. Return whether the active DeepTutor model is explicitly vision-capable.
+- `build_llm_model_func(*, io_bridge: OwnerLoopBridge | None=None, llm_config: LLMConfig | None=None, owner: CurrentUser | None=None)` — [deeptutor/services/rag/pipelines/lightrag/config.py:build_llm_model_func]. Wrap AVEN's unified LLM callable for LightRAG.
+- `build_vision_model_func(*, io_bridge: OwnerLoopBridge | None=None, llm_config: LLMConfig | None=None, owner: CurrentUser | None=None)` — [deeptutor/services/rag/pipelines/lightrag/config.py:build_vision_model_func]. Map rc2 ``image_inputs`` to AVEN's vision callable.
+- `vision_model_available() -> bool` — [deeptutor/services/rag/pipelines/lightrag/config.py:vision_model_available]. Return whether the active AVEN model is explicitly vision-capable.
 - `build_embedding_func(*, io_bridge: OwnerLoopBridge | None=None, embedding_config: EmbeddingConfig | None=None) -> EmbeddingFunc` — [deeptutor/services/rag/pipelines/lightrag/config.py:build_embedding_func]. Wrap one captured embedding configuration in LightRAG's adapter.
 - `BatchOutcome` — [deeptutor/services/rag/pipelines/lightrag/pipeline.py:BatchOutcome].
 - `BatchOutcome.complete(self) -> bool` — [deeptutor/services/rag/pipelines/lightrag/pipeline.py:BatchOutcome.complete].
@@ -193,7 +193,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `get_pageindex_config(*, require_key: bool=True) -> PageIndexConfig` — [deeptutor/services/rag/pipelines/pageindex/config.py:get_pageindex_config]. Load the active PageIndex credential.
 - `is_pageindex_configured() -> bool` — [deeptutor/services/rag/pipelines/pageindex/config.py:is_pageindex_configured]. Best-effort check used to flag the provider as ready in the UI.
 - `is_supported_file(path: str | Path, provider: str=storage.CLOUD_PROVIDER) -> bool` — [deeptutor/services/rag/pipelines/pageindex/pipeline.py:is_supported_file].
-- `PageIndexPipeline` — [deeptutor/services/rag/pipelines/pageindex/pipeline.py:PageIndexPipeline]. Manage one PageIndex provider while preserving DeepTutor's RAG contract.
+- `PageIndexPipeline` — [deeptutor/services/rag/pipelines/pageindex/pipeline.py:PageIndexPipeline]. Manage one PageIndex provider while preserving AVEN's RAG contract.
 - `PageIndexPipeline.__init__(self, kb_base_dir: Optional[str]=None, *, client: Optional[PageIndexClient]=None, config_provider=None, provider: str=storage.CLOUD_PROVIDER) -> None` — [deeptutor/services/rag/pipelines/pageindex/pipeline.py:PageIndexPipeline.__init__].
 - `async PageIndexPipeline.initialize(self, kb_name: str, file_paths: List[str], **kwargs) -> bool` — [deeptutor/services/rag/pipelines/pageindex/pipeline.py:PageIndexPipeline.initialize].
 - `async PageIndexPipeline.add_documents(self, kb_name: str, file_paths: List[str], **kwargs) -> bool` — [deeptutor/services/rag/pipelines/pageindex/pipeline.py:PageIndexPipeline.add_documents].

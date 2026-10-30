@@ -183,10 +183,10 @@ async def test_restricted_subprocess_runs() -> None:
 def test_restricted_subprocess_prefers_configured_virtualenv(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Bare ``python``/``pip`` must resolve inside DeepTutor's own env.
+    """Bare ``python``/``pip`` must resolve inside AVEN's own env.
 
     A Windows desktop install can inherit MSYS Python before the interpreter
-    that launched DeepTutor.  That split makes ``pip install`` and the next
+    that launched AVEN.  That split makes ``pip install`` and the next
     ``python -c`` target different environments.
     """
     venv = tmp_path / "deeptutor-venv"

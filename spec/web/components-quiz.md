@@ -38,7 +38,7 @@ This contract owns 4 eligible files, including nested modules/assets listed belo
   - `QuizFollowupContext` keeps `id` and `lessonUnits` on thread messages. They come from `getSession` on hydration and from the DONE metadata (`assistant_message_id`, `lesson_units`) on a live turn, where the content is trimmed to match the stored text.
 - **Nesting.**
   - `context.tutorNesting = {depth, crumbs, parentTabId, root}` is set by `SessionViewerPanel`. `depth` is the anchor depth when the server lists the thread, else parent depth + 1.
-  - A nested tab opens from an Explore button on a reply unit, or from the "Ask Little Tutor" button shown for a selection inside one persisted reply. The panel calls `listExplorations(<tutor session id>)` to reuse an existing child.
+  - A nested tab opens from an Explore button on a reply unit, or from the "Ask Little Aven" button shown for a selection inside one persisted reply. The panel calls `listExplorations(<tutor session id>)` to reuse an existing child.
   - The body passes `parentSessionId` = the tutor thread's own session id, `sourceMessageId` = the reply's integer id, and, for a unit, `unitContract: "lu1"`, `unitId` and `unitHash`.
   - The local selection handler is a small copy of `ChatWorkspace`'s: mouse, pointer and key triggers only, with no debounced `selectionchange`.
 - **Breadcrumb** (`nav` named "Breadcrumb"): Lesson, then each ancestor quote, then this tab's quote, each cut to 40 characters.

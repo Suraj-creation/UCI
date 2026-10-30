@@ -24,17 +24,17 @@ Transport boundary: 7 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/task_board.py:get_board]`: `get_board() -> TaskBoard`. Imported DeepTutor calls: `get_task_board_store`.
+- `[deeptutor/api/routers/task_board.py:get_board]`: `get_board() -> TaskBoard`. Imported AVEN calls: `get_task_board_store`.
 - `[deeptutor/api/routers/task_board.py:board_events]`: `async board_events(request: Request)`.
-- `[deeptutor/api/routers/task_board.py:create_card]`: `create_card(payload: CreateCard) -> TaskBoard`. Imported DeepTutor calls: `get_task_board_store`.
-- `[deeptutor/api/routers/task_board.py:update_card]`: `update_card(card_id: str, payload: UpdateCard) -> TaskBoard`. Imported DeepTutor calls: `WorkspaceError`, `get_task_board_store`, `workspace_context`.
-- `[deeptutor/api/routers/task_board.py:update_colors]`: `update_colors(payload: StatusColors) -> TaskBoard`. Imported DeepTutor calls: `get_task_board_store`.
-- `[deeptutor/api/routers/task_board.py:link_tasks]`: `async link_tasks(session_id: str, payload: LinkTasks) -> TaskBoard`. Imported DeepTutor calls: `get_task_board_store`.
-- `[deeptutor/api/routers/task_board.py:link_status]`: `async link_status(session_id: str, payload: LinkStatus) -> TaskBoard`. Imported DeepTutor calls: `get_task_board_store`.
+- `[deeptutor/api/routers/task_board.py:create_card]`: `create_card(payload: CreateCard) -> TaskBoard`. Imported AVEN calls: `get_task_board_store`.
+- `[deeptutor/api/routers/task_board.py:update_card]`: `update_card(card_id: str, payload: UpdateCard) -> TaskBoard`. Imported AVEN calls: `WorkspaceError`, `get_task_board_store`, `workspace_context`.
+- `[deeptutor/api/routers/task_board.py:update_colors]`: `update_colors(payload: StatusColors) -> TaskBoard`. Imported AVEN calls: `get_task_board_store`.
+- `[deeptutor/api/routers/task_board.py:link_tasks]`: `async link_tasks(session_id: str, payload: LinkTasks) -> TaskBoard`. Imported AVEN calls: `get_task_board_store`.
+- `[deeptutor/api/routers/task_board.py:link_status]`: `async link_status(session_id: str, payload: LinkStatus) -> TaskBoard`. Imported AVEN calls: `get_task_board_store`.
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.services.session`, `deeptutor.services.task_board`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.models`.
+- Direct AVEN imports: `deeptutor.services.session`, `deeptutor.services.task_board`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.models`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/task-board`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

@@ -97,7 +97,7 @@ beforeEach(() => {
   vi.mocked(listExplorations).mockResolvedValue([
     {
       session_id: "child-1",
-      title: "Little Tutor",
+      title: "Little Aven",
       message_count: 2,
       updated_at: 1,
       anchor,
@@ -160,7 +160,7 @@ it("makes a thread read-only when its source is gone", async () => {
   vi.mocked(listExplorations).mockResolvedValue([
     {
       session_id: "child-1",
-      title: "Little Tutor",
+      title: "Little Aven",
       message_count: 2,
       updated_at: 1,
       anchor,

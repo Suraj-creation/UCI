@@ -49,18 +49,18 @@ Transport boundary: 23 explicit mounted method/path registrations. The table bel
 - `[deeptutor/api/routers/workspace.py:workspace_data_operations]`: `async workspace_data_operations() -> dict`.
 - `[deeptutor/api/routers/workspace.py:recover_workspace_migration]`: `async recover_workspace_migration(operation_id: str) -> dict`.
 - `[deeptutor/api/routers/workspace.py:download_workspace_export]`: `async download_workspace_export(operation_id: str) -> FileResponse`.
-- `[deeptutor/api/routers/workspace.py:list_workspaces]`: `async list_workspaces() -> dict`. Imported DeepTutor calls: `get_content_workspace_service`.
+- `[deeptutor/api/routers/workspace.py:list_workspaces]`: `async list_workspaces() -> dict`. Imported AVEN calls: `get_content_workspace_service`.
 - `[deeptutor/api/routers/workspace.py:migrate_workspace_root]`: `async migrate_workspace_root(payload: WorkspaceMigrationPayload) -> dict`.
 - `[deeptutor/api/routers/workspace.py:migrate_registered_workspace]`: `async migrate_registered_workspace(workspace_id: str, payload: WorkspaceMigrationPayload) -> dict`.
-- `[deeptutor/api/routers/workspace.py:system_workspace_snapshot]`: `async system_workspace_snapshot() -> dict`. Imported DeepTutor calls: `get_content_workspace_service`.
+- `[deeptutor/api/routers/workspace.py:system_workspace_snapshot]`: `async system_workspace_snapshot() -> dict`. Imported AVEN calls: `get_content_workspace_service`.
 - `[deeptutor/api/routers/workspace.py:workspace_resource_usage]`: `async workspace_resource_usage(kind: str, resource_id: str, skill_workspace: str='') -> dict`.
 - `[deeptutor/api/routers/workspace.py:workspace_resource_catalog]`: `async workspace_resource_catalog(workspace_id: str='') -> dict`.
-- `[deeptutor/api/routers/workspace.py:create_workspace]`: `async create_workspace(payload: CreateWorkspacePayload) -> dict`. Imported DeepTutor calls: `get_content_workspace_service`.
-- `[deeptutor/api/routers/workspace.py:update_registered_workspace]`: `async update_registered_workspace(workspace_id: str, payload: UpdateWorkspacePayload) -> dict`. Imported DeepTutor calls: `get_content_workspace_service`.
-- `[deeptutor/api/routers/workspace.py:get_workspace_settings]`: `async get_workspace_settings() -> dict`. Imported DeepTutor calls: `get_content_workspace_service`.
-- `[deeptutor/api/routers/workspace.py:validate_workspace]`: `async validate_workspace(payload: WorkspacePathPayload) -> dict`. Imported DeepTutor calls: `get_content_workspace_service`.
-- `[deeptutor/api/routers/workspace.py:update_workspace]`: `async update_workspace(payload: WorkspacePathPayload) -> dict`. Imported DeepTutor calls: `get_content_workspace_service`.
-- `[deeptutor/api/routers/workspace.py:read_workspace_item]`: `async read_workspace_item(workspace_id: str, workspace_item_id: str, _auth: TokenPayload \| None=Depends(require_auth)) -> FileResponse`. Imported DeepTutor calls: `get_content_workspace_service`.
+- `[deeptutor/api/routers/workspace.py:create_workspace]`: `async create_workspace(payload: CreateWorkspacePayload) -> dict`. Imported AVEN calls: `get_content_workspace_service`.
+- `[deeptutor/api/routers/workspace.py:update_registered_workspace]`: `async update_registered_workspace(workspace_id: str, payload: UpdateWorkspacePayload) -> dict`. Imported AVEN calls: `get_content_workspace_service`.
+- `[deeptutor/api/routers/workspace.py:get_workspace_settings]`: `async get_workspace_settings() -> dict`. Imported AVEN calls: `get_content_workspace_service`.
+- `[deeptutor/api/routers/workspace.py:validate_workspace]`: `async validate_workspace(payload: WorkspacePathPayload) -> dict`. Imported AVEN calls: `get_content_workspace_service`.
+- `[deeptutor/api/routers/workspace.py:update_workspace]`: `async update_workspace(payload: WorkspacePathPayload) -> dict`. Imported AVEN calls: `get_content_workspace_service`.
+- `[deeptutor/api/routers/workspace.py:read_workspace_item]`: `async read_workspace_item(workspace_id: str, workspace_item_id: str, _auth: TokenPayload \| None=Depends(require_auth)) -> FileResponse`. Imported AVEN calls: `get_content_workspace_service`.
 
 ### Local schema / class surface
 
@@ -73,7 +73,7 @@ Transport boundary: 23 explicit mounted method/path registrations. The table bel
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.auth`, `deeptutor.multi_user.learning_access`, `deeptutor.multi_user.partner_access`, `deeptutor.multi_user.paths`, `deeptutor.services.auth`, `deeptutor.services.partners.scope`, `deeptutor.services.session`, `deeptutor.services.workspace`, `deeptutor.services.workspace.activity`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.data_migration`, `deeptutor.services.workspace.kb_move`, `deeptutor.services.workspace.models`, `deeptutor.services.workspace.resources`.
+- Direct AVEN imports: `deeptutor.api.routers.auth`, `deeptutor.multi_user.learning_access`, `deeptutor.multi_user.partner_access`, `deeptutor.multi_user.paths`, `deeptutor.services.auth`, `deeptutor.services.partners.scope`, `deeptutor.services.session`, `deeptutor.services.workspace`, `deeptutor.services.workspace.activity`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.data_migration`, `deeptutor.services.workspace.kb_move`, `deeptutor.services.workspace.models`, `deeptutor.services.workspace.resources`.
 - Used by `[deeptutor/api/main.py:app]` through `files_router` at `/files/workspace-items`, `settings_router` at `/api/settings/workspace`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

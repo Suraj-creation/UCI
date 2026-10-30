@@ -69,56 +69,56 @@ Transport boundary: 51 explicit mounted method/path registrations. The table bel
 ### Handler contracts
 
 - `[deeptutor/api/routers/reading.py:list_library_materials]`: `async list_library_materials(search: str=Query(default='', max_length=200), status: Literal['queued', 'processing', 'ready', 'failed'] \| None=None, library_filter: Literal['all', 'unassigned', 'processing', 'failed']=Query(default='all', alias='filter')) -> dict[str, Any]`. Every material the owner has, with the collections holding each one.
-- `[deeptutor/api/routers/reading.py:duplicate_check]`: `async duplicate_check(payload: DuplicateCheckRequest) -> dict[str, Any]`. Say what the library already holds, before anything is uploaded. Imported DeepTutor calls: `url_material_id`.
-- `[deeptutor/api/routers/reading.py:import_urls]`: `async import_urls(payload: UrlImportRequest, background_tasks: BackgroundTasks) -> dict[str, Any]`. Queue safe webpage, YouTube, or Bilibili imports into a workspace. Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:import_zim_article]`: `async import_zim_article(payload: ZimArticleImportRequest) -> dict[str, Any]`. Open one selected Kiwix article in Immersive Reading. Imported DeepTutor calls: `ReadingError`, `ReadingStore`, `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:retry_import]`: `async retry_import(material_id: str, background_tasks: BackgroundTasks) -> dict[str, Any]`. Imported DeepTutor calls: `MaterialNotFound`, `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:duplicate_check]`: `async duplicate_check(payload: DuplicateCheckRequest) -> dict[str, Any]`. Say what the library already holds, before anything is uploaded. Imported AVEN calls: `url_material_id`.
+- `[deeptutor/api/routers/reading.py:import_urls]`: `async import_urls(payload: UrlImportRequest, background_tasks: BackgroundTasks) -> dict[str, Any]`. Queue safe webpage, YouTube, or Bilibili imports into a workspace. Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:import_zim_article]`: `async import_zim_article(payload: ZimArticleImportRequest) -> dict[str, Any]`. Open one selected Kiwix article in Immersive Reading. Imported AVEN calls: `ReadingError`, `ReadingStore`, `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:retry_import]`: `async retry_import(material_id: str, background_tasks: BackgroundTasks) -> dict[str, Any]`. Imported AVEN calls: `MaterialNotFound`, `assert_learning_material`.
 - `[deeptutor/api/routers/reading.py:list_workspaces]`: `async list_workspaces(search: str=Query(default='', max_length=200)) -> dict[str, Any]`.
 - `[deeptutor/api/routers/reading.py:list_workspace_index]`: `async list_workspace_index() -> dict[str, Any]`. Just enough to *name* a collection: id and title.
 - `[deeptutor/api/routers/reading.py:create_workspace]`: `async create_workspace(payload: WorkspaceCreateRequest) -> dict[str, Any]`.
-- `[deeptutor/api/routers/reading.py:get_workspace]`: `async get_workspace(workspace_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `MaterialNotFound`.
+- `[deeptutor/api/routers/reading.py:get_workspace]`: `async get_workspace(workspace_id: str) -> dict[str, Any]`. Imported AVEN calls: `MaterialNotFound`.
 - `[deeptutor/api/routers/reading.py:get_workspace_ask_hint]`: `async get_workspace_ask_hint(workspace_id: str, session_id: str='', locator: int \| None=None, selection: str='') -> dict[str, Any]`. One question the learner could ask about their current reading context.
 - `[deeptutor/api/routers/reading.py:update_workspace]`: `async update_workspace(workspace_id: str, payload: WorkspaceUpdateRequest) -> dict[str, Any]`.
-- `[deeptutor/api/routers/reading.py:delete_workspace]`: `async delete_workspace(workspace_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `MaterialNotFound`.
-- `[deeptutor/api/routers/reading.py:add_workspace_material]`: `async add_workspace_material(workspace_id: str, payload: WorkspaceMaterialRequest) -> dict[str, Any]`. Imported DeepTutor calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:delete_workspace]`: `async delete_workspace(workspace_id: str) -> dict[str, Any]`. Imported AVEN calls: `MaterialNotFound`.
+- `[deeptutor/api/routers/reading.py:add_workspace_material]`: `async add_workspace_material(workspace_id: str, payload: WorkspaceMaterialRequest) -> dict[str, Any]`. Imported AVEN calls: `assert_learning_material`.
 - `[deeptutor/api/routers/reading.py:reorder_workspace_materials]`: `async reorder_workspace_materials(workspace_id: str, payload: WorkspaceReorderRequest) -> dict[str, Any]`.
-- `[deeptutor/api/routers/reading.py:activate_workspace_material]`: `async activate_workspace_material(workspace_id: str, material_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:remove_workspace_material]`: `async remove_workspace_material(workspace_id: str, material_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:activate_workspace_material]`: `async activate_workspace_material(workspace_id: str, material_id: str) -> dict[str, Any]`. Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:remove_workspace_material]`: `async remove_workspace_material(workspace_id: str, material_id: str) -> dict[str, Any]`. Imported AVEN calls: `assert_learning_material`.
 - `[deeptutor/api/routers/reading.py:list_reading_sessions]`: `async list_reading_sessions(workspace_id: str) -> dict[str, Any]`.
-- `[deeptutor/api/routers/reading.py:create_reading_session]`: `async create_reading_session(workspace_id: str, payload: ReadingSessionCreateRequest) -> dict[str, Any]`. Imported DeepTutor calls: `MaterialNotFound`, `ReadingError`, `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:create_reading_session]`: `async create_reading_session(workspace_id: str, payload: ReadingSessionCreateRequest) -> dict[str, Any]`. Imported AVEN calls: `MaterialNotFound`, `ReadingError`, `assert_learning_material`.
 - `[deeptutor/api/routers/reading.py:rename_reading_session]`: `async rename_reading_session(workspace_id: str, session_id: str, payload: ReadingSessionRenameRequest) -> dict[str, Any]`.
-- `[deeptutor/api/routers/reading.py:delete_reading_session]`: `async delete_reading_session(workspace_id: str, session_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `MaterialNotFound`.
+- `[deeptutor/api/routers/reading.py:delete_reading_session]`: `async delete_reading_session(workspace_id: str, session_id: str) -> dict[str, Any]`. Imported AVEN calls: `MaterialNotFound`.
 - `[deeptutor/api/routers/reading.py:link_reading_session]`: `async link_reading_session(workspace_id: str, session_id: str, payload: ReadingSessionLinkRequest) -> dict[str, Any]`.
 - `[deeptutor/api/routers/reading.py:unlink_reading_session]`: `async unlink_reading_session(workspace_id: str, session_id: str, target_session_id: str) -> dict[str, Any]`.
-- `[deeptutor/api/routers/reading.py:organize_reading_notes]`: `async organize_reading_notes(workspace_id: str, payload: OrganizeNotesRequest) -> dict[str, Any]`. Imported DeepTutor calls: `ReadingStore`.
-- `[deeptutor/api/routers/reading.py:capture_reading_to_notebook]`: `async capture_reading_to_notebook(workspace_id: str, payload: NotebookCaptureRequest) -> dict[str, Any]`. Imported DeepTutor calls: `ReadingStore`.
+- `[deeptutor/api/routers/reading.py:organize_reading_notes]`: `async organize_reading_notes(workspace_id: str, payload: OrganizeNotesRequest) -> dict[str, Any]`. Imported AVEN calls: `ReadingStore`.
+- `[deeptutor/api/routers/reading.py:capture_reading_to_notebook]`: `async capture_reading_to_notebook(workspace_id: str, payload: NotebookCaptureRequest) -> dict[str, Any]`. Imported AVEN calls: `ReadingStore`.
 - `[deeptutor/api/routers/reading.py:supported_formats]`: `async supported_formats() -> SupportedFormats`. What the reader accepts — the single source of truth for the file picker.
 - `[deeptutor/api/routers/reading.py:list_materials]`: `async list_materials() -> list[MaterialInfo]`.
-- `[deeptutor/api/routers/reading.py:upload_material]`: `async upload_material(background_tasks: BackgroundTasks, file: UploadFile=File(...), reuse: bool=Query(default=True)) -> MaterialDetail`. Ingest an uploaded document and return it ready to read. Imported DeepTutor calls: `ReadingIngestionService`, `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:get_material]`: `async get_material(material_id: str) -> MaterialDetail`. Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:epub_pairing_candidates]`: `async epub_pairing_candidates(material_id: str) -> list[dict[str, Any]]`. Imported DeepTutor calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:upload_material]`: `async upload_material(background_tasks: BackgroundTasks, file: UploadFile=File(...), reuse: bool=Query(default=True)) -> MaterialDetail`. Ingest an uploaded document and return it ready to read. Imported AVEN calls: `ReadingIngestionService`, `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:get_material]`: `async get_material(material_id: str) -> MaterialDetail`. Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:epub_pairing_candidates]`: `async epub_pairing_candidates(material_id: str) -> list[dict[str, Any]]`. Imported AVEN calls: `assert_learning_material`.
 - `[deeptutor/api/routers/reading.py:epub_pairings]`: `async epub_pairings() -> list[dict[str, Any]]`.
 - `[deeptutor/api/routers/reading.py:create_epub_pairing]`: `async create_epub_pairing(payload: EpubPairingRequest) -> dict[str, Any]`.
 - `[deeptutor/api/routers/reading.py:remove_epub_pairing]`: `async remove_epub_pairing(pairing_id: str) -> dict[str, Any]`.
-- `[deeptutor/api/routers/reading.py:delete_material]`: `async delete_material(material_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `assert_learning_material_mutation`.
-- `[deeptutor/api/routers/reading.py:get_transcript]`: `async get_transcript(material_id: str) -> dict[str, Any]`. Every transcript segment of a timed material, in one response. Imported DeepTutor calls: `ReadingError`, `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:get_unit]`: `async get_unit(material_id: str, locator: int) -> UnitText`. One unit's text — the reader's text view, and the only view for non-PDFs. Imported DeepTutor calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:delete_material]`: `async delete_material(material_id: str) -> dict[str, Any]`. Imported AVEN calls: `assert_learning_material_mutation`.
+- `[deeptutor/api/routers/reading.py:get_transcript]`: `async get_transcript(material_id: str) -> dict[str, Any]`. Every transcript segment of a timed material, in one response. Imported AVEN calls: `ReadingError`, `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:get_unit]`: `async get_unit(material_id: str, locator: int) -> UnitText`. One unit's text — the reader's text view, and the only view for non-PDFs. Imported AVEN calls: `assert_learning_material`.
 - `[deeptutor/api/routers/reading.py:list_material_revisions]`: `async list_material_revisions(material_id: str) -> list[dict[str, Any]]`. Prior immutable snapshots retained when a URL is cleaned/refetched.
-- `[deeptutor/api/routers/reading.py:get_revision_unit]`: `async get_revision_unit(material_id: str, revision: int, locator: int) -> UnitText`. Imported DeepTutor calls: `MaterialNotFound`.
+- `[deeptutor/api/routers/reading.py:get_revision_unit]`: `async get_revision_unit(material_id: str, revision: int, locator: int) -> UnitText`. Imported AVEN calls: `MaterialNotFound`.
 - `[deeptutor/api/routers/reading.py:get_raw]`: `async get_raw(material_id: str) -> FileResponse`. The original bytes, for the faithful viewer. Serves Range requests.
 - `[deeptutor/api/routers/reading.py:get_render]`: `async get_render(material_id: str) -> FileResponse`. Serve a browser-ready EPUB archive, or the original for other formats.
-- `[deeptutor/api/routers/reading.py:get_snapshot_asset]`: `async get_snapshot_asset(material_id: str, asset_name: str) -> FileResponse`. Serve one authenticated, MIME-sniffed image captured with a web page. Imported DeepTutor calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:get_snapshot_asset]`: `async get_snapshot_asset(material_id: str, asset_name: str) -> FileResponse`. Serve one authenticated, MIME-sniffed image captured with a web page. Imported AVEN calls: `assert_learning_material`.
 - `[deeptutor/api/routers/reading.py:list_material_media]`: `async list_material_media(material_id: str) -> list[dict[str, Any]]`. The embedded-image index (name / locator / mime / size), empty if none.
 - `[deeptutor/api/routers/reading.py:get_material_media]`: `async get_material_media(material_id: str, name: str) -> FileResponse`. One embedded image's bytes, for the reader pane's media strip.
-- `[deeptutor/api/routers/reading.py:list_annotations]`: `async list_annotations(material_id: str) -> list[AnnotationInfo]`. Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:get_position]`: `async get_position(material_id: str) -> PositionInfo`. Return the user's last durable viewport for this material. Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:save_position]`: `async save_position(material_id: str, payload: PositionPayload) -> PositionInfo`. Persist a validated numeric locator plus an optional renderer anchor. Imported DeepTutor calls: `ReadingPosition`, `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:list_bookmarks]`: `async list_bookmarks(material_id: str) -> BookmarkList`. Every place the reader has kept in this material, in reading order. Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:add_bookmark]`: `async add_bookmark(material_id: str, payload: BookmarkPayload) -> BookmarkInfo`. Keep one place. Bookmarking an already-kept locator returns that one. Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:delete_bookmark]`: `async delete_bookmark(material_id: str, bookmark_id: str) -> dict[str, bool]`. Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:save_annotation]`: `async save_annotation(material_id: str, payload: AnnotationPayload) -> AnnotationInfo`. Create or update one annotation (id absent = create). Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:delete_annotation]`: `async delete_annotation(material_id: str, annotation_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading.py:export]`: `async export(material_id: str, fmt: Literal['auto', 'pdf', 'markdown']=Query('auto')) -> Response`. Download the material with its annotations applied. Imported DeepTutor calls: `assert_learning_material`, `export_material`.
+- `[deeptutor/api/routers/reading.py:list_annotations]`: `async list_annotations(material_id: str) -> list[AnnotationInfo]`. Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:get_position]`: `async get_position(material_id: str) -> PositionInfo`. Return the user's last durable viewport for this material. Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:save_position]`: `async save_position(material_id: str, payload: PositionPayload) -> PositionInfo`. Persist a validated numeric locator plus an optional renderer anchor. Imported AVEN calls: `ReadingPosition`, `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:list_bookmarks]`: `async list_bookmarks(material_id: str) -> BookmarkList`. Every place the reader has kept in this material, in reading order. Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:add_bookmark]`: `async add_bookmark(material_id: str, payload: BookmarkPayload) -> BookmarkInfo`. Keep one place. Bookmarking an already-kept locator returns that one. Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:delete_bookmark]`: `async delete_bookmark(material_id: str, bookmark_id: str) -> dict[str, bool]`. Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:save_annotation]`: `async save_annotation(material_id: str, payload: AnnotationPayload) -> AnnotationInfo`. Create or update one annotation (id absent = create). Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:delete_annotation]`: `async delete_annotation(material_id: str, annotation_id: str) -> dict[str, Any]`. Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading.py:export]`: `async export(material_id: str, fmt: Literal['auto', 'pdf', 'markdown']=Query('auto')) -> Response`. Download the material with its annotations applied. Imported AVEN calls: `assert_learning_material`, `export_material`.
 
 ### Local schema / class surface
 
@@ -161,7 +161,7 @@ These rules come from class-validator bodies as well as Field declarations. Cond
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.learning.storage`, `deeptutor.multi_user.knowledge_access`, `deeptutor.multi_user.learning_access`, `deeptutor.reading`, `deeptutor.reading.captions`, `deeptutor.reading.catalog_models`, `deeptutor.reading.epub_bilingual`, `deeptutor.reading.extract`, `deeptutor.reading.ingestion`, `deeptutor.reading.knowledge_capture`, `deeptutor.reading.models`, `deeptutor.services.rag.pipelines.kiwix.client`, `deeptutor.services.reading_hints`, `deeptutor.services.session`, `deeptutor.services.session.workspace_preferences`, `deeptutor.services.web_source.snapshot_assets`, `deeptutor.services.workspace.knowledge`, `deeptutor.utils.document_extractor`, `deeptutor.utils.document_validator`.
+- Direct AVEN imports: `deeptutor.learning.storage`, `deeptutor.multi_user.knowledge_access`, `deeptutor.multi_user.learning_access`, `deeptutor.reading`, `deeptutor.reading.captions`, `deeptutor.reading.catalog_models`, `deeptutor.reading.epub_bilingual`, `deeptutor.reading.extract`, `deeptutor.reading.ingestion`, `deeptutor.reading.knowledge_capture`, `deeptutor.reading.models`, `deeptutor.services.rag.pipelines.kiwix.client`, `deeptutor.services.reading_hints`, `deeptutor.services.session`, `deeptutor.services.session.workspace_preferences`, `deeptutor.services.web_source.snapshot_assets`, `deeptutor.services.workspace.knowledge`, `deeptutor.utils.document_extractor`, `deeptutor.utils.document_validator`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/reading`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

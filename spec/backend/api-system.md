@@ -28,17 +28,17 @@ Transport boundary: 11 explicit mounted method/path registrations. The table bel
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/system.py:get_runtime_status]`: `async get_runtime_status(request: Request) -> RuntimeStatus`. Return credential-free coordination and worker diagnostics. Imported DeepTutor calls: `RuntimeStatus.model_validate`.
+- `[deeptutor/api/routers/system.py:get_runtime_status]`: `async get_runtime_status(request: Request) -> RuntimeStatus`. Return credential-free coordination and worker diagnostics. Imported AVEN calls: `RuntimeStatus.model_validate`.
 - `[deeptutor/api/routers/system.py:get_update_status]`: `async get_update_status() -> dict[str, Any]`. Return About-page version state, checking at most once per 24 hours.
 - `[deeptutor/api/routers/system.py:check_for_update]`: `async check_for_update() -> dict[str, Any]`. Perform an explicit administrator-requested release check.
-- `[deeptutor/api/routers/system.py:update_check_settings]`: `async update_check_settings(payload: UpdateSettingsRequest) -> dict[str, Any]`. Imported DeepTutor calls: `get_runtime_settings_service`.
+- `[deeptutor/api/routers/system.py:update_check_settings]`: `async update_check_settings(payload: UpdateSettingsRequest) -> dict[str, Any]`. Imported AVEN calls: `get_runtime_settings_service`.
 - `[deeptutor/api/routers/system.py:get_update_job]`: `async get_update_job() -> dict[str, Any] \| None`.
-- `[deeptutor/api/routers/system.py:request_managed_update]`: `async request_managed_update(_request: ManagedUpdateRequest) -> dict[str, Any]`. Reserve one safe update for the supervising launcher to apply. Imported DeepTutor calls: `get_runtime_settings_service`, `get_version_check_service`, `launcher_available`, `running_under_systemd_service`.
-- `[deeptutor/api/routers/system.py:get_system_status]`: `async get_system_status()`. Get overall system status including backend and model configurations Imported DeepTutor calls: `get_current_user`, `resolve_search_runtime_config`, `supported_search_providers_hint`.
-- `[deeptutor/api/routers/system.py:get_memory_usage]`: `async get_memory_usage()`. Resident memory of the running DeepTutor process tree. Imported DeepTutor calls: `get_current_user`.
+- `[deeptutor/api/routers/system.py:request_managed_update]`: `async request_managed_update(_request: ManagedUpdateRequest) -> dict[str, Any]`. Reserve one safe update for the supervising launcher to apply. Imported AVEN calls: `get_runtime_settings_service`, `get_version_check_service`, `launcher_available`, `running_under_systemd_service`.
+- `[deeptutor/api/routers/system.py:get_system_status]`: `async get_system_status()`. Get overall system status including backend and model configurations Imported AVEN calls: `get_current_user`, `resolve_search_runtime_config`, `supported_search_providers_hint`.
+- `[deeptutor/api/routers/system.py:get_memory_usage]`: `async get_memory_usage()`. Resident memory of the running AVEN process tree. Imported AVEN calls: `get_current_user`.
 - `[deeptutor/api/routers/system.py:test_llm_connection]`: `async test_llm_connection()`. Test LLM model connection by sending a simple completion request
 - `[deeptutor/api/routers/system.py:test_embeddings_connection]`: `async test_embeddings_connection()`. Test Embeddings model connection by sending a simple embedding request
-- `[deeptutor/api/routers/system.py:test_search_connection]`: `async test_search_connection()`. Imported DeepTutor calls: `resolve_search_runtime_config`, `supported_search_providers_hint`.
+- `[deeptutor/api/routers/system.py:test_search_connection]`: `async test_search_connection()`. Imported AVEN calls: `resolve_search_runtime_config`, `supported_search_providers_hint`.
 
 ### Local schema / class surface
 
@@ -48,14 +48,14 @@ Transport boundary: 11 explicit mounted method/path registrations. The table bel
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.contracts.turn_protocol`, `deeptutor.api.routers.auth`, `deeptutor.app.container`, `deeptutor.multi_user.context`, `deeptutor.runtime`, `deeptutor.services.app_update`, `deeptutor.services.config`, `deeptutor.services.embedding.client`, `deeptutor.services.embedding.config`, `deeptutor.services.llm`, `deeptutor.services.llm.config`, `deeptutor.services.search`.
+- Direct AVEN imports: `deeptutor.api.contracts.turn_protocol`, `deeptutor.api.routers.auth`, `deeptutor.app.container`, `deeptutor.multi_user.context`, `deeptutor.runtime`, `deeptutor.services.app_update`, `deeptutor.services.config`, `deeptutor.services.embedding.client`, `deeptutor.services.embedding.config`, `deeptutor.services.llm`, `deeptutor.services.llm.config`, `deeptutor.services.search`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/system`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 
 ## Invariants
 
 - `[deeptutor/api/routers/system.py:_checked_update_payload]` contains explicit failure outcomes: `HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))`. These outcomes apply on their source branches; successful/delegated paths do not necessarily raise them.
-- `[deeptutor/api/routers/system.py:request_managed_update]` contains explicit failure outcomes: `HTTPException(status_code=409, detail='Version checks are disabled')`; `HTTPException(status_code=409, detail=SYSTEMD_UPDATE_REASON)`; `HTTPException(status_code=409, detail='Web updates require DeepTutor to be running under `deeptutor start`.')`; `HTTPException(status_code=409, detail=installation.reason or 'This installation cannot update itself safely.')`; `HTTPException(status_code=409, detail='No newer DeepTutor release is available')`; `HTTPException(status_code=409, detail='The installation changed during the update check')`; `HTTPException(status_code=409, detail='Finish the active conversation before updating DeepTutor.')`; `HTTPException(status_code=503, detail=str(exc))`; `HTTPException(status_code=409, detail=str(exc))`. These outcomes apply on their source branches; successful/delegated paths do not necessarily raise them.
+- `[deeptutor/api/routers/system.py:request_managed_update]` contains explicit failure outcomes: `HTTPException(status_code=409, detail='Version checks are disabled')`; `HTTPException(status_code=409, detail=SYSTEMD_UPDATE_REASON)`; `HTTPException(status_code=409, detail='Web updates require AVEN to be running under `deeptutor start`.')`; `HTTPException(status_code=409, detail=installation.reason or 'This installation cannot update itself safely.')`; `HTTPException(status_code=409, detail='No newer AVEN release is available')`; `HTTPException(status_code=409, detail='The installation changed during the update check')`; `HTTPException(status_code=409, detail='Finish the active conversation before updating AVEN.')`; `HTTPException(status_code=503, detail=str(exc))`; `HTTPException(status_code=409, detail=str(exc))`. These outcomes apply on their source branches; successful/delegated paths do not necessarily raise them.
 - `[deeptutor/api/routers/system.py:test_search_connection]` contains explicit failure outcomes: `ValueError('Search provider returned no content')`. These outcomes apply on their source branches; successful/delegated paths do not necessarily raise them.
 
 ## Side Effects

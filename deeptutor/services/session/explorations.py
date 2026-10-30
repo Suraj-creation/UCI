@@ -140,11 +140,11 @@ def build_exploration_anchor(
         "depth": depth,
     }
     if grounded and selection_context.get("unit_id"):
-        anchor.update(
-            unit_contract=selection_context.get("unit_contract"),
-            unit_id=selection_context.get("unit_id"),
-            unit_hash=selection_context.get("unit_hash"),
-        )
+            anchor.update(
+                unit_contract=selection_context.get("unit_contract"),
+                unit_id=selection_context.get("unit_id"),
+                unit_hash=selection_context.get("unit_hash"),
+            )
     return anchor
 
 

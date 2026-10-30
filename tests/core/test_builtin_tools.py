@@ -200,7 +200,7 @@ async def test_exec_tool_creates_a_pdf_with_the_real_python_runtime(
         code=(
             "from reportlab.pdfgen import canvas\n"
             "pdf = canvas.Canvas('deeptutor_intro.pdf')\n"
-            "pdf.drawString(72, 760, 'DeepTutor')\n"
+            "pdf.drawString(72, 760, 'AVEN')\n"
             "pdf.save()\n"
             "print('created deeptutor_intro.pdf')\n"
         ),

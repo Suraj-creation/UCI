@@ -14,7 +14,7 @@
 
 ## Interface
 
-- `[deeptutor/api/main.py:app]`: FastAPI title `DeepTutor API`, API version `1.0.0`, `redirect_slashes=False`, `lifespan=lifespan`.
+- `[deeptutor/api/main.py:app]`: FastAPI title `AVEN API`, API version `1.0.0`, `redirect_slashes=False`, `lifespan=lifespan`.
 - `[deeptutor/api/main.py:validate_tool_consistency]`: compare every capability manifest's `tools_used` with the registered tool names and raise on drift or loader failure.
 - `[deeptutor/api/main.py:_build_cors_settings]`: localhost/frontend-port origins plus normalized configured origins; auth-enabled mode uses explicit origins, disabled mode permits HTTP(S) origins through its regex.
 - `[deeptutor/api/main.py:json_error_boundary]`: catch uncaught HTTP exceptions from the downstream stack and return JSON 500 `{detail,type}`.

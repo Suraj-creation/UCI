@@ -34,7 +34,7 @@ def test_documents_do_not_bypass_chunking_pipeline(monkeypatch) -> None:
 def test_progress_disabled_when_stdout_is_not_a_tty(monkeypatch) -> None:
     """tqdm progress bars must be suppressed in headless/server contexts.
 
-    When DeepTutor runs as a server, stdout is a pipe whose read end can
+    When AVEN runs as a server, stdout is a pipe whose read end can
     close mid-indexing; a tqdm write then raises BrokenPipeError and kills
     document indexing. ``should_show_progress`` must return False for a
     non-interactive stream so no tqdm bar is ever created.

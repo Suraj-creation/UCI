@@ -141,7 +141,7 @@ export default function QuizFollowupTabBody({
           context.questionKey,
           followupSessionId,
           hydrated,
-        );
+    );
       } catch {
         /* best-effort — leave the thread empty so the user can re-ask */
       }
@@ -200,7 +200,7 @@ export default function QuizFollowupTabBody({
     [onOpenNested, childSessionId],
   );
 
-  // Selection inside the tutor body: the same single "Ask Little Tutor"
+  // Selection inside the tutor body: the same single "Ask Little Aven"
   // affordance as the main chat, limited to one persisted tutor reply.
   const [selectionPrompt, setSelectionPrompt] = useState<{
     text: string;
@@ -285,7 +285,7 @@ export default function QuizFollowupTabBody({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[12.5px] font-semibold text-[var(--foreground)]">
-            {isSelectionTutor ? t("Little Tutor") : context.tabLabel}
+            {isSelectionTutor ? t("Little Aven") : context.tabLabel}
           </div>
           <div className="truncate text-[10px] uppercase tracking-wide text-[var(--muted-foreground)]">
             {isSelectionTutor
@@ -520,12 +520,12 @@ export default function QuizFollowupTabBody({
             setSelectionPrompt(null);
             window.getSelection()?.removeAllRanges();
           }}
-          aria-label={t("Ask Little Tutor")}
+          aria-label={t("Ask Little Aven")}
           className="fixed z-[45] inline-flex h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--foreground)] px-3 text-[12px] font-medium text-[var(--background)] shadow-lg transition-transform hover:-translate-y-0.5"
           style={{ left: selectionPrompt.left, top: selectionPrompt.top }}
         >
           <GraduationCap size={15} strokeWidth={1.8} />
-          {t("Ask Little Tutor")}
+          {t("Ask Little Aven")}
         </button>
       ) : null}
 

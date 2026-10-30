@@ -44,13 +44,13 @@ Transport boundary: 27 explicit mounted method/path registrations. The table bel
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/memory.py:get_overview]`: `async get_overview()`. Imported DeepTutor calls: `get_memory_store`, `paths.backup_root`.
-- `[deeptutor/api/routers/memory.py:resolve_entry]`: `async resolve_entry(entry_id: str)`. Find which L2 doc owns this entry id. Imported DeepTutor calls: `paths.l2_file`.
-- `[deeptutor/api/routers/memory.py:list_backups]`: `async list_backups()`. Imported DeepTutor calls: `paths.backup_root`.
-- `[deeptutor/api/routers/memory.py:get_doc]`: `async get_doc(layer: str, key: str)`. Imported DeepTutor calls: `get_memory_store`.
-- `[deeptutor/api/routers/memory.py:put_doc]`: `async put_doc(layer: str, key: str, payload: DocWriteRequest)`. Imported DeepTutor calls: `get_memory_store`.
-- `[deeptutor/api/routers/memory.py:delete_entry]`: `async delete_entry(layer: str, key: str, entry_id: str)`. Imported DeepTutor calls: `get_memory_store`.
-- `[deeptutor/api/routers/memory.py:reset_doc]`: `async reset_doc(layer: str, key: str)`. Wipe the doc + its meta sidecar so the next update starts fresh. Imported DeepTutor calls: `paths.l2_file`, `paths.l3_file`.
+- `[deeptutor/api/routers/memory.py:get_overview]`: `async get_overview()`. Imported AVEN calls: `get_memory_store`, `paths.backup_root`.
+- `[deeptutor/api/routers/memory.py:resolve_entry]`: `async resolve_entry(entry_id: str)`. Find which L2 doc owns this entry id. Imported AVEN calls: `paths.l2_file`.
+- `[deeptutor/api/routers/memory.py:list_backups]`: `async list_backups()`. Imported AVEN calls: `paths.backup_root`.
+- `[deeptutor/api/routers/memory.py:get_doc]`: `async get_doc(layer: str, key: str)`. Imported AVEN calls: `get_memory_store`.
+- `[deeptutor/api/routers/memory.py:put_doc]`: `async put_doc(layer: str, key: str, payload: DocWriteRequest)`. Imported AVEN calls: `get_memory_store`.
+- `[deeptutor/api/routers/memory.py:delete_entry]`: `async delete_entry(layer: str, key: str, entry_id: str)`. Imported AVEN calls: `get_memory_store`.
+- `[deeptutor/api/routers/memory.py:reset_doc]`: `async reset_doc(layer: str, key: str)`. Wipe the doc + its meta sidecar so the next update starts fresh. Imported AVEN calls: `paths.l2_file`, `paths.l3_file`.
 - `[deeptutor/api/routers/memory.py:start_run]`: `async start_run(req: RunStartRequest)`. Start one consolidator mode and return a run handle.
 - `[deeptutor/api/routers/memory.py:get_run]`: `async get_run(run_id: str)`.
 - `[deeptutor/api/routers/memory.py:cancel_run]`: `async cancel_run(run_id: str)`.
@@ -60,13 +60,13 @@ Transport boundary: 27 explicit mounted method/path registrations. The table bel
 - `[deeptutor/api/routers/memory.py:update_doc]`: `async update_doc(layer: str, key: str, payload: UpdateRequest \| None=None)`.
 - `[deeptutor/api/routers/memory.py:audit_doc]`: `async audit_doc(layer: str, key: str, payload: AuditRequest \| None=None)`.
 - `[deeptutor/api/routers/memory.py:dedup_doc]`: `async dedup_doc(layer: str, key: str, payload: DedupRequest \| None=None)`.
-- `[deeptutor/api/routers/memory.py:get_doc_lines]`: `async get_doc_lines(layer: str, key: str)`. Return the line-numbered, footnote-stripped view of a doc. Imported DeepTutor calls: `paths.l2_file`, `paths.l3_file`.
+- `[deeptutor/api/routers/memory.py:get_doc_lines]`: `async get_doc_lines(layer: str, key: str)`. Return the line-numbered, footnote-stripped view of a doc. Imported AVEN calls: `paths.l2_file`, `paths.l3_file`.
 - `[deeptutor/api/routers/memory.py:get_memory_settings_endpoint]`: `async get_memory_settings_endpoint()`. Return the current ``memory:`` subtree (defaults merged in).
 - `[deeptutor/api/routers/memory.py:put_memory_settings]`: `async put_memory_settings(payload: dict)`. Merge the payload into the ``memory:`` subtree and persist.
-- `[deeptutor/api/routers/memory.py:apply_doc_ops]`: `async apply_doc_ops(layer: str, key: str, payload: ApplyOpsRequest)`. Commit a list of previously-previewed ops to a doc atomically. Imported DeepTutor calls: `get_memory_store`.
+- `[deeptutor/api/routers/memory.py:apply_doc_ops]`: `async apply_doc_ops(layer: str, key: str, payload: ApplyOpsRequest)`. Commit a list of previously-previewed ops to a doc atomically. Imported AVEN calls: `get_memory_store`.
 - `[deeptutor/api/routers/memory.py:get_trace]`: `async get_trace(surface: str, limit: int=200, offset: int=0)`.
-- `[deeptutor/api/routers/memory.py:clear_trace]`: `async clear_trace(surface: str)`. Imported DeepTutor calls: `paths.trace_dir`, `paths.trace_dir(surf).glob`.
-- `[deeptutor/api/routers/memory.py:clear_trace_day]`: `async clear_trace_day(surface: str, day: str)`. Imported DeepTutor calls: `paths.trace_file`.
+- `[deeptutor/api/routers/memory.py:clear_trace]`: `async clear_trace(surface: str)`. Imported AVEN calls: `paths.trace_dir`, `paths.trace_dir(surf).glob`.
+- `[deeptutor/api/routers/memory.py:clear_trace_day]`: `async clear_trace_day(surface: str, day: str)`. Imported AVEN calls: `paths.trace_file`.
 - `[deeptutor/api/routers/memory.py:get_snapshot]`: `async get_snapshot(surface: str)`. Return the current entity list for ``surface`` from workspace.
 - `[deeptutor/api/routers/memory.py:refresh_snapshot]`: `async refresh_snapshot(surface: str)`. Reconcile persisted state with current workspace; record diffs.
 - `[deeptutor/api/routers/memory.py:get_changes]`: `async get_changes(surface: str, limit: int=200, offset: int=0)`.
@@ -84,7 +84,7 @@ Transport boundary: 27 explicit mounted method/path registrations. The table bel
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.services.memory`, `deeptutor.services.memory.consolidator`, `deeptutor.services.memory.consolidator.line_doc`, `deeptutor.services.memory.consolidator.runs`, `deeptutor.services.memory.document`, `deeptutor.services.memory.settings`, `deeptutor.services.memory.trace`.
+- Direct AVEN imports: `deeptutor.services.memory`, `deeptutor.services.memory.consolidator`, `deeptutor.services.memory.consolidator.line_doc`, `deeptutor.services.memory.consolidator.runs`, `deeptutor.services.memory.document`, `deeptutor.services.memory.settings`, `deeptutor.services.memory.trace`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/memory`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

@@ -202,7 +202,7 @@ export interface SessionViewerPanelHandle {
   openMarkdownNoteTab(): void;
   /** Opens (or focuses) the follow-up chat tab for a quiz question. */
   openQuizFollowupTab(context: QuizFollowupTabContext): void;
-  /** Opens an independent Little Tutor thread grounded in selected chat text. */
+  /** Opens an independent Little Aven thread grounded in selected chat text. */
   openSelectionTutorTab(
     selection: SelectionTutorContext,
     language: string,
@@ -576,7 +576,7 @@ function SessionViewerPanelInner(
       return {
         kind: "selection-tutor",
         id: selectionTutorTabIdFor(questionKey),
-        label: t("Little Tutor"),
+        label: t("Little Aven"),
         context: {
           questionKey,
           question: {
@@ -594,7 +594,7 @@ function SessionViewerPanelInner(
           notebookEntryId: null,
           followupSessionId,
           language,
-          tabLabel: t("Little Tutor"),
+          tabLabel: t("Little Aven"),
           tutorNesting: nesting ?? {
             depth: 1,
             crumbs: [],

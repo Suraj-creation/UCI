@@ -11,7 +11,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 | File | Role |
 | --- | --- |
 | [deeptutor/config/__init__.py](../../deeptutor/config/__init__.py) | Package exports/initialization. |
-| [deeptutor/config/settings.py](../../deeptutor/config/settings.py) | Configuration Settings for DeepTutor |
+| [deeptutor/config/settings.py](../../deeptutor/config/settings.py) | Configuration Settings for AVEN |
 
 ## Interface
 

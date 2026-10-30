@@ -18,7 +18,7 @@ Transport boundary: 1 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/tools.py:list_builtin_tools]`: `async list_builtin_tools() -> ToolsListResponse`. Return all built-in tools the chat agent can invoke, plus any coming-soon placeholders for the settings page. Imported DeepTutor calls: `get_enabled_optional_tools`.
+- `[deeptutor/api/routers/tools.py:list_builtin_tools]`: `async list_builtin_tools() -> ToolsListResponse`. Return all built-in tools the chat agent can invoke, plus any coming-soon placeholders for the settings page. Imported AVEN calls: `get_enabled_optional_tools`.
 
 ### Local schema / class surface
 
@@ -30,7 +30,7 @@ Transport boundary: 1 explicit mounted method/path registrations. The table belo
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.capabilities`, `deeptutor.core.tool_protocol`, `deeptutor.i18n.metadata_i18n`, `deeptutor.multi_user.tool_access`, `deeptutor.services.config`, `deeptutor.services.settings.interface_settings`, `deeptutor.tools.builtin`.
+- Direct AVEN imports: `deeptutor.capabilities`, `deeptutor.core.tool_protocol`, `deeptutor.i18n.metadata_i18n`, `deeptutor.multi_user.tool_access`, `deeptutor.services.config`, `deeptutor.services.settings.interface_settings`, `deeptutor.tools.builtin`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/tools`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

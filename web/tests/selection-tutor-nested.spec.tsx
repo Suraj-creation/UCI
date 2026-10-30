@@ -67,7 +67,7 @@ const selection = {
 };
 const row = (depth: number) => ({
   session_id: "child-1",
-  title: "Little Tutor",
+  title: "Little Aven",
   message_count: 2,
   updated_at: 1,
   anchor: {
