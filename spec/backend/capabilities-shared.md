@@ -67,6 +67,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 | `setup` | [deeptutor/capabilities/setup/capability.py:SetupCapability] |
 | `partner_authoring` | [deeptutor/capabilities/partner_authoring/capability.py:PartnerAuthoringCapability] |
 | `partner_group` | [deeptutor/capabilities/partner_group/capability.py:PartnerGroupCapability] |
+| `lesson` | [deeptutor/capabilities/lesson/loop.py:LessonLoopCapability] |
 | `visualization_generation` | [deeptutor/visualizers/loop_capability.py:VisualizationLoopCapability] |
 
 `visualization_generation` is owned by [visualizers](domain-visualizers.md), while chat/question/research/animation/visualize turn implementations are owned by the [agents index](agents-tools-index.md). Catalog keys are `(kind,name)`, so a similarly named turn and loop extension remain separate entries. External canonical entries and the one-version legacy paths are validated as classes/factories/instances before catalog insertion; builtin/earlier names win in external loop discovery.

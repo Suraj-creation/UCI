@@ -150,6 +150,7 @@ class TurnExecutor:
         provider_response_state: dict[str, Any] | None = None
         context: UnifiedContext | None = None
         selection_tutor_context: dict[str, Any] | None = None
+        lesson_continue: dict[str, Any] | None = None
         # Per-round content segments + retracted call_ids: every chat-loop
         # round's text is captured live and kept, commentary written before a
         # tool call included. Only a round a capability retracted is dropped
@@ -868,6 +869,21 @@ class TurnExecutor:
             # SQLite returns integer rowids; PocketBase returns its string
             # record ids. Both are opaque to this layer — they only flow into
             # ``parent_message_id`` chaining and the DONE reconcile metadata.
+            # Continue (design TP4.4): the exploration summary is context for
+            # this one turn and an audit record on the Continue row, never
+            # history. The preparer already dropped it if generation is off.
+            lesson_continue = payload.get("lesson_continue") or None
+            lesson_summary: dict[str, Any] | None = None
+            if lesson_continue:
+                from deeptutor.capabilities.lesson.summary import build_exploration_summary
+
+                try:
+                    lesson_summary = await build_exploration_summary(
+                        self.store, session_id, lesson_continue["stretch_message_id"]
+                    )
+                except Exception:
+                    logger.warning("lesson summary not built", exc_info=True)
+
             new_user_message_id: int | str | None = None
             if persist_user_message:
                 # Pass parent explicitly only when the FE pinned it (covers
@@ -902,6 +918,7 @@ class TurnExecutor:
                         # A recovered worker_lost turn may never have an
                         # assistant row. Keep its exact user-row association.
                         "turn_id": turn_id,
+                        **({"lesson_summary": lesson_summary} if lesson_continue else {}),
                     },
                     **parent_kwargs,
                 )
@@ -961,6 +978,11 @@ class TurnExecutor:
                     "turn_id": turn_id,
                     "question_followup_context": followup_question_context or {},
                     "selection_tutor_context": selection_tutor_context or {},
+                    "lesson": {
+                        "mode": bool(payload.get("_lesson_mode")),
+                        "continue": bool(lesson_continue),
+                        "summary": (lesson_summary or {}).get("text"),
+                    },
                     "notebook_references": notebook_references,
                     "history_references": history_references,
                     "partner_group_references": partner_group_references,
@@ -1116,6 +1138,7 @@ class TurnExecutor:
             # insert. _resolve_turn_outcome is pure over these two inputs, which
             # are final here; it is called again after the insert unchanged.
             from deeptutor.services.session.explorations import (
+                lesson_marker_for_insert,
                 lesson_units_for_insert,
                 turn_status_stamping_enabled,
             )
@@ -1127,15 +1150,23 @@ class TurnExecutor:
                     "turn_status": stamped_status,
                 }
             # Units over the final stored text (design TP2.3), also sent on DONE.
-            lesson_units_meta = lesson_units_for_insert(
+            lesson_insert_meta = lesson_units_for_insert(
                 assistant_content,
                 lesson_mode=bool(payload.get("_lesson_mode")),
                 tutor=bool(selection_tutor_context),
             )
-            if lesson_units_meta:
+            lesson_insert_meta = {
+                **lesson_insert_meta,
+                **lesson_marker_for_insert(
+                    assistant_content,
+                    lesson_mode=bool(payload.get("_lesson_mode")),
+                    is_continue=bool(lesson_continue),
+                ),
+            }
+            if lesson_insert_meta:
                 assistant_provider_metadata = {
                     **(assistant_provider_metadata or {}),
-                    **lesson_units_meta,
+                    **lesson_insert_meta,
                 }
 
             # Assistant continues the same branch as the user message it
@@ -1229,7 +1260,7 @@ class TurnExecutor:
                 pending_done_event.metadata = {
                     **pending_done_event.metadata,
                     **persisted_ids,
-                    **lesson_units_meta,
+                    **lesson_insert_meta,
                 }
             # Commit all non-terminal events and the terminal row before DONE
             # becomes visible. The DONE envelope itself is then appended and
@@ -1323,6 +1354,7 @@ class TurnExecutor:
             partial_content = _persisted_answer()
             # Decided before the suppressed insert so it can never drop the row.
             from deeptutor.services.session.explorations import (
+                lesson_marker_for_insert,
                 lesson_units_for_insert,
                 turn_status_stamping_enabled,
             )
@@ -1333,6 +1365,11 @@ class TurnExecutor:
                     partial_content,
                     lesson_mode=bool(payload.get("_lesson_mode")),
                     tutor=bool(selection_tutor_context),
+                ),
+                **lesson_marker_for_insert(
+                    partial_content,
+                    lesson_mode=bool(payload.get("_lesson_mode")),
+                    is_continue=bool(lesson_continue),
                 ),
             }
             if partial_content or generated_attachments or assistant_events:

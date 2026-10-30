@@ -1,8 +1,8 @@
-# Explorable lessons: instructional units
+# Explorable lessons
 
 ## Overview
 
-A pure, import-light module that splits a stored assistant reply into instructional units (contract `lu1`, spec/egm/design_draft.md TP2). It is not a loop capability yet; PR3 adds `loop.py`. The session executor calls it at insert through `deeptutor/services/session/explorations.py:lesson_units_for_insert`.
+A pure, import-light module that splits a stored assistant reply into instructional units (contract `lu1`, spec/egm/design_draft.md TP2). The session executor calls it at insert through `deeptutor/services/session/explorations.py:lesson_units_for_insert`. PR3 adds the `lesson` loop extension and the deterministic exploration summary for Continue turns.
 
 ## Key files
 
@@ -10,6 +10,9 @@ A pure, import-light module that splits a stored assistant reply into instructio
 | --- | --- |
 | [deeptutor/capabilities/lesson/__init__.py](../../deeptutor/capabilities/lesson/__init__.py) | Package marker; imports nothing. |
 | [deeptutor/capabilities/lesson/units.py](../../deeptutor/capabilities/lesson/units.py) | `split_units`, `lesson_units_metadata`, `unit_id`, `unit_hash`, `CONTRACT`. |
+| [deeptutor/capabilities/lesson/loop.py](../../deeptutor/capabilities/lesson/loop.py) | `LessonLoopCapability` (`name="lesson"`, no tools): one prompt block. |
+| [deeptutor/capabilities/lesson/summary.py](../../deeptutor/capabilities/lesson/summary.py) | `build_exploration_summary(store, session_id, stretch_message_id)`. |
+| `deeptutor/capabilities/lesson/prompts/{en,zh}/{activation,stretch,continue}.md` | The activation rule, the stretch rules, and the Continue rule with `{stretch}` and `{summary}` placeholders. |
 
 ## Interface
 
@@ -32,13 +35,33 @@ A pure, import-light module that splits a stored assistant reply into instructio
 - **R6:** a unit that starts with a heading or heading-led paragraph absorbs following paragraphs, lists and formulas while the unit stays within 1,200 code points.
 - **Thematic breaks** (`---`, `***`, `___`) are never merged across; the break line opens the span of the unit after it, so every visible character is in a span.
 
+## Loop extension (PR3, design TP4.2)
+
+- **Active** when `context.metadata["lesson"]["mode"]` (the session's `lesson_mode`) and `lesson_experience.generation` are on, and the turn is not mastery, immersive reading, a Selection Tutor turn, a partner group or partner authoring. A flag read error makes it inactive.
+- **Ordinary turn:** the activation block. Only an explicit request to be taught starts a lesson; short "What is X?" / "Explain X" requests stay ordinary and may end with one sentence offering a lesson, with no `Next:` line. The same rule covers a new question inside an active lesson, so no separate "lesson active" state is computed. No second classifier call (OD4).
+- **Continue turn** (`metadata["lesson"]["continue"]`): the next-stretch block plus the summary text.
+- **Stretch rules:** at most 3 new concepts, a bold lead line per concept, display formulas introduced by a sentence ending in `:`, and one final `Next:` (`下一步：`) line unless the lesson is complete.
+- Prompts: en and zh; other reply languages use the en prompt, and a reply with no recognised marker simply gets no Continue (OD8).
+
+## Exploration summary (PR3, design TP4.5)
+
+- Deterministic text built from stored rows; no model call. Returns `{text, unresolved, explored, omitted, branch_scope}`, or `None` when the id is not a stored stretch (`metadata.lesson.stretch`) of the session.
+- **Path:** `get_message_path` up to the stretch on SQLite (`branch_scope="active_path"`); on stores without it, messages up to the stretch in stored order (`"unknown"`).
+- **Goal:** the user message before the first stretch on the path, clipped to 200 characters.
+- **Threads:** `selection_tutor` children (recursively) whose anchor `root_session_id` is this session; a depth-1 thread must be anchored to an assistant message on the path at or after the first stretch, and deeper threads follow their parent. A thread counts only with a learner message created after the stretch being continued.
+- **Unresolved:** the last learner message has no later assistant reply with `turn_status == "completed"` and content, and no later reply lacks `turn_status` (a missing status makes no claim and is listed under Explored).
+- **Order:** unresolved first, then by most recent learner message, then depth, then session id.
+- **Budget:** 300 tokens, estimated at 4 characters per token for Latin text and 1 per CJK character. Items are added whole; the rest become `(+k more explorations not shown)`. Fields are clipped at word boundaries.
+
 ## Invariants
 
 - The Python module and `web/lib/lesson-units.ts` produce identical output; both are tested against `tests/fixtures/lesson_units_cases.json`. Regexes avoid `\s`, `\b`, `\d` and MULTILINE, whose Python and JS meanings differ, and whitespace is one explicit character set shared by both.
 - Any rule change bumps `CONTRACT` and regenerates the fixtures.
-- No imports from `services`, `api` or `app`.
+- `units.py` and `summary.py` import nothing from `services`, `api` or `app`; the store is passed in. `loop.py` reads `lesson_flags` lazily.
 
 ## Verification
 
 - `tests/capabilities/test_lesson_units.py`: fixture parity, span trimming/ordering/coverage, zh follow-on, id stability (strip, think tags, zh emphasis spacing), never raises.
 - `web/tests/lesson-units.test.ts`: the same fixtures from TypeScript.
+- `tests/capabilities/test_lesson_loop.py` (AT7): registration, activation conditions, activation vs Continue block, zh prompt.
+- `tests/capabilities/test_lesson_summary.py` (AT6, AT23): golden text, unresolved rules for each `turn_status` case, the cutoff, the budget and an invalid stretch id.

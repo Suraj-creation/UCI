@@ -164,6 +164,8 @@ export interface SendMessageOptions {
    *  engine) without switching the conversation's own mode. Recorded in the
    *  turn's snapshot, so a regenerate runs in it again. */
   capability?: string;
+  /** Continue a lesson stretch (see StartTurnInput.lessonContinue). */
+  lessonContinue?: { stretchMessageId: number | string };
 }
 
 /** Per-conversation narrowing of the workspace's skill and MCP selections.
@@ -319,11 +321,18 @@ export interface MessageRequestSnapshot {
   watchingTurnFields?: { timed_media_id?: string; timed_media_viewport?: { time_seconds: number } };
   /** `capability` ran for this turn only (see SendMessageOptions.capability). */
   capabilityOnce?: boolean;
+  /** A Continue turn: replays send the same stretch id. */
+  lessonContinue?: { stretchMessageId: number | string };
 }
 
 export interface ReadingSelectionSnapshot {
   quote: string;
   locator: number;
+}
+
+export interface LessonStretchMeta {
+  stretch: boolean;
+  next: string | null;
 }
 
 export interface MessageItem {
@@ -335,6 +344,11 @@ export interface MessageItem {
   rawContent?: string;
   /** Server-written instructional units (`metadata.lesson_units`); spans index `rawContent`. */
   lessonUnits?: LessonUnitsMeta;
+  /** `metadata.lesson`: this reply ends a stretch, and what comes next. */
+  lesson?: LessonStretchMeta;
+  /** A Continue user row (`metadata.lesson_summary` present, even when null):
+   *  rendered as a divider, not a bubble. */
+  lessonContinue?: boolean;
   capability?: string;
   events?: StreamEvent[];
   attachments?: MessageAttachment[];
@@ -459,6 +473,7 @@ type Action =
       userMessageId?: number | null;
       assistantMessageId?: number | null;
       lessonUnits?: LessonUnitsMeta | null;
+      lesson?: LessonStretchMeta | null;
     }
   | {
       type: "SET_MESSAGE_TRACE";
@@ -800,6 +815,9 @@ function reducer(state: ProviderState, action: Action): ProviderState {
                   : {}),
                 ...(action.requestSnapshot
                   ? { requestSnapshot: action.requestSnapshot }
+                  : {}),
+                ...(action.requestSnapshot?.lessonContinue
+                  ? { lessonContinue: true }
                   : {}),
                 ...(action.failedSubmissionId
                   ? { failedSubmissionId: action.failedSubmissionId }
@@ -1327,15 +1345,20 @@ function reducer(state: ProviderState, action: Action): ProviderState {
       );
       // The server's spans index the stored (stripped) text, so align the live
       // raw copy's outer whitespace before the renderer validates them.
-      const lessonUnits = action.lessonUnits;
+      const { lessonUnits, lesson } = action;
       const messages =
-        lessonUnits && action.assistantMessageId != null
+        (lessonUnits || lesson) && action.assistantMessageId != null
           ? result.messages.map((message) =>
               message.role === "assistant" && message.id === action.assistantMessageId
                 ? {
                     ...message,
-                    lessonUnits,
-                    rawContent: (message.rawContent ?? message.content).trim(),
+                    ...(lessonUnits
+                      ? {
+                          lessonUnits,
+                          rawContent: (message.rawContent ?? message.content).trim(),
+                        }
+                      : {}),
+                    ...(lesson ? { lesson } : {}),
                   }
                 : message,
             )
@@ -1862,6 +1885,13 @@ function hydrateRequestSnapshot(
   if (timedMediaId) snapshot.timedMediaId = timedMediaId;
   if (readingSelection) snapshot.readingSelection = readingSelection;
   if (stored.capabilityOnce === true) snapshot.capabilityOnce = true;
+  const lessonContinue = asRecord(stored.lessonContinue);
+  if (
+    typeof lessonContinue?.stretchMessageId === "number" ||
+    typeof lessonContinue?.stretchMessageId === "string"
+  ) {
+    snapshot.lessonContinue = { stretchMessageId: lessonContinue.stretchMessageId };
+  }
   return snapshot;
 }
 
@@ -2044,8 +2074,13 @@ export function ChatStateAdapterProvider({
                   typeof message.metadata.lesson_units === "object"
                     ? { lessonUnits: message.metadata.lesson_units as LessonUnitsMeta }
                     : {}),
+                  ...(message.metadata?.lesson && typeof message.metadata.lesson === "object"
+                    ? { lesson: message.metadata.lesson as LessonStretchMeta }
+                    : {}),
                 }
-              : {}),
+              : message.metadata && "lesson_summary" in message.metadata
+                ? { lessonContinue: true }
+                : {}),
             capability: message.capability || "",
             events: Array.isArray(message.events) ? message.events : [],
             attachments,
@@ -2232,6 +2267,7 @@ export function ChatStateAdapterProvider({
           user_message_id?: number;
           assistant_message_id?: number;
           lesson_units?: LessonUnitsMeta;
+          lesson?: LessonStretchMeta;
         } | null;
         const userMessageId = doneMeta?.user_message_id ?? null;
         const assistantMessageId = doneMeta?.assistant_message_id ?? null;
@@ -2246,6 +2282,7 @@ export function ChatStateAdapterProvider({
             userMessageId,
             assistantMessageId,
             lessonUnits: doneMeta?.lesson_units ?? null,
+            lesson: doneMeta?.lesson ?? null,
           });
           if (assistantMessageId != null) {
             // Compact the trace from the reducer, which sees the just-arrived
@@ -2894,6 +2931,9 @@ export function ChatStateAdapterProvider({
       const capabilityOnce = replaySnapshot
         ? replaySnapshot.capabilityOnce === true
         : Boolean(options?.capability);
+      const lessonContinue = replaySnapshot
+        ? replaySnapshot.lessonContinue
+        : options?.lessonContinue;
       const effectiveWorkspaceMode =
         exactReplay ? (replaySnapshot?.workspaceMode ?? null) :
         replaySnapshot?.workspaceMode ?? session.workspaceMode;
@@ -3072,6 +3112,7 @@ export function ChatStateAdapterProvider({
           ? { readingTurnFields: effectiveReadingTurnFields }
           : {}),
         ...(capabilityOnce ? { capabilityOnce: true } : {}),
+        ...(lessonContinue ? { lessonContinue } : {}),
         ...(effectiveTimedMediaId
           ? { timedMediaId: effectiveTimedMediaId }
           : {}),
@@ -3212,6 +3253,7 @@ export function ChatStateAdapterProvider({
             : null,
         autoRoute: typeof autoRoute === "boolean" ? autoRoute : null,
         capabilityOnce,
+        ...(lessonContinue ? { lessonContinue } : {}),
         attachments: effectiveAttachments,
         language: effectiveLanguage,
         // A draft has no session to PATCH yet. Persist its selector with the

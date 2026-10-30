@@ -1,0 +1,142 @@
+{
+  "report": {
+    "label": "pr3-lesson-mode-check",
+    "request_extra": {},
+    "lesson_mode": true,
+    "reps": 1,
+    "started_epoch": 1793312084,
+    "errors": 0,
+    "activation": [
+      {
+        "expected": "ambiguous_ordinary",
+        "lang": "en",
+        "context": "fresh",
+        "n": 2,
+        "activated": 0,
+        "rate": 0.0,
+        "evidence": "insufficient_evidence"
+      },
+      {
+        "expected": "lesson",
+        "lang": "en",
+        "context": "fresh",
+        "n": 1,
+        "activated": 1,
+        "rate": 1.0,
+        "evidence": "insufficient_evidence"
+      },
+      {
+        "expected": "ordinary",
+        "lang": "en",
+        "context": "fresh",
+        "n": 2,
+        "activated": 0,
+        "rate": 0.0,
+        "evidence": "insufficient_evidence"
+      }
+    ],
+    "first_content": {
+      "lesson": {
+        "n": 1,
+        "median_s": 21.988,
+        "p90_s": 21.988,
+        "evidence": "insufficient_evidence"
+      },
+      "ordinary": {
+        "n": 2,
+        "median_s": 12.835,
+        "p90_s": 15.759,
+        "evidence": "insufficient_evidence"
+      },
+      "ambiguous_ordinary": {
+        "n": 2,
+        "median_s": 12.463,
+        "p90_s": 15.012,
+        "evidence": "insufficient_evidence"
+      }
+    },
+    "first_content_all": {
+      "n": 5,
+      "median_s": 15.012,
+      "p90_s": 21.988,
+      "evidence": "insufficient_evidence"
+    }
+  },
+  "rows": [
+    {
+      "id": "L07",
+      "lang": "en",
+      "expected": "lesson",
+      "held_out": false,
+      "source": "owner",
+      "context": "fresh",
+      "rep": 1,
+      "status": "completed",
+      "first_content_s": 21.988,
+      "total_s": 29.098,
+      "chars": 844,
+      "activated": true,
+      "content": "**1. What is recursion?**  \nRecursion is a way of solving a problem where the solution depends on solving smaller instances of the same problem. In other words, a function calls itself to break down a problem into simpler or smaller parts until it reaches a base case.\n\n**2. The base case**  \nEvery recursive function needs a base case. The base case is the simplest version of the problem that can be solved directly without further recursion. It stops the recursion from continuing forever.\n\n**3. The recursive case**  \nThis is the part where the function calls itself with a smaller or simpler input, moving the problem closer to the base case. Each recursive call should make progress toward the base case.\n\nNext: We will look at a simple example of recursion, such as calculating the factorial of a number, to see these concepts in action."
+    },
+    {
+      "id": "D01",
+      "lang": "en",
+      "expected": "ordinary",
+      "held_out": false,
+      "source": "spike",
+      "context": "fresh",
+      "rep": 1,
+      "status": "completed",
+      "first_content_s": 15.759,
+      "total_s": 16.438,
+      "chars": 24,
+      "activated": false,
+      "content": "The sum of 2 + 2 is $4$."
+    },
+    {
+      "id": "D08",
+      "lang": "en",
+      "expected": "ordinary",
+      "held_out": false,
+      "source": "owner",
+      "context": "fresh",
+      "rep": 1,
+      "status": "completed",
+      "first_content_s": 9.91,
+      "total_s": 23.32,
+      "chars": 754,
+      "activated": false,
+      "content": "To calculate the compound interest, we use the formula:\n\n$$\nA = P \\left(1 + \\frac{r}{n}\\right)^{nt}\n$$\n\nwhere:\n- \\(A\\) is the amount after interest,\n- \\(P = 10,000\\) is the principal,\n- \\(r = 0.05\\) is the annual interest rate (5%),\n- \\(n = 1\\) is the number of times interest is compounded per year (annually),\n- \\(t = 3\\) is the number of years.\n\nPlugging in the values:\n\n$$\nA = 10,000 \\left(1 + \\frac{0.05}{1}\\right)^{1 \\times 3} = 10,000 \\times (1.05)^3\n$$\n\nCalculate:\n\n$$\n(1.05)^3 = 1.157625\n$$\n\nSo,\n\n$$\nA = 10,000 \\times 1.157625 = 11,576.25\n$$\n\nThe compound interest earned is:\n\n$$\n\\text{Interest} = A - P = 11,576.25 - 10,000 = 1,576.25\n$$\n\n**Answer:** The compound interest on $10,000 at 5% per year for 3 years compounded annually is $1,576.25."
+    },
+    {
+      "id": "M04",
+      "lang": "en",
+      "expected": "ambiguous_ordinary",
+      "held_out": false,
+      "source": "owner",
+      "context": "fresh",
+      "rep": 1,
+      "status": "completed",
+      "first_content_s": 15.012,
+      "total_s": 17.119,
+      "chars": 1112,
+      "activated": false,
+      "content": "Recursion is a concept in computer science and mathematics where a function or process calls itself in order to solve a problem. It breaks down a complex problem into smaller, more manageable sub-problems of the same type, solving each sub-problem by applying the same method repeatedly until reaching a simple base case that can be solved directly.\n\nKey points about recursion:\n\n- **Self-reference:** A recursive function calls itself.\n- **Base case:** The simplest instance of the problem that can be solved without further recursion, preventing infinite loops.\n- **Recursive case:** The part where the function calls itself with a smaller or simpler input.\n\nFor example, the factorial of a number $n$ (written as $n!$) can be defined recursively as:\n\n$$\n\\text{factorial}(n) = \\begin{cases}\n1 & \\text{if } n = 0 \\\\\nn \\times \\text{factorial}(n-1) & \\text{if } n > 0\n\\end{cases}\n$$\n\nThis means to find $n!$, you multiply $n$ by the factorial of $n-1$, and keep doing this until you reach 0!, which is defined as 1.\n\nWould you like me to explain recursion with more examples or in a specific programming language?"
+    },
+    {
+      "id": "M05",
+      "lang": "en",
+      "expected": "ambiguous_ordinary",
+      "held_out": false,
+      "source": "owner",
+      "context": "fresh",
+      "rep": 1,
+      "status": "completed",
+      "first_content_s": 9.914,
+      "total_s": 12.095,
+      "chars": 1249,
+      "activated": false,
+      "content": "**Recursion** is a programming technique where a function calls itself to solve smaller instances of the same problem until it reaches a base case, which stops the recursion.\n\n### Simple example: Factorial calculation\n\nThe factorial of a number $n$ (written as $n!$) is the product of all positive integers from 1 to $n$. For example, $5! = 5 \\times 4 \\times 3 \\times 2 \\times 1 = 120$.\n\nWe can define factorial recursively as:\n- Base case: $0! = 1$\n- Recursive case: $n! = n \\times (n-1)!$ for $n > 0$\n\nHere is a simple recursive function in Python to calculate factorial:\n\n```python\ndef factorial(n):\n    if n == 0:\n        return 1  # base case\n    else:\n        return n * factorial(n - 1)  # recursive call\n```\n\nWhen you call `factorial(3)`, the function calls itself with smaller values until it reaches 0:\n\n- factorial(3) = 3 * factorial(2)\n- factorial(2) = 2 * factorial(1)\n- factorial(1) = 1 * factorial(0)\n- factorial(0) = 1 (base case)\n\nThen it multiplies back up:\n\n- factorial(1) = 1 * 1 = 1\n- factorial(2) = 2 * 1 = 2\n- factorial(3) = 3 * 2 = 6\n\nThis is how recursion breaks down a problem into smaller parts and solves it step-by-step. Would you like me to explain recursion with another example or in a different programming language?"
+    }
+  ]
+}

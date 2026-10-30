@@ -121,6 +121,18 @@ class MasteryCardSkip(BaseModel):
     question_id: str = Field(min_length=1)
 
 
+class LessonContinue(BaseModel):
+    """The learner pressed Continue under this stretch (spec/egm design TP4.4).
+
+    Ignored unless ``lesson_experience.generation`` is on. The id is opaque:
+    SQLite rowids are integers, PocketBase ids are strings.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    stretch_message_id: int | str
+
+
 MemoryReference = Literal["recent", "profile", "scope", "preferences", "summary"]
 
 
@@ -180,6 +192,7 @@ class TurnRequest(BaseModel):
     mastery_path_lease_managed: bool = False
     mastery_answer: MasteryCardAnswer | None = None
     mastery_skip: MasteryCardSkip | None = None
+    lesson_continue: LessonContinue | None = None
     reading_material_id: str | None = None
     reading_material_revision: int | None = Field(default=None, ge=1)
     reading_workspace_id: str | None = None

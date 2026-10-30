@@ -461,4 +461,34 @@ describe('ChatWorkspace smoke', () => {
     await waitFor(() => expect(fixture.adapter.loadSession).toHaveBeenCalledTimes(2))
     view.unmount()
   })
+  it('sends a lesson Continue turn through sendMessage with the stretch id', async () => {
+    const { getLessonCapabilities } = await import('@/lib/session-api')
+    vi.mocked(getLessonCapabilities).mockResolvedValueOnce({
+      explorations: false, reader: false, generation: true, grounded_exploration_anchors: false,
+    })
+    fixture.routeSessionId = 's1'
+    applyState({
+      sessionId: 's1',
+      lessonMode: true,
+      messages: [
+        { id: 1, role: 'user', content: 'teach me', parentMessageId: null },
+        { id: 2, role: 'assistant', content: 'A. Next: B', parentMessageId: 1, lesson: { stretch: true, next: 'B' } },
+      ],
+    })
+    renderWorkspace()
+    await waitFor(() =>
+      expect(fixture.listProps).toMatchObject({ lessonGeneration: true, lessonMode: true }),
+    )
+    act(() => {
+      ;(fixture.listProps as unknown as { onContinueLesson: (id: number) => void }).onContinueLesson(2)
+    })
+    expect(fixture.adapter.sendMessage).toHaveBeenCalledWith(
+      'Continue the lesson.',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { lessonContinue: { stretchMessageId: 2 } },
+    )
+  })
 })

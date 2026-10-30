@@ -235,6 +235,28 @@
       "title": "LLMSelection",
       "type": "object"
     },
+    "LessonContinue": {
+      "additionalProperties": false,
+      "description": "The learner pressed Continue under this stretch (spec/egm design TP4.4).\n\nIgnored unless ``lesson_experience.generation`` is on. The id is opaque:\nSQLite rowids are integers, PocketBase ids are strings.",
+      "properties": {
+        "stretch_message_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Stretch Message Id"
+        }
+      },
+      "required": [
+        "stretch_message_id"
+      ],
+      "title": "LessonContinue",
+      "type": "object"
+    },
     "MasteryCardAnswer": {
       "additionalProperties": false,
       "description": "An answer submitted from a mastery question card.\n\nThe card outlives the turn that posed it — posing a question ends that\nturn — so the answer arrives as the next turn's message. This says which\nquestion the message is answering, letting the runtime commit it to the\nengine before the tutor's first token instead of asking the model to\nrecover the pairing from prose.",
@@ -971,6 +993,17 @@
           ],
           "default": null,
           "title": "Language"
+        },
+        "lesson_continue": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LessonContinue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "llm_selection": {
           "anyOf": [

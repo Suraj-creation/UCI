@@ -43,6 +43,16 @@ _LESSON = (
     "Next: how the call stack keeps track of each pending call."
 )
 
+_CONTINUE = (
+    "**4. The call stack**\n\n"
+    "Each pending call waits on the call stack until the call it made returns.\n\n"
+    "Next: tail recursion."
+)
+# The fixture's Continue reply says whether the model saw the exploration
+# summary, so an e2e journey can check that wiring without a real model.
+_SUMMARY_SEEN = "The fixture saw the exploration summary."
+CONTINUE_TEXT = "Continue the lesson."
+
 # name -> (text, delay between chunks in seconds)
 SCRIPTS: dict[str, tuple[str, float]] = {
     "lesson-recursion": (_LESSON, 0.05),
@@ -50,6 +60,7 @@ SCRIPTS: dict[str, tuple[str, float]] = {
     # Long enough (~20 s) for cancel and select-while-streaming journeys.
     "slow": (" ".join(f"Sentence {i} of a long fixture answer." for i in range(1, 81)), 0.25),
     "default": ("This is the fixture reply about the selected passage.", 0.02),
+    "lesson-continue": (_CONTINUE, 0.02),
 }
 
 _CHUNK_CHARS = 40
@@ -89,7 +100,10 @@ def _latest_user_text(messages: list[dict[str, Any]]) -> str:
 
 
 def select_script(messages: list[dict[str, Any]]) -> str:
-    match = _MARKER.search(_latest_user_text(messages))
+    latest = _latest_user_text(messages)
+    if latest.strip() == CONTINUE_TEXT:
+        return "lesson-continue"
+    match = _MARKER.search(latest)
     name = match.group(1) if match else "default"
     return name if name in SCRIPTS else "default"
 
@@ -137,6 +151,12 @@ class _Completions:
         name = select_script(kwargs.get("messages") or [])
         self.calls.append(name)
         text, delay = SCRIPTS[name]
+        if name == "lesson-continue" and any(
+            "[Exploration since the last stretch]" in str(m.get("content") or "")
+            for m in kwargs.get("messages") or []
+            if m.get("role") == "system"
+        ):
+            text = text.replace("\n\nNext:", f"\n\n{_SUMMARY_SEEN}\n\nNext:")
         if kwargs.get("stream"):
             return _ScriptStream(text, delay)
         return SimpleNamespace(

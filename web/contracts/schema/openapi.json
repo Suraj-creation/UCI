@@ -5028,6 +5028,28 @@
         "title": "LearningCaptureUpdateRequest",
         "type": "object"
       },
+      "LessonContinue": {
+        "additionalProperties": false,
+        "description": "The learner pressed Continue under this stretch (spec/egm design TP4.4).\n\nIgnored unless ``lesson_experience.generation`` is on. The id is opaque:\nSQLite rowids are integers, PocketBase ids are strings.",
+        "properties": {
+          "stretch_message_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Stretch Message Id"
+          }
+        },
+        "required": [
+          "stretch_message_id"
+        ],
+        "title": "LessonContinue",
+        "type": "object"
+      },
       "LessonExperienceFlags": {
         "properties": {
           "explorations": {
@@ -9373,6 +9395,19 @@
         "title": "SessionKeyBody",
         "type": "object"
       },
+      "SessionLessonModeRequest": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "SessionLessonModeRequest",
+        "type": "object"
+      },
       "SessionOrganizationRequest": {
         "description": "User-controlled organization metadata stored with the conversation.",
         "properties": {
@@ -11064,6 +11099,17 @@
             ],
             "default": null,
             "title": "Language"
+          },
+          "lesson_continue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LessonContinue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "llm_selection": {
             "anyOf": [
@@ -48970,6 +49016,89 @@
           }
         },
         "summary": "List Session Explorations",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/lesson-mode": {
+      "patch": {
+        "description": "Per-conversation lesson opt-in (owner decision OD1). Ignored unless the reader flag is on.",
+        "operationId": "update_session_lesson_mode_api_sessions__session_id__lesson_mode_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionLessonModeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Session Lesson Mode",
         "tags": [
           "sessions"
         ]

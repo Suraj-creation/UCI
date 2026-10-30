@@ -934,6 +934,9 @@ def _request_snapshot_metadata(
         snapshot["capabilityRoute"] = dict(capability_route)
     mastery_path_id = _mastery_path_id(payload.get("mastery_path_id"))
     snapshot["masteryPathId"] = mastery_path_id
+    lesson_continue = payload.get("lesson_continue")
+    if isinstance(lesson_continue, dict) and lesson_continue.get("stretch_message_id") is not None:
+        snapshot["lessonContinue"] = dict(lesson_continue)
     for payload_key, snapshot_key in (
         ("mastery_answer", "masteryAnswer"),
         ("mastery_skip", "masterySkip"),

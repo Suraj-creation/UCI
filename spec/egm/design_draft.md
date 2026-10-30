@@ -783,7 +783,7 @@ Generation (Stage 3) and the reader (Stage 2) are separate switches with separat
 |---|---|---|---|---|---|---|
 | R1 | Direct-answer misfire (eval) | E1 direct runs that end with a stretch marker or show a Continue control / all E1 direct runs (20 prompts × 2 contexts) | 40 runs per E1 execution | Each E1 execution: before Stage 3, and after any prompt or model change | 0 | Generation stays off, or is turned off. |
 | R2 | Direct-answer misfire (live, verified) | Any single report or sampled log review in which a human confirms a direct request became a lesson | 1 | Continuous | 0 | **Generation off immediately** while the cause is assessed. Re-enable only after E1 passes again with the fix. |
-| R3 | Ambiguous lesson rate (eval) | E1 ambiguous runs with a marker / all E1 ambiguous runs (10 prompts × 2 contexts) | 20 | Each E1 execution | ≤ Stage 0 baseline rate + **X** percentage points (owner sets X; spike shows the risk, S3) | Generation stays off, or is turned off. |
+| R3 | Ambiguous lesson rate (eval) | E1 ambiguous runs with a marker / all E1 ambiguous runs (10 prompts × 2 contexts) | 20 | Each E1 execution | ≤ Stage 0 baseline rate + **5** percentage points (X = 5 is provisional, set 2026-10-30 so the gate is complete; at most 1 of 20 runs above baseline; the owner may change it) | Generation stays off, or is turned off. |
 | R4 | Time to first content | Median over lesson-mode first stretches / same median for comparable non-lesson turns in the Stage 0 baseline | 200 turns per side | 7 days | ≤ baseline + 300 ms | Generation off; investigate. |
 | R5 | Stretch marker rate (structural) | Lesson-mode turns with `marker_detected` / lesson-mode turns whose request E1-style labelling calls a lesson request (sampled) | 100 labelled turns | 7 days | ≥ 70% live, ≥ 90% in E1 (G1) | Investigate prompt adherence. **Not a rollback trigger by itself:** a missing marker only hides Continue (TP4.3). |
 | R6 | Reader fallback rate | `lesson.units` with `status=fallback` / all `lesson.units` records | 200 messages | 7 days | ≤ 1% | Reader opt-in off for new sessions; investigate. |
@@ -920,7 +920,7 @@ Line numbers are from the current tree and will move as earlier PRs land. **No c
 - web: typecheck, lint, contracts, architecture, i18n, `test:node`, and vitest on the touched files (22 tests);
 - Playwright `lesson-journeys`: 4 of 4 pass on the fixture (smoke, E2E-1, E2E-4, E2E-6).
 
-**PR2 — implemented behind `lesson_experience.reader` (default off). PR3 not started.** It covers:
+**PR2 — implemented behind `lesson_experience.reader` (default off).** It covers:
 - `deeptutor/capabilities/lesson/units.py` (`lu1`, TP2.1 v2) and its line-for-line TS port `web/lib/lesson-units.ts`, with 35 shared fixtures in `tests/fixtures/lesson_units_cases.json` (AT1, AT15) and a synchronous SHA-256 in TS;
 - `metadata.lesson_units` at insert on the normal and cancel paths, for lesson sessions and tutor replies, also sent on DONE (TP2.3, TP2.6);
 - `PATCH /api/sessions/{id}/lesson-mode` and a header "Lesson mode" toggle (OD1);
@@ -938,6 +938,25 @@ Line numbers are from the current tree and will move as earlier PRs land. **No c
 - backend: 73 splitter tests and 13 exploration tests; the session and API suites show only the 11 baseline failures; layering OK;
 - web: typecheck, lint, contracts, architecture, i18n, `test:node` (1,359), and vitest on the touched files (137);
 - Playwright `lesson-journeys`: 7 of 7 (adds E2E-2 units stored, rendered and explored by unit id; E2E-3 nesting at depth 2, breadcrumb, Return to lesson; E2E-6b cancelled reply with units). Two of four full runs were clean; one failed every test at page load (no composer rendered, a dev-server problem), and one slow run had two timeouts.
+
+**PR3 — implemented behind `lesson_experience.generation` (default off). Not enabled anywhere; broad rollout not authorized.** It covers:
+- the `lesson` loop extension (`deeptutor/capabilities/lesson/loop.py`, prompts en/zh): one activation block for ordinary turns and one next-stretch block plus the summary for Continue turns; no tools and no second model call (OD4);
+- `metadata.lesson = {stretch, next}` at insert on both paths and on DONE (TP4.3);
+- `TurnRequest.lesson_continue`, gated server-side, kept in the replay snapshot; the deterministic exploration summary (`summary.py`, TP4.5) stored on the Continue row as `metadata.lesson_summary` and passed to the model for that turn only;
+- the web Continue button under the last marked stretch, the Continue divider, and the request mapping;
+- the E1 harness `--lesson-mode` arm.
+
+**Deviations:**
+- No separate "lesson active on the path" state: the activation rule and the in-lesson rule are the same for non-Continue turns, so one block serves both.
+- The E2 adaptation harness (item 38) is not built; it gates Stage 4 (broad rollout), which is not authorized.
+- Token budget uses a 4-chars-per-token (1 per CJK character) estimate.
+- R3: X = 5 percentage points, provisional.
+
+**Verified (PR3):**
+- backend: 99 lesson tests (splitter, loop, summary golden, marker, request field); the broad suites (session, api, capabilities, core, config, agents, runtime) show only the 22 recorded baseline failures; layering OK; contracts regenerated;
+- live (5 prompts, lesson mode, configured Azure deployment): L07 lesson activated; D01, D08 direct and M04, M05 ambiguous stayed ordinary (`spec/egm/baselines/e1_pr3_check.json`). Every gate is still `insufficient_evidence`;
+- Playwright: E2E-5 (Continue after exploring: the summary reaches the model and is stored, the divider shows, the next stretch is marked) passes. Every journey has passed, but no full serial run of all 8 was clean on this machine: the best run was 7 of 8, and the last clean-cache run was 6 of 8, where E2E-3 and E2E-5 timed out in a 37-minute run (normally 3–4 minutes) with about 0.6 GB of 8 GB RAM free.
+- Test-stack fixes found on the way: `e2e-fixture-stack.mjs` ran Playwright with `spawnSync`, which stopped draining the backend's piped output so the backend could block mid-run; it now uses async `spawn` and one worker. The `askLittleTutorAbout` helper waits for network idle, because a selection made while the page is still loading the session can be dropped (a known limit of the PR1 tutor opening, not fixed here).
 
 ### Change order
 

@@ -40,6 +40,7 @@ export type FollowupQuestionContext = {
 export type HistoryReferences = string[];
 export type KnowledgeBases = string[];
 export type Language = string | null;
+export type StretchMessageId = number | string;
 export type ModelId = string;
 export type ProfileId = string;
 export type Answers = {
@@ -293,6 +294,7 @@ export interface StartTurnCommand {
   history_references?: HistoryReferences;
   knowledge_bases?: KnowledgeBases;
   language?: Language;
+  lesson_continue?: LessonContinue | null;
   llm_selection?: LLMSelection | null;
   mastery_answer?: MasteryCardAnswer | null;
   mastery_path_id?: MasteryPathId;
@@ -352,6 +354,18 @@ export interface BookReference {
 }
 export interface Config {
   [k: string]: unknown;
+}
+/**
+ * The learner pressed Continue under this stretch (spec/egm design TP4.4).
+ *
+ * Ignored unless ``lesson_experience.generation`` is on. The id is opaque:
+ * SQLite rowids are integers, PocketBase ids are strings.
+ *
+ * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
+ * via the `definition` "LessonContinue".
+ */
+export interface LessonContinue {
+  stretch_message_id: StretchMessageId;
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema

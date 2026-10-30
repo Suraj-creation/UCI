@@ -20,6 +20,7 @@ A thread is never moved to a different message because its text matches.
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -66,6 +67,34 @@ def lesson_units_for_insert(content: str, *, lesson_mode: bool, tutor: bool) -> 
         tutor,
     )
     return {"lesson_units": meta}
+
+
+_STRETCH_MARKER = re.compile(r"^(?:Next|下一步)[ \t]*[:：][ \t]*(.*)$")
+
+
+def lesson_marker_for_insert(content: str, *, lesson_mode: bool, is_continue: bool) -> dict[str, Any]:
+    """``{"lesson": {"stretch": True, "next": ...}}`` for a lesson stretch, or ``{}``.
+
+    A stretch is a lesson-mode reply whose final non-empty line is the
+    ``Next:`` marker, or any Continue reply (design TP4.3). Generation flag
+    only. Never raises: it runs on the cancel path too.
+    """
+    if not (lesson_mode or is_continue):
+        return {}
+    try:
+        from deeptutor.services.config.runtime_settings import lesson_flags
+
+        if not lesson_flags()["generation"]:
+            return {}
+        lines = [line.strip() for line in str(content or "").splitlines() if line.strip()]
+        match = _STRETCH_MARKER.match(lines[-1]) if lines else None
+    except Exception:
+        logger.warning("lesson marker not computed", exc_info=True)
+        return {}
+    if not (match or is_continue):
+        return {}
+    logger.info("lesson.marker detected=%s continue=%s", bool(match), is_continue)
+    return {"lesson": {"stretch": True, "next": match.group(1).strip() if match else None}}
 
 
 def supports_grounded_anchors(store: Any) -> bool:

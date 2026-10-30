@@ -151,3 +151,16 @@ test("consultation selections travel as runtime fields, not capability config", 
     assert.throws(() => buildStartTurnInput({ content: "hi", capabilityConfig: { [key]: "id" } }), /must use its typed turn property/);
   }
 });
+
+test("a lesson Continue turn maps to lesson_continue and is otherwise omitted", () => {
+  const wire = buildStartTurnInput({
+    content: "Continue the lesson.",
+    lessonContinue: { stretchMessageId: 42 },
+  });
+  assert.deepEqual(wire.lesson_continue, { stretch_message_id: 42 });
+  assert.deepEqual(
+    buildStartTurnInput({ content: "x", lessonContinue: { stretchMessageId: "rec-7" } }).lesson_continue,
+    { stretch_message_id: "rec-7" },
+  );
+  assert.equal("lesson_continue" in buildStartTurnInput({ content: "hello" }), false);
+});

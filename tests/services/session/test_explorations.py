@@ -217,3 +217,30 @@ def test_lesson_mode_endpoint_writes_preference(tmp_path, monkeypatch) -> None:
         res = client.patch(f"/api/sessions/{lesson}/lesson-mode", json={"enabled": True})
         assert res.json()["session"]["preferences"]["lesson_mode"] is True
         assert client.patch("/api/sessions/missing/lesson-mode", json={"enabled": True}).status_code == 404
+
+
+def test_stretch_marker_written_for_lesson_replies_and_continue(monkeypatch) -> None:
+    flags = {"explorations": False, "reader": False, "generation": True}
+    monkeypatch.setattr(runtime_settings, "lesson_flags", lambda: flags)
+    mark = explorations.lesson_marker_for_insert
+    lesson = "Base case.\n\nNext: the call stack.\n"
+    assert mark(lesson, lesson_mode=True, is_continue=False) == {
+        "lesson": {"stretch": True, "next": "the call stack."}
+    }
+    assert mark("基本情形。\n下一步：调用栈", lesson_mode=True, is_continue=False)["lesson"]["next"] == "调用栈"
+    assert mark("2 + 2 = 4.", lesson_mode=True, is_continue=False) == {}
+    assert mark(lesson, lesson_mode=False, is_continue=False) == {}
+    assert mark("No marker.", lesson_mode=True, is_continue=True) == {"lesson": {"stretch": True, "next": None}}
+    flags["generation"] = False
+    assert mark(lesson, lesson_mode=True, is_continue=True) == {}
+
+
+def test_turn_request_accepts_lesson_continue_and_rejects_extra_keys() -> None:
+    from pydantic import ValidationError
+
+    from deeptutor.core.turn_request import TurnRequest
+
+    req = TurnRequest(content="Continue the lesson.", lesson_continue={"stretch_message_id": 7})
+    assert req.to_payload()["lesson_continue"] == {"stretch_message_id": 7}
+    with pytest.raises(ValidationError):
+        TurnRequest(content="x", lesson_continue={"stretch_message_id": 7, "summary": "forged"})

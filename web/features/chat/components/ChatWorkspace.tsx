@@ -325,12 +325,15 @@ export default function ChatWorkspace() {
   useEffect(() => {
     let live = true;
     void getLessonCapabilities().then((caps) => {
-      if (live) setLessonReaderFlag(caps.reader);
+      if (!live) return;
+      setLessonReaderFlag(caps.reader);
+      setLessonGenerationFlag(caps.generation);
     });
     return () => {
       live = false;
     };
   }, []);
+  const [lessonGenerationFlag, setLessonGenerationFlag] = useState(false);
   const lessonReader = lessonReaderFlag && state.lessonMode === true;
   const toggleLessonMode = useCallback(() => {
     void setLessonMode(!state.lessonMode).catch((error: unknown) => {
@@ -2226,6 +2229,24 @@ export default function ChatWorkspace() {
     [sendMessage, shouldAutoScrollRef, state.isStreaming, t],
   );
 
+  // Continue the lesson: a normal turn through the composer's send path. The
+  // server builds the summary from the stretch id; the client sends none.
+  const continueLesson = useCallback(
+    (stretchMessageId: number) => {
+      if (state.isStreaming) return;
+      sendMessage(
+        t("Continue the lesson."),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { lessonContinue: { stretchMessageId } },
+      );
+      shouldAutoScrollRef.current = true;
+    },
+    [sendMessage, shouldAutoScrollRef, state.isStreaming, t],
+  );
+
   const handleRegenerateMessage = useCallback(() => {
     regenerateLastMessage();
   }, [regenerateLastMessage]);
@@ -2679,6 +2700,9 @@ export default function ChatWorkspace() {
                         onRetryFailedSubmission={retryFailedSubmission}
                         lessonReader={lessonReader}
                         onExploreUnit={exploreLessonUnit}
+                        lessonGeneration={lessonGenerationFlag}
+                        lessonMode={state.lessonMode === true}
+                        onContinueLesson={continueLesson}
                         selectedBranches={state.selectedBranches}
                         onEditMessage={editMessage}
                         onSwitchBranch={switchBranch}

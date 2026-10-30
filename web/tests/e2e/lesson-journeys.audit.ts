@@ -15,6 +15,10 @@ type StoredMessage = { role: string; content: string; metadata?: Record<string, 
 
 /** Select a phrase in the latest persisted assistant message and open Little Tutor on it. */
 async function askLittleTutorAbout(page: Page, phrase: string): Promise<void> {
+  // Known limit: a click made while the page is still loading the session and
+  // its threads (right after navigation or reload) can be dropped. Wait for the
+  // requests to settle, as a learner reading the reply would.
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
   await page.waitForFunction(() => {
     const el = Array.from(document.querySelectorAll("[data-chat-message-id]")).pop();
     return Boolean(el && Number(el.getAttribute("data-chat-message-id")) > 0);
@@ -254,6 +258,52 @@ test.describe("lesson journeys (fixture)", () => {
     expect((await nested()).anchor_state).toBe("source_present");
     await page.getByRole("button", { name: "Return to lesson" }).last().click();
     await expect(lessonHost.locator(`[data-unit-id="${baseUnitId}"]`)).toBeFocused();
+  });
+
+  test("E2E-5 (PR3): Continue after exploring sends the server-built summary and marks the next stretch", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await startLessonSession(page);
+    await sendPrompt(page, "[[e2e:lesson-recursion]] Teach me recursion");
+    await expect(page.getByText("Next: how the call stack keeps track of each pending call.")).toBeVisible({
+      timeout: 60_000,
+    });
+    const lessonHost = page.locator("[data-chat-message-id]").last();
+    const baseUnit = lessonHost.locator('[data-unit-kind="section"]').nth(1);
+    await expect(baseUnit).toContainText("base case", { timeout: 30_000 });
+    await baseUnit.hover();
+    await baseUnit.getByRole("button", { name: "Explore this part" }).click();
+    await tutorComposer(page).fill("Why does it need one?");
+    await tutorComposer(page).press("Enter");
+    await expect(page.getByText("This is the fixture reply about the selected passage.")).toBeVisible({
+      timeout: 60_000,
+    });
+
+    const stretch = (await storedAssistantMessages(page)).at(-1)!;
+    expect(stretch.metadata?.lesson).toEqual({
+      stretch: true,
+      next: "how the call stack keeps track of each pending call.",
+    });
+    await page.locator('[data-lesson-continue="true"]').getByRole("button", { name: "Continue" }).click();
+    // The fixture's Continue reply says whether the model saw the summary.
+    await expect(page.getByText("The fixture saw the exploration summary.")).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-lesson-continue-divider="true"]')).toContainText("Continued");
+
+    const sessionId = currentSessionId(page);
+    const all = ((await (await page.request.get(`${API_BASE}/api/sessions/${sessionId}`)).json()) as {
+      messages: StoredMessage[];
+    }).messages;
+    const continueRow = all.filter((m) => m.role === "user").at(-1)!;
+    expect(continueRow.content).toBe("Continue the lesson.");
+    const summary = continueRow.metadata?.lesson_summary as { text: string; explored: number };
+    expect(summary.explored).toBe(1);
+    expect(summary.text).toContain("Teach me recursion");
+    expect(summary.text).toContain('- "**2. The base case** Every recursive function');
+    expect(summary.text).toContain("Why does it need one?");
+    await expect
+      .poll(async () => (await storedAssistantMessages(page)).at(-1)?.metadata?.lesson, { timeout: 30_000 })
+      .toEqual({ stretch: true, next: "tail recursion." });
   });
 
   test("E2E-6b (PR2): a cancelled lesson reply is stored with units", async ({ page }) => {

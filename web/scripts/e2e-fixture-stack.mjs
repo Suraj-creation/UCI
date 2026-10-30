@@ -42,6 +42,7 @@ const fixtureEnv = {
   DEEPTUTOR_TURN_E2E_FIXTURE: "1",
   DEEPTUTOR_LESSON_EXPLORATIONS: process.env.DEEPTUTOR_LESSON_EXPLORATIONS ?? "1",
   DEEPTUTOR_LESSON_READER: process.env.DEEPTUTOR_LESSON_READER ?? "1",
+  DEEPTUTOR_LESSON_GENERATION: process.env.DEEPTUTOR_LESSON_GENERATION ?? "1",
 };
 const children = [];
 
@@ -88,17 +89,25 @@ try {
     webDir,
   );
   await waitFor(`${webBase}/chat`, "web", 240_000);
-  const run = spawnSync(
-    "npx",
-    ["playwright", "test", "--project=lesson-journeys", ...process.argv.slice(2)],
-    {
-      cwd: webDir,
-      stdio: "inherit",
-      shell: isWin,
-      env: { ...process.env, WEB_BASE_URL: webBase, E2E_API_BASE: apiBase, DEEPTUTOR_TURN_E2E_FIXTURE: "1" },
-    },
-  );
-  exitCode = run.status ?? 1;
+  // Async, not spawnSync: a blocked event loop stops draining the backend's
+  // piped stdout/stderr, and once the pipe fills the backend blocks on a log
+  // write mid-run.
+  exitCode = await new Promise((resolve) => {
+    const run = spawn(
+      "npx",
+      // One worker: every journey shares one fixture backend and one dev server,
+      // and parallel workers made the suite timing-dependent.
+      ["playwright", "test", "--project=lesson-journeys", "--workers=1", ...process.argv.slice(2)],
+      {
+        cwd: webDir,
+        stdio: "inherit",
+        shell: isWin,
+        env: { ...process.env, WEB_BASE_URL: webBase, E2E_API_BASE: apiBase, DEEPTUTOR_TURN_E2E_FIXTURE: "1" },
+      },
+    );
+    run.on("exit", (code) => resolve(code ?? 1));
+    run.on("error", () => resolve(1));
+  });
 } catch (err) {
   console.error(String(err));
 } finally {

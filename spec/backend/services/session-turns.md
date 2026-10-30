@@ -73,6 +73,11 @@ The following selectors identify implementation owners. Signatures retain source
   - Cancel path: computed on `partial_content` before the suppressed insert. `lesson_units_for_insert` never raises.
   - `selection_tutor_context` is initialised to `None` before the turn's `try`, so a cancel before it is resolved cannot raise a `NameError`.
   - One `lesson.units status=… reason=… units=N tutor=…` log line per insert.
+- **Lesson generation (PR3, design TP4.3–TP4.4).**
+  - `request_preparer` drops `lesson_continue` unless `lesson_experience.generation` is on and the session is in lesson mode. `lesson_continue` is part of the request snapshot, so regenerate repeats a Continue.
+  - On a Continue, the executor builds `build_exploration_summary(...)` before the user row is inserted, stores it on that row as `metadata.lesson_summary` (dict or `null`), and passes its text as `context.metadata["lesson"] = {mode, continue, summary}`. The summary never enters the stored user text or history.
+  - Both insert paths merge `lesson_marker_for_insert(...)`: `metadata.lesson = {stretch: true, next}` when a lesson-mode reply's final non-empty line is `Next:` / `下一步：`, or for any Continue reply (`next` may be `null`). Generation flag only; never raises. It is also sent on DONE.
+  - `lesson_continue` is initialised before the turn's `try`, like `selection_tutor_context`.
 
 ## Depends on / used by
 

@@ -7525,6 +7525,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/sessions/{session_id}/lesson-mode": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    /**
+     * Update Session Lesson Mode
+     * @description Per-conversation lesson opt-in (owner decision OD1). Ignored unless the reader flag is on.
+     */
+    readonly patch: operations["update_session_lesson_mode_api_sessions__session_id__lesson_mode_patch"];
+    readonly trace?: never;
+  };
   readonly "/api/sessions/{session_id}/messages/{message_id}": {
     readonly parameters: {
       readonly query?: never;
@@ -13383,6 +13403,17 @@ export interface components {
       /** User Note */
       readonly user_note?: string | null;
     };
+    /**
+     * LessonContinue
+     * @description The learner pressed Continue under this stretch (spec/egm design TP4.4).
+     *
+     *     Ignored unless ``lesson_experience.generation`` is on. The id is opaque:
+     *     SQLite rowids are integers, PocketBase ids are strings.
+     */
+    readonly LessonContinue: {
+      /** Stretch Message Id */
+      readonly stretch_message_id: number | string;
+    };
     /** LessonExperienceFlags */
     readonly LessonExperienceFlags: {
       /**
@@ -15539,6 +15570,11 @@ export interface components {
       /** Session Key */
       readonly session_key: string;
     };
+    /** SessionLessonModeRequest */
+    readonly SessionLessonModeRequest: {
+      /** Enabled */
+      readonly enabled: boolean;
+    };
     /**
      * SessionOrganizationRequest
      * @description User-controlled organization metadata stored with the conversation.
@@ -16309,6 +16345,8 @@ export interface components {
        * @default null
        */
       readonly language: string | null;
+      /** @default null */
+      readonly lesson_continue: components["schemas"]["LessonContinue"] | null;
       /** @default null */
       readonly llm_selection: components["schemas"]["LLMSelection"] | null;
       /** @default null */
@@ -17575,6 +17613,7 @@ export type SchemaLearningCaptureCreateRequest =
   components["schemas"]["LearningCaptureCreateRequest"];
 export type SchemaLearningCaptureUpdateRequest =
   components["schemas"]["LearningCaptureUpdateRequest"];
+export type SchemaLessonContinue = components["schemas"]["LessonContinue"];
 export type SchemaLessonExperienceFlags =
   components["schemas"]["LessonExperienceFlags"];
 export type SchemaLightRagConfigUpdate =
@@ -17748,6 +17787,8 @@ export type SchemaSessionHandoffCreateRequest =
 export type SchemaSessionHandoffExchangeRequest =
   components["schemas"]["SessionHandoffExchangeRequest"];
 export type SchemaSessionKeyBody = components["schemas"]["SessionKeyBody"];
+export type SchemaSessionLessonModeRequest =
+  components["schemas"]["SessionLessonModeRequest"];
 export type SchemaSessionOrganizationRequest =
   components["schemas"]["SessionOrganizationRequest"];
 export type SchemaSessionRenameRequest =
@@ -34699,6 +34740,45 @@ export interface operations {
         };
         content: {
           readonly "application/json": readonly components["schemas"]["ExplorationThread"][];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly update_session_lesson_mode_api_sessions__session_id__lesson_mode_patch: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["SessionLessonModeRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
         };
       };
       /** @description Validation Error */

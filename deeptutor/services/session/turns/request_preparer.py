@@ -73,6 +73,7 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "mastery_path_id": "masteryPathId",
     "mastery_session_mode": "masterySessionMode",
     "mastery_answer": "masteryAnswer",
+    "lesson_continue": "lessonContinue",
     "mastery_skip": "masterySkip",
     "reading_material_id": "readingMaterialId",
     "reading_material_revision": "readingMaterialRevision",
@@ -193,6 +194,13 @@ class TurnRequestPreparer:
         # Per-session lesson opt-in (owner decision OD1); read by the executor
         # to write instructional units at insert (design TP2.3).
         payload["_lesson_mode"] = bool(preferences.get("lesson_mode"))
+        if payload.get("lesson_continue") is not None:
+            from deeptutor.services.config.runtime_settings import lesson_flags
+
+            # Server-side gate (design TP4.4): Continue needs generation on and
+            # a lesson-mode conversation; otherwise it is an ordinary turn.
+            if not (lesson_flags()["generation"] and payload["_lesson_mode"]):
+                payload["lesson_continue"] = None
 
         # Freeze the content binding at admission, before scheduling the turn.
         # Existing conversations are moved through the organization endpoint;

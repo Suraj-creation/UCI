@@ -49,7 +49,7 @@ Canonical v2 command/event/status models and deterministic frontend-schema expor
 
 ## Depends on / used by
 
-Pydantic models depend on the application TurnRequest re-export. Used by `[deeptutor/api/routers/unified_ws.py:unified_websocket]`, HTTP session/runtime endpoints and the frontend schema/generated/parser/transport layer. See [API transport](api-unified_ws.md) and [frontend wire contracts](../web/contracts.md).
+`TurnRequest.lesson_continue` (`LessonContinue {stretch_message_id: int | str}`, extra keys forbidden, PR3) marks a Continue turn; the server ignores it unless `lesson_experience.generation` is on and the session is in lesson mode. Pydantic models depend on the application TurnRequest re-export. Used by `[deeptutor/api/routers/unified_ws.py:unified_websocket]`, HTTP session/runtime endpoints and the frontend schema/generated/parser/transport layer. See [API transport](api-unified_ws.md) and [frontend wire contracts](../web/contracts.md).
 
 ## Invariants
 

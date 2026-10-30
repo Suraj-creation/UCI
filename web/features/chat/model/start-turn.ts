@@ -62,6 +62,9 @@ export interface StartTurnInput {
   autoRoute?: boolean | null;
   /** Run `capability` for this turn only; the session keeps its own mode. */
   capabilityOnce?: boolean;
+  /** Continue a lesson stretch; the server builds the summary and ignores it
+   *  unless generation is on and the session is in lesson mode. */
+  lessonContinue?: { stretchMessageId: number | string };
 }
 
 export interface LegacySendMessageArguments {

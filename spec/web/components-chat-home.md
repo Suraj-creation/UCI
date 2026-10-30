@@ -140,6 +140,11 @@ This contract owns 40 eligible files, including nested modules/assets listed bel
 - **Wiring into the body.** `QuizFollowupTabBody` receives `lessonReader` (from the reader capability), `onOpenNested` (only while the explorations flag is on) and `onBack` (only while the parent tab is open).
 - **Storage.** Only tabs with no `parentTabId` are persisted; nested tabs are not restored on reload.
 
+### Lesson Continue control (PR3, spec/egm/design_draft.md TP4.4)
+
+- `[web/components/chat/home/LessonContinue.tsx:LessonContinue]` takes `{next, disabled?, onContinue}` and renders one button named "Continue" inside `[data-lesson-continue]`. `next` is only the tooltip, because the reply already ends with its own "Next: ..." line.
+- `ChatMessageList` decides when it shows (see features-chat PR3). It sits below the message's action row.
+
 ## Depends on / used by
 
 External imports: `framer-motion`, `lucide-react`, `next/dynamic`, `next/link`, `next/navigation`, `react`, `react-i18next`.

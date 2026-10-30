@@ -173,6 +173,24 @@ This contract owns 28 eligible files, including nested modules/assets listed bel
   - Only a positive integer message id can explore; otherwise `exploreDisabledReason` is "Available when this part finishes".
 - **Known limits.** There is no custom scroll restoration on a rebuild. A streamed message whose live text differs from the stored text beyond outer whitespace (think tags, zh emphasis repair) fails span validation and renders whole. A segment layout whose answer block is only part of the message renders as today.
 
+### Lesson Continue (PR3, spec/egm/design_draft.md TP4.3-TP4.4)
+
+- **Request.** `StartTurnInput.lessonContinue?: {stretchMessageId: number | string}`; `buildStartTurnInput` maps it to `lesson_continue: {stretch_message_id}` and omits it otherwise. `SendMessageOptions` and `MessageRequestSnapshot` carry it too, so a resend or regenerate of a Continue turn replays the same stretch id. The tutor thread's own `start_turn` never sends it, and the client never sends a summary.
+- **State.**
+  - `MessageItem.lesson?: {stretch, next}` comes from `metadata.lesson` on hydration and from the DONE metadata in `RECONCILE_TURN`.
+  - `MessageItem.lessonContinue` is true on a user row whose metadata has the key `lesson_summary` (even when null), and on the optimistic row of a Continue send.
+- **`ChatWorkspace`.**
+  - It reads `getLessonCapabilities().generation` and passes `lessonGeneration`, `lessonMode` and `onContinueLesson` to `ChatMessageList`.
+  - `continueLesson(id)` calls `sendMessage(t("Continue the lesson."), ..., {lessonContinue: {stretchMessageId: id}})`, the same call path as the mastery card replies, and does nothing while a turn is streaming.
+- **`ChatMessageList`.**
+  - Continue renders under the last assistant row on the visible path only when:
+    - the generation flag and `lessonMode` are on;
+    - no turn is streaming;
+    - `lesson.stretch === true` and `lesson.next` is non-empty;
+    - the id is a positive integer.
+  - A `lessonContinue` user row (not a failed submission) renders as a divider. The wrapper keeps `data-chat-message-id` and `data-chat-message-role`, and adds `data-lesson-continue-divider`.
+- **Known limit.** Continue is hidden in a reply language the server does not detect the marker for (anything but en and zh), because `lesson.next` is absent.
+
 ## Depends on / used by
 
 External imports: `i18next`, `lucide-react`, `next/dynamic`, `next/link`, `next/navigation`, `react`, `react-dom`, `react-i18next`.

@@ -473,6 +473,16 @@ The BFS test-layout listing contains 397 files:
   - Return to lesson calls `focus()` on the root passage's `[data-unit-id]` element and leaves the tab open.
 - `tests/selection-tutor-reattach.spec.tsx` now queries "Close tab" with `hidden: true`, because the panel is `aria-hidden` for its first two animation frames, which made the test flaky.
 
+### Lesson Continue tests (PR3)
+
+- **Vitest:** `tests/lesson-continue.spec.tsx`.
+  - Continue shows only under the last marked stretch with a next, and calls `onContinueLesson` with the reply id.
+  - It is hidden when the generation flag or lesson mode is off, a turn is active, `next` is null or empty, the reply is not a stretch or not persisted, or the stretch is no longer the last assistant message.
+  - A `lessonContinue` user row renders as a divider that keeps the id attributes.
+- `tests/chat/ChatWorkspace.smoke.spec.tsx` checks that `onContinueLesson(2)` calls `sendMessage("Continue the lesson.", ..., {lessonContinue: {stretchMessageId: 2}})`.
+- **Node:test:** `tests/start-turn-input.test.ts` checks the `lesson_continue` mapping.
+- `scripts/e2e-fixture-stack.mjs` also sets `DEEPTUTOR_LESSON_GENERATION` (default `1`).
+
 ## Depends on / used by
 
 The scripts depend on installed TypeScript, Node, Vitest/jsdom and Playwright. Package test/check/audit commands select runners; production application behavior is separate from this test layout.

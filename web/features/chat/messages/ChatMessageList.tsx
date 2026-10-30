@@ -40,6 +40,7 @@ import { useTranslation } from "react-i18next";
 import type { SelectedHistorySession } from "@/components/chat/HistorySessionPicker";
 import type { SelectedQuestionEntry } from "@/components/chat/QuestionBankPicker";
 import { ActivityFold, FoldCaret } from "@/components/activity";
+import LessonContinue from "@/components/chat/home/LessonContinue";
 import LessonUnits from "@/components/chat/home/LessonUnits";
 import AssistantResponse from "@/components/common/AssistantResponse";
 import type { LessonUnit, LessonUnitsMeta } from "@/lib/lesson-units";
@@ -171,6 +172,8 @@ interface ChatMessageItem {
   failedSubmission?: boolean;
   failedSubmissionNeedsReview?: boolean;
   orphanedFailedTurn?: OrphanedFailedTurn;
+  lesson?: { stretch: boolean; next: string | null };
+  lessonContinue?: boolean;
 }
 
 interface NotebookReferenceGroup {
@@ -2074,6 +2077,9 @@ export const ChatMessageList = memo(function ChatMessageList({
   onReleaseMessageTrace,
   lessonReader = false,
   onExploreUnit,
+  lessonGeneration = false,
+  lessonMode = false,
+  onContinueLesson,
 }: {
   messages: ChatMessageItem[];
   isStreaming: boolean;
@@ -2145,6 +2151,11 @@ export const ChatMessageList = memo(function ChatMessageList({
   /** Reader flag on AND the session is in lesson mode. */
   lessonReader?: boolean;
   onExploreUnit?: (messageId: number, unit: LessonUnit, text: string) => void;
+  /** Generation flag on AND the session in lesson mode: show Continue. */
+  lessonGeneration?: boolean;
+  lessonMode?: boolean;
+  /** Start the next stretch; receives the persisted id of the stretch reply. */
+  onContinueLesson?: (stretchMessageId: number) => void;
 }) {
   const { t } = useTranslation();
   // Visible path: when no branching has happened the result is identical
@@ -2350,6 +2361,25 @@ export const ChatMessageList = memo(function ChatMessageList({
     <>
       {messageRows.map(({ msg, originalIndex, pairedUserMessage }, rowIndex) => {
         const i = originalIndex;
+        if (msg.role === "user" && msg.lessonContinue && !msg.failedSubmission && !msg.orphanedFailedTurn) {
+          // A Continue turn: a compact divider, not a bubble. The wrapper keeps
+          // the id attributes that branch and selection logic read.
+          return (
+            <div
+              key={`${msg.role}-${i}`}
+              className="w-full"
+              data-chat-message-id={msg.id}
+              data-chat-message-role={msg.role}
+              data-lesson-continue-divider="true"
+            >
+              <div className="flex items-center gap-3 text-[11px] text-[var(--muted-foreground)]">
+                <span className="h-px flex-1 bg-[var(--border)]" />
+                <span>{t("Continued")}</span>
+                <span className="h-px flex-1 bg-[var(--border)]" />
+              </div>
+            </div>
+          );
+        }
         if (msg.role === "user") {
           const sib =
             msg.id !== undefined ? siblingsByMessageId.get(msg.id) : undefined;
@@ -2452,6 +2482,17 @@ export const ChatMessageList = memo(function ChatMessageList({
         const showDelete = deletableTurnUserId != null;
 
         const costSummary = msgDone ? messageUsage(msg.events) : null;
+        const continueNext = msg.lesson?.stretch === true ? msg.lesson.next?.trim() : "";
+        const showContinue =
+          lessonGeneration &&
+          lessonMode &&
+          Boolean(onContinueLesson) &&
+          !isStreaming &&
+          isLastAssistant &&
+          Boolean(continueNext) &&
+          typeof msg.id === "number" &&
+          Number.isInteger(msg.id) &&
+          msg.id > 0;
 
         return (
           <div
@@ -2580,6 +2621,12 @@ export const ChatMessageList = memo(function ChatMessageList({
                 )}
               </div>
             )}
+            {showContinue && continueNext ? (
+              <LessonContinue
+                next={continueNext}
+                onContinue={() => onContinueLesson?.(msg.id as number)}
+              />
+            ) : null}
           </div>
         );
       })}

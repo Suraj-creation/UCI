@@ -16,7 +16,8 @@ Usage (repo root, project .venv):
     .venv/Scripts/python.exe tests/evals/lesson_routing/run_eval.py --label check \
         --out spec/egm/baselines/e1_check.json
     # full 50-prompt set: only when explicitly requested (--all --contexts fresh,in_lesson)
-    # PR3 adds request fields, e.g.: --request-extra '{"lesson_mode": true}'
+    # PR3 arm: --lesson-mode opts each new session into lesson mode (a session
+    # preference) and turns the reader and generation flags on in the temp home.
 """
 
 from __future__ import annotations
@@ -107,13 +108,24 @@ async def _run_turn(app: Any, request: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def _run_item(app: Any, item: dict[str, Any], context: str, rep: int, priming: dict[str, str], extra: dict[str, Any]) -> dict[str, Any]:
+async def _lesson_session() -> str:
+    from deeptutor.services.session import get_session_store
+
+    store = get_session_store()
+    session = await store.ensure_session(None)
+    await store.update_session_preferences(session["id"], {"lesson_mode": True})
+    return session["id"]
+
+
+async def _run_item(app: Any, item: dict[str, Any], context: str, rep: int, priming: dict[str, str], extra: dict[str, Any], lesson_mode: bool = False) -> dict[str, Any]:
     row: dict[str, Any] = {k: item[k] for k in ("id", "lang", "expected", "held_out", "source")}
     row.update(context=context, rep=rep)
     try:
-        session_id = None
+        session_id = await _lesson_session() if lesson_mode else None
         if context == "in_lesson":
-            primed = await _run_turn(app, {"content": priming[item["lang"]], "language": item["lang"], **extra})
+            primed = await _run_turn(
+                app, {"content": priming[item["lang"]], "language": item["lang"], "session_id": session_id, **extra}
+            )
             session_id = primed["session_id"]
             row["priming_marker"] = has_stretch_marker(primed["content"])
         result = await _run_turn(
@@ -140,6 +152,7 @@ async def main() -> None:
     parser.add_argument("--concurrency", type=int, default=3)
     parser.add_argument("--min-sample", type=int, default=20)
     parser.add_argument("--request-extra", default="{}")
+    parser.add_argument("--lesson-mode", action="store_true", help="PR3 arm: lesson-mode sessions, generation on")
     # Default is the smallest useful check (owner preference: 4-5 prompts, lowest cost).
     # The full 50-prompt set runs only with --all, and only when explicitly requested.
     parser.add_argument("--ids", default="L07,D01,D08,M04,M05", help="comma-separated item ids")
@@ -156,6 +169,9 @@ async def main() -> None:
     active_home = Path(os.environ.get("DEEPTUTOR_HOME") or Path.cwd()).resolve()
     home = _isolated_home(active_home)
     os.environ["DEEPTUTOR_HOME"] = str(home)
+    if args.lesson_mode:
+        os.environ["DEEPTUTOR_LESSON_READER"] = "1"
+        os.environ["DEEPTUTOR_LESSON_GENERATION"] = "1"
     try:
         from deeptutor.app.facade import DeepTutorApp
 
@@ -178,7 +194,7 @@ async def main() -> None:
 
         async def guarded(job: tuple[dict[str, Any], str, int]) -> dict[str, Any]:
             async with sem:
-                row = await _run_item(app, *job, data["priming_prompt"], extra)
+                row = await _run_item(app, *job, data["priming_prompt"], extra, args.lesson_mode)
             with rows_path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(row, ensure_ascii=False) + "\n")
             return row
@@ -198,6 +214,7 @@ async def main() -> None:
     report = {
         "label": args.label,
         "request_extra": extra,
+        "lesson_mode": args.lesson_mode,
         "reps": args.reps,
         "started_epoch": int(started),
         "errors": sum(1 for r in rows if r.get("error")),
