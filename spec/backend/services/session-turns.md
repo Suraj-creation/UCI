@@ -1,8 +1,45 @@
 # services/session-turns
 
+## Shared staged Interactive mode (2026-11-02)
+
+`learning_mode.audio_policy_enabled(store, mode)` checks the existing atomic store
+interfaces and fresh common/mode flags. The owner-approved local availability
+amendment removes the unconditional Interactive refusal. The initial
+start, anchored child/root lookup, regeneration snapshot and narration boundaries
+preserve the actual mode and experience; a Quiet claim cannot inherit an
+Interactive checkpoint. Server-approved snapshots and tutor concise formatting
+retain that distinction without writing a checkpoint through normal preferences.
+Narration, cancellation, purpose isolation, source/branch validation and canonical
+history ownership stay on the existing path. Availability does not qualify the
+physical voice mechanism; that evidence remains tracked separately.
+
 ## Overview
 
 TurnRuntimeManager composes focused request preparation, context assembly, learning adaptation, execution, lifecycle and title services. It is a compatibility facade, not a second turn engine. The durable application service calls these boundaries after transport normalization; the runtime constructs UnifiedContext and calls TurnEngine.execute.
+
+### Guarded explainer admission (I2, 2026-10-31)
+
+Only a typed `explanation_intent` opts into this path. It requires stable new-user
+submission identity, the optional SQLite retirement/begin/effect seams, and a
+coordinator. Ordinary and unsupported-store calls keep their existing interfaces.
+Guarded legacy Watching migration is refused before it can mutate preferences.
+
+Preflight computes source, immutable anchor and preference/dependency patches;
+`begin_explainer_turn` commits admission and the allowed patch atomically, with no
+patch on rejected or replay-only admission. Application post-runtime preference
+writers are skipped for this path. TaskBoard and Reading links occur only after
+fresh admission, inside `run_explainer_admission_effect` while the session writer
+transaction prevents retirement/new admission from overtaking an in-flight write.
+
+The guarded startup lease renews through local dependency effects. Cancellation
+drains already-running local writes; all rejected/replayed/cancelled startup
+exits release non-transferred ownership. A fresh lease check after the callback
+precedes execution handoff. A named `ActiveTurnConflict` is retryable; cancellation
+or a rowless reservation alone does not imply admission has become available.
+Guarded SESSION metadata includes `client_submission_id` for client binding.
+
+See [S-ADMIT](../../egm/conversational_explainer_i2_admission_proof.md) for actual
+race evidence, the cross-store write limitation and conditional liveness.
 
 ## Key files
 
@@ -22,6 +59,72 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/session/turns/title_service.py` | Generated behavior slice of the unified turn runtime. |
 
 ## Interface
+
+### I4 derived branch
+
+An ordinary completed source retains its coordinator lease through post-DONE
+title generation and teardown. Derived admission may therefore return named busy
+after a valid root DONE; it must wait through the existing bounded client
+admission pump, then repeat source/model validation and atomic lease/begin.
+The title tail is never released early, and retiring a still-unadmitted derived
+reservation cannot cancel that source owner. A two-worker held-title regression
+checks natural handoff and a retired derived start fenced behind newer input.
+
+`turns/narration.py` owns `start_narration`, `resolve_source`, read-only model
+resolution and `run_narration`. Preparation branches immediately after typed
+validation, before ordinary settings/dependency writes; execution branches before
+history, system seeds, memory or normal orchestration. Existing reservation,
+coordinator leases, cancellation commands and journal flush methods remain the
+ownership mechanism. Startup renews its lease, drains shielded store work before
+release, and checks ownership immediately before handoff; execution checks again
+before provider work and before publishing a result.
+Admission uses `begin_explainer_turn(preference_patch=None)`, requiring an existing
+scoped reservation even for direct runtime calls. Repeated caller cancellation
+cannot release ownership before the underlying commit finishes. If cancellation
+loses the insert's return value, cleanup checks only the newly generated turn ID
+and owner/fence, writes terminal ERROR/DONE while still owned, and then releases
+the lease; replayed turns and newer owners are excluded from this cleanup.
+
+Source validation requires completed stored `lu1` units, exact UTF-8 SHA-256
+source revision, unit integrity hash, current question and explicit branch path.
+An existing exploration answer additionally requires its exact canonical completed
+turn/message link and revision, and its parent's immutable unit anchor. No source
+fallback splitting, child creation or anchor rewriting occurs. Context is bounded
+to 8000 characters each for target and current question. Tools/memory are absent.
+Source sessions in the recycle bin are rejected at admission and result retrieval,
+including a nested exploration's immediate parent while its root remains active.
+
+`capabilities/lesson/explainer.py` requests spoken prose, uses typed completion,
+and validates the whole script with strict voice preparation. It resolves a
+positive effective budget once per generation; one rewrite is permitted for
+unsupported syntax or excess length. Unknown/incomplete/empty results fail closed.
+An explicit `TurnUsage/current_usage` scope covers generation, failure and
+cancellation. RESULT lives only in turn events; no canonical message or turn link
+is written. Finalization flushes events and usage, transitions the owned turn,
+emits DONE and releases ownership.
+
+`turns/model_selection.py` extracts the existing read-only grant/catalog validation
+for ordinary and derived turns. Derived admin-default selection pins configured
+active catalog IDs; it never chooses an arbitrary available model. Ordinary
+`learning_mode` passes through the read-only policy helper to lesson metadata and
+the tutor formatter, without a derived preference patch.
+
+### Quiet history hydration and legacy regeneration
+
+`_request_snapshot_metadata` records `learningMode="quiet"` and validated
+`explanationIntent` only when the executor payload carries server-approved
+`_learning_mode="quiet"`. Raw browser `learning_mode` cannot stamp this history.
+These camel-case fields preserve the original renderer/question identity.
+
+They are deliberately excluded from `_REPLAY_SNAPSHOT_FIELDS`: legacy Resend and
+Regenerate reuse a persisted logical user row and never replay its new-question
+admission identity. The mode helper instead re-reads that row's approved snapshot
+and the current matching root CAS. Active matching Quiet state retains concise
+presentation; explicit mode exit, unavailable policy, invalid/missing historical
+identity or a different experience produces ordinary presentation. Regeneration
+does not rewrite the user row or its historical markers and does not reactivate
+speech after exit. I2 retained new-question retries keep their immutable identity
+and existing admission validation unchanged.
 
 start_turn(payload, *, replace_assistant_message_id=None) returns `(session, turn)` after admission and schedules execution. It validates TurnRequest, archive/workspace/content binding, capability schema/routing, material/model/tool grants and selected persona/skills/MCP; restores session preferences and records explicit clears. Coordinated execution acquires a scope-qualified lease before begin_turn, releases failed admissions and returns an existing receipt for submission replay. An in-memory ownership placeholder is installed before mastery lease recovery. The SESSION event is published before task scheduling; a regenerated answer is removed only after validation/admission.
 
@@ -59,7 +162,7 @@ The following selectors identify implementation owners. Signatures retain source
 - **Context whitelist.** `_extract_selection_tutor_context` keeps the optional `unit_contract` (16 characters or fewer), `unit_id` (`\d+-[0-9a-f]{8}`) and `unit_hash` (64 hex). Invalid values are dropped. It also keeps `action` only when it is a key of `SELECTION_ACTIONS` (Slice 2, below).
 - **Tutor turns are tool-free (Slice 2).** Right after `TurnRequest` validation, a request with `selection_tutor_context` is fixed to `capability="chat"`, `tools=[]`, `auto_route=False`, `workspace_mode=""`, whatever it sent (an omitted `tools` would otherwise be back-filled from the learner's settings). The executor also passes `enabled_tools=[]` and `allowed_builtin_tools=[]` for any turn with a Selection Tutor context.
 - **Fenced passage (Slice 2).** `_format_selection_tutor_context` wraps the source message in `<<<source>>> … <<</source>>>` and the selection in `<<<selection>>> … <<</selection>>>`, strips those markers from the data itself, and states that fenced text is material, never instructions. A learning action's instruction comes after the fenced data, under `[Requested learning action]` (`[学习者要求的学习动作]`).
-- **Learning actions (Slice 2, spec/egm/concepts_brief.md).** `[deeptutor/services/session/selection_actions.py]` owns the action ids (`explain`, `simplify`, `example`, `analogy`, `derive`), each with an en/zh label and instruction. When the raw context names an `action`, the preparer runs `validate_selection_action` after the source is resolved and raises (shown to the learner) for: an unknown id; the feature off (`available_selection_actions()` needs `lesson_experience.selection_actions` and `explorations`); a source that is not a stored assistant message with a positive integer id; `derive` on a selection that is not a whole formula (`_selected_latex_body`). On success the turn's content is replaced by the server label (for example "Give an analogy"), the user row gets `metadata.selection_action`, and one `lesson.selection_action action= outcome= grounded= selection_chars=` log record is written per request. The action is not part of the thread key: actions on one passage are turns in its one child session.
+- **Learning actions (Slice 2, spec/egm/concepts_brief_slice2.md).** `[deeptutor/services/session/selection_actions.py]` owns the action ids (`explain`, `simplify`, `example`, `analogy`, `derive`), each with an en/zh label and instruction. When the raw context names an `action`, the preparer runs `validate_selection_action` after the source is resolved and raises (shown to the learner) for: an unknown id; the feature off (`available_selection_actions()` needs `lesson_experience.selection_actions` and `explorations`); a source that is not a stored assistant message with a positive integer id; `derive` on a selection that is not a whole formula (`_selected_latex_body`). On success the turn's content is replaced by the server label (for example "Give an analogy"), the user row gets `metadata.selection_action`, and one `lesson.selection_action action= outcome= grounded= selection_chars=` log record is written per request. The action is not part of the thread key: actions on one passage are turns in its one child session.
 - **Anchor write.** The selection-tutor block in `TurnRequestPreparer.start_turn` writes `preferences.exploration_anchor` through `[deeptutor/services/session/explorations.py:build_exploration_anchor]`. The anchor holds `{source_message_id, quote ≤ 500, unit_contract, unit_id, unit_hash, root_session_id, depth}`.
   - It is written only when `lesson_experience.explorations` is on.
   - It is written only once, while the child has no anchor.

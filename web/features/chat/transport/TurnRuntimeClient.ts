@@ -34,6 +34,13 @@ export interface RuntimeScheduler {
 }
 
 export interface TurnRuntimeClientOptions {
+  /** Opt-in immutable run identity; ordinary multi-turn callers retain legacy behavior. */
+  expectedSubmissionId?: string;
+  expectedSessionId?: string;
+  expectedTurnId?: string;
+  /** Stored execution purpose is independent of the currently selected UI intent. */
+  expectedExecutionKind?: "conversation" | "explanation_narration";
+  isCurrentScope?: () => boolean;
   url?: string;
   socketFactory?: TurnSocketFactory;
   scheduler?: RuntimeScheduler;
@@ -139,6 +146,7 @@ export class TurnRuntimeClient {
       commandAckTimeoutMs: 30_000,
       ...options,
     };
+    this.turnId = options.expectedTurnId ?? null;
   }
 
   get state(): RuntimeConnectionState {
@@ -150,6 +158,7 @@ export class TurnRuntimeClient {
   }
 
   connect(): void {
+    if (this.options.isCurrentScope && !this.options.isCurrentScope()) { this.stop(); return; }
     if (this.stopped) this.stopped = false;
     if (this.socket && this.socket.readyState <= SOCKET_OPEN) return;
     this.clearReconnect();
@@ -299,13 +308,15 @@ export class TurnRuntimeClient {
     this.setState("connected");
     if (this.turnId) {
       this.sendNow(
-        buildResumeTurn({ turnId: this.turnId, afterSeq: this.lastSeq }),
+        { ...buildResumeTurn({ turnId: this.turnId, afterSeq: this.lastSeq }),
+          ...(this.options.expectedExecutionKind === "explanation_narration" ? { execution_kind: "explanation_narration" as const } : {}) },
       );
     }
     this.flushPending();
   }
 
   private handleMessage(socket: TurnSocket, raw: unknown): void {
+    if (this.options.isCurrentScope && !this.options.isCurrentScope()) { this.stop(); return; }
     if (socket !== this.socket || this.stopped) return;
     const parsed = parseTurnEvent(raw);
     if (!parsed.ok) {
@@ -332,6 +343,10 @@ export class TurnRuntimeClient {
       return;
     }
     if (event.type === "protocol_error") {
+      const purpose = (event as unknown as { execution_kind?: string }).execution_kind;
+      if (this.options.expectedExecutionKind === "explanation_narration" ? purpose !== "explanation_narration"
+        : purpose !== undefined && purpose !== "conversation") return;
+      if (this.options.expectedSubmissionId && event.client_submission_id !== this.options.expectedSubmissionId) return;
       this.options.onDiagnostic?.(
         `turn protocol error; code=${event.error_code}; retryable=${String(event.retryable)}`,
       );
@@ -339,6 +354,13 @@ export class TurnRuntimeClient {
       return;
     }
     if (event.type === "active_turn_info") {
+      const purpose = (event as unknown as { execution_kind?: string }).execution_kind;
+      if (this.options.expectedExecutionKind === "explanation_narration" ? purpose !== "explanation_narration"
+        : purpose !== undefined && purpose !== "conversation") return;
+      if (this.options.expectedSubmissionId || this.options.expectedTurnId) {
+        const expected = this.options.expectedTurnId ?? this.turnId;
+        if (!expected || event.turn_id !== expected) return;
+      }
       if (event.turn_id) this.turnId = event.turn_id;
       this.options.onEvent(event);
       return;
@@ -348,7 +370,20 @@ export class TurnRuntimeClient {
   }
 
   private acceptStreamEvent(event: StreamEvent): void {
+    const purpose = event.metadata?.execution_kind;
+    if (this.options.expectedExecutionKind === "explanation_narration" ? purpose !== "explanation_narration"
+      : purpose !== undefined && purpose !== "conversation") return;
     const eventTurnId = event.turn_id?.trim() || null;
+    if (this.options.expectedSubmissionId || this.options.expectedTurnId) {
+      if (this.options.expectedSessionId && event.session_id !== this.options.expectedSessionId) return;
+      const expected = this.options.expectedTurnId ?? this.turnId;
+      if (expected) {
+        if (eventTurnId !== expected) return;
+      } else if (event.type !== "session" || !eventTurnId
+        || event.metadata?.client_submission_id !== this.options.expectedSubmissionId) return;
+      if (event.type === "session" && this.options.expectedSubmissionId
+        && event.metadata?.client_submission_id !== this.options.expectedSubmissionId) return;
+    }
     if (eventTurnId && eventTurnId !== this.turnId) {
       this.clearReplayProbe();
       this.turnId = eventTurnId;
@@ -439,6 +474,7 @@ export class TurnRuntimeClient {
   }
 
   private sendNow(command: ClientCommand): void {
+    if (this.options.isCurrentScope && !this.options.isCurrentScope()) { this.stop(); return; }
     if (!this.socket || this.socket.readyState !== SOCKET_OPEN) return;
     this.socket.send(JSON.stringify(command));
   }
@@ -459,10 +495,12 @@ export class TurnRuntimeClient {
   }
 
   private requestReplay(): void {
+    if (this.options.isCurrentScope && !this.options.isCurrentScope()) { this.stop(); return; }
     if (!this.turnId || this.terminalObserved || this.stopped) return;
     const cursor = { turnId: this.turnId, afterSeq: this.lastSeq };
     this.options.onReconcile?.(cursor);
-    this.sendNow(buildResumeTurn(cursor));
+    this.sendNow({ ...buildResumeTurn(cursor),
+      ...(this.options.expectedExecutionKind === "explanation_narration" ? { execution_kind: "explanation_narration" as const } : {}) });
   }
 
   private clearReplayProbe(): void {

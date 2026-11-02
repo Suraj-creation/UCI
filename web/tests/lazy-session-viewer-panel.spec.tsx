@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import LazySessionViewerPanel, {
   type SessionViewerPanelHandle,
 } from "@/components/chat/home/LazySessionViewerPanel";
-import type { SessionViewerPanelProps } from "@/components/chat/home/SessionViewerPanel";
+import type { SessionViewerPanelProps, TutorPreparation } from "@/components/chat/home/SessionViewerPanel";
 
 const fixture = vi.hoisted(() => ({
   ready: false,
@@ -27,7 +27,7 @@ vi.mock("next/dynamic", async () => {
       openSelectionTutorTab: () => fixture.calls.push("selection"),
       prepareSelectionTutorTab: async () => {
         fixture.calls.push("prepare");
-        return { tabId: "tab-1", context: {} as never };
+        return { status: "resolved_absent", tabId: "tab-1", context: {} as never };
       },
       revealTab: (tabId) => fixture.calls.push(`reveal:${tabId}`),
       openGeogebraTab: () => fixture.calls.push("geogebra"),
@@ -105,7 +105,7 @@ it("queues a learning-action tab request and resolves it once the chunk loads", 
     onAutoOpen: () => {},
   };
   const view = render(<LazySessionViewerPanel {...props} ref={ref} />);
-  let prepared: Promise<{ tabId: string }> | undefined;
+  let prepared: Promise<TutorPreparation> | undefined;
   act(() => {
     prepared = ref.current?.prepareSelectionTutorTab(
       {

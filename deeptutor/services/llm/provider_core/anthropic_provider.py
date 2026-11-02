@@ -492,6 +492,11 @@ class AnthropicProvider(LLMProvider):
             content="".join(content_parts) or None,
             tool_calls=tool_calls,
             finish_reason=finish_reason,
+            reported_finish_reason=(
+                stop_map.get(response.stop_reason, response.stop_reason)
+                if response.stop_reason
+                else None
+            ),
             usage=usage,
             # ``thinking_blocks`` keeps the signed blocks this provider needs
             # to replay; ``reasoning_content`` is the plain text every

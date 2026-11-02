@@ -70,6 +70,18 @@ def test_capability_routing_defaults_to_disabled(tmp_path) -> None:
     assert service.load_system()["capability_routing_enabled"] is False
 
 
+def test_supported_lesson_features_default_on_and_respect_explicit_disable(tmp_path, monkeypatch) -> None:
+    service = RuntimeSettingsService(tmp_path / "settings")
+    expected = dict.fromkeys(("explorations", "reader", "generation", "selection_actions", "explainer", "quiet"), True)
+    expected["interactive"] = True
+    assert service.load_system(include_process_overrides=False)["lesson_experience"] == expected
+    service.save_system({"lesson_experience": {"quiet": False, "reader": False}})
+    flags = service.load_system(include_process_overrides=False)["lesson_experience"]
+    assert flags == {**expected, "quiet": False, "reader": False}
+    monkeypatch.setenv("DEEPTUTOR_LESSON_EXPLAINER", "false")
+    assert service.load_system()["lesson_experience"]["explainer"] is False
+
+
 def test_web_search_source_filter_defaults_to_safe_runtime_json(tmp_path) -> None:
     service = RuntimeSettingsService(tmp_path / "settings")
 

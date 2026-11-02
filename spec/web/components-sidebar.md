@@ -4,6 +4,8 @@
 
 Workspace/utility sidebars, sessions, nav visibility/layout, activity avatars and update version badge.
 
+`SessionAvatar` imports the shared activity orb directly so the sidebar does not eagerly retain trace headers, rows and detail-grid presentation through the activity barrel. Its live/settled marks and animation behavior are unchanged.
+
 ## Key files
 
 This contract owns 7 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.

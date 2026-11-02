@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useMemo } from "react";
 
 export function routeSessionId(value: string | undefined): string | null {
@@ -23,11 +23,16 @@ export function shouldRevalidateCachedSession(input: {
 }
 
 export function useChatRouteSession() {
-  const params = useParams<{ sessionId?: string }>();
+  const pathname = usePathname();
   const router = useRouter();
   const sessionId = useMemo(
-    () => routeSessionId(params.sessionId),
-    [params.sessionId],
+    () => {
+      const match = /^\/chat\/([^/]+)\/?$/.exec(pathname ?? "");
+      if (!match) return null;
+      try { return routeSessionId(decodeURIComponent(match[1])); }
+      catch { return null; }
+    },
+    [pathname],
   );
   return { router, sessionId };
 }

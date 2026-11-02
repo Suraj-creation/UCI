@@ -22,6 +22,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -29,6 +30,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { updateNotebookEntry } from "@/lib/notebook-api";
 import { getSession } from "@/lib/session-api";
+import { sessionMessageTurnId } from "@/lib/session-message-turn";
 import { shouldAppendEventContent } from "@/lib/stream";
 import { hasPendingAskUser } from "@/lib/ask-user-state";
 import {
@@ -39,13 +41,22 @@ import {
   type ChatMessage,
   type LLMSelection,
   type StreamEvent,
+  type StartTurnMessage,
 } from "@/features/chat/model/protocol";
 import { UnifiedTurnClient } from "@/features/chat/transport/UnifiedTurnClient";
 import type { QuizQuestion } from "@/lib/quiz-types";
 import type { LessonUnitsMeta } from "@/lib/lesson-units";
 import type { SelectionTutorContext } from "@/lib/selection-tutor";
+import { randomUuid } from "@/lib/random-uuid";
+import { activeWorkspaceId, scopedUrl } from "@/lib/workspace-scope";
+import { RECOVERY_PRINCIPAL_CHANGED, recoveryPrincipal } from "@/lib/recovery-principal";
 
 export interface FollowupMessage {
+  /** Page-local delivery owner; historical callbacks reduce only into this run. */
+  runId?: number;
+  turnId?: string;
+  turnStatus?: string;
+  submissionId?: string;
   /** Persisted id, known once the turn is done or the thread is hydrated. */
   id?: number;
   role: "user" | "assistant" | "system";
@@ -150,6 +161,8 @@ export interface QuizFollowupTabContext {
 export interface SendMessageInput {
   questionKey: string;
   content: string;
+  clientSubmissionId?: string;
+  explanationView?: "panel" | "floating";
   /**
    * Stored child session to continue when the thread state may not have
    * caught up yet (a send right after ``loadFollowupThread``); the thread's
@@ -182,10 +195,48 @@ export interface SendMessageInput {
 
 export interface HydratedFollowupMessage {
   id?: number;
+  turnId?: string;
+  turnStatus?: string;
+  submissionId?: string;
   role: "user" | "assistant" | "system";
   content: string;
   events?: StreamEvent[];
   lessonUnits?: LessonUnitsMeta;
+}
+
+export interface FollowupAdmissionReceipt { sessionId: string; turnId: string }
+export class FollowupAdmissionError extends Error {
+  constructor(public readonly code: string) { super(code); }
+}
+type InputRetentionHandler = (questionKey: string, request: StartTurnMessage, view?: "panel" | "floating") => boolean;
+export interface TutorExplanationActivation {
+  current(): boolean;
+  ownsView(): boolean;
+  ready(context: QuizFollowupTabContext): void;
+  failed(): void;
+  /** View-only transfer; false means a newer target/scope already owns control. */
+  handoff(view: "panel" | "floating"): boolean;
+  /** Dismiss only this view's still-current activation, never a newer answer. */
+  dismiss(): void;
+}
+/** Optional observer supplied by the shared Explainer host; this context owns no teaching state. */
+export interface TutorExplanationObserver {
+  begin(selection: SelectionTutorContext, view?: "panel" | "floating", reuseRequest?: string): TutorExplanationActivation;
+  displayed(context: QuizFollowupTabContext, message: FollowupMessage): void;
+  navigate(context: QuizFollowupTabContext | null, fromView?: "panel" | "floating"): void;
+}
+interface FollowupRunner {
+  questionKey: string;
+  client: UnifiedTurnClient;
+  runId: number;
+  submissionId?: string;
+  turnId: string | null;
+  terminal: boolean;
+  doneObserved: boolean;
+  seen: Set<string>;
+  admitted?: (receipt: FollowupAdmissionReceipt) => void;
+  rejected?: (error: FollowupAdmissionError) => void;
+  isCurrentScope?: () => boolean;
 }
 
 export interface QuizFollowupController {
@@ -205,9 +256,18 @@ export interface QuizFollowupController {
     questionKey: string,
     sessionId: string,
     messages: HydratedFollowupMessage[],
+    activeTurnId?: string,
   ): void;
   /** Send a user turn through the chat capability for this question. */
-  sendMessage(input: SendMessageInput): void;
+  sendMessage(input: SendMessageInput): boolean;
+  /** Optional audio-experience integration; absent means ordinary legacy delivery. */
+  setInputRetentionHandler(handler: InputRetentionHandler | null): void;
+  hasInputRetentionHandler(): boolean;
+  setTutorExplanationObserver(observer: TutorExplanationObserver | null): void;
+  getTutorExplanationObserver(): TutorExplanationObserver | null;
+  /** Called by an admission port only after obsolete dispatched work is fenced. */
+  startRetainedMessage(questionKey: string, request: StartTurnMessage,
+    options?: { signal?: AbortSignal; workspaceId?: string }): Promise<FollowupAdmissionReceipt>;
   /**
    * Deliver an answer for a turn paused on ``ask_user``. Mirrors the main
    * chat's ``submitUserReply`` — sends a same-turn ``submit_user_reply``
@@ -222,6 +282,7 @@ export interface QuizFollowupController {
       | {
           text?: string;
           answers?: Array<{ questionId: string; text: string }>;
+          commandId?: string;
         },
   ): Promise<boolean>;
   /** Tab open helper — forwards to whoever registered an open handler. */
@@ -260,13 +321,19 @@ interface ProviderProps {
 
 export function QuizFollowupProvider({ children }: ProviderProps) {
   const { t } = useTranslation();
+  const translate = useRef(t);
+  useLayoutEffect(() => { translate.current = t; }, [t]);
   const [threads, setThreads] = useState<Record<string, FollowupThreadState>>(
     {},
   );
   const threadsRef = useRef<Record<string, FollowupThreadState>>({});
-  const runnersRef = useRef<
-    Map<string, { questionKey: string; client: UnifiedTurnClient }>
-  >(new Map());
+  const runnersRef = useRef<Map<string, FollowupRunner>>(new Map());
+  const runSequenceRef = useRef(0);
+  const retentionHandlerRef = useRef<InputRetentionHandler | null>(null);
+  const tutorObserverRef = useRef<TutorExplanationObserver | null>(null);
+  const setTutorExplanationObserver = useCallback((observer: TutorExplanationObserver | null) => { tutorObserverRef.current = observer; }, []);
+  const getTutorExplanationObserver = useCallback(() => tutorObserverRef.current, []);
+  const replyIdsRef = useRef(new Map<string, { turnId: string; payload: string; commandId: string }>());
   // Notebook entry ids per question — captured from sendMessage so the
   // ``session`` event handler can persist ``followup_session_id`` on the
   // matching entry once the backend assigns one.
@@ -275,14 +342,14 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
     ((ctx: QuizFollowupTabContext) => void) | null
   >(null);
 
-  useEffect(() => {
-    threadsRef.current = threads;
-  }, [threads]);
-
   useEffect(
     () => () => {
-      runnersRef.current.forEach(({ client }) => client.disconnect());
+      const runners = [...runnersRef.current.values()];
       runnersRef.current.clear();
+      for (const runner of runners) {
+        runner.rejected?.(new FollowupAdmissionError("unconfirmed"));
+        runner.client.disconnect();
+      }
     },
     [],
   );
@@ -292,40 +359,78 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
       key: string,
       updater: (prev: FollowupThreadState) => FollowupThreadState,
     ) => {
-      setThreads((prev) => ({
-        ...prev,
-        [key]: updater(prev[key] ?? createEmptyThreadState()),
-      }));
+      const previous = threadsRef.current;
+      const next = { ...previous, [key]: updater(previous[key] ?? createEmptyThreadState()) };
+      threadsRef.current = next;
+      setThreads(next);
     },
     [],
   );
 
+  useEffect(() => {
+    const retire = (switchingWorkspace: boolean) => {
+      for (const [key, runner] of [...runnersRef.current]) {
+        if (!runner.isCurrentScope || (!switchingWorkspace && runner.isCurrentScope())) continue;
+        if (runnersRef.current.get(key) !== runner) continue;
+        runnersRef.current.delete(key);
+        runner.rejected?.(new FollowupAdmissionError("unconfirmed"));
+        runner.client.disconnect();
+        updateThread(key, previous => ({ ...previous, isStreaming: false, currentStage: "", activeTurnId: null }));
+      }
+    };
+    const principalChanged = () => retire(false);
+    const workspaceChanging = () => retire(true);
+    window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, principalChanged);
+    window.addEventListener("deeptutor:before-workspace-switch", workspaceChanging);
+    return () => {
+      window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, principalChanged);
+      window.removeEventListener("deeptutor:before-workspace-switch", workspaceChanging);
+    };
+  }, [updateThread]);
+
   const persistFollowupSessionId = useCallback(
-    (key: string, entryId: number, sessionId: string) => {
+    (key: string, entryId: number, sessionId: string, allowed?: () => boolean) => {
       const write = () =>
         updateNotebookEntry(entryId, { followup_session_id: sessionId });
       void (async () => {
+        if (allowed && !allowed()) return;
         try {
           await write();
         } catch {
+          if (allowed && !allowed()) return;
           try {
             await write();
           } catch {
+            if (allowed && !allowed()) return;
             updateThread(key, (prev) => ({
               ...prev,
               error:
                 prev.error ||
-                t("Failed to link this follow-up chat to its notebook entry."),
+                translate.current("Failed to link this follow-up chat to its notebook entry."),
             }));
           }
         }
       })();
     },
-    [t, updateThread],
+    [updateThread],
   );
 
   const handleThreadEvent = useCallback(
-    (key: string, event: StreamEvent) => {
+    (key: string, event: StreamEvent, record: FollowupRunner) => {
+      if (record.isCurrentScope && !record.isCurrentScope()) return;
+      const currentOwner = runnersRef.current.get(key) === record;
+      const metadata = event.metadata ?? {};
+      if (record.terminal && event.type !== "session_meta" && event.type !== "done") return;
+      if (event.type === "done" && record.doneObserved) return;
+      if (record.submissionId && event.type === "session" && metadata.client_submission_id !== record.submissionId) return;
+      if (record.submissionId && event.type === "error" && metadata.reason && metadata.client_submission_id !== record.submissionId) return;
+      if (record.turnId && event.turn_id && event.turn_id !== record.turnId) return;
+      if (record.submissionId && !record.turnId && event.type !== "session" && !(event.type === "error" && metadata.reason)) return;
+      if (event.turn_id && typeof event.seq === "number") {
+        const identity = `${event.turn_id}:${event.seq}`;
+        if (record.seen.has(identity)) return;
+        record.seen.add(identity);
+      }
       if (event.type === "session") {
         const metadata = (event.metadata ?? {}) as {
           session_id?: string;
@@ -334,63 +439,33 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         const nextSessionId = metadata.session_id || event.session_id || "";
         const nextTurnId = metadata.turn_id || event.turn_id || null;
         if (!nextSessionId) return;
+        record.turnId = nextTurnId;
+        if (!currentOwner) return;
         updateThread(key, (prev) => ({
           ...prev,
           sessionId: nextSessionId,
           activeTurnId: nextTurnId,
+          messages: prev.messages.map(message => message.role === "user" && message.runId === record.runId
+            ? { ...message, turnId: nextTurnId ?? undefined,
+              ...(typeof event.metadata?.client_submission_id === "string" ? { submissionId: event.metadata.client_submission_id } : {}) } : message),
         }));
-        const runner = runnersRef.current.get(key);
-        if (runner) runner.questionKey = nextSessionId;
+        record.questionKey = nextSessionId;
+        if (nextTurnId) record.admitted?.({ sessionId: nextSessionId, turnId: nextTurnId });
         const entryId = entryIdsRef.current.get(key);
         if (entryId) {
-          persistFollowupSessionId(key, entryId, nextSessionId);
+          persistFollowupSessionId(key, entryId, nextSessionId, record.isCurrentScope
+            ? () => record.isCurrentScope!() && runnersRef.current.get(key) === record : undefined);
         }
         return;
       }
-
-      if (event.type === "done") {
-        const doneMeta = (event.metadata ?? {}) as {
-          assistant_message_id?: number;
-          lesson_units?: LessonUnitsMeta;
-        };
-        updateThread(key, (prev) => {
-          const messages = [...prev.messages];
-          const last = messages[messages.length - 1];
-          // The id (and the units, spans over the stored text) arrive with
-          // DONE; the live text is trimmed to match the stored, stripped one.
-          if (last?.role === "assistant" && doneMeta.assistant_message_id != null) {
-            messages[messages.length - 1] = {
-              ...last,
-              id: doneMeta.assistant_message_id,
-              ...(doneMeta.lesson_units
-                ? { lessonUnits: doneMeta.lesson_units, content: last.content.trim() }
-                : {}),
-            };
-          }
-          return {
-            ...prev,
-            messages,
-            isStreaming: false,
-            currentStage: "",
-            activeTurnId: null,
-          };
-        });
-        const runner = runnersRef.current.get(key);
-        runner?.client.disconnect();
-        runnersRef.current.delete(key);
-        return;
-      }
-
       updateThread(key, (prev) => {
-        const next = {
-          ...prev,
-          activeTurnId: event.turn_id || prev.activeTurnId,
-        };
-        if (event.type === "stage_start") {
+        const next = { ...prev };
+        if (currentOwner) next.activeTurnId = event.turn_id || prev.activeTurnId;
+        if (currentOwner && event.type === "stage_start") {
           next.currentStage = event.stage;
-        } else if (event.type === "stage_end") {
+        } else if (currentOwner && event.type === "stage_end") {
           next.currentStage = "";
-        } else if (event.type === "error") {
+        } else if (currentOwner && event.type === "error") {
           next.error = event.content || prev.error;
           const terminal = Boolean(
             ((event.metadata ?? {}) as { turn_terminal?: boolean })
@@ -402,49 +477,68 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
             next.activeTurnId = null;
           }
         }
-        // Append the streaming event to the latest assistant message's
-        // event log so the trace surface can render the full reasoning /
-        // tool-call narrative — matching the main chat's behaviour.
+        // Admission errors have no generated assistant turn to project.
+        if (event.type === "error" && metadata.reason && !record.turnId) return next;
         const messages = [...prev.messages];
-        let last = messages[messages.length - 1];
-        if (!last || last.role !== "assistant") {
-          messages.push({ role: "assistant", content: "", events: [event] });
-        } else {
-          messages[messages.length - 1] = {
-            ...last,
-            events: [...(last.events ?? []), event],
-          };
+        let index = messages.findIndex(message => message.role === "assistant" && message.runId === record.runId);
+        if (index < 0) {
+          const userIndex = messages.findIndex(message => message.role === "user" && message.runId === record.runId);
+          if (userIndex < 0) return prev;
+          index = userIndex + 1;
+          messages.splice(index, 0, { role: "assistant", content: "", events: [], runId: record.runId,
+            turnId: record.turnId ?? undefined, submissionId: record.submissionId });
         }
-        last = messages[messages.length - 1];
-        if (
-          last &&
-          last.role === "assistant" &&
-          shouldAppendEventContent(event)
-        ) {
-          messages[messages.length - 1] = {
-            ...last,
-            content: `${last.content}${event.content}`,
-          };
+        const message = messages[index];
+        messages[index] = { ...message, events: [...(message.events ?? []), event],
+          content: shouldAppendEventContent(event) ? message.content + event.content : message.content };
+        if (event.type === "done") {
+          const done = metadata as { assistant_message_id?: number; user_message_id?: number; lesson_units?: LessonUnitsMeta };
+          if (typeof done.user_message_id === "number") {
+            const userIndex = messages.findIndex(message => message.role === "user" && message.runId === record.runId);
+            if (userIndex >= 0) messages[userIndex] = { ...messages[userIndex], id: done.user_message_id };
+          }
+          messages[index] = { ...messages[index], ...(done.assistant_message_id != null ? { id: done.assistant_message_id } : {}),
+            turnStatus: typeof metadata.status === "string" ? metadata.status : undefined,
+            ...(done.lesson_units ? { lessonUnits: done.lesson_units, content: messages[index].content.trim() } : {}) };
+          if (currentOwner) Object.assign(next, { isStreaming: false, currentStage: "", activeTurnId: null });
         }
         next.messages = messages;
         return next;
       });
+      if (event.type === "done" || (event.type === "error" && metadata.turn_terminal)) {
+        record.terminal = true;
+        if (event.type === "done") record.doneObserved = true;
+        record.rejected?.(new FollowupAdmissionError(String(metadata.reason || "unconfirmed")));
+        if (runnersRef.current.get(key) === record) {
+          runnersRef.current.delete(key);
+          record.client.disconnect();
+        }
+      }
     },
     [persistFollowupSessionId, updateThread],
   );
 
   const ensureRunner = useCallback(
-    (key: string) => {
+    (key: string, expected?: { request: StartTurnMessage; workspaceId?: string; isCurrentScope?: () => boolean }) => {
       const existing = runnersRef.current.get(key);
       if (existing) {
         if (!existing.client.connected) existing.client.connect();
         return existing;
       }
-      const record = {
+      const record: FollowupRunner = {
         questionKey: key,
+        runId: ++runSequenceRef.current,
+        submissionId: expected?.request.client_submission_id ?? undefined,
+        turnId: null,
+        terminal: false,
+        doneObserved: false,
+        seen: new Set<string>(),
+        isCurrentScope: expected?.isCurrentScope,
         client: new UnifiedTurnClient(
-          (event) => handleThreadEvent(key, event),
+          (event) => handleThreadEvent(key, event, record),
           () => {
+            if (runnersRef.current.get(key) !== record) return;
+            record.rejected?.(new FollowupAdmissionError("unconfirmed"));
             const current = threadsRef.current[key];
             if (current?.isStreaming) {
               updateThread(key, (prev) => ({
@@ -458,9 +552,20 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
               }));
             }
           },
+          expected ? { expectedSubmissionId: expected.request.client_submission_id ?? undefined,
+            expectedSessionId: expected.request.session_id ?? undefined,
+            url: scopedUrl("/ws", expected.workspaceId), isCurrentScope: expected.isCurrentScope } : {},
         ),
       };
       runnersRef.current.set(key, record);
+      updateThread(key, previous => {
+        const messages = [...previous.messages];
+        const index = record.submissionId
+          ? messages.findIndex(message => message.role === "user" && message.submissionId === record.submissionId)
+          : messages.findLastIndex(message => message.role === "user");
+        if (index >= 0) messages[index] = { ...messages[index], runId: record.runId, submissionId: record.submissionId };
+        return { ...previous, messages };
+      });
       record.client.connect();
       return record;
     },
@@ -471,12 +576,20 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
     function send(
       key: string,
       message: ChatMessage,
-      options: { awaitAck?: boolean; attempt?: number } = {},
+      options: { awaitAck?: boolean; attempt?: number; runner?: FollowupRunner } = {},
     ): Promise<boolean> {
       const attempt = options.attempt ?? 0;
-      const runner = ensureRunner(key);
+      const runner = options.runner ?? ensureRunner(key);
+      if (runnersRef.current.get(key) !== runner) return Promise.resolve(false);
+      if (runner.isCurrentScope && !runner.isCurrentScope()) {
+        runnersRef.current.delete(key);
+        runner.rejected?.(new FollowupAdmissionError("unconfirmed"));
+        runner.client.disconnect();
+        return Promise.resolve(false);
+      }
       if (!runner.client.connected) {
         if (attempt >= SUBMIT_CONNECT_RETRY_LIMIT) {
+          runner.rejected?.(new FollowupAdmissionError("unconfirmed"));
           updateThread(key, (prev) => ({
             ...prev,
             isStreaming: false,
@@ -487,7 +600,7 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         }
         return new Promise<boolean>((resolve) => {
           window.setTimeout(
-            () => resolve(send(key, message, { ...options, attempt: attempt + 1 })),
+            () => resolve(send(key, message, { ...options, runner, attempt: attempt + 1 })),
             SUBMIT_CONNECT_RETRY_INTERVAL_MS,
           );
         });
@@ -506,17 +619,8 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
       const current =
         threadsRef.current[input.questionKey] ?? createEmptyThreadState();
       const content = input.content.trim();
-      if (!content && input.attachments.length === 0) return;
-      if (current.isStreaming) return;
-
-      updateThread(input.questionKey, (prev) => ({
-        ...prev,
-        isOpen: true,
-        input: "",
-        isStreaming: true,
-        error: null,
-        messages: [...prev.messages, { role: "user", content }],
-      }));
+      if (!content && input.attachments.length === 0) return false;
+      if (current.isStreaming && !retentionHandlerRef.current) return false;
 
       const {
         followup_question_context: followupQuestionContext,
@@ -527,9 +631,10 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         auto_route: autoRoute,
         ...capabilityConfig
       } = input.config ?? {};
-      sendThroughRunner(input.questionKey, {
+      const request: StartTurnMessage = {
         type: "start_turn",
         content,
+        ...(input.clientSubmissionId ? { client_submission_id: input.clientSubmissionId } : {}),
         tools: [],
         capability: "chat",
         knowledge_bases: input.knowledgeBases ?? [],
@@ -573,10 +678,81 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         // picked for that turn.
         persona: input.persona ?? "",
         llm_selection: input.llmSelection ?? null,
-      });
+      };
+      if (retentionHandlerRef.current) {
+        try {
+          const accepted = input.explanationView
+            ? retentionHandlerRef.current(input.questionKey, request, input.explanationView)
+            : retentionHandlerRef.current(input.questionKey, request);
+          if (!accepted) return false;
+        } catch { return false; }
+        updateThread(input.questionKey, previous => ({ ...previous, input: "" }));
+        return true;
+      }
+      updateThread(input.questionKey, (prev) => ({
+        ...prev, isOpen: true, input: "", isStreaming: true, error: null,
+        messages: [...prev.messages, { role: "user", content }],
+      }));
+      void sendThroughRunner(input.questionKey, request);
+      return true;
     },
     [sendThroughRunner, updateThread],
   );
+
+  const setInputRetentionHandler = useCallback((handler: InputRetentionHandler | null) => {
+    retentionHandlerRef.current = handler;
+    setThreads(previous => ({ ...previous }));
+  }, []);
+  const hasInputRetentionHandler = useCallback(() => retentionHandlerRef.current !== null, []);
+
+  const startRetainedMessage = useCallback((key: string, request: StartTurnMessage,
+    options: { signal?: AbortSignal; workspaceId?: string } = {}): Promise<FollowupAdmissionReceipt> => {
+    const principal = recoveryPrincipal();
+    const workspaceId = options.workspaceId ?? activeWorkspaceId();
+    const isCurrentScope = () => recoveryPrincipal() === principal && activeWorkspaceId() === workspaceId;
+    if (!request.client_submission_id || !request.explanation_intent || options.signal?.aborted || principal === null || !isCurrentScope()) {
+      return Promise.reject(new FollowupAdmissionError("unconfirmed"));
+    }
+    const old = runnersRef.current.get(key);
+    if (old) {
+      runnersRef.current.delete(key);
+      old.rejected?.(new FollowupAdmissionError("unconfirmed"));
+      old.client.disconnect();
+    }
+    updateThread(key, previous => ({ ...previous, isOpen: true, input: "", isStreaming: true, error: null,
+      messages: previous.messages.some(message => message.role === "user" && message.submissionId === request.client_submission_id)
+        ? previous.messages
+        : [...previous.messages, { role: "user", content: request.content, submissionId: request.client_submission_id ?? undefined }] }));
+    const runner = ensureRunner(key, { request, workspaceId, isCurrentScope });
+    return new Promise<FollowupAdmissionReceipt>((resolve, reject) => {
+      let settled = false;
+      const finish = (receipt?: FollowupAdmissionReceipt, error?: FollowupAdmissionError) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        options.signal?.removeEventListener("abort", abort);
+        runner.admitted = undefined;
+        runner.rejected = undefined;
+        if (receipt) resolve(receipt);
+        else reject(error ?? new FollowupAdmissionError("unconfirmed"));
+      };
+      const abort = () => {
+        if (runnersRef.current.get(key) === runner) {
+          runnersRef.current.delete(key);
+          runner.client.disconnect();
+          updateThread(key, previous => ({ ...previous, isStreaming: false, currentStage: "", activeTurnId: null }));
+        }
+        finish(undefined, new FollowupAdmissionError("unconfirmed"));
+      };
+      const timeout = window.setTimeout(abort, 15_000);
+      runner.admitted = receipt => finish(receipt);
+      runner.rejected = error => finish(undefined, error);
+      options.signal?.addEventListener("abort", abort, { once: true });
+      void sendThroughRunner(key, request, { runner }).then(sent => {
+        if (!sent) finish(undefined, new FollowupAdmissionError("unconfirmed"));
+      }, () => finish(undefined, new FollowupAdmissionError("unconfirmed")));
+    });
+  }, [ensureRunner, sendThroughRunner, updateThread]);
 
   const submitAskUserReply = useCallback(
     async (
@@ -586,6 +762,7 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         | {
             text?: string;
             answers?: Array<{ questionId: string; text: string }>;
+            commandId?: string;
           },
     ): Promise<boolean> => {
       const current = threadsRef.current[key];
@@ -610,6 +787,16 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         if (typeof reply.text === "string") message.text = reply.text;
         if (Array.isArray(reply.answers)) message.answers = reply.answers;
       }
+      const fingerprint = JSON.stringify(message);
+      const previousReply = replyIdsRef.current.get(key);
+      const explicitCommandId = typeof reply !== "string" ? reply.commandId : undefined;
+      const identity = previousReply?.turnId === turnId && previousReply.payload === fingerprint
+        && (!explicitCommandId || previousReply.commandId === explicitCommandId)
+        ? previousReply : { turnId, payload: fingerprint,
+          commandId: explicitCommandId || randomUuid() };
+      message.command_id = identity.commandId;
+      replyIdsRef.current.set(key, identity);
+      const runner = ensureRunner(key);
       // Flip the thread back into the streaming state so the trace surface
       // shows the spinner while the resumed iteration runs. The runner is
       // already alive (ask_user pauses without disconnecting), so we just
@@ -619,16 +806,20 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         isStreaming: true,
         error: null,
       }));
-      const accepted = await sendThroughRunner(key, message, {
-        awaitAck: true,
-      });
-      if (!accepted) {
-        // The turn is gone; stop showing a spinner for work nobody is doing.
+      let accepted = false;
+      try {
+        accepted = await sendThroughRunner(key, message, { awaitAck: true, runner });
+        // A matching ACK is conclusive; an uncertain delivery keeps this ID.
+        if (replyIdsRef.current.get(key) === identity) replyIdsRef.current.delete(key);
+      } catch {
+        // Keep command identity and caller draft for an explicit uncertain retry.
+      }
+      if (!accepted && runnersRef.current.get(key) === runner) {
         updateThread(key, (prev) => ({ ...prev, isStreaming: false }));
       }
       return accepted;
     },
-    [sendThroughRunner, updateThread],
+    [ensureRunner, sendThroughRunner, updateThread],
   );
 
   const openFollowupTab = useCallback((context: QuizFollowupTabContext) => {
@@ -638,7 +829,7 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
   }, []);
 
   const hydrateThread = useCallback(
-    (key: string, sessionId: string, messages: HydratedFollowupMessage[]) => {
+    (key: string, sessionId: string, messages: HydratedFollowupMessage[], activeTurnId?: string) => {
       // Skip when the thread already holds local state — we never
       // overwrite an active conversation with a stale snapshot. The
       // ``sessionId`` check covers the case where the in-memory thread
@@ -652,14 +843,25 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
         sessionId,
         messages: messages.map((m) => ({
           ...(m.id !== undefined ? { id: m.id } : {}),
+          turnId: m.turnId,
+          turnStatus: m.turnStatus,
+          submissionId: m.submissionId,
           role: m.role,
           content: m.content,
           events: m.events ?? [],
           ...(m.lessonUnits ? { lessonUnits: m.lessonUnits } : {}),
         })),
+        ...(activeTurnId ? { isStreaming: true, activeTurnId } : {}),
       }));
+      if (activeTurnId) {
+        const principal = recoveryPrincipal(), workspaceId = activeWorkspaceId();
+        const runner = ensureRunner(key);
+        runner.turnId = activeTurnId;
+        runner.isCurrentScope = () => recoveryPrincipal() === principal && activeWorkspaceId() === workspaceId;
+        void sendThroughRunner(key, { type: "subscribe_turn", turn_id: activeTurnId, after_seq: 0 }, { runner });
+      }
     },
-    [updateThread],
+    [ensureRunner, sendThroughRunner, updateThread],
   );
 
   const setOpenTabHandler = useCallback(
@@ -681,6 +883,11 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
       updateThread,
       hydrateThread,
       sendMessage,
+      setInputRetentionHandler,
+      hasInputRetentionHandler,
+      setTutorExplanationObserver,
+      getTutorExplanationObserver,
+      startRetainedMessage,
       submitAskUserReply,
       openFollowupTab,
       setOpenTabHandler,
@@ -691,6 +898,11 @@ export function QuizFollowupProvider({ children }: ProviderProps) {
       updateThread,
       hydrateThread,
       sendMessage,
+      setInputRetentionHandler,
+      hasInputRetentionHandler,
+      setTutorExplanationObserver,
+      getTutorExplanationObserver,
+      startRetainedMessage,
       submitAskUserReply,
       openFollowupTab,
       setOpenTabHandler,
@@ -717,6 +929,10 @@ export function useQuizFollowupController(): QuizFollowupController {
   return ctx;
 }
 
+export function useOptionalQuizFollowupController(): QuizFollowupController | null {
+  return useContext(QuizFollowupCtx);
+}
+
 /** Returns the live thread snapshot for a question key, re-rendering on
  *  every update. Returns the empty thread when no entry exists yet. */
 export function useFollowupThread(questionKey: string): FollowupThreadState {
@@ -735,16 +951,25 @@ export async function loadFollowupThread(
   controller: QuizFollowupController,
   questionKey: string,
   followupSessionId: string,
+  isCurrent: () => boolean = () => true,
 ): Promise<void> {
+  const principal = recoveryPrincipal(), workspaceId = activeWorkspaceId();
   const current = controller.getThread(questionKey);
   if (current.messages.length > 0 || current.sessionId) return;
   const detail = await getSession(followupSessionId);
+  if (!isCurrent() || principal !== recoveryPrincipal() || workspaceId !== activeWorkspaceId()) return;
   if (!detail) throw new Error("Session not found");
+  const activeTurnId = detail.active_turns?.find(turn => turn.status === "running" && turn.capability !== "explanation_narration")?.turn_id
+    ?? (detail.status === "running" ? detail.active_turn_id : undefined);
   controller.hydrateThread(
     questionKey,
     followupSessionId,
-    (detail.messages ?? []).map((m) => ({
+    (detail.messages ?? []).filter(m => !activeTurnId || m.role !== "assistant"
+      || m.trace?.turn_id !== activeTurnId && m.metadata?.turn_id !== activeTurnId).map((m) => ({
       id: m.id,
+      turnId: sessionMessageTurnId(m),
+      turnStatus: typeof m.metadata?.turn_status === "string" ? m.metadata.turn_status : undefined,
+      submissionId: typeof m.metadata?.client_submission_id === "string" ? m.metadata.client_submission_id : undefined,
       role: m.role,
       content: m.content || "",
       events: m.events ?? [],
@@ -752,6 +977,7 @@ export async function loadFollowupThread(
         ? { lessonUnits: m.metadata.lesson_units as LessonUnitsMeta }
         : {}),
     })),
+    activeTurnId,
   );
 }
 

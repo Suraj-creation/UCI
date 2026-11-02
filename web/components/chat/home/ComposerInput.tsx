@@ -22,6 +22,8 @@ import { shouldSubmitOnEnter } from "@/lib/composer-keyboard";
 import { useAutoSizedTextarea } from "@/lib/use-auto-sized-textarea";
 import { useImeComposing } from "@/lib/use-ime-composing";
 
+export type ComposerSendResult = boolean | void | Promise<boolean | void>;
+
 interface ComposerInputProps {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   isVisualizeMode: boolean;
@@ -30,7 +32,7 @@ interface ComposerInputProps {
   // send even if the text body is empty. Without this, Enter would silently
   // do nothing for an attachment-only message.
   canSendEmpty: boolean;
-  onSend: (content: string) => boolean | void;
+  onSend: (content: string) => ComposerSendResult;
   onInputChange: (content: string) => void;
   onPaste: (e: React.ClipboardEvent) => void;
   selectedCounts: ChatSpaceSelectionCounts;
@@ -98,8 +100,9 @@ interface ComposerInputProps {
 }
 
 export interface ComposerInputHandle {
-  clear: () => void;
+  clear: (expectedVersion?: number) => boolean;
   getValue: () => string;
+  getDraftVersion: () => number;
   /**
    * Programmatically replace the textarea contents (used by the
    * ``AskUserOptions`` chip click handler — picks an option, prefills
@@ -226,10 +229,12 @@ export const ComposerInput = memo(
     // letting `memo` on ChatSpaceMenu actually skip re-renders when
     // `showAtPopup` doesn't change.
     const inputRef = useRef("");
+    const draftVersionRef = useRef(0);
     const { isComposingRef, onCompositionStart, onCompositionEnd } =
       useImeComposing();
     // Helper that always updates state and ref together so they can't drift.
     const setInputBoth = useCallback((value: string) => {
+      draftVersionRef.current += 1;
       inputRef.current = value;
       setInput(value);
     }, []);
@@ -237,11 +242,19 @@ export const ComposerInput = memo(
     useImperativeHandle(
       ref,
       () => ({
-        clear: () => {
+        clear: (expectedVersion?: number) => {
+          if (expectedVersion !== undefined && draftVersionRef.current !== expectedVersion) {
+            return false;
+          }
           setInputBoth("");
           onInputChange("");
+          setShowAtPopup(false);
+          setShowSlashPopup(false);
+          setShowLanguagePopup(false);
+          return true;
         },
         getValue: () => inputRef.current,
+        getDraftVersion: () => draftVersionRef.current,
         setValue: (value: string) => {
           const text = value ?? "";
           setInputBoth(text);
@@ -326,12 +339,25 @@ export const ComposerInput = memo(
       // references queued (canSendEmpty). This matches the send-button's
       // own enablement logic in ChatComposer (`canSend`).
       if (!content && !canSendEmpty) return;
-      if (onSend(content) === false) return;
-      setInputBoth("");
-      onInputChange("");
-      setShowAtPopup(false);
-      setShowSlashPopup(false);
-      setShowLanguagePopup(false);
+      const draftVersion = draftVersionRef.current;
+      const finish = (accepted: boolean | void) => {
+        if (accepted === false || draftVersionRef.current !== draftVersion) return;
+        setInputBoth("");
+        onInputChange("");
+        setShowAtPopup(false);
+        setShowSlashPopup(false);
+        setShowLanguagePopup(false);
+      };
+      try {
+        const result = onSend(content);
+        if (typeof result === "object") {
+          void result.then(finish, () => undefined);
+        } else {
+          finish(result);
+        }
+      } catch {
+        // Rejected submission leaves the current draft available to retry.
+      }
     }, [canSendEmpty, onSend, setInputBoth, onInputChange]);
 
     const clearTrailingMention = useCallback(() => {

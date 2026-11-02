@@ -15,7 +15,7 @@ from deeptutor.services.session.protocol import ActiveTurnConflict, SessionStore
 from deeptutor.services.session.turn_runtime import TurnRuntimeManager
 from deeptutor.services.workspace.activity import workspace_writer
 
-from .contracts import TurnRequest
+from .contracts import NarrationResult, TurnRequest
 
 
 class TurnApplicationService:
@@ -110,6 +110,40 @@ class TurnApplicationService:
         return store, self.runtime_registry.get(store)
 
     @workspace_writer
+    async def settle_submission(
+        self,
+        submission_id: str,
+        retirement_id: str,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Fence obsolete input and report durable status plus owner teardown."""
+        store, _runtime = self._resolve()
+        retire = getattr(store, "retire_submission", None)
+        if not callable(retire) or not all(
+            callable(getattr(store, name, None))
+            for name in ("begin_explainer_turn", "run_explainer_admission_effect")
+        ):
+            raise NotImplementedError(
+                "This session store does not support atomic submission retirement."
+            )
+        receipt = await retire(submission_id, retirement_id, session_id)
+        turn_id = receipt.get("turn_id")
+        result = {"session_id": receipt["session_id"], "turn_id": turn_id}
+        if not turn_id:
+            return {"disposition": "fenced_unadmitted", **result}
+        # A natural completion makes cancel return False. Its persisted status
+        # and lease must still be observed, including an owned post-DONE tail.
+        await self.cancel_turn(turn_id, command_id=f"retired:{retirement_id}")
+        turn = await store.get_turn(turn_id)
+        lease = await self.coordinator.get_lease(turn_id)
+        settled = (
+            turn is not None
+            and turn.get("status") in {"completed", "failed", "cancelled"}
+            and lease is None
+        )
+        return {"disposition": "settled" if settled else "waiting", **result}
+
+    @workspace_writer
     async def start_turn(
         self, payload: TurnRequest | dict[str, Any]
     ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -126,8 +160,48 @@ class TurnApplicationService:
             with workspace_context(payload.get("workspace_id")):
                 return await self.start_turn(payload)
         store, runtime = self._resolve()
+        if request.explanation_request is not None:
+            from deeptutor.services.session.turns.narration import resolve_source
+
+            await resolve_source(store, request.session_id, request.explanation_request)
+            reserve = getattr(store, "reserve_submission", None)
+            if not callable(reserve):
+                raise NotImplementedError("Narration requires submission reservations.")
+            await reserve(
+                request.client_submission_id, self._submission_digest(payload), request.session_id
+            )
+            prior = await store.submission_turn(request.client_submission_id)
+            if prior is not None and prior["status"] not in {"failed", "cancelled"}:
+                from deeptutor.services.session.turns.narration import resolve_narration_model
+
+                journal = await store.get_events(prior["id"], 0)
+                admitted = next((e for e in journal if e.get("type") == "session"), None)
+                binding = (admitted or {}).get("metadata", {}).get("model_binding")
+                if prior.get("capability") != "explanation_narration" or not binding:
+                    raise RuntimeError("Narration admission is not yet ready for replay.")
+                resolve_narration_model(binding, {})
+                return await store.get_session(request.session_id), prior
+            return await runtime.start_turn(payload)
         reserve = getattr(store, "reserve_submission", None)
         submission_turn = getattr(store, "submission_turn", None)
+        guarded = request.explanation_intent is not None
+        if guarded and getattr(runtime, "coordinator", None) is None:
+            raise NotImplementedError(
+                "Guarded explainer admission requires coordinated execution ownership."
+            )
+        if guarded and not all(
+            callable(getattr(store, name, None))
+            for name in (
+                "reserve_submission",
+                "submission_turn",
+                "retire_submission",
+                "begin_explainer_turn",
+                "run_explainer_admission_effect",
+            )
+        ):
+            raise NotImplementedError(
+                "This session store does not support guarded explainer admission."
+            )
         if (
             request.client_submission_id
             and request.persist_user_message
@@ -160,6 +234,10 @@ class TurnApplicationService:
             if not session_id or not await self._reclaim_unowned_active_turn(session_id):
                 raise
             session, turn = await runtime.start_turn(payload)
+        if guarded:
+            # The preparer commits this request's preferences and historical
+            # dependencies atomically with admission, before execution starts.
+            return session, turn
         await store.update_session_preferences(
             session["id"],
             {
@@ -249,10 +327,27 @@ class TurnApplicationService:
         self,
         turn_id: str,
         after_seq: int = 0,
+        *,
+        execution_kind: str = "conversation",
     ) -> AsyncIterator[dict[str, Any]]:
         store, _runtime = self._resolve()
-        if await store.get_turn(turn_id) is None:
+        stored_turn = await store.get_turn(turn_id)
+        if stored_turn is None:
             return
+        purpose = (
+            "explanation_narration"
+            if stored_turn.get("capability") == "explanation_narration"
+            else "conversation"
+        )
+        if execution_kind != purpose:
+            return
+
+        def normalize(event):
+            return {
+                **event,
+                "metadata": {**(event.get("metadata") or {}), "execution_kind": purpose},
+            }
+
         last_seq = max(0, int(after_seq))
         done = False
         tail_possible = False
@@ -267,7 +362,7 @@ class TurnApplicationService:
             if str(event.get("type") or "") == "done":
                 done = True
                 tail_possible = self._done_has_tail(event)
-            yield event
+            yield normalize(event)
         if done and not tail_possible:
             return
         # A completed row can still have an owned title tail. Drain it below,
@@ -292,7 +387,7 @@ class TurnApplicationService:
                     tail_possible = self._done_has_tail(event)
                     if first_done_at is None:
                         first_done_at = time.monotonic()
-                yield event
+                yield normalize(event)
             if done and not tail_possible:
                 return
             if done:
@@ -323,6 +418,7 @@ class TurnApplicationService:
                     continue
                 # Only legacy terminal rows with no journal need synthesis.
                 metadata = {
+                    "execution_kind": purpose,
                     "status": status,
                     "synthesized": True,
                     "error_code": str(turn.get("failure_code") or ""),
@@ -358,7 +454,7 @@ class TurnApplicationService:
     async def check_active_turn(self, session_id: str) -> dict[str, Any] | None:
         store, _runtime = self._resolve()
         turn = await store.get_active_turn(session_id)
-        if turn is None:
+        if turn is None or turn.get("capability") == "explanation_narration":
             return None
         turn_id = str(turn.get("id") or turn.get("turn_id") or "")
         lease = await self.coordinator.get_lease(turn_id)
@@ -367,6 +463,56 @@ class TurnApplicationService:
             "status": str(turn.get("status") or "running") if lease else "recovering",
             "owner_id": lease.owner_id if lease else str(turn.get("owner_id") or ""),
         }
+
+    async def get_narration_result(
+        self,
+        narration_turn_id: str,
+        *,
+        expected_target_revision: str,
+        expected_script_revision: str,
+    ) -> NarrationResult:
+        """Authorized immutable journal result; source and model grants are checked anew."""
+        from deeptutor.core.turn_request import ExplanationRequest
+        from deeptutor.services.session.turns.narration import (
+            resolve_narration_model,
+            resolve_source,
+        )
+
+        store, _ = self._resolve()
+        turn = await store.get_turn(narration_turn_id)
+        if (
+            not turn
+            or turn["capability"] != "explanation_narration"
+            or turn["status"] != "completed"
+        ):
+            raise ValueError("Completed narration is unavailable.")
+        events = await store.get_events(narration_turn_id, 0)
+        sessions = [e for e in events if e["type"] == "session"]
+        results = [e for e in events if e["type"] == "result"]
+        if len(sessions) != 1 or len(results) != 1:
+            raise ValueError("Narration journal is incomplete.")
+        request = ExplanationRequest.model_validate(sessions[0]["metadata"]["explanation_request"])
+        result = NarrationResult.model_validate(results[0]["metadata"]["result"])
+        if (
+            result.target_revision != expected_target_revision
+            or result.script_hash != expected_script_revision
+            or result.narration_revision != result.script_hash
+            or result.narration_turn_id != narration_turn_id
+            or hashlib.sha256(result.script.encode()).hexdigest() != result.script_hash
+        ):
+            raise ValueError("Narration result revision changed.")
+        session, context = await resolve_source(store, turn["session_id"], request)
+        if (
+            result.target_revision != context["target_revision"]
+            or result.language != request.language
+            or result.prompt_version != request.prompt_version
+            or result.delivery_role != request.delivery_role
+            or result.model_binding.model_dump(exclude_none=True)
+            != sessions[0]["metadata"].get("model_binding")
+        ):
+            raise ValueError("Narration result does not match its admitted source.")
+        resolve_narration_model(result.model_binding.model_dump(), session.get("preferences") or {})
+        return result
 
     @workspace_writer
     async def cancel_turn(self, turn_id: str, *, command_id: str | None = None) -> bool:

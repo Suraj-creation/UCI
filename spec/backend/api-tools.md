@@ -4,6 +4,14 @@
 
 Tools API Router
 
+`list_builtin_tools` retains its async handler interface and delegates the full
+synchronous enumeration/payload build to Starlette's worker pool. Constructors,
+localized prompt hints, settings/availability reads, deduplication and grant
+filtering therefore do not block WebSocket admission on the server event loop.
+The worker inherits request context, including the authenticated user and content
+workspace. Response fields, ordering, per-tool exception handling, auth
+dependencies and fresh-read behavior remain unchanged; this adds no cache.
+
 Transport boundary: 1 explicit mounted method/path registrations. The table below composes application and router prefixes and records declared dependencies separately from local policy/scope calls. Those helper names identify code to follow; they are not additional blanket permissions. See the [API index](api-index.md) for shared auth semantics and [startup/lifecycle](api-main.md).
 
 ## Key files
@@ -18,7 +26,7 @@ Transport boundary: 1 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/tools.py:list_builtin_tools]`: `async list_builtin_tools() -> ToolsListResponse`. Return all built-in tools the chat agent can invoke, plus any coming-soon placeholders for the settings page. Imported AVEN calls: `get_enabled_optional_tools`.
+- `[deeptutor/api/routers/tools.py:list_builtin_tools]`: `async list_builtin_tools() -> ToolsListResponse`. Return all built-in tools the chat agent can invoke, plus any coming-soon placeholders for the settings page. Delegates to synchronous `_list_builtin_tools` in the worker pool; imported AVEN calls include `get_enabled_optional_tools`.
 
 ### Local schema / class surface
 
@@ -44,5 +52,9 @@ None: no local raise/assert contract was found; inherited dependencies and calle
 
 ## Verification
 
+- `tests/api/test_tools_router.py` holds a fake tool's prompt-hint read while a
+  WebSocket opens on the same TestClient portal. It checks admission before the
+  read is released, worker execution, user/workspace context propagation and the
+  returned localized payload, settings and availability fields.
 - Static verification: route decorators, router constructors, application mounts, dependency expressions, full function ASTs, models, raises/assertions and I/O call sites were inspected without importing or executing the application. Compare every table row with its cited handler and the mount in `deeptutor/api/main.py`.
 - Suggested runtime verification (not executed in this documentation pass): `python -m pytest tests/api` from repository root. Test presence is not proof of route behavior.

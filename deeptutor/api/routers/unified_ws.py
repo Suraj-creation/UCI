@@ -20,6 +20,7 @@ from deeptutor.api.contracts.turn_protocol import (
     ClientCommand,
     StartTurnCommand,
 )
+from deeptutor.services.session.protocol import ActiveTurnConflict
 from deeptutor.services.workspace.models import WorkspaceError
 
 router = APIRouter()
@@ -79,6 +80,8 @@ async def unified_websocket(ws: WebSocket) -> None:
         session_id: str = "",
         turn_id: str = "",
         retryable: bool = False,
+        client_submission_id: str = "",
+        execution_kind: str = "conversation",
     ) -> None:
         await safe_send(
             {
@@ -88,6 +91,8 @@ async def unified_websocket(ws: WebSocket) -> None:
                 "retryable": retryable,
                 "session_id": session_id,
                 "turn_id": turn_id,
+                **({"client_submission_id": client_submission_id} if client_submission_id else {}),
+                **({"execution_kind": execution_kind} if execution_kind != "conversation" else {}),
             }
         )
 
@@ -99,6 +104,8 @@ async def unified_websocket(ws: WebSocket) -> None:
         turn_id: str = "",
         retryable: bool = False,
         terminal: bool = False,
+        client_submission_id: str = "",
+        execution_kind: str = "conversation",
     ) -> None:
         await send_protocol_error(
             content,
@@ -106,6 +113,8 @@ async def unified_websocket(ws: WebSocket) -> None:
             session_id=session_id,
             turn_id=turn_id,
             retryable=retryable or terminal,
+            client_submission_id=client_submission_id,
+            execution_kind=execution_kind,
         )
 
     async def send_command_ack(
@@ -137,10 +146,14 @@ async def unified_websocket(ws: WebSocket) -> None:
         except asyncio.CancelledError:
             pass
 
-    async def subscribe_turn(turn_id: str, after_seq: int = 0) -> None:
+    async def subscribe_turn(
+        turn_id: str, after_seq: int = 0, execution_kind: str = "conversation"
+    ) -> None:
         async def _forward() -> None:
             try:
-                async for event in turns.subscribe_turn(turn_id, after_seq=after_seq):
+                async for event in turns.subscribe_turn(
+                    turn_id, after_seq=after_seq, execution_kind=execution_kind
+                ):
                     await safe_send(event)
             except asyncio.CancelledError:
                 raise
@@ -151,6 +164,7 @@ async def unified_websocket(ws: WebSocket) -> None:
                     error_code="subscription_failed",
                     turn_id=turn_id,
                     retryable=True,
+                    execution_kind=execution_kind,
                 )
 
         await stop_subscription(turn_id)
@@ -203,6 +217,12 @@ async def unified_websocket(ws: WebSocket) -> None:
                 await send_protocol_error(
                     "Command does not match the turn protocol.",
                     error_code="invalid_command",
+                    client_submission_id=(str(decoded.get("client_submission_id") or "")[:100]),
+                    execution_kind=(
+                        "explanation_narration"
+                        if decoded.get("explanation_request") is not None
+                        else "conversation"
+                    ),
                 )
                 continue
 
@@ -226,15 +246,52 @@ async def unified_websocket(ws: WebSocket) -> None:
                             if key not in {"type", "protocol_version"}
                         }
                     )
-                except (RuntimeError, WorkspaceError) as exc:
+                except ActiveTurnConflict as exc:
+                    await send_error(
+                        str(exc),
+                        error_code=(
+                            "active_turn_conflict"
+                            if msg.get("explanation_intent") or msg.get("explanation_request") is not None
+                            else "start_turn_rejected"
+                        ),
+                        session_id=str(msg.get("session_id") or ""),
+                        retryable=True,
+                        client_submission_id=str(msg.get("client_submission_id") or ""),
+                        execution_kind=(
+                            "explanation_narration"
+                            if msg.get("explanation_request") is not None
+                            else "conversation"
+                        ),
+                    )
+                    continue
+                except (
+                    RuntimeError,
+                    WorkspaceError,
+                    ValueError,
+                    PermissionError,
+                    NotImplementedError,
+                ) as exc:
                     await send_error(
                         str(exc),
                         error_code="start_turn_rejected",
                         session_id=str(msg.get("session_id") or ""),
                         terminal=True,
+                        client_submission_id=str(msg.get("client_submission_id") or ""),
+                        execution_kind=(
+                            "explanation_narration"
+                            if msg.get("explanation_request") is not None
+                            else "conversation"
+                        ),
                     )
                     continue
-                await subscribe_turn(turn["id"])
+                await subscribe_turn(
+                    turn["id"],
+                    execution_kind=(
+                        "explanation_narration"
+                        if turn.get("capability") == "explanation_narration"
+                        else "conversation"
+                    ),
+                )
                 continue
 
             if msg_type == "ping":
@@ -249,7 +306,11 @@ async def unified_websocket(ws: WebSocket) -> None:
                 after_seq = int(
                     (msg.get("seq") if msg_type == "resume_from" else msg.get("after_seq")) or 0
                 )
-                await subscribe_turn(turn_id, after_seq=after_seq)
+                await subscribe_turn(
+                    turn_id,
+                    after_seq=after_seq,
+                    execution_kind=msg.get("execution_kind", "conversation"),
+                )
                 continue
 
             if msg_type == "subscribe_session":

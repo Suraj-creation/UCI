@@ -1,5 +1,33 @@
 # Explorable lessons
 
+## Shared staged audio presentation (2026-11-02)
+
+A trusted `quiet` or `interactive` mode selects the same concise fragment after
+fresh checks of its own mode flag, explainer, generation and reader. Ordinary
+stretch prompts and server splitting remain unchanged. Request mode resolution
+and narration policy additionally enforce store/scope/root authority; Interactive
+cannot reach production activation because mechanism qualification is still
+false. Browser context properties alone remain unable to authorize concise mode.
+
+### I4 Quiet presentation and narration foundation
+
+Ordinary lesson stretch prompts remain unchanged. A server-resolved guarded
+Quiet experience selects separate en/zh concise reference fragments: essential
+concept headings, definitions, formulas and necessary derivations. Existing
+lesson sequencing, unit splitting and explicit Continue remain authoritative.
+The tutor context takes a separate trusted mode argument and rechecks fresh
+flags; a browser-supplied context property cannot shorten its response.
+
+Derived narration is an admitted journal result outside normal orchestration,
+history, memory and tool execution. The whole accepted spoken script includes
+intuition and examples with one bounded rewrite at most; incomplete or unsupported
+outcomes fail explicitly. See the current I4 proof and session-turn contracts.
+Question, target and any previous rejected whole script are serialized as JSON
+context data. The en/zh narrator instructions explicitly reject learner/source
+display-format and Next/Continue commands; the single whole rewrite retains the
+same data boundary. Strict preparation, the two-completion maximum, exact source
+identity and whole-script usage accounting are unchanged.
+
 ## Overview
 
 A pure, import-light module that splits a stored assistant reply into instructional units (contract `lu1`, spec/egm/design_draft.md TP2). The session executor calls it at insert through `deeptutor/services/session/explorations.py:lesson_units_for_insert`. PR3 adds the `lesson` loop extension and the deterministic exploration summary for Continue turns.

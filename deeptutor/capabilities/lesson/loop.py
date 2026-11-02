@@ -66,6 +66,12 @@ class LessonLoopCapability:
             return None
         lesson = context.metadata["lesson"]
         stretch = _load(language, "stretch")
+        if lesson.get("learning_mode") in ("quiet", "interactive"):
+            from deeptutor.services.config.runtime_settings import lesson_flags
+
+            flags = lesson_flags()
+            if all(flags.get(key) is True for key in ("explainer", lesson["learning_mode"], "generation", "reader")):
+                stretch = _load(language, "concise")
         if lesson.get("start"):
             content = _load(language, "start").replace("{stretch}", stretch)
         elif lesson.get("continue"):

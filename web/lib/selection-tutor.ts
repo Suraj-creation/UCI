@@ -1,3 +1,5 @@
+import { sliceByCodePoints, unitHash, validateLessonUnits } from "./lesson-units";
+
 const MAX_SELECTED_TEXT_LENGTH = 12_000;
 const MAX_SOURCE_MESSAGE_LENGTH = 24_000;
 /** The server stores at most this many characters of the quote. */
@@ -13,6 +15,19 @@ export interface SelectionTutorContext {
   unitContract?: string | null;
   unitId?: string | null;
   unitHash?: string | null;
+}
+
+/** A containing unit is context only when both endpoints are in the same
+ * authoritative rendered unit. Cross-unit/provisional selections stay quotes. */
+export function verifiedSelectionUnit(range: Range, rawContent: string, metadata: unknown):
+  Pick<SelectionTutorContext, "unitContract" | "unitId" | "unitHash"> {
+  const host = (node: Node) => (node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement)?.closest<HTMLElement>("[data-unit-id]");
+  const start = host(range.startContainer), end = host(range.endContainer);
+  if (!start || start !== end) return {};
+  const validated = validateLessonUnits(metadata, rawContent);
+  if (!validated.ok) return {};
+  const unit = validated.units.find(item => item.id === start.dataset.unitId && item.kind !== "next");
+  return unit ? { unitContract: "lu1", unitId: unit.id, unitHash: unitHash(sliceByCodePoints(rawContent, unit.start, unit.end)) } : {};
 }
 
 /** Collapse selection-only whitespace while preserving paragraph breaks. */

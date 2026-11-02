@@ -13,7 +13,7 @@
  * very first send.
  */
 
-import { memo, useCallback, useMemo } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { MessageSquare } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -48,8 +48,15 @@ function FollowupChatComposerImpl({ context }: FollowupChatComposerProps) {
   const { t } = useTranslation();
   const controller = useQuizFollowupController();
   const thread = useFollowupThread(context.questionKey);
+  const allowRetainedInput = controller.hasInputRetentionHandler?.() ?? false;
+  const [mediaReplyRefusal, setMediaReplyRefusal] = useState<{ questionKey: string } | null>(null);
 
-  const isFirstSend = !thread.sessionId && thread.messages.length === 0;
+  const isFirstSend = allowRetainedInput
+    ? !thread.messages.some(
+        (message) => message.role === "user"
+          && typeof message.id === "number" && Number.isInteger(message.id) && message.id > 0,
+      )
+    : !thread.sessionId && thread.messages.length === 0;
 
   // A turn paused on an ask_user card is still "streaming", but typing an
   // answer is exactly how it moves forward — the composer stays live.
@@ -59,20 +66,30 @@ function FollowupChatComposerImpl({ context }: FollowupChatComposerProps) {
 
   const handleSubmit = useCallback(
     (submission: StandaloneComposerSubmission) => {
+      const retainsInput = controller.hasInputRetentionHandler?.() ?? false;
+      const clearAcceptedRefusal = () => {
+        setMediaReplyRefusal((current) => current === mediaReplyRefusal ? null : current);
+      };
       // A turn paused on a question: what the user typed is their answer,
-      // not a new message. See page.tsx's handleSend for the same routing.
-      if (awaitingUserReply) {
-        if (submission.content.trim()) {
-          controller.submitAskUserReply(context.questionKey, {
-            text: submission.content,
-          });
+      // unless the active experience retains an explicit new question.
+      if (awaitingUserReply && !retainsInput) {
+        if (submission.attachments.length) {
+          setMediaReplyRefusal({ questionKey: context.questionKey });
+          return false;
         }
-        return;
+        if (!submission.content.trim()) return false;
+        return controller.submitAskUserReply(context.questionKey, {
+          text: submission.content,
+        }).then((accepted) => {
+          if (accepted) clearAcceptedRefusal();
+          return accepted;
+        });
       }
-      if (thread.isStreaming) return;
+      if (thread.isStreaming && !retainsInput) return false;
 
       // The learner's own answer images belong to the question, not to the
-      // composer — they ride along once, on the send that opens the thread.
+      // composer. Retained starts keep them until a persisted user id proves
+      // they reached history; an optimistic bubble is not that evidence.
       const answerImageAttachments = isFirstSend
         ? context.answerImages
             .map((image) => {
@@ -116,13 +133,17 @@ function FollowupChatComposerImpl({ context }: FollowupChatComposerProps) {
 
       // Memory references ride on ``config`` — same convention as the
       // main chat sendMessage path.
-      const config: Record<string, unknown> = { ...baseConfig };
+      const config: Record<string, unknown> = { ...submission.config, ...baseConfig };
       if (submission.memoryReferences.length > 0) {
         config.memory_references = submission.memoryReferences;
       }
+      if (submission.subagentBudget != null) {
+        config.subagent_consult_budget = submission.subagentBudget;
+      }
 
-      controller.sendMessage({
+      const accepted = controller.sendMessage({
         questionKey: context.questionKey,
+        ...(context.followupSessionId ? { sessionId: context.followupSessionId } : {}),
         content: submission.content,
         attachments: [...answerImageAttachments, ...submission.attachments],
         config,
@@ -135,8 +156,10 @@ function FollowupChatComposerImpl({ context }: FollowupChatComposerProps) {
         persona: submission.persona ?? undefined,
         llmSelection: submission.llmSelection,
       });
+      if (accepted !== false) clearAcceptedRefusal();
+      return accepted !== false;
     },
-    [awaitingUserReply, context, controller, isFirstSend, thread.isStreaming],
+    [awaitingUserReply, context, controller, isFirstSend, mediaReplyRefusal, thread.isStreaming],
   );
 
   const handleCancelStreaming = useCallback(() => {
@@ -155,9 +178,17 @@ function FollowupChatComposerImpl({ context }: FollowupChatComposerProps) {
       capabilities={FOLLOWUP_CAPABILITIES}
       hasMessages={hasMessages}
       isStreaming={thread.isStreaming}
+      allowRetainedInput={allowRetainedInput}
+      quietMode={allowRetainedInput}
       awaitingUserReply={awaitingUserReply}
       onSubmit={handleSubmit}
       onCancelStreaming={handleCancelStreaming}
+      inputHeader={awaitingUserReply && !allowRetainedInput
+        && mediaReplyRefusal?.questionKey === context.questionKey ? (
+          <p role="alert" className="px-4 pt-3 text-sm text-red-600 dark:text-red-400">
+            {t("Attachments cannot be sent as an answer to this question. Your draft is still here.")}
+          </p>
+        ) : undefined}
       inputPlaceholder={t(
         "Ask anything about this question, your answer, or the AI judgment.",
       )}

@@ -5,14 +5,18 @@
  * (DEEPTUTOR_TURN_E2E_FIXTURE=1), the Next dev server, then Playwright's
  * `lesson-journeys` project. Everything is torn down and the home deleted.
  *
- * Usage (from web/): node scripts/e2e-fixture-stack.mjs [extra playwright args]
+ * Usage (from web/): node scripts/e2e-fixture-stack.mjs [--explainer] [extra playwright args]
+ * --explainer opts into the separate scripted Quiet journey and test-only
+ * completion/TTS server. It does not change the default legacy lesson project.
  * Env: DEEPTUTOR_PYTHON (default ../.venv python), E2E_BACKEND_PORT (8011), E2E_WEB_PORT (3011),
  *      E2E_VERBOSE=1 (echo server output live)
  * Server output always goes to test-results/fixture-logs/; its tail is printed when a run fails.
  */
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { copyFileSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { freemem, tmpdir, totalmem } from "node:os";
+import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { configureTypeIncludes } from "./next-type-includes.mjs";
@@ -20,6 +24,9 @@ import { configureTypeIncludes } from "./next-type-includes.mjs";
 const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoDir = path.resolve(webDir, "..");
 const isWin = process.platform === "win32";
+const explainer = process.argv.slice(2).includes("--explainer");
+const playwrightArgs = process.argv.slice(2).filter((arg) => arg !== "--explainer");
+const fixtureNonce = explainer ? randomBytes(24).toString("hex") : "";
 const python =
   process.env.DEEPTUTOR_PYTHON ||
   path.join(repoDir, ".venv", isWin ? "Scripts/python.exe" : "bin/python");
@@ -28,6 +35,11 @@ const webPort = process.env.E2E_WEB_PORT || "3011";
 const apiBase = `http://127.0.0.1:${backendPort}`;
 const webBase = `http://127.0.0.1:${webPort}`;
 const logDir = path.join(webDir, "test-results", "fixture-logs");
+// Refuse an existing runtime before touching generated inputs or build state.
+if (explainer) {
+  await requireUnusedPort(backendPort);
+  await requireUnusedPort(webPort);
+}
 // A throwaway Next build dir per run, like the throwaway home: the dev server
 // cannot be stopped gracefully on Windows, and a cache it was killed while
 // writing served /chat as 404 on the next start. The developer's .next is
@@ -56,6 +68,17 @@ copyFileSync(
   path.join(repoDir, "tests", "fixtures", "ci_model_catalog.json"),
   path.join(settingsDir, "model_catalog.json"),
 );
+if (explainer) {
+  const catalogPath = path.join(settingsDir, "model_catalog.json");
+  const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+  catalog.services.tts = {
+    active_profile_id: "e2e-media", active_model_id: "e2e-media-model",
+    profiles: [{ id: "e2e-media", name: "Scripted native-media fixture", binding: "custom",
+      base_url: `${apiBase}/__fixture_audio`, api_key: "",
+      models: [{ id: "e2e-media-model", model: "e2e-silent-pcm", voice: "fixture", response_format: "wav" }] }],
+  };
+  writeFileSync(catalogPath, JSON.stringify(catalog), "utf8");
+}
 
 // Lesson flags are on inside the throwaway stack only; the journeys exercise them.
 const fixtureEnv = {
@@ -66,6 +89,13 @@ const fixtureEnv = {
   DEEPTUTOR_LESSON_READER: process.env.DEEPTUTOR_LESSON_READER ?? "1",
   DEEPTUTOR_LESSON_GENERATION: process.env.DEEPTUTOR_LESSON_GENERATION ?? "1",
   DEEPTUTOR_LESSON_SELECTION_ACTIONS: process.env.DEEPTUTOR_LESSON_SELECTION_ACTIONS ?? "1",
+  ...(explainer ? {
+    DEEPTUTOR_EXPLAINER_E2E: "1", E2E_EXPLAINER_NONCE: fixtureNonce, E2E_BACKEND_PORT: backendPort,
+    DEEPTUTOR_WORKSPACE_ROOT: path.join(home, "workspace"),
+    DEEPTUTOR_LESSON_EXPLORATIONS: "1", DEEPTUTOR_LESSON_READER: "1",
+    DEEPTUTOR_LESSON_GENERATION: "1", DEEPTUTOR_LESSON_SELECTION_ACTIONS: "1",
+    DEEPTUTOR_LESSON_EXPLAINER: "1", DEEPTUTOR_LESSON_QUIET: "1", DEEPTUTOR_LESSON_INTERACTIVE: "0",
+  } : {}),
 };
 const children = [];
 
@@ -103,6 +133,14 @@ async function waitFor(url, label, timeoutMs) {
     await new Promise((r) => setTimeout(r, 1000));
   }
   throw new Error(`${label} was not ready at ${url} within ${timeoutMs / 1000}s (last: ${last})`);
+}
+
+async function requireUnusedPort(port) {
+  await new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", () => reject(new Error(`Refusing to reuse occupied fixture port ${port}`)));
+    probe.listen(Number(port), "127.0.0.1", () => probe.close(resolve));
+  });
 }
 
 function printLogTails() {
@@ -144,7 +182,9 @@ async function teardown() {
 let exitCode = 1;
 try {
   memory("at start");
-  start("backend", python, ["-m", "deeptutor_cli.main", "serve", "--host", "127.0.0.1", "--port", backendPort], fixtureEnv, repoDir);
+  start("backend", python, explainer
+    ? [path.join(webDir, "tests", "e2e", "fixtures", "explainer-server.py")]
+    : ["-m", "deeptutor_cli.main", "serve", "--host", "127.0.0.1", "--port", backendPort], fixtureEnv, repoDir);
   await waitFor(`${apiBase}/health/live`, "backend", 120_000);
   start(
     "web",
@@ -159,15 +199,17 @@ try {
   // servers' output above.
   exitCode = await new Promise((resolve) => {
     const run = spawn(
-      "npx",
+      process.execPath,
       // One worker: every journey shares one fixture backend and one dev server,
       // and parallel workers made the suite timing-dependent.
-      ["playwright", "test", "--project=lesson-journeys", "--workers=1", ...process.argv.slice(2)],
+      [path.join(webDir, "node_modules", "@playwright", "test", "cli.js"), "test",
+        `--project=${explainer ? "explainer-journeys" : "lesson-journeys"}`, "--workers=1", ...playwrightArgs],
       {
         cwd: webDir,
         stdio: "inherit",
-        shell: isWin,
-        env: { ...process.env, WEB_BASE_URL: webBase, E2E_API_BASE: apiBase, DEEPTUTOR_TURN_E2E_FIXTURE: "1" },
+        shell: false,
+        env: { ...process.env, WEB_BASE_URL: webBase, E2E_API_BASE: apiBase, DEEPTUTOR_TURN_E2E_FIXTURE: "1",
+          DEEPTUTOR_EXPLAINER_E2E: explainer ? "1" : "0", E2E_EXPLAINER_NONCE: fixtureNonce },
       },
     );
     run.on("exit", (code) => resolve(code ?? 1));

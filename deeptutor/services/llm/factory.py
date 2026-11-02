@@ -8,6 +8,8 @@ import contextlib
 from types import SimpleNamespace
 from typing import Any, TypedDict
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from deeptutor.config.settings import settings
 from deeptutor.services.keypool import primary_api_key
 from deeptutor.services.provider_registry import (
@@ -36,6 +38,15 @@ DEFAULT_STREAM_COALESCE_SECONDS = 0.04
 STREAM_CONTROL_TOKENS = {"<think>", "</think>"}
 
 CallKwargs = dict[str, Any]
+
+
+class CompletionReceipt(BaseModel):
+    """Visible completion plus provider terminal evidence; unknown stays unknown."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    content: str
+    finish_reason: str
+    usage: dict[str, int] = Field(default_factory=dict)
 
 
 class ApiProviderPreset(TypedDict, total=False):
@@ -360,7 +371,8 @@ async def _complete_with_resolved_config(
     image_filename: str,
     kwargs: dict[str, Any],
     provider: LLMProvider | None = None,
-) -> str:
+    typed_receipt: bool = False,
+) -> str | CompletionReceipt:
     """Execute one completion from an already resolved configuration."""
     provider = provider or get_runtime_provider(config)
     capability_binding = _capability_binding(config, provider_spec)
@@ -402,10 +414,19 @@ async def _complete_with_resolved_config(
     # Provider adapters keep hidden reasoning in ``reasoning_content``.  A
     # few gateways duplicate that field into ``content`` when no visible
     # answer is present; never let that duplicate become user-facing text.
+    content = response.content or ""
     if response.content and response.reasoning_content:
         if response.content == response.reasoning_content:
-            return ""
-    return response.content or ""
+            content = ""
+    if typed_receipt:
+        return CompletionReceipt(
+            content=content,
+            finish_reason=(
+                "tool_calls" if response.tool_calls else str(response.reported_finish_reason or "")
+            ),
+            usage=dict(response.usage or {}),
+        )
+    return content
 
 
 async def complete(
@@ -464,6 +485,7 @@ async def complete_with_config(
     retry_delay: float = DEFAULT_RETRY_DELAY,
     exponential_backoff: bool = DEFAULT_EXPONENTIAL_BACKOFF,
     allow_image_fallback: bool | None = None,
+    _typed_receipt: bool = False,
     **kwargs: Any,
 ) -> str:
     """Complete using only the supplied, fully resolved configuration."""
@@ -511,9 +533,19 @@ async def complete_with_config(
             image_filename=str(image_filename or "image.png"),
             kwargs=kwargs,
             provider=provider,
+            typed_receipt=_typed_receipt,
         )
     finally:
         await provider.aclose()
+
+
+async def complete_with_config_receipt(
+    config: LLMConfig, prompt: str, **kwargs: Any
+) -> CompletionReceipt:
+    """Additive typed API; existing completion callers continue receiving text."""
+    result = await complete_with_config(config, prompt, _typed_receipt=True, **kwargs)
+    assert isinstance(result, CompletionReceipt)
+    return result
 
 
 async def stream(

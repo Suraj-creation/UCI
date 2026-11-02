@@ -25,8 +25,8 @@ test("ChatMessageList renders Resend only for failed last assistant turn", () =>
 test("ChatWorkspace wires resend props to ChatMessageList", () => {
   const workspace = source("features/chat/components/ChatWorkspace.tsx");
   assert.match(workspace, /resendLastMessage/);
-  assert.match(workspace, /canResendLastTurn=\{state\.lastTurnFailed\}/);
-  assert.match(workspace, /onResendLastTurn=\{handleResendMessage\}/);
+  assert.match(workspace, /canResendLastTurn=\{state\.lastTurnFailed && !quiet\.active\}/);
+  assert.match(workspace, /onResendLastTurn=\{quiet\.active \? undefined : handleResendMessage\}/);
 });
 
 test("Resend translations exist in en and zh", () => {

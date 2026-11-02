@@ -939,6 +939,18 @@ def _request_snapshot_metadata(
         snapshot["lessonContinue"] = dict(lesson_continue)
     if payload.get("lesson_start"):
         snapshot["lessonStart"] = True
+    if payload.get("_learning_mode") in ("quiet", "interactive"):
+        from deeptutor.core.turn_request import ExplanationIntent
+
+        # Historical rendering identity, not permission to replay admission.
+        # Raw browser learning_mode alone cannot mint this server-approved mark.
+        try:
+            approved_intent = ExplanationIntent.model_validate(payload.get("explanation_intent"))
+        except ValueError:
+            pass
+        else:
+            snapshot["learningMode"] = payload["_learning_mode"]
+            snapshot["explanationIntent"] = approved_intent.model_dump()
     for payload_key, snapshot_key in (
         ("mastery_answer", "masteryAnswer"),
         ("mastery_skip", "masterySkip"),
@@ -1527,8 +1539,20 @@ def _fenced(tag: str, text: str) -> str:
     return f"<<<{tag}>>>\n{_FENCE_MARKER_RE.sub('', text)}\n<<</{tag}>>>"
 
 
-def _format_selection_tutor_context(context: dict[str, Any], language: str = "en") -> str:
+def _format_selection_tutor_context(
+    context: dict[str, Any], language: str = "en", *, learning_mode: str | None = None,
+) -> str:
     from deeptutor.services.session.selection_actions import selection_action_instruction
+
+    if learning_mode in ("quiet", "interactive"):
+        from deeptutor.services.config.runtime_settings import lesson_flags
+
+        try:
+            flags = lesson_flags()
+            if not all(flags.get(key) is True for key in ("explainer", learning_mode, "generation", "reader")):
+                learning_mode = None
+        except Exception:
+            learning_mode = None
 
     selected_text = context.get("selected_text", "").strip()
     parent_session_id = context.get("parent_session_id", "").strip() or "(none)"
@@ -1573,6 +1597,8 @@ def _format_selection_tutor_context(context: dict[str, Any], language: str = "en
                     "只完成这一要求，并且只针对选中的内容。",
                 ]
             )
+        if learning_mode in ("quiet", "interactive"):
+            lines.append("在语音学习模式中，只显示直接回答当前问题的简明要点和必要公式；完整教学由当前回答的语音讲解提供。")
         return "\n".join(lines).strip()
 
     lines = [
@@ -1609,6 +1635,8 @@ def _format_selection_tutor_context(context: dict[str, Any], language: str = "en
                 "Do only this, and only for the selection.",
             ]
         )
+    if learning_mode in ("quiet", "interactive"):
+        lines.append("In this audio-led lesson, show only concise points and necessary formulas that answer the current question; its spoken explanation provides the fuller teaching.")
     return "\n".join(lines).strip()
 
 

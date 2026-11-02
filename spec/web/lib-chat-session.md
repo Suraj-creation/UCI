@@ -1,8 +1,68 @@
 # Web lib-chat-session
 
+## Independent microphone policy registrations (2026-11-02)
+
+`createExplanationPolicyMonitor.registerCapture` allocates a unique transient
+registration and returns its release function. In-flight denials/failures revoke
+only still-owned registrations, independently of teaching epoch changes. Capture
+heartbeats run while narration has no run authority and cannot be suppressed by
+cancelled foreground STT checks; unchanged background owners are deduplicated.
+Dispose revokes and aborts owned work. Definite denial and recoverable temporary
+failure retain their existing distinct coordinator behavior. Capability discovery
+preserves the server's effective Interactive flag; no policy refresh arms it.
+
+## Fresh lesson policy checks (2026-11-02)
+
+`getLessonCapabilities({fresh:true})` propagates transport, timeout, rate-limit
+and server failures for recoverable audio interruption. Explicit access denial
+or unsupported client endpoints return disabled capabilities. Fresh checks skip
+the auth redirect's pending promise so 401 reaches the policy boundary. Ordinary
+cached discovery retains its fail-closed fallback. Interactive availability is
+distinct from microphone consent and the still-unmeasured physical release gates.
+
+### I3 checkpoint restoration data (2026-10-31)
+
+`SessionPreferences.learning_experience` is opaque on read so unknown versions
+remain readable and must pass the bounded parser before use. Generic preference
+updates cannot write this namespace. `ExplanationCheckpointClient` uses shared
+`apiFetch`, a pinned principal/workspace and the dedicated scoped CAS endpoint;
+it validates the exact committed checkpoint or a structured conflict.
+
+The injected checkpoint writer serializes writes and coalesces a latest snapshot.
+It fences callbacks by experience/intent/epoch, restoration sequence and I2's
+canonical retention scope key. A stale successful commit can order a newer write
+without claiming newer progress was saved. Conflicts pause without merging stale
+completion; failed writes retain live state for explicit retry. No host ports or
+feature enablement are added.
+
 ## Overview
 
 Chat protocol interpretation, session APIs/recovery/reconciliation, submission retry snapshots, traces/configuration/references and browser chat-history import parsers/stores.
+
+### Explicit persisted message/turn identity (I8)
+
+`web/lib/session-message-turn.ts:sessionMessageTurnId` returns the explicit
+`SessionMessage.trace.turn_id`, with compatibility for a legacy
+`metadata.turn_id` when no canonical link is present. Missing, blank, malformed
+or conflicting links return `undefined`; it never substitutes a session's latest
+turn. Follow-up hydration and Little Aven narration share this resolver so real
+API rows retain the same identity used by displayed-answer verification. The
+server still validates the exact stored turn-to-assistant-message link.
+
+Focused tests in `explainer-followup-admission.spec.tsx` and
+`explainer-little-aven.spec.tsx` use canonical trace-linked API message shapes,
+preserve active partial-assistant replay and reject missing/wrong/conflicting
+narration identity.
+
+### Failed-submission fidelity (I2, 2026-10-31)
+
+`storeFailedSubmissionDetailed` exposes independent local/session persistence
+fidelity (`full`, `text`, `none`) while the existing `storeFailedSubmission`
+string-or-null API delegates without changing its callers. The new retention
+ledger keeps the complete live DTO if durable quota degrades it; media-only
+records have no misleading text-only fallback. Degraded recovered data requires
+review before resend. The original principal/workspace scopes recovery and
+automatic replay is blocked after either changes.
 
 ## Key files
 
@@ -223,3 +283,21 @@ Observed direct importers: `web/app/(utility)/courses/[courseId]/page.tsx`, `web
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+## I4 Quiet capability refresh
+
+`getLessonCapabilities({fresh:true, signal})` bypasses the shared client capability
+cache and sends `cache: no-store` with the supplied abort signal. Ordinary callers
+keep the existing cached path. The additive client view includes `explainer`,
+`quiet`, `interactive`, `explanation_narration`, `strict_narration`, atomic
+retirement/guarded admission and checkpoint CAS support. Missing values and failed
+responses are false; Interactive preserves the server's effective capability.
+
+## I6 selection grounding
+
+`selection-tutor.verifiedSelectionUnit` accepts an existing DOM Range and raw
+stored content/lesson-unit metadata. Both endpoints must be in the same rendered
+`data-unit-id`, and metadata must pass the existing lu1 validator. It returns only
+that unit's contract/ID/hash; it never splits content or invents an anchor.
+Missing/invalid/cross-unit context returns no unit fields. Existing source/quote
+normalization, 500-character matching and thread keys remain unchanged.

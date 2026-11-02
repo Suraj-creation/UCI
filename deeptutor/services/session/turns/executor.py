@@ -137,6 +137,11 @@ class TurnExecutor:
 
     @workspace_writer
     async def _run_turn(self, execution: _TurnExecution) -> None:
+        if execution.capability == "explanation_narration":
+            from .narration import run_narration
+
+            await run_narration(self, execution)
+            return
         payload = execution.payload
         session_id = execution.session_id
         capability_name = execution.capability
@@ -530,6 +535,7 @@ class TurnExecutor:
                 sidebar_system_context = _format_selection_tutor_context(
                     selection_tutor_context,
                     language=str(payload.get("language", "en") or "en"),
+                    learning_mode=payload.get("_learning_mode"),
                 )
 
             # Quiz follow-up context is part of the child session's durable
@@ -1003,6 +1009,7 @@ class TurnExecutor:
                     "question_followup_context": followup_question_context or {},
                     "selection_tutor_context": selection_tutor_context or {},
                     "lesson": {
+                        "learning_mode": payload.get("_learning_mode"),
                         "mode": bool(payload.get("_lesson_mode")),
                         "continue": bool(lesson_continue),
                         "start": bool(payload.get("lesson_start")),

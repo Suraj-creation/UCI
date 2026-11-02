@@ -13,14 +13,299 @@ import wave
 import httpx
 
 from deeptutor.services.config.model_catalog import ModelCatalogService
-from deeptutor.services.config.provider_runtime import resolve_tts_runtime_config
-from deeptutor.services.voice.adapters import get_tts_adapter
+from deeptutor.services.config.provider_runtime import (
+    STT_PROVIDERS,
+    resolve_stt_runtime_config,
+    resolve_tts_runtime_config,
+)
+from deeptutor.services.voice import transcribe_audio
+from deeptutor.services.voice.adapters import get_stt_adapter, get_tts_adapter
 from deeptutor.services.voice.adapters.gemini import GeminiTTSAdapter
 from deeptutor.services.voice.base import VoiceProviderError, VoiceProviderHTTPError
-from deeptutor.services.voice.config import TTSConfig
+from deeptutor.services.voice.config import STTConfig, TTSConfig
 from deeptutor.services.voice.options import voice_model_options
 
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta"
+
+
+def transcription_response(*chunks: str, finish: str | None = "STOP") -> dict[str, Any]:
+    return {
+        "candidates": [
+            {
+                "content": {"parts": [{"audioTranscription": {"text": text}} for text in chunks]},
+                "finishReason": finish,
+            }
+        ]
+    }
+
+
+class GeminiSTTTests(unittest.IsolatedAsyncioTestCase):
+    """Completed clips use the dedicated transcription protocol, with no tutor prompt."""
+
+    def catalog(self) -> dict[str, Any]:
+        ref = {"connection_id": "gemini-conn", "binding": "gemini"}
+        return {
+            "connections": [
+                {
+                    "id": "gemini-conn",
+                    "provider": "gemini",
+                    "source_service": "llm",
+                    "base_url": "",
+                    "api_key": "test-key",
+                }
+            ],
+            "services": {
+                "stt": {
+                    "active_profile_id": "profile",
+                    "active_model_id": "model",
+                    "profiles": [
+                        {
+                            "id": "profile",
+                            "provider_ref": ref,
+                            "models": [
+                                {
+                                    "id": "model",
+                                    "model": "models/gemini-3.5-transcribe",
+                                    "language": "en-IN",
+                                    "provider_ref": ref,
+                                }
+                            ],
+                        }
+                    ],
+                }
+            },
+        }
+
+    def config(self, **kwargs: Any) -> STTConfig:
+        return STTConfig(
+            **{
+                "model": "gemini-3.5-transcribe",
+                "adapter": "gemini",
+                "base_url": API_ROOT,
+                "api_key": "test-key",
+                **kwargs,
+            }
+        )
+
+    async def invoke(
+        self,
+        response: Any,
+        *,
+        config: STTConfig | None = None,
+        status: int = 200,
+    ) -> tuple[str, list[httpx.Request]]:
+        requests: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(status, json=response)
+
+        client_class = httpx.AsyncClient
+        with patch(
+            "deeptutor.services.voice.adapters.gemini.httpx.AsyncClient",
+            side_effect=lambda **kwargs: client_class(
+                transport=httpx.MockTransport(handler), **kwargs
+            ),
+        ):
+            text = await get_stt_adapter("gemini").transcribe(
+                b"clip",
+                config or self.config(),
+                content_type="audio/webm;codecs=opus",
+            )
+        return text, requests
+
+    def test_linked_catalog_selects_registered_native_adapter(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            config = resolve_stt_runtime_config(
+                self.catalog(),
+                service=ModelCatalogService(Path(directory) / "catalog.json"),
+            )
+        self.assertEqual(config.provider_name, "gemini")
+        self.assertEqual(config.adapter, "gemini")
+        self.assertEqual(config.base_url, API_ROOT)
+        self.assertEqual(config.language, "en-IN")
+        self.assertEqual(STT_PROVIDERS["gemini"].default_model, "gemini-3.5-transcribe")
+        self.assertEqual(type(get_stt_adapter(config.adapter)).__name__, "GeminiSTTAdapter")
+
+    async def test_catalog_to_facade_sends_verbatim_clip_and_joins_transcription_parts(
+        self,
+    ) -> None:
+        requests: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(
+                200, json=transcription_response("Explain why ", "one half equals two quarters.")
+            )
+
+        client_class = httpx.AsyncClient
+        with patch(
+            "deeptutor.services.voice.adapters.gemini.httpx.AsyncClient",
+            side_effect=lambda **kwargs: client_class(
+                transport=httpx.MockTransport(handler), **kwargs
+            ),
+        ):
+            text = await transcribe_audio(
+                b"recorded clip",
+                catalog=self.catalog(),
+                content_type="audio/webm;codecs=opus",
+                language="en-US",
+            )
+        self.assertEqual(text, "Explain why one half equals two quarters.")
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(
+            str(requests[0].url), f"{API_ROOT}/models/gemini-3.5-transcribe:generateContent"
+        )
+        self.assertEqual(requests[0].headers["x-goog-api-key"], "test-key")
+        self.assertNotIn("Authorization", requests[0].headers)
+        self.assertEqual(
+            json.loads(requests[0].content),
+            {
+                "contents": [
+                    {
+                        "parts": [
+                            {
+                                "inlineData": {
+                                    "mimeType": "audio/webm",
+                                    "data": base64.b64encode(b"recorded clip").decode("ascii"),
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "generationConfig": {
+                    "audioTranscriptionConfig": {
+                        "mode": "VERBATIM",
+                        "languageCodes": ["en-US"],
+                    }
+                },
+            },
+        )
+
+    async def test_gateway_url_model_and_automatic_language(self) -> None:
+        text, requests = await self.invoke(
+            transcription_response("Hello"),
+            config=self.config(
+                base_url="https://gateway.example.com/v1beta/openai/",
+                model="google/gemini-3.5-transcribe",
+                language="  ",
+            ),
+        )
+        self.assertEqual(text, "Hello")
+        self.assertEqual(
+            str(requests[0].url),
+            "https://gateway.example.com/v1beta/models/gemini-3.5-transcribe:generateContent",
+        )
+        self.assertEqual(requests[0].headers["Authorization"], "Bearer test-key")
+        self.assertNotIn("x-goog-api-key", requests[0].headers)
+        self.assertEqual(
+            json.loads(requests[0].content)["generationConfig"],
+            {
+                "audioTranscriptionConfig": {"mode": "VERBATIM"},
+            },
+        )
+
+    async def test_explicit_empty_transcript_is_silence(self) -> None:
+        text, requests = await self.invoke(transcription_response(""))
+        self.assertEqual(text, "")
+        self.assertEqual(len(requests), 1)
+
+    async def test_plain_and_transcription_parts_preserve_order(self) -> None:
+        response = transcription_response("Explain ", "why.")
+        response["candidates"][0]["content"]["parts"].insert(1, {"text": "this is "})
+        text, _ = await self.invoke(response)
+        self.assertEqual(text, "Explain this is why.")
+        text, _ = await self.invoke(
+            {
+                "candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": ""}]}}],
+            }
+        )
+        self.assertEqual(text, "")
+
+    async def test_incomplete_or_malformed_transcripts_fail_closed(self) -> None:
+        for response in (
+            {},
+            {"candidates": []},
+            {"candidates": [None]},
+            transcription_response("partial", finish="MAX_TOKENS"),
+            transcription_response("partial", finish="SAFETY"),
+            transcription_response("partial", finish=None),
+            transcription_response("partial", finish="UNKNOWN"),
+            transcription_response(),
+            {
+                "candidates": [
+                    {
+                        "finishReason": "STOP",
+                        "content": {"parts": [{"text": "thought", "thought": True}]},
+                    }
+                ]
+            },
+            {
+                "candidates": [
+                    {"finishReason": "STOP", "content": {"parts": [{"audioTranscription": {}}]}}
+                ]
+            },
+            {
+                "candidates": [
+                    {
+                        "finishReason": "STOP",
+                        "content": {"parts": [{"audioTranscription": {"text": 123}}]},
+                    }
+                ]
+            },
+            {"candidates": [{"finishReason": "STOP", "content": {"parts": [None]}}]},
+        ):
+            with self.subTest(response=response), self.assertRaises(VoiceProviderError):
+                await self.invoke(response)
+
+    async def test_provider_http_and_timeout_errors_keep_native_conventions(self) -> None:
+        with self.assertRaises(VoiceProviderHTTPError) as raised:
+            await self.invoke({"error": {"message": "unauthorized"}}, status=401)
+        self.assertEqual(raised.exception.status_code, 401)
+        with patch(
+            "deeptutor.services.voice.adapters.gemini.httpx.AsyncClient",
+        ) as client:
+            client.return_value.__aenter__.return_value.post.side_effect = httpx.ReadTimeout(
+                "timeout"
+            )
+            with self.assertRaisesRegex(
+                VoiceProviderError, "Gemini STT connection failed or timed out"
+            ):
+                await get_stt_adapter("gemini").transcribe(b"clip", self.config())
+            self.assertEqual(client.return_value.__aenter__.return_value.post.await_count, 1)
+
+    async def test_facade_http_error_excludes_echoed_credentials_and_transcript(self) -> None:
+        echoed_key = "dummy-echoed-api-key"
+        echoed_transcript = "private dummy transcript from the uploaded clip"
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                401,
+                json={
+                    "error": {
+                        "message": f"Rejected key {echoed_key}; audio said {echoed_transcript}"
+                    },
+                },
+            )
+
+        client_class = httpx.AsyncClient
+        with (
+            patch(
+                "deeptutor.services.voice.adapters.gemini.httpx.AsyncClient",
+                side_effect=lambda **kwargs: client_class(
+                    transport=httpx.MockTransport(handler), **kwargs
+                ),
+            ),
+            self.assertRaises(VoiceProviderHTTPError) as raised,
+        ):
+            await transcribe_audio(b"clip", catalog=self.catalog(), content_type="audio/webm")
+        error = raised.exception
+        self.assertEqual(error.status_code, 401)
+        self.assertEqual(str(error), "Gemini STT transcription failed with HTTP 401.")
+        self.assertEqual(error.body, "")
+        for sensitive_text in (echoed_key, echoed_transcript):
+            self.assertNotIn(sensitive_text, str(error))
+            self.assertNotIn(sensitive_text, error.body)
 
 
 def gemini_response(chunks: list[bytes], **extra: Any) -> dict[str, Any]:

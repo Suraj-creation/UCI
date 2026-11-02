@@ -21,6 +21,49 @@ class _FixedStoreProvider:
         return self.store
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("replay_snapshot", [True, False])
+async def test_quiet_snapshot_regeneration_reuses_user_and_obeys_current_mode(submission_service, monkeypatch, replay_snapshot):
+    from deeptutor.services.config import runtime_settings
+    service, store, _coordinator, registry, _calls = submission_service
+    flags = dict.fromkeys(("explorations", "reader", "generation", "selection_actions", "explainer", "quiet"), True)
+    monkeypatch.setattr(runtime_settings, "lesson_flags", lambda: flags)
+    modes = []
+    class Capture:
+        async def handle(self, context):
+            modes.append(context.metadata["lesson"].get("learning_mode"))
+            yield StreamEvent(type=StreamEventType.CONTENT, content="A concise explanation.", source="chat", metadata={"call_kind": "llm_final_response"})
+            yield StreamEvent(type=StreamEventType.DONE, source="chat")
+    monkeypatch.setattr("deeptutor.runtime.orchestrator.ChatOrchestrator", Capture)
+    intent = {"experience_id": "quiet-exp", "intent_id": "original-question", "epoch": 1}
+    session, turn = await service.start_turn({"content": "Teach me energy", "client_submission_id": "original-question",
+        "explanation_intent": intent, "learning_mode": "quiet", "lesson_start": True})
+    async def finish(turn):
+        events = [e async for e in service.subscribe_turn(turn["id"])]
+        assert events[-1]["type"] == "done"
+        assert (await store.get_turn(turn["id"]))["status"] == "completed"
+    await finish(turn)
+    users = [m for m in await store.get_messages(session["id"]) if m["role"] == "user"]
+    assert len(users) == 1
+    user_id = users[0]["id"]
+    snapshot = users[0]["metadata"]["request_snapshot"]
+    assert snapshot["learningMode"] == "quiet"
+    assert snapshot["explanationIntent"] == intent
+    draft = {"v": 1, "mode": "quiet", "experience_id": "quiet-exp", "batch": None, "return_unit": None, "units": []}
+    await store.compare_and_swap_learning_experience(session["id"], 0, draft)
+    _, regenerated = await service.regenerate_last_turn(session["id"], {"replay_snapshot": replay_snapshot})
+    await finish(regenerated)
+    await store.compare_and_swap_learning_experience(session["id"], 1, {**draft, "mode": "default"})
+    _, after_exit = await service.regenerate_last_turn(session["id"], {"replay_snapshot": replay_snapshot})
+    await finish(after_exit)
+    final_users = [m for m in await store.get_messages(session["id"]) if m["role"] == "user"]
+    assert [m["id"] for m in final_users] == [user_id]
+    assert final_users[0]["metadata"]["request_snapshot"] == snapshot
+    assert modes == ["quiet", "quiet", None]
+    assert (await store.submission_turn("original-question"))["id"] == turn["id"]
+    await registry.close()
+
+
 def _service(
     store: SQLiteSessionStore,
     coordinator: MemoryCoordinator,

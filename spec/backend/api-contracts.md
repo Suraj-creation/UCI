@@ -1,8 +1,44 @@
 # Backend-owned browser wire contracts
 
+## Staged Interactive contracts (2026-11-02)
+
+Canonical `TurnRequest.learning_mode` and inherited HTTP/WebSocket command models
+recognize `quiet|interactive|null`. Recognition does not grant activation:
+server mode policy requires current feature flags and compatible store contracts.
+The owner-approved local availability amendment is independent of physical
+S-VOICE qualification. Final questions carry their own immutable submission and
+intent; a transient speech-onset identity is never a request or server receipt.
+The v2 protocol version and strict extra-field rules are unchanged. Both schemas
+and browser types are regenerated using the existing exporter and generator.
+
 ## Overview
 
+I4 adds core-owned `ExplanationRequest` and `NarrationResult` to canonical turn
+schemas, plus `learning_mode="quiet"|null` on ordinary requests. Request source
+and answer fields carry identities and revisions, never client-supplied scripts.
+Direct subscribe/resume explicitly negotiates `execution_kind` (default
+`conversation`, derived `explanation_narration`). Active information and protocol
+errors expose purpose; failed starts preserve submission identity. RESULT's typed
+payload is `metadata.result`, also exported as `TurnProtocolDocument.narration_result`.
+
 Canonical v2 command/event/status models and deterministic frontend-schema export. The wire version is `2.0`; the schema exporter imports the effectful API application and was not executed. The frontend consumes saved schema/generated files through its own build tooling.
+
+### I2 additive admission fields (2026-10-31)
+
+Canonical `TurnRequest` accepts optional `ExplanationIntent` with bounded
+`experience_id`, `intent_id` and positive `epoch`; it requires a persisted new
+question's `client_submission_id` and forbids regeneration. Absence preserves
+ordinary omitted-field semantics and does not activate audio/lesson behavior.
+
+Protocol errors for a submitted start can carry `client_submission_id`, allowing
+strict clients to ignore an older admission result. Active admission contention
+uses named `active_turn_conflict` with `retryable=true`, rather than message-text
+parsing. Ordinary error frames omit an absent submission ID. The wire version
+stays `2.0`; generated HTTP/turn contracts must be regenerated from these models.
+
+### I3 additive checkpoint HTTP contract (2026-10-31)
+
+`LearningExperienceDraft`, `LearningExperienceCheckpoint` and `LearningExperienceWrite` in `services/session/learning_experience.py` are the canonical bounded REST models mounted by `sessions.py`. The optional `learning_experience_cas` capability and `PATCH /api/sessions/{session_id}/learning-experience` are additive; the turn wire protocol remains `2.0`. Expected revision is required, server-generated revision is returned, and the checkpoint reserves a strict version-one namespace with no audio/cursor/playing fields. See [session API](api-sessions.md) and [store transaction contract](services/session-stores.md) for conflict and source/restore limits. Regenerate OpenAPI and browser types with the established exporter/generator; never hand-edit generated schemas. I3 adds no derived narration or receipt contract.
 
 ## Key files
 

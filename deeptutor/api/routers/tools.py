@@ -15,6 +15,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from deeptutor.core.tool_protocol import BaseTool, ToolDefinition, ToolPromptHints
 from deeptutor.i18n.metadata_i18n import tool_description_i18n
@@ -216,6 +217,11 @@ def _runtime_availability(name: str, *, coming_soon: bool = False) -> tuple[bool
 async def list_builtin_tools() -> ToolsListResponse:
     """Return all built-in tools the chat agent can invoke, plus any
     coming-soon placeholders for the settings page."""
+    return await run_in_threadpool(_list_builtin_tools)
+
+
+def _list_builtin_tools() -> ToolsListResponse:
+    """Build the full catalog off-loop with the caller's request context."""
     from deeptutor.capabilities import capability_tool_owners
 
     enabled_optional = set(get_enabled_optional_tools())

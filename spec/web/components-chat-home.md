@@ -1,5 +1,20 @@
 # Web components-chat-home
 
+## Staged Interactive presentation boundary (2026-11-02)
+
+The existing shared player uses the actual experience mode for its heading and
+Exit label; it remains the single teaching-control surface. Isolated
+`InteractiveVoiceControls` adds an explicit listening button, visible/live mic
+state, labelled recognized-text fields and deliberate text recovery. Pending
+routing, retained and unconfirmed requests cannot be resent through this surface.
+`LearningModePicker` provides native radio choices for Chat, Step by step, Quiet
+and Interactive in Home. Selecting a choice starts no work; Send and Enter use
+the selected path. Unavailable choices remain visible and disabled. Existing
+non-Home composer callers retain their prior controls. Interactive uses the same
+ordinary-recorder exclusion as Quiet, including before its first lesson starts.
+Quiet remains microphone-independent and its existing ordinary-recorder exclusion
+also protects any staged audio experience using the shared foundation.
+
 ## Overview
 
 Chat home/session presentation, composer/resource/model/agent selection, continuation cards, trace/activity panels and nested viewer bridges.
@@ -107,12 +122,17 @@ This contract owns 40 eligible files, including nested modules/assets listed bel
   - `openSelectionTutorTab` first looks up a per-session cached `listExplorations`.
   - A matching thread is reopened with `followupSessionId`, so no duplicate child session is created. Otherwise a fresh tab opens.
   - Opening is asynchronous; a failed lookup is not cached.
+  - A first-open request delivered through the lazy panel's imperative ref
+    survives development StrictMode effect replay. A real unmount fences its
+    pending lookup, so late history cannot reopen or send from the old viewer.
 - **Open tabs** persist under `dt:chat:viewer-tabs:${sessionId}` (`browserStorage`, inside try/catch). They are restored only for children the server still lists.
 - **Anchor state.**
   - For `source_present`, the panel derives `ok` or `off_branch` from the `visibleMessageIds` prop (`buildVisiblePath` in `ChatWorkspace`).
   - The result is passed to the tab as `anchorState`.
 - **Session change.** Tabs are wiped when the session changes, except when a draft (`null`) gets its first id.
 - **Known limit.** The first reply navigates from `/chat` to `/chat/<id>`, which remounts the page. A tutor tab opened before that, with no message sent yet, is lost. A thread that has messages is recovered.
+  A live explicit Quiet start names its first session through native history
+  instead, preserving its pending teaching owner and mounted views.
 
 ### Lesson units renderer (PR2, spec/egm/design_draft.md TP2.5-TP2.6)
 
@@ -134,7 +154,22 @@ This contract owns 40 eligible files, including nested modules/assets listed bel
 - `openTutorTab` waits for the `/explorations` lookup (to reopen an existing thread) for at most `TUTOR_LOOKUP_WAIT_MS` (4 s). After that the tab opens as a new thread without unit fields, so a stalled lookup never swallows the click.
 - When the lookup then resolves with an existing thread and nothing has been sent from that tab yet, the tab adopts the existing thread (`followupSessionId`), so no duplicate is created. If the learner already sent a message, the new thread stays.
 
-### Learning actions on a selection (Slice 2, spec/egm/concepts_brief.md)
+### Learning actions on a selection (Slice 2, spec/egm/concepts_brief_slice2.md)
+
+I2 (2026-10-31) propagates boolean/async acceptance through `StandaloneComposer`,
+`ChatComposer` and `ComposerInput`. Only accepted submissions clear the submitted
+text/resources; version checks preserve edits made while preparation or acceptance
+was pending. Optional `allowRetainedInput` permits busy capture only when an
+explicit retention handler is active. Default lesson/chat busy behavior remains
+the existing path. This is an input/admission foundation; new learning modes and
+real explanation ports remain disabled.
+
+I1 (2026-10-31) mounts a disabled `ExplanationProvider` and portless bridge over
+the shared Home/Little Aven/floating subtree. Existing selection actions,
+generation, input and audio paths below remain the current behavior. The new
+ownership boundary is documented in
+[features-chat](features-chat.md#explanation-ownership-foundation-i1-2026-10-31);
+integration of real explanation actions is a later slice.
 
 Mounted by `ChatWorkspace` only while `GET /api/sessions/capabilities` lists `selection_actions`; otherwise the single "Ask Little Aven" button stays as before.
 - **`SelectionLearningLayer`** (`web/components/chat/home/SelectionLearningLayer.tsx`), rendered inside `QuizFollowupProvider`:
@@ -213,3 +248,73 @@ Observed direct importers: `web/components/common/PickerHeader.tsx`, `web/compon
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
 
+
+## I4 explicit Quiet start and displayed-unit evidence
+
+`ChatComposer` has an optional separate `onSendQuietLesson` action. It uses the
+existing versioned draft acceptance path and clears only an accepted unchanged
+draft. The existing graduation-cap action retains ordinary lesson semantics.
+`quietMode` hides capture and disables the recorder hook, including stale
+permission results, without acquiring permission.
+
+`LessonUnits.onDisplayed` runs only after a successful committed authoritative
+settled render, reporting ordered non-`next` concepts. Provisional, invalid or
+fallback content remains readable and produces no teaching receipt. Home forwards
+the persisted message/question/turn identities with those rendered units to its
+coordinator boundary; this callback itself grants neither source authorization
+nor speech-completion credit.
+
+## I5 verified cap activation
+
+`SessionViewerPanel.prepareSelectionTutorTab` returns `resolved_existing`,
+`resolved_absent`, `failed` or `unsupported`. Real lookup failure cannot become
+an empty result. Nested preparation queries the immediate tutor parent. Results
+are fenced by account/workspace/session; lazy queued preparations resolve failed
+when their scope is dropped instead of hanging.
+
+Explicit cap opening coalesces pending activation, hydrates stored history before
+deciding to send, reuses finished or pending answers, and otherwise sends one
+server-owned `explain` action. Automatic expansion requires the default-off
+Explainer flag, reader, explorations, grounding and advertised `explain`; policy
+is refreshed again before a new send. Unknown capabilities permit no speculative
+tab. Only a known legacy-off capability permits the old passive timeout/failure
+fallback. Failures show Retry without speculative generation; unsupported sources
+retain manual text with a reason. Existing unit/500-character thread matching,
+immutable anchors and depth-three restrictions are preserved.
+
+Panel dismissal, active-tab closure, Back and Activity navigation supply explicit
+destinations to the optional observer. Restore/reopen/mount never creates a new
+generation intent. `StandaloneComposer` forwards Quiet capture exclusion to the
+shared composer; selecting or revoking Quiet cannot request a microphone.
+
+## I6 floating presentation lifecycle
+
+The non-modal floating answer receives initial focus only after its desktop
+placement has committed visibly; the mobile sheet is ready at mount. Focus
+depends on that readiness transition, so scroll/resize placement changes and
+answer updates do not reclaim focus after the learner leaves. Mobile layout also
+retains safe placement coordinates, keeping visibility/readiness monotonic across
+the desktop breakpoint and preserving both inside and outside focus. StrictMode
+effect replay remains safe; dismissal still returns focus through SelectionLearningLayer.
+
+`SelectionLearningLayer` captures passage, immediate parent, source/unit context,
+authenticated scope and explicit activation before asynchronous preparation. It
+checks ownership after lookup and hydration, coalesces duplicate delivery, and
+reuses a matching audio-mode answer/pending request. A different action is not
+silently relabeled as the old answer. Default ordinary actions retain their path.
+
+`SelectionAnswerWindow` reads the existing provider thread and reports committed
+answers to the optional observer. Narration limitations/errors do not hide valid
+text. Promotion uses the activation's view handoff before revealing the already
+prepared tab; closing for promotion is distinct from dismissal. Dismissal returns
+through the coordinator; supersession/scope changes do not return an obsolete view
+Home. Unmount invalidates pending preparation and dismisses only its current view.
+Deferred results cannot hydrate/send/reveal across scopes. Unsupported preparation
+still offers the existing text tutor path with a reason. Unconfirmed retained
+requests are not blindly resent by the floating Retry button.
+
+Home selection carries unit context only when both DOM endpoints belong to the
+same validated authoritative rendered unit. The selected quote stays separate
+from its containing unit. Cross-unit, missing or provisional contracts remain
+quotes; original stored exploration anchors and existing matching rules are not
+migrated. Floating ownership does not add a second history or media engine.

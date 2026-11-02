@@ -3,7 +3,7 @@
 import {
   ActivityOrb as SharedActivityOrb,
   type OrbState,
-} from "@/components/activity";
+} from "@/components/activity/ActivityOrb";
 
 import type { StreamingMode } from "./model";
 

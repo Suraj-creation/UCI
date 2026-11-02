@@ -88,7 +88,7 @@ function stream(seq: number, type = "content"): Record<string, unknown> {
   };
 }
 
-function harness() {
+function harness(expected: { expectedSubmissionId?: string; expectedSessionId?: string; expectedTurnId?: string; isCurrentScope?: () => boolean } = {}) {
   const sockets: FakeSocket[] = [];
   const scheduler = new FakeScheduler();
   const events: Array<{ type?: string; seq?: number }> = [];
@@ -96,6 +96,7 @@ function harness() {
   const diagnostics: string[] = [];
   const reconciliations: unknown[] = [];
   const client = new TurnRuntimeClient({
+    ...expected,
     socketFactory: () => {
       const socket = new FakeSocket();
       sockets.push(socket);
@@ -433,4 +434,64 @@ test("acknowledged commands get a generated command_id when crypto.randomUUID is
   } finally {
     if (cryptoObject) cryptoObject.randomUUID = original;
   }
+});
+
+test("guarded submission binds only its own SESSION before accepting content or adopting a cursor", () => {
+  const { client, sockets, events } = harness({ expectedSubmissionId: "c", expectedSessionId: "session-1" });
+  client.connect();
+  sockets[0].open();
+  sockets[0].message({ ...stream(1), turn_id: "old-turn" });
+  sockets[0].message({ ...stream(1, "session"), turn_id: "old-turn", metadata: { client_submission_id: "a" } });
+  sockets[0].message({ type: "active_turn_info", turn_id: "old-turn", session_id: "session-1", protocol_version: "2.0" });
+  assert.equal(events.length, 0);
+  sockets[0].message({ ...stream(1, "session"), turn_id: "turn-c", metadata: { client_submission_id: "c" } });
+  sockets[0].message({ ...stream(2), turn_id: "turn-c" });
+  sockets[0].message({ ...stream(3, "done"), turn_id: "old-turn" });
+  sockets[0].message({ ...stream(3), turn_id: "turn-c" });
+  assert.deepEqual(events.map(event => [event.type, event.seq]), [["session", 1], ["content", 2], ["content", 3]]);
+  assert.deepEqual(client.cursor, { turnId: "turn-c", afterSeq: 3 });
+  client.stop();
+});
+
+test("guarded reconnect ignores foreign session, turn, and admission error without changing its cursor", () => {
+  const { client, sockets, events } = harness({ expectedSubmissionId: "c", expectedSessionId: "session-1", expectedTurnId: "turn-c" });
+  client.setResumeCursor("turn-c", 4);
+  client.connect();
+  sockets[0].open();
+  sockets[0].message({ ...stream(5), turn_id: "old-turn" });
+  sockets[0].message({ ...stream(5), turn_id: "turn-c", session_id: "other-session" });
+  sockets[0].message({ type: "protocol_error", error_code: "active_turn_conflict", message: "old busy", retryable: true, client_submission_id: "a", protocol_version: "2.0" });
+  assert.equal(events.length, 0);
+  sockets[0].message({ ...stream(5), turn_id: "turn-c" });
+  assert.deepEqual(events.map(event => event.seq), [5]);
+  assert.deepEqual(client.cursor, { turnId: "turn-c", afterSeq: 5 });
+  client.stop();
+});
+
+test("a guarded outbox cannot reconnect and replay an uncertain start after its scope changes", () => {
+  let current = true;
+  const { client, sockets, scheduler } = harness({ expectedSubmissionId: "c", isCurrentScope: () => current });
+  client.connect();
+  sockets[0].open();
+  client.send({ type: "start_turn", content: "Question c", client_submission_id: "c", protocol_version: "2.0" });
+  sockets[0].close();
+  current = false;
+  scheduler.runNext();
+  sockets[1]?.open();
+  assert.equal(sockets.flatMap(socket => socket.sent).filter(command => command.type === "start_turn").length, 1);
+  assert.equal(client.state, "stopped");
+  client.stop();
+});
+
+test("a delayed replay probe cannot reconcile after the originating scope changes", () => {
+  let current = true;
+  const { client, sockets, scheduler, reconciliations } = harness({ expectedSubmissionId: "c", expectedTurnId: "turn-1", isCurrentScope: () => current });
+  client.connect();
+  sockets[0].open();
+  sockets[0].message(stream(1));
+  current = false;
+  scheduler.runNext();
+  assert.deepEqual(reconciliations, []);
+  assert.equal(client.state, "stopped");
+  client.stop();
 });

@@ -1,8 +1,29 @@
 # Web components-quiz
 
+## Staged voice question boundary (2026-11-02)
+
+Spoken questions use the existing Little Aven thread, controller and guarded I2
+admission. They do not become same-turn quiz/card replies or create a second
+history. The adapter freezes the original source and actual audio mode before
+retention; observed ledger-owned turns use I2's retirement identity. Existing
+ordinary follow-up, card-reply, depth and recorder behavior remain unchanged.
+Home's Interactive controls use these same ports. Explicit transcript-to-text
+recovery prepares and hydrates the original source thread before creating a new
+typed I2 request; pending or uncertain handoffs cannot be resent.
+
 ## Overview
 
 Quiz configuration/viewing and contextual follow-up conversation surfaces.
+
+### Follow-up input acceptance (I2, 2026-10-31)
+
+`FollowupChatComposer` propagates actual boolean/async submission acceptance.
+Registered retention opts into busy new-question capture and bypasses same-turn
+card reply routing. The full config/reference/model payload and first-answer
+images are assembled before capture; an optimistic bubble alone does not prove
+those images reached persistence. Without the handler, existing busy/card paths
+remain available. Attached media cannot be silently consumed as a text card
+reply: the draft is retained and a visible refusal explains the limitation.
 
 ## Key files
 
@@ -73,3 +94,16 @@ Observed direct importers: `web/components/chat/home/SessionViewerPanel.tsx`.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
 
+## I5 renderer and input boundary
+
+A settled committed Little Aven answer notifies the optional tutor observer after
+rendering. Persisted identity, canonical completed status and exact content are
+independently revalidated before narration. A renderer notification has no speech
+authority without an explicit current activation. The ordinary quiz path remains
+owned by the follow-up controller.
+
+The composer retains full new-question requests through the optional I2 handler
+before clearing input, continues the known child session even during hydration,
+and excludes ordinary microphone capture while Quiet owns teaching. Unsupported
+surfaces preserve drafts and show a reason; floating ownership is deferred to I6.
+Existing ask-user replies retain their same-turn path.

@@ -2,8 +2,9 @@
 
 These are thin HTTP surfaces over :mod:`deeptutor.services.voice`. Config comes
 from the admin-managed model catalog (``services.tts`` / ``services.stt``), so
-voice is shared infrastructure like embedding/search — any authenticated user
-may call it; it is not gated by per-user LLM grants.
+ordinary voice is shared infrastructure like embedding/search. Derived narration
+additionally checks current Quiet policy, source access and per-user model grants
+through the application service before and after synthesis.
 """
 
 from __future__ import annotations
@@ -11,15 +12,17 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from deeptutor.services.voice import (
     VoiceProviderError,
+    synthesize_narration,
     synthesize_speech,
     transcribe_audio,
 )
 from deeptutor.services.voice.audio import _parse_pcm_content_type, _pcm16_to_wav
 from deeptutor.services.voice.base import VoiceProviderTimeout
+from deeptutor.services.voice.preparation import NarrationAudioEnvelope, NarrationPreparationError
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +38,64 @@ class TTSRequest(BaseModel):
     text: str = Field(..., min_length=1)
     voice: str | None = None
     format: str | None = None
+
+
+class NarrationSpeechRequest(BaseModel):
+    """Only an admitted result reference is accepted, never browser-authored prose."""
+
+    model_config = ConfigDict(extra="forbid")
+    narration_turn_id: str = Field(min_length=1, max_length=100)
+    expected_target_revision: str = Field(min_length=1, max_length=256)
+    expected_script_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def _turn_application_service():
+    from deeptutor.app.container import get_application_container
+
+    return get_application_container().turns
+
+
+@router.post("/narration", response_model=NarrationAudioEnvelope)
+async def narration_to_speech(
+    payload: NarrationSpeechRequest, response: Response
+) -> NarrationAudioEnvelope:
+    """Fresh source/model authorization brackets synthesis and media validation."""
+    try:
+        service = _turn_application_service()
+        expected = {
+            "expected_target_revision": payload.expected_target_revision,
+            "expected_script_revision": payload.expected_script_revision,
+        }
+        result = await service.get_narration_result(payload.narration_turn_id, **expected)
+        if result.finish_reason != "stop":
+            raise ValueError("The narration has no known complete finish.")
+        envelope = await synthesize_narration(
+            result.script,
+            narration_revision=result.narration_revision,
+            target_revision=result.target_revision,
+        )
+        await service.get_narration_result(payload.narration_turn_id, **expected)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Narration result not found.") from exc
+    except NarrationPreparationError as exc:
+        raise HTTPException(
+            status_code=400 if exc.code == "invalid_budget" else 422,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except VoiceProviderTimeout as exc:
+        from deeptutor.services.voice.preview import narration_failure_detail
+
+        raise HTTPException(status_code=504, detail=narration_failure_detail(exc)) from exc
+    except VoiceProviderError as exc:
+        from deeptutor.services.voice.preview import narration_failure_detail
+
+        raise HTTPException(status_code=502, detail=narration_failure_detail(exc)) from exc
+    response.headers["Cache-Control"] = "no-store"
+    return envelope
 
 
 @router.post("/tts")

@@ -122,6 +122,9 @@ export function buildStartTurnInput(input: StartTurnInput): StartTurnCommand {
     auto_route: input.autoRoute ?? null,
     ...(input.capabilityOnce ? { capability_once: true } : {}),
     ...(input.lessonStart ? { lesson_start: true } : {}),
+    ...(input.learningMode ? { learning_mode: input.learningMode } : {}),
+    ...(input.explanationIntent ? { explanation_intent: input.explanationIntent } : {}),
+    ...(input.explanationRequest ? { explanation_request: input.explanationRequest } : {}),
     ...(input.lessonContinue
       ? { lesson_continue: { stretch_message_id: input.lessonContinue.stretchMessageId } }
       : {}),

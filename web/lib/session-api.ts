@@ -13,17 +13,33 @@ export interface LessonCapabilities {
   grounded_exploration_anchors: boolean;
   /** Learning-action ids the server accepts now; empty or absent means none. */
   selection_actions?: string[];
+  explainer?: boolean;
+  quiet?: boolean;
+  interactive?: boolean;
+  explanation_narration?: boolean;
+  strict_narration?: boolean;
+  atomic_retirement?: boolean;
+  guarded_admission?: boolean;
+  checkpoint_cas?: boolean;
 }
 
 interface SessionStoreCapabilities extends LessonCapabilities {
   submission_replacement: boolean;
 }
 
-/** One cached read feeds every capability getter below; errors fail closed. */
-async function sessionStoreCapabilities(): Promise<SessionStoreCapabilities> {
+/** Discovery fails closed; fresh checks distinguish unavailable transport from denial. */
+async function sessionStoreCapabilities(options: { fresh?: boolean; signal?: AbortSignal } = {}): Promise<SessionStoreCapabilities> {
+  const disabled = {
+    submission_replacement: false, explorations: false, reader: false, generation: false,
+    grounded_exploration_anchors: false, selection_actions: [],
+    explainer: false, quiet: false, interactive: false, explanation_narration: false, strict_narration: false,
+    atomic_retirement: false, guarded_admission: false, checkpoint_cas: false,
+  };
   try {
-    return await withClientCache("session-store-capabilities", async () => {
-      const response = await apiFetch(apiUrl(scopedUrl("/api/sessions/capabilities")));
+    const load = async () => {
+      const response = await apiFetch(apiUrl(scopedUrl("/api/sessions/capabilities")),
+        options.fresh ? { cache: "no-store", signal: options.signal, skipAuthRedirect: true } : { signal: options.signal });
+      if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) return disabled;
       if (!response.ok) throw new Error("Session capabilities unavailable");
       const raw = (await response.json()) as Record<string, unknown> | null;
       const lesson = (raw?.lesson_experience ?? {}) as Record<string, unknown>;
@@ -32,6 +48,14 @@ async function sessionStoreCapabilities(): Promise<SessionStoreCapabilities> {
         explorations: lesson.explorations === true,
         reader: lesson.reader === true,
         generation: lesson.generation === true,
+        explainer: lesson.explainer === true,
+        quiet: lesson.quiet === true,
+        interactive: lesson.interactive === true,
+        explanation_narration: raw?.explanation_narration === true,
+        strict_narration: raw?.strict_narration === true,
+        atomic_retirement: raw?.atomic_submission_retirement === true,
+        guarded_admission: raw?.atomic_submission_retirement === true,
+        checkpoint_cas: raw?.learning_experience_cas === true,
         grounded_exploration_anchors: raw?.grounded_exploration_anchors === true,
         selection_actions: Array.isArray(raw?.selection_actions)
           ? (raw.selection_actions as unknown[]).filter(
@@ -39,16 +63,11 @@ async function sessionStoreCapabilities(): Promise<SessionStoreCapabilities> {
             )
           : [],
       };
-    });
-  } catch {
-    return {
-      submission_replacement: false,
-      explorations: false,
-      reader: false,
-      generation: false,
-      grounded_exploration_anchors: false,
-      selection_actions: [],
     };
+    return options.fresh ? await load() : await withClientCache("session-store-capabilities", load);
+  } catch (error) {
+    if (options.fresh) throw error;
+    return disabled;
   }
 }
 
@@ -57,10 +76,10 @@ export async function supportsSubmissionReplacement(): Promise<boolean> {
   return (await sessionStoreCapabilities()).submission_replacement;
 }
 
-export async function getLessonCapabilities(): Promise<LessonCapabilities> {
-  const { explorations, reader, generation, grounded_exploration_anchors, selection_actions } =
-    await sessionStoreCapabilities();
-  return { explorations, reader, generation, grounded_exploration_anchors, selection_actions };
+export async function getLessonCapabilities(options: { fresh?: boolean; signal?: AbortSignal } = {}): Promise<LessonCapabilities> {
+  const { submission_replacement: _replacement, ...capabilities } = await sessionStoreCapabilities(options);
+  void _replacement;
+  return capabilities;
 }
 
 export interface SessionMessage {
@@ -159,6 +178,8 @@ export interface SessionExploration {
 }
 
 export interface SessionPreferences {
+  /** Opaque restoration data; validate its version before use. Writes require checkpoint CAS. */
+  learning_experience?: unknown;
   workspace_id?: string | null;
   capability?: string;
   timed_media_id?: string;

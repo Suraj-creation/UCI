@@ -32,6 +32,9 @@ def test_lesson_flags_default_off_and_env_override(tmp_path, monkeypatch) -> Non
         "reader": False,
         "generation": False,
         "selection_actions": False,
+        "explainer": False,
+        "quiet": False,
+        "interactive": False,
     }
     overridden = runtime_settings.RuntimeSettingsService(
         tmp_path, process_env={"DEEPTUTOR_LESSON_EXPLORATIONS": "1"}

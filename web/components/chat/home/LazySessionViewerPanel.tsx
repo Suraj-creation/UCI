@@ -13,6 +13,8 @@ import type {
   SessionViewerPanelHandle,
   SessionViewerPanelProps,
 } from "./SessionViewerPanel";
+import { recoveryPrincipal } from "@/lib/recovery-principal";
+import { activeWorkspaceId } from "@/lib/workspace-scope";
 
 export type { SessionViewerPanelHandle } from "./SessionViewerPanel";
 
@@ -24,8 +26,9 @@ const LoadedSessionViewerPanel = dynamic(
 );
 
 type QueuedCall = {
-  sessionId: string | null;
+  scope: string;
   run: (panel: SessionViewerPanelHandle) => void;
+  cancel?(): void;
 };
 
 const LazySessionViewerPanel = forwardRef<
@@ -35,6 +38,7 @@ const LazySessionViewerPanel = forwardRef<
   const panelRef = useRef<SessionViewerPanelHandle | null>(null);
   const queuedCalls = useRef<QueuedCall[]>([]);
   const [loadRequested, setLoadRequested] = useState(props.open);
+  const scope = JSON.stringify([props.sessionId, recoveryPrincipal(), activeWorkspaceId()]);
   // Once opened, stay mounted. Unmounting on close cut the slide-out short
   // (the panel vanished while the chat column was still easing back) and
   // threw away the open tabs.
@@ -54,15 +58,15 @@ const LazySessionViewerPanel = forwardRef<
   }, []);
 
   const callPanel = useCallback(
-    (run: QueuedCall["run"]) => {
+    (run: QueuedCall["run"], cancel?: () => void) => {
       if (panelRef.current) {
         run(panelRef.current);
       } else {
-        queuedCalls.current.push({ sessionId: props.sessionId, run });
+        queuedCalls.current.push({ scope, run, cancel });
         setLoadRequested(true);
       }
     },
-    [props.sessionId],
+    [scope],
   );
 
   // Chat events and attachment clicks can arrive while the panel chunk is
@@ -74,11 +78,17 @@ const LazySessionViewerPanel = forwardRef<
       const calls = queuedCalls.current;
       queuedCalls.current = [];
       for (const call of calls) {
-        if (call.sessionId === props.sessionId) call.run(panel);
+        if (call.scope === scope) call.run(panel);
+        else call.cancel?.();
       }
     },
-    [props.sessionId],
+    [scope],
   );
+  useEffect(() => () => {
+    const calls = queuedCalls.current.filter(call => call.scope === scope);
+    queuedCalls.current = queuedCalls.current.filter(call => call.scope !== scope);
+    for (const call of calls) call.cancel?.();
+  }, [scope]);
 
   useImperativeHandle(
     ref,
@@ -92,12 +102,12 @@ const LazySessionViewerPanel = forwardRef<
         callPanel((panel) => panel.openQuizFollowupTab(context)),
       openSelectionTutorTab: (selection, language) =>
         callPanel((panel) => panel.openSelectionTutorTab(selection, language)),
-      // Queued like the rest; a call dropped by a session switch never
-      // settles, and the answer window closes on that switch anyway.
+      // A dropped request resolves without authority rather than hanging.
       prepareSelectionTutorTab: (selection, language) =>
         new Promise((resolve, reject) =>
           callPanel((panel) =>
             panel.prepareSelectionTutorTab(selection, language).then(resolve, reject),
+            () => resolve({ status: "failed" }),
           ),
         ),
       revealTab: (tabId) => callPanel((panel) => panel.revealTab(tabId)),

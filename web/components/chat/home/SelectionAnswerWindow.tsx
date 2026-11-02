@@ -12,6 +12,7 @@ import { Loader2, PanelRightOpen, RotateCcw, Sparkles, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AssistantThreadMessage } from "@/components/quiz/QuizFollowupTabBody";
 import {
+  type QuizFollowupTabContext,
   useFollowupThread,
   useQuizFollowupController,
 } from "@/context/QuizFollowupContext";
@@ -24,6 +25,8 @@ import {
 export interface SelectionAnswerWindowProps {
   /** Empty while the passage's thread is being found or created. */
   questionKey: string;
+  context?: QuizFollowupTabContext | null;
+  limitation?: string | null;
   action: SelectionActionId;
   quote: string;
   /** Live range of the passage, re-measured on scroll; null when lost. */
@@ -60,6 +63,8 @@ function placeNear(anchor: { left: number; top: number; bottom: number }, height
 
 export default function SelectionAnswerWindow({
   questionKey,
+  context,
+  limitation,
   action,
   quote,
   range,
@@ -107,7 +112,8 @@ export default function SelectionAnswerWindow({
   // empty object on every render, which would re-run this effect forever.
   const lastContentLength = thread.messages[thread.messages.length - 1]?.content.length ?? 0;
   useLayoutEffect(() => {
-    if (isMobile) return;
+    // Retain placement for the mobile sheet too. Crossing to desktop must not
+    // hide an already-visible dialog and drop or reclaim the learner's focus.
     const height = rootRef.current?.offsetHeight ?? 240;
     const next = placeNear(rect, height);
     // Placement needs the rendered height, so it is set after layout; the
@@ -132,21 +138,29 @@ export default function SelectionAnswerWindow({
     error,
   ]);
 
-  // Non-modal: focus moves in once so screen readers read it; Tab can leave.
+  // Desktop's first commit is hidden until placement. A layout update may
+  // flush passive effects before that visible commit, when focus is refused.
+  // Depend on readiness, not coordinates: later movement must let Tab leave.
+  const readyToFocus = isMobile || position !== null;
   useEffect(() => {
-    rootRef.current?.focus({ preventScroll: true });
-  }, []);
+    if (readyToFocus) rootRef.current?.focus({ preventScroll: true });
+  }, [readyToFocus]);
 
   const messages = thread.messages.filter((m) => m.role !== "system");
   const last = messages[messages.length - 1];
   const answer = last?.role === "assistant" ? last : null;
+  useEffect(() => {
+    if (context && answer?.id && answer.content && !thread.isStreaming) {
+      controller.getTutorExplanationObserver?.()?.displayed(context, answer);
+    }
+  }, [answer, context, controller, thread.isStreaming]);
   const earlierAnswers = Math.max(
     0,
     messages.filter((m) => m.role === "assistant").length - (answer ? 1 : 0),
   );
   const streaming = thread.isStreaming;
   // A refused request may not end the stream flag, so an error always shows.
-  const failure = error ?? thread.error;
+  const failure = error ?? (thread.error === limitation ? null : thread.error);
   const waiting = preparing || (streaming && !answer?.content);
   const status = failure
     ? t("The explanation could not be generated.")
@@ -208,6 +222,7 @@ export default function SelectionAnswerWindow({
         >
           {quote}
         </blockquote>
+        {limitation ? <p role="status" className="mb-2 text-[12px] text-[var(--muted-foreground)]">{limitation}</p> : null}
         {failure ? (
           <div
             role="alert"
@@ -221,7 +236,7 @@ export default function SelectionAnswerWindow({
                 // on the shared thread; clear both so the retry is sent and its
                 // own outcome is what the window shows. A turn that is in fact
                 // still running is refused by the server's one-turn rule.
-                if (questionKey) {
+                if (questionKey && !controller.hasInputRetentionHandler?.()) {
                   controller.updateThread(questionKey, (prev) => ({
                     ...prev,
                     error: null,
@@ -236,7 +251,8 @@ export default function SelectionAnswerWindow({
               {t("Try again")}
             </button>
           </div>
-        ) : waiting ? (
+        ) : null}
+        {waiting && !failure ? (
           <div className="flex items-center gap-2 py-3 text-[12px] text-[var(--muted-foreground)]">
             <Loader2 size={14} className="animate-spin" aria-hidden="true" />
             {t("Little Aven is preparing an explanation.")}
@@ -279,11 +295,11 @@ export default function SelectionAnswerWindow({
           <button
             type="button"
             onClick={onOpenPanel}
-            disabled={!questionKey}
+            disabled={preparing}
             className="inline-flex min-h-[28px] items-center gap-1 rounded-md bg-[var(--primary)] px-2.5 text-[12px] font-medium text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-50"
           >
             <PanelRightOpen size={13} aria-hidden="true" />
-            {t("Continue in Little Aven")}
+            {t(questionKey ? "Continue in Little Aven" : "Ask Little Aven")}
           </button>
         </div>
       </div>

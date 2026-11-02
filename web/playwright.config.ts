@@ -26,6 +26,7 @@ export default defineConfig({
         "**/e2e/turn-lifecycle.audit.ts",
         "**/e2e/multi-worker-turns.audit.ts",
         "**/e2e/lesson-journeys.audit.ts",
+        "**/e2e/explainer-journeys.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -34,6 +35,13 @@ export default defineConfig({
       // stack with `node scripts/e2e-fixture-stack.mjs`, which runs this project.
       name: "lesson-journeys",
       testMatch: "**/e2e/lesson-journeys.audit.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Opt-in only: node scripts/e2e-fixture-stack.mjs --explainer.
+      name: "explainer-journeys",
+      testMatch: "**/e2e/explainer-journeys.audit.ts",
+      retries: 0,
       use: { ...devices["Desktop Chrome"] },
     },
     {

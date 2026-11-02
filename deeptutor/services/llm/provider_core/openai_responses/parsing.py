@@ -109,6 +109,14 @@ def _response_field(response: Any, key: str) -> Any:
     return getattr(response, key, None)
 
 
+def _reported_finish_reason(status: Any, incomplete_reason: str | None = None) -> str:
+    """Strict evidence never inherits the legacy missing/unknown => stop fallback."""
+    status = str(status or "").strip().lower()
+    if status == "incomplete":
+        return map_finish_reason(status, incomplete_reason)
+    return FINISH_REASON_MAP.get(status, status)
+
+
 def _incomplete_reason(response: Any) -> str | None:
     details = _response_field(response, "incomplete_details")
     reason = _response_field(details, "reason")
@@ -540,6 +548,9 @@ def parse_response_output(response: Any) -> LLMResponse:
         content="".join(content_parts) or None,
         tool_calls=tool_calls,
         finish_reason=finish_reason,
+        reported_finish_reason=_reported_finish_reason(
+            response.get("status"), _incomplete_reason(response)
+        ),
         usage=usage,
         reasoning_content=reasoning_content if isinstance(reasoning_content, str) else None,
         provider_specific_fields=provider_specific_fields,
@@ -552,6 +563,7 @@ async def consume_sdk_stream(
     on_reasoning_delta: Callable[[str], Awaitable[None]] | None = None,
     on_provider_event: Callable[[str, dict[str, Any]], None] | None = None,
     on_tool_args_delta: ToolArgsDeltaHook | None = None,
+    terminal_evidence: dict[str, str] | None = None,
 ) -> tuple[str, list[ToolCallRequest], str, dict[str, int], str | None]:
     """Consume an SDK async stream from client.responses.create(stream=True)."""
     content = ""
@@ -646,6 +658,11 @@ async def consume_sdk_stream(
         elif event_type in {"response.completed", "response.incomplete"}:
             response = getattr(event, "response", None) or event
             status = _response_field(response, "status")
+            if terminal_evidence is not None:
+                terminal_evidence["finish_reason"] = _reported_finish_reason(
+                    status or ("completed" if event_type == "response.completed" else "incomplete"),
+                    _incomplete_reason(response),
+                )
             usage_obj = _response_field(response, "usage")
             if status is None and event_type == "response.incomplete":
                 status = "incomplete"

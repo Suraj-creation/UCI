@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { UsageFooter } from "./UsageFooter";
 import { cumulativeMessageUsage, messageUsage } from "./usage-summary";
 import {
   memo,
@@ -10,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -39,7 +39,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { SelectedHistorySession } from "@/components/chat/HistorySessionPicker";
 import type { SelectedQuestionEntry } from "@/components/chat/QuestionBankPicker";
-import { ActivityFold, FoldCaret } from "@/components/activity";
+import { ActivityFold, FoldCaret } from "@/components/activity/ActivityFold";
 import LessonContinue from "@/components/chat/home/LessonContinue";
 import LessonUnits from "@/components/chat/home/LessonUnits";
 import AssistantResponse from "@/components/common/AssistantResponse";
@@ -57,6 +57,7 @@ import { apiFetch, apiUrl } from "@/lib/api";
 import { notify } from "@/lib/notifications";
 import { docIconFor } from "@/lib/doc-attachments";
 import { useVoiceAutoplay } from "@/hooks/useVoiceAutoplay";
+import { speechPlayback, type SpeechLease } from "@/lib/speech-playback";
 import {
   SPEECH_PLAYBACK_FAILURE_MESSAGE,
   SPEECH_TIMEOUT_MESSAGE,
@@ -93,23 +94,14 @@ import {
   type MasteryAnswerRejection,
   type MasteryQuestion,
 } from "@/lib/mastery-question";
-import { SetupCredentialCard } from "@/components/chat/home/SetupCredentialCard";
 import { extractSetupCredential } from "@/lib/setup-signals";
-import { PartnerDraftCard } from "@/components/chat/home/PartnerDraftCard";
 import { extractPartnerDraft } from "@/lib/partner-draft";
 import {
   extractCourseHandoffs,
   stripLeakedHandoffJson,
 } from "@/lib/course-handoff";
 import { extractMasteryHandoffs } from "@/lib/mastery-handoff";
-import ContextReferenceTree, {
-  type ContextTreeItem,
-} from "@/components/chat/home/ContextReferenceTree";
-import {
-  AssistantActivity,
-  NestedTraceFlow,
-  TraceFlow,
-} from "@/features/chat/trace/TracePresentation";
+import type { ContextTreeItem } from "@/components/chat/home/ContextReferenceTree";
 import { hasSettledFinalRound } from "@/features/chat/trace/selectors";
 import type { MessageTraceMetadata } from "@/features/chat/trace/memory";
 import { supportsSubmissionReplacement, type OrphanedFailedTurn } from "@/lib/session-api";
@@ -121,6 +113,33 @@ import {
   isConfirmedResearchFollowup,
   researchFollowupStatus,
 } from "@/lib/deep-research-report";
+
+// These detail surfaces render only for matching message metadata. Keep the
+// answer renderer and all submission/playback ownership on the eager path.
+const AssistantActivity = dynamic(
+  () => import("@/features/chat/trace/TracePresentation").then(module => module.AssistantActivity),
+  { ssr: false },
+);
+const TraceFlow = dynamic(
+  () => import("@/features/chat/trace/TracePresentation").then(module => module.TraceFlow),
+  { ssr: false },
+);
+const UsageFooter = dynamic(
+  () => import("./UsageFooter").then(module => module.UsageFooter),
+  { ssr: false },
+);
+const SetupCredentialCard = dynamic(
+  () => import("@/components/chat/home/SetupCredentialCard").then(module => module.SetupCredentialCard),
+  { ssr: false },
+);
+const PartnerDraftCard = dynamic(
+  () => import("@/components/chat/home/PartnerDraftCard").then(module => module.PartnerDraftCard),
+  { ssr: false },
+);
+const ContextReferenceTree = dynamic(
+  () => import("@/components/chat/home/ContextReferenceTree"),
+  { ssr: false },
+);
 
 const MathAnimatorViewer = dynamic(
   () => import("@/components/math-animator/MathAnimatorViewer"),
@@ -671,6 +690,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   isStreaming,
   lessonReader,
   onExploreUnit,
+  onLessonDisplayed,
   outlineStatus,
   sessionId,
   language,
@@ -699,6 +719,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   lessonReader?: boolean;
   /** Explore one settled unit of this message (Selection Tutor, anchored). */
   onExploreUnit?: (messageId: number, unit: LessonUnit, text: string) => void;
+  onLessonDisplayed?: (messageId: number, units: readonly LessonUnit[]) => void;
   /**
    * Every mastery verdict in the conversation, by question id. Collected once
    * for the whole list because a question answered in the composer is graded a
@@ -931,6 +952,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       rawContent={msg.rawContent ?? msg.content}
       content={content}
       lessonUnits={msg.lessonUnits}
+      onDisplayed={exploreMessageId !== null && onLessonDisplayed ? units => onLessonDisplayed(exploreMessageId, units) : undefined}
       streaming={Boolean(isStreaming)}
       onExplore={
         onExploreUnit && exploreMessageId != null
@@ -1386,7 +1408,6 @@ export function CopyActionButton({
 
 // Speaker button: synthesizes this one reply and plays it. Auto-play of later
 // replies is a Settings preference (`autoPlayFresh`), not a first-click prompt.
-let activePlayback: { owner: object; stop: () => void } | null = null;
 
 async function ttsErrorMessage(resp: Response): Promise<string> {
   try {
@@ -1414,49 +1435,43 @@ export function PlayAudioButton({
   const { t } = useTranslation();
   const { autoplayEnabled } = useVoiceAutoplay(conversationKey);
   const [state, setState] = useState<"idle" | "loading" | "playing">("idle");
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const urlRef = useRef<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const leaseRef = useRef<SpeechLease | null>(null);
   const genRef = useRef(0);
   const autoPlayedRef = useRef(false);
   const playbackOwnerRef = useRef<object>({});
+  const teaching = useSyncExternalStore(speechPlayback.subscribe, speechPlayback.isTeaching, () => false);
 
   const cleanup = useCallback(() => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-    if (urlRef.current) {
-      URL.revokeObjectURL(urlRef.current);
-      urlRef.current = null;
-    }
+    const current = leaseRef.current;
+    leaseRef.current = null;
+    current?.stop();
   }, []);
 
   const stop = useCallback(() => {
     genRef.current += 1;
     cleanup();
     setState("idle");
-    if (activePlayback?.owner === playbackOwnerRef.current) activePlayback = null;
   }, [cleanup]);
 
   const play = useCallback(async () => {
-    activePlayback?.stop();
     const gen = ++genRef.current;
-    abortRef.current?.abort();
-    const ac = new AbortController();
-    abortRef.current = ac;
-    activePlayback = { owner: playbackOwnerRef.current, stop };
+    const lease = speechPlayback.claim(playbackOwnerRef.current, "ordinary", {
+      onStarted: () => { if (gen === genRef.current) setState("playing"); },
+      onEnded: () => { if (gen === genRef.current) { leaseRef.current = null; setState("idle"); } },
+      onStopped: () => { if (gen === genRef.current) { genRef.current++; leaseRef.current = null; setState("idle"); } },
+      onError: () => { if (gen === genRef.current) { notify(t(SPEECH_PLAYBACK_FAILURE_MESSAGE), { tone: "error" }); stop(); } },
+    });
+    if (!lease) return;
+    leaseRef.current = lease;
     setState("loading");
     try {
       const resp = await apiFetch(apiUrl("/api/voice/tts"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: content }),
-        signal: ac.signal,
+        signal: lease.signal,
       });
-      if (gen !== genRef.current) return;
+      if (gen !== genRef.current || lease.signal.aborted) return;
       if (!resp.ok) {
         const detail = await ttsErrorMessage(resp);
         if (gen !== genRef.current) return;
@@ -1468,34 +1483,8 @@ export function PlayAudioButton({
         return;
       }
       const blob = await resp.blob();
-      if (gen !== genRef.current) return;
-      if (urlRef.current) {
-        URL.revokeObjectURL(urlRef.current);
-        urlRef.current = null;
-      }
-      const url = URL.createObjectURL(blob);
-      urlRef.current = url;
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => {
-        if (gen !== genRef.current) return;
-        setState("idle");
-        cleanup();
-        if (activePlayback?.owner === playbackOwnerRef.current) activePlayback = null;
-      };
-      audio.onerror = () => {
-        if (gen !== genRef.current) return;
-        notify(t(SPEECH_PLAYBACK_FAILURE_MESSAGE), {
-          tone: "error",
-        });
-        stop();
-      };
-      await audio.play();
-      if (gen !== genRef.current) {
-        audio.pause();
-        return;
-      }
-      setState("playing");
+      if (gen !== genRef.current || lease.signal.aborted) return;
+      await lease.play(blob);
     } catch (err) {
       if (gen !== genRef.current) return;
       if (err instanceof Error && err.name === "AbortError") return;
@@ -1504,7 +1493,7 @@ export function PlayAudioButton({
       });
       stop();
     }
-  }, [cleanup, content, stop, t]);
+  }, [content, stop, t]);
 
   const handleClick = useCallback(() => {
     if (state === "playing" || state === "loading") {
@@ -1516,18 +1505,18 @@ export function PlayAudioButton({
 
   // Auto-play a freshly-generated reply when Settings auto-play is on.
   useEffect(() => {
+    if (autoPlayFresh && teaching && content.trim()) { autoPlayedRef.current = true; return; }
     if (!autoPlayFresh || !autoplayEnabled) return;
     if (autoPlayedRef.current) return;
     if (!content.trim()) return;
     autoPlayedRef.current = true;
     const id = window.setTimeout(() => void play(), 0);
     return () => window.clearTimeout(id);
-  }, [autoPlayFresh, autoplayEnabled, content, play]);
+  }, [autoPlayFresh, autoplayEnabled, content, play, teaching]);
 
   useEffect(() => () => {
     genRef.current += 1;
     cleanup();
-    if (activePlayback?.owner === playbackOwnerRef.current) activePlayback = null;
   }, [cleanup]);
 
   return (
@@ -2084,7 +2073,9 @@ export const ChatMessageList = memo(function ChatMessageList({
   onReleaseMessageTrace,
   lessonReader = false,
   onExploreUnit,
+  onLessonDisplayed,
   lessonGeneration = false,
+  allowSourceChanges = true,
   lessonMode = false,
   onContinueLesson,
 }: {
@@ -2094,6 +2085,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   language?: string;
   onCopyAssistantMessage: CopyHandler;
   onRegenerateMessage: () => void;
+  allowSourceChanges?: boolean;
   /** True when the last turn failed (not cancelled) and streaming has
    *  stopped. Drives the Resend affordance on the trailing assistant. */
   canResendLastTurn?: boolean;
@@ -2158,6 +2150,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   /** Reader flag on AND the session is in lesson mode. */
   lessonReader?: boolean;
   onExploreUnit?: (messageId: number, unit: LessonUnit, text: string) => void;
+  onLessonDisplayed?: (messageId: number, units: readonly LessonUnit[]) => void;
   /** Generation flag on AND the session in lesson mode: show Continue. */
   lessonGeneration?: boolean;
   lessonMode?: boolean;
@@ -2470,6 +2463,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         );
         const isLastAssistant = i === lastRenderedAssistantIndex;
         const showRegenerate =
+          allowSourceChanges &&
           !isStreaming &&
           isLastAssistant &&
           Boolean(pairedUserMessage) &&
@@ -2518,6 +2512,7 @@ export const ChatMessageList = memo(function ChatMessageList({
                 isStreaming={isActiveAssistant}
                 lessonReader={lessonReader}
                 onExploreUnit={onExploreUnit}
+                onLessonDisplayed={onLessonDisplayed}
                 outlineStatus={outlineStatusByIndex.get(i)}
                 sessionId={sessionId}
                 language={language}

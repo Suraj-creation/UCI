@@ -1,5 +1,13 @@
 # services/voice
 
+## Isolated Interactive capture candidate (2026-11-02)
+
+The browser prototype supplies finite WAV bytes to the unchanged configured STT
+facade. It does not add streaming recognition, change providers or bypass strict
+whole-narration synthesis. Browser signal/HTTP cancellation does not prove provider
+or server retirement. Live provider/microphone/acoustic validation is explicitly
+deferred; no latency or echo qualification follows from deterministic PCM tests.
+
 ## Overview
 
 Voice normalizes TTS/STT provider calls. Math verbalization is a TTS input projection; cue transcription preserves native alignment when the selected adapter supports it. Providers without timing fall back to explicitly untimed text cues rather than manufacturing timestamps.
@@ -17,10 +25,12 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/voice/discovery.py` | Live voice discovery. No bundled voice IDs, guessed endpoints or static fallback. |
 | `deeptutor/services/voice/options.py` | Speech parameter hints, shared by settings and runtime defaults. |
 | `deeptutor/services/voice/preview.py` | A transient TTS audition: explicit draft selection and no runtime writes. |
+| `deeptutor/services/voice/preparation.py` | Strict spoken-prose preparation, immutable coverage receipt, bounded audio validation for derived narration. |
 | `deeptutor/services/voice/speech_text.py` | LaTeX/math verbalizer for the TTS pre-layer. |
 | `deeptutor/services/voice/adapters/__init__.py` | Voice adapter registry. |
+| `deeptutor/services/voice/adapters/azure_realtime.py` | Finite Azure text-input narration with verified transcripts and one WAV result. |
 | `deeptutor/services/voice/adapters/dashscope.py` | Native Aliyun DashScope voice adapters. |
-| `deeptutor/services/voice/adapters/gemini.py` | Native Gemini speech synthesis through ``generateContent`` audio output. |
+| `deeptutor/services/voice/adapters/gemini.py` | Native Gemini speech synthesis and completed-clip transcription through ``generateContent``. |
 | `deeptutor/services/voice/adapters/mimo.py` | MiMo preset speech through chat completions, with base64 audio output. |
 | `deeptutor/services/voice/adapters/minimax.py` | Native MiniMax synchronous speech synthesis with hex-encoded audio. |
 | `deeptutor/services/voice/adapters/openai_compat.py` | OpenAI-compatible HTTP adapters for TTS and STT. |
@@ -28,7 +38,40 @@ Every source file owned by this contract is listed below; nested packages are in
 
 ## Interface
 
+The explicit `azure_realtime` TTS binding supports the deployed `gpt-realtime`
+model through Azure's GA `/openai/v1/realtime` WebSocket surface. It sends only
+text messages and audio-output configuration, never microphone data, capture
+requests or STT configuration. The existing synthesis timeout/cancellation
+boundary owns the connection and closes it on cancellation or failure.
+
+The adapter segments input into bounded responses without dropping characters.
+Each response must finish successfully, contain valid nonempty PCM and report
+a matching transcript before its audio may join the single 24 kHz mono WAV.
+Paraphrased, partial, invalid or over-budget output fails without returning
+partial media. Existing strict source/narration hashes, speech receipts and
+browser whole-delivery verification remain required. This provider does not
+enable Interactive Mode or create another conversation store/player.
+
+Protocol reference: [Azure text-in/audio-out Realtime API](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/realtime-audio-websockets).
+
+`preview.narration_failure_detail` classifies strict speech failures using HTTP
+status and only known quota identifiers from structured provider JSON. It emits
+fixed recovery codes and application-authored copy, without echoing upstream
+text. Both `insufficient_quota` and `credit_balance_exhausted` identify exhausted
+credit rather than a retryable rate limit. Existing ordinary TTS/STT adapters,
+provider selection and strict whole-narration validation remain authoritative.
+
+`synthesize_narration(script: str, *, narration_revision: str, target_revision: str) -> NarrationAudioEnvelope` is the additive strict facade. It resolves TTS configuration once, calls `prepare_narration`, verifies the raw UTF-8 script digest against the accepted revision, and sends the exact prepared text directly through the adapter timeout wrapper. It never calls the ordinary Markdown cleaner or math verbalizer. Gemini with nonempty instructions is rejected because its adapter prepends those instructions to spoken input. Other ordinary TTS behavior is unchanged.
+
+`prepare_narration(text: str, *, configured_max_input_chars: int) -> PreparedNarration` accepts `spoken_prose_v1`: paragraphs explaining all code, tables and mathematics in words. It rejects code markup/indentation, pipes, images, links/HTML, TeX, unsupported mathematical notation and non-whitespace control/format characters. Permitted transformations are NFC, CRLF to LF, equivalent horizontal whitespace collapse and outer trimming. Newline paragraphs remain intact. Hashes use UTF-8 and character counts use Unicode code points. `narration_budget` is `min(3000, configured positive integer limit)`; invalid/nonpositive limits fail recoverably. Nothing is truncated or silently removed. The narration generator owns at most one whole-script rewrite; the voice service never segments or rewrites.
+
+`NarrationSpeechReceipt` fields are `v=1`, `narration_revision`, `target_revision`, raw/prepared script SHA-256 and character counts, `preparation_policy=spoken_prose_v1`, `preparation_version=1`, `effective_budget`, `coverage=whole`, `truncated=false`, audio SHA-256 and media type. `NarrationAudioEnvelope` contains `audio_base64`, `media_type` and `receipt`. The receipt proves accepted synthesis-input coverage, not pronunciation or teaching quality.
+
+`validate_narration_audio` requires `prepared_script_chars` and rejects empty, oversized (20 MiB decoded maximum), unsupported or unusable output. Complete PCM WAV containers are parsed and frame/chunk lengths checked; explicit PCM16 little-endian parameters are validated and wrapped as WAV before hashing. Compressed containers require a full bounded FFmpeg decode to null output, with a 15-second timeout, discarded stderr and bounded progress output; missing FFmpeg is a recoverable provider error. The complete WAV frame duration or final successful FFmpeg decoded duration must reach `max(0.05, prepared_script_chars / 100)` seconds, using Unicode code-point counts. This extremely generous 100-character-per-second floor is an engineering guard against absurdly short results, not a measured provider limit, speech-quality assessment or proof that every clause was audible. No audio is truncated to fit the guard, and receipt fields remain unchanged. The application route revalidates source/model policy after this await before returning media.
+
 `synthesize_speech`, `transcribe_audio` and `transcribe_audio_cues` resolve configuration and dispatch separate TTS/STT adapter registries. `verbalize_latex_for_speech` prepares reader-facing speech without changing source documents.
+
+`GeminiSTTAdapter` uses the dedicated `gemini-3.5-transcribe` model through native `generateContent` for completed clips. It sends base64 `inlineData` with MIME parameters removed, explicitly requests `audioTranscriptionConfig.mode: VERBATIM`, and supplies an optional language hint as `languageCodes`. It sends no instruction text. Native Google connections use `x-goog-api-key`; gateways retain the existing Gemini Bearer convention and `/openai` suffix normalization. Successful results require a `STOP` candidate and string `audioTranscription.text` or ordinary non-thought `text` parts, joined in order. An explicit empty string is valid silence; missing/malformed transcription, thought parts, and unknown or truncated completion are provider errors. This adapter adds no live stream, onset detection, timing, or retries; cue calls retain the base untimed fallback. Protocol: [Google audio transcription](https://ai.google.dev/gemini-api/docs/generate-content/transcribe).
 
 The following selectors identify implementation owners. Signatures retain source defaults and annotations; class entries identify construction/value boundaries.
 
@@ -76,6 +119,8 @@ The following selectors identify implementation owners. Signatures retain source
 - `async DashScopeSTTAdapter.transcribe(self, audio: bytes, config: STTConfig, *, filename: str='audio.webm', content_type: str='application/octet-stream') -> str` — [deeptutor/services/voice/adapters/dashscope.py:DashScopeSTTAdapter.transcribe].
 - `GeminiTTSAdapter` (BaseTTSAdapter) — [deeptutor/services/voice/adapters/gemini.py:GeminiTTSAdapter]. Synthesize Google prebuilt voices through native ``generateContent``.
 - `async GeminiTTSAdapter.synthesize(self, text: str, config: TTSConfig) -> tuple[bytes, str]` — [deeptutor/services/voice/adapters/gemini.py:GeminiTTSAdapter.synthesize]. Return WAV-wrapped (or raw) PCM16 24 kHz audio from the audio modality.
+- `GeminiSTTAdapter` (BaseSTTAdapter) — [deeptutor/services/voice/adapters/gemini.py:GeminiSTTAdapter]. Transcribe a completed clip with native Gemini transcription.
+- `async GeminiSTTAdapter.transcribe(self, audio: bytes, config: STTConfig, *, filename: str='audio.webm', content_type: str='application/octet-stream') -> str` — [deeptutor/services/voice/adapters/gemini.py:GeminiSTTAdapter.transcribe].
 - `MiMoTTSAdapter` (BaseTTSAdapter) — [deeptutor/services/voice/adapters/mimo.py:MiMoTTSAdapter]. Synthesize MiMo preset voices using non-streaming chat audio output.
 - `async MiMoTTSAdapter.synthesize(self, text: str, config: TTSConfig) -> tuple[bytes, str]` — [deeptutor/services/voice/adapters/mimo.py:MiMoTTSAdapter.synthesize]. Return decoded WAV or 24 kHz mono PCM16 audio.
 - `MiniMaxTTSAdapter` (BaseTTSAdapter) — [deeptutor/services/voice/adapters/minimax.py:MiniMaxTTSAdapter]. Synthesize audio through the MiniMax text-to-audio HTTP API.
@@ -141,6 +186,10 @@ The table records surrounding local branch/exception contexts, not a claim that 
 Sends audio/text to configured providers, receives/materializes audio and may use temporary/conversion resources in adapters. Adapter caches are process state; downstream API/UI owns playback.
 
 ## Verification
+
+- Native Gemini regression coverage in `tests/services/test_gemini_voice.py` includes linked catalog-to-facade dispatch, actual auth/MIME/language/VERBATIM request shape, split transcription parts, explicit silence, HTTP/timeout failures and incomplete/malformed result rejection. These checks mock transport and do not establish live microphone quality.
+
+- I4 fixtures in `tests/services/test_narration_preparation.py` verify exact final-clause input, one config resolution, no lossy normalization, unsupported essential reasoning in code/table/math, invalid budgets, script revision mismatch and unusable audio. Provider adapters have no new live or audible end-clause qualification; fake adapter input assertions do not establish acoustic delivery.
 
 - Static evidence: owned Python sources were parsed with the standard-library AST; package selectors and file ownership are checked without importing application modules. Runtime behavior and optional-provider compatibility still require executable checks.
 - No package-specific test directory was established at `tests/services/voice`; use the repository test index to select integration coverage. No application tests were run.

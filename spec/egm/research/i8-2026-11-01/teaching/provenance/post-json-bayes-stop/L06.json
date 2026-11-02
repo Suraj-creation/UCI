@@ -1,0 +1,4178 @@
+{
+  "id": "L06",
+  "area": "mathematics",
+  "topic": "Bayes theorem",
+  "prompt": "Teach me Bayes' theorem properly: derive it, explain each term, and build intuition with an example.\nFor this first stretch teach only ONE foundational concept. Use exactly one heading and exactly one paragraph, with any notation inline. Do not use lists, fenced code or display math; keep the visual reference under 900 characters. End with a Next: line and wait for Continue. Do not call tools.",
+  "followup": "Work a numerical example and distinguish the prior, likelihood and posterior.",
+  "status": "incomplete",
+  "contentMode": "real",
+  "excludedBackgroundTasks": [
+    "chat_starters",
+    "chat_ask_hint"
+  ],
+  "media": "deterministic silent PCM/native Audio at 8x; no acoustic claim",
+  "provenance": {
+    "acceptedStage": "fresh final post-prompt-fix experiment",
+    "cleanOverallFirstAttempt": false,
+    "priorFailures": [
+      {
+        "turnId": "turn_4980c592f1894338b6bbd928ac320aa3",
+        "classification": "unsupported_format",
+        "source": "read-only exact application-message replay"
+      },
+      {
+        "turnId": "turn_9648a9f0cbdb412880112b7cb5a78867",
+        "classification": "unsupported_format",
+        "explicitResumeActions": 1,
+        "silentRestoreMs": 4210
+      }
+    ],
+    "noExactOldSourceRecoveryClaim": true
+  },
+  "toolSetup": {
+    "selection": [],
+    "changedByNormalUI": 0,
+    "route": "/settings/tools",
+    "verifiedBy": "/api/tools"
+  },
+  "preparedRuntime": {
+    "contentMode": "real",
+    "flags": {
+      "explorations": true,
+      "reader": true,
+      "generation": true,
+      "selection_actions": true,
+      "explainer": true,
+      "quiet": true,
+      "interactive": false
+    },
+    "excludedBackgroundTasks": [
+      "chat_starters",
+      "chat_ask_hint"
+    ],
+    "backgroundFixtureCalls": {
+      "chat_starters": 0,
+      "chat_ask_hint": 0
+    }
+  },
+  "initialResources": {
+    "readyAt": 1793542638859,
+    "finiteInitialAPIResources": [
+      {
+        "pathname": "/api/settings",
+        "startedAt": 1793542631165,
+        "status": 200,
+        "finishedAt": 1793542631181
+      },
+      {
+        "pathname": "/api/task-board",
+        "startedAt": 1793542631165,
+        "status": 200,
+        "finishedAt": 1793542631236
+      },
+      {
+        "pathname": "/api/auth/status",
+        "startedAt": 1793542631515,
+        "status": 200,
+        "finishedAt": 1793542631966
+      },
+      {
+        "pathname": "/api/system/update",
+        "startedAt": 1793542631515,
+        "status": 200,
+        "finishedAt": 1793542632490
+      },
+      {
+        "pathname": "/api/settings/workspace/registrations",
+        "startedAt": 1793542631516,
+        "status": 200,
+        "finishedAt": 1793542632041
+      },
+      {
+        "pathname": "/api/sessions",
+        "startedAt": 1793542631516,
+        "status": 200,
+        "finishedAt": 1793542632084
+      },
+      {
+        "pathname": "/api/courses",
+        "startedAt": 1793542631517,
+        "status": 200,
+        "finishedAt": 1793542632063
+      },
+      {
+        "pathname": "/api/mastery-paths/topics/index",
+        "startedAt": 1793542631517,
+        "status": 200,
+        "finishedAt": 1793542632102
+      },
+      {
+        "pathname": "/api/reading/workspaces/index",
+        "startedAt": 1793542631517,
+        "status": 200,
+        "finishedAt": 1793542632101
+      },
+      {
+        "pathname": "/api/partners",
+        "startedAt": 1793542631519,
+        "status": 200,
+        "finishedAt": 1793542632133
+      },
+      {
+        "pathname": "/api/partner-groups",
+        "startedAt": 1793542631519,
+        "status": 200,
+        "finishedAt": 1793542632139
+      },
+      {
+        "pathname": "/api/dashboard/suggestions",
+        "startedAt": 1793542631519,
+        "status": 200,
+        "finishedAt": 1793542632191
+      },
+      {
+        "pathname": "/api/capabilities/registered",
+        "startedAt": 1793542631519,
+        "status": 200,
+        "finishedAt": 1793542638281
+      },
+      {
+        "pathname": "/api/sessions/capabilities",
+        "startedAt": 1793542631519,
+        "status": 200,
+        "finishedAt": 1793542632192
+      },
+      {
+        "pathname": "/api/settings/workspace/registrations",
+        "startedAt": 1793542631519,
+        "status": 200,
+        "finishedAt": 1793542632453
+      },
+      {
+        "pathname": "/api/settings/workspace/resources",
+        "startedAt": 1793542631519,
+        "status": 200,
+        "finishedAt": 1793542632517
+      },
+      {
+        "pathname": "/api/settings/llm-options",
+        "startedAt": 1793542631519,
+        "status": 200,
+        "finishedAt": 1793542632232
+      },
+      {
+        "pathname": "/api/settings/chat-attachments",
+        "startedAt": 1793542631520,
+        "status": 200,
+        "finishedAt": 1793542632268
+      },
+      {
+        "pathname": "/api/knowledge-bases/list",
+        "startedAt": 1793542631520,
+        "status": 200,
+        "finishedAt": 1793542632319
+      },
+      {
+        "pathname": "/api/tools",
+        "startedAt": 1793542631521,
+        "status": 200,
+        "finishedAt": 1793542632490
+      },
+      {
+        "pathname": "/api/subagents/settings",
+        "startedAt": 1793542631521,
+        "status": 200,
+        "finishedAt": 1793542632352
+      }
+    ],
+    "strategy": "Normal finite fetch/XHR completion +500ms quiet window; persistent event stream excluded"
+  },
+  "rootSessionId": "unified_1793542639268_ea7a3a88",
+  "source": {
+    "id": 20,
+    "session_id": "unified_1793542639268_ea7a3a88",
+    "role": "assistant",
+    "content": "# Conditional Probability\n\nConditional probability measures the likelihood of an event A occurring given that another event B has already happened, written as P(A|B). It captures how our knowledge of B influences the chance of A. Formally, P(A|B) is defined as the probability of both A and B happening together, P(A ∩ B), divided by the probability of B alone, P(B), assuming P(B) > 0. This ratio adjusts the sample space to only those outcomes where B occurs, focusing on how A behaves within that restricted context. Understanding conditional probability is essential because Bayes' theorem fundamentally relates these conditional probabilities in a powerful way. Next: Deriving Bayes' theorem from conditional probabilities.",
+    "capability": "chat",
+    "events": [
+      {
+        "type": "result",
+        "source": "chat",
+        "stage": "",
+        "content": "",
+        "metadata": {
+          "response": "# Conditional Probability\n\nConditional probability measures the likelihood of an event A occurring given that another event B has already happened, written as P(A|B). It captures how our knowledge of B influences the chance of A. Formally, P(A|B) is defined as the probability of both A and B happening together, P(A ∩ B), divided by the probability of B alone, P(B), assuming P(B) > 0. This ratio adjusts the sample space to only those outcomes where B occurs, focusing on how A behaves within that restricted context. Understanding conditional probability is essential because Bayes' theorem fundamentally relates these conditional probabilities in a powerful way. Next: Deriving Bayes' theorem from conditional probabilities.",
+          "completed": true,
+          "engine": "agent_loop",
+          "rounds": 1,
+          "settlement_rounds": 0,
+          "tool_steps": 0,
+          "metadata": {
+            "context_budget": {
+              "window": 1047576,
+              "window_estimated": false,
+              "used_tokens": 8042,
+              "free_tokens": 1039534,
+              "model": "gpt-4.1-mini",
+              "counter": "cl100k_base",
+              "deferred_tool_count": 0,
+              "segments": [
+                {
+                  "key": "system_tools",
+                  "tokens": 3199
+                },
+                {
+                  "key": "messages",
+                  "tokens": 1778
+                },
+                {
+                  "key": "tool_manifest",
+                  "tokens": 1419
+                },
+                {
+                  "key": "system_prompt",
+                  "tokens": 665
+                },
+                {
+                  "key": "skills",
+                  "tokens": 416
+                },
+                {
+                  "key": "capability",
+                  "tokens": 363
+                },
+                {
+                  "key": "workspace",
+                  "tokens": 202
+                }
+              ]
+            },
+            "cost_summary": {
+              "total_cost_usd": 0.17228999999999997,
+              "total_tokens": 5597,
+              "total_calls": 1,
+              "prompt_tokens": 5451,
+              "completion_tokens": 146
+            },
+            "usage_summary": {
+              "prompt_tokens": 5451,
+              "completion_tokens": 146,
+              "total_tokens": 5597,
+              "cache_read_input_tokens": 0,
+              "cache_creation_input_tokens": 0,
+              "reasoning_tokens": 0,
+              "duration_seconds": 4.114145700004883,
+              "total_calls": 1,
+              "cache_reported_calls": 1,
+              "cache_input_tokens": 5451,
+              "cache_hit_rate": 0,
+              "ttft_seconds": 2.957299800007604,
+              "ttft_calls": 1,
+              "generation_seconds": 1.1527930999873206,
+              "timed_completion_tokens": 146,
+              "tokens_per_second": 126.64891904853164,
+              "estimated_calls": 0,
+              "call_details": [
+                {
+                  "call_id": "877730f806334c36b26fdfea8b8ecb0b",
+                  "prompt_tokens": 5451,
+                  "completion_tokens": 146,
+                  "total_tokens": 5597,
+                  "cache_read_input_tokens": 0,
+                  "reasoning_tokens": 0,
+                  "model": "gpt-4.1-mini",
+                  "provider": "azure_openai",
+                  "status": "completed",
+                  "estimated": false,
+                  "duration_seconds": 4.114145700004883,
+                  "ttft_seconds": 2.957299800007604,
+                  "generation_seconds": 1.1527930999873206,
+                  "tokens_per_second": 126.64891904853164,
+                  "cache_hit_rate": 0
+                }
+              ]
+            }
+          }
+        },
+        "session_id": "unified_1793542639268_ea7a3a88",
+        "turn_id": "turn_1793542639317_2d928189a2",
+        "seq": 150,
+        "timestamp": 1793542646.0149145
+      },
+      {
+        "type": "done",
+        "source": "chat",
+        "stage": "",
+        "content": "",
+        "metadata": {
+          "status": "completed",
+          "usage_summary": {
+            "prompt_tokens": 5451,
+            "completion_tokens": 146,
+            "total_tokens": 5597,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 0,
+            "duration_seconds": 4.114145700004883,
+            "total_calls": 1,
+            "cache_reported_calls": 1,
+            "cache_input_tokens": 5451,
+            "cache_hit_rate": 0,
+            "ttft_seconds": 2.957299800007604,
+            "ttft_calls": 1,
+            "generation_seconds": 1.1527930999873206,
+            "timed_completion_tokens": 146,
+            "tokens_per_second": 126.64891904853164,
+            "estimated_calls": 0,
+            "call_details": [
+              {
+                "call_id": "877730f806334c36b26fdfea8b8ecb0b",
+                "prompt_tokens": 5451,
+                "completion_tokens": 146,
+                "total_tokens": 5597,
+                "cache_read_input_tokens": 0,
+                "reasoning_tokens": 0,
+                "model": "gpt-4.1-mini",
+                "provider": "azure_openai",
+                "status": "completed",
+                "estimated": false,
+                "duration_seconds": 4.114145700004883,
+                "ttft_seconds": 2.957299800007604,
+                "generation_seconds": 1.1527930999873206,
+                "tokens_per_second": 126.64891904853164,
+                "cache_hit_rate": 0
+              }
+            ]
+          },
+          "user_message_id": 19,
+          "assistant_message_id": 20,
+          "lesson_units": {
+            "v": "lu1",
+            "status": "ok",
+            "reason": null,
+            "units": [
+              {
+                "id": "1-4aa48ee1",
+                "start": 0,
+                "end": 728,
+                "kind": "section"
+              }
+            ]
+          },
+          "lesson": {
+            "stretch": true,
+            "next": null
+          }
+        },
+        "session_id": "unified_1793542639268_ea7a3a88",
+        "turn_id": "turn_1793542639317_2d928189a2",
+        "seq": 151,
+        "timestamp": 1793542646.0149145
+      }
+    ],
+    "attachments": [],
+    "metadata": {
+      "turn_status": "completed",
+      "lesson_units": {
+        "v": "lu1",
+        "status": "ok",
+        "reason": null,
+        "units": [
+          {
+            "id": "1-4aa48ee1",
+            "start": 0,
+            "end": 728,
+            "kind": "section"
+          }
+        ]
+      },
+      "lesson": {
+        "stretch": true,
+        "next": null
+      }
+    },
+    "created_at": 1793542646.0264733,
+    "parent_message_id": 19,
+    "trace": {
+      "turn_id": "turn_1793542639317_2d928189a2",
+      "total": 151,
+      "last_seq": 151,
+      "truncated": true,
+      "started_at": 1793542639.3346603,
+      "ended_at": 1793542646.0149145
+    }
+  },
+  "unit": {
+    "id": "1-4aa48ee1",
+    "start": 0,
+    "end": 728,
+    "kind": "section"
+  },
+  "error": "Provider/protocol failure; no automatic rerun",
+  "failureDOM": {
+    "pathname": "/chat/unified_1793542639268_ea7a3a88",
+    "timeline": [],
+    "quietControls": true,
+    "quietStatus": "Audio lesson paused. Retry or continue reading.",
+    "readOnlyState": {
+      "messageProps": [
+        {
+          "component": "",
+          "messages": [
+            {
+              "id": 19,
+              "role": "user",
+              "parentMessageId": null,
+              "contentChars": 396,
+              "rawEqualsContent": true,
+              "quietIntent": {
+                "experience_id": "d82cb544-9023-4acf-8a15-1834a5ca31fe",
+                "intent_id": "109f34ae-0cb9-41f5-a899-d81dabcacf27",
+                "epoch": 1
+              },
+              "learningMode": "quiet"
+            },
+            {
+              "id": 20,
+              "role": "assistant",
+              "parentMessageId": 19,
+              "turnId": "turn_1793542639317_2d928189a2",
+              "turnStatus": "completed",
+              "traceTurnId": "turn_1793542639317_2d928189a2",
+              "rawContentChars": 728,
+              "contentChars": 728,
+              "rawEqualsContent": true,
+              "lessonUnits": {
+                "v": "lu1",
+                "status": "ok",
+                "reason": null,
+                "units": [
+                  {
+                    "id": "1-4aa48ee1",
+                    "start": 0,
+                    "end": 728,
+                    "kind": "section"
+                  }
+                ]
+              },
+              "eventTypes": [
+                "stage_start",
+                "progress",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "progress",
+                "stage_end",
+                "result"
+              ]
+            }
+          ]
+        },
+        {
+          "component": "",
+          "messages": [
+            {
+              "id": 19,
+              "role": "user",
+              "parentMessageId": null,
+              "contentChars": 396,
+              "rawEqualsContent": true,
+              "quietIntent": {
+                "experience_id": "d82cb544-9023-4acf-8a15-1834a5ca31fe",
+                "intent_id": "109f34ae-0cb9-41f5-a899-d81dabcacf27",
+                "epoch": 1
+              },
+              "learningMode": "quiet"
+            },
+            {
+              "id": 20,
+              "role": "assistant",
+              "parentMessageId": 19,
+              "turnId": "turn_1793542639317_2d928189a2",
+              "turnStatus": "completed",
+              "traceTurnId": "turn_1793542639317_2d928189a2",
+              "rawContentChars": 728,
+              "contentChars": 728,
+              "rawEqualsContent": true,
+              "lessonUnits": {
+                "v": "lu1",
+                "status": "ok",
+                "reason": null,
+                "units": [
+                  {
+                    "id": "1-4aa48ee1",
+                    "start": 0,
+                    "end": 728,
+                    "kind": "section"
+                  }
+                ]
+              },
+              "eventTypes": [
+                "stage_start",
+                "progress",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "content",
+                "progress",
+                "stage_end",
+                "result"
+              ]
+            }
+          ]
+        }
+      ],
+      "coordinators": [
+        {
+          "enabled": true,
+          "phase": "failed",
+          "experience": {
+            "v": 1,
+            "id": "d82cb544-9023-4acf-8a15-1834a5ca31fe",
+            "scope": "[\"single-user\",\"\"]",
+            "rootSessionId": "unified_1793542639268_ea7a3a88",
+            "mode": "quiet"
+          },
+          "restorationSequence": 0,
+          "runAuthorized": false,
+          "pending": null,
+          "epoch": 4,
+          "persistence": "saved",
+          "target": {
+            "kind": "home_unit",
+            "key": "unified_1793542639268_ea7a3a88:20:1-4aa48ee1",
+            "revision": "4aa48ee119f69d241bb429161fd37bcdffec502e738e4398cb833c3282e1ffe5",
+            "source": {
+              "sessionId": "unified_1793542639268_ea7a3a88",
+              "messageId": "20",
+              "unitId": "1-4aa48ee1",
+              "revision": "4aa48ee119f69d241bb429161fd37bcdffec502e738e4398cb833c3282e1ffe5"
+            }
+          }
+        },
+        {
+          "enabled": true,
+          "phase": "failed",
+          "experience": {
+            "v": 1,
+            "id": "d82cb544-9023-4acf-8a15-1834a5ca31fe",
+            "scope": "[\"single-user\",\"\"]",
+            "rootSessionId": "unified_1793542639268_ea7a3a88",
+            "mode": "quiet"
+          },
+          "restorationSequence": 0,
+          "runAuthorized": false,
+          "pending": null,
+          "epoch": 4,
+          "persistence": "saved",
+          "target": {
+            "kind": "home_unit",
+            "key": "unified_1793542639268_ea7a3a88:20:1-4aa48ee1",
+            "revision": "4aa48ee119f69d241bb429161fd37bcdffec502e738e4398cb833c3282e1ffe5",
+            "source": {
+              "sessionId": "unified_1793542639268_ea7a3a88",
+              "messageId": "20",
+              "unitId": "1-4aa48ee1",
+              "revision": "4aa48ee119f69d241bb429161fd37bcdffec502e738e4398cb833c3282e1ffe5"
+            }
+          }
+        }
+      ]
+    },
+    "unitIds": [
+      "1-4aa48ee1"
+    ]
+  },
+  "nativeMedia": {
+    "events": [],
+    "micCalls": 0,
+    "guards": []
+  },
+  "evidence": {
+    "starts": [
+      {
+        "workspace_id": null,
+        "content": "Teach me Bayes' theorem properly: derive it, explain each term, and build intuition with an example.\nFor this first stretch teach only ONE foundational concept. Use exactly one heading and exactly one paragraph, with any notation inline. Do not use lists, fenced code or display math; keep the visual reference under 900 characters. End with a Next: line and wait for Continue. Do not call tools.",
+        "client_submission_id": "8557da20-99f9-4270-9e3f-23b7a5e43934",
+        "capability": null,
+        "session_id": null,
+        "tools": [],
+        "knowledge_bases": [],
+        "language": "en",
+        "config": {
+          "_resource_reuse": {
+            "attachments": false,
+            "books": false,
+            "reading": false,
+            "notebooks": false,
+            "chat_history": false,
+            "my_agents": false,
+            "question_bank": false,
+            "memory": false,
+            "knowledge": true,
+            "persona": true,
+            "agent": true,
+            "partner": true,
+            "partner_group": true,
+            "skills": true,
+            "mcp": true
+          },
+          "_persistent_knowledge_bases": []
+        },
+        "attachments": [],
+        "notebook_references": [],
+        "history_references": [],
+        "partner_group_references": [],
+        "question_notebook_references": [],
+        "book_references": [],
+        "reading_references": [],
+        "memory_references": [],
+        "skills": [],
+        "mcp": [],
+        "persona": "",
+        "llm_selection": {
+          "profile_id": "i8-azure",
+          "model_id": "i8-teacher"
+        },
+        "workspace_mode": "",
+        "mastery_path_id": null,
+        "mastery_session_mode": null,
+        "mastery_path_lease_managed": false,
+        "mastery_answer": null,
+        "mastery_skip": null,
+        "reading_material_id": null,
+        "reading_material_revision": null,
+        "reading_workspace_id": null,
+        "reading_viewport": null,
+        "timed_media_id": null,
+        "timed_media_viewport": null,
+        "course_id": null,
+        "persist_user_message": true,
+        "regenerate": false,
+        "regenerated_from_message_id": null,
+        "superseded_turn_id": null,
+        "followup_question_context": null,
+        "selection_tutor_context": null,
+        "subagent_consult_budget": null,
+        "auto_route": null,
+        "lesson_start": true,
+        "learning_mode": "quiet",
+        "explanation_intent": {
+          "experience_id": "d82cb544-9023-4acf-8a15-1834a5ca31fe",
+          "intent_id": "109f34ae-0cb9-41f5-a899-d81dabcacf27",
+          "epoch": 1
+        },
+        "type": "start_turn",
+        "protocol_version": "2.0"
+      },
+      {
+        "workspace_id": "",
+        "content": "Explain the displayed concept.",
+        "client_submission_id": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "capability": "explanation_narration",
+        "session_id": "unified_1793542639268_ea7a3a88",
+        "tools": [],
+        "knowledge_bases": [],
+        "language": null,
+        "config": {},
+        "attachments": [],
+        "notebook_references": [],
+        "history_references": [],
+        "partner_group_references": [],
+        "question_notebook_references": [],
+        "book_references": [],
+        "reading_references": [],
+        "memory_references": [],
+        "skills": [],
+        "mcp": [],
+        "persona": null,
+        "llm_selection": null,
+        "workspace_mode": null,
+        "mastery_path_id": null,
+        "mastery_session_mode": null,
+        "mastery_path_lease_managed": false,
+        "mastery_answer": null,
+        "mastery_skip": null,
+        "reading_material_id": null,
+        "reading_material_revision": null,
+        "reading_workspace_id": null,
+        "reading_viewport": null,
+        "timed_media_id": null,
+        "timed_media_viewport": null,
+        "course_id": null,
+        "persist_user_message": false,
+        "regenerate": false,
+        "regenerated_from_message_id": null,
+        "superseded_turn_id": null,
+        "followup_question_context": null,
+        "selection_tutor_context": null,
+        "subagent_consult_budget": null,
+        "auto_route": null,
+        "explanation_request": {
+          "v": 1,
+          "source_message_id": 20,
+          "source_revision": "9c7415309ddcf04edb62e4f02e258b27e1c5d7464566cf9d66d1ad0eae5f0cfc",
+          "unit_id": "1-4aa48ee1",
+          "unit_hash": "4aa48ee119f69d241bb429161fd37bcdffec502e738e4398cb833c3282e1ffe5",
+          "branch_leaf_message_id": 20,
+          "question_message_id": 19,
+          "language": "en",
+          "prompt_version": "narration-v1",
+          "delivery_role": "full"
+        },
+        "type": "start_turn",
+        "protocol_version": "2.0"
+      }
+    ],
+    "turns": [
+      {
+        "id": "turn_1793542639317_2d928189a2",
+        "sessionId": "unified_1793542639268_ea7a3a88",
+        "submissionId": "8557da20-99f9-4270-9e3f-23b7a5e43934",
+        "resultUsage": {
+          "prompt_tokens": 5451,
+          "completion_tokens": 146,
+          "total_tokens": 5597,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "duration_seconds": 4.114145700004883,
+          "total_calls": 1,
+          "cache_reported_calls": 1,
+          "cache_input_tokens": 5451,
+          "cache_hit_rate": 0,
+          "ttft_seconds": 2.957299800007604,
+          "ttft_calls": 1,
+          "generation_seconds": 1.1527930999873206,
+          "timed_completion_tokens": 146,
+          "tokens_per_second": 126.64891904853164,
+          "estimated_calls": 0,
+          "call_details": [
+            {
+              "call_id": "877730f806334c36b26fdfea8b8ecb0b",
+              "prompt_tokens": 5451,
+              "completion_tokens": 146,
+              "total_tokens": 5597,
+              "cache_read_input_tokens": 0,
+              "reasoning_tokens": 0,
+              "model": "gpt-4.1-mini",
+              "provider": "azure_openai",
+              "status": "completed",
+              "estimated": false,
+              "duration_seconds": 4.114145700004883,
+              "ttft_seconds": 2.957299800007604,
+              "generation_seconds": 1.1527930999873206,
+              "tokens_per_second": 126.64891904853164,
+              "cache_hit_rate": 0
+            }
+          ]
+        },
+        "done": {
+          "status": "completed",
+          "usage_summary": {
+            "prompt_tokens": 5451,
+            "completion_tokens": 146,
+            "total_tokens": 5597,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 0,
+            "duration_seconds": 4.114145700004883,
+            "total_calls": 1,
+            "cache_reported_calls": 1,
+            "cache_input_tokens": 5451,
+            "cache_hit_rate": 0,
+            "ttft_seconds": 2.957299800007604,
+            "ttft_calls": 1,
+            "generation_seconds": 1.1527930999873206,
+            "timed_completion_tokens": 146,
+            "tokens_per_second": 126.64891904853164,
+            "estimated_calls": 0,
+            "call_details": [
+              {
+                "call_id": "877730f806334c36b26fdfea8b8ecb0b",
+                "prompt_tokens": 5451,
+                "completion_tokens": 146,
+                "total_tokens": 5597,
+                "cache_read_input_tokens": 0,
+                "reasoning_tokens": 0,
+                "model": "gpt-4.1-mini",
+                "provider": "azure_openai",
+                "status": "completed",
+                "estimated": false,
+                "duration_seconds": 4.114145700004883,
+                "ttft_seconds": 2.957299800007604,
+                "generation_seconds": 1.1527930999873206,
+                "tokens_per_second": 126.64891904853164,
+                "cache_hit_rate": 0
+              }
+            ]
+          },
+          "user_message_id": 19,
+          "assistant_message_id": 20,
+          "lesson_units": {
+            "v": "lu1",
+            "status": "ok",
+            "reason": null,
+            "units": [
+              {
+                "id": "1-4aa48ee1",
+                "start": 0,
+                "end": 728,
+                "kind": "section"
+              }
+            ]
+          },
+          "lesson": {
+            "stretch": true,
+            "next": null
+          },
+          "execution_kind": "conversation"
+        },
+        "finishedAt": 1793542646402
+      },
+      {
+        "id": "turn_4cc6f49e37984d66b4f5c1bfb487cbe5",
+        "sessionId": "unified_1793542639268_ea7a3a88",
+        "submissionId": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "done": {
+          "execution_kind": "explanation_narration",
+          "status": "failed",
+          "usage_summary": {
+            "prompt_tokens": 1250,
+            "completion_tokens": 360,
+            "total_tokens": 1610,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 0,
+            "duration_seconds": 4.910851999942679,
+            "total_calls": 2,
+            "cache_reported_calls": 2,
+            "cache_input_tokens": 1250,
+            "cache_hit_rate": 0,
+            "ttft_seconds": null,
+            "ttft_calls": 0,
+            "generation_seconds": 0,
+            "timed_completion_tokens": 0,
+            "tokens_per_second": null,
+            "estimated_calls": 0,
+            "call_details": [
+              {
+                "call_id": "8d45e76ef74c4af9bf27a915d9340991",
+                "prompt_tokens": 538,
+                "completion_tokens": 160,
+                "total_tokens": 698,
+                "cache_read_input_tokens": 0,
+                "reasoning_tokens": 0,
+                "model": "gpt-4.1-mini",
+                "provider": "AzureOpenAIProvider",
+                "status": "completed",
+                "estimated": false,
+                "duration_seconds": 2.460977299953811,
+                "ttft_seconds": null,
+                "generation_seconds": null,
+                "tokens_per_second": null,
+                "cache_hit_rate": 0
+              },
+              {
+                "call_id": "8536572e071b4cfc910df9070f7a58a9",
+                "prompt_tokens": 712,
+                "completion_tokens": 200,
+                "total_tokens": 912,
+                "cache_read_input_tokens": 0,
+                "reasoning_tokens": 0,
+                "model": "gpt-4.1-mini",
+                "provider": "AzureOpenAIProvider",
+                "status": "completed",
+                "estimated": false,
+                "duration_seconds": 2.449874699988868,
+                "ttft_seconds": null,
+                "generation_seconds": null,
+                "tokens_per_second": null,
+                "cache_hit_rate": 0
+              }
+            ]
+          }
+        },
+        "finishedAt": 1793542654369
+      }
+    ],
+    "failures": [
+      {
+        "at": 1793542654361,
+        "socketId": 6,
+        "protocolVersion": "2.0",
+        "type": "error",
+        "turn_id": "turn_4cc6f49e37984d66b4f5c1bfb487cbe5",
+        "session_id": "unified_1793542639268_ea7a3a88",
+        "execution_kind": "explanation_narration",
+        "status": "failed",
+        "turnTerminal": true,
+        "applicationCode": "unsupported_format",
+        "applicationCodeSource": "inferred_from_exact_application_authored_message",
+        "applicationMessage": "Rewrite the complete explanation as spoken prose, including every reasoning step."
+      }
+    ],
+    "receipts": [],
+    "settlement": [],
+    "navigations": [
+      {
+        "at": 1793542629290,
+        "pathname": "/settings/tools"
+      },
+      {
+        "at": 1793542629458,
+        "pathname": "/settings/tools"
+      },
+      {
+        "at": 1793542630956,
+        "pathname": "/chat"
+      },
+      {
+        "at": 1793542631044,
+        "pathname": "/chat"
+      },
+      {
+        "at": 1793542639484,
+        "pathname": "/chat/unified_1793542639268_ea7a3a88"
+      },
+      {
+        "at": 1793542639492,
+        "pathname": "/chat/unified_1793542639268_ea7a3a88"
+      }
+    ],
+    "policyRequests": [
+      {
+        "startedAt": 1793542631519,
+        "status": 200,
+        "responseAt": 1793542632192,
+        "elapsedMs": 673,
+        "lessonFlags": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        }
+      },
+      {
+        "startedAt": 1793542639014,
+        "status": 200,
+        "responseAt": 1793542639032,
+        "elapsedMs": 18,
+        "lessonFlags": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        }
+      },
+      {
+        "startedAt": 1793542646917,
+        "status": 200,
+        "responseAt": 1793542646936,
+        "elapsedMs": 19,
+        "lessonFlags": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        }
+      },
+      {
+        "startedAt": 1793542647045,
+        "status": 200,
+        "responseAt": 1793542647058,
+        "elapsedMs": 13,
+        "lessonFlags": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        }
+      },
+      {
+        "startedAt": 1793542649049,
+        "status": 200,
+        "responseAt": 1793542649090,
+        "elapsedMs": 41,
+        "lessonFlags": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        }
+      },
+      {
+        "startedAt": 1793542651045,
+        "status": 200,
+        "responseAt": 1793542651062,
+        "elapsedMs": 17,
+        "lessonFlags": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        }
+      },
+      {
+        "startedAt": 1793542653044,
+        "status": 200,
+        "responseAt": 1793542653066,
+        "elapsedMs": 22,
+        "lessonFlags": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        }
+      }
+    ],
+    "wireAttempts": [
+      {
+        "at": 1793542639253,
+        "clientSubmissionId": "8557da20-99f9-4270-9e3f-23b7a5e43934",
+        "sessionId": null,
+        "executionKind": "conversation",
+        "payloadSHA256": "78d416edffa1b4892f7baaa449d6b65febadd0081f6d2ed78e56af6379d77420",
+        "socketId": 1,
+        "attempt": 1
+      },
+      {
+        "at": 1793542646953,
+        "clientSubmissionId": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "sessionId": "unified_1793542639268_ea7a3a88",
+        "executionKind": "explanation_narration",
+        "payloadSHA256": "a10040a43b90d433e0df7f1a52116d51259fd6562ae735bd340a54d5b06f890e",
+        "socketId": 2,
+        "attempt": 1
+      },
+      {
+        "at": 1793542647147,
+        "clientSubmissionId": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "sessionId": "unified_1793542639268_ea7a3a88",
+        "executionKind": "explanation_narration",
+        "payloadSHA256": "a10040a43b90d433e0df7f1a52116d51259fd6562ae735bd340a54d5b06f890e",
+        "socketId": 3,
+        "attempt": 2
+      },
+      {
+        "at": 1793542647416,
+        "clientSubmissionId": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "sessionId": "unified_1793542639268_ea7a3a88",
+        "executionKind": "explanation_narration",
+        "payloadSHA256": "a10040a43b90d433e0df7f1a52116d51259fd6562ae735bd340a54d5b06f890e",
+        "socketId": 4,
+        "attempt": 3
+      },
+      {
+        "at": 1793542647862,
+        "clientSubmissionId": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "sessionId": "unified_1793542639268_ea7a3a88",
+        "executionKind": "explanation_narration",
+        "payloadSHA256": "a10040a43b90d433e0df7f1a52116d51259fd6562ae735bd340a54d5b06f890e",
+        "socketId": 5,
+        "attempt": 4
+      },
+      {
+        "at": 1793542648715,
+        "clientSubmissionId": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "sessionId": "unified_1793542639268_ea7a3a88",
+        "executionKind": "explanation_narration",
+        "payloadSHA256": "a10040a43b90d433e0df7f1a52116d51259fd6562ae735bd340a54d5b06f890e",
+        "socketId": 6,
+        "attempt": 5
+      }
+    ],
+    "busyAdmissions": [
+      {
+        "at": 1793542647005,
+        "socketId": 2,
+        "protocolVersion": "2.0",
+        "type": "protocol_error",
+        "turn_id": "",
+        "session_id": "unified_1793542639268_ea7a3a88",
+        "client_submission_id": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "execution_kind": "explanation_narration",
+        "retryable": true,
+        "reason": "active_turn_conflict",
+        "payloadSHA256": "a10040a43b90d433e0df7f1a52116d51259fd6562ae735bd340a54d5b06f890e",
+        "wireAttempt": 1
+      },
+      {
+        "at": 1793542647206,
+        "socketId": 3,
+        "protocolVersion": "2.0",
+        "type": "protocol_error",
+        "turn_id": "",
+        "session_id": "unified_1793542639268_ea7a3a88",
+        "client_submission_id": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "execution_kind": "explanation_narration",
+        "retryable": true,
+        "reason": "active_turn_conflict",
+        "payloadSHA256": "a10040a43b90d433e0df7f1a52116d51259fd6562ae735bd340a54d5b06f890e",
+        "wireAttempt": 2
+      },
+      {
+        "at": 1793542647451,
+        "socketId": 4,
+        "protocolVersion": "2.0",
+        "type": "protocol_error",
+        "turn_id": "",
+        "session_id": "unified_1793542639268_ea7a3a88",
+        "client_submission_id": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "execution_kind": "explanation_narration",
+        "retryable": true,
+        "reason": "active_turn_conflict",
+        "payloadSHA256": "a10040a43b90d433e0df7f1a52116d51259fd6562ae735bd340a54d5b06f890e",
+        "wireAttempt": 3
+      },
+      {
+        "at": 1793542647901,
+        "socketId": 5,
+        "protocolVersion": "2.0",
+        "type": "protocol_error",
+        "turn_id": "",
+        "session_id": "unified_1793542639268_ea7a3a88",
+        "client_submission_id": "ac84034c-130f-40b9-b9f8-05ef35308788",
+        "execution_kind": "explanation_narration",
+        "retryable": true,
+        "reason": "active_turn_conflict",
+        "payloadSHA256": "a10040a43b90d433e0df7f1a52116d51259fd6562ae735bd340a54d5b06f890e",
+        "wireAttempt": 4
+      }
+    ],
+    "distinctLogicalStarts": 2,
+    "repeatedWireAttempts": 4,
+    "observedTurnOutputTokens": 506,
+    "usageEvidence": {
+      "knownOutputTokens": 506,
+      "reportedProviderCalls": 3,
+      "unknownTurnIds": [],
+      "summaries": [
+        {
+          "turnId": "turn_1793542639317_2d928189a2",
+          "source": "done.usage_summary",
+          "summary": {
+            "prompt_tokens": 5451,
+            "completion_tokens": 146,
+            "total_tokens": 5597,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 0,
+            "duration_seconds": 4.114145700004883,
+            "total_calls": 1,
+            "cache_reported_calls": 1,
+            "cache_input_tokens": 5451,
+            "cache_hit_rate": 0,
+            "ttft_seconds": 2.957299800007604,
+            "ttft_calls": 1,
+            "generation_seconds": 1.1527930999873206,
+            "timed_completion_tokens": 146,
+            "tokens_per_second": 126.64891904853164,
+            "estimated_calls": 0,
+            "call_details": [
+              {
+                "call_id": "877730f806334c36b26fdfea8b8ecb0b",
+                "prompt_tokens": 5451,
+                "completion_tokens": 146,
+                "total_tokens": 5597,
+                "cache_read_input_tokens": 0,
+                "reasoning_tokens": 0,
+                "model": "gpt-4.1-mini",
+                "provider": "azure_openai",
+                "status": "completed",
+                "estimated": false,
+                "duration_seconds": 4.114145700004883,
+                "ttft_seconds": 2.957299800007604,
+                "generation_seconds": 1.1527930999873206,
+                "tokens_per_second": 126.64891904853164,
+                "cache_hit_rate": 0
+              }
+            ]
+          }
+        },
+        {
+          "turnId": "turn_4cc6f49e37984d66b4f5c1bfb487cbe5",
+          "source": "done.usage_summary",
+          "summary": {
+            "prompt_tokens": 1250,
+            "completion_tokens": 360,
+            "total_tokens": 1610,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 0,
+            "duration_seconds": 4.910851999942679,
+            "total_calls": 2,
+            "cache_reported_calls": 2,
+            "cache_input_tokens": 1250,
+            "cache_hit_rate": 0,
+            "ttft_seconds": null,
+            "ttft_calls": 0,
+            "generation_seconds": 0,
+            "timed_completion_tokens": 0,
+            "tokens_per_second": null,
+            "estimated_calls": 0,
+            "call_details": [
+              {
+                "call_id": "8d45e76ef74c4af9bf27a915d9340991",
+                "prompt_tokens": 538,
+                "completion_tokens": 160,
+                "total_tokens": 698,
+                "cache_read_input_tokens": 0,
+                "reasoning_tokens": 0,
+                "model": "gpt-4.1-mini",
+                "provider": "AzureOpenAIProvider",
+                "status": "completed",
+                "estimated": false,
+                "duration_seconds": 2.460977299953811,
+                "ttft_seconds": null,
+                "generation_seconds": null,
+                "tokens_per_second": null,
+                "cache_hit_rate": 0
+              },
+              {
+                "call_id": "8536572e071b4cfc910df9070f7a58a9",
+                "prompt_tokens": 712,
+                "completion_tokens": 200,
+                "total_tokens": 912,
+                "cache_read_input_tokens": 0,
+                "reasoning_tokens": 0,
+                "model": "gpt-4.1-mini",
+                "provider": "AzureOpenAIProvider",
+                "status": "completed",
+                "estimated": false,
+                "duration_seconds": 2.449874699988868,
+                "ttft_seconds": null,
+                "generation_seconds": null,
+                "tokens_per_second": null,
+                "cache_hit_rate": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "titleUsage": "Owner must reconcile isolated usage ledger; no title totals inferred. Legacy monetary estimates are not used for budgeting."
+  },
+  "accountUsage": {
+    "cumulativeOutputTokens": 5796,
+    "snapshot": {
+      "year": 2026,
+      "timezone": "UTC",
+      "totals": {
+        "total_tokens": 62222,
+        "prompt_tokens": 56426,
+        "completion_tokens": 5796,
+        "total_calls": 36,
+        "cache_read_input_tokens": 11264,
+        "cache_creation_input_tokens": 0,
+        "cache_input_tokens": 56426,
+        "cache_reported_calls": 36,
+        "cache_hit_rate": 0.19962428667635487,
+        "ttft_seconds": 2.6449343277781736,
+        "tokens_per_second": 183.5866243878835,
+        "duration_seconds": 128.08689979981864,
+        "estimated_calls": 0
+      },
+      "days": [
+        {
+          "date": "2026-01-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-01-31",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-02-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-03-31",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-04-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-05-31",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-06-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-07-31",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-08-31",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-09-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-10-31",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-01",
+          "total_tokens": 62222,
+          "total_calls": 36,
+          "turns": 29,
+          "tracked_turns": 29
+        },
+        {
+          "date": "2026-11-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-11-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-01",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-02",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-03",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-04",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-05",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-06",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-07",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-08",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-09",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-10",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-11",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-12",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-13",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-14",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-15",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-16",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-17",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-18",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-19",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-20",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-21",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-22",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-23",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-24",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-25",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-26",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-27",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-28",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-29",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-30",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        },
+        {
+          "date": "2026-12-31",
+          "total_tokens": 0,
+          "total_calls": 0,
+          "turns": 0,
+          "tracked_turns": 0
+        }
+      ],
+      "models": [
+        {
+          "total_tokens": 47807,
+          "prompt_tokens": 46137,
+          "completion_tokens": 1670,
+          "total_calls": 10,
+          "cache_read_input_tokens": 11264,
+          "cache_creation_input_tokens": 0,
+          "cache_input_tokens": 46137,
+          "cache_reported_calls": 10,
+          "cache_hit_rate": 0.24414244532587728,
+          "ttft_seconds": 2.984017069998663,
+          "tokens_per_second": 178.6524181786157,
+          "duration_seconds": 39.56567639997229,
+          "estimated_calls": 0,
+          "provider": "azure_openai",
+          "model": "gpt-4.1-mini"
+        },
+        {
+          "total_tokens": 14415,
+          "prompt_tokens": 10289,
+          "completion_tokens": 4126,
+          "total_calls": 26,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_input_tokens": 10289,
+          "cache_reported_calls": 26,
+          "cache_hit_rate": 0,
+          "ttft_seconds": 2.221080900002562,
+          "tokens_per_second": 510.8256009527,
+          "duration_seconds": 88.52122339984635,
+          "estimated_calls": 0,
+          "provider": "AzureOpenAIProvider",
+          "model": "gpt-4.1-mini"
+        }
+      ],
+      "active_days": 1,
+      "sessions": 8,
+      "turns": 29,
+      "tracked_turns": 29,
+      "updated_at": 1793542654.438706
+    }
+  }
+}

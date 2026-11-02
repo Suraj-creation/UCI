@@ -58,6 +58,12 @@ import {
   QuizFollowupProvider,
   useQuizFollowupController,
 } from "@/context/QuizFollowupContext";
+import { ExplanationProvider } from "@/context/ExplanationContext";
+import { LittleAvenExplanationBridge } from "@/features/chat/components/LittleAvenExplanationBridge";
+import { createExplanationCoordinator } from "@/features/chat/model/explanation";
+import { useQuietFoundation } from "@/hooks/useQuietFoundation";
+import { QuietLessonPlayer } from "@/features/chat/components/QuietLessonPlayer";
+import { audioPolicyEnabled, quietPolicyEnabled } from "@/lib/explanation-policy";
 import {
   GeogebraTabProvider,
   useGeogebraTabOpener,
@@ -71,7 +77,7 @@ import {
 } from "@/features/chat/ChatStateAdapter";
 import { useAppShell } from "@/context/AppShellContext";
 import { readStoredResponseLanguage } from "@/context/app-shell-storage";
-import { RESPONSE_LANGUAGE_OPTIONS } from "@/features/settings/store";
+import { RESPONSE_LANGUAGE_OPTIONS } from "@/lib/response-language-options";
 
 import type { FilePreviewSource } from "@/components/chat/preview/previewerFor";
 import type { LLMSelection, StreamEvent } from "@/features/chat/model/protocol";
@@ -154,6 +160,7 @@ import {
 import {
   normalizeSelectedText,
   textFromDomSelection,
+  verifiedSelectionUnit,
   type SelectionTutorContext,
 } from "@/lib/selection-tutor";
 import { shouldReturnToChatAfterResearch } from "@/lib/deep-research-report";
@@ -257,7 +264,19 @@ interface KnowledgeBase {
 /*  Chat page                                                         */
 /* ------------------------------------------------------------------ */
 
+const InteractiveLessonControls = dynamic(
+  () => import("./InteractiveLessonControls").then(module => module.InteractiveLessonControls),
+  { ssr: false },
+);
+
 export default function ChatWorkspace() {
+  const [explanationCoordinator] = useState(() => createExplanationCoordinator());
+  const [quietAllowed, setQuietAllowed] = useState(false);
+  const [interactiveAllowed, setInteractiveAllowed] = useState(false);
+  const availableAudioModes = useMemo(() => [
+    ...(quietAllowed ? ["quiet" as const] : []),
+    ...(interactiveAllowed ? ["interactive" as const] : []),
+  ], [quietAllowed, interactiveAllowed]);
   const { router, sessionId: sessionIdParam } = useChatRouteSession();
   const searchParams = useSearchParams();
   const requestedWorkspaceId = searchParams.get("dt_workspace") ?? searchParams.get("workspace") ?? null;
@@ -298,6 +317,36 @@ export default function ChatWorkspace() {
     renameSessionTitle,
     setCourseId,
   } = useChatStateAdapter();
+  const inputSessionKey = useRef(state.sessionKey);
+  inputSessionKey.current = state.sessionKey;
+
+  const quiet = useQuietFoundation({ coordinator: explanationCoordinator, sessionId: state.sessionId ?? null,
+    available: quietAllowed || interactiveAllowed, availableModes: availableAudioModes, checkpoint: state.learningExperience,
+    workspaceId: state.workspaceId || "", continueBatch: (messageId, intent, mode) => {
+      return sendMessage(t("Continue the lesson."), undefined, undefined, undefined, undefined,
+        { lessonContinue: { stretchMessageId: messageId }, learningMode: mode, explanationIntent: intent });
+    } });
+  const { onDisplayed: displayQuietBatch, snapshot: { restorationSequence: quietRestorationSequence }, prepareStart: prepareQuietStart,
+    beforeInput: retireQuietInput, captureInputFence: captureQuietInputFence } = quiet;
+  const onLessonDisplayed = useCallback((messageId: number, units: readonly LessonUnit[]) => {
+    if (state.isStreaming) return;
+    const message = state.messages.find(item => item.id === messageId);
+    if (!message || message.role !== "assistant") return;
+    const index = state.messages.indexOf(message);
+    const question = state.messages.find(item => item.id === message.parentMessageId)
+      ?? state.messages.slice(0, index).findLast(item => item.role === "user");
+    const intent = question?.requestSnapshot?.explanationIntent;
+    if (!intent && quietRestorationSequence === 0) return;
+    const done = message.events?.findLast(event => event.type === "done");
+    const turnId = done?.turn_id || message.turnId || message.trace?.turn_id;
+    const completed = done?.metadata?.status === "completed" || message.turnStatus === "completed";
+    if (!question?.id || !turnId || !completed) return;
+    void displayQuietBatch({ messageId, questionMessageId: question.id, questionIntent: intent ?? undefined,
+      rawContent: message.rawContent ?? message.content, units, turnId, completed: true,
+      language: question.requestSnapshot?.replyLanguageOverride || state.language }).catch(() => {
+        explanationCoordinator.dispatch({ type: "STOP" });
+      });
+  }, [explanationCoordinator, displayQuietBatch, quietRestorationSequence, state.isStreaming, state.messages, state.language]);
 
   const entrySessionId = useRef(state.sessionId);
   const [replyLanguageSavingKey, setReplyLanguageSavingKey] = useState<string | null>(null);
@@ -325,14 +374,41 @@ export default function ChatWorkspace() {
   const [lessonReaderFlag, setLessonReaderFlag] = useState(false);
   useEffect(() => {
     let live = true;
-    void getLessonCapabilities().then((caps) => {
-      if (!live) return;
-      setLessonReaderFlag(caps.reader);
-      setLessonGenerationFlag(caps.generation);
-      setSelectionActions(caps.selection_actions ?? []);
-    });
+    let pending = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let controller: AbortController | undefined;
+    const refresh = async () => {
+      if (!live || pending) return;
+      pending = true;
+      if (retry) clearTimeout(retry);
+      controller = new AbortController();
+      const deadline = setTimeout(() => controller?.abort(), 5000);
+      try {
+        const caps = await getLessonCapabilities({ fresh: true, signal: controller.signal });
+        if (!live) return;
+        setLessonReaderFlag(caps.reader);
+        setLessonGenerationFlag(caps.generation);
+        setQuietAllowed(quietPolicyEnabled(caps) && caps.reader && caps.grounded_exploration_anchors);
+        setInteractiveAllowed(audioPolicyEnabled(caps, "interactive") && caps.reader && caps.grounded_exploration_anchors);
+        setSelectionActions(caps.selection_actions ?? []);
+      } catch {
+        // A cold server or temporary disconnect must not hide modes until reload.
+        if (live) retry = setTimeout(() => void refresh(), 5000);
+      } finally {
+        clearTimeout(deadline);
+        pending = false;
+      }
+    };
+    const onAvailable = () => { void refresh(); };
+    onAvailable();
+    window.addEventListener("online", onAvailable);
+    window.addEventListener("focus", onAvailable);
     return () => {
       live = false;
+      controller?.abort();
+      if (retry) clearTimeout(retry);
+      window.removeEventListener("online", onAvailable);
+      window.removeEventListener("focus", onAvailable);
     };
   }, []);
   const [lessonGenerationFlag, setLessonGenerationFlag] = useState(false);
@@ -450,6 +526,9 @@ export default function ChatWorkspace() {
     sourceMessageId: number;
     sourceMessageText: string;
     sourceMessageRole: SelectionTutorContext["sourceMessageRole"];
+    unitContract?: string | null;
+    unitId?: string | null;
+    unitHash?: string | null;
     left: number;
     top: number;
     /** The selection's bounding box, for the learning-action menu. */
@@ -1260,11 +1339,13 @@ export default function ChatWorkspace() {
       !sessionIdParam &&
       state.sessionId !== entrySessionId.current
     ) {
-      router.replace(scopedUrl(`/chat/${encodeURIComponent(state.sessionId)}`, state.workspaceId || ""), {
-        scroll: false,
-      });
+      const url = scopedUrl(`/chat/${encodeURIComponent(state.sessionId)}`, state.workspaceId || "");
+      // Naming the live Quiet conversation must preserve its pending intent,
+      // coordinator and player. App Router's first-session hop remounts them.
+      if (quiet.active) window.history.replaceState(null, "", url);
+      else router.replace(url, { scroll: false });
     }
-  }, [state.sessionId, state.workspaceId, sessionIdParam, router]);
+  }, [state.sessionId, state.workspaceId, sessionIdParam, router, quiet.active]);
 
   useEffect(() => {
     setActiveSessionId(state.sessionId || sessionIdParam || null);
@@ -1481,6 +1562,7 @@ export default function ChatWorkspace() {
 
   const handleSelectCapability = useCallback(
     (value: string) => {
+      quiet.exit();
       const cap =
         capabilities.find((capability) => capability.value === value) ??
         capabilities[0] ??
@@ -1500,7 +1582,7 @@ export default function ChatWorkspace() {
       setCapabilityConfigConfirmed(false);
       setCapMenuOpen(false);
     },
-    [capabilities, setCapability, setTools, userEnabledTools],
+    [capabilities, setCapability, setTools, userEnabledTools, quiet.exit],
   );
 
   const fileToAttachment = fileToPendingAttachment;
@@ -1766,8 +1848,9 @@ export default function ChatWorkspace() {
     setSelectionTutorPrompt({
       text,
       sourceMessageId,
-      sourceMessageText: sourceMessage.content,
+      sourceMessageText: sourceMessage.rawContent ?? sourceMessage.content,
       sourceMessageRole: sourceMessage.role,
+      ...verifiedSelectionUnit(range, sourceMessage.rawContent ?? sourceMessage.content, sourceMessage.lessonUnits),
       left,
       top,
       rect: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
@@ -1946,7 +2029,22 @@ export default function ChatWorkspace() {
   }, []);
 
   const handleSend = useCallback(
-    async (content: string, lessonStart = false) => {
+    async (content: string, lessonStart = false, audioStart?: "quiet" | "interactive") => {
+      let explanationIntent: Awaited<ReturnType<typeof prepareQuietStart>> | undefined;
+      let inputCurrent: () => boolean;
+      const fence = () => {
+        const current = captureQuietInputFence();
+        return () => current() && inputSessionKey.current === state.sessionKey;
+      };
+      if (audioStart) {
+        const starting = prepareQuietStart(audioStart); inputCurrent = fence();
+        explanationIntent = await starting;
+        if (!explanationIntent) { notify(t("Voice input failed. Enable listening again or type your question.")); return false; }
+      } else {
+        const retiring = retireQuietInput(); inputCurrent = fence();
+        if (!await retiring) return false;
+      }
+      if (!inputCurrent()) return false;
       // An existing session saves its selector before the next turn starts.
       // The composer may be used immediately after changing the dropdown.
       if (!(await waitForReplyLanguageSave(
@@ -1954,8 +2052,9 @@ export default function ChatWorkspace() {
           ? replyLanguageSaveRef.current.pending
           : null,
         content,
-        (draft) => prefillInputRef.current?.(draft),
-      ))) return;
+        (draft) => { if (inputCurrent()) prefillInputRef.current?.(draft); },
+      ))) return false;
+      if (!inputCurrent()) return false;
       // A turn paused on a question: what the user typed is their answer, not
       // a new message. Routing it here means the card is one way to answer,
       // not the only one — and a card that never rendered no longer strands
@@ -1963,11 +2062,15 @@ export default function ChatWorkspace() {
       if (awaitingUserReplyRef.current) {
         if (!content.trim()) return;
         try {
-          if (await submitUserReply({ text: content })) return;
+          const accepted = await submitUserReply({ text: content });
+          if (!inputCurrent()) return false;
+          if (accepted) return true;
         } catch {
-          notify(t(COMMAND_CONFIRMATION_FAILED), { tone: "error" });
-          prefillInputRef.current?.(content);
-          return;
+          if (inputCurrent()) {
+            notify(t(COMMAND_CONFIRMATION_FAILED), { tone: "error" });
+            prefillInputRef.current?.(content);
+          }
+          return false;
         }
         // Refused: the turn that asked is gone. Do NOT stop here. The
         // composer has already cleared the box, so returning discarded what
@@ -2086,6 +2189,7 @@ export default function ChatWorkspace() {
       // Persona is NOT passed per-call here: it is a session-level
       // preference (state.personaSelection) that sendMessage resolves and
       // sends with every turn.
+      if (!inputCurrent()) return false;
       sendMessage(
         messageContent,
         extraAttachments,
@@ -2096,6 +2200,7 @@ export default function ChatWorkspace() {
           bookReferences: bookReferencesPayload,
           readingReferences: readingReferencesPayload,
           ...(lessonStart ? { lessonStart: true } : {}),
+          ...(explanationIntent && audioStart ? { learningMode: audioStart, explanationIntent } : {}),
         },
         questionNotebookReferencesPayload,
         undefined,
@@ -2152,6 +2257,7 @@ export default function ChatWorkspace() {
       submitUserReply,
       t,
       visualizeConfig,
+      retireQuietInput, prepareQuietStart, captureQuietInputFence,
     ],
   );
 
@@ -2257,6 +2363,15 @@ export default function ChatWorkspace() {
   const continueLesson = useCallback(
     (stretchMessageId: number) => {
       if (state.isStreaming) return;
+      const explanation = explanationCoordinator.getSnapshot();
+      if (quiet.active && explanation.batch) {
+        if (explanation.target?.kind === "exploration_answer") {
+          explanationCoordinator.dispatch({ type: "RETURN_HOME", intentId: `continue-return-${Date.now()}` });
+        }
+        explanationCoordinator.dispatch({ type: "CONTINUE_REQUESTED", batchRevision: explanation.batch.contentRevision,
+          intentId: `continue-${Date.now()}` });
+        return;
+      }
       sendMessage(
         t("Continue the lesson."),
         undefined,
@@ -2267,16 +2382,18 @@ export default function ChatWorkspace() {
       );
       shouldAutoScrollRef.current = true;
     },
-    [sendMessage, shouldAutoScrollRef, state.isStreaming, t],
+    [explanationCoordinator, quiet.active, sendMessage, shouldAutoScrollRef, state.isStreaming, t],
   );
 
   const handleRegenerateMessage = useCallback(() => {
+    if (quiet.active) return;
     regenerateLastMessage();
-  }, [regenerateLastMessage]);
+  }, [quiet.active, regenerateLastMessage]);
 
   const handleResendMessage = useCallback(() => {
+    if (quiet.active) return;
     resendLastMessage();
-  }, [resendLastMessage]);
+  }, [quiet.active, resendLastMessage]);
 
   const handleToggleKB = useCallback(
     (name: string) => {
@@ -2496,8 +2613,10 @@ export default function ChatWorkspace() {
   return (
     <ResourceReuseContext.Provider value={resourceReuse}>
     <QuizFollowupProvider>
+      <ExplanationProvider coordinator={explanationCoordinator}>
       <GeogebraTabProvider>
         <QuizFollowupBridge viewerPanelRef={viewerPanelRef} />
+        <LittleAvenExplanationBridge quiet={quiet} />
         <GeogebraTabBridge viewerPanelRef={viewerPanelRef} />
         <SubagentTabWatcher
           messages={state.messages}
@@ -2625,6 +2744,23 @@ export default function ChatWorkspace() {
               </div>
             </div>
             <div className="flex w-full flex-1 min-h-0 flex-col">
+              {quiet.active ? (
+                <QuietLessonPlayer
+                  snapshot={quiet.snapshot}
+                  mode={quiet.mode}
+                  onPause={() => { quiet.stop(); explanationCoordinator.dispatch({ type: "PAUSE" }); }}
+                  onResume={() => explanationCoordinator.dispatch({ type: "RESUME", intentId: `resume-${Date.now()}` })}
+                  onStop={quiet.stop}
+                  onExit={quiet.exit}
+                />
+              ) : null}
+              {quiet.active && quiet.mode === "interactive" ? (
+                <InteractiveLessonControls coordinator={explanationCoordinator} foundation={quiet}
+                  available={interactiveAllowed && quiet.snapshot.experience?.mode === "interactive"}
+                  viewerPanelRef={viewerPanelRef} requestTemplate={{ type: "start_turn", capability: "chat",
+                    tools: state.enabledTools, attachments: [], knowledge_bases: state.knowledgeBases,
+                    persona: state.personaSelection, llm_selection: state.llmSelection, language: state.language }} />
+              ) : null}
               {sessionLoading || sessionLoadFailed ? (
                 <div className="flex w-full flex-1 min-h-0 justify-center px-6">
                   <div className="h-full w-full max-w-[960px]">
@@ -2707,8 +2843,9 @@ export default function ChatWorkspace() {
                         language={state.language}
                         onCopyAssistantMessage={copyAssistantMessage}
                         onRegenerateMessage={handleRegenerateMessage}
-                        canResendLastTurn={state.lastTurnFailed}
-                        onResendLastTurn={handleResendMessage}
+                        allowSourceChanges={!quiet.active}
+                        canResendLastTurn={state.lastTurnFailed && !quiet.active}
+                        onResendLastTurn={quiet.active ? undefined : handleResendMessage}
                         onConfirmOutline={handleConfirmOutline}
                         onPreviewAttachment={handlePreviewMessageAttachment}
                         onOpenConsultation={(events) => {
@@ -2718,17 +2855,18 @@ export default function ChatWorkspace() {
                             key, String(meta.subagent_name || t("Subagent")), events, true,
                           );
                         }}
-                        onDeleteTurn={deleteTurn}
+                        onDeleteTurn={quiet.active ? undefined : deleteTurn}
                         onDiscardFailedSubmission={discardFailedSubmission}
-                        onRetryFailedSubmission={retryFailedSubmission}
+                        onRetryFailedSubmission={quiet.active ? undefined : retryFailedSubmission}
                         lessonReader={lessonReader}
                         onExploreUnit={exploreLessonUnit}
+                        onLessonDisplayed={onLessonDisplayed}
                         lessonGeneration={lessonGenerationFlag}
                         lessonMode={state.lessonMode === true}
                         onContinueLesson={continueLesson}
                         selectedBranches={state.selectedBranches}
-                        onEditMessage={editMessage}
-                        onSwitchBranch={switchBranch}
+                        onEditMessage={quiet.active ? undefined : editMessage}
+                        onSwitchBranch={quiet.active ? undefined : switchBranch}
                         onSubmitUserReply={submitUserReply}
                         onAnswerMasteryQuestion={answerMasteryQuestion}
                         onSkipMasteryQuestion={skipMasteryQuestion}
@@ -2929,9 +3067,17 @@ export default function ChatWorkspace() {
                   lessonGenerationFlag &&
                   !state.workspaceMode &&
                   (activeCap.value === "" || activeCap.value === "chat")
-                    ? (content) => void handleSend(content, true)
+                    ? (content) => handleSend(content, true)
                     : undefined
                 }
+                onSendQuietLesson={quietAllowed && !state.workspaceMode && (activeCap.value === "" || activeCap.value === "chat")
+                  ? content => handleSend(content, true, "quiet") : undefined}
+                onSendInteractiveLesson={interactiveAllowed && !state.workspaceMode && (activeCap.value === "" || activeCap.value === "chat")
+                  ? content => handleSend(content, true, "interactive") : undefined}
+                showLearningModes={!state.workspaceMode && (activeCap.value === "" || activeCap.value === "chat")}
+                audioMode={quiet.active ? quiet.mode : undefined}
+                onLearningModeChange={quiet.exit}
+                quietMode={quiet.active}
                 awaitingUserReply={awaitingUserReply}
                 onRemoveAttachment={removeAttachment}
                 onPreviewAttachment={handlePreviewPendingAttachment}
@@ -3040,6 +3186,7 @@ export default function ChatWorkspace() {
           </div>
         </div>
       </GeogebraTabProvider>
+      </ExplanationProvider>
     </QuizFollowupProvider>
     </ResourceReuseContext.Provider>
   );

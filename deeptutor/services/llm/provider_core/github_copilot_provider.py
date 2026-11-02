@@ -13,6 +13,7 @@ from deeptutor.services.github_copilot_auth import (
     fetch_github_copilot_models,
     get_github_copilot_storage,
 )
+from deeptutor.services.llm.openai_http_client import OpenAISDKResource
 from deeptutor.services.llm.provider_core.base import LLMResponse
 from deeptutor.services.llm.provider_core.openai_compat_provider import OpenAICompatProvider
 from deeptutor.services.provider_registry import find_by_name
@@ -134,8 +135,10 @@ class GitHubCopilotProvider(OpenAICompatProvider):
             normalized.append({key: val for key, val in item.items() if key not in excluded})
         return normalized
 
-    async def _create_with_key_rotation(self, create, kwargs: dict[str, Any]) -> Any:
-        if create == self._client.responses.create:
+    async def _create_with_key_rotation(
+        self, create, kwargs: dict[str, Any], *, resource: OpenAISDKResource
+    ) -> Any:
+        if resource == "responses":
             # Run after extra kwargs are merged in both streaming and ordinary
             # requests. extra_body can override input again inside the SDK.
             kwargs = {**kwargs, "input": self._normalize_responses_input(kwargs.get("input"))}
@@ -145,7 +148,7 @@ class GitHubCopilotProvider(OpenAICompatProvider):
                     **extra_body,
                     "input": self._normalize_responses_input(extra_body["input"]),
                 }
-        return await super()._create_with_key_rotation(create, kwargs)
+        return await super()._create_with_key_rotation(create, kwargs, resource=resource)
 
     async def _chat_impl(
         self,

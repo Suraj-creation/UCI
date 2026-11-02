@@ -1,5 +1,31 @@
 # Web hooks
 
+## Isolated Interactive input lifecycle (2026-11-02)
+
+Home mounts `useInteractiveVoiceInput` through `InteractiveLessonControls`. Explicit start rechecks
+policy before permission; mount, restore, reconnect and healthy refresh never arm.
+A separate arm owns permission/resources and per-onset immutable identities own
+capture/STT/routing. Pause/Stop/Exit, disable, scope/root/mode replacement,
+background transitions including pending permission, offline, device loss and
+unmount disarm and fence late callbacks. Completed transient WAV clips use the
+existing configured STT endpoint, with a 15 s recovery timeout and safe errors.
+No raw audio or permission state enters checkpoints.
+
+Recognized text is kept locally by its original capture. Stale results become
+recoverable superseded text; they never call runnable I2 retention. Routing text
+is locked while responsibility is uncertain. A final local retention receipt
+names its separate submission; Stop during handoff cannot unlock an already
+retained request. Old route failure cannot disarm newer speech. Editing/text
+recovery is deliberate; uncertain admission remains with existing I2 recovery.
+
+`useQuietFoundation` keeps its existing API name and defaults to Quiet, while an
+explicit Interactive host uses the same source, narration, CAS and return
+ports. Its voice policy registrations are independent of playback run authority.
+The two-second poll/deadline heartbeat revokes owned microphone registrations even
+when teaching epochs change or foreground STT checks are cancelled; newer
+registrations and newer teaching intents remain fenced. No automatic resume is
+added. Quiet's policy/checkpoint recovery and ordinary recorder behavior remain.
+
 ## Overview
 
 Shared React lifecycle adapters for auth/resources, responsive media queries, composer/chat scrolling, knowledge progress, reading/mastery, MCP/setup, voice, modal/drag/picker and workspace state.
@@ -83,7 +109,7 @@ This contract owns 36 eligible files, including nested modules/assets listed bel
 - web/hooks/useTopicSourceLibrary.ts: `[web/hooks/useTopicSourceLibrary.ts:SourceCandidateKind]`; `[web/hooks/useTopicSourceLibrary.ts:SourceContainerKind]`; `[web/hooks/useTopicSourceLibrary.ts:SourceCandidate]`; `[web/hooks/useTopicSourceLibrary.ts:SourceLibrary]`; `[web/hooks/useTopicSourceLibrary.ts:SourceChildren]`; `[web/hooks/useTopicSourceLibrary.ts:KnowledgeBaseFiles]`; `[web/hooks/useTopicSourceLibrary.ts:useTopicSourceLibrary]` — `useTopicSourceLibrary(tr: Translate)`; `[web/hooks/useTopicSourceLibrary.ts:toggleSourceSelection]` — `toggleSourceSelection(selected: Set<string>, key: string, candidates: readonly SourceCandidate[]): Set<string>`; `[web/hooks/useTopicSourceLibrary.ts:hydrateTopicSource]` — `hydrateTopicSource(candidate: SourceCandidate): Promise<TopicSourceInput>`; `[web/hooks/useTopicSourceLibrary.ts:sourceRequest]` — `sourceRequest<T>(path: string, workspaceId = ''): Promise<T>`.
 - web/hooks/useVoiceAutoplay.ts: `[web/hooks/useVoiceAutoplay.ts:useVoiceAutoplayPreference]` — `useVoiceAutoplayPreference()`; `[web/hooks/useVoiceAutoplay.ts:useVoiceAutoplay]` — `useVoiceAutoplay(scopeKey?: string)`.
 - web/hooks/useVoiceMathSpeak.ts: `[web/hooks/useVoiceMathSpeak.ts:useVoiceMathSpeakPreference]` — `useVoiceMathSpeakPreference()`.
-- web/hooks/useVoiceRecorder.ts: `[web/hooks/useVoiceRecorder.ts:RecorderState]`; `[web/hooks/useVoiceRecorder.ts:useVoiceRecorder]` — `useVoiceRecorder(onTranscript: (text: string) => void)`.
+- web/hooks/useVoiceRecorder.ts: `[web/hooks/useVoiceRecorder.ts:RecorderState]`; `[web/hooks/useVoiceRecorder.ts:useVoiceRecorder]` — `useVoiceRecorder(onTranscript: (text: string) => void, options: { enabled?: boolean } = {})`; returns state/error and `toggle`, `start`, `stop`, `cancel`.
 - web/hooks/useWorkspaceBinding.ts: `[web/hooks/useWorkspaceBinding.ts:useWorkspaceBinding]` — `useWorkspaceBinding(state: BindingState, configureSession: (patch: { workspaceId: string | null }, key: string) => void)`.
 - web/hooks/useWorkspaceChatActions.ts: `[web/hooks/useWorkspaceChatActions.ts:useWorkspaceChatActions]` — `useWorkspaceChatActions(options: { pinnedCapability?: string } = {})`.
 
@@ -105,7 +131,7 @@ Observed direct importers: `web/app/(workspace)/kanban/page.tsx`, `web/app/(work
 
 ## Side Effects
 
-- `[web/hooks/useVoiceRecorder.ts:useVoiceRecorder]` requests microphone permission through getUserMedia, owns MediaRecorder plus its MediaStream tracks, buffers nonempty audio chunks and posts multipart audio to /api/voice/stt after stop. It releases tracks, updates recording/transcribing/error state and invokes the latest transcript callback on nonempty text. Unmount stops an active recorder and its tracks, but recorder.stop still invokes its transcription onstop handler; there is no request-abort or unmounted-response guard in this hook, so cleanup does not promise suppression of the subsequent upload/callback.
+- `[web/hooks/useVoiceRecorder.ts:useVoiceRecorder]` requests microphone permission through getUserMedia, owns MediaRecorder plus its MediaStream tracks, buffers nonempty audio chunks and posts multipart audio to /api/voice/stt after ordinary Stop. It releases tracks, updates recording/transcribing/error state and invokes the latest transcript callback on nonempty text for the current capture generation. Cancel, disable and unmount invalidate that generation, abort STT, detach callbacks before stopping and discard the clip. Late permission streams are released, and obsolete response/error/finally callbacks cannot change a newer attempt. No automatic capture or Interactive activation is provided.
 - `[web/hooks/useKnowledgeProgress.ts:useKnowledgeProgress]` owns per-KB progress WebSockets alongside credentials-enabled task EventSource streams. Current-socket/source and task-ID checks discard stale events; terminal progress settles task state and closes the active transports. WebSocket retry grows from500ms to a5s cap and resets on open; EventSource reconnects itself while the progress socket remains the terminal-state fallback. Starting/resuming binds the current task, dismissal/KB cleanup closes corresponding transports, and unmount closes all sockets/EventSources plus retry timers. Task/progress/log/callback state is updated on those guarded event branches rather than merely registering listeners.
 
 - `web/hooks/use-linger-expand.ts`: explicit calls to `setTimeout`.
@@ -133,3 +159,68 @@ Observed direct importers: `web/app/(workspace)/kanban/page.tsx`, `web/app/(work
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+## I4 speech and active policy boundaries
+
+`lib/speech-playback.ts` is the one lazy speech arbiter used by manual ordinary
+reading, fresh ordinary autoplay and explanation playback. It owns each audio
+object, object URL, request abort and attempt; replacement fences delayed request
+bodies and play promises. Teaching holds suppress ordinary playback without
+changing saved autoplay preferences. Fresh concise replies encountered during a
+hold are consumed, so releasing the hold cannot backfill old speech.
+
+`useExplainerPlayback` creates media only for a current verified PLAY effect. It
+issues whole-delivery evidence only for an unskipped natural end whose continuous
+played ranges cover zero through duration; the minimum duration guard is an
+engineering rejection of absurdly short results, not an acoustic quality claim.
+
+`useQuietFoundation` supplies Home renderer/narration/speech/persistence ports to
+the existing coordinator. It keeps explicit pending mode and source maps local,
+restores known checkpoints paused, and uses the same serialized bridge CAS writer.
+`createExplanationPolicyMonitor` polls every two seconds while an experience has
+run authority, skipping polls while an authorization is pending. Each uncached
+request has a two-second deadline; false, unknown or failed policy stops local
+media within the declared four-second foreground bound. Definite denial disables
+the feature. Temporary failure publishes `policy_unavailable`, cancels work and
+keeps the last confirmed capability and target for explicit Retry. Obsolete
+epochs and disposed/aborted owners cannot change a newer intent.
+Fresh affirmative checks are also required before generation, synthesis and
+playback. A later successful refresh never grants automatic Resume.
+
+Checkpoint persistence failure is separately classified as
+`checkpoint_unavailable`; it cannot masquerade as policy denial. Retry still
+requires a saved checkpoint before fresh policy and provider/media checks.
+
+`useVoiceRecorder` retains its ordinary default behavior. Its optional `enabled`
+revocation guard prevents a pending old permission result from constructing a
+recorder after Quiet begins; Quiet hides the ordinary capture control. No Quiet
+path requests microphone permission or creates a recorder.
+
+## I5 shared child retirement
+
+`useQuietFoundation` accepts one registered question-retirement port from the
+Little Aven bridge. Mode reselection, Home input and REQUEST_BATCH await this
+port as well as derived narration retirement; unconfirmed drain refuses the new
+request. Input fences include coordinator epoch while recognizing only their own
+pending-start policy transition. A cap can cancel an armed, unbound Quiet start.
+
+Displayed exploration answer requests register beside Home source receipts in
+the same map and use the existing narration client and playback arbiter. The
+answer child session owns the derived turn; the immutable source parent remains
+separate. Quote-only or unverifiable anchors remain text-only, with a message.
+
+## I7 ordinary recorder cancellation seam
+
+`useVoiceRecorder` adds explicit `cancel()` while retaining `idle`, `recording`
+and `transcribing` and ordinary Stop-to-transcribe behavior. Cancel, disable and
+unmount invalidate the capture generation, abort pending STT, detach recorder
+callbacks before stopping, discard unsent chunks and release tracks. Late
+permission streams are released; obsolete media, transcript, failure and final
+state callbacks cannot affect a newer attempt. A pending permission also blocks
+duplicate Start calls. Permission/device/STT failure requires explicit retry.
+
+This is F22 lifecycle plumbing, not hands-free input or an Interactive state
+machine. HTTP abort is best effort and does not prove provider-side retirement.
+No transcript is automatically admitted as an Explainer question. F21 and its
+onset-bound routing/retirement remain blocked until the separate real S-VOICE
+spike selects a viable mechanism. No VAD dependency or mode activation is added.

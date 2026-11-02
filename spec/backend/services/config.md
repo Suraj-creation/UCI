@@ -1,5 +1,36 @@
 # services/config
 
+## Explicit local learning availability (2026-11-02)
+
+All seven lesson flags default true, including Interactive, under the owner's
+[local availability amendment](../../egm/interactive_20261102_local_availability.md).
+Normalization and explicit false overrides remain respected. Effective policy
+also requires the guarded store interfaces. Availability does not claim acoustic
+qualification or grant microphone permission. STT and TTS remain separate services;
+successful TTS does not establish STT readiness.
+
+## Azure narration binding (2026-11-02)
+
+`TTS_PROVIDERS.azure_realtime` explicitly selects the output-only Azure Realtime
+adapter and `gpt-realtime` model hints. The existing `azure_openai` HTTP speech
+binding remains unchanged. This is a TTS profile choice, independent of Azure's
+chat deployment and all Interactive release gates. Project `.env` credentials
+remain intentionally ignored by automatic runtime loading; active selections
+are applied through the existing Settings catalog service.
+
+### Supported lesson defaults (2026-11-02)
+
+`lesson_experience` defaults explorations, reader, generation, selection actions,
+explainer, Quiet and Interactive to true. Effective availability still requires
+the guarded store contracts. The corresponding `DEEPTUTOR_LESSON_EXPLAINER`,
+`DEEPTUTOR_LESSON_QUIET` and `DEEPTUTOR_LESSON_INTERACTIVE` process overrides
+retain explicit deployment disables. Normalization applies each feature's
+default to missing fields and preserves explicit false. Effective request/capability
+checks still require the matching store and narration contracts; Interactive
+remains unavailable without its later S-VOICE gate. Availability does not start
+audio or microphone capture automatically. Per-conversation lesson mode,
+explicit Quiet intent and supported host/capability scope still apply.
+
 ## Overview
 
 Configuration separates canonical JSON runtime settings/model catalog from agent/pipeline YAML budgets. Catalog connections/profiles/models normalize provider identity, protocol, capability overrides and service selections; runtime resolvers return typed provider configurations to callers. Readiness/spec/probe helpers are production services, including config/test_runner.py.
@@ -34,6 +65,8 @@ Every source file owned by this contract is listed below; nested packages are in
 ## Interface
 
 RuntimeSettingsService loads/saves normalized system/auth/integration/parser/RAG settings. ModelCatalogService manages connections and service profiles; secret redaction returns masks and restore uses the same profile identity. Typed resolve_*_runtime_config functions select LLM/embedding/search/voice/media configurations. Settings specs/readiness describe value-free status, and ConfigTestRunner executes selected diagnostics. Agent params come from agents.yaml; main.yaml owns runtime behavior. Loader runtime path injection uses PathService instead of editable YAML path values.
+
+`STT_PROVIDERS["gemini"]` selects the native `gemini` adapter, defaults to `gemini-3.5-transcribe` and `https://generativelanguage.googleapis.com/v1beta`, and declares base64 JSON input. Linked Gemini connections resolve through the existing STT catalog/facade path. Settings provider options and connection service targets derive from this registry, so Gemini STT support reaches the existing provider capability UI without a separate registry.
 
 The following selectors identify implementation owners. Signatures retain source defaults and annotations; class entries identify construction/value boundaries.
 

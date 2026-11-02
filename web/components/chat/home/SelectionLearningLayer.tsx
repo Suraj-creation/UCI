@@ -24,9 +24,14 @@ import { useTranslation } from "react-i18next";
 import type { SessionViewerPanelHandle } from "@/components/chat/home/SessionViewerPanel";
 import {
   loadFollowupThread,
+  type TutorExplanationActivation,
   type QuizFollowupTabContext,
   useQuizFollowupController,
 } from "@/context/QuizFollowupContext";
+import { useOptionalExplanationCoordinator } from "@/context/ExplanationContext";
+import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from "@/lib/recovery-principal";
+import { activeWorkspaceId } from "@/lib/workspace-scope";
+import { randomUuid } from "@/lib/random-uuid";
 import { useDevice } from "@/hooks/useDevice";
 import {
   SELECTION_ACTION_LABELS,
@@ -48,6 +53,9 @@ export interface SelectionPrompt {
   sourceMessageId: number;
   sourceMessageText: string;
   sourceMessageRole: SelectionTutorContext["sourceMessageRole"];
+  unitContract?: string | null;
+  unitId?: string | null;
+  unitHash?: string | null;
   /** The selection's bounding box, viewport coordinates. */
   rect: { left: number; top: number; right: number; bottom: number };
 }
@@ -81,6 +89,10 @@ interface AnswerWindowState {
   preparing: boolean;
   error: string | null;
   returnFocus: HTMLElement | null;
+  scope: string;
+  activation?: TutorExplanationActivation;
+  dispatched?: boolean;
+  limitation?: string | null;
 }
 
 const PASSAGE_HIGHLIGHT = "aven-selection-passage";
@@ -117,9 +129,14 @@ export default function SelectionLearningLayer({
   const { t } = useTranslation();
   const { isMobile } = useDevice();
   const controller = useQuizFollowupController();
+  const coordinator = useOptionalExplanationCoordinator();
   const [answer, setAnswer] = useState<AnswerWindowState | null>(null);
   const answerIdRef = useRef(0);
   const currentIdRef = useRef<number | null>(null);
+  const activeAnswerRef = useRef<AnswerWindowState | null>(null);
+  const sessionRef = useRef(sessionId);
+  useLayoutEffect(() => { sessionRef.current = sessionId; }, [sessionId]);
+  const scopeKey = useCallback(() => JSON.stringify([sessionRef.current, recoveryPrincipal(), activeWorkspaceId()]), []);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const reasonId = useId();
   const [menuPosition, setMenuPosition] = useState<{ left: number; top: number } | null>(null);
@@ -133,6 +150,8 @@ export default function SelectionLearningLayer({
   const run = useCallback(
     async (target: AnswerWindowState) => {
       currentIdRef.current = target.id;
+      const current = () => currentIdRef.current === target.id && target.scope === scopeKey()
+        && (!target.activation || target.activation.current());
       try {
         const panel = viewerPanelRef.current;
         if (!panel) throw new Error("viewer panel unavailable");
@@ -140,46 +159,68 @@ export default function SelectionLearningLayer({
           target.context && target.tabId
             ? { tabId: target.tabId, context: target.context }
             : await panel.prepareSelectionTutorTab(target.selection, language);
+        if (!("context" in prepared)) throw new Error("Thread preparation failed");
+        if (!current()) return;
         const { context } = prepared;
         // Load the stored thread first, so this turn continues it instead of
         // starting a second child session for the same passage.
         if (context.followupSessionId) {
-          await loadFollowupThread(controller, context.questionKey, context.followupSessionId);
+          await loadFollowupThread(controller, context.questionKey, context.followupSessionId, current);
         }
-        if (currentIdRef.current !== target.id) return;
+        if (!current()) return;
+        target.activation?.ready(context);
         const found = { questionKey: context.questionKey, tabId: prepared.tabId, context };
-        if (controller.getThread(context.questionKey).isStreaming) {
-          patch(target.id, {
-            ...found,
-            preparing: false,
-            error: t("Little Aven is still answering about this passage. Wait for that answer, then try again."),
-          });
+        const thread = controller.getThread(context.questionKey);
+        const lastUser = thread.messages.findLast(message => message.role === "user");
+        const completed = thread.messages.at(-1);
+        const reuse = controller.hasInputRetentionHandler?.() && lastUser?.content === t(SELECTION_ACTION_REQUESTS[target.action]);
+        const limitation = controller.hasInputRetentionHandler?.() && !context.tutorSelection?.unitId
+          ? t("This answer remains available as text. Its source could not be verified for narration.") : null;
+        const ready = { ...target, ...found, preparing: false, error: null, limitation };
+        activeAnswerRef.current = ready;
+        setAnswer(previous => previous?.id === target.id ? ready : previous);
+        if (reuse && (thread.isStreaming || completed?.role === "assistant" && completed.id && completed.content.trim()
+          && (!completed.turnStatus || completed.turnStatus === "completed"))) return;
+        if (thread.isStreaming && !controller.hasInputRetentionHandler?.()) {
+          patch(target.id, { error: t("Little Aven is still answering about this passage. Wait for that answer, then try again.") });
           return;
         }
-        patch(target.id, { ...found, preparing: false, error: null });
-        controller.sendMessage({
+        if (!current()) return;
+        const accepted = controller.sendMessage({
           questionKey: context.questionKey,
           // The thread state may not show the just-loaded session yet.
           sessionId: context.followupSessionId,
+          explanationView: "floating",
+          clientSubmissionId: randomUuid(),
           content: t(SELECTION_ACTION_REQUESTS[target.action]),
           attachments: [],
           config: buildSelectionTutorConfig(context.tutorSelection ?? target.selection, target.action),
           language: context.language,
         });
+        if (accepted && currentIdRef.current === target.id && target.scope === scopeKey()
+          && (!target.activation || target.activation.ownsView())) {
+          activeAnswerRef.current = { ...ready, dispatched: true };
+          patch(target.id, { dispatched: true });
+        }
+        if (!accepted) patch(target.id, { error: t("Open this passage in Little Aven or exit Quiet Mode before sending here. Your draft is still available.") });
       } catch {
-        if (currentIdRef.current !== target.id) return;
+        if (!current()) return;
+        target.activation?.failed();
         patch(target.id, {
           preparing: false,
           error: t("Little Aven could not open this passage's thread. Try again."),
         });
       }
     },
-    [controller, language, patch, t, viewerPanelRef],
+    [controller, language, patch, scopeKey, t, viewerPanelRef],
   );
 
   const startFromMenu = useCallback(
     (action: SelectionActionId) => {
       if (!prompt) return;
+      const previous = activeAnswerRef.current;
+      if (previous && previous.scope === scopeKey() && previous.action === action && previous.quote === prompt.text
+        && previous.selection.sourceMessageId === prompt.sourceMessageId) return;
       const selection = window.getSelection();
       const range = selection && selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
       const message = document.querySelector<HTMLElement>(
@@ -195,6 +236,9 @@ export default function SelectionLearningLayer({
           sourceMessageId: prompt.sourceMessageId,
           sourceMessageText: prompt.sourceMessageText,
           sourceMessageRole: prompt.sourceMessageRole,
+          unitContract: prompt.unitContract,
+          unitId: prompt.unitId,
+          unitHash: prompt.unitHash,
         },
         range,
         anchor: { left: prompt.rect.left, top: prompt.rect.top, bottom: prompt.rect.bottom },
@@ -205,49 +249,68 @@ export default function SelectionLearningLayer({
         preparing: true,
         error: null,
         returnFocus: message,
+        scope: scopeKey(),
       };
+      next.activation = controller.getTutorExplanationObserver?.()?.begin(next.selection, "floating", t(SELECTION_ACTION_REQUESTS[action]));
+      activeAnswerRef.current = next;
       setAnswer(next);
       onDismissPrompt();
       void run(next);
     },
-    [availableActions, onDismissPrompt, prompt, run, sessionId],
+    [availableActions, controller, onDismissPrompt, prompt, run, scopeKey, sessionId, t],
   );
 
   const runAnother = useCallback(
     (action: SelectionActionId) => {
       if (!answer) return;
+      if (activeAnswerRef.current?.id !== answer.id) return;
+      if (answer.scope !== scopeKey() || answer.activation && !answer.activation.ownsView()) return;
+      if (answer.dispatched && action === answer.action && controller.hasInputRetentionHandler?.()) return;
       const next = {
         ...answer,
         id: (answerIdRef.current += 1),
         action,
         preparing: !answer.context,
         error: null,
+        dispatched: false,
       };
+      next.activation = controller.getTutorExplanationObserver?.()?.begin(next.selection, "floating");
+      activeAnswerRef.current = next;
       setAnswer(next);
       void run(next);
     },
-    [answer, run],
+    [answer, controller, run, scopeKey],
   );
 
   const closeAnswer = useCallback(
-    (restoreFocus: boolean) => {
-      const target = answer?.returnFocus;
+    (restoreFocus: boolean, reason: "dismiss" | "handoff" | "superseded" = "dismiss", expectedId?: number) => {
+      const previous = activeAnswerRef.current;
+      if (expectedId !== undefined && previous?.id !== expectedId) return;
+      const target = previous?.returnFocus;
+      activeAnswerRef.current = null;
       currentIdRef.current = null;
       setAnswer(null);
+      if (reason === "dismiss" && previous?.scope === scopeKey()) previous.activation?.dismiss();
       if (restoreFocus && target?.isConnected) {
         // Back to the passage's message, without moving the reading position.
         if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
         target.focus({ preventScroll: true });
       }
     },
-    [answer],
+    [scopeKey],
   );
 
   const openInPanel = useCallback(() => {
-    if (!answer?.tabId) return;
+    if (!answer || activeAnswerRef.current?.id !== answer.id || answer.scope !== scopeKey()) return;
+    if (!answer.tabId) {
+      viewerPanelRef.current?.openSelectionTutorTab(answer.selection, language);
+      closeAnswer(false, "superseded");
+      return;
+    }
+    if (answer.activation && !answer.activation.handoff("panel")) return;
     viewerPanelRef.current?.revealTab(answer.tabId);
-    closeAnswer(false);
-  }, [answer, closeAnswer, viewerPanelRef]);
+    closeAnswer(false, "handoff");
+  }, [answer, closeAnswer, language, scopeKey, viewerPanelRef]);
 
   // The passage stays marked while its answer is open.
   useEffect(() => {
@@ -257,9 +320,22 @@ export default function SelectionLearningLayer({
 
   // A session switch ends the answer: its thread belongs to the old session.
   useEffect(() => {
-    setAnswer(null);
-    currentIdRef.current = null;
-  }, [sessionId]);
+    closeAnswer(false, "superseded");
+    const revoke = () => closeAnswer(false, "superseded");
+    window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, revoke);
+    window.addEventListener("deeptutor:before-workspace-switch", revoke);
+    return () => {
+      window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, revoke);
+      window.removeEventListener("deeptutor:before-workspace-switch", revoke);
+      const current = activeAnswerRef.current;
+      activeAnswerRef.current = null; currentIdRef.current = null;
+      if (current?.scope === scopeKey()) current.activation?.dismiss();
+    };
+  }, [closeAnswer, scopeKey, sessionId]);
+  useEffect(() => coordinator?.subscribe(() => {
+    const current = activeAnswerRef.current;
+    if (current?.activation && !current.activation.ownsView()) closeAnswer(false, "superseded");
+  }), [closeAnswer, coordinator]);
 
   // Escape closes the menu first, then the answer window, before the side
   // panel's own Escape handler. Alt+L moves keyboard focus into the menu.
@@ -270,7 +346,7 @@ export default function SelectionLearningLayer({
           onDismissPrompt();
           event.stopPropagation();
         } else if (answer) {
-          closeAnswer(true);
+          closeAnswer(true, "dismiss", answer.id);
           event.stopPropagation();
         }
         return;
@@ -290,7 +366,7 @@ export default function SelectionLearningLayer({
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (target?.closest("[data-selection-answer-window],[data-selection-action-menu]")) return;
-      closeAnswer(false);
+      closeAnswer(false, "dismiss", answer.id);
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
@@ -380,6 +456,8 @@ export default function SelectionLearningLayer({
       {answer ? (
         <SelectionAnswerWindow
           questionKey={answer.questionKey}
+          context={answer.context}
+          limitation={answer.limitation}
           action={answer.action}
           quote={answer.quote}
           range={answer.range}
@@ -389,7 +467,7 @@ export default function SelectionLearningLayer({
           error={answer.error}
           onAction={runAnother}
           onOpenPanel={openInPanel}
-          onClose={() => closeAnswer(true)}
+          onClose={() => closeAnswer(true, "dismiss", answer.id)}
         />
       ) : null}
     </>

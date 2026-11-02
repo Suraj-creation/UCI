@@ -136,6 +136,75 @@ class LessonContinue(BaseModel):
 MemoryReference = Literal["recent", "profile", "scope", "preferences", "summary"]
 
 
+class ExplanationIntent(BaseModel):
+    """Opt-in admission ownership; it does not activate lesson/audio behavior."""
+
+    model_config = ConfigDict(extra="forbid")
+    experience_id: str = Field(min_length=1, max_length=100)
+    intent_id: str = Field(min_length=1, max_length=100)
+    epoch: int = Field(ge=1)
+
+
+class ExplanationRequest(BaseModel):
+    """Stored target references only: source text is always resolved server-side."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    v: Literal[1] = 1
+    source_message_id: int = Field(gt=0)
+    source_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    unit_id: str = Field(min_length=1, max_length=100)
+    unit_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    branch_leaf_message_id: int = Field(gt=0)
+    question_message_id: int = Field(gt=0)
+    language: str = Field(min_length=1, max_length=30)
+    prompt_version: Literal["narration-v1"] = "narration-v1"
+    delivery_role: Literal["full", "recap", "clarification"] = "full"
+    target_kind: Literal["home_unit", "exploration_answer"] = "home_unit"
+    source_session_id: str | None = Field(default=None, min_length=1, max_length=200)
+    answer_message_id: int | None = Field(default=None, gt=0)
+    answer_turn_id: str | None = Field(default=None, min_length=1, max_length=200)
+    answer_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    answer_branch_leaf_message_id: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def _target_shape(self):
+        answer = (
+            self.answer_message_id,
+            self.answer_turn_id,
+            self.answer_revision,
+            self.answer_branch_leaf_message_id,
+        )
+        if self.target_kind == "exploration_answer":
+            if not self.source_session_id or any(value is None for value in answer):
+                raise ValueError(
+                    "An exploration answer requires its exact source and answer identities."
+                )
+        elif any(value is not None for value in answer):
+            raise ValueError("Home narration cannot carry answer identities.")
+        return self
+
+
+class NarrationModelBinding(LLMSelection):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    reasoning_effort: str | None = None
+
+
+class NarrationResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    v: Literal[1] = 1
+    narration_turn_id: str
+    target_revision: str
+    narration_revision: str
+    delivery_role: Literal["full", "recap", "clarification"]
+    script: str
+    script_hash: str
+    language: str
+    prompt_version: Literal["narration-v1"]
+    model_binding: NarrationModelBinding
+    finish_reason: Literal["stop"]
+    usage: dict[str, int]
+
+
 class TurnRequest(BaseModel):
     """Validated turn input; ``config`` contains capability options only.
 
@@ -151,6 +220,11 @@ class TurnRequest(BaseModel):
     # can then distinguish its own persisted row from identical text sent in
     # another tab without relying on clocks or stale transcript baselines.
     client_submission_id: str | None = Field(default=None, min_length=1, max_length=100)
+    explanation_intent: ExplanationIntent | None = None
+    explanation_request: ExplanationRequest | None = None
+    # Schema recognition is not activation: Interactive still fails server policy
+    # until its separately recorded S-VOICE mechanism/environment qualification.
+    learning_mode: Literal["quiet", "interactive"] | None = None
     capability: str | None = "chat"
     session_id: str | None = None
     tools: list[str] | None = None
@@ -225,6 +299,27 @@ class TurnRequest(BaseModel):
     partner_discussion_group_id: str | None = None
     auto_route: bool | None = None
 
+    @model_validator(mode="after")
+    def _guarded_submission_identity(self) -> "TurnRequest":
+        if self.explanation_request is not None:
+            if (
+                not self.session_id
+                or not self.client_submission_id
+                or self.persist_user_message
+                or self.regenerate
+                or self.explanation_intent is not None
+            ):
+                raise ValueError(
+                    "Narration requires an existing session and derived submission identity."
+                )
+        elif self.capability == "explanation_narration":
+            raise ValueError("Narration requires a typed explanation_request.")
+        if self.explanation_intent is not None and (
+            not self.client_submission_id or not self.persist_user_message or self.regenerate
+        ):
+            raise ValueError("Explanation admission requires a new-question submission identity.")
+        return self
+
     @field_validator("reply_language_override")
     @classmethod
     def _validate_reply_language_override(cls, value: str | None) -> str | None:
@@ -265,6 +360,9 @@ class TurnRequest(BaseModel):
 
 
 __all__ = [
+    "ExplanationRequest",
+    "NarrationResult",
+    "ExplanationIntent",
     "BookReference",
     "LLMSelection",
     "MasteryCardAnswer",

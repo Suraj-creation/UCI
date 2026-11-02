@@ -11,7 +11,10 @@ import uuid
 
 from openai import AsyncOpenAI
 
-from deeptutor.services.llm.openai_http_client import openai_client_kwargs
+from deeptutor.services.llm.openai_http_client import (
+    openai_client_kwargs,
+    resolve_openai_sdk_create,
+)
 from deeptutor.services.llm.provider_core.base import LLMProvider, LLMResponse
 from deeptutor.services.llm.provider_core.openai_responses import (
     adapt_chat_kwargs_to_responses,
@@ -182,7 +185,8 @@ class AzureOpenAIProvider(LLMProvider):
         )
         body.update(adapt_chat_kwargs_to_responses(extra_kwargs))
         try:
-            return parse_response_output(await self._client.responses.create(**body))
+            create = await resolve_openai_sdk_create(self._client, "responses")
+            return parse_response_output(await create(**body))
         except Exception as exc:
             return self._handle_error(exc)
 
@@ -213,7 +217,8 @@ class AzureOpenAIProvider(LLMProvider):
         idle_timeout_s = 90
 
         try:
-            stream = await self._client.responses.create(**body)
+            create = await resolve_openai_sdk_create(self._client, "responses")
+            stream = await create(**body)
 
             async def _timed_stream():
                 stream_iter = stream.__aiter__()
@@ -225,15 +230,18 @@ class AzureOpenAIProvider(LLMProvider):
                     except StopAsyncIteration:
                         break
 
+            terminal_evidence: dict[str, str] = {}
             content, tool_calls, finish_reason, usage, reasoning_content = await consume_sdk_stream(
                 _timed_stream(),
                 on_content_delta,
                 on_reasoning_delta=on_reasoning_delta,
+                terminal_evidence=terminal_evidence,
             )
             return LLMResponse(
                 content=content or None,
                 tool_calls=tool_calls,
                 finish_reason=finish_reason,
+                reported_finish_reason=terminal_evidence.get("finish_reason"),
                 usage=usage,
                 reasoning_content=reasoning_content,
             )

@@ -138,7 +138,7 @@ describe("ask_user trace continuity", () => {
     const { container, rerender } = render(
       conversation(pending, intro, true, submit),
     );
-    const trace = screen.getByText(intro.trim()).closest(".grid")!;
+    const trace = (await screen.findByText(intro.trim())).closest(".grid")!;
     const toggle = trace.parentElement!.querySelector("button")!;
 
     // An explicitly collapsed trace must never hide the pending question.
@@ -190,9 +190,9 @@ describe("ask_user trace continuity", () => {
     }
   });
 
-  it("keeps the asking itself in the trace, above the card it opened", () => {
+  it("keeps the asking itself in the trace, above the card it opened", async () => {
     const { container } = render(conversation(pending, intro, true));
-    const trace = screen.getByText(intro.trim()).closest(".grid")!;
+    const trace = (await screen.findByText(intro.trim())).closest(".grid")!;
     const row = screen.getByText("Asking you");
 
     // Stopping to ask is a step the agent took. Suppressing every event that
@@ -211,14 +211,14 @@ describe("ask_user trace continuity", () => {
     ).toHaveLength(1);
   });
 
-  it("keeps repeated clarifications in order, with only the pending question outside the trace", () => {
+  it("keeps repeated clarifications in order, with only the pending question outside the trace", async () => {
     const events = [
       ...resumed,
       asking("q2", intro.length + followup.length),
       question("q2", intro.length + followup.length),
     ];
     const { rerender } = render(conversation(events, intro + followup, true));
-    const trace = screen.getByText(intro.trim()).closest(".grid")!;
+    const trace = (await screen.findByText(intro.trim())).closest(".grid")!;
     expect(screen.getByTestId("ask-user-answers").closest(".grid")).toBe(trace);
     expect(screen.getByText("Which goal (q2)?").closest(".grid")).toBeNull();
 
@@ -237,7 +237,7 @@ describe("ask_user trace continuity", () => {
     ).toBeTruthy();
   });
 
-  it("creates one trace when the turn starts with a question", () => {
+  it("creates one trace when the turn starts with a question", async () => {
     render(
       conversation(
         [
@@ -263,7 +263,7 @@ describe("ask_user trace continuity", () => {
         true,
       ),
     );
-    const trace = screen.getByTestId("ask-user-answers").closest(".grid");
+    const trace = (await screen.findByTestId("ask-user-answers")).closest(".grid");
     expect(trace).not.toBeNull();
     expect(screen.getByText(followup.trim()).closest(".grid")).toBe(trace);
     expect(screen.getByText("Current topics").closest(".grid")).toBe(trace);

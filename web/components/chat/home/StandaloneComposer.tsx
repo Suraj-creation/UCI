@@ -20,7 +20,7 @@
 import { ResourceReuseContext, useResourceReusePolicy } from "./ResourceReuse";
 import { retainedKnowledgeBases } from "@/lib/resource-reuse";
 import { knowledgeBaseRef } from "@/lib/knowledge-helpers";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { MessageSquare } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -122,6 +122,7 @@ export interface StandaloneComposerSubmission {
     type: string;
     filename?: string;
     base64?: string;
+    url?: string;
     mime_type?: string;
   }>;
   knowledgeBases: string[];
@@ -151,14 +152,17 @@ const CHAT_ONLY_CAPABILITY = {
 } satisfies CapabilityDef;
 
 interface StandaloneComposerProps {
-  /** Route a send. The composer clears its own transient selections after. */
-  onSubmit: (submission: StandaloneComposerSubmission) => void;
+  /** Literal false refuses a send; accepted sends consume unchanged selections. */
+  onSubmit: (submission: StandaloneComposerSubmission) => boolean | void | Promise<boolean | void>;
   onCancelStreaming: () => void;
   isStreaming: boolean;
   /** Drives the composer's empty-state → conversation layout transition. */
   hasMessages: boolean;
   /** The live turn is paused on an ask_user card and needs an answer. */
   awaitingUserReply?: boolean;
+  /** An active experience can retain a new question while a turn is running. */
+  allowRetainedInput?: boolean;
+    quietMode?: boolean;
   inputPlaceholder?: string;
   /** A line Tab accepts while the composer is empty. See ComposerInput. */
   inputPlaceholderCompletion?: string;
@@ -221,6 +225,8 @@ function StandaloneComposerImpl({
   isStreaming,
   hasMessages,
   awaitingUserReply = false,
+  allowRetainedInput = false,
+    quietMode = false,
   inputPlaceholder,
   inputPlaceholderCompletion,
   inputHeader,
@@ -708,9 +714,20 @@ function StandaloneComposerImpl({
     [onSelectCapability],
   );
 
+  const resourceDraftVersionRef = useRef(0);
+  useLayoutEffect(() => {
+    resourceDraftVersionRef.current += 1;
+  }, [
+    attachments, selectedBookReferences, selectedNotebookRecords,
+    selectedHistorySessions, selectedQuestionEntries, selectedPersona,
+    selectedMemoryFiles, selectedKnowledgeBases, selectedPartner,
+    selectedPartnerGroup, resourceSelection, resourceReuse.policy,
+    quizPdf, quizConfig, visualizeConfig, researchConfig, llmSelection,
+  ]);
+
   const handleSend = useCallback(
     async (content: string) => {
-      if (isStreaming && !awaitingUserReply) return;
+      if (isStreaming && !awaitingUserReply && !allowRetainedInput) return false;
       const hasReferences =
         attachments.length > 0 ||
         selectedBookReferences.length > 0 ||
@@ -719,7 +736,8 @@ function StandaloneComposerImpl({
         selectedQuestionEntries.length > 0 ||
         !!selectedPersona ||
         selectedMemoryFiles.length > 0;
-      if (!content.trim() && !hasReferences) return;
+      if (!content.trim() && !hasReferences) return false;
+      const resourceDraftVersion = resourceDraftVersionRef.current;
 
       let config: Record<string, unknown> | undefined;
       let outgoingAttachments = attachments.map((attachment) => ({
@@ -745,7 +763,7 @@ function StandaloneComposerImpl({
       } else if (isVisualizeMode) {
         config = buildVisualizeWSConfig(visualizeConfig);
       } else if (isResearchMode) {
-        if (!researchValidation.valid) return;
+        if (!researchValidation.valid) return false;
         config = buildResearchWSConfig(researchConfig);
       }
 
@@ -753,7 +771,7 @@ function StandaloneComposerImpl({
       if (selectedPartnerGroup) config = { ...(config ?? {}), partner_discussion_group_id: selectedPartnerGroup };
       config = { ...(config ?? {}), _resource_reuse: resourceReuse.policy,
         _persistent_knowledge_bases: retainedKnowledgeBases(selectedKnowledgeBases, agentNameSet, resourceReuse.policy) };
-      onSubmit({
+      const accepted = await onSubmit({
         content,
         config,
         attachments: outgoingAttachments,
@@ -767,6 +785,8 @@ function StandaloneComposerImpl({
         llmSelection,
         subagentBudget: selectedAgent ? subagentBudget : null,
       });
+      if (accepted === false) return false;
+      if (resourceDraftVersionRef.current !== resourceDraftVersion) return true;
 
       // One-shot references are consumed by the send; the knowledge-base
       // scope is sticky and deliberately survives it.
@@ -787,10 +807,12 @@ function StandaloneComposerImpl({
           mcp: resourceReuse.policy.mcp ? current.mcp : [],
         });
       }
+      return true;
     },
     [
       resourceReuse, applyKnowledgeBases, agentNameSet, onResourceSelectionChange, resourceSelection,
       attachments,
+      allowRetainedInput,
       awaitingUserReply,
       isStreaming,
       isQuizMode,
@@ -928,6 +950,8 @@ function StandaloneComposerImpl({
         selectedKnowledgeBases={selectedKbOnly}
         isStreaming={isStreaming}
         awaitingUserReply={awaitingUserReply}
+        allowRetainedInput={allowRetainedInput}
+          quietMode={quietMode}
         isVisualizeMode={isVisualizeMode}
         capabilityNeedsConfig={capabilityNeedsConfig}
         capabilityConfigConfirmed={capabilityConfigConfirmed}

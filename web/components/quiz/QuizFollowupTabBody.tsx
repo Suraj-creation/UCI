@@ -125,9 +125,11 @@ export default function QuizFollowupTabBody({
     // Best-effort: on failure the thread stays empty so the user can re-ask.
     // Hydration itself is a no-op once the thread holds state, so a late
     // result after unmount cannot overwrite anything.
-    void loadFollowupThread(controller, context.questionKey, followupSessionId).catch(
+    let current = true;
+    void loadFollowupThread(controller, context.questionKey, followupSessionId, () => current).catch(
       () => undefined,
     );
+    return () => { current = false; };
   }, [
     context.followupSessionId,
     context.questionKey,
@@ -143,6 +145,14 @@ export default function QuizFollowupTabBody({
   // The source is gone, so the server would reject a new turn: read-only thread.
   const readOnly =
     anchorState === "source_deleted" || anchorState === "ungrounded";
+  const latestAnswer = thread.messages.findLast(message => message.role === "assistant");
+  useEffect(() => {
+    // A committed, settled, visible answer is the only renderer receipt. Mount
+    // alone cannot start teaching; the observer also requires explicit ownership.
+    if (!readOnly && !thread.isStreaming && latestAnswer?.id && latestAnswer.content) {
+      controller.getTutorExplanationObserver?.()?.displayed(context, latestAnswer);
+    }
+  }, [context, controller, latestAnswer, readOnly, thread.isStreaming]);
 
   // Nesting (TP3.3): explore a reply unit or a selection inside this thread.
   // The child thread's own session id is the parent of the nested one, and

@@ -1,5 +1,14 @@
 # API: unified_ws
 
+## Staged Interactive mode identity (2026-11-02)
+
+The inherited canonical start schema recognizes Interactive distinctly from Quiet.
+Existing guarded admission and scoped purpose/error receipts are unchanged; no
+microphone transport or new conversational agent is added. Application policy
+checks the common guarded store contracts and each mode's current flags. Local
+availability follows the owner amendment; it grants no microphone consent or
+physical qualification. Ordinary omitted-field behavior and wire version 2.0 are preserved.
+
 ## Overview
 
 Unified WebSocket adapter for turn execution and replayable streaming.
@@ -24,6 +33,15 @@ Transport boundary: 1 explicit mounted method/path registrations. The table belo
 | user_input | submit_user_input with command_id; ACK or turn_not_active |
 
 Mutating commands go through TurnApplicationService. Subscription/active checks do not recover or claim an owner. Safe-send stamps every outgoing envelope with the protocol version. Replacing a subscription cancels the prior forwarding task; disconnect/finally cancels all subscription tasks and resets user context, while the durable turn remains independently owned. Start/regenerate admission rejection is distinguished from subscription failure. Backend event ordering/persistence is owned by the journal/session contracts; the browser reconnect/ACK uncertainty behavior is documented in features-chat.
+
+`ActiveTurnConflict` for typed derived narration, as for guarded ordinary starts,
+is the existing retryable `active_turn_conflict` protocol error. It carries the
+exact submission, session and `explanation_narration` purpose with no admitted
+turn ID. A completed source may still own its lease during post-DONE title
+teardown; the error does not release that owner or admit the derived request.
+Every later attempt re-enters source/grant validation and fenced admission.
+Ordinary unguarded starts retain their existing error code. Other source,
+permission and startup failures remain `start_turn_rejected`.
 
 ## Key files
 

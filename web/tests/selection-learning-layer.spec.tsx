@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { MutableRefObject } from "react";
+import { useLayoutEffect, type MutableRefObject } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import SelectionLearningLayer, {
@@ -9,6 +9,8 @@ import type { SessionViewerPanelHandle } from "@/components/chat/home/SessionVie
 import {
   QuizFollowupProvider,
   type QuizFollowupTabContext,
+  useQuizFollowupController,
+  type QuizFollowupController,
 } from "@/context/QuizFollowupContext";
 import { initI18n } from "@/i18n/init";
 import { getSession } from "@/lib/session-api";
@@ -35,7 +37,9 @@ vi.mock("@/lib/session-api", () => ({ getSession: vi.fn() }));
 const wire = vi.hoisted(() => ({
   sent: [] as Array<Record<string, unknown>>,
   emit: null as null | ((event: Record<string, unknown>) => void),
+  principal: "fixture",
 }));
+vi.mock("@/lib/recovery-principal", () => ({ recoveryPrincipal: () => wire.principal, RECOVERY_PRINCIPAL_CHANGED: "fixture:principal-changed" }));
 vi.mock("@/features/chat/transport/UnifiedTurnClient", () => ({
   UnifiedTurnClient: class {
     connected = true;
@@ -101,9 +105,15 @@ function renderLayer(
   props: Partial<Parameters<typeof SelectionLearningLayer>[0]> & {
     viewerPanelRef: MutableRefObject<SessionViewerPanelHandle | null>;
   },
+  configure?: (controller: QuizFollowupController) => void,
 ) {
   const onAsk = vi.fn();
   const onDismissPrompt = vi.fn();
+  function Probe() {
+    const controller = useQuizFollowupController();
+    useLayoutEffect(() => { configure?.(controller); }, [controller]);
+    return null;
+  }
   const view = render(
     <QuizFollowupProvider>
       <div data-chat-message-id="7">Recursion is {PASSAGE}.</div>
@@ -117,6 +127,7 @@ function renderLayer(
         onDismissPrompt={onDismissPrompt}
         {...props}
       />
+      <Probe />
     </QuizFollowupProvider>,
   );
   return { ...view, onAsk, onDismissPrompt };
@@ -133,6 +144,7 @@ function reply(text: string, id: number) {
 beforeEach(() => {
   wire.sent = [];
   wire.emit = null;
+  wire.principal = "fixture";
   vi.mocked(getSession).mockReset();
 });
 afterEach(cleanup);
@@ -185,6 +197,9 @@ it("Analogy then Example run in the passage's one thread; the window shows the l
   fireEvent.click(document.querySelector('[data-selection-action="analogy"]')!);
   await waitFor(() => expect(wire.sent).toHaveLength(1));
   const first = wire.sent[0];
+  fireEvent.click(document.querySelector('[data-selection-action="analogy"]')!);
+  expect(wire.sent).toHaveLength(1);
+  expect(panel.prepareSelectionTutorTab).toHaveBeenCalledTimes(1);
   expect(first).toMatchObject({ type: "start_turn", content: "Give an analogy", tools: [], capability: "chat" });
   expect((first.selection_tutor_context as Record<string, unknown>).action).toBe("analogy");
   expect(view.onDismissPrompt).toHaveBeenCalled();
@@ -209,6 +224,38 @@ it("Analogy then Example run in the passage's one thread; the window shows the l
   fireEvent.click(screen.getByRole("button", { name: /Continue in Little Aven/ }));
   expect(panel.revealTab).toHaveBeenCalledWith("tab-1");
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("drops deferred preparation after account replacement without hydrating, sending or revealing the old passage", async () => {
+  const { ref, panel } = panelWith(tabContext("old-child"));
+  let resolve!: (value: { tabId: string; context: QuizFollowupTabContext }) => void;
+  panel.prepareSelectionTutorTab.mockImplementationOnce(() => new Promise(yes => { resolve = yes; }));
+  renderLayer({ viewerPanelRef: ref });
+  fireEvent.click(document.querySelector('[data-selection-action="explain"]')!);
+  act(() => { wire.principal = "replacement"; window.dispatchEvent(new Event("fixture:principal-changed")); });
+  await act(async () => { resolve({ tabId: "old-tab", context: tabContext("old-child") }); });
+  expect(wire.sent).toHaveLength(0);
+  expect(getSession).not.toHaveBeenCalled();
+  expect(panel.revealTab).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("keeps a committed answer readable when narration reports an unverifiable source", async () => {
+  const context = tabContext();
+  const { ref } = panelWith(context);
+  renderLayer({ viewerPanelRef: ref }, controller => {
+    controller.setTutorExplanationObserver({
+      begin: () => ({ current: () => true, ownsView: () => true, ready() {}, failed() {}, handoff: () => true, dismiss() {} }),
+      navigate() {},
+      displayed: () => controller.updateThread(context.questionKey, previous => ({ ...previous,
+        error: "This answer remains available as text. Its source could not be verified for narration." })),
+    });
+  });
+  fireEvent.click(document.querySelector('[data-selection-action="explain"]')!);
+  await waitFor(() => expect(wire.sent).toHaveLength(1));
+  reply("A committed explanation remains readable.", 20);
+  expect(await screen.findByText("A committed explanation remains readable.")).toBeVisible();
+  expect(await screen.findByText("This answer remains available as text. Its source could not be verified for narration.")).toBeVisible();
 });
 
 it("continues a stored thread instead of starting a second one", async () => {

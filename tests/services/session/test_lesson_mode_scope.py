@@ -104,3 +104,12 @@ async def test_explicit_lesson_start_turns_on_lesson_mode_only_when_allowed(
     assert '"lessonStart": True' in repr(started).replace("'", '"')
     assert "lessonStart" not in repr(plain_snapshot)
     assert _REPLAY_SNAPSHOT_FIELDS["lesson_start"] == "lessonStart"
+
+    intent = {"experience_id": "experience", "intent_id": "question", "epoch": 1}
+    quiet = _request_snapshot_metadata(payload={"lesson_start": True, "_learning_mode": "quiet",
+        "explanation_intent": intent}, **snapshot_kwargs)
+    assert quiet["request_snapshot"]["learningMode"] == "quiet"
+    assert quiet["request_snapshot"]["explanationIntent"] == intent
+    assert "learningMode" not in _request_snapshot_metadata(payload={"learning_mode": "quiet"}, **snapshot_kwargs)["request_snapshot"]
+    assert "explanation_intent" not in _REPLAY_SNAPSHOT_FIELDS
+    assert "learning_mode" not in _REPLAY_SNAPSHOT_FIELDS

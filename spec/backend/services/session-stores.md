@@ -1,6 +1,36 @@
 # services/session-stores
 
+## Interactive continuation persistence boundary (2026-11-02)
+
+The existing checkpoint model already accepts Interactive; this continuation adds
+no database schema, microphone permission, raw audio or separate conversation
+store. Transient onset/source identity precedes the final immutable I2 question.
+SQLite retirement fences remain authoritative: one submission has one stable
+retirement identity. Client observations defer to I2 for ledger-owned submissions,
+including uncertain admission, instead of issuing a competing retirement UUID.
+
+### I4 optional checkpoint delivery evidence
+
+Legacy six-field narration identities retain the same serialized form. Optional
+`speechReceipt` and `wholeDelivery` carry bounded exact narration/target/script
+identities and current-attempt zero-start, natural-end, unskipped coverage.
+Receiptless or mismatched whole-delivery claims are rejected. Null optional
+fields are omitted so old checkpoint round trips do not acquire new fields.
+Storage remains restoration information: source/result/receipt verification is
+required before skipping completed material, with no mastery or authorization
+claim and no raw media or word cursor persisted.
+
 ## Overview
+
+I4 derived turns use the existing immutable capability `explanation_narration`.
+Session/list/search projections exclude this capability when selecting status,
+active turn and visible capability. Session detail filters derived active rows,
+and orphaned failed-turn projection excludes derived failures. Internal ownership
+enumeration still sees every turn for cancellation/recovery/deletion. These
+filters remain active with feature flags disabled; no new conversation store or
+schema table was introduced.
+SQLite session details include nullable `deleted_at`, allowing source-validation
+callers to reject recycled sessions even though detail lookup still returns them.
 
 SessionRepository, TurnRepository and MessageRepository define backend-neutral async storage shapes. SQLite and PocketBase implement durable sessions, turn state/events and branchable messages; SQLite also owns question-bank/assessment/practice-adjacent persistence. StoreScope identifies backend/resource/owner and prevents cache reuse across identities.
 
@@ -11,6 +41,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | File | Source role |
 | --- | --- |
 | `deeptutor/services/session/legacy_migration.py` | Idempotent migration of the removed v1 JSON chat session store. |
+| `deeptutor/services/session/learning_experience.py` | Bounded checkpoint DTOs and typed CAS conflict. |
 | `deeptutor/services/session/pocketbase_store.py` | PocketBase-backed session store. |
 | `deeptutor/services/session/protocol.py` | Structural protocol for session stores. |
 | `deeptutor/services/session/scope.py` | Stable process-local identity for session stores and turn runtimes. |
@@ -19,6 +50,16 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/session/workspace_preferences.py` | Canonical workspace ownership stored on chat sessions. |
 
 ## Interface
+
+### Protected learning-experience checkpoint (I3, 2026-10-31)
+
+SQLite implements the optional `LearningExperienceStore.compare_and_swap_learning_experience(session_id, expected_revision, checkpoint)` protocol. In one `BEGIN IMMEDIATE`, it reads the live session preferences, checks current workspace and recycle-bin state, validates the existing checkpoint and expected revision, replaces only `learning_experience`, and commits. Absence means revision zero; accepted writes begin at one and increment. A stale write raises `CheckpointConflict(current_revision)` without mutation. An unknown, malformed or exhausted existing checkpoint fails closed with `current_revision=None`; it is never reinterpreted as an absent object. Missing/out-of-scope/recycled sessions raise `KeyError`. This is restoration information, not an ownership lease, delivery receipt or mastery record.
+
+The strict version-one object is `{v,revision,mode,experience_id,batch,return_unit,units}`. Audio modes are `quiet` and `interactive`; an explicit exit writes mode `default` with null batch/return and empty units through the same CAS. A prebatch audio selection can also have no batch/units. Nested batch/target/narration identities match the coordinator's camel-case values. Units contain Home targets only, one of `not_started|started|completed|uncertain`, and nullable narration identity; unit order must match the unique displayed batch IDs. The return key must be in that batch. Limits: 128 units, 64 KiB canonical UTF-8 JSON, 100-character experience/session/turn IDs, 512-character remaining identities, and safe integer revisions. Extra fields, raw audio, playing state and word cursors are rejected. Persisted completed claims remain untrusted until current source and delivery evidence are independently verified; I3 creates no I4 receipts.
+
+`learning_experience` is reserved: generic preference patches cannot create, clear or restore it. The ordinary update and guarded-admission merge use current preferences inside the writer transaction. Workspace migration and import-attribution backfill acquire the same SQLite writer lock before reading; backfill re-reads the row even when its caller supplied an old snapshot. Fresh imports strip incoming checkpoints. These cross-instance guarantees rely on SQLite locking rather than one store's asyncio lock. All unrelated current preference fields survive these namespace updates, including unknown future checkpoint versions during generic writes. No parallel conversation database is introduced; PocketBase does not advertise checkpoint CAS.
+
+Real-DB proofs are in `tests/services/session/test_explainer_checkpoint.py`: concurrent CAS, stale snapshot/generic/migration/import writers, failed-write rollback/recovery, unknown version, explicit exit and workspace binding. Source/return behavior and stale intent callbacks are covered in the web coordinator/client tests; real narration receipt and media proof remain I4 work.
 
 SessionStoreProtocol retains legacy create_turn/update_turn_status/append_turn_event/get_turn_events aliases alongside begin_turn/transition_turn/append_events/get_events. SQLite runs blocking work through its execution helper and serializes admission with BEGIN IMMEDIATE plus active-turn uniqueness. reserve_submission binds client_submission_id, request digest, workspace and session atomically; replace_submission fences a delayed unadmitted request and reserves its replacement. PocketBase uses an admin-authenticated shared HTTP client and applies owner/workspace filters to every session lookup. Provider-created stores capture workspace identity and reject a different current account. Message ids remain opaque int|string at shared boundaries.
 
@@ -42,6 +83,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `async PocketBaseSessionStore.get_events(self, turn_id: str, after_seq: int=0) -> list[dict[str, Any]]` — [deeptutor/services/session/pocketbase_store.py:PocketBaseSessionStore.get_events].
 - `ActiveTurnConflict` (RuntimeError) — [deeptutor/services/session/protocol.py:ActiveTurnConflict]. A session already owns a turn that has not reached a terminal state.
 - `ActiveTurnConflict.__init__(self, message: str, *, turn_id: str='') -> None` — [deeptutor/services/session/protocol.py:ActiveTurnConflict.__init__].
+- `ExplainerAdmissionStore` (Protocol) — [deeptutor/services/session/protocol.py:ExplainerAdmissionStore]. Optional atomic submission retirement and guarded admission; separate from SessionStoreProtocol.
 - `SessionRepository` (Protocol) — [deeptutor/services/session/protocol.py:SessionRepository].
 - `async SessionRepository.get_session(self, session_id: str) -> dict[str, Any] | None` — [deeptutor/services/session/protocol.py:SessionRepository.get_session].
 - `TurnRepository` (Protocol) — [deeptutor/services/session/protocol.py:TurnRepository].
@@ -68,9 +110,12 @@ The following selectors identify implementation owners. Signatures retain source
 - `SQLiteSessionStore` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore]. Persist unified chat sessions and messages in a SQLite database.
 - `SQLiteSessionStore.__init__(self, db_path: Path | None=None) -> None` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.__init__].
 - `async SQLiteSessionStore.reserve_submission(self, submission_id: str, digest: str, session_id: str | None=None) -> str` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.reserve_submission].
+- `async SQLiteSessionStore.retire_submission(self, submission_id: str, retirement_id: str, session_id: str | None=None) -> dict[str, Any]` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.retire_submission]. Returns the bound `session_id` and nullable `turn_id`; no lease-release assertion.
 - `async SQLiteSessionStore.replace_submission(self, original_id: str, replacement_id: str, digest: str, session_id: str | None=None) -> dict[str, Any]` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.replace_submission].
 - `async SQLiteSessionStore.get_session(self, session_id: str) -> dict[str, Any] | None` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.get_session].
 - `async SQLiteSessionStore.begin_turn(self, session_id: str, capability: str='', *, turn_id: str | None=None, owner_id: str='', fencing_token: int=0, submission_id: str | None=None) -> dict[str, Any]` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.begin_turn].
+- `async SQLiteSessionStore.begin_explainer_turn(self, session_id: str, capability: str='', *, turn_id: str | None=None, owner_id: str='', fencing_token: int=0, submission_id: str, preference_patch: dict[str, Any] | None=None) -> dict[str, Any]` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.begin_explainer_turn]. Atomically admits a scoped reserved submission and commits its computed preference patch.
+- `async SQLiteSessionStore.run_explainer_admission_effect(self, session_id: str, *, submission_id: str, turn_id: str, owner_id: str, fencing_token: int, effect: Callable[[], None]) -> None` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.run_explainer_admission_effect]. Holds the session writer transaction through bounded synchronous local dependency writes, validating the active admitted identity first.
 - `async SQLiteSessionStore.get_turn(self, turn_id: str) -> dict[str, Any] | None` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.get_turn].
 - `async SQLiteSessionStore.transition_turn(self, turn_id: str, status: str, *, expected_status: str | None=None, fencing_token: int | None=None, error: str='', failure_code: str='', retryable: bool=False) -> bool` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.transition_turn].
 - `async SQLiteSessionStore.append_events(self, turn_id: str, events: list[dict[str, Any]], *, fencing_token: int | None=None) -> list[dict[str, Any]]` — [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.append_events].
@@ -94,6 +139,23 @@ The following selectors identify implementation owners. Signatures retain source
 
 `reserve_submission`, `replace_submission` and submission-aware begin/create arguments are concrete SQLite extensions, not members of SessionStoreProtocol. PocketBaseSessionStore does not implement reserve/replace and its begin_turn does not accept submission_id. Request preparation checks for a callable reserve_submission before forwarding submission kwargs, so the SQLite submission replay/replace guarantee must not be generalized to PocketBase [deeptutor/services/session/protocol.py:TurnRepository.begin_turn], [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.reserve_submission], [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.replace_submission], [deeptutor/services/session/pocketbase_store.py:PocketBaseSessionStore.begin_turn], [deeptutor/services/session/turns/request_preparer.py:TurnRequestPreparer.start_turn].
 
+`ExplainerAdmissionStore` declares optional `retire_submission`, `begin_explainer_turn` and `run_explainer_admission_effect` APIs. SQLite implements these using existing storage and `BEGIN IMMEDIATE`; PocketBase does not advertise this guarantee. Retirement validates the current workspace and any supplied session binding before creating an empty reserved session or recording `superseded_by='retired:'+retirement_id`. Repeating the same retirement returns the same binding; another retirement or edit fence conflicts. Retirement preserves an admitted turn and branch history and never follows an edit replacement. Its nullable turn receipt distinguishes unadmitted fencing from execution settlement; the application checks terminal status and the existing turn-id lease API.
+
+The admitted-effect gate holds the session writer lock across local TaskBoard and
+Reading callbacks, validating session/submission/turn/owner/token and no retirement
+fence before invoking them. Replacement retirement/admission cannot overtake an
+already-running callback even if its coordinator lease expires. Callbacks must be
+bounded synchronous local writes and must not recursively access the session DB.
+Separate dependency-store commits are not transactionally rolled back with the
+session DB; the guarantee is ordering before newer admission. A blocked local
+writer can delay replacement, so unconditional liveness is not claimed.
+
+Legacy replacement ids share the fence namespace. If a matching retirement marker also names another actual submission reservation, retirement rejects the ambiguous provenance without following that reservation. A colliding later id can therefore make a repeated retirement fail closed; the format alone cannot prove which operation created the fence.
+
+Guarded begin requires an existing reservation, validates its workspace/session/fence, then inserts the turn, binds the reservation and merges the computed preference patch in the same transaction. Rejected or running/completed replay admission applies no patch. The transaction-aware merge preserves an already-bound exploration anchor and unions historical workspace dependencies with current and incoming selections using the current stored preferences. `preference_patch=None` applies no preference write. Ordinary reserve/begin/create signatures and replay/retry behavior remain intact; checkpoint CAS is a separate capability.
+
+`tests/services/session/test_explainer_retirement.py` exercises two independent store instances, sessionless first-send retirement, compatible/conflicting fences, preservation of admitted history, a pre-begin acquired lease followed by a late fenced admission, replay and busy rejection without preference writes, scope/session rejection without tombstone leakage, current dependency merging and rollback on preference-write failure.
+
 ### Exploration children (PR1, spec/egm/design_draft.md TP3.2)
 
 - `async list_child_sessions(parent_session_id: str) -> list[dict]` is on `SessionStoreProtocol`, `[deeptutor/services/session/sqlite_store.py:SQLiteSessionStore.list_child_sessions]` and `[deeptutor/services/session/pocketbase_store.py:PocketBaseSessionStore.list_child_sessions]`.
@@ -113,6 +175,7 @@ The following selectors identify implementation owners. Signatures retain source
 - Events are ordered per turn; supplied positive seq is retained, otherwise allocated. An identical existing seq reuses its stored timestamp; differing event payload at the same seq fails the batch [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._append_turn_events_sync].
 - Submission ids cannot change digest/workspace/conversation or resurrect deleted sessions. Replaying running/completed submissions returns existing turn; failed/cancelled retries can reuse the original user row [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._reserve_submission_sync], [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._begin_turn_sync].
 - An edit requires a fresh replacement id; transcript absence is not proof of non-admission [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._replace_submission_sync].
+- Retirement and guarded admission serialize on the same SQLite write boundary. A retired submission cannot admit or apply a preference patch after a newer turn, including when it acquired a coordinator lease before begin; an empty turn-id receipt is not evidence of lease release [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._retire_submission_sync], [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._begin_turn_sync].
 - PocketBase owner isolation is query-level, not filesystem-level; captured scope rejects cross-account use [deeptutor/services/session/pocketbase_store.py:_find_session_record], [deeptutor/services/session/pocketbase_store.py:_captured_store_context].
 - SQLite isolates scoped database paths; explicit-path stores support Partner learner-facing question banks [deeptutor/services/session/sqlite_store.py:get_sqlite_session_store_for].
 - Workspace preference migration distinguishes a missing workspace_mode from an explicit empty value [deeptutor/services/session/workspace_preferences.py:upgrade_workspace_preferences].

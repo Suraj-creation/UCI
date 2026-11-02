@@ -8,11 +8,12 @@ OpenRouter, Azure OpenAI and local vLLM/LM Studio; add bespoke providers
 
 from __future__ import annotations
 
+from deeptutor.services.voice.adapters.azure_realtime import AzureRealtimeTTSAdapter
 from deeptutor.services.voice.adapters.dashscope import (
     DashScopeSTTAdapter,
     DashScopeTTSAdapter,
 )
-from deeptutor.services.voice.adapters.gemini import GeminiTTSAdapter
+from deeptutor.services.voice.adapters.gemini import GeminiSTTAdapter, GeminiTTSAdapter
 from deeptutor.services.voice.adapters.mimo import MiMoTTSAdapter
 from deeptutor.services.voice.adapters.minimax import MiniMaxTTSAdapter
 from deeptutor.services.voice.adapters.openai_compat import (
@@ -24,6 +25,7 @@ from deeptutor.services.voice.adapters.volcengine import VolcengineSTTAdapter, V
 from deeptutor.services.voice.base import BaseSTTAdapter, BaseTTSAdapter, VoiceProviderError
 
 TTS_ADAPTERS: dict[str, BaseTTSAdapter] = {
+    "azure_realtime": AzureRealtimeTTSAdapter(),
     "mimo_tts": MiMoTTSAdapter(),
     "minimax": MiniMaxTTSAdapter(),
     "volcengine": VolcengineTTSAdapter(),
@@ -37,6 +39,7 @@ STT_ADAPTERS: dict[str, BaseSTTAdapter] = {
     "volcengine": VolcengineSTTAdapter(),
     "openai_compat": OpenAICompatSTTAdapter(),
     "dashscope": DashScopeSTTAdapter(),
+    "gemini": GeminiSTTAdapter(),
 }
 
 

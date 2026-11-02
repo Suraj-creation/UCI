@@ -35,6 +35,8 @@ export interface LessonUnitsProps {
   streaming: boolean;
   /** Called for settled, non-`next` units only. */
   onExplore?: (unit: LessonUnit, text: string) => void;
+  /** Runs after a successful commit of authoritative, settled concept units. */
+  onDisplayed?: (units: readonly LessonUnit[]) => void;
   /** Why explore is unavailable right now (shown on the disabled button). */
   exploreDisabledReason?: string;
   /** Text size/leading for each rendered unit; the chat default when omitted. */
@@ -84,7 +86,7 @@ class UnitsBoundary extends Component<
 }
 
 function LessonUnitsBody(props: LessonUnitsProps) {
-  const { rawContent, lessonUnits, streaming, onExplore, exploreDisabledReason } = props;
+  const { rawContent, lessonUnits, streaming, onExplore, onDisplayed, exploreDisabledReason } = props;
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
   const focusOffsetRef = useRef<number | null>(null);
@@ -118,6 +120,12 @@ function LessonUnitsBody(props: LessonUnitsProps) {
   }, [plan.reason]);
 
   const units = plan.units;
+  useEffect(() => {
+    if (!streaming && !plan.provisional && units && rootRef.current?.isConnected) {
+      const concepts = units.filter(unit => unit.kind !== "next");
+      if (concepts.length) onDisplayed?.(concepts);
+    }
+  }, [streaming, plan.provisional, units, onDisplayed]);
   const unitElement = (index: number) =>
     rootRef.current?.querySelector<HTMLElement>(`[data-unit-index="${index}"]`) ?? null;
 

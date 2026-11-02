@@ -38,15 +38,17 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
     # Conservative chat -> deep_question routing. Explicit requests only, and
     # callers can still pass config.auto_route=false for a single turn.
     "capability_routing_enabled": False,
-    # Explorable lessons (spec/egm/design_draft.md). Three independent switches,
-    # all off by default: Selection Tutor exploration plumbing, the unit reader,
-    # lesson generation, and learning actions on a selection (effective only
-    # with explorations on). Read per call, so no restart is needed.
+    # Supported lesson features are available by default. Explicit disable is
+    # respected. Audio requires the compatible store and narration contracts;
+    # Choosing a mode and granting microphone access remain explicit. Read per call.
     "lesson_experience": {
-        "explorations": False,
-        "reader": False,
-        "generation": False,
-        "selection_actions": False,
+        "explorations": True,
+        "reader": True,
+        "generation": True,
+        "selection_actions": True,
+        "explainer": True,
+        "quiet": True,
+        "interactive": True,
     },
     # Reference policy applied after every web-search provider. This belongs in
     # runtime JSON so packaged installs and the settings service share one
@@ -955,6 +957,9 @@ class RuntimeSettingsService:
             ("DEEPTUTOR_LESSON_READER", "reader"),
             ("DEEPTUTOR_LESSON_GENERATION", "generation"),
             ("DEEPTUTOR_LESSON_SELECTION_ACTIONS", "selection_actions"),
+            ("DEEPTUTOR_LESSON_EXPLAINER", "explainer"),
+            ("DEEPTUTOR_LESSON_QUIET", "quiet"),
+            ("DEEPTUTOR_LESSON_INTERACTIVE", "interactive"),
         ):
             if value := self._process_env_value(env_name):
                 lesson[key] = value
@@ -1408,8 +1413,8 @@ class RuntimeSettingsService:
                 settings.get("capability_routing_enabled"), False
             ),
             "lesson_experience": {
-                key: _coerce_bool(lesson.get(key), False)
-                for key in DEFAULT_SYSTEM_SETTINGS["lesson_experience"]
+                key: _coerce_bool(lesson.get(key), default)
+                for key, default in DEFAULT_SYSTEM_SETTINGS["lesson_experience"].items()
             },
             "web_search_source_filtering": {
                 "enabled": _coerce_bool(source_filter.get("enabled"), True),

@@ -1,8 +1,127 @@
 # Web test layout
 
+## Interactive candidate regressions (2026-11-02)
+
+New suites: `interactive-voice-intent.spec.ts`, `interactive-voice-capture.spec.ts`,
+`interactive-browser-capture.spec.ts`, `interactive-voice.spec.tsx`,
+`interactive-question-routing.spec.ts`, and `interactive-voice-controls.spec.tsx`.
+They exercise immutable onset/source/templates, finite PCM/pre-roll/endpoint/WAV,
+the actual worklet transport, pending permission/background/device teardown,
+repeated/typed supersession, late routing and ambiguous handoff, explicit controls,
+accessible status and editable text recovery. Controlled media and HTTP are not
+physical voice evidence.
+
+The shared Quiet pipeline now also mounts the real `InteractiveLessonControls` through
+real client/ledger/checkpoint/narration/player code with controlled STT, WebSocket,
+HTTP and Audio. It verifies immediate local stop before STT, original source,
+concise answer, richer speech, completed A/unfinished B return, and no next batch.
+It also verifies refused routing followed by explicit Use as text through the
+original source. Adapter cases require same-ID admission after a projection
+failure and preserve the complete frozen template. Home/composer regressions
+cover visible choices, actual mode propagation, no implicit mic, selector/capability
+cancellation, unmount during policy, and restoration of ordinary dictation.
+Little Aven additionally tests repeated interruption of an admitted streaming I2
+question against a strict retirement-UUID fixture. Policy tests include microphone
+revocation across epochs and cancelled foreground checks. Existing Quiet,
+ordinary recorder/autoplay, source and checkpoint suites remain compatibility
+checks. Actual commands/results and unverified gates belong in the dated EGM
+implementation report; test presence alone is not a pass.
+
+## Temporary policy recovery and default discovery (2026-11-02)
+
+`explainer-policy.spec.ts` distinguishes definitive denial from deadline/network
+failure, keeps Retry explicit, preserves the target, rejects obsolete responses,
+and prevents overlapping background polls. `lesson-capabilities.spec.ts` checks
+fresh transport errors versus explicit denial and fail-closed cached discovery.
+Player tests verify accessible Retry and specific connection/persistence copy.
+Supported feature defaults and explicit disable overrides are covered by the
+backend runtime-settings and learning-mode tests.
+
+## Quiet lesson player (2026-11-02)
+
+`explainer-speech-failures.spec.ts`, the shared playback tests, bridge tests and
+player tests cover safe synthesis-code propagation, browser autoplay denial,
+actionable recovery copy and preservation of incomplete concept progress.
+Backend route cases reject upstream-secret echo and distinguish credit
+exhaustion from rate limiting. Real provider/playback evidence is recorded
+separately in `spec/egm/quiet_audio_verification_20261102.md`.
+
+`tests/quiet-lesson-player.spec.tsx` covers mutually exclusive playback actions,
+preparation versus playing, failure retry/text recovery, coordinator resume
+guards, stop/exit callbacks and completion without implicit batch advance.
+These rendered tests do not establish provider synthesis or audible playback.
+
+## Conversational explainer progress tests (I3, 2026-10-31)
+
+`web/tests/explanation-coordinator.test.ts` adds deterministic current-batch
+progress/return and checkpoint-model cases to the I1 ownership regressions.
+The isolated model run passed **29 tests** after its test-first failures were
+resolved. Commands executed from `web/` were:
+
+```powershell
+node node_modules/typescript/bin/tsc tests/explanation-coordinator.test.ts --outDir dist/i3-model --module CommonJS --target ES2022 --strict --esModuleInterop --skipLibCheck
+node --test dist/i3-model/tests/explanation-coordinator.test.js
+```
+
+Coverage includes completed live A/unfinished B; question retention through
+close; automatic clarification return; recap followed by full missing teaching;
+pause/stop/failure exceptions; missing source recovery; explicit Continue;
+bounded checkpoint parsing; pre-batch mode/default exit; paused restoration;
+invalid/unknown restoration; stale checkpoint owners; write failure and recovery;
+conflicts blocking Resume/new activation; and revision preservation on an
+explicit replacement experience in the same root session; and explicit mode
+exit revoking local teaching while retaining the default-mode checkpoint.
+
+These are pure-model tests with injected renderer/narration/playback evidence.
+They do not establish database CAS, rendered UI integration or real-media
+behavior. Root verification reports the separate persistence/client/bridge
+checks and final aggregate counts. Persisted completed states deliberately
+downgrade to uncertain on reload until I4 supplies durable whole-speech evidence;
+matching narration metadata alone is insufficient.
+
 ## Overview
 
 Names/layout and runner configuration only. Test implementations were not read or executed, and filenames do not establish behavioral coverage.
+
+### Explanation ownership tests (I1, 2026-10-31)
+
+For the later retirement/retention suite, see
+[S-ADMIT/I2](../egm/conversational_explainer_i2_admission_proof.md) and its linked
+implementation report. New client files are `retained-input.test.ts`,
+`submission-settlement-client.test.ts`, `explainer-followup-admission.spec.tsx`,
+`explainer-input.spec.tsx` and `explainer-followup-input.spec.tsx`. They use actual
+ledger/controller/composer code with injected transport/storage outcomes rather
+than real provider/audio activity. The deterministic runtime-client suite also
+adds expected-submission/session/turn and scope-replay fencing.
+
+I2 final verification (2026-10-31): full Node suite **1,433 passed**, targeted
+single-worker rendered suite **13 files / 150 passed**, backend proof/compatibility
+**63 passed**, and API/schema-export **29 passed**. Type/contract/architecture/
+lint/localization checks passed. The full rendered UI sweep, production build
+and real media/provider gates were not run; modes remain disabled.
+
+This dated addition describes implementation tests, separate from the historical
+test-layout inventory below.
+
+- `tests/explanation-coordinator.test.ts` runs with Node:test. It covers default-off
+  behavior; reverse preparation/narration/synthesis/player callbacks; exact source
+  and job identity; persisted renderer readiness; newest retained input and
+  duplicate admission; view-only handoff; pause/stop/revocation/restore; uncertain
+  progress and recap; full versus partial delivery; and explicit Continue only.
+- `tests/explanation-bridge.spec.tsx` runs with Vitest/jsdom and the real model and
+  provider. Injected fake ports cover synchronous stop/abort, reversed results,
+  stale errors, unmount/port replacement, StrictMode, cancellation errors,
+  reentrant selection and a typed interruption during simulated playback.
+- These tests validate local ownership with fake receipts/media. They do not
+  prove durable input retention, backend retirement, strict TTS, physical audio
+  cutoff or Interactive Mode microphone/voice behavior. Those gates remain in
+  [the implementation design](../egm/conversational_explainer_implementation_design_v1.md).
+- Verification: all 15 coordinator tests and 12 bridge tests passed. The full
+  Node runner passed 1,390 tests; the final one-worker bridge/Home/selection/
+  read-aloud/math regression run passed 34 tests across five files. Broader
+  rendered sweeps were interrupted after timeouts under memory pressure and
+  are not claimed green. Commands and limits are in the
+  [I1 implementation report](../egm/conversational_explainer_i1_implementation.md).
 
 ## Key files
 
@@ -512,7 +631,7 @@ The BFS test-layout listing contains 397 files:
 - `tests/chat/ChatWorkspace.smoke.spec.tsx` covers the button gating (generation flag, mastery and reading modes) and that `sendMessage` gets `{lessonStart: true}` while a normal Send omits it.
 - **Node:test:** `tests/start-turn-input.test.ts` checks the `lesson_start` mapping.
 
-### Learning-action tests (Slice 2, spec/egm/concepts_brief.md)
+### Learning-action tests (Slice 2, spec/egm/concepts_brief_slice2.md)
 
 - **Vitest:** `tests/selection-learning-layer.spec.tsx` — actions fit the selection (Derive only for a whole formula) and Ask stays; selecting sends nothing and a live reply disables actions with a linked reason; Analogy then Example run in one thread with the latest answer in the window, "Earlier answers in Little Aven: 1" and the side-panel hand-off; a stored thread is continued (its session id is sent) instead of a second one; a failed lookup and a refused turn both show an alert, and Try again repeats the action; Escape order and focus return; a second action while answering is disabled with its reason. `tests/lazy-session-viewer-panel.spec.tsx` covers queueing `prepareSelectionTutorTab` and `revealTab`.
 - **Node:test:** `tests/selection-actions.test.ts` (formula rule, action order, the action in the tutor context but not in the thread key); `tests/learning-content-tokens.test.ts` (every learning-content token pair meets 4.5:1 text / 3:1 non-text in cream, dark, snow and glass, with translucent glass tokens composited over `--popover`/`--card` and over each glass backdrop colour; no prose styling).
@@ -535,3 +654,166 @@ If invoked, Node runner deletes/regenerates dist/node-tests and spawns compilati
 
 - Enumerated all listed test names by one-level BFS without reading their contents. Read runner/configuration source.
 - Proposed, **not executed** from `web/`: `npm run test:node`, `npm run test:unit`, `npm run test:e2e:critical`, `npm run test:e2e:multi-worker`, `npm run audit`. These script names exist in package.json.
+
+## I4 deterministic narration and Quiet tests
+
+New focused suites exercise the real pure coordinator/receipt code and rendered
+bridge boundaries with deterministic external media/network adapters:
+
+- `explainer-speech-playback.spec.ts`: replacement, delayed requests/play promises,
+  zero start, strict continuous ranges, natural end, seeking, short audio and errors.
+- `explainer-narration-audio.spec.ts`: raw/prepared identity, decoded SHA-256,
+  base64/media/budget bounds and receipt rejection before playback.
+- `explainer-delivery-proof.spec.ts`: strict synthesis/attempt evidence,
+  conservative paused restoration and explicit exit after policy revocation.
+- `explainer-purpose.spec.ts`: ordinary/derived isolation and negotiated recovery
+  directly into ERROR/DONE without SESSION.
+- `explainer-policy.spec.ts`: fresh boundary authorization, request deadline,
+  foreground polling bound, fail-closed revocation and no automatic resume.
+- `explainer-render-ready.spec.tsx`: only committed authoritative settled concepts
+  report display, with `next`, provisional and fallback paths excluded.
+- `explainer-checkpoint-owner.spec.tsx`: deferred serialized CAS across identical
+  prebatch drafts owned by different intents.
+- `explainer-checkpoint-budget.spec.ts`: a fully verified 128-unit live batch whose
+  receipt checkpoint exceeds 64 KiB retains progress and reports unavailable.
+- `explainer-quiet-foundation.spec.tsx`: explicit binding, known default revision,
+  historical-batch fencing, latest input, failed/stale retirement and delayed digest.
+- `explainer-quiet-pipeline.spec.tsx`: actual `LessonUnits` commit through real
+  derived runtime/ledger, strict speech validation and sequential concept delivery,
+  using fake WebSocket/fetch/audio adapters rather than live providers.
+- `explainer-autoplay-compatibility.spec.tsx`: global on/off × session unset/off/on
+  × ordinary/legacy/Quiet/unsupported Interactive, preference preservation and
+  consumed concise replies after mode exit.
+- `explainer-recorder-exclusion.spec.tsx`: an old ordinary microphone permission
+  cannot construct a recorder once Quiet revokes it.
+
+Existing I1–I3 coordinator/bridge/checkpoint fixtures now carry simulated strict
+receipts and exact attempt proofs where playback is intended to complete. These
+fixtures establish deterministic delivery accounting, not provider pronunciation,
+physical audio output or teaching quality.
+
+## I5 focused evidence
+
+New `explainer-little-aven.spec.tsx` exercises the actual coordinator/bridge with
+the I2 ledger/pump and controlled history/admission/settlement ports. It covers
+unknown A then B/C, exact displayed-answer narration, same-batch return, stale
+scope/target reads and failed drain after mode exit. It uses no real media.
+
+Existing reattach tests add strict failure, gated automatic expansion/retry,
+history reuse and persisted pending-turn observation. Existing settlement tests
+add cross-passage child binding and drain-without-replacement uncertainty.
+Existing Quiet/follow-up/nested/selection/lazy-viewer tests are reused. Actual
+executed commands and results belong to the I5 EGM implementation report; this
+inventory alone does not assert passing tests or release/media evidence.
+
+## I6 focused handoff evidence
+
+Existing Little Aven integration tests add exact-job floating/panel handoff,
+matching-action reverse presentation, stopped-view recovery and inactive-window
+isolation from a later Quiet run. Existing selection-layer tests add stale account
+preparation and readable text after narration failure, and check duplicate clicks.
+The existing Quiet two-concept pipeline now traverses a guarded floating answer,
+strict derived narration/audio receipt, same-player promotion, recap/full return
+and completion without a next batch. It uses real clients/coordinator/CAS/receipt
+code with controlled WebSocket/HTTP/media adapters; it is not acoustic or live
+provider evidence. Its lazy floating view is explicitly held until the child
+answer completes, proving narration does not start before display. The fixture
+awaits that real module's load and React commit before the narration wait, so
+cold module transformation is not charged to the pipeline's assertion deadline.
+All narration, receipt, handoff and progress assertions retain their original
+timeouts. Actual commands/results belong to the I6 EGM report.
+
+## I7 bounded recorder evidence
+
+`voice-recorder.spec.tsx` uses controlled permission, media and HTTP adapters to
+check cancelled late permission, aborted STT with obsolete success/failure after
+a newer recording, permission-denial recovery and ordinary transcript delivery,
+and unmount without uploading a discarded clip. The existing Quiet recorder
+exclusion, playback, autoplay, policy and shared pipeline tests remain reusable.
+These are simulated lifecycle checks, not real microphone, provider, hands-free,
+echo or acoustic evidence. S-VOICE status belongs to the I7 EGM spike report.
+
+## I8 viewer activation regression
+
+`selection-answer-focus.spec.tsx` models a real browser's refusal to focus hidden
+nodes, reproducing the desktop floating window's initial hidden placement
+commit. Under StrictMode it requires focus after visible placement, preserves
+outside focus across repositioning, and checks immediate mobile-sheet focus.
+Mobile-to-desktop cases model transient-hidden subtree focus loss and require
+inside/outside focus to survive the breakpoint without hiding or refocusing.
+The existing selection learning layer suite retains dismissal/return coverage.
+
+`selection-tutor-reattach.spec.tsx` renders the real panel under StrictMode and
+delivers its first selection request through the imperative ref, matching a lazy
+panel's queued action. The existing stored answer must open after effect replay,
+and a lookup resolved after actual unmount must not load history or send a turn.
+
+`ChatWorkspace.smoke.spec.tsx` starts the real Quiet foundation through the
+composer and models App Router's first-session remount. Binding the first server
+ID must preserve the live Quiet controls and owner; an actual later remount with
+the stored request intent must remain silent. `chat-route-session.spec.tsx`
+checks pathname changes while route parameters are stale, return to `/chat`,
+encoded session IDs and rejection of malformed or non-chat paths.
+
+`explainer-workspace-delivery.spec.tsx` sends normal SESSION/content/result/DONE
+frames through the real runtime, adapter, ChatWorkspace, ChatMessageList and
+LessonUnits. Only a completed, persisted displayed root may write a checkpoint
+and start exact-source derived narration; failed/cancelled roots remain text.
+Missing, empty and unknown DONE status also remain text even when RESULT says
+completed, preserving the distinction from ordinary runtime fallback status.
+A stale terminal cannot replace the current assistant's terminal identity. The
+fixture supplies no message-history DONE or synthetic render-ready receipt.
+
+`explainer-narration-retirement.spec.ts` exercises Home narration, repeated
+explicit retirement and subsequent child narration against a strict per-submit
+retirement-ID fence. The existing full Quiet pipeline uses the same conflict
+rule, so a second retirement ID cannot silently pass its mocked HTTP boundary.
+
+## F19 opt-in Quiet browser journey
+
+`tests/e2e/explainer-journeys.audit.ts` is a separate, default-off Playwright
+project, excluded from the general UI audit. Run from `web/` with
+`node scripts/e2e-fixture-stack.mjs --explainer`. Its two scripted cases submit a
+typed question during derived generation or native playback after floating
+promotion. Both complete Home A, interrupt B, preserve the child thread/player
+through promotion, Close back to recap then full B, and require explicit Continue
+before another concise batch. They check exact source/answer identities and
+hashes, strict synthesis receipts, per-submit retirement identity, persisted
+whole progress, silent reload and zero microphone calls. Evidence is attached
+to the Playwright result on both success and failure.
+
+The test-only `fixtures/explainer-server.py` refuses missing opt-in switches,
+non-temporary homes and missing local nonce before importing the application.
+It scripts only the existing model/completion/TTS ports; it does not supply
+display, completion or delivery receipts. The browser uses native Audio with
+silent PCM at 4x, making this control/transport evidence, not acoustic delivery,
+pronunciation or teaching-quality evidence. Run results remain pending until
+the opt-in command actually executes; file presence alone establishes no pass.
+The fixture explicitly excludes background starter-chip and ask-hint tasks
+through a context-local wrapper of the existing task scope and `llm.complete`;
+it delegates every other scope, including title work, unchanged. These two
+non-teaching exclusions are reported by fixture status and checked by the
+journey, while ordinary/typed narration content remains as declared above.
+Before explicit Quiet start, the browser waits up to 30 seconds for finite
+initial GET fetch/XHR API requests, excluding task-board SSE, followed by a
+500 ms quiet window and two animation frames. It does not relax the live
+two-second policy deadline or four-second revocation bound. Evidence records
+normal policy/checkpoint request start, response, completion/failure and bounded
+status fields, plus public Quiet status/Resume state changes. These observers
+make policy disarm distinguishable from checkpoint failure without private
+coordinator callbacks or manufactured authorization/delivery proof.
+
+The scripted backend also holds the marked root's existing post-DONE title
+hook for 1,800 ms before delegating the normal fixture fallback, with one wrapper
+per runtime. It leaves lease/fencing behavior untouched. The permanent journey
+requires an actual correlated retryable pre-admission `active_turn_conflict`,
+then the application's same-ID/same-canonical-payload retry. Before interruption,
+Home A/B requires exactly two logical starts and two completion calls, with one
+admitted turn each. Later canceled requests may remain unadmitted or stop before
+the completion port; each admitted ID still has at most one turn/call, while a
+completed derived turn requires its matching call. Call identity is read from
+the existing usage context; Continue/Stop is outside the exact initial budget.
+Wire attempts, logical starts, admitted turns and fixture completion records are
+separate, so busy cannot hide another failure. Other protocol/generation
+errors remain fatal. No held-title pass is claimed until the strengthened
+browser cases execute against the final client artifact.

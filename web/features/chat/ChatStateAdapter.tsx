@@ -168,6 +168,8 @@ export interface SendMessageOptions {
   lessonContinue?: { stretchMessageId: number | string };
   /** Start a step-by-step lesson from this message (see StartTurnInput.lessonStart). */
   lessonStart?: boolean;
+  learningMode?: "quiet" | "interactive";
+  explanationIntent?: import("@/contracts/generated/turn-protocol").StartTurnCommand["explanation_intent"];
 }
 
 /** Per-conversation narrowing of the workspace's skill and MCP selections.
@@ -220,6 +222,7 @@ export interface ChatState {
   replyLanguageOverride: string | null;
   /** Per-conversation lesson opt-in (`preferences.lesson_mode`). */
   lessonMode?: boolean;
+  learningExperience?: unknown;
   /** Edit-branching: keyed by stringified parent_message_id (or "null"
    *  for the root). Empty means "default to latest sibling everywhere". */
   selectedBranches: Record<string, number>;
@@ -327,6 +330,8 @@ export interface MessageRequestSnapshot {
   lessonContinue?: { stretchMessageId: number | string };
   /** A lesson-start turn: retries and regenerates keep the intent. */
   lessonStart?: boolean;
+  learningMode?: "quiet" | "interactive";
+  explanationIntent?: import("@/contracts/generated/turn-protocol").StartTurnCommand["explanation_intent"];
 }
 
 export interface ReadingSelectionSnapshot {
@@ -340,6 +345,8 @@ export interface LessonStretchMeta {
 }
 
 export interface MessageItem {
+  turnStatus?: string;
+  turnId?: string;
   id?: number;
   role: "user" | "assistant" | "system";
   content: string;
@@ -414,6 +421,7 @@ interface SessionSnapshot {
   language?: string;
   replyLanguageOverride?: string | null;
   lessonMode?: boolean;
+  learningExperience?: unknown;
   selectedBranches?: Record<string, number>;
 }
 
@@ -454,6 +462,8 @@ type Action =
       type: "STREAM_END";
       key: string;
       status?: SessionRuntimeStatus;
+      /** Explicit DONE proof; ordinary runtime status may have a legacy fallback. */
+      terminalStatus?: "completed" | "failed" | "cancelled" | "rejected";
       errorMessage?: string;
       turnId?: string | null;
       /** The turn never left this tab: the WebSocket could not connect, so
@@ -1157,8 +1167,15 @@ function reducer(state: ProviderState, action: Action): ProviderState {
             metadata: { turn_terminal: true, status: action.status, retryable: action.status !== "cancelled" },
           }];
         }
-        if (repaired === last.content && trace === last.trace && events === last.events) return messages;
-        messages[messages.length - 1] = { ...last, content: repaired, trace, events };
+        // DONE is a control event, not an appended message event. Keep its
+        // exact terminal proof on the current assistant for display consumers.
+        const terminal = action.turnId && action.turnId === ending.activeTurnId
+          && (!last.turnId || last.turnId === action.turnId)
+          && (!last.trace?.turn_id || last.trace.turn_id === action.turnId)
+          && action.terminalStatus
+          ? { turnId: action.turnId, turnStatus: action.terminalStatus } : null;
+        if (repaired === last.content && trace === last.trace && events === last.events && !terminal) return messages;
+        messages[messages.length - 1] = { ...last, content: repaired, trace, events, ...terminal };
         return messages;
       })();
       const endedTurnId = action.turnId || ending?.activeTurnId || null;
@@ -1307,6 +1324,7 @@ function reducer(state: ProviderState, action: Action): ProviderState {
               action.lessonMode !== undefined
                 ? action.lessonMode
                 : existing.lessonMode,
+            learningExperience: action.learningExperience ?? existing.learningExperience,
             selectedBranches:
               action.selectedBranches ?? existing.selectedBranches,
             updatedAt: Date.now(),
@@ -1893,6 +1911,13 @@ function hydrateRequestSnapshot(
   if (readingSelection) snapshot.readingSelection = readingSelection;
   if (stored.capabilityOnce === true) snapshot.capabilityOnce = true;
   if (stored.lessonStart === true) snapshot.lessonStart = true;
+  if (stored.learningMode === "quiet" || stored.learningMode === "interactive") snapshot.learningMode = stored.learningMode;
+  const explanationIntent = asRecord(stored.explanationIntent);
+  if (explanationIntent && typeof explanationIntent.experience_id === "string" && explanationIntent.experience_id.length > 0 && explanationIntent.experience_id.length <= 100
+    && typeof explanationIntent.intent_id === "string" && explanationIntent.intent_id.length > 0 && explanationIntent.intent_id.length <= 100
+    && typeof explanationIntent.epoch === "number" && Number.isSafeInteger(explanationIntent.epoch) && explanationIntent.epoch >= 1) {
+    snapshot.explanationIntent = { experience_id: explanationIntent.experience_id, intent_id: explanationIntent.intent_id, epoch: explanationIntent.epoch };
+  }
   const lessonContinue = asRecord(stored.lessonContinue);
   if (
     typeof lessonContinue?.stretchMessageId === "number" ||
@@ -2070,6 +2095,8 @@ export function ChatStateAdapterProvider({
           return {
             id: message.id,
             role: message.role,
+            turnStatus: typeof message.metadata?.turn_status === "string" ? message.metadata.turn_status : undefined,
+            turnId: typeof message.metadata?.turn_id === "string" ? message.metadata.turn_id : message.trace?.turn_id ?? undefined,
             content:
               message.role === "assistant"
                 ? normalizeMarkdownForDisplay(raw)
@@ -2218,6 +2245,9 @@ export function ChatStateAdapterProvider({
         return;
       }
       if (event.type === "done") {
+        const explicitStatus = (event.metadata as { status?: unknown } | undefined)?.status;
+        const terminalStatus = explicitStatus === "completed" || explicitStatus === "failed"
+          || explicitStatus === "cancelled" || explicitStatus === "rejected" ? explicitStatus : undefined;
         const status = String(
           (event.metadata as { status?: string } | undefined)?.status ||
             "completed",
@@ -2239,6 +2269,7 @@ export function ChatStateAdapterProvider({
           type: "STREAM_END",
           key: effectiveKey,
           status: (status as SessionRuntimeStatus) || "completed",
+          terminalStatus,
           turnId: event.turn_id || null,
         });
         pendingRegenerateRef.current.delete(effectiveKey);
@@ -2759,6 +2790,7 @@ export function ChatStateAdapterProvider({
         language: replyLanguageOverride ?? readStoredResponseLanguage(),
         replyLanguageOverride,
         lessonMode: session.preferences?.lesson_mode === true,
+        learningExperience: session.preferences?.learning_experience,
         selectedBranches: normalizeSelectedBranches(
           session.preferences?.selected_branches,
         ),
@@ -2945,6 +2977,8 @@ export function ChatStateAdapterProvider({
       const lessonStart = replaySnapshot
         ? replaySnapshot.lessonStart === true
         : options?.lessonStart === true;
+      const learningMode = replaySnapshot ? replaySnapshot.learningMode : options?.learningMode;
+      const explanationIntent = replaySnapshot ? replaySnapshot.explanationIntent : options?.explanationIntent;
       const effectiveWorkspaceMode =
         exactReplay ? (replaySnapshot?.workspaceMode ?? null) :
         replaySnapshot?.workspaceMode ?? session.workspaceMode;
@@ -3125,6 +3159,8 @@ export function ChatStateAdapterProvider({
         ...(capabilityOnce ? { capabilityOnce: true } : {}),
         ...(lessonContinue ? { lessonContinue } : {}),
         ...(lessonStart ? { lessonStart: true } : {}),
+        ...(learningMode ? { learningMode } : {}),
+        ...(explanationIntent ? { explanationIntent } : {}),
         ...(effectiveTimedMediaId
           ? { timedMediaId: effectiveTimedMediaId }
           : {}),
@@ -3270,6 +3306,8 @@ export function ChatStateAdapterProvider({
         capabilityOnce,
         ...(lessonContinue ? { lessonContinue } : {}),
         ...(lessonStart ? { lessonStart: true } : {}),
+        ...(learningMode ? { learningMode } : {}),
+        ...(explanationIntent ? { explanationIntent } : {}),
         attachments: effectiveAttachments,
         language: effectiveLanguage,
         // A draft has no session to PATCH yet. Persist its selector with the
@@ -3668,6 +3706,7 @@ export function ChatStateAdapterProvider({
       language: current.language,
       replyLanguageOverride: current.replyLanguageOverride,
       lessonMode: current.lessonMode,
+      learningExperience: current.learningExperience,
       selectedBranches: current.selectedBranches,
       lastTurnFailed: isFailedTurnVisible(
         current.messages,

@@ -1,0 +1,35 @@
+{
+  "turnId": "turn_63f457e6b09c44868d18e779390f9542",
+  "operation": "read-only subscribe_turn replay; no start_turn/resume_from",
+  "events": [
+    {
+      "type": "session",
+      "turnId": "turn_63f457e6b09c44868d18e779390f9542",
+      "seq": 1,
+      "executionKind": "explanation_narration"
+    },
+    {
+      "type": "error",
+      "turnId": "turn_63f457e6b09c44868d18e779390f9542",
+      "seq": 2,
+      "executionKind": "explanation_narration",
+      "status": "failed",
+      "applicationCode": "unsupported_format",
+      "applicationCodeSource": "inferred_from_exact_application_authored_message",
+      "applicationMessage": "Rewrite the complete explanation as spoken prose, including every reasoning step."
+    },
+    {
+      "type": "done",
+      "turnId": "turn_63f457e6b09c44868d18e779390f9542",
+      "seq": 3,
+      "executionKind": "explanation_narration",
+      "status": "failed",
+      "usage": {
+        "prompt_tokens": 983,
+        "completion_tokens": 414,
+        "total_calls": 2,
+        "estimated_calls": 0
+      }
+    }
+  ]
+}
