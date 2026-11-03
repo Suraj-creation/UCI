@@ -1,18 +1,22 @@
 # Remaining owner decisions and next EGM gate
 
-Date: 2026-11-04. Status: decision preparation only; no option selected or ranked. [Approval receipt](alternatives_owner_approval.md), [approved draft](../../design_draft.md), [verification](owner_gate_validation.json).
+Date: 2026-11-04. Status: D01-B approved as the governing admission policy; D02 is the single active gate; other choices remain open. [Section approval](alternatives_owner_approval.md), [D01 decision](decisions/d01_independent_admission.md), [approved draft](../../design_draft.md), [current verification](d01_validation.json).
 
 ## Source of truth and decision procedure
 
-The approved Q1-Q3 Technical Plan and Alternatives Considered at `bc852c5f3732ece97c522bac6397c145ccd9e561` govern this register. It organizes their existing unresolved questions; it does not revise the approved architecture analysis or add a selected implementation. The actual installed `egm-draft` rule 13 requires up to three unranked mechanisms with trade-offs/failure conditions and one owner choice at a time. Step 5's readiness condition leaves no impactful decisions to an implementer, but the owner has not authorized starting that section.
+The approved Q1-Q3 Technical Plan and Alternatives Considered at `bc852c5f3732ece97c522bac6397c145ccd9e561` remain unchanged. The later explicit D01 decision now governs admission/receipt semantics; it is an owner decision addendum, not a rewrite of those approved bodies or a selected physical implementation. The actual installed `egm-draft` rule 13 requires up to three unranked mechanisms with trade-offs/failure conditions and one owner choice at a time. Step 5's readiness condition leaves no impactful decisions to an implementer, but the owner has not authorized starting that section.
 
-The next gate is **D01 only**. D02-D14 are a reviewable dependency register, not fourteen simultaneous requests for answers. IDs and the suggested dependency order are administrative, not rankings of architectures. Several policy questions can be bundled later if the owner requests it; no silence, section approval or evidence collection counts as selection.
+The next gate is **D02 only**, limited to the execution-availability promise. D01 is decided; D03-D14 remain a dependency register rather than simultaneous requests for answers. IDs/order are administrative, not rankings of architectures. Other U1 user/resource/host inputs remain open where not answered by D02. No silence, section approval or evidence collection counts as selection.
 
 Every candidate retains UCI responsibility authority, the five pillars, all CAP obligations, U2/twenty LOCAL-W checks, A-G and the existing GF statuses. Qualified dispatch, scoped authority, bounded work, explicit uncertainty and meaningful assurance are constraints; no option may waive them.
 
-## D01 — Active gate: responsibility acceptance versus conversation commit
+## D01 — Decided: independent responsibility admission
 
-**Precise owner question:** Must responsibility acceptance commit jointly with the conversation records required at admission, or may the canonical responsibility commit independently while conversation/task views are durably projected and repaired?
+**Question presented:** Must responsibility acceptance commit jointly with the conversation records required at admission, or may the canonical responsibility commit independently while conversation/task views are durably projected and repaired?
+
+**Owner decision:** Option 2, D01-B, is approved as the governing cross-backend policy. [The decision receipt](decisions/d01_independent_admission.md) records the exact scope. Canonical admission atomically commits accepted responsibility/scope/initial revision, idempotency identity, initial lifecycle state, durable dispatch eligibility and durable projection intents before an accepted receipt. Projections may lag/fail and be repaired idempotently; they cannot lose, duplicate, revoke or independently complete accepted work, and cannot confer dispatch authority.
+
+**Retained alternative:** D01-A joint admission is conditional for a future explicitly chosen and qualified backend combination. It is not the governing cross-backend policy and is not universally rejected. The comparison below retains its transaction/availability trade-offs. Neither this policy decision nor its wording selects S-A/S-B/S-C, a physical database, a service, a worker, an execution platform or a deployment.
 
 This chooses acceptance/commit semantics, not a database brand, physical file/server, worker process, execution platform, provider or deployment. It applies across the three execution strategies. A shared database can still expose separate logical commits; an independent logical ledger need not be a separate service. Task Board remains a manual planning/projection surface in both options and is not implicitly included in a distributed transaction.
 
@@ -25,25 +29,32 @@ This chooses acceptance/commit semantics, not a database brand, physical file/se
 
 **Available evidence:** Q1/E1 records SQLite transaction primitives and separate turn-admission operations; current PocketBase client reads/updates do not establish the required server-side joint transaction. Q1/S-B already records the independent-ledger/projection alternative. Existing Task Board identity is separate from workspace conversations. These are static findings, not tested complete implementations of either option.
 
-**Dependencies and missing evidence:** D02's availability/backend support expectations and D03's actual repository capabilities must be checked before physical binding. The owner must decide whether joint conversation consistency at acceptance is a required product guarantee or whether a canonical receipt with explicit view lag is acceptable. A later candidate needs crash/duplicate/repair/restore qualification for that guarantee; none is run here. If those product expectations cannot yet be set, the decision can remain open while a specific gap is clarified.
+**Dependencies and missing evidence:** D01-B settles the governing acceptance semantics, including an accepted receipt with explicit projection lag/unavailability. D02's availability/backend support expectations and D03's repository capabilities still require decisions before physical binding. The eventual candidate must qualify canonical atomicity, crash/duplicate/projection-repair/restore behavior; no such runtime qualification is performed here. A joint backend-specific variant needs a later explicit decision and qualification, not an automatic fallback.
 
-**Why this gate first:** It defines what the acceptance receipt means and what must share a commit, before physical store/platform/worker choices are mistaken for that contract. The workflow does not mandate this order, and it is not a preference for S-A or S-B. An eventual answer narrows compatible configurations; it does not by itself qualify or select S-A/S-B/S-C as a complete storage implementation. S-C can support either logical arrangement only if its server commands actually provide it.
+**Why this gate was first:** It defines what the acceptance receipt means and what must share a commit, before physical store/platform/worker choices are mistaken for that contract. The workflow does not mandate this order, and it was not a preference for S-A or S-B. The recorded D01-B answer constrains compatible configurations; it does not by itself qualify or select S-A/S-B/S-C as a complete storage implementation. A future joint variant remains conditional, and S-C must qualify actual server commands for the chosen semantics.
 
-**Current recorded choice:** None. No default. No downstream selection or rejection has occurred.
+**Current recorded choice:** D01-B, explicitly supplied by the owner. No downstream store/execution/placement selection is inferred. The three receipt/projection classifications and lost-response handling are normative in the decision receipt; they are not new parent lifecycle states.
 
 ## Remaining consequential owner decisions
 
 The mechanisms below are open candidates or bounded policy patterns derived from Q1-Q3, not recommendations. Their evidence references point to [the existing technical ledger](technical_evidence.md); no investigation or experiment is rerun. Future qualification/targeted research listed here requires appropriate separate authorization.
 
-### D02 — Supported users, resources and execution-availability promise
+### D02 — Active gate: execution-availability promise
 
-**Question:** What initial supported user/resource envelope and availability commitment must the design meet?
+**Precise owner question:** Which execution-availability promise should the initial supported design target: host-dependent persistent/recoverable work, or provisioned browser/device-independent continuous execution within a qualified operating boundary?
 
-**Alternatives:** Host-dependent persistent/recoverable work (A/B guarantees while the qualified host/dependencies are available); or separately provisioned browser/device-independent continuous execution within a stated qualified operating boundary (A/B plus C). Both retain all required security/acceptance obligations; a bounded first release cannot be advertised as the complete platform merely because U2 works.
+| Option | Product promise and consequences | Failure/qualification boundary |
+| --- | --- | --- |
+| D02-A: host-dependent persistence and recovery | Promise persistent records and eligible recovery/progress when the configured execution host/dependencies are available; disclose that host sleep/outage prevents progress | Fails the promise if accepted work is lost inside its qualified persistence boundary, stop states are cleared on return, or stale/unreachable observations look like confirmed progress. It does not promise continuous execution |
+| D02-B: provisioned continuous execution | Design additionally targets progress without the user's browser/device remaining open, using explicitly provisioned and operated infrastructure within a stated qualified boundary | Adds availability, dependency, operations, cost and privacy requirements. The host/store/worker arrangement must demonstrate the stated operating promise; this is not unconditional uptime or permission to provision anything now |
 
-**Consequences/failure:** The first exposes host sleep/outage; the second adds hosting/privacy/cost/operations obligations. Neither permits a stale running view or an unconditional uptime promise. This is an operating promise, not worker placement or a hosting-vendor choice.
+Availability levels A (persistent history), B (recoverable execution) and C (provisioned continuous availability) are distinct from acceptance scenarios A-G. Scenario C's actual isolated computer test remains required under either option, as do all other retained obligations. No option is ranked or selected.
+
+**Scope of this gate:** Choose the product/operating promise only. Neither answer selects a physical database, separate service, worker placement/process, execution platform, hosting provider, transport or topology. A separately operated availability promise need not mean a separately deployed worker service; that remains D05. First users, private-resource permissions, exact operating targets and data/host placement remain open owner inputs rather than assumptions.
 
 **Evidence/dependencies:** Existing scope/coordination mechanisms and Q3's A/B/C distinction support the questions, not an SLA. Owner inputs still needed: first users, private-resource access, availability objectives, acceptable host/data placement and operating limits. Actual storage/host failure and restore evidence is missing. This constrains D03-D06 and D14.
+
+**Current recorded choice:** None. No default. D02 follows the existing dependency register, not a plugin-prescribed topology choice. D01's canonical-only dispatch rule applies under either availability promise.
 
 ### D03 — Qualified canonical repository and conversation-backend support
 
@@ -177,6 +188,6 @@ No new source/experiment is needed merely to repeat already-recorded observation
 
 ## Current recorded state and stop boundary
 
-E-A/E-B/E-C and S-A/S-B/S-C remain unselected, not rejected and unranked. D01-A/D01-B and D02-D14 are also unselected; preparing this register does not settle any of them. Conceptual responsibility ownership is UCI's already-approved invariant. Physical storage, worker placement, execution platform, transport, enforcing protocol, topology/provider and the complete design remain undecided.
+E-A/E-B/E-C and S-A/S-B/S-C remain unselected, not rejected and unranked. D01-B alone is approved as the governing logical admission policy. D01-A remains a conditional future qualified-backend alternative, not universally rejected. D02-D14 remain unselected. UCI owns responsibility; physical storage, separate services, worker placement, execution platform, transport, enforcing protocol, topology/provider and the complete design remain undecided.
 
-All earlier evidence and closure statuses remain unchanged. No code, migration, infrastructure, runtime acceptance, provider effect, deployment or new experiment is performed here. Detailed Implementation is neither begun nor authorized. Stop at D01's single owner-choice gate; record an answer only when explicitly supplied. If evidence or product constraints are insufficient, retain the open decision rather than treating silence as an answer.
+All earlier evidence and closure statuses remain unchanged. No code, migration, infrastructure, runtime acceptance, provider effect, deployment or new experiment is performed here. Detailed Implementation is neither begun nor authorized. Stop at D02's single owner-choice gate; record an answer only when explicitly supplied. If evidence or product constraints are insufficient, retain the open decision rather than treating silence as an answer.
