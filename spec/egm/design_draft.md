@@ -1,16 +1,18 @@
 # AVEN: one accountable personal agent inside UCI
 
 * **Author:** Codex
-* **Status:** Draft - Overview & Goals and Q1-Q3 Technical Plan approved; Alternatives Considered awaiting section approval
+* **Status:** Overview & Goals, Q1-Q3 Technical Plan and Alternatives Considered approved for continued drafting; owner architecture decisions pending
 * **Date:** 2026-11-03
-* **Workflow:** `egm-draft`, Step 4. Overview & Goals approved at `4c1365183339dc8c0ceaa8434ab239abeb613d90`; Q1-Q3 Technical Plan approved at `c0f45b83cb0741cc50edd02deb60fb3f6d2df6e8` as analysis/proposed contracts only. Alternatives Considered is proposed for review. Detailed Implementation and finalization have not begun.
-* **Current section date:** 2026-11-04
+* **Workflow:** `egm-draft`, Step 4 section approval received at `bc852c5f3732ece97c522bac6397c145ccd9e561`; pre-Step-5 owner decision gates only. No architecture/store/platform/placement choice is made. Detailed Implementation is unstarted and requires separate authorization.
+* **Current approval/gate date:** 2026-11-04
 
-The approved Overview & Goals and Q1-Q3 Technical Plan bodies are preserved unchanged. Earlier pending-review statements within those bodies describe their original checkpoints; current approval and stage are recorded here and in the appended Alternatives Considered section. Section approval does not select an architecture or approve the complete design.
+All three approved section bodies are preserved unchanged, including Alternatives Considered and its open option statuses. Earlier pending-review statements inside them describe historical checkpoints. [The section approval receipt](persistent-personal-agent/drafting/alternatives_owner_approval.md) records the current decision; [remaining owner decisions and the next gate](persistent-personal-agent/drafting/owner_decisions.md) record what is still unresolved. Section approval does not select an architecture or approve the complete design.
 
 The authoritative conceptual baseline is [the approved concepts brief](persistent-personal-agent/concepts_brief.md) at commit `5f8616af0faa0cd411be270742f2790b50ab01e6`, SHA256 `44ade9029745456288caf520554370363ed189086795a773eb6867589cf303db`. [Final alignment](persistent-personal-agent/owner_alignment.md) and the owner's subsequent explicit selection of `egm-draft` authorize this drafting stage. The approved brief remains unchanged. Its earlier pending-alignment label is historical, not an unresolved approval.
 
-The initial section follows the installed EGM design template and establishes purpose, required outcomes and boundaries without selecting an architecture or establishing implementation readiness. [Initial intake](persistent-personal-agent/drafting/intake.md) and [initial-section verification](persistent-personal-agent/drafting/overview_validation.json) describe the historical Overview checkpoint. [Technical evidence](persistent-personal-agent/drafting/technical_evidence.md) and [Technical Plan verification](persistent-personal-agent/drafting/technical_validation.json) retain that investigation; [Alternatives section verification](persistent-personal-agent/drafting/alternatives_validation.json) records the current drafting scope and preservation checks.
+The initial section follows the installed EGM design template and establishes purpose, required outcomes and boundaries without selecting an architecture or establishing implementation readiness. [Initial intake](persistent-personal-agent/drafting/intake.md) and [initial-section verification](persistent-personal-agent/drafting/overview_validation.json) describe the historical Overview checkpoint. [Technical evidence](persistent-personal-agent/drafting/technical_evidence.md) and [Technical Plan verification](persistent-personal-agent/drafting/technical_validation.json) retain that investigation; [Alternatives section verification](persistent-personal-agent/drafting/alternatives_validation.json) retains the approved Alternatives checkpoint and its preservation checks.
+
+[Approval and owner-gate verification](persistent-personal-agent/drafting/owner_gate_validation.json) records this metadata/decision-record update. The earlier evidence files remain unchanged and describe their recorded snapshots, not newly executed qualification.
 
 ## Overview
 

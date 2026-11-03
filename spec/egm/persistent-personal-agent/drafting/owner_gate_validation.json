@@ -1,0 +1,218 @@
+{
+  "checked_at": "2026-11-03T19:14:14.621143+00:00",
+  "local_record_date": "2026-11-04",
+  "result": "PASS: Alternatives approval and next owner-gate scoped checks",
+  "checks": {
+    "approved_commit_exactly_matched_at_intake": true,
+    "overview_technical_alternatives_and_complete_body_byte_preserved": true,
+    "approved_concept_hash_preserved": true,
+    "all_260_other_existing_spec_documents_preserved": true,
+    "all_4185_hashed_non_spec_files_preserved": true,
+    "alternatives_verification_evidence_unchanged": true,
+    "explicit_owner_approval_quoted_and_bound_to_commit": true,
+    "only_design_status_and_preface_metadata_changed": true,
+    "only_three_expected_approval_and_decision_records_added": true,
+    "work_head_branch_index_preserved_before_checkpoint": true,
+    "separate_openui_branch_and_history_preserved": true,
+    "all_six_execution_store_alternatives_remain_unselected_not_rejected": true,
+    "all_fourteen_existing_concern_groups_organized_as_pending_decisions": true,
+    "one_active_d01_gate_with_two_unranked_options": true,
+    "all_later_decision_records_have_question_mechanism_tradeoffs_failure_evidence_dependencies": true,
+    "judgment_and_later_configuration_mechanical_details_distinguished": true,
+    "installed_rule13_and_step5_readiness_verified": true,
+    "cap01_cap10_preserved": true,
+    "five_pillars_and_uci_authority_preserved": true,
+    "twenty_local_workload_checks_preserved": true,
+    "all_seven_scenarios_preserved": true,
+    "all_twelve_gf_obligations_preserved_open": true,
+    "no_detailed_implementation_section_started": true,
+    "all_local_navigation_links_anchors_resolve": true,
+    "markdown_tables_fences_whitespace_clean_for_changed_records": true,
+    "strict_git_diff_whitespace_for_this_change": true
+  },
+  "counts": {
+    "protected_existing_spec_documents": 260,
+    "hashed_non_spec_files": 4185,
+    "local_navigation_links": 39,
+    "pending_decision_records": 14,
+    "active_owner_gates": 1,
+    "active_gate_options": 2,
+    "modified_documents": 1,
+    "new_records": 3
+  },
+  "errors": {
+    "approved_bodies": [],
+    "protected": [],
+    "source": [],
+    "links": [],
+    "format": []
+  },
+  "approval_record": {
+    "path": "spec/egm/persistent-personal-agent/drafting/alternatives_owner_approval.md",
+    "approved_commit": "bc852c5f3732ece97c522bac6397c145ccd9e561",
+    "source": "Explicit current owner instruction; Alternatives section approved for continued drafting only",
+    "approval_is_selection": false,
+    "complete_design_approved": false
+  },
+  "approved_body_hashes": {
+    "overview": "50b51fb752ccb14c09a0667a39bc538fbe01b959f16b3c10714107b25a47771c",
+    "technical": "b12777d2c2b9fc33dbf760aa8c25e75d73866b8de6149028b0516bd5d4d4c0de",
+    "alternatives": "71e5ac3890d643a90a1f434b832981b232574f9cd9df89bd1adb674fc58bc80e",
+    "combined": "5b221d7c4ea6f8cba963fd73ac2c911febea50268a33070cd5235d10376dd209"
+  },
+  "span_definitions": {
+    "overview": "Overview heading to Technical Plan heading, including separator",
+    "technical": "Technical Plan heading to Alternatives heading, including separator",
+    "alternatives": "Alternatives heading to EOF",
+    "combined": "Overview heading to EOF; complete equality required"
+  },
+  "actual_installed_instructions": [
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\skills\\egm-draft\\SKILL.md",
+      "sha256": "1718eab3546b0888ef58dcca20c0143cd431a6645da8c6f633840d617b0fb621"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\skills\\egm-draft\\references\\design_doc.md",
+      "sha256": "3ca26849504862dd5bf3fec4cda06c9e98c9ffa763ba11155403bba99ea7acd1"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\resources\\execution_instructions.md",
+      "sha256": "791df19860b2633389c642e94c06bd747512f96ee0cc5be2809106a562848163"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\docs\\codex.md",
+      "sha256": "90ee73c60bb581b467b05bcc54568f05c08dec43ce3a99353532aabc3157321e"
+    }
+  ],
+  "prescribed_next_gate_basis": {
+    "ordinary_next_section": "Step 5: Draft Implementation",
+    "owner_choice_rule": "Rule 13: Owner Decides Architecture",
+    "readiness_quote": "without having to make any impactful decisions",
+    "scope_override": "Current owner explicitly authorizes decision/review gates only and separately withholds Detailed Implementation authorization",
+    "decision_question_order": "Coordinator dependency organization of existing Q1-Q3 choices, not a prescribed plugin order or option ranking",
+    "approval_record_check_provenance": "No dedicated approval-receipt filename or packaged approval-check command is specified by the inspected workflow; these are local preservation/provenance checks requested by the owner, not native plugin qualification."
+  },
+  "option_statuses": {
+    "E-A": {
+      "selected": false,
+      "rejected": false,
+      "rank": null
+    },
+    "E-B": {
+      "selected": false,
+      "rejected": false,
+      "rank": null
+    },
+    "E-C": {
+      "selected": false,
+      "rejected": false,
+      "rank": null
+    },
+    "S-A": {
+      "selected": false,
+      "rejected": false,
+      "rank": null
+    },
+    "S-B": {
+      "selected": false,
+      "rejected": false,
+      "rank": null
+    },
+    "S-C": {
+      "selected": false,
+      "rejected": false,
+      "rank": null
+    }
+  },
+  "next_owner_gate": {
+    "id": "D01",
+    "status": "awaiting_owner_choice",
+    "question": "Must responsibility acceptance commit jointly with the required conversation records, or independently with durable repairable conversation/task views?",
+    "options": [
+      "D01-A: joint admission boundary",
+      "D01-B: independent responsibility admission"
+    ],
+    "selection": null,
+    "default": null,
+    "scope": "Acceptance/commit semantics only; no physical store, platform, placement, transport, provider or topology selection is inferred."
+  },
+  "later_decisions": {
+    "D02": "unselected; staged future owner judgment/configuration as documented",
+    "D03": "unselected; staged future owner judgment/configuration as documented",
+    "D04": "unselected; staged future owner judgment/configuration as documented",
+    "D05": "unselected; staged future owner judgment/configuration as documented",
+    "D06": "unselected; staged future owner judgment/configuration as documented",
+    "D07": "unselected; staged future owner judgment/configuration as documented",
+    "D08": "unselected; staged future owner judgment/configuration as documented",
+    "D09": "unselected; staged future owner judgment/configuration as documented",
+    "D10": "unselected; staged future owner judgment/configuration as documented",
+    "D11": "unselected; staged future owner judgment/configuration as documented",
+    "D12": "unselected; staged future owner judgment/configuration as documented",
+    "D13": "unselected; staged future owner judgment/configuration as documented",
+    "D14": "unselected; staged future owner judgment/configuration as documented"
+  },
+  "new_markdown_versions": [
+    {
+      "path": "spec/egm/design_draft.md",
+      "sha256": "3d00f74437d27e85c7c24ce59300d800007a73bf11dce927d0f2d6febecd72d4"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/alternatives_owner_approval.md",
+      "sha256": "9de5adae9c13ef386718d40eb009d8c55aa7225eef0e8f8375a6cb661dfbaca0"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/owner_decisions.md",
+      "sha256": "6d4248a75339b69dd529ef9987f7617b0672110a03398d8bf00a3575d68ed753"
+    }
+  ],
+  "retained_prior_alternatives_verification": {
+    "path": "spec/egm/persistent-personal-agent/drafting/alternatives_validation.json",
+    "sha256": "e1dde8d0ab33b642209c854f78c921d3b3216020b1bf901f0044c3d1a1cb2b58",
+    "prior_checks_passed": true,
+    "scope": "Unchanged historical section verification, not newly executed source or runtime qualification"
+  },
+  "git": {
+    "DeepTutor": {
+      "head": "7addfd359c540fe82609612c9ca025414ced974a",
+      "branch": "openui",
+      "status": " M spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/concepts_brief.md\n?? azure-openai-setup.json\n?? docs-for-user/FREE_TIER_DEPLOYMENT.md\n?? spec/egm/generative-ui-technical/alternatives-approval-receipt.json\n?? spec/egm/generative-ui-technical/alternatives-approval-verification.json\n?? spec/egm/generative-ui-technical/alternatives-owner-approval.md\n?? spec/egm/generative-ui-technical/alternatives-receipt.json\n?? spec/egm/generative-ui-technical/alternatives-verification.json\n?? spec/egm/generative-ui-technical/approval-boundary-receipt.json\n?? spec/egm/generative-ui-technical/approval-verification.json\n?? spec/egm/generative-ui-technical/design_draft.md\n?? spec/egm/generative-ui-technical/drafting-receipt.json\n?? spec/egm/generative-ui-technical/overview-verification.json\n?? spec/egm/generative-ui-technical/technical-plan-owner-approval.md\n?? spec/egm/generative-ui-technical/technical-plan-receipt.json\n?? spec/egm/generative-ui-technical/technical-plan-verification.json\n?? spec/egm/generative-ui-technical/validation-plan-approval-receipt.json\n?? spec/egm/generative-ui-technical/validation-plan-owner-approval.md\n?? spec/egm/generative-ui-technical/validation-plan-receipt.json\n?? spec/egm/generative-ui-technical/validation-plan.md\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/evidence-and-decisions.md\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/paper-walkthrough.md\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/owner-alignment-1/decision-and-handoff.md\n?? spec/egm/research/generative-ui-2026-11-03/owner-alignment-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/owner-decision-1/decision-brief.md\n?? spec/egm/research/generative-ui-2026-11-03/owner-decision-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/baseline-assessment.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/learning-evidence.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/recommendation.md\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/repository-evidence.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/verification-results.json\n?? the-inevitable-vision-capabilities/REFERENCE_REPOSITORY_ADAPTATION_PLAN.md\n?? the-inevitable-vision-capabilities/archaeology/Deepseek-Harness.md\n?? the-inevitable-vision-capabilities/archaeology/Eve.md\n?? the-inevitable-vision-capabilities/archaeology/Hermes-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/OpenHands.md\n?? the-inevitable-vision-capabilities/archaeology/Opencode.md\n?? the-inevitable-vision-capabilities/archaeology/Prime-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SWE-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SYNTHESIS.md\n",
+      "index_sha256": "a4df8270682ada63eb4f35a0df50fe6ba442bb31056e9b6f98892d06b7f0e58a",
+      "diff_sha256": "f016b9d30dec620cd9432480b0a04ab9778eed0a1320e5b983aabffc1dc61c59",
+      "cached_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "DeepTutor-work": {
+      "head": "bc852c5f3732ece97c522bac6397c145ccd9e561",
+      "branch": "work",
+      "status": " M spec/egm/design_draft.md\n?? spec/egm/persistent-personal-agent/drafting/alternatives_owner_approval.md\n?? spec/egm/persistent-personal-agent/drafting/owner_decisions.md\n?? spec/egm/persistent-personal-agent/drafting/owner_gate_validation.json\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "index_sha256": "76e6d83b09953e989cefb75e58cfae3d2f4cb99521af2cd39e3b24042efa016e",
+      "diff_sha256": "c11e4d2b8ebf16365b61d53b366d01424987acae6ed533f072b3747f2a548243",
+      "cached_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "original_checkout_observations": {
+    "head_unchanged": true,
+    "index_unchanged": true,
+    "tracked_diff_unchanged": true,
+    "new_status_rows": [],
+    "scope": "Only read operations target original checkout; concurrent differences, if any, are recorded without reverting them."
+  },
+  "not_run": [
+    "new repository/upstream source investigation",
+    "new experiment or abstract trace",
+    "independent/Goldfish review",
+    "Detailed Implementation drafting",
+    "application imports/coding/tests/builds/migrations",
+    "infrastructure/provider effects/deployment",
+    "U2/LOCAL-W/A-G runtime qualification"
+  ],
+  "historical_gf_closed": false,
+  "architecture_selected": false,
+  "detailed_implementation_authorized": false,
+  "detailed_implementation_started": false,
+  "owner_decision_made": false,
+  "verification_script": {
+    "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-egm-owner-gate-6qltntv_\\verify_owner_gate.py",
+    "sha256": "105fcf2f24dfebb8719220831c0de277c83906661c222dbff032c3306ffbed34"
+  },
+  "checkpoint_scope": "Pre-staging/pre-commit; normal documentation checkpoint verified separately."
+}
