@@ -1,0 +1,58 @@
+{
+  "date": "2026-11-03",
+  "timezone": "Asia/Calcutta",
+  "scope": "documentation integrity and repository mutation check only",
+  "head": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+  "tracked_unstaged_changes": [],
+  "staged_changes": [],
+  "status": [
+    "?? azure-openai-setup.json",
+    "?? spec/egm/generative_ui_working_hypothesis.md",
+    "?? spec/egm/research/generative-ui-2026-11-03/",
+    "?? the-inevitable-vision-capabilities/"
+  ],
+  "markdown_documents": 6,
+  "local_links_checked": 63,
+  "pinned_upstream_source_links_checked": 31,
+  "issues": [],
+  "artifacts": [
+    {
+      "path": "spec/egm/generative_ui_working_hypothesis.md",
+      "sha256": "f9bb92c831d1ada54f9ae740da3ea480f0a477af53114735c71a994647fb5d3c",
+      "lines": 65
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/architecture-proposal.md",
+      "sha256": "ee9eff16085e7fe12d79e1ef917a75f5eb9330a5811ec3a4cb962385fa0680d0",
+      "lines": 155
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/codebase-readiness.md",
+      "sha256": "b411aba38d5d78a54d1245b75df1c8d0ef10cc1e5665c9cf1a0efdfce453f01e",
+      "lines": 78
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/README.md",
+      "sha256": "252062fa6b5c61d1083a7b85c41a3a18b5451f854812b5f34fadfd5e9a2dc84e",
+      "lines": 48
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/upstream-comparison.md",
+      "sha256": "62bccb7c91c72182dfb5b88756c4507ecbe563fb7c2a2bb7800f041d1b365701",
+      "lines": 132
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/verification-and-roadmap.md",
+      "sha256": "e7fa06150540148e9599dbc8722aeaf48bee3e435dd6cb7339ff8ee940410341",
+      "lines": 106
+    }
+  ],
+  "not_performed": [
+    "Goldfish review: readiness confirmation pending",
+    "application or upstream example execution",
+    "package installation",
+    "model calls",
+    "browser/accessibility/voice/learner tests",
+    "full transitive dependency/license audit"
+  ]
+}
