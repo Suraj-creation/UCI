@@ -1,9 +1,9 @@
 # AVEN: one accountable personal agent inside UCI
 
 * **Author:** Codex
-* **Status:** Approved sections preserved; D01-B independent responsibility admission approved; D02 availability owner decision pending
+* **Status:** Approved sections preserved; D01-B admission and D02-A host-dependent persistence/recovery approved; D03 repository owner decision pending
 * **Date:** 2026-11-03
-* **Workflow:** `egm-draft`, pre-Step-5 owner decision gates only. D01-B governs commit/receipt semantics. Physical store, separate service, worker placement, execution platform, transport and deployment remain unselected. Detailed Implementation is unstarted and requires separate authorization.
+* **Workflow:** `egm-draft`, pre-Step-5 owner decision gates only. D01-B governs admission; D02-A governs the initial availability promise. Database/storage topology, service, worker placement, execution platform, provider, transport, deployment architecture and infrastructure budget remain unselected. Detailed Implementation is unstarted and requires separate authorization.
 * **Current approval/gate date:** 2026-11-04
 
 All three approved section bodies are preserved unchanged, including Alternatives Considered and its open option statuses. Earlier pending-review statements inside them describe historical checkpoints. [The section approval receipt](persistent-personal-agent/drafting/alternatives_owner_approval.md) records the current decision; [remaining owner decisions and the next gate](persistent-personal-agent/drafting/owner_decisions.md) record what is still unresolved. Section approval does not select an architecture or approve the complete design.
@@ -14,7 +14,9 @@ The initial section follows the installed EGM design template and establishes pu
 
 [Earlier approval and owner-gate verification](persistent-personal-agent/drafting/owner_gate_validation.json) records the preceding approval/decision-register checkpoint. Those evidence files remain unchanged and describe their recorded snapshots, not newly executed qualification.
 
-[The D01 decision receipt](persistent-personal-agent/drafting/decisions/d01_independent_admission.md) records the owner's later governing admission policy and its limits; [D01 verification](persistent-personal-agent/drafting/d01_validation.json) records preservation checks. The approved section bodies below remain exact historical snapshots; the decision receipt and live decision register carry the current D01 decision and pending D02 gate.
+[The D01 decision receipt](persistent-personal-agent/drafting/decisions/d01_independent_admission.md) records the governing admission policy and its limits; [D01 verification](persistent-personal-agent/drafting/d01_validation.json) preserves that checkpoint, at which D02 was pending. Those records and all approved section bodies remain unchanged; the later D02 receipt and live register carry the current availability decision and next gate.
+
+[The D02 decision receipt](persistent-personal-agent/drafting/decisions/d02_host_dependent_recovery.md) records the later initial availability promise; [D02 verification](persistent-personal-agent/drafting/d02_validation.json) records current preservation checks. These records and the live register carry D01/D02's decided state and D03's pending gate. Earlier pending-gate descriptions remain historical snapshots; no approved section body is rewritten.
 
 ## Overview
 
