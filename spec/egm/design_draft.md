@@ -1,9 +1,9 @@
 # AVEN: one accountable personal agent inside UCI
 
 * **Author:** Codex
-* **Status:** Approved sections preserved; D01-B, D02-A and D03-B dedicated embedded ledger arrangement approved; D04 execution integration owner decision pending
+* **Status:** Approved sections preserved; D01-B, D02-A, D03-B and D04 E-A native bounded execution direction approved; D05 worker placement owner decision pending
 * **Date:** 2026-11-03
-* **Workflow:** `egm-draft`, pre-Step-5 owner decision gates only. D01-B governs admission; D02-A governs initial availability; D03-B establishes dedicated embedded canonical repository ownership/lifecycle. Concrete database engine, schema/configuration/file layout/path, service, worker placement, execution platform, broker/provider, transport, deployment topology and infrastructure budget remain unselected. Detailed Implementation is unstarted and requires separate authorization.
+* **Workflow:** `egm-draft`, pre-Step-5 owner decision gates only. D01-B governs admission; D02-A initial availability; D03-B the ledger arrangement; D04 selects E-A as the initial execution design direction only. Concrete database engine/schema/storage layout, worker placement, transport, computer provider/external platform, deployment topology, infrastructure budget and D06 handoff protocol remain unselected. Detailed Implementation is unstarted and requires separate authorization.
 * **Current approval/gate date:** 2026-11-04
 
 All three approved section bodies are preserved unchanged, including Alternatives Considered and its historical option statuses. Earlier pending-review/selection statements inside them describe their checkpoints. [The section approval receipt](persistent-personal-agent/drafting/alternatives_owner_approval.md) and later decision receipts record the explicit owner decisions; [the live register](persistent-personal-agent/drafting/owner_decisions.md) records what remains unresolved. Section approval is distinct from later owner choices and from complete-design approval.
@@ -18,7 +18,9 @@ The initial section follows the installed EGM design template and establishes pu
 
 [The D02 decision receipt](persistent-personal-agent/drafting/decisions/d02_host_dependent_recovery.md) records the initial availability promise; [D02 verification](persistent-personal-agent/drafting/d02_validation.json) retains the checkpoint at which D03 was pending. Those records remain unchanged; the later D03 receipt and live register carry the current arrangement decision and next gate. No approved section body is rewritten.
 
-[The D03 decision receipt](persistent-personal-agent/drafting/decisions/d03_dedicated_embedded_ledger.md) records the later repository-arrangement choice and its explicit limits; [D03 verification](persistent-personal-agent/drafting/d03_validation.json) records the current update. D03's engine/physical design and qualification remain open follow-ups. The next primary register gate is D04, not Detailed Implementation, and no execution strategy is inferred from the ledger choice.
+[The D03 decision receipt](persistent-personal-agent/drafting/decisions/d03_dedicated_embedded_ledger.md) records the repository-arrangement choice and its limits; [D03 verification](persistent-personal-agent/drafting/d03_validation.json) retains that checkpoint, at which D04 was pending. D03's engine/physical design and qualification remain open follow-ups; the execution direction comes from the later explicit D04 decision, not an inference from the ledger.
+
+[The D04 decision receipt](persistent-personal-agent/drafting/decisions/d04_native_bounded_execution.md) records E-A's selected direction, mandatory real-computer qualification and retained E-B/E-C alternatives. [D04 verification](persistent-personal-agent/drafting/d04_validation.json) records this minimal metadata/decision update. The next primary register gate is D05; D03's engine and D06's handoff remain open, and no implementation-ready or runtime-qualified design is claimed.
 
 ## Overview
 

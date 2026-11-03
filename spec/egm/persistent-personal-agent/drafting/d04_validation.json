@@ -1,0 +1,217 @@
+{
+  "checked_at": "2026-11-03T20:31:36.451085+00:00",
+  "date": "2026-11-04",
+  "result": "PASS: D04 direction recording and scoped preservation checks",
+  "checks": {
+    "approved_design_body_byte_preserved": true,
+    "approved_concept_sha256_preserved": true,
+    "all_268_other_existing_spec_documents_preserved": true,
+    "all_4185_hashed_non_spec_files_preserved": true,
+    "d01_d03_live_decision_blocks_byte_preserved": true,
+    "all_prior_decision_receipts_validation_byte_preserved": true,
+    "d05_d14_live_entries_byte_preserved": true,
+    "minimal_tracked_change_scope_metadata_register_only": true,
+    "only_two_expected_d04_records_added": true,
+    "work_head_branch_index_preserved_before_checkpoint": true,
+    "all_baseline_non_work_branch_histories_preserved": true,
+    "explicit_owner_ea_initial_design_direction_recorded": true,
+    "exclusive_uci_parent_authority_and_bounded_interfaces_recorded": true,
+    "reuse_requires_actual_demonstrated_qualified_capabilities": true,
+    "all_thirteen_required_design_concern_terms_recorded": true,
+    "real_isolated_computer_c_remains_required": true,
+    "mocks_screenshots_alone_host_shell_not_qualification": true,
+    "eb_retained_for_native_computer_isolation_lifecycle_security_gaps": true,
+    "ec_retained_for_material_comparative_advantage_with_exclusive_parent_authority": true,
+    "no_universal_implementation_qualification_safety_cost_superiority_claim": true,
+    "retained_eb_ec_unselected_not_globally_rejected": true,
+    "d03_engine_and_d06_not_selected_by_direction": true,
+    "d05_is_single_next_owner_gate": true,
+    "all_cap01_cap10_rows_preserved": true,
+    "five_pillars_and_uci_authority_preserved": true,
+    "twenty_local_workload_checks_preserved": true,
+    "all_seven_scenarios_preserved": true,
+    "all_twelve_historical_gf_obligations_preserved_open": true,
+    "no_detailed_implementation_section_started": true,
+    "local_navigation_links_anchors_resolve": true,
+    "changed_markdown_tables_fences_whitespace_clean": true,
+    "strict_git_diff_whitespace_this_change": true
+  },
+  "counts": {
+    "protected_spec_documents": 268,
+    "hashed_non_spec_files": 4185,
+    "preserved_prior_live_decisions": 3,
+    "preserved_future_live_entries": 10,
+    "required_design_concern_terms": 13,
+    "local_navigation_links": 59,
+    "modified_documents": 2,
+    "new_records": 2,
+    "active_owner_gates": 1
+  },
+  "errors": {
+    "protected": [],
+    "source": [],
+    "non_work_ref_histories": [],
+    "links": [],
+    "format": []
+  },
+  "owner_decision": {
+    "id": "D04",
+    "selected": "E-A UCI-native bounded execution",
+    "scope": "Explicit initial formal-design direction only; no implementation, qualification or universal superiority established",
+    "context_commit": "7daaf536bc7e5a43237f5bfb08c343b4598b631b",
+    "receipt_path": "spec/egm/persistent-personal-agent/drafting/decisions/d04_native_bounded_execution.md"
+  },
+  "selected_governing_decisions": [
+    "D01-B independent admission",
+    "D02-A host-dependent persistence/recovery",
+    "D03-B dedicated embedded ledger arrangement",
+    "D04 E-A UCI-native bounded execution direction"
+  ],
+  "retained_execution_alternatives": {
+    "E-B": {
+      "selected": false,
+      "universally_rejected": false,
+      "condition": "Credible if native computer-session/isolation/lifecycle/security requirements cannot be met adequately"
+    },
+    "E-C": {
+      "selected": false,
+      "universally_rejected": false,
+      "condition": "Credible if comparative evidence shows material capability/reliability/lifecycle-cost advantage with exclusive UCI parent authority"
+    }
+  },
+  "scenario_c": {
+    "mandatory": true,
+    "requires_real_isolated_controlled_computer_browser_terminal_files": true,
+    "mock_screenshot_or_ordinary_host_shell_qualification": false,
+    "qualified_in_this_task": false
+  },
+  "next_gate": {
+    "id": "D05",
+    "question": "Should qualified background workers share application-host/process lifetime or be separately provisioned?",
+    "options": [
+      "Application-host workers",
+      "Separately provisioned workers"
+    ],
+    "selection": null,
+    "default": null,
+    "source": "Unchanged existing D05 entry; no new placement design or implementation drafted."
+  },
+  "approved_design_body_sha256": "5b221d7c4ea6f8cba963fd73ac2c911febea50268a33070cd5235d10376dd209",
+  "new_markdown_versions": [
+    {
+      "path": "spec/egm/design_draft.md",
+      "sha256": "fcdcc6ed485db8f99b7d5f8ba913fda5ec1f733e309913bb346edbd970a09ab0"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/owner_decisions.md",
+      "sha256": "8a2ad1f9f3b2767474c326507891291f1b29955b1e7ca0d9d2679939b27fc43f"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/decisions/d04_native_bounded_execution.md",
+      "sha256": "cc33a5379b35dccea4435654111fab4a89eeefc79f511c89b4cd8f2d4b54eeb1"
+    }
+  ],
+  "actual_installed_instruction_files": [
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\skills\\egm-draft\\SKILL.md",
+      "sha256": "1718eab3546b0888ef58dcca20c0143cd431a6645da8c6f633840d617b0fb621"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\resources\\execution_instructions.md",
+      "sha256": "791df19860b2633389c642e94c06bd747512f96ee0cc5be2809106a562848163"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\docs\\codex.md",
+      "sha256": "90ee73c60bb581b467b05bcc54568f05c08dec43ce3a99353532aabc3157321e"
+    }
+  ],
+  "gate_basis": "Installed rule 13 reserves consequential unranked choices for owner; existing dependency register supplies D05 ordering. Step 5/current owner boundaries forbid Detailed Implementation now; D03 engine and D06 handoff remain open.",
+  "git": {
+    "DeepTutor": {
+      "head": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+      "branch": "teaching-environment",
+      "status": "?? azure-openai-setup.json\n?? docs-for-user/FREE_TIER_DEPLOYMENT.md\n?? spec/egm/research/teaching-environment/excalidraw_and_alternatives.md\n?? spec/egm/research/teaching-environment/pedagogy_and_patterns.md\n?? the-inevitable-vision-capabilities/REFERENCE_REPOSITORY_ADAPTATION_PLAN.md\n?? the-inevitable-vision-capabilities/archaeology/Deepseek-Harness.md\n?? the-inevitable-vision-capabilities/archaeology/Eve.md\n?? the-inevitable-vision-capabilities/archaeology/Hermes-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/OpenHands.md\n?? the-inevitable-vision-capabilities/archaeology/Opencode.md\n?? the-inevitable-vision-capabilities/archaeology/Prime-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SWE-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SYNTHESIS.md\n",
+      "index_sha256": "6f602287972971f230fdbb504c1f45f40518a621cb264405721733c419fcb3f9",
+      "tracked_diff_paths": [],
+      "staged_diff_paths": []
+    },
+    "DeepTutor-work": {
+      "head": "7daaf536bc7e5a43237f5bfb08c343b4598b631b",
+      "branch": "work",
+      "status": " M spec/egm/design_draft.md\n M spec/egm/persistent-personal-agent/drafting/owner_decisions.md\n?? spec/egm/persistent-personal-agent/drafting/d04_validation.json\n?? spec/egm/persistent-personal-agent/drafting/decisions/d04_native_bounded_execution.md\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "index_sha256": "3506d8da051c0cddc23811e2f0ca0c14977d64baa753ec8ad9c566cef8fa79c7",
+      "tracked_diff_paths": [
+        "spec/egm/design_draft.md",
+        "spec/egm/persistent-personal-agent/drafting/owner_decisions.md"
+      ],
+      "staged_diff_paths": []
+    }
+  },
+  "baseline_non_work_local_ref_observations": {
+    "refs/heads/Excalidraw": {
+      "before": "7b413ca82359a2b27500af8f63036f08ee030f47",
+      "observed": "7b413ca82359a2b27500af8f63036f08ee030f47",
+      "unchanged": true,
+      "baseline_commit_retained_in_ref_history": true
+    },
+    "refs/heads/explainer": {
+      "before": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+      "observed": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+      "unchanged": true,
+      "baseline_commit_retained_in_ref_history": true
+    },
+    "refs/heads/feat/explorable-lessons-pr0-pr1": {
+      "before": "bcb8d7236da64d21aa65c1e60f6b303a1ec68913",
+      "observed": "bcb8d7236da64d21aa65c1e60f6b303a1ec68913",
+      "unchanged": true,
+      "baseline_commit_retained_in_ref_history": true
+    },
+    "refs/heads/main": {
+      "before": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+      "observed": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+      "unchanged": true,
+      "baseline_commit_retained_in_ref_history": true
+    },
+    "refs/heads/openui": {
+      "before": "7b413ca82359a2b27500af8f63036f08ee030f47",
+      "observed": "7b413ca82359a2b27500af8f63036f08ee030f47",
+      "unchanged": true,
+      "baseline_commit_retained_in_ref_history": true
+    },
+    "refs/heads/teaching-environment": {
+      "before": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+      "observed": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+      "unchanged": true,
+      "baseline_commit_retained_in_ref_history": true
+    }
+  },
+  "original_checkout_observations": {
+    "branch_before": "teaching-environment",
+    "branch_observed": "teaching-environment",
+    "head_unchanged": true,
+    "index_unchanged": true,
+    "new_status_rows": [
+      "?? spec/egm/research/teaching-environment/excalidraw_and_alternatives.md",
+      "?? spec/egm/research/teaching-environment/pedagogy_and_patterns.md"
+    ],
+    "scope": "Only read-only metadata operations target unrelated checkout. No branch switch, reset, stash or file edit is performed; concurrent changes are recorded, not reverted. Unrelated content diffs are not read/rehashed in this check."
+  },
+  "not_run": [
+    "new source investigation/experiment",
+    "independent/Goldfish review",
+    "Detailed Implementation drafting",
+    "application imports/coding/tests/build/migrations",
+    "infrastructure provisioning/provider integration/effects/deployment",
+    "U2/LOCAL-W/A-G runtime qualification"
+  ],
+  "historical_gf_closed": false,
+  "database_engine_schema_storage_layout_worker_transport_provider_platform_topology_budget_selected": false,
+  "d06_handoff_selected": false,
+  "implementation_readiness_claimed": false,
+  "verification_script": {
+    "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-egm-d04-5d2bu1r0\\verify_d04.py",
+    "sha256": "1ee5fb8c1d206c8761998df91593c45d758f8523b34d8f69a687ed9d9f2c87fd"
+  },
+  "scope": "Local byte/provenance/link/decision-record checks only; not native plugin or runtime qualification",
+  "checkpoint_scope": "Pre-staging/pre-commit snapshot; normal documentation checkpoint verified separately."
+}
