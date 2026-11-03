@@ -1,15 +1,16 @@
 # AVEN: one accountable personal agent inside UCI
 
 * **Author:** Codex
-* **Status:** Draft - Overview & Goals approved; Q1-Q3 Technical Plan awaiting section approval
+* **Status:** Draft - Overview & Goals and Q1-Q3 Technical Plan approved; Alternatives Considered awaiting section approval
 * **Date:** 2026-11-03
-* **Workflow:** `egm-draft`, Step 3. Overview & Goals approved at `4c1365183339dc8c0ceaa8434ab239abeb613d90`; Technical Plan is proposed for review. Alternatives Considered, Detailed Implementation and finalization are not approved or advanced.
+* **Workflow:** `egm-draft`, Step 4. Overview & Goals approved at `4c1365183339dc8c0ceaa8434ab239abeb613d90`; Q1-Q3 Technical Plan approved at `c0f45b83cb0741cc50edd02deb60fb3f6d2df6e8` as analysis/proposed contracts only. Alternatives Considered is proposed for review. Detailed Implementation and finalization have not begun.
+* **Current section date:** 2026-11-04
 
-The previously approved body from Overview through its initial-section provenance line is preserved unchanged. The Technical Plan appended below uses the owner's current Q1-Q3 organization; it does not reconstruct historical question labels. Section approval does not select an architecture or approve the complete design.
+The approved Overview & Goals and Q1-Q3 Technical Plan bodies are preserved unchanged. Earlier pending-review statements within those bodies describe their original checkpoints; current approval and stage are recorded here and in the appended Alternatives Considered section. Section approval does not select an architecture or approve the complete design.
 
 The authoritative conceptual baseline is [the approved concepts brief](persistent-personal-agent/concepts_brief.md) at commit `5f8616af0faa0cd411be270742f2790b50ab01e6`, SHA256 `44ade9029745456288caf520554370363ed189086795a773eb6867589cf303db`. [Final alignment](persistent-personal-agent/owner_alignment.md) and the owner's subsequent explicit selection of `egm-draft` authorize this drafting stage. The approved brief remains unchanged. Its earlier pending-alignment label is historical, not an unresolved approval.
 
-The initial section follows the installed EGM design template and establishes purpose, required outcomes and boundaries without selecting an architecture or establishing implementation readiness. [Initial intake](persistent-personal-agent/drafting/intake.md) and [initial-section verification](persistent-personal-agent/drafting/overview_validation.json) describe the historical Overview checkpoint. [Technical evidence](persistent-personal-agent/drafting/technical_evidence.md) and [current Technical Plan verification](persistent-personal-agent/drafting/technical_validation.json) record the new investigation and section scope.
+The initial section follows the installed EGM design template and establishes purpose, required outcomes and boundaries without selecting an architecture or establishing implementation readiness. [Initial intake](persistent-personal-agent/drafting/intake.md) and [initial-section verification](persistent-personal-agent/drafting/overview_validation.json) describe the historical Overview checkpoint. [Technical evidence](persistent-personal-agent/drafting/technical_evidence.md) and [Technical Plan verification](persistent-personal-agent/drafting/technical_validation.json) retain that investigation; [Alternatives section verification](persistent-personal-agent/drafting/alternatives_validation.json) records the current drafting scope and preservation checks.
 
 ## Overview
 
@@ -360,3 +361,95 @@ The historical GF-01 through GF-12 remain open. This plan addresses their requir
 Q1 establishes UCI-owned canonical state; Q2 describes bounded execution bindings; Q3 constrains their correctness, safety and end-to-end evidence. All six evidence/proposal/alternative/decision/failure/verification categories are explicit in each question. The three execution alternatives and canonical-store options remain unranked and unselected. Existing approved Overview & Goals content and the concept are unchanged.
 
 The next gate is owner review of this Q1-Q3 Technical Plan. No Alternatives Considered rejection rationale, Detailed Implementation section, finalization, implementation or deployment is automatically authorized. If the owner approves the section for continued drafting, unresolved architecture choices must still be decided through the EGM owner-choice gates before a final implementation-ready design can be asserted.
+
+## Alternatives Considered
+
+The owner approved the Q1-Q3 Technical Plan at `c0f45b83c` as architectural analysis and proposed contracts, explicitly without selecting architecture, storage, platform, placement or implementation. The current instruction authorizes only this next `egm-draft` section. The preceding Technical Plan review boundary is retained as its historical text; that section's approval is now received, while its open choices remain open.
+
+### Purpose, evidence and decision status
+
+Q2 compared how the three execution strategies could satisfy common contracts. This formal section records the alternatives' provenance, present disposition, reasons for retaining them, conditional failure/rejection grounds, and evidence needed for a later owner decision. It is a decision record under construction, not a second comparative winner announcement.
+
+The installed Step 4/template asks for a reason for rejection. The approved [Alternatives Weighed](persistent-personal-agent/concepts_brief.md#alternatives-weighed) and Q1/Q2 sections contain no selected winner and no rejected execution/store option. Therefore each record below explicitly says **not selected; not rejected**, and its reason-for-rejection field is **not applicable: no rejection decision exists**. Lack of qualification evidence is a reason to defer a decision, not evidence that a candidate failed. The owner's explicit status-preservation instruction governs rather than inventing a rejection to fill the template.
+
+Evidence retains its prior distinctions: inspected source is static observation at recorded versions; common requirements and interfaces are proposals for review; deployment/service/budget expectations remain assumptions or open owner decisions; the four abstract dispatch traces are bounded design evidence, not runtime qualification. [Technical evidence](persistent-personal-agent/drafting/technical_evidence.md) and its unchanged reports provide the existing basis. This section adds no source investigation, live experiment or fresh independent review.
+
+Labels E-A/E-B/E-C and S-A/S-B/S-C below are neutral record identifiers in the original option order, not preference, priority or new architecture decisions. UCI retains the five pillars and sole responsibility authority in every candidate.
+
+### Execution strategy decision records
+
+#### E-A: UCI-native bounded execution
+
+**Status:** Not selected; not rejected. **Reason for rejection:** Not applicable: no rejection decision exists.
+
+**Mechanism and basis.** UCI retains planning/execution ownership and adapts existing turn, scoped-tool, research, subagent, sandbox, content-publication and interface seams. The approved concept calls this a provisional comparison baseline, not an implementation default. Existing SQLite transaction primitives, captured provider allowlists and immutable presentations make reuse credible; they do not establish the aggregate responsibility/effect contract.
+
+**Benefits and trade-offs.** Expected benefits are continuity with existing product behavior and fewer external authority/protocol mappings. Countervailing work includes new canonical responsibility/dispatch/allowance contracts, current-authority enforcement, retained attempts, memory conflict handling and recovery across supported entrypoints. Reusing code does not demonstrate lower construction or operating cost. Native tool execution may fit U2 while still needing additional qualified computer capability to satisfy C.
+
+**Conditional rejection/qualification grounds.** A proposed native binding would fail its declared scope if a required mutating path bypasses current authority, a supported store/deployment weakens durability or identity, or required isolation/computer/control behavior cannot be supplied. This is a criterion for a concrete version and capability scope, not a finding that the entire strategy is impossible.
+
+**Why retained and decision evidence.** No common A-G qualification or lifecycle-cost comparison exists to select or reject it. Required evidence includes scoped store/dispatch atomicity, durable discovery/restore, allowance races, stale fresh-action denial, unknown-effect handling, actual computer qualification where required, interface/regression coverage and a complete cost/availability model. Owner selection must name supported hosts/stores/capabilities and remaining limitations.
+
+#### E-B: UCI with a narrow persistent computer adapter
+
+**Status:** Not selected; not rejected. **Reason for rejection:** Not applicable: no rejection decision exists.
+
+**Mechanism and basis.** UCI keeps responsibility, policy, approval, budget, verification and delivery authority while a qualified service supplies bounded computer/browser/terminal/file operations and session receipts. OpenDots' pinned computer adapter and selected standalone/bundled OpenBot computer sources are references for identity, permission and takeover mechanisms; they are not a qualified UCI integration.
+
+**Benefits and trade-offs.** This could reuse computer infrastructure without adopting another product authority. It adds remote-session ownership, credential/egress/isolation controls, current-authority mediation, human takeover, profile retention, cleanup and split-failure operations. A persistent browser supplies neither outcome ownership nor proof that every possible mutation is mediated. Idle session costs and privacy/restore obligations belong in the comparison; a computer is not provisioned merely because a specialist exists.
+
+**Conditional rejection/qualification grounds.** A concrete adapter would fail if direct ports/terminal/network access bypass UCI authority, owner/workspace/session mappings leak, or necessary takeover, revocation, receipt/reconciliation, persistence or cleanup behavior cannot meet the agreed scope. A helper token check or action barrier alone does not qualify those guarantees.
+
+**Why retained and decision evidence.** Computer scenarios remain mandatory, but U2 has not established a computer-only acquisition need or an adapter winner. Require the actual isolated C exercise plus B/D/F, identical U2 output/assurance checks, scope-bound export, session lifecycle and realistic active/idle/integration costs. The owner must decide the release's computer need, host/privacy policy and qualified capability boundary rather than adopt a platform on feature count.
+
+#### E-C: UCI with a bounded external execution platform
+
+**Status:** Not selected; not rejected. **Reason for rejection:** Not applicable: no rejection decision exists.
+
+**Mechanism and basis.** A versioned adapter delegates bounded assignments and translates remote jobs, attempts, grants, approvals, usage, effects, artifacts and controls into UCI's canonical account. OpenMuse/OpenDuet task, queue, approval and headless patterns supply inspected reference mechanisms. Their remote success is an observation for UCI validation, never independent parent completion.
+
+**Benefits and trade-offs.** A qualified platform could reduce selected runtime construction. The strongest counterargument is the added identity/authority/protocol and data/account/service dependency burden, including cancellation, error/usage mapping, retention and migration/support. The inspected single-owner/session patterns cannot simply be treated as UCI multi-user identity. More capabilities do not establish less integration work, lower cost or permission to bypass the approved contracts.
+
+**Conditional rejection/qualification grounds.** A concrete platform binding would fail if it requires a competing responsibility authority, unbounded reusable credentials or effects, cannot retain attempts/unknown receipts and aggregate consumption, or cannot produce scoped verifiable artifacts and current controls. Unsupported effect classes may remain blocked; that is different from claiming all platform use is rejected.
+
+**Why retained and decision evidence.** No tested protocol mapping, common acceptance result or complete service/data/operations comparison selects or rejects it. Require the same U2 verifier and B/D/E/F/G evidence, actual computer evidence when in scope, provider idempotency/receipt limits, grant/account mapping, export/deletion/restore and full lifecycle cost. Any transfer of responsibility authority away from UCI is outside this candidate and would need a new owner-directed product decision.
+
+### Canonical-store decision records from Q1
+
+These options remain a separate decision axis from execution. Ownership placement and server deployment can overlap: an independent UCI ledger could use a qualified server-backed repository. The records must not be mistaken for three mutually exclusive database brands or an implicit fourth combined selection. The owner must eventually specify a coherent boundary and supported backend combinations.
+
+| Record and unchanged option | Status / reason for rejection | Why retained, benefits and trade-offs | Conditional failure grounds and evidence needed |
+| --- | --- | --- | --- |
+| S-A: Extend a qualified existing scoped SQLite repository | Not selected; not rejected. Rejection reason not applicable: no decision exists | Existing transactions make a combined boundary worth investigating; scope/migration/backup and conversation/workspace lifetimes become coupled. It does not automatically cover PocketBase conversations | Qualify combined command/reservation/approval/effect/outbox transactions, actual storage/writer/restore envelope and backend support. Reject a concrete binding that silently weakens guarantees or claims transactions absent from its implementation |
+| S-B: UCI responsibility ledger independent of conversation backend | Not selected; not rejected. Rejection reason not applicable: no decision exists | Preserves one canonical responsibility authority while supporting linked/projection-based conversations and cards across backends; adds lag, repair, deduplication and coordinated restore. It need not be a separate service | Demonstrate canonical acceptance plus durable projection intent, idempotent repair, correct permissions and consistent restore. A projection becoming authority or an unsupported cross-store atomicity claim fails the contract |
+| S-C: Qualified transactional server-backed repository | Not selected; not rejected. Rejection reason not applicable: no decision exists | Can support shared-host access and scoped server-side multi-record commands, at the cost of server/schema/authenticated-command/operations dependencies. Existing PocketBase client methods do not qualify that boundary | Inspect and test actual server uniqueness, conditional/versioned updates, authority/restore epochs, transactions, access and migrations. Missing server evidence defers selection; a failing declared guarantee prevents qualification of that candidate |
+
+No responsibility-store choice has been inferred from current conversation configuration, the U2 fixture proposal, the availability of Redis, or the use of a SQL queue in an upstream project. These are evidence inputs and constraints, not owner selection.
+
+### Patterns excluded by the approved baseline
+
+These are already-established constraints, not newly rejected members of the six open records above and not empirical platform test results.
+
+| Excluded pattern | Existing reason and scope of the constraint |
+| --- | --- |
+| Three independent applications or remote/local authorities each completing the same parent | Conflicts with the approved unified coworker experience and single UCI responsibility authority. Bounded code/capability reuse is still allowed |
+| Unrestricted specialists or automatically provisioning a powerful persistent computer for every assignment | Conflicts with inherited authority and least-powerful qualified capability selection. Justified isolated persistent sessions remain an open integration capability |
+| Treating cards, memory, transcripts, tool text or artifact hashes alone as accepted responsibility/completion | Confuses planning/context/production with canonical acceptance, substantive assurance and agreed completion. Existing foundations remain reusable in their proper roles |
+| Cached authority or provider duplicate suppression as a substitute for current-authority enforcement | Violates the approved stale-dispatch contract. The bounded abstract trace illustrates the distinction; it is not a deployed exploit or universal provider proof |
+| Adding independent services/databases merely because the design names logical lifetimes | Lacks demonstrated need and adds unsupported consistency/operations boundaries. Separately provisioned components can still be considered when evidence justifies them |
+
+The relevant authority is the approved concept's goals/non-goals/lifecycle and the approved Technical Plan's common contracts. None of these constraints chooses E-A over E-B/E-C, chooses S-A over S-B/S-C, proves an acceptance scenario, or closes a historical finding.
+
+### Remaining decision axes and required evidence
+
+Worker placement, enforcing handoff/credential arrangement, dispatch wakeup, responsibility transport, memory conflict discipline, retention/restore and U1-U7 product policy remain as recorded in Q1-Q3. Their listed options and trade-offs are not silently resolved here. Physical store, process and execution choices must be evaluated together without turning each conceptual record into infrastructure.
+
+A later owner decision should record the chosen candidate/version/scope and rationale; the common criteria used; evidence and its limitations; which alternatives were actually rejected or deferred and why; outstanding assumptions; and the consequences for supported interfaces, stores, availability, cost, migration and rollback. Source inspection, architectural-analysis approval and experimental runtime evidence must remain separately identifiable. If evidence is insufficient, the decision stays open rather than manufacturing a rejection or a cost/performance ranking.
+
+All five pillars, CAP-01 through CAP-10, UCI authority, U2/twenty LOCAL-W checks, A-G and GF-01 through GF-12 remain carried forward with their existing evidence and closure status. Existing source-inspection reports, bounded traces and historical records are unchanged. Current mechanical verification is in [Alternatives section verification](persistent-personal-agent/drafting/alternatives_validation.json); it does not qualify runtime behavior.
+
+### Alternatives Considered review boundary
+
+This is the Step 4 formal alternatives record, not another architecture selection or the Detailed Implementation section. The owner-review gate concerns whether the records accurately retain the alternatives, rationale, constraints, failure conditions, evidence gaps and pending decisions.
+
+Approval of this section alone would not pick an architecture, storage mechanism, execution platform, worker placement or implementation approach. It would not approve the complete design, pass A-G, close GF obligations, or authorize coding/deployment/runtime qualification. Detailed Implementation remains unstarted and requires its separate authorization and resolution of the impactful decisions needed for an actionable file-level plan. The next action is owner review of Alternatives Considered.
