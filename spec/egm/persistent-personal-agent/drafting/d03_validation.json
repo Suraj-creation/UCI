@@ -1,0 +1,225 @@
+{
+  "checked_at": "2026-11-03T19:59:58.159751+00:00",
+  "date": "2026-11-04",
+  "result": "PASS: D03 arrangement decision, preservation and next D04 owner-gate checks",
+  "checks": {
+    "all_approved_design_body_bytes_preserved": true,
+    "approved_concept_sha256_preserved": true,
+    "all_266_other_existing_spec_documents_preserved": true,
+    "all_4185_hashed_non_spec_files_preserved": true,
+    "d01_d02_live_decision_blocks_byte_preserved": true,
+    "d01_d02_receipts_and_verification_byte_preserved": true,
+    "d05_d14_unresolved_blocks_byte_preserved": true,
+    "only_draft_metadata_and_live_register_modified": true,
+    "only_two_expected_d03_records_added": true,
+    "work_head_branch_index_preserved_before_checkpoint": true,
+    "baseline_openui_ref_and_commit_history_preserved": true,
+    "explicit_d03_b_owner_arrangement_approval_recorded": true,
+    "all_nine_canonical_ownership_groups_recorded": true,
+    "all_eight_required_design_concerns_recorded": true,
+    "d01_b_qualified_atomic_admission_and_independent_projections_carried_forward": true,
+    "co_location_permitted_without_separate_service_server_broker_requirement": true,
+    "concrete_engine_schema_config_layout_path_not_selected": true,
+    "existing_scoped_sqlite_retained_with_less_complexity_evidence_condition": true,
+    "server_repository_retained_future_not_necessary_or_qualified": true,
+    "d03_engine_design_qualification_followups_still_open": true,
+    "d02_host_dependent_promise_and_future_continuity_preserved": true,
+    "d04_only_active_gate_and_three_execution_strategies_open": true,
+    "execution_not_inferred_from_embedded_ledger": true,
+    "unresolved_engine_handoff_not_ignored_by_gate_progression": true,
+    "all_cap01_cap10_rows_preserved": true,
+    "five_pillars_and_uci_authority_preserved": true,
+    "all_twenty_local_workload_checks_preserved": true,
+    "all_seven_acceptance_scenarios_preserved": true,
+    "all_twelve_gf_obligations_preserved_open": true,
+    "no_detailed_implementation_section_started": true,
+    "local_navigation_links_anchors_resolve": true,
+    "changed_markdown_tables_fences_whitespace_clean": true,
+    "strict_diff_whitespace_this_change": true
+  },
+  "counts": {
+    "protected_spec_documents": 266,
+    "hashed_non_spec_files": 4185,
+    "preserved_d01_d02_live_blocks": 2,
+    "preserved_d05_d14_blocks": 10,
+    "canonical_record_groups": 9,
+    "required_design_concerns": 8,
+    "local_navigation_links": 56,
+    "modified_documents": 2,
+    "new_records": 2,
+    "active_owner_gates": 1,
+    "d04_options": 3
+  },
+  "errors": {
+    "protected": [],
+    "source": [],
+    "links": [],
+    "format": []
+  },
+  "owner_decision": {
+    "id": "D03",
+    "selected": "D03-B dedicated embedded responsibility ledger",
+    "status": "Explicit owner-approved repository ownership/lifecycle arrangement for formal design, not implementation readiness",
+    "context_commit": "e58ffdbb52cb86df6b21485f132bb991465e05c5",
+    "record_path": "spec/egm/persistent-personal-agent/drafting/decisions/d03_dedicated_embedded_ledger.md"
+  },
+  "selected_design_decisions": [
+    "D01-B independent admission",
+    "D02-A host-dependent persistence/recovery",
+    "D03-B dedicated embedded repository arrangement"
+  ],
+  "authoritative_record_groups": [
+    "accepted responsibilities",
+    "accepted scope and revisions",
+    "idempotency receipts",
+    "lifecycle/control state",
+    "durable dispatch eligibility",
+    "assignments and attempts",
+    "reservations and consumption",
+    "action/effect reconciliation",
+    "durable projection/delivery obligations"
+  ],
+  "design_concerns_to_address": [
+    "Transaction boundaries",
+    "Identity and authorization",
+    "Durable intent and repair",
+    "Versioning, migration and restore",
+    "Conversation/projection coordination",
+    "Multi-process concurrency",
+    "Interrupted and uncertain work",
+    "Data governance"
+  ],
+  "retained_repository_alternatives": {
+    "D03-A": {
+      "credible_reconsideration": true,
+      "condition": "Same ownership/transaction/recovery/lifecycle requirements with evidence of materially less complexity",
+      "universally_rejected": false
+    },
+    "D03-C": {
+      "possible_future": true,
+      "condition": "Qualified shared-host/multi-worker/concurrency/durability/operations requirements justify it",
+      "assumed_necessary": false,
+      "qualified": false,
+      "universally_rejected": false
+    }
+  },
+  "execution_options": {
+    "E-A": {
+      "selected": false,
+      "rejected": false,
+      "rank": null
+    },
+    "E-B": {
+      "selected": false,
+      "rejected": false,
+      "rank": null
+    },
+    "E-C": {
+      "selected": false,
+      "rejected": false,
+      "rank": null
+    }
+  },
+  "d03_open_followups": [
+    "concrete embedded database engine",
+    "schema/configuration/file layout/path",
+    "supported multi-process/host/storage boundary",
+    "transaction/version/authority operations",
+    "retention/deletion/audit policy",
+    "migration/backup/restore/epoch qualification"
+  ],
+  "next_gate": {
+    "id": "D04",
+    "question": "Which execution integration strategy should formal design take forward under D01-B, D02-A and D03-B, subject to capability/enforcement qualification?",
+    "options": [
+      "E-A UCI-native bounded execution",
+      "E-B UCI plus narrow persistent computer adapter",
+      "E-C UCI plus bounded external execution platform"
+    ],
+    "selection": null,
+    "default": null,
+    "scope": "Execution strategy direction only when explicitly chosen; no provider/harness/image/worker/handoff choice or qualification is inferred."
+  },
+  "gate_dependency_rationale": "D04 is the next primary existing register entry; D03 arrangement alone is settled. Its engine/design and D06 enforcing handoff remain open. Common ledger contracts permit strategy comparison without an engine guess, and those follow-ups still block implementation-ready planning.",
+  "approved_design_body_sha256": "5b221d7c4ea6f8cba963fd73ac2c911febea50268a33070cd5235d10376dd209",
+  "new_markdown_versions": [
+    {
+      "path": "spec/egm/design_draft.md",
+      "sha256": "2b71f3ddea62b5db6575e0b860b6dd2e305423d90469e10f790d3ad96b26e365"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/owner_decisions.md",
+      "sha256": "d05083ed1c78a366be08d30b49a0c6e61b6112982f9c03e153528a25b7ac9e74"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/decisions/d03_dedicated_embedded_ledger.md",
+      "sha256": "29bddf96857b6d1397b6d93edacfbc19a27591fba1b7ddf5e756190733d9b713"
+    }
+  ],
+  "actual_installed_instruction_files": [
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\skills\\egm-draft\\SKILL.md",
+      "sha256": "1718eab3546b0888ef58dcca20c0143cd431a6645da8c6f633840d617b0fb621"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\resources\\execution_instructions.md",
+      "sha256": "791df19860b2633389c642e94c06bd747512f96ee0cc5be2809106a562848163"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\docs\\codex.md",
+      "sha256": "90ee73c60bb581b467b05bcc54568f05c08dec43ce3a99353532aabc3157321e"
+    }
+  ],
+  "gate_basis": "Installed egm-draft rule 13 requires single owner-choice gates for defensible consequential alternatives; Step 5 readiness and current explicit user boundaries keep Detailed Implementation unstarted. Register sequencing is not a plugin-selected engine/platform.",
+  "git": {
+    "DeepTutor": {
+      "head": "7b413ca82359a2b27500af8f63036f08ee030f47",
+      "branch": "Excalidraw",
+      "status": "?? azure-openai-setup.json\n?? docs-for-user/FREE_TIER_DEPLOYMENT.md\n?? the-inevitable-vision-capabilities/REFERENCE_REPOSITORY_ADAPTATION_PLAN.md\n?? the-inevitable-vision-capabilities/archaeology/Deepseek-Harness.md\n?? the-inevitable-vision-capabilities/archaeology/Eve.md\n?? the-inevitable-vision-capabilities/archaeology/Hermes-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/OpenHands.md\n?? the-inevitable-vision-capabilities/archaeology/Opencode.md\n?? the-inevitable-vision-capabilities/archaeology/Prime-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SWE-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SYNTHESIS.md\n",
+      "index_sha256": "bdc0c56b464ccd0a384c2b55cbb250b1a17db04c66b9acadff7e3371471bfbdb",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cached_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "DeepTutor-work": {
+      "head": "e58ffdbb52cb86df6b21485f132bb991465e05c5",
+      "branch": "work",
+      "status": " M spec/egm/design_draft.md\n M spec/egm/persistent-personal-agent/drafting/owner_decisions.md\n?? spec/egm/persistent-personal-agent/drafting/d03_validation.json\n?? spec/egm/persistent-personal-agent/drafting/decisions/d03_dedicated_embedded_ledger.md\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "index_sha256": "51c7503fe00d849e9d34ff8daee83afcb1827e047406dcd69c13e274684e89ef",
+      "diff_sha256": "a5e830eb8f828898e940d5dcc5de473b3b20ca47fac827cec20d8b6d9cd52645",
+      "cached_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "original_checkout_observations": {
+    "checkout_branch_before": "openui",
+    "checkout_branch_observed": "Excalidraw",
+    "checkout_branch_unchanged": false,
+    "preserved_branch_ref": "refs/heads/openui",
+    "preserved_ref_head": "7b413ca82359a2b27500af8f63036f08ee030f47",
+    "preserved_ref_history": true,
+    "head_unchanged": true,
+    "index_unchanged": true,
+    "tracked_diff_unchanged": true,
+    "new_status_rows": [],
+    "scope": "Only read operations target original checkout. It switched concurrently from openui to Excalidraw at the same observed commit while the openui ref/history remained preserved. No branch switch/revert is attempted; author/process of the concurrent change is not established. Other concurrent differences are recorded without attributing them to this task."
+  },
+  "not_run": [
+    "new source investigation/experiment",
+    "independent/Goldfish review",
+    "Detailed Implementation drafting",
+    "application coding/imports/tests/build/migrations",
+    "infrastructure provisioning/provider effects/deployment",
+    "U2/LOCAL-W/A-G runtime qualification"
+  ],
+  "historical_gf_closed": false,
+  "repository_arrangement_selected": true,
+  "concrete_engine_schema_configuration_path_selected": false,
+  "service_worker_execution_platform_broker_provider_topology_budget_selected": false,
+  "detailed_implementation_authorized": false,
+  "detailed_implementation_started": false,
+  "verification_script": {
+    "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-egm-d03-03_cydua\\verify_d03.py",
+    "sha256": "4bedc155d764d5fb4e6d624e249c73542953f13062f66e6eb94ee6f0cc2e45fe"
+  },
+  "scope": "Local decision-record/provenance/preservation checks, not native plugin or runtime qualification",
+  "checkpoint_scope": "Pre-staging/pre-commit; normal documentation checkpoint verified separately."
+}
