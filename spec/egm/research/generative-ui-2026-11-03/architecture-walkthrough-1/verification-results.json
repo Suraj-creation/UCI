@@ -1,0 +1,469 @@
+{
+  "status": "passed documentation/source-reference/preservation checks; paper/handoff alignment pending",
+  "date_local": "2026-11-03",
+  "timezone": "Asia/Calcutta",
+  "branch": "openui",
+  "head_unchanged": "7addfd359c540fe82609612c9ca025414ced974a",
+  "purpose_alignment": "Owner retained recursion as documentation-only architecture case in Little Aven ordinary-text/SQLite context. Markdown remains default; no benefit claim/test.",
+  "existing_modified_file": "spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/concepts_brief.md",
+  "active_brief_sha256": {
+    "before_this_turn": "8fce5db44be83ec27cabfc5c8a0ba4441a3f7a8c5564de5c7b91d783d01da5ef",
+    "after": "58696d58a2e38ffb10b44efc9112dc14a1f7dfe8acf8af70cfd6dbdb8f52a93b"
+  },
+  "preserved_prior_files": [
+    {
+      "path": "spec/egm/concepts_brief.md",
+      "sha256": "2e3313f38f6fffce56aa505105697c4d3460a487ddf6652a50fc5963e69f5765",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/generative_ui_working_hypothesis.md",
+      "sha256": "f9bb92c831d1ada54f9ae740da3ea480f0a477af53114735c71a994647fb5d3c",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/interactive_20261102_gap_analysis.md",
+      "sha256": "16c1967081dbdae59ae0d4de1dd84208e91447f7636b786b1a19f42f815c1ad0",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/conversational_explainer_owner_amendments.md",
+      "sha256": "631ad71f432e590b4f024b68082a607aba8b42367ff5597f751f79981367ae4b",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/.gitattributes",
+      "sha256": "82af73f84256d4c13917fe3b3f96b1344364d7cfe72a6e7424b47af0a7cc7a4c",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/README.md",
+      "sha256": "252062fa6b5c61d1083a7b85c41a3a18b5451f854812b5f34fadfd5e9a2dc84e",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/architecture-proposal.md",
+      "sha256": "ee9eff16085e7fe12d79e1ef917a75f5eb9330a5811ec3a4cb962385fa0680d0",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/codebase-readiness.md",
+      "sha256": "b411aba38d5d78a54d1245b75df1c8d0ef10cc1e5665c9cf1a0efdfce453f01e",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/README.md",
+      "sha256": "1eb8069de0b913a39e2d6ae003f4787b21b5a5f6d273e65cfec5583d62fde4d5",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/finding-dispositions.md",
+      "sha256": "d6d3525cb2ebba5c873f4f47889d1153c56d67aa463db3865a5f338ce4459f90",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/learning-task-analysis.md",
+      "sha256": "46eee2a0b583706eb99dd0e82661936247d42f20ab7667b28a0f02162617ad83",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/verification-results.json",
+      "sha256": "5e1622dc9711b18f1b709af598f00124ffcb7afe6ded57b11b67e3e145ef1339",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/README.md",
+      "sha256": "5f20a9bc114c8cd7821254799e3e2dfa4006036291c777b66546cfe8573d2e05",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/concepts_brief.md",
+      "sha256": "b3fdb98431aabb3493ca8298000b37f7dc9c9b300403d5119b999fd85cbe00ac",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/continuation-receipt.json",
+      "sha256": "710e42fa2060fdc2b3e0f17838abd1c10b7900fdd5ef7140261d138a18d02621",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/learning-strategy-research.md",
+      "sha256": "a607ae3db0dcf7d03b7fabc24f2088baa3ff17fea4bd19a065614e91a24b8731",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/mission-traceability.md",
+      "sha256": "260329983043c25026b5f9fac40f56053fb28926e07ff8500e82d4424eb26449",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_codebase_details.md",
+      "sha256": "beb71f7b3176fed19a46084cefbb81c8bbd6eaff6f6d4c3f190f236526e054fd",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_comprehension.md",
+      "sha256": "ee939fc8a000756d12db53e18c5ba939d46cd003cb9d9fbff6cf26f0ac7a6746",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_design_critic.md",
+      "sha256": "2c53e16246e135272c03a300546f5572bf7ac3847d5539637df182419e164263",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_implementation_readiness.md",
+      "sha256": "3d3a7bd735430be6f0b17b83355589e26a77461cba4a0dc7a2c5305e27024d8a",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_structural.md",
+      "sha256": "e42c157c73d11819648569399125020bff359668d95e63b65ba192fa144181ae",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_zoom_out.md",
+      "sha256": "7fde064b287a7851731584bedda5fb522b0bec2498124d424a864c1d3abe640b",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/review-input-hashes.json",
+      "sha256": "e2807f5ba4bda933da151add4a2e7b8b46c8518da52b63339a77680d89bb1cbc",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/review_manifest.md",
+      "sha256": "80075f630d2bd0fd0f3b072dc425bc63ff15b423188d5077f92252351a18d809",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/synthesis.md",
+      "sha256": "4edea6f85fd2a28fe04825e055fbb052e8c7229b4b429e972475abd92d32330e",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/upstream-capability-addendum.md",
+      "sha256": "19b14f0a76dc87129b9f24a3a7a5867b96fb19206845082387aaf9af4d0ec288",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/verification-results.json",
+      "sha256": "3083a2b45e1242800e980f9fd7e39b375e214ae8a513e24d233802a55eb71c60",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/upstream-comparison.md",
+      "sha256": "62bccb7c91c72182dfb5b88756c4507ecbe563fb7c2a2bb7800f041d1b365701",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/verification-and-roadmap.md",
+      "sha256": "e7fa06150540148e9599dbc8722aeaf48bee3e435dd6cb7339ff8ee940410341",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/verification-results.json",
+      "sha256": "255855281f505a0102eed026dd01d614e4fbfc9fce2906949f91c216c8345eff",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/baseline-assessment.txt",
+      "sha256": "889f2cb3f57ad2d2fd6b3d6a40480f623e3a7e4941ba2ef913cf80a9e6725913",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/learning-evidence.txt",
+      "sha256": "702dfe9d3b9f7a9f71de3501605a7f3e4b2195bfaca7da6f96d228d189323254",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/recommendation.md",
+      "sha256": "62d967cf79e61a07dfce499405d9413a84e715f9eb98e808bb5e37147e5dc02e",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/repository-evidence.txt",
+      "sha256": "af7661102b7748969c42db993804f24b313485d83b9b0224d98dbb5f03744585",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/verification-results.json",
+      "sha256": "d12af55e0d4506d4fd1414e6ae0f040b602250ba8a6a2565fd36dbd6a1884e05",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/owner-decision-1/decision-brief.md",
+      "sha256": "3034a8aaeabc766957cfeaf3295f191b5f5e91e07c0b207f40c21fefe8c276c7",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/owner-decision-1/verification-results.json",
+      "sha256": "ebee4d40599e75a6ff72ac089365d2546913c3aafc8b3cd00379313a80768b64",
+      "unchanged": true
+    }
+  ],
+  "preserved_prior_file_count": 38,
+  "explainer_design_preserved": {
+    "path": "spec/egm/design_draft.md",
+    "sha256": "8691314a34392591bd11a9a26c23647b11a554111f30882206e041dbe69adcc0",
+    "matches_head": true
+  },
+  "findings": {
+    "original_ids_and_severities_match": true,
+    "count": 27,
+    "conditional_major_preserved": "U2",
+    "ungraded_conclusion_preserved": "Z4",
+    "resolved": 0,
+    "original_raw_reports_and_disposition_ledger_unchanged": true
+  },
+  "artifacts": {
+    "paper-walkthrough.md": {
+      "sha256": "a1c801b33225c6f0495a15f7f25b1cd7620af9af641e6027b2df1eae92816ebc",
+      "words": 1923,
+      "lines": 110
+    },
+    "evidence-and-decisions.md": {
+      "sha256": "9148079cab0163398825aa346fbed8eba6b141c016a01fe36d402ebd40f079f6",
+      "words": 2173,
+      "lines": 86
+    }
+  },
+  "walkthrough": {
+    "all_seven_stages_present": true,
+    "existing_proposed_gaps_distinguished": true,
+    "priority_questions": [
+      "Q1 completion/text/source/part binding",
+      "Q2 permitted proposal channel, eligibility and public projection",
+      "Q3 bounded complete history",
+      "Q4 explicit follow-up context",
+      "Q5 version/readability/retirement",
+      "Q6 host rendering/raw-text integrity",
+      "Q7 resources/diagnostics"
+    ],
+    "recommended_handoff_only": "Bounded technical-feasibility egm-draft after artifact alignment and separate explicit choice. First Q1-Q3; retain all remaining obligations.",
+    "explicit_future_input_and_feature_output_required": true,
+    "handoff_invoked": false
+  },
+  "linked_source_files_unchanged": {
+    "web/components/quiz/FollowupChatComposer.tsx": {
+      "working_sha256": "28806c200ee8b4dc8bb361843da6f0c2b1215a6473ece509e1b9e8ba3e66bb1a",
+      "head_blob_sha256": "0a6a993b7560c7ada33abd457c1c77e1385cde04dabf1c8849f79c483ca3a430",
+      "lines": 202,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "web/context/QuizFollowupContext.tsx": {
+      "working_sha256": "a3a2c2bc408c0e13fbaf7e2932fcb1ee460a263b830493c001ac63f0eead62d3",
+      "head_blob_sha256": "b9621a8d3091a68dca5f41695168d1b38ba5e75ecc06d766335ff9d4d943fc80",
+      "lines": 988,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "web/lib/selection-tutor.ts": {
+      "working_sha256": "76e65778625b82c616fbfb80e50fc6b9b9aa284b2f99d049fc90eb612efea856",
+      "head_blob_sha256": "c90a5132f4def219517401887a44c4f3fa0402423360de97e97922009fd9be56",
+      "lines": 239,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/api/routers/unified_ws.py": {
+      "working_sha256": "c5ef2eb8b812771cde455942aa0a4a1e19b634f420e04dfc3dcba026e732e753",
+      "head_blob_sha256": "c5ef2eb8b812771cde455942aa0a4a1e19b634f420e04dfc3dcba026e732e753",
+      "lines": 445,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/app/service.py": {
+      "working_sha256": "70b1ee84b8beea5dae86aa8dbe915604acd3f10a6a97d1cce764c9c4a6ba967a",
+      "head_blob_sha256": "70b1ee84b8beea5dae86aa8dbe915604acd3f10a6a97d1cce764c9c4a6ba967a",
+      "lines": 760,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/services/session/turns/request_preparer.py": {
+      "working_sha256": "f622630483117c4de7e8bc0c4df0b91ce7d9a744cb9451987e14903a9bec6165",
+      "head_blob_sha256": "f622630483117c4de7e8bc0c4df0b91ce7d9a744cb9451987e14903a9bec6165",
+      "lines": 1381,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/services/session/_turn_runtime_shared.py": {
+      "working_sha256": "18ddf2ea49251fe7c41dbf0382ee4e14aba074ee21ba809a243ab9ed36f151f0",
+      "head_blob_sha256": "18ddf2ea49251fe7c41dbf0382ee4e14aba074ee21ba809a243ab9ed36f151f0",
+      "lines": 1670,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/services/session/explorations.py": {
+      "working_sha256": "96c965ef64b741a87300fe7ec84b6514763db8e5d12ce337e85f61b816132049",
+      "head_blob_sha256": "96c965ef64b741a87300fe7ec84b6514763db8e5d12ce337e85f61b816132049",
+      "lines": 247,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/services/session/turns/executor.py": {
+      "working_sha256": "bb2bb59c22b724cc8cded71b143c35ec5ee8e310b7d680299c41c74b5b199f9b",
+      "head_blob_sha256": "bb2bb59c22b724cc8cded71b143c35ec5ee8e310b7d680299c41c74b5b199f9b",
+      "lines": 1582,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/capabilities/lesson/loop.py": {
+      "working_sha256": "62bec9a8654bdffc1c7407eb9c09439899b10e2abb3b56fe8b847f1df19d5146",
+      "head_blob_sha256": "62bec9a8654bdffc1c7407eb9c09439899b10e2abb3b56fe8b847f1df19d5146",
+      "lines": 101,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/core/tool_protocol.py": {
+      "working_sha256": "08064010fe6d35cbd7e9af324ea5b67348a34db82c13ff9bf122162e38b782be",
+      "head_blob_sha256": "08064010fe6d35cbd7e9af324ea5b67348a34db82c13ff9bf122162e38b782be",
+      "lines": 329,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/agents/loop/pipeline.py": {
+      "working_sha256": "5fcf60774c8ef9278d088e9ba4995d97e3cb7e53975a325be2ff90a694db8ede",
+      "head_blob_sha256": "5fcf60774c8ef9278d088e9ba4995d97e3cb7e53975a325be2ff90a694db8ede",
+      "lines": 2022,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/agents/_shared/tool_composition.py": {
+      "working_sha256": "97f80cd0374f2661aca3e1785e0ce0274070c929090b012ba896304859f411de",
+      "head_blob_sha256": "97f80cd0374f2661aca3e1785e0ce0274070c929090b012ba896304859f411de",
+      "lines": 397,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "web/contracts/README.md": {
+      "working_sha256": "0f6bc9599e81891d2272c653e31d9ac72903d70f2ddb90cfcb29c25c7f5de2dc",
+      "head_blob_sha256": "0f6bc9599e81891d2272c653e31d9ac72903d70f2ddb90cfcb29c25c7f5de2dc",
+      "lines": 15,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/runtime/agentic/tool_dispatch.py": {
+      "working_sha256": "c57e9b9b39e9d656bb4f885ea82c3215b31e5d7acd72acb68826171701d812a1",
+      "head_blob_sha256": "c57e9b9b39e9d656bb4f885ea82c3215b31e5d7acd72acb68826171701d812a1",
+      "lines": 955,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/services/session/turn_runtime.py": {
+      "working_sha256": "912a985c8b11b73e1f0dd626286b6374cd012636ccca7cd586cd08c43a61fb9a",
+      "head_blob_sha256": "912a985c8b11b73e1f0dd626286b6374cd012636ccca7cd586cd08c43a61fb9a",
+      "lines": 55,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/services/session/turns/lifecycle.py": {
+      "working_sha256": "baf46e734191cdcce8e35a50c60cfd44d5ac23588a7f615cb0896e32d31abed0",
+      "head_blob_sha256": "baf46e734191cdcce8e35a50c60cfd44d5ac23588a7f615cb0896e32d31abed0",
+      "lines": 797,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/runtime/coordination/journal.py": {
+      "working_sha256": "1e252727fb2f5adb314d90826468f433611713537185dce573a6a459e6c3526f",
+      "head_blob_sha256": "1e252727fb2f5adb314d90826468f433611713537185dce573a6a459e6c3526f",
+      "lines": 97,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/services/session/sqlite_store.py": {
+      "working_sha256": "cb27f1754cb291568c3c6d97df6e4abce3fe6404f84fa762592ec4bfab261ce9",
+      "head_blob_sha256": "cb27f1754cb291568c3c6d97df6e4abce3fe6404f84fa762592ec4bfab261ce9",
+      "lines": 5039,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/services/session/event_preview.py": {
+      "working_sha256": "060737732f492faeccfe3acf26c519f749f95d48214c6e66ece108c382e69d2b",
+      "head_blob_sha256": "060737732f492faeccfe3acf26c519f749f95d48214c6e66ece108c382e69d2b",
+      "lines": 154,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "web/components/chat/home/AskUserOptions.tsx": {
+      "working_sha256": "684ff710aa4b5f81a2e67cfdc3b208a89991a651a3e2526dd44ebf53b2c86eb7",
+      "head_blob_sha256": "c06dec1b9f717dd65c6f5ebd03611523c1fa2c030069a8f83f7c17f82068a5d9",
+      "lines": 1604,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "web/components/quiz/QuizFollowupTabBody.tsx": {
+      "working_sha256": "488c8303bc051f58ccd143b96d7232543c0d9a6587cc3aa2a863cea44e06ee50",
+      "head_blob_sha256": "15b34a0863da9e10df76efaaf75d94a5936d32ceb0ee9aa4a326853d69277926",
+      "lines": 634,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "web/contracts/parse/turn-event.ts": {
+      "working_sha256": "e6aefc14032d0c995facb6a23230ac34081e0b81b6585b770be9c57147709db4",
+      "head_blob_sha256": "4e9e5db5b3c82b16897c6e50ab04e37788e1d4af869ed3ce1162feda7bda76ec",
+      "lines": 217,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "web/components/common/RichMarkdownRenderer.tsx": {
+      "working_sha256": "5ade198ea8525c0dde935efdbceeef4623afa471c0a4154cc9c1a1e75320409d",
+      "head_blob_sha256": "ad98050864af6348c908ace782b54749e8134556065d6634bd22cdd74be15d8d",
+      "lines": 729,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "web/features/chat/transport/TurnRuntimeClient.ts": {
+      "working_sha256": "87f0c530183e888026c498b88b99aff3bc1dc5475d4469dd21f7aebb91fd78eb",
+      "head_blob_sha256": "11bc3d12cb20c43193055a726e95184c4827ce8144edc3d015fdc351c159d0fb",
+      "lines": 517,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "web/features/chat/messages/ChatMessageList.tsx": {
+      "working_sha256": "2d76f46509cd025f66d5769e2d538239ba27edddf0c15639a02178f5d4a05452",
+      "head_blob_sha256": "26d2b1905b5e54288b632acb56aa1f9dc3e0c54e012d7f9ff6648102d4ef5f27",
+      "lines": 2639,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "web/features/chat/model/explanation.ts": {
+      "working_sha256": "59bf89f0e022910eadcb34851f830a7839ade099faaa80af6f070e78bdbce34b",
+      "head_blob_sha256": "ad66dad1b1b959c19e4cda7bc6912fca2755550b43aed9b0ee623d9750337014",
+      "lines": 520,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/api/routers/sessions.py": {
+      "working_sha256": "5472e35d1ffcd938d3a3ab6b1361f8dbc7d22d1a1f0829136bf40c36eb7ae422",
+      "head_blob_sha256": "5472e35d1ffcd938d3a3ab6b1361f8dbc7d22d1a1f0829136bf40c36eb7ae422",
+      "lines": 917,
+      "matches_head_after_crlf_lf_normalization": true
+    },
+    "deeptutor/services/session/learning_mode.py": {
+      "working_sha256": "729da5f07a4ad736ca1a0a56dab3cc8a7f43cb996c766fde79ad66ee8588a267",
+      "head_blob_sha256": "729da5f07a4ad736ca1a0a56dab3cc8a7f43cb996c766fde79ad66ee8588a267",
+      "lines": 138,
+      "matches_head_after_crlf_lf_normalization": true
+    }
+  },
+  "document_checks": {
+    "required_egm_sections": [
+      "Overview",
+      "Analysis",
+      "Goals vs. Non-Goals",
+      "Alternatives Weighed",
+      "Key Decisions & Staging for Next Steps"
+    ],
+    "local_file_links_checked": 70,
+    "external_links": 0,
+    "fences_tables": "passed",
+    "mermaid": "basic text node/edge checks only; 11 nodes/12 edges; not rendered",
+    "git_diff_check": "passed"
+  },
+  "source_corrections": [
+    "Ordinary Little Aven persistence traced through TurnLifecycle/store; separate TurnEventJournal helper not claimed as invoked",
+    "Selected-text execution empties requested/builtin allowlists; a presentation channel requires deliberate policy design",
+    "Tool-result text does not automatically become ordinary assistant text; acceptance/materialization remains open",
+    "Trace preview bounds and recognized metadata do not establish complete accepted-part reconstruction or old-reader readability"
+  ],
+  "next_stage_instructions": "egm-draft SKILL.md lines 1-160 inspected only for intake/output recommendation; no formal draft/directory created",
+  "read_limits": [
+    "Initial sandbox launcher failed; authorized read-only elevated calls used",
+    "Guessed absent chat/context-builder paths were corrected or excluded",
+    "Named-contract absence search covered selected code paths only",
+    "Initial strict source-byte assertion rejected normal Windows CRLF/LF differences; source checks repeated with line-ending normalization while all prior evidence stayed byte-strict"
+  ],
+  "unrelated_untracked_path_names_untouched": [
+    "azure-openai-setup.json",
+    "docs-for-user/FREE_TIER_DEPLOYMENT.md",
+    "the-inevitable-vision-capabilities/"
+  ],
+  "not_performed": [
+    "application code/dependency/flag change",
+    "demo or application/database execution",
+    "model/browser/audio/learner experiments",
+    "app tests/build or schema exporter",
+    "framework selection/package install",
+    "RFC/deployment",
+    "formal EGM advancement",
+    "new Goldfish/subagent review",
+    "git commit",
+    "git push"
+  ],
+  "stop": "Await explicit owner alignment; any next handoff remains a separate choice.",
+  "final_document_clarification": "Explicit row follow-up stays in the originating child conversation and preserves its Home anchor; no row-driven self-parenting or new thread."
+}

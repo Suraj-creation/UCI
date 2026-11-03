@@ -1,0 +1,40 @@
+{
+  "stage": "egm-draft; Overview & Goals section checkpoint",
+  "date": "2026-11-03",
+  "timezone": "Asia/Calcutta",
+  "branch": "openui",
+  "head": "7addfd359c540fe82609612c9ca025414ced974a",
+  "authorization": "Owner explicitly selected bounded Q1-Q3 drafting; no implementation, dependencies, model calls, experiments, commit or push.",
+  "scope": "Little Aven ordinary-text / SQLite; one illustrative comparison; existing ownership; unchanged Home source/unit semantics.",
+  "effort_cap_seconds": 7200,
+  "charged_active_seconds": 600,
+  "remaining_active_seconds": 6600,
+  "accounting": "One continuous intake/inspection/drafting interval, conservatively rounded up to five-minute blocks for final checks and response. Startup allowance is ten seconds before the first clock sample. Owner waiting time after this checkpoint is excluded; future sections accumulate against the same cap.",
+  "active_intervals": [
+    {
+      "conservative_start_utc": "2026-11-03T15:23:43+00:00",
+      "clock_checkpoint_utc": "2026-11-03T15:30:55+00:00",
+      "measured_elapsed_seconds": 432,
+      "charged_seconds_including_rounding_and_finalization": 600
+    }
+  ],
+  "initial_authoring_pass": 1,
+  "owner_requested_revisions_used": 0,
+  "owner_requested_revisions_maximum": 1,
+  "current_gate": "Approve Overview & Goals and proceed to Q1-Q3 Technical Plan, or request a revision.",
+  "mechanisms_selected": [],
+  "all_27_findings": "Open with unchanged IDs and original severities",
+  "Q4_Q7": "Unresolved dependencies; not removed.",
+  "next_stage_not_started": "Technical Plan, alternatives, review, implementation and publication are not approved by this section.",
+  "stop_conditions": [
+    "cap reached",
+    "new runtime/store",
+    "general-purpose composition/action system",
+    "changed Home source/unit semantics",
+    "unjustified selected-text isolation relaxation",
+    "incomplete ordinary answer",
+    "unbounded reconstruction",
+    "runtime/model evidence necessary",
+    "no useful technical objective remains"
+  ]
+}

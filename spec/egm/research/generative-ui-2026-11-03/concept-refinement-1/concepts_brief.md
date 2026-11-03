@@ -2,21 +2,29 @@
 
 * **Author:** Codex, continuing the six-persona EGM brainstorm
 * **Date:** 2026-11-03 (Asia/Calcutta)
-* **Status:** Proposed refinement; explicit owner alignment pending. No finding is resolved, no design is approved, and implementation is not authorized.
+* **Status:** Overview & Goals, Q1–Q3 Technical Plan and Alternatives Considered approved without revision as documentation; Alternatives remains an unselected comparison. The [latest approval record](../../../generative-ui-technical/alternatives-owner-approval.md) accepts the shared-gap conclusion and expressly stops work. Q1/Q2 remain conditional; Q3 remains insufficiently established; Q4–Q7 and all 27 findings remain Open and mandatory. The original seven requirements remain binding. No mechanism, framework, recommendation, implementation plan or subsequent stage is authorized.
 * **Provenance:** Active successor to the unchanged [review-1 brief](../goldfish-review-1/concepts_brief.md), [27-finding synthesis](../goldfish-review-1/synthesis.md) and six raw reports. This refinement has not itself received a new Goldfish review.
-* **Code baseline:** `d29ff1789143e4d689b8fcfa301c5bba44b67a3b`; research checkpoint `3a377073f` on `openui`.
+* **Code baseline:** `d29ff1789143e4d689b8fcfa301c5bba44b67a3b`; preceding research checkpoint `7addfd359` on `openui`. The [task validation](../recursion-validation-1/recommendation.md) and [owner decision brief](../owner-decision-1/decision-brief.md) remain historical inputs. The [paper walkthrough](../architecture-walkthrough-1/paper-walkthrough.md) and [source/gap map](../architecture-walkthrough-1/evidence-and-decisions.md) trace current ownership without claiming a working integration or new Goldfish review. The [owner alignment and conditional handoff](../owner-alignment-1/decision-and-handoff.md) records the subsequent decision without rewriting those artifacts. Earlier verification records describe their original snapshots.
 
 ## Overview
 
-The open problem is whether a small local interaction helps a learner understand a specific relationship better than DeepTutor's existing text, table and disclosure. A new rendering framework does not answer that question.
+The current investigation traces how one controlled, illustrative comparison could fit the existing learning conversation. It examines architectural ownership and gaps, not educational benefit. Markdown remains the product default; the separate learning-value question is unverified and outside this paper exercise.
 
-The proposed representative task is **explaining why a recursive function that decreases its input still does not stop without an explicit stopping condition**. The repository already contains this focused question as owner-labeled routing case D09 and uses recursion throughout its lesson/exploration fixtures. That establishes product-context fit, not prevalence, current owner priority or a learning improvement. The owner must select or replace this task.
+The owner-selected starting hypothesis is: **“Why doesn't a recursive function stop when its input reaches zero, even though the input decreases with every call?”** D09 establishes a targeted routing context, not an observed learner's zero-stopping belief. The [validation](../recursion-validation-1/recommendation.md) separates repository probes, external empirical evidence, existing explanations and untested interaction assumptions. External evidence supports plausibility; local unmet need and row-focus benefit remain unestablished.
 
-Compare the given function with a matched function containing a zero guard. Both treatments use the same accepted explanation, code, three aligned inspection rows, domain and qualifications. The candidate native control focuses one row, such as “At zero,” while keeping both cases visible. The existing table may already be sufficient. The recommendation is to retain that baseline unless the added operation demonstrates useful inspection or understanding value.
+Compare the given function with a matched function containing a zero guard. Both treatments use the same accepted explanation, code, three aligned inspection rows, domain and qualifications. The candidate native control focuses one row, such as “At zero,” while keeping both cases visible. **Current recommendation: available evidence is insufficient to qualify this control as the first Generative UI learning intervention.** Keep recursion as the selected illustrative candidate and the complete static explanation/table as the preferred treatment. No better-supported replacement was established, and no learning gain is claimed.
 
-The long-term purpose remains a learning conversation that makes relationships easier to inspect while keeping learner control clear. The existing agent may propose an approved representation; DeepTutor owns validation, source identity, permitted interactions, conversation history and learning authority. Local focus grants no assessment, progression or execution permission.
+The owner has aligned on the documentation-only role recommended in the [decision brief](../owner-decision-1/decision-brief.md), and subsequently on the [paper lifecycle](../architecture-walkthrough-1/paper-walkthrough.md), its ownership flow and unresolved priorities. This settles the research direction, not mechanism feasibility or finding closure. The separate unmet-need/evaluation gate before product progression remains; any later EGM handoff requires an explicit choice.
+
+The owner-endorsed long-term purpose is to let learners inspect information through richer representations within the existing learning conversation. DeepTutor retains ownership of the conversation, source material, ordinary explanation, permissions, persistence and learning authority. Each representation must be a validated, bounded and recoverable extension. The existing agent may propose a permitted representation; local focus grants no assessment, progression or execution permission.
 
 ## Analysis
+
+### Owner-aligned principles
+
+- Preserve the complete ordinary answer. A richer representation provides an alternative inspection path; essential explanation cannot exist only in that view. If both cannot be produced safely, keep the ordinary answer and omit the optional view.
+- Separate presentation from action authority. Inspect, focus and compare grant no permission to grade, change mastery, advance a lesson, execute code or mutate authoritative learning state.
+- Establish architectural need before selecting a framework. Contracts, permissions, persistence and reconstruction remain DeepTutor responsibilities. Revisit OpenUI Lang, A2UI or CopilotKit only for a demonstrated requirement that native capabilities cannot meet cleanly.
 
 ### Product responsibilities
 
@@ -28,7 +36,7 @@ The [task analysis](learning-task-analysis.md) compares three candidate difficul
 
 The candidate learner can read a function call, condition, return and integer decrement. They ask why the original `count(n)` proceeds below zero. The shared worked example contrasts the given function with one that returns at zero, starting at `n = 3` over a declared non-negative integer domain. The key inspection is what happens at zero in each case. No arbitrary program is executed or analyzed by the component.
 
-Afterward, the learner should explain the missing stopping condition and why the matched case stops for the stated domain. A later transfer item can distinguish a base case from actually making progress toward it. Missing prerequisites call for an ordinary explanation. These outcomes are hypotheses for evaluation, not inferred learner states.
+The earlier product-task hypothesis was that a learner could explain the missing stopping condition and why the matched case stops for the stated domain, with a later transfer item distinguishing a base case from progress toward it. These outcomes remain unverified and are not investigated or measured in the present architecture case. The matched content is retained to make data/source boundaries concrete, not to infer learner state.
 
 The repository's existing selected-passage Example path already offers an explanation and preserves the parent reading context. D09 is labeled an ordinary focused question: no new lesson or automatic Continue follows from asking it. The worked comparison is additional illustrative teaching content only when explicitly requested. It must be present in the accepted companion answer before the component claims to re-express it; it is not silently attributed to the original selected passage.
 
@@ -36,13 +44,13 @@ The repository's existing selected-passage Example path already offers an explan
 
 Aligned focus could help a learner coordinate the same inspection point in both cases without hiding the surrounding evidence. Its value is specifically local inspection, not an extra example, hint, model explanation or grading result. Filtering away the other case would undermine the task, so both remain available and paired.
 
-The strongest counterargument is that three rows already make the contrast easy to inspect. Native Markdown tables and disclosure exist now. A focus control may add navigation, duplicate content and a permanent compatibility obligation without helping understanding. Existing comparison research motivates examining contrasts; it does not establish an advantage for this control over an aligned static table. Source details and limits are in the [evidence analysis](learning-task-analysis.md).
+The strongest counterargument is that three rows already expose the complete contrast. The current Markdown table also has row-hover emphasis; native disclosure and passage-question paths already exist. Persistent emphasis might help keyboard/touch inspection, but that remains a usability hypothesis, not a learning result. A focus control may add navigation, duplicate content and compatibility obligations. Existing comparison research does not establish its advantage over the aligned table. The earlier [evidence analysis](learning-task-analysis.md) is preserved; the [new validation](../recursion-validation-1/recommendation.md) adds provenance, archived explanations and primary evidence limits.
 
-No evidence here establishes which learner difficulty matters most. This task is recommended as the smallest source-supported representative, not selected on the owner's behalf. If the owner identifies a different real lesson/question, reassess the representation rather than forcing it into a comparison.
+The owner has selected the research topic and narrowed Little Aven scope. That settles investigation focus, not educational effectiveness or an unmet product need. The recommended separation is an illustrative paper case now, with observed or comparably credible baseline difficulty required before prioritizing a product intervention. Later evaluation can test incremental benefit; it is not assumed or required to exist before an evaluation prototype can be separately authorized. Do not replace the topic merely to obtain a more elaborate interface.
 
 ### Proposed first support boundary
 
-Every row below is a proposal for owner alignment, not a change to current flags or behavior.
+The owner authorized continuing with the narrowed Little Aven investigation. Rows below retain its proposed detailed eligibility and ownership boundaries; they do not change flags, prove support, or authorize implementation.
 
 | Surface / context | Proposed generated-comparison scope | Existing behavior retained |
 | --- | --- | --- |
@@ -54,7 +62,7 @@ Every row below is a proposal for owner alignment, not a change to current flags
 
 Current Quiet/Interactive availability is capability/store-gated and is separate from acoustic qualification. Neither the prior “Interactive false” note nor previous Explainer approval determines support for this new feature. Generation eligibility must be independent of historical read access: disabling new generation must not erase readable saved answers or change existing audio-mode authorization.
 
-One context-mounted tool, one backend-owned semantic schema and a small renderer binding are sufficient candidates. Existing contract generation gives a direction of ownership; it is not already a complete catalog generator. The branch name `openui` is not a framework selection. No OpenUI, A2UI or CopilotKit dependency is installed or chosen.
+A backend-owned semantic schema and small native binding remain candidates, but a presentation tool is not an existing Little Aven mount: selected-text admission clears requested tools and execution supplies an empty built-in allowlist. The paper call therefore depends on an explicitly designed presentation-only exception, or a separately assessed bounded answer adapter. That policy/channel choice is unresolved Q2 in the [evidence map](../architecture-walkthrough-1/evidence-and-decisions.md). Existing contract generation is not a complete catalog generator. The branch name `openui` selects no framework; no rendering dependency is installed or chosen.
 
 ### Placement, information and identity
 
@@ -82,7 +90,7 @@ Before any publication, constrain raw argument handling, invocation projection, 
 
 No component previews in the first slice reduces work but does not remove resource obligations. Bound raw generation, attempted presentation calls/repairs, parallel reservations, public/durable bytes, client work and history reads. Stop invalid retries and keep useful ordinary text. Exact numeric limits belong in a later approved design; the earlier 16 KiB/three-part/48 KiB proposals and 100 ms/18-of-20 targets are historical unmeasured proposals, not adopted release thresholds. A presentation tool can add a model round even without a separate classifier.
 
-The canonical journal and ordinary messages remain authoritative. Add a bounded deterministic accepted-part read projection outside trace disclosure; preserve the legacy message-embedded path. Expected versus supplied/unavailable/rejected parts must be diagnosable. SQLite and PocketBase currently select events differently, so the initial SQLite choice is explicit and does not claim parity.
+The canonical journal and ordinary messages remain authoritative. The [paper sequence](../architecture-walkthrough-1/paper-walkthrough.md) exposes an unresolved join: tool-result data is not automatically ordinary answer text, and validated proposal data is not a durably accepted comparison. Q1 must establish complete text, final source/answer identities and a durable acceptance outcome before readiness. Q3 must provide a bounded accepted-part read projection outside trace disclosure while preserving legacy histories and expected/supplied completeness. SQLite scope is explicit; no store parity is claimed.
 
 Prefer bounded current/visible-part hydration with older interactivity loaded on explicit request, while ordinary saved text remains readable. Do not add an unbounded per-message query or eagerly hydrate every old payload. Exact read windows, batching, limits/indexes and client reduction fixtures remain design work; no whole-chat rewrite is required by this concept.
 
@@ -107,9 +115,9 @@ Stop expansion if the baseline answers the selected difficulty adequately or if 
 ## Goals vs. Non-Goals
 
 * **In-Scope Goals:** propose a concrete source-supported task; compare it fairly against existing native content; narrow support and teaching scope; retain explicit source/question/lesson ownership; record all 27 findings and remaining design obligations; preserve prior evidence; obtain owner alignment before the next EGM stage.
-* **Out-of-Scope Non-Goals:** implement UI, install dependencies, add a renderer, change flags/runtime behavior, run app/model/browser/audio/learner experiments, infer mastery, introduce generic actions or another history store, qualify every store/surface, publish an RFC or begin `/egm-draft`.
+* **Out-of-Scope Non-Goals:** implement UI, install dependencies, add a renderer, change flags/runtime behavior, run app/model/browser/audio/learner experiments, infer mastery, introduce generic actions or another history store, qualify every store/surface, publish an RFC or expand beyond the separately authorized bounded Q1–Q3 technical-feasibility draft.
 
-The owner separately authorized the Git merge, branch and local documentation commits. That authorization does not approve this product concept or its implementation. Publishing the research branch remains a separate pending permission after automatic review rejected that push.
+The previous Git publication was explicitly approved and completed at `7addfd359`. The current research instruction prohibits pushing this continuation and grants no implementation or experiment authorization. These documentation changes remain local.
 
 ## Alternatives Weighed
 
@@ -128,19 +136,19 @@ These are proposed dispositions, not owner-approved framework decisions or perma
 
 ## Key Decisions & Staging for Next Steps
 
-The [finding ledger](finding-dispositions.md) retains 27/27 original IDs and severities. Proposed concept decisions are not implemented fixes. Requirements accepted for carrying into design have not been owner-approved or tested. Audio-led behavior and richer composition are reasoned deferrals, not resolved findings.
+The unchanged [finding ledger](finding-dispositions.md) retains 27/27 original IDs and severities as the preceding refinement record. The latest owner selection addresses U1's topic-choice portion only; U1/Z1's learning-value concerns remain unresolved. The [validation](../recursion-validation-1/recommendation.md) records this distinction without rewriting historical evidence. Proposed concept decisions are not implemented fixes. Audio-led behavior and richer composition remain deferred.
 
-Proposed alignment package:
+Retained investigation boundaries:
 
-- Use the recursion-termination question as the representative task, while leaving educational priority open to the owner.
+- Use the owner-selected recursion-termination question as the illustrative candidate, without claiming learner prevalence or failure of the baseline.
 - Keep the static baseline first-class; admit that interaction may not be preferable.
 - If a later bounded comparison is warranted, use a supplemental support view in eligible Little Aven text/SQLite contexts; retain Home as the intact source/return surface.
 - Include explicit focused-row question capture; exclude code execution, component drafts, audio-led UI, arbitrary interleaving, assessment/progression authority and domain mutations.
 - Require complete predecessor-readable ordinary text, bounded history and explicit renderer retirement/rollback support.
 - Carry publication, semantic evidence, resource, diagnostics, accessibility and supportability requirements into a future formal design with explicit unresolved mechanics.
 
-The owner still needs to choose or replace the learning task, agree what useful benefit would justify the control, align on the narrowed surface/mode/store boundary and historical readability promise, and set resource/diagnostic/evaluation policy before later qualification. Source evidence cannot decide those preferences automatically.
+The purpose, paper lifecycle, ownership flow and priority order are aligned, with no educational claim. [Q1–Q7](../architecture-walkthrough-1/evidence-and-decisions.md) and every original finding remain open. The owner now approves Overview & Goals, the unresolved Technical Plan and unselected Alternatives Considered without revision. Historical contracts, the [Technical Plan approval record](../../../generative-ui-technical/technical-plan-owner-approval.md) and all approved bodies remain unchanged. The [latest approval](../../../generative-ui-technical/alternatives-owner-approval.md) reaffirms that producer changes do not resolve the shared semantic, acceptance, persistence-coherence or history gaps. No educational benefit, product readiness or complete feasible architecture is established.
 
-**Owner question:** Which concrete learner difficulty should anchor the first comparison, given the proposed recursion-termination case and the limits of the evidence above?
+**Current boundary:** Record approval, verify preservation and stop. No revision is requested or performed, and no approval question is pending. Do not begin another section, architecture recommendation, mechanism selection or implementation plan. The cumulative 120-minute budget is not reset; unused time grants no further scope.
 
-Stop for explicit owner alignment. Only afterward should the installed EGM workflow present its separate handoff choices. A general instruction to continue is not authorization to draft, implement, publish an RFC or run experiments.
+The Technical Plan and Alternatives section gates are satisfied. No code, dependencies, model/provider calls, experiments, runtime/database investigation, tests/builds, prototype, implementation planning, RFC, deployment, publication, commit or push is authorized. Earlier verification records remain historical; [latest administrative verification](../../../generative-ui-technical/alternatives-approval-verification.json) checks unchanged approved/obligation bodies, requirements, all finding IDs/severities/Open statuses and prior evidence. The [updated receipt](../../../generative-ui-technical/alternatives-approval-receipt.json) records administrative time only; any future work needs new explicit authorization.

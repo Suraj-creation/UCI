@@ -1,0 +1,242 @@
+{
+  "status": "passed documentation/preservation checks; incremental learning value remains unverified",
+  "date_local": "2026-11-03",
+  "timezone": "Asia/Calcutta",
+  "branch": "openui",
+  "head_unchanged": "7addfd359c540fe82609612c9ca025414ced974a",
+  "owner_decision_recorded": "Recursion termination and narrowed Little Aven scope selected for research only. Not implementation, experiment or benefit approval.",
+  "recommendation": "Insufficient evidence to qualify row focus as first Generative UI learning intervention; retain selected illustrative candidate/static baseline; no replacement established.",
+  "tracked_existing_files_changed": [
+    "spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/concepts_brief.md"
+  ],
+  "active_brief_previous_sha256": "e4eed85de99805af90642ba52b021fad2d6000ada4fd22c1be7c46e1cb20c147",
+  "active_brief_current_sha256": "c4a1af5a984428b305d8bd5d25cfbc3cff3fd7faa1dd774c61e4242211eaae52",
+  "preserved_existing_research_context_files": [
+    {
+      "path": "spec/egm/concepts_brief.md",
+      "sha256": "2e3313f38f6fffce56aa505105697c4d3460a487ddf6652a50fc5963e69f5765",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/generative_ui_working_hypothesis.md",
+      "sha256": "f9bb92c831d1ada54f9ae740da3ea480f0a477af53114735c71a994647fb5d3c",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/interactive_20261102_gap_analysis.md",
+      "sha256": "16c1967081dbdae59ae0d4de1dd84208e91447f7636b786b1a19f42f815c1ad0",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/conversational_explainer_owner_amendments.md",
+      "sha256": "631ad71f432e590b4f024b68082a607aba8b42367ff5597f751f79981367ae4b",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/.gitattributes",
+      "sha256": "82af73f84256d4c13917fe3b3f96b1344364d7cfe72a6e7424b47af0a7cc7a4c",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/README.md",
+      "sha256": "252062fa6b5c61d1083a7b85c41a3a18b5451f854812b5f34fadfd5e9a2dc84e",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/architecture-proposal.md",
+      "sha256": "ee9eff16085e7fe12d79e1ef917a75f5eb9330a5811ec3a4cb962385fa0680d0",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/codebase-readiness.md",
+      "sha256": "b411aba38d5d78a54d1245b75df1c8d0ef10cc1e5665c9cf1a0efdfce453f01e",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/README.md",
+      "sha256": "1eb8069de0b913a39e2d6ae003f4787b21b5a5f6d273e65cfec5583d62fde4d5",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/finding-dispositions.md",
+      "sha256": "d6d3525cb2ebba5c873f4f47889d1153c56d67aa463db3865a5f338ce4459f90",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/learning-task-analysis.md",
+      "sha256": "46eee2a0b583706eb99dd0e82661936247d42f20ab7667b28a0f02162617ad83",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/verification-results.json",
+      "sha256": "5e1622dc9711b18f1b709af598f00124ffcb7afe6ded57b11b67e3e145ef1339",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/README.md",
+      "sha256": "5f20a9bc114c8cd7821254799e3e2dfa4006036291c777b66546cfe8573d2e05",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/concepts_brief.md",
+      "sha256": "b3fdb98431aabb3493ca8298000b37f7dc9c9b300403d5119b999fd85cbe00ac",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/continuation-receipt.json",
+      "sha256": "710e42fa2060fdc2b3e0f17838abd1c10b7900fdd5ef7140261d138a18d02621",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/learning-strategy-research.md",
+      "sha256": "a607ae3db0dcf7d03b7fabc24f2088baa3ff17fea4bd19a065614e91a24b8731",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/mission-traceability.md",
+      "sha256": "260329983043c25026b5f9fac40f56053fb28926e07ff8500e82d4424eb26449",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_codebase_details.md",
+      "sha256": "beb71f7b3176fed19a46084cefbb81c8bbd6eaff6f6d4c3f190f236526e054fd",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_comprehension.md",
+      "sha256": "ee939fc8a000756d12db53e18c5ba939d46cd003cb9d9fbff6cf26f0ac7a6746",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_design_critic.md",
+      "sha256": "2c53e16246e135272c03a300546f5572bf7ac3847d5539637df182419e164263",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_implementation_readiness.md",
+      "sha256": "3d3a7bd735430be6f0b17b83355589e26a77461cba4a0dc7a2c5305e27024d8a",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_structural.md",
+      "sha256": "e42c157c73d11819648569399125020bff359668d95e63b65ba192fa144181ae",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/raw_zoom_out.md",
+      "sha256": "7fde064b287a7851731584bedda5fb522b0bec2498124d424a864c1d3abe640b",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/review-input-hashes.json",
+      "sha256": "e2807f5ba4bda933da151add4a2e7b8b46c8518da52b63339a77680d89bb1cbc",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/review_manifest.md",
+      "sha256": "80075f630d2bd0fd0f3b072dc425bc63ff15b423188d5077f92252351a18d809",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/synthesis.md",
+      "sha256": "4edea6f85fd2a28fe04825e055fbb052e8c7229b4b429e972475abd92d32330e",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/upstream-capability-addendum.md",
+      "sha256": "19b14f0a76dc87129b9f24a3a7a5867b96fb19206845082387aaf9af4d0ec288",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/goldfish-review-1/verification-results.json",
+      "sha256": "3083a2b45e1242800e980f9fd7e39b375e214ae8a513e24d233802a55eb71c60",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/upstream-comparison.md",
+      "sha256": "62bccb7c91c72182dfb5b88756c4507ecbe563fb7c2a2bb7800f041d1b365701",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/verification-and-roadmap.md",
+      "sha256": "e7fa06150540148e9599dbc8722aeaf48bee3e435dd6cb7339ff8ee940410341",
+      "unchanged": true
+    },
+    {
+      "path": "spec/egm/research/generative-ui-2026-11-03/verification-results.json",
+      "sha256": "255855281f505a0102eed026dd01d614e4fbfc9fce2906949f91c216c8345eff",
+      "unchanged": true
+    }
+  ],
+  "original_finding_ids_and_severities_unchanged": true,
+  "original_findings_mapped": 27,
+  "findings_resolved": 0,
+  "original_finding_disposition_ledger_unchanged": true,
+  "research_agents": [
+    {
+      "native_task": "/root/recursion_repository_evidence",
+      "status": "completed",
+      "report": "repository-evidence.txt"
+    },
+    {
+      "native_task": "/root/recursion_learning_evidence",
+      "status": "completed",
+      "report": "learning-evidence.txt"
+    },
+    {
+      "native_task": "/root/recursion_baseline_assessment",
+      "status": "completed",
+      "report": "baseline-assessment.txt"
+    }
+  ],
+  "formal_new_goldfish_reviews": 0,
+  "required_egm_sections_present": [
+    "Overview",
+    "Analysis",
+    "Goals vs. Non-Goals",
+    "Alternatives Weighed",
+    "Key Decisions & Staging for Next Steps"
+  ],
+  "current_markdown_local_file_links_checked": 26,
+  "current_markdown_external_links": 2,
+  "new_markdown_table_widths_and_fences_valid": true,
+  "new_report_sha256_excluding_this_record": {
+    "baseline-assessment.txt": "889f2cb3f57ad2d2fd6b3d6a40480f623e3a7e4941ba2ef913cf80a9e6725913",
+    "learning-evidence.txt": "702dfe9d3b9f7a9f71de3501605a7f3e4b2195bfaca7da6f96d228d189323254",
+    "recommendation.md": "62d967cf79e61a07dfce499405d9413a84e715f9eb98e808bb5e37147e5dc02e",
+    "repository-evidence.txt": "af7661102b7748969c42db993804f24b313485d83b9b0224d98dbb5f03744585"
+  },
+  "raw_research_report_format_note": "Plain-text returns preserve original response formatting, snapshot line references and a known /C:/ link in learning-evidence.txt; metadata supplies the actual agent ID and normalized active path. They are not represented as new formal Goldfish reviews.",
+  "root_independent_checks": [
+    "Dataset description and D09/L07/L08 selectors; original design routing table; introduction commit body",
+    "Four archived D09 model outputs; I8 synthetic/fixed safety statement",
+    "Current Markdown table hover and exact/whitespace passage grounding",
+    "Haberman & Averbuch study methods and P0/S0.d; Lewis methods and termination chapter excerpts",
+    "Bounded GitHub issue lookups; no directly applicable learner observation found in inspected results, not a corpus census"
+  ],
+  "evidence_limits": [
+    "No DeepTutor learner comprehension observation or baseline-failure record found within permitted bounded sources",
+    "Externally documented related difficulty does not establish local demand, prevalence or benefit from row focus",
+    "No same-content row-focus versus matched-table experiment identified in bounded primary-source search",
+    "Existing automated answer/model captures were read, not executed anew",
+    "Private learner/runtime stores, .env and credentials excluded"
+  ],
+  "read_failures_recovered": [
+    "Initial sandbox launcher failed; authorized read-only elevated calls used",
+    "Combined instruction/source outputs truncated; relevant missing windows reread",
+    "Console cp1252 output failed on CJK dataset text; recovered using explicit UTF-8 output",
+    "Lewis repository landing page required browser verification; publicly available primary PDF read directly"
+  ],
+  "not_performed": [
+    "application code/dependency/flag changes",
+    "installations",
+    "application imports/execution",
+    "model/browser/audio/learner experiments",
+    "tests/builds",
+    "RFC publication",
+    "formal draft",
+    "git commit",
+    "git push"
+  ],
+  "unrelated_untracked_contents_read": false
+}

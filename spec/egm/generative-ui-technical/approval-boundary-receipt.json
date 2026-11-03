@@ -1,0 +1,53 @@
+{
+  "date": "2026-11-03",
+  "timezone": "Asia/Calcutta",
+  "branch": "openui",
+  "head": "7addfd359c540fe82609612c9ca025414ced974a",
+  "action": "Administrative recording and preservation verification of owner approval only; no new EGM section or investigation.",
+  "approved_sections": [
+    "Overview & Goals",
+    "Q1-Q3 Technical Plan as an unresolved comparison"
+  ],
+  "revision_requested": false,
+  "owner_requested_revisions_used": 0,
+  "mechanisms_selected": [],
+  "state": "Stopped at explicit owner approval boundary",
+  "next_section_authorized": false,
+  "pending_owner_question": false,
+  "prior_receipt": "spec/egm/generative-ui-technical/technical-plan-receipt.json",
+  "prior_receipt_sha256": "cd03dc2b030e5d98d84b10b81b5627090f69388e897a618e72a8543a19864280",
+  "effort_cap_seconds": 7200,
+  "charged_active_seconds": 3600,
+  "remaining_active_seconds": 3600,
+  "accounting": "No reset. Adds only this authorized recording/check interval, conservatively rounded to five-minute blocks with a one-minute finishing allowance. Owner waiting is excluded. Unused budget is not authorization for further work.",
+  "active_intervals": [
+    {
+      "conservative_start_utc": "2026-11-03T15:23:43+00:00",
+      "clock_checkpoint_utc": "2026-11-03T15:30:55+00:00",
+      "measured_elapsed_seconds": 432,
+      "charged_seconds_including_rounding_and_finalization": 600
+    },
+    {
+      "section": "Q1-Q3 Technical Plan",
+      "conservative_start_utc": "2026-11-03T15:58:20+00:00",
+      "clock_checkpoint_utc": "2026-11-03T16:38:16+00:00",
+      "measured_elapsed_seconds": 2396,
+      "charged_seconds_including_rounding_and_finalization": 2700,
+      "finalization_allowance_seconds_before_rounding": 60
+    },
+    {
+      "section": "Approval recording only",
+      "conservative_start_utc": "2026-11-03T16:48:22+00:00",
+      "clock_checkpoint_utc": "2026-11-03T16:51:05+00:00",
+      "measured_elapsed_seconds": 163,
+      "charged_seconds_including_rounding_and_finalization": 300
+    }
+  ],
+  "paper_conclusions": {
+    "Q1": "conditional",
+    "Q2": "conditional",
+    "Q3": "insufficient evidence for end-to-end bounded complete reconstruction"
+  },
+  "all_27_findings": "Open; original IDs and severities retained",
+  "Q4_Q7": "Open and mandatory"
+}
