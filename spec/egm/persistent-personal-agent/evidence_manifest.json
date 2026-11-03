@@ -1,10 +1,64 @@
 {
-  "kind": "new_local_concept_evidence_not_recovered_cloud_manifest",
+  "kind": "focused_step3_refinement_not_historical_reconstruction",
   "date": "2026-11-03",
   "timezone": "Asia/Calcutta",
-  "baseline_head": "163b9d2df699a03f88bccab3158966e92e6aea3a",
-  "owner_change": "Cloud recovery prerequisite waived; create missing current material locally on work.",
-  "historical_inputs": [
+  "baseline_head": "b2de6c123e06118e3df957d71e2d8a374810529d",
+  "owner_decision": "Direction accepted in principle; five focused refinements; final artifact alignment pending; no next-stage advancement.",
+  "previous_checkpoint": {
+    "commit": "b2de6c123e06118e3df957d71e2d8a374810529d",
+    "packet_files": {
+      "spec/egm/persistent-personal-agent/concepts_brief.md": {
+        "sha256": "15ec0308918255268b26f87136d549aa45ccfbed25edee68b4be3bc3ee5ea062",
+        "git_blob": "6d0e67e8c9207e790c56966391091e9e79873088"
+      },
+      "spec/egm/persistent-personal-agent/validation.json": {
+        "sha256": "f16ef3d119d58cfb41d824b3720177b629e6310041fa4bc3e85ea60d8f6541bf",
+        "git_blob": "e2f82deaf4e0faed7617924ab5bdca7324ec562b"
+      },
+      "spec/egm/persistent-personal-agent/workflow_state.md": {
+        "sha256": "f42404f87c1aa652914239086e5b56e526aaa7d380615e459a5ed3c35ee77ff5",
+        "git_blob": "c6d1302d58c05765b0fa3ee63e939e7415626f22"
+      },
+      "spec/egm/persistent-personal-agent/README.md": {
+        "sha256": "62ec904919674097888288ccb7296e52a839bfafdc88912c3930793149cad4e2",
+        "git_blob": "070babb2a168eefcb7e300056fa111bb8fcb8e4b"
+      },
+      "spec/egm/persistent-personal-agent/working_hypothesis.md": {
+        "sha256": "ea7a3aa31a9ae77c6418d4c8b844235b1eda35a4e2cb22f0b50c32618290abe1",
+        "git_blob": "f21b3ecfffcf00a47f27ec4d85ad8a8288cfb02a"
+      },
+      "spec/egm/persistent-personal-agent/requirements_traceability.md": {
+        "sha256": "ce23b49db8c385bdb126da5a8520a06d697bea9c55b553561a2d5f0bc681aec0",
+        "git_blob": "9a680737a6a6a187cd16e676d7a3992033f125b2"
+      },
+      "spec/egm/persistent-personal-agent/evidence_manifest.json": {
+        "sha256": "9b18eb84d8d2a1cb6e6c9547924ae8589f3ff4d0420d7135ddbfe119db8db8e5",
+        "git_blob": "f1eb5e4c75fb7225ceb0e3369f8aabdf1eeb6999"
+      },
+      "spec/egm/persistent-personal-agent/acceptance_plan.md": {
+        "sha256": "617b8c9f141c28dbb2dd83dda06ad259369e65faca1cdc85145bf149656c3143",
+        "git_blob": "7c7028aa28473af7a24f1ec7a5e48176be6a011a"
+      },
+      "spec/egm/persistent-personal-agent/execution_and_security.md": {
+        "sha256": "65cc78737be7bfb8b9b927493158992668dd8a3b93c1d6f2e58b3b14ecd73b59",
+        "git_blob": "c418ea429b8d7355486cbd5952d1ca8b05758008"
+      }
+    },
+    "preservation": "Historical bytes remain in this commit and were copied to scratch before editing; current manifest/validation are new revision records."
+  },
+  "protected_input_inventory": [
+    {
+      "path": "AGENT.md",
+      "sha256": "b242ef14df3291150a7a0e2f0e2766aacf358a79b6ad826990a052cd8f60ae0e"
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "0da27c1d67cc0f2722ad697e9be0552c3c95c8a5394570b436571f9facaf09b2"
+    },
+    {
+      "path": "CODEX.md",
+      "sha256": "7bc5185f2b48c13cd829968b4661c7fda1523b645097c8d89de8e07eba861a11"
+    },
     {
       "path": "spec/CODEX_HANDOFF.md",
       "sha256": "53e75fa20982da3d3340c3e634834ed93c46cbccaabff35320d10a5887cacf64"
@@ -36,6 +90,10 @@
     {
       "path": "spec/VERIFICATION_REPORT.md",
       "sha256": "16b4bbbeb1ddf06c968ef141667c1d3b469b853b18af0c02a8e64e97d1e2170a"
+    },
+    {
+      "path": "spec/backend/agents-_shared.md",
+      "sha256": "a158ee21a382e0c00aecf62ce77bb51ea71618bfab8b358f7729bd2638f67dc7"
     },
     {
       "path": "spec/backend/agents-chat.md",
@@ -78,10 +136,6 @@
       "sha256": "fc13b9948442c4aae9abfd654eb1966f71dd740017b4628a14c0eab644d9093f"
     },
     {
-      "path": "spec/backend/agents-_shared.md",
-      "sha256": "a158ee21a382e0c00aecf62ce77bb51ea71618bfab8b358f7729bd2638f67dc7"
-    },
-    {
       "path": "spec/backend/api-agent_config.md",
       "sha256": "81ca4630b44368ff26214df1644e43883b7621d59fe767a6e757418cae62bd6e"
     },
@@ -106,16 +160,16 @@
       "sha256": "318273f8ca2ff84e8f77b958ddebf38b0f23d5057da6c35250fce99272577fb1"
     },
     {
+      "path": "spec/backend/api-co_writer.md",
+      "sha256": "9789bc2b293aaf872303d3cd3c5e81f4fe1d995dc1c1afcb36f53efbb537b81e"
+    },
+    {
       "path": "spec/backend/api-contracts.md",
       "sha256": "30186d5c0be69c264681a5a807cf0d8acca71a63bda375c9382ffb704bbe7e22"
     },
     {
       "path": "spec/backend/api-courses.md",
       "sha256": "5fdf06695e64208b874e09a10f0014a2d66f54c588df41ed15a2b2dd96aac2ae"
-    },
-    {
-      "path": "spec/backend/api-co_writer.md",
-      "sha256": "9789bc2b293aaf872303d3cd3c5e81f4fe1d995dc1c1afcb36f53efbb537b81e"
     },
     {
       "path": "spec/backend/api-dashboard.md",
@@ -178,12 +232,12 @@
       "sha256": "756e25bdfcb2eeaeac8624171561143c18fd4d7bacabbbf6a6c84a73b9894389"
     },
     {
-      "path": "spec/backend/api-partners.md",
-      "sha256": "6fbb9f229b7cdd200ec11acf829b166403c0d8ea2f1e057310eca0ac14d7df86"
-    },
-    {
       "path": "spec/backend/api-partner_groups.md",
       "sha256": "35349cbdf4bb624adc5ef6051e947a0216b17231afd7295b1c472e1066bdc654"
+    },
+    {
+      "path": "spec/backend/api-partners.md",
+      "sha256": "6fbb9f229b7cdd200ec11acf829b166403c0d8ea2f1e057310eca0ac14d7df86"
     },
     {
       "path": "spec/backend/api-personas.md",
@@ -458,6 +512,182 @@
       "sha256": "89573220153c5ff1a89f1c2f83e28629e4a9365fdb87a7eb9f9509efccd5ca91"
     },
     {
+      "path": "spec/backend/services/cli_apps.md",
+      "sha256": "cfe327a4de386afa7013cd29453f71f81c35a026f5d407d02280aa45e6f70428"
+    },
+    {
+      "path": "spec/backend/services/codex_auth.md",
+      "sha256": "8aa0900781c43dd0cd5620b30e39ff8b6a3d0188b31997fea1b73afa2245f269"
+    },
+    {
+      "path": "spec/backend/services/config.md",
+      "sha256": "c1493836fe63fd4bd7563f3f91574d75ff4904701c3fc75c33c5135152f2dc6f"
+    },
+    {
+      "path": "spec/backend/services/cron.md",
+      "sha256": "af1bb09e3db771451afb3aa3de900fe01f4ada3daedccf3084b5fe6122ea5137"
+    },
+    {
+      "path": "spec/backend/services/embedding.md",
+      "sha256": "82184bd34101a6c039a177e17374cfba617a8c8b1323979b498ed9047dd8a754"
+    },
+    {
+      "path": "spec/backend/services/github_source.md",
+      "sha256": "df080d3dbc471f5edc64d79716c2679fd94aea283b73a8d69328ea6cf8c15085"
+    },
+    {
+      "path": "spec/backend/services/imagegen.md",
+      "sha256": "803313fbec27d1282ec46a087f32f6cae579715589a3dd2b5eeaec9a5d76b31c"
+    },
+    {
+      "path": "spec/backend/services/index-a.md",
+      "sha256": "6b423d58390e393734bdd36582a6d19ec56d40dcc89052349db118dbe75e9972"
+    },
+    {
+      "path": "spec/backend/services/index-b.md",
+      "sha256": "7d906591d60915556eb1ec93a69a9cc3a366180520919bf5304059143e4aa9b0"
+    },
+    {
+      "path": "spec/backend/services/index-c.md",
+      "sha256": "0552530dfa7fb04d14f2bde86b9fee9220433357ab2a2aa58fc57a6bda35ab99"
+    },
+    {
+      "path": "spec/backend/services/learning_journal.md",
+      "sha256": "828ed3acadbead6e6d4ba97ee41f70d809239ad85cca898e216eabfc857d8191"
+    },
+    {
+      "path": "spec/backend/services/llm-providers.md",
+      "sha256": "0f7c35d7983eb926ed9fdf14ff709bd79b05bc10e465b577c11013f16f91946d"
+    },
+    {
+      "path": "spec/backend/services/llm-streaming-usage.md",
+      "sha256": "b787c92c6a8de764fd2cbc075bced65fb36944038a47a4883a687c786a60daf0"
+    },
+    {
+      "path": "spec/backend/services/llm.md",
+      "sha256": "5511add0a7f5334ad568fa681230836a0eeb2ca3f1b3d14adcc5a49c1839028d"
+    },
+    {
+      "path": "spec/backend/services/mcp.md",
+      "sha256": "83843b9e3e187ee233bce0df182e8c249bf4fef7940735a477be2b634930b82e"
+    },
+    {
+      "path": "spec/backend/services/memory.md",
+      "sha256": "c0c6252c4746d127c431143eef8308af2be822336867aac9a2bdf17d4573059a"
+    },
+    {
+      "path": "spec/backend/services/model_selection.md",
+      "sha256": "f9e660f5b499b7a2aa4eeac5df2af8b7a4ef7f9055477f04d1a9bd8878d99c87"
+    },
+    {
+      "path": "spec/backend/services/notebook.md",
+      "sha256": "5dc622c2bf2bc390f46ce3deecd5ab98285b9d731bf18b10922e436828937d4b"
+    },
+    {
+      "path": "spec/backend/services/parsing.md",
+      "sha256": "0e67cd5717e00c78ebcf5b8f0849e4a38e6fac752412843f61b0c03fce4d09bc"
+    },
+    {
+      "path": "spec/backend/services/partner_groups.md",
+      "sha256": "d61f72573a345a64b1a7915a0822b3987801d89ba804cca46eed7860174bf78f"
+    },
+    {
+      "path": "spec/backend/services/partners.md",
+      "sha256": "8251628ae5c57174e3466441b52680d7aa5284f3b473816b90ffaa3b43ce8457"
+    },
+    {
+      "path": "spec/backend/services/persona.md",
+      "sha256": "611b0f2254df3a1f7453f473ce8ebb346a96a670893b97100ca1bb1f244a32c2"
+    },
+    {
+      "path": "spec/backend/services/practice.md",
+      "sha256": "014248982e0894cf641539fc58f4e582b41d8fb84ddfc644503874138ac07758"
+    },
+    {
+      "path": "spec/backend/services/prompt.md",
+      "sha256": "fe07a61f6427b2849198f7b39f71cf3f64f744e22b460c16b600a34b2def6b31"
+    },
+    {
+      "path": "spec/backend/services/rag-indexing.md",
+      "sha256": "580ce8cca6a9e68bd5606854e35b7909ee135386e8ea569fbf91a1706fd06a0a"
+    },
+    {
+      "path": "spec/backend/services/rag-pipeline.md",
+      "sha256": "0638007c9b36938e87f1e45cb5a68a6821762a5591eeeca3556b081d3149bcee"
+    },
+    {
+      "path": "spec/backend/services/rag-retrieval.md",
+      "sha256": "99b47dcb3234b6f70b6e3281e5dde1f76dcfcd5aa7b36e77b84b61785c0a0aa8"
+    },
+    {
+      "path": "spec/backend/services/rag-storage.md",
+      "sha256": "c387592d1b3a55c2e33f4dbd41556dd83ded9f14cb6fe909550b4892fa0a9c52"
+    },
+    {
+      "path": "spec/backend/services/research.md",
+      "sha256": "cb95225d7eb3cdeb05dba89198d06c072b67acaabe41cd15bb65016ec84912e0"
+    },
+    {
+      "path": "spec/backend/services/sandbox.md",
+      "sha256": "2d837f01b899008eee2f83032d8e8d6cd53eba8a1cf80cb758e8d40ea5f33e02"
+    },
+    {
+      "path": "spec/backend/services/search.md",
+      "sha256": "1e25802ee38b8bcf9b870fa3779e61ace2156b4adbb1bc5c6be1b46e67fd4add"
+    },
+    {
+      "path": "spec/backend/services/session-stores.md",
+      "sha256": "7ef4efa0cac4497b32c24c195ac2ae1ab924f51a05c8699dd8de30d540ae67c6"
+    },
+    {
+      "path": "spec/backend/services/session-turns.md",
+      "sha256": "1596f1035d09ccf60a3df02b8236edde8535384703e7db9055b72df469ff6b72"
+    },
+    {
+      "path": "spec/backend/services/session.md",
+      "sha256": "f68327f4f781fc5d0d6f52ed69447ab412587224ce1a866811eb4b59a000f1a5"
+    },
+    {
+      "path": "spec/backend/services/settings.md",
+      "sha256": "f50f41a42cecbcd75089b249c455fd6018bcb64ad3b01e0b2845b7a06bc59cae"
+    },
+    {
+      "path": "spec/backend/services/setup.md",
+      "sha256": "078fc683872f5f99f7e153927a8a601ca37e702c9f6977c250aee95fcde59bd8"
+    },
+    {
+      "path": "spec/backend/services/shared.md",
+      "sha256": "262bd56b008ff6da2bcdc68396d50201b141222b0373c2d16a2f7f44cb7fd2bd"
+    },
+    {
+      "path": "spec/backend/services/skill.md",
+      "sha256": "8aba2c6fb49167a19dd3aa92a4541faa15737e63be51fa2951be466492221eab"
+    },
+    {
+      "path": "spec/backend/services/storage.md",
+      "sha256": "eac17f6fc693a64681cca323fffcd7e4b9ec1db44f3078639fa11e0e4c1c5ae2"
+    },
+    {
+      "path": "spec/backend/services/subagent.md",
+      "sha256": "9ae043d87fb382aa091046e2d241e8fdd9c1eab7c2d4a30a23c11156f6d8d16e"
+    },
+    {
+      "path": "spec/backend/services/videogen.md",
+      "sha256": "cbdb15a9791d81735f85bea93a8e110774092980c69873884aa3e6e327bc5c54"
+    },
+    {
+      "path": "spec/backend/services/voice.md",
+      "sha256": "dee1d58154cabc441390131a0ee4d3d752969cc90e95b9a50796c89c2545a767"
+    },
+    {
+      "path": "spec/backend/services/web_source.md",
+      "sha256": "465a70decbc3b46fa4056623ac0379de77a2a98e77ede2033a5e758cc21d55c7"
+    },
+    {
+      "path": "spec/backend/services/workspace.md",
+      "sha256": "d6e599afdc629e0294ecee32f0fd148d24152e4b7781a274df3f3c0d1f8f4c1d"
+    },
+    {
       "path": "spec/backend/tools-builtin.md",
       "sha256": "4d91b0074b2394022570c306e2f63600a906418b2acd02f4d693c4b59f7c2793"
     },
@@ -504,6 +734,50 @@
     {
       "path": "spec/cli-infra/workflows.md",
       "sha256": "148890d1aea5617ed24b6f46783bfa25b8b8564395e05efb776a088d4ba769bc"
+    },
+    {
+      "path": "spec/egm/handoff/CONTINUE_PROMPT.md",
+      "sha256": "a9124c7dec53344d8abc7780a191f989838db7a1d17f128f8bace72af2ab6bc7"
+    },
+    {
+      "path": "spec/egm/handoff/HANDOFF.md",
+      "sha256": "2f6afbe4afb993f1ce0c193131fba681a4b4ae7d8b6345162743cb7eef72350d"
+    },
+    {
+      "path": "spec/egm/handoff/evidence.json",
+      "sha256": "b45144ad24c1f8d985305267102ba5afa3c9eef85d318d2b55a1f76191b6946e"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/source_study.md",
+      "sha256": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/u2_workload_decision.md",
+      "sha256": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d"
+    },
+    {
+      "path": "spec/egm/recovery/local_continuation_2026-11-03.md",
+      "sha256": "0b764b5194e5feb7bd9ffc8eaa2f2b3744b89be9d5f8d4b5a943af6f1f1c0b4e"
+    },
+    {
+      "path": "spec/egm/recovery/local_continuation_2026-11-03_validation.json",
+      "sha256": "a6eff1ca5987bdeca6e4dcb2ad8f37f6e1eba605a04ad2bad7b16fc111716b0b"
+    },
+    {
+      "path": "spec/egm/recovery/owner_alignment_2026-11-03.md",
+      "sha256": "3f0eb0af36b9093f5493e5b309d46b3a5b13c9c0e91c4734d3136a1754e2a834"
+    },
+    {
+      "path": "spec/egm/recovery/owner_alignment_2026-11-03_validation.json",
+      "sha256": "098accce3250f96d44efc1c9b877ffd772d01513c2fb00727579bb2999396a2a"
+    },
+    {
+      "path": "spec/egm/recovery/recovery_attempt_2_2026-11-03.md",
+      "sha256": "3c3de82f40ebcb0c6ee799d6a3a53de1b18b7f21e8043f520f14d284c4c44123"
+    },
+    {
+      "path": "spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json",
+      "sha256": "8207cf6cd131253218a5bf26da7e8f934615a3871445889cffb7926d395d8235"
     },
     {
       "path": "spec/tests/backend-tests.md",
@@ -740,230 +1014,6 @@
     {
       "path": "spec/web/vendor.md",
       "sha256": "fdef91e6683f7eb0378ad4a1a1f409d52e7cb6d09856246e0e952f45c35c5908"
-    },
-    {
-      "path": "spec/backend/services/cli_apps.md",
-      "sha256": "cfe327a4de386afa7013cd29453f71f81c35a026f5d407d02280aa45e6f70428"
-    },
-    {
-      "path": "spec/backend/services/codex_auth.md",
-      "sha256": "8aa0900781c43dd0cd5620b30e39ff8b6a3d0188b31997fea1b73afa2245f269"
-    },
-    {
-      "path": "spec/backend/services/config.md",
-      "sha256": "c1493836fe63fd4bd7563f3f91574d75ff4904701c3fc75c33c5135152f2dc6f"
-    },
-    {
-      "path": "spec/backend/services/cron.md",
-      "sha256": "af1bb09e3db771451afb3aa3de900fe01f4ada3daedccf3084b5fe6122ea5137"
-    },
-    {
-      "path": "spec/backend/services/embedding.md",
-      "sha256": "82184bd34101a6c039a177e17374cfba617a8c8b1323979b498ed9047dd8a754"
-    },
-    {
-      "path": "spec/backend/services/github_source.md",
-      "sha256": "df080d3dbc471f5edc64d79716c2679fd94aea283b73a8d69328ea6cf8c15085"
-    },
-    {
-      "path": "spec/backend/services/imagegen.md",
-      "sha256": "803313fbec27d1282ec46a087f32f6cae579715589a3dd2b5eeaec9a5d76b31c"
-    },
-    {
-      "path": "spec/backend/services/index-a.md",
-      "sha256": "6b423d58390e393734bdd36582a6d19ec56d40dcc89052349db118dbe75e9972"
-    },
-    {
-      "path": "spec/backend/services/index-b.md",
-      "sha256": "7d906591d60915556eb1ec93a69a9cc3a366180520919bf5304059143e4aa9b0"
-    },
-    {
-      "path": "spec/backend/services/index-c.md",
-      "sha256": "0552530dfa7fb04d14f2bde86b9fee9220433357ab2a2aa58fc57a6bda35ab99"
-    },
-    {
-      "path": "spec/backend/services/learning_journal.md",
-      "sha256": "828ed3acadbead6e6d4ba97ee41f70d809239ad85cca898e216eabfc857d8191"
-    },
-    {
-      "path": "spec/backend/services/llm-providers.md",
-      "sha256": "0f7c35d7983eb926ed9fdf14ff709bd79b05bc10e465b577c11013f16f91946d"
-    },
-    {
-      "path": "spec/backend/services/llm-streaming-usage.md",
-      "sha256": "b787c92c6a8de764fd2cbc075bced65fb36944038a47a4883a687c786a60daf0"
-    },
-    {
-      "path": "spec/backend/services/llm.md",
-      "sha256": "5511add0a7f5334ad568fa681230836a0eeb2ca3f1b3d14adcc5a49c1839028d"
-    },
-    {
-      "path": "spec/backend/services/mcp.md",
-      "sha256": "83843b9e3e187ee233bce0df182e8c249bf4fef7940735a477be2b634930b82e"
-    },
-    {
-      "path": "spec/backend/services/memory.md",
-      "sha256": "c0c6252c4746d127c431143eef8308af2be822336867aac9a2bdf17d4573059a"
-    },
-    {
-      "path": "spec/backend/services/model_selection.md",
-      "sha256": "f9e660f5b499b7a2aa4eeac5df2af8b7a4ef7f9055477f04d1a9bd8878d99c87"
-    },
-    {
-      "path": "spec/backend/services/notebook.md",
-      "sha256": "5dc622c2bf2bc390f46ce3deecd5ab98285b9d731bf18b10922e436828937d4b"
-    },
-    {
-      "path": "spec/backend/services/parsing.md",
-      "sha256": "0e67cd5717e00c78ebcf5b8f0849e4a38e6fac752412843f61b0c03fce4d09bc"
-    },
-    {
-      "path": "spec/backend/services/partners.md",
-      "sha256": "8251628ae5c57174e3466441b52680d7aa5284f3b473816b90ffaa3b43ce8457"
-    },
-    {
-      "path": "spec/backend/services/partner_groups.md",
-      "sha256": "d61f72573a345a64b1a7915a0822b3987801d89ba804cca46eed7860174bf78f"
-    },
-    {
-      "path": "spec/backend/services/persona.md",
-      "sha256": "611b0f2254df3a1f7453f473ce8ebb346a96a670893b97100ca1bb1f244a32c2"
-    },
-    {
-      "path": "spec/backend/services/practice.md",
-      "sha256": "014248982e0894cf641539fc58f4e582b41d8fb84ddfc644503874138ac07758"
-    },
-    {
-      "path": "spec/backend/services/prompt.md",
-      "sha256": "fe07a61f6427b2849198f7b39f71cf3f64f744e22b460c16b600a34b2def6b31"
-    },
-    {
-      "path": "spec/backend/services/rag-indexing.md",
-      "sha256": "580ce8cca6a9e68bd5606854e35b7909ee135386e8ea569fbf91a1706fd06a0a"
-    },
-    {
-      "path": "spec/backend/services/rag-pipeline.md",
-      "sha256": "0638007c9b36938e87f1e45cb5a68a6821762a5591eeeca3556b081d3149bcee"
-    },
-    {
-      "path": "spec/backend/services/rag-retrieval.md",
-      "sha256": "99b47dcb3234b6f70b6e3281e5dde1f76dcfcd5aa7b36e77b84b61785c0a0aa8"
-    },
-    {
-      "path": "spec/backend/services/rag-storage.md",
-      "sha256": "c387592d1b3a55c2e33f4dbd41556dd83ded9f14cb6fe909550b4892fa0a9c52"
-    },
-    {
-      "path": "spec/backend/services/research.md",
-      "sha256": "cb95225d7eb3cdeb05dba89198d06c072b67acaabe41cd15bb65016ec84912e0"
-    },
-    {
-      "path": "spec/backend/services/sandbox.md",
-      "sha256": "2d837f01b899008eee2f83032d8e8d6cd53eba8a1cf80cb758e8d40ea5f33e02"
-    },
-    {
-      "path": "spec/backend/services/search.md",
-      "sha256": "1e25802ee38b8bcf9b870fa3779e61ace2156b4adbb1bc5c6be1b46e67fd4add"
-    },
-    {
-      "path": "spec/backend/services/session-stores.md",
-      "sha256": "7ef4efa0cac4497b32c24c195ac2ae1ab924f51a05c8699dd8de30d540ae67c6"
-    },
-    {
-      "path": "spec/backend/services/session-turns.md",
-      "sha256": "1596f1035d09ccf60a3df02b8236edde8535384703e7db9055b72df469ff6b72"
-    },
-    {
-      "path": "spec/backend/services/session.md",
-      "sha256": "f68327f4f781fc5d0d6f52ed69447ab412587224ce1a866811eb4b59a000f1a5"
-    },
-    {
-      "path": "spec/backend/services/settings.md",
-      "sha256": "f50f41a42cecbcd75089b249c455fd6018bcb64ad3b01e0b2845b7a06bc59cae"
-    },
-    {
-      "path": "spec/backend/services/setup.md",
-      "sha256": "078fc683872f5f99f7e153927a8a601ca37e702c9f6977c250aee95fcde59bd8"
-    },
-    {
-      "path": "spec/backend/services/shared.md",
-      "sha256": "262bd56b008ff6da2bcdc68396d50201b141222b0373c2d16a2f7f44cb7fd2bd"
-    },
-    {
-      "path": "spec/backend/services/skill.md",
-      "sha256": "8aba2c6fb49167a19dd3aa92a4541faa15737e63be51fa2951be466492221eab"
-    },
-    {
-      "path": "spec/backend/services/storage.md",
-      "sha256": "eac17f6fc693a64681cca323fffcd7e4b9ec1db44f3078639fa11e0e4c1c5ae2"
-    },
-    {
-      "path": "spec/backend/services/subagent.md",
-      "sha256": "9ae043d87fb382aa091046e2d241e8fdd9c1eab7c2d4a30a23c11156f6d8d16e"
-    },
-    {
-      "path": "spec/backend/services/videogen.md",
-      "sha256": "cbdb15a9791d81735f85bea93a8e110774092980c69873884aa3e6e327bc5c54"
-    },
-    {
-      "path": "spec/backend/services/voice.md",
-      "sha256": "dee1d58154cabc441390131a0ee4d3d752969cc90e95b9a50796c89c2545a767"
-    },
-    {
-      "path": "spec/backend/services/web_source.md",
-      "sha256": "465a70decbc3b46fa4056623ac0379de77a2a98e77ede2033a5e758cc21d55c7"
-    },
-    {
-      "path": "spec/backend/services/workspace.md",
-      "sha256": "d6e599afdc629e0294ecee32f0fd148d24152e4b7781a274df3f3c0d1f8f4c1d"
-    },
-    {
-      "path": "spec/egm/handoff/CONTINUE_PROMPT.md",
-      "sha256": "a9124c7dec53344d8abc7780a191f989838db7a1d17f128f8bace72af2ab6bc7"
-    },
-    {
-      "path": "spec/egm/handoff/evidence.json",
-      "sha256": "b45144ad24c1f8d985305267102ba5afa3c9eef85d318d2b55a1f76191b6946e"
-    },
-    {
-      "path": "spec/egm/handoff/HANDOFF.md",
-      "sha256": "2f6afbe4afb993f1ce0c193131fba681a4b4ae7d8b6345162743cb7eef72350d"
-    },
-    {
-      "path": "spec/egm/recovery/local_continuation_2026-11-03.md",
-      "sha256": "0b764b5194e5feb7bd9ffc8eaa2f2b3744b89be9d5f8d4b5a943af6f1f1c0b4e"
-    },
-    {
-      "path": "spec/egm/recovery/local_continuation_2026-11-03_validation.json",
-      "sha256": "a6eff1ca5987bdeca6e4dcb2ad8f37f6e1eba605a04ad2bad7b16fc111716b0b"
-    },
-    {
-      "path": "spec/egm/recovery/owner_alignment_2026-11-03.md",
-      "sha256": "3f0eb0af36b9093f5493e5b309d46b3a5b13c9c0e91c4734d3136a1754e2a834"
-    },
-    {
-      "path": "spec/egm/recovery/owner_alignment_2026-11-03_validation.json",
-      "sha256": "098accce3250f96d44efc1c9b877ffd772d01513c2fb00727579bb2999396a2a"
-    },
-    {
-      "path": "spec/egm/recovery/recovery_attempt_2_2026-11-03.md",
-      "sha256": "3c3de82f40ebcb0c6ee799d6a3a53de1b18b7f21e8043f520f14d284c4c44123"
-    },
-    {
-      "path": "spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json",
-      "sha256": "8207cf6cd131253218a5bf26da7e8f934615a3871445889cffb7926d395d8235"
-    },
-    {
-      "path": "AGENT.md",
-      "sha256": "b242ef14df3291150a7a0e2f0e2766aacf358a79b6ad826990a052cd8f60ae0e"
-    },
-    {
-      "path": "AGENTS.md",
-      "sha256": "0da27c1d67cc0f2722ad697e9be0552c3c95c8a5394570b436571f9facaf09b2"
-    },
-    {
-      "path": "CODEX.md",
-      "sha256": "7bc5185f2b48c13cd829968b4661c7fda1523b645097c8d89de8e07eba861a11"
     }
   ],
   "selected_local_sources": {
@@ -1250,26 +1300,43 @@
       "sha256": "791df19860b2633389c642e94c06bd747512f96ee0cc5be2809106a562848163"
     }
   ],
-  "new_documents": [
+  "source_evidence_scope": "Retained selected static evidence from the previous checkpoint; no new upstream research or service qualification. Offline bytes/identity and unchanged local source are rechecked where available.",
+  "preserved_unchanged_supporting_documents": [
+    "u2_workload_decision.md",
+    "source_study.md"
+  ],
+  "current_document_versions": [
     {
       "path": "spec/egm/persistent-personal-agent/acceptance_plan.md",
-      "sha256": "617b8c9f141c28dbb2dd83dda06ad259369e65faca1cdc85145bf149656c3143"
+      "sha256": "de57dfe09b670a38cfde0271c715c3e44cc1c7ec02170cca165c69683e0fd1fe"
     },
     {
       "path": "spec/egm/persistent-personal-agent/concepts_brief.md",
-      "sha256": "15ec0308918255268b26f87136d549aa45ccfbed25edee68b4be3bc3ee5ea062"
+      "sha256": "44ade9029745456288caf520554370363ed189086795a773eb6867589cf303db"
     },
     {
       "path": "spec/egm/persistent-personal-agent/execution_and_security.md",
-      "sha256": "65cc78737be7bfb8b9b927493158992668dd8a3b93c1d6f2e58b3b14ecd73b59"
+      "sha256": "6f17315df19ee43aeb8305ad3a20845857e5bd08e5e08b14859f16ae19b44d8a"
     },
     {
       "path": "spec/egm/persistent-personal-agent/README.md",
-      "sha256": "62ec904919674097888288ccb7296e52a839bfafdc88912c3930793149cad4e2"
+      "sha256": "2151879c9036c9b4f9dd9dffece6dd107a66d3212956a45ec2431b8fb9cabc39"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/refinement_review.md",
+      "sha256": "1f10c33cb598c643a88b49f0c0d1c3460c28699a4bd09da585dcda22895bcef8"
     },
     {
       "path": "spec/egm/persistent-personal-agent/requirements_traceability.md",
-      "sha256": "ce23b49db8c385bdb126da5a8520a06d697bea9c55b553561a2d5f0bc681aec0"
+      "sha256": "665b5b9ac7859dd6be61fe678a18fd41bc538778aa12a81087b77c3dbc8659f4"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/reviews/refinement-2026-11-03/lifecycle_review.md",
+      "sha256": "74a569724825686a02e0a73a49234045ffffef4dd945988de326cd6f0b9a9c69"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/reviews/refinement-2026-11-03/product_capability_review.md",
+      "sha256": "5d7a5cb6562816d99072019661c558e59bfaeed7c9f80e99985a0320179e937c"
     },
     {
       "path": "spec/egm/persistent-personal-agent/source_study.md",
@@ -1281,22 +1348,216 @@
     },
     {
       "path": "spec/egm/persistent-personal-agent/workflow_state.md",
-      "sha256": "f42404f87c1aa652914239086e5b56e526aaa7d380615e459a5ed3c35ee77ff5"
+      "sha256": "c5ad379297e6229135e9859ce3222a3fc0d2fed1f52481b5223d6ef6bc29928f"
     },
     {
       "path": "spec/egm/persistent-personal-agent/working_hypothesis.md",
-      "sha256": "ea7a3aa31a9ae77c6418d4c8b844235b1eda35a4e2cb22f0b50c32618290abe1"
+      "sha256": "b7bd302a445f76428bccce8930fa4bccb421092f233db1dea80be32c07706d91"
+    }
+  ],
+  "review_inputs": {
+    "scope": "Frozen pre-review candidate, not necessarily final revised bytes",
+    "manifest_sha256": "b4d3609f45e710c867f9a82ca925238e373892c8e8caa461b6f4db9663ac6388",
+    "files": [
+      {
+        "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\acceptance_plan.md",
+        "relative_path": "spec/egm/persistent-personal-agent/acceptance_plan.md",
+        "sha256": "72f26c85c86288a3e9e5903ded0c696dbb4ffa16288bb81e061588a3d983594f"
+      },
+      {
+        "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\concepts_brief.md",
+        "relative_path": "spec/egm/persistent-personal-agent/concepts_brief.md",
+        "sha256": "5e7fa0408236229fca7e22f7dad5db7a11fa3e16d9e2fcd63fad487abc990efa"
+      },
+      {
+        "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\execution_and_security.md",
+        "relative_path": "spec/egm/persistent-personal-agent/execution_and_security.md",
+        "sha256": "4ccff1b8fe735c243adfacacf23e56fe515304d73d7cab7af9dde3239b7dffb5"
+      },
+      {
+        "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\README.md",
+        "relative_path": "spec/egm/persistent-personal-agent/README.md",
+        "sha256": "2151879c9036c9b4f9dd9dffece6dd107a66d3212956a45ec2431b8fb9cabc39"
+      },
+      {
+        "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\requirements_traceability.md",
+        "relative_path": "spec/egm/persistent-personal-agent/requirements_traceability.md",
+        "sha256": "665b5b9ac7859dd6be61fe678a18fd41bc538778aa12a81087b77c3dbc8659f4"
+      },
+      {
+        "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\source_study.md",
+        "relative_path": "spec/egm/persistent-personal-agent/source_study.md",
+        "sha256": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d"
+      },
+      {
+        "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\u2_workload_decision.md",
+        "relative_path": "spec/egm/persistent-personal-agent/u2_workload_decision.md",
+        "sha256": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d"
+      },
+      {
+        "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\workflow_state.md",
+        "relative_path": "spec/egm/persistent-personal-agent/workflow_state.md",
+        "sha256": "98a2c46f0f2dec0c2b833c2809a871936b8f0c8e6f8038b82207f2575bb22254"
+      },
+      {
+        "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\working_hypothesis.md",
+        "relative_path": "spec/egm/persistent-personal-agent/working_hypothesis.md",
+        "sha256": "b7bd302a445f76428bccce8930fa4bccb421092f233db1dea80be32c07706d91"
+      }
+    ],
+    "criteria_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review_requirements.md",
+    "criteria_sha256": "3c01f1243e2d659df24e0647b66a3bc0590bc5f9439ae55261a454ab24ac7e09"
+  },
+  "independent_focused_reviews": [
+    {
+      "reviewer": "/root/lifecycle_review",
+      "native_task_name": "lifecycle_review",
+      "fork_turns": "none",
+      "review_kind": "focused_independent_document_review",
+      "status": "completed",
+      "report_path": "spec/egm/persistent-personal-agent/reviews/refinement-2026-11-03/lifecycle_review.md",
+      "report_sha256": "74a569724825686a02e0a73a49234045ffffef4dd945988de326cd6f0b9a9c69",
+      "report_storage": "Native final report text saved as UTF-8 Markdown with final newline. Root dispositions are separate.",
+      "required_inputs": [
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review_requirements.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\input_manifest.json",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\concepts_brief.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\execution_and_security.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\acceptance_plan.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\workflow_state.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\u2_workload_decision.md"
+      ],
+      "read_receipts": [
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review_requirements.md",
+          "sha256": "3c01f1243e2d659df24e0647b66a3bc0590bc5f9439ae55261a454ab24ac7e09"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\input_manifest.json",
+          "sha256": "b4d3609f45e710c867f9a82ca925238e373892c8e8caa461b6f4db9663ac6388"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\concepts_brief.md",
+          "sha256": "5e7fa0408236229fca7e22f7dad5db7a11fa3e16d9e2fcd63fad487abc990efa"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\execution_and_security.md",
+          "sha256": "4ccff1b8fe735c243adfacacf23e56fe515304d73d7cab7af9dde3239b7dffb5"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\acceptance_plan.md",
+          "sha256": "72f26c85c86288a3e9e5903ded0c696dbb4ffa16288bb81e061588a3d983594f"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\workflow_state.md",
+          "sha256": "98a2c46f0f2dec0c2b833c2809a871936b8f0c8e6f8038b82207f2575bb22254"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\u2_workload_decision.md",
+          "sha256": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d"
+        }
+      ],
+      "incomplete_reads": [],
+      "finding_ids": [
+        "LR-01",
+        "LR-02",
+        "LR-03",
+        "LR-04",
+        "LR-05"
+      ],
+      "frozen_snapshot_verdict": "Withhold unqualified frozen-snapshot alignment until LR-01/LR-02 are resolved; disposition required for LR-03/LR-04.",
+      "final_author_disposition": "All findings addressed in current author revisions; not a new reviewer verdict or independent re-review."
+    },
+    {
+      "reviewer": "/root/product_capability_review",
+      "native_task_name": "product_capability_review",
+      "fork_turns": "none",
+      "review_kind": "focused_independent_document_review",
+      "status": "completed",
+      "report_path": "spec/egm/persistent-personal-agent/reviews/refinement-2026-11-03/product_capability_review.md",
+      "report_sha256": "5d7a5cb6562816d99072019661c558e59bfaeed7c9f80e99985a0320179e937c",
+      "report_storage": "Native final report text saved as UTF-8 Markdown with final newline. Root dispositions are separate.",
+      "required_inputs": [
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review_requirements.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\input_manifest.json",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\README.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\concepts_brief.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\working_hypothesis.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\execution_and_security.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\acceptance_plan.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\requirements_traceability.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\workflow_state.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\u2_workload_decision.md",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\source_study.md"
+      ],
+      "read_receipts": [
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review_requirements.md",
+          "sha256": "3c01f1243e2d659df24e0647b66a3bc0590bc5f9439ae55261a454ab24ac7e09"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\input_manifest.json",
+          "sha256": "b4d3609f45e710c867f9a82ca925238e373892c8e8caa461b6f4db9663ac6388"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\README.md",
+          "sha256": "2151879c9036c9b4f9dd9dffece6dd107a66d3212956a45ec2431b8fb9cabc39"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\concepts_brief.md",
+          "sha256": "5e7fa0408236229fca7e22f7dad5db7a11fa3e16d9e2fcd63fad487abc990efa"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\working_hypothesis.md",
+          "sha256": "b7bd302a445f76428bccce8930fa4bccb421092f233db1dea80be32c07706d91"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\execution_and_security.md",
+          "sha256": "4ccff1b8fe735c243adfacacf23e56fe515304d73d7cab7af9dde3239b7dffb5"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\acceptance_plan.md",
+          "sha256": "72f26c85c86288a3e9e5903ded0c696dbb4ffa16288bb81e061588a3d983594f"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\requirements_traceability.md",
+          "sha256": "665b5b9ac7859dd6be61fe678a18fd41bc538778aa12a81087b77c3dbc8659f4"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\workflow_state.md",
+          "sha256": "98a2c46f0f2dec0c2b833c2809a871936b8f0c8e6f8038b82207f2575bb22254"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\u2_workload_decision.md",
+          "sha256": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d"
+        },
+        {
+          "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\source_study.md",
+          "sha256": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d"
+        },
+        {
+          "path": "C:\\Users\\Govin\\.agents\\skills\\using-superpowers\\SKILL.md",
+          "sha256": "30f2ab78e20ddc27ee7158ae8d4a2abe161c360981c7cc3548070913142d3dc3"
+        }
+      ],
+      "incomplete_reads": [],
+      "finding_ids": [
+        "PR-01",
+        "PR-02"
+      ],
+      "frozen_snapshot_verdict": "Frozen snapshot ready for owner alignment with PR-01/PR-02 minor clarifications; no product-domain blocker.",
+      "final_author_disposition": "All findings addressed in current author revisions; not a new reviewer verdict or independent re-review."
     }
   ],
   "scratch_baseline": {
-    "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-local-1ftxl_1x\\baseline.json",
-    "sha256": "252bebb04b8641d0e09acf34dd33d0381403ac6d6dea5833b7d453cdb27eb852",
-    "protected_documents": 240,
+    "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\baseline.json",
+    "sha256": "399a565dda35276819b8b2981679b8f22cb47b2bddd59554b66e80f9f940d890",
+    "protected_documents": 242,
     "non_spec_files": 4185
   },
   "scope_limits": [
-    "No cloud packet import; no historical raw review recreation.",
-    "No application tests, provider execution, A-G run or new independent Goldfish review.",
-    "Selected source reads and author self-review are not compatibility or acceptance certification."
+    "No historical raw Goldfish findings recreated or independently closed.",
+    "Focused document reviews are not a six-lens Goldfish review or runtime acceptance.",
+    "No application implementation/test/build, A-G run, provider effects or deployment."
   ]
 }

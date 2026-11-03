@@ -8,6 +8,8 @@ Use a disposable configured host, a store whose transaction/claim behavior is un
 
 Each run records case/configuration version, source commit, host/store/backend versions, user/scope, parent/assignment/attempt/action/artifact/delivery correlations, event/checkpoint sequence, effect counts, usage/reservations, actual assertions and exceptions. Retain redacted raw receipts and output versions. Denied access logs must avoid leaking another user's content or revealing object existence. Exported evidence must itself obey owner/audience scope.
 
+For the focused refinement, also retain parent state/record/scope versions and transition actor/guards; specialist envelope/capability and escalation decisions; observed availability/freshness; and proactive policy/opportunity/attempt/delivery identities. These are additional proposed assertions within A-G, not a new scenario set or evidence of success. U2 alone cannot establish the full platform.
+
 | Scenario | Purpose | Failure means |
 | --- | --- | --- |
 | A | Useful specialist research and verified artifacts | A task marked done without supported, readable outputs |
@@ -24,6 +26,8 @@ Prerequisites: [U2 configuration](u2_workload_decision.md), exactly three resour
 
 Evidence: admission receipt, per-assignment attempts/usage, claim-to-source challenge record, output versions, mechanical findings, substantive objections and delivery receipt. Human acceptance stays unrecorded until an actual owner decision on that version.
 
+Exercise `proposed` without dispatch, accepted receipt, planning, running, waiting/resumption, and valid completed/partial/failed classifications. Reject unlisted or unauthorized edges and a specialist's attempted parent completion. Attempt out-of-envelope source/tool/account access and undeclared subdelegation; assert denial, a bounded escalation request to the parent, no self-grant, and result validation against the current envelope/output contract. A claimed specialist success with unsupported evidence must not satisfy its assignment. Lifecycle closure fixtures need useful verified partial, exhausted/no-useful-result failure, and an unresolved decisive effect that blocks completion.
+
 ## B: interruption and unknown effects
 
 Prerequisites: deterministic fake effect provider with an observable call ledger and optional idempotency/lookup modes, two workers and controlled crash points. Steps: checkpoint track 1; interrupt track 2; restart under new authority; inspect old/new attempts; attempt a stale checkpoint. Repeat before dispatch, after dispatch with lost reply, after reply before checkpoint and after artifact publication before notification. Repeat with lookup unavailable, expired idempotency retention, revoked grants, cancellation and exhausted budget.
@@ -31,6 +35,14 @@ Prerequisites: deterministic fake effect provider with an observable call ledger
 Assert LOCAL-W06 through LOCAL-W12: same parent, preserved completed evidence, retained failures, bounded replacements, stale-owner rejection and no blind repeat of an unknown effect. For the one-write/lost-reply case, assert exactly one provider effect when lookup or qualified idempotency resolves it. Where it cannot be resolved, assert no automatic second send and a visible pending decision. Never call that case successful delivery merely because it avoided duplication.
 
 Evidence: crash-point log, parent/attempt history, before/after evidence digests, fencing rejection, intent/reconciliation receipts, external call counts and aggregate usage. Fake-provider success establishes orchestration behavior only, not a live provider guarantee.
+
+Test duplicate admission and conflicting payloads, concurrent scope revisions and stale control commands; retain old acceptance, spend, results and uncertain effects after an approved revision. Incompatible queued work/approvals must be fenced/invalidated. Reopening terminal work needs explicit new-scope admission; a failed child alone cannot fail the parent. Pause must survive restart; cancellation with an in-flight effect prevents new forward dispatch yet retains receipt/reconciliation obligations, including late success that must not silently reactivate work.
+
+Offer a scope change while paused/cancelled without explicit resume/reopen approval: the proposal must not replace accepted scope, clear the stop state or admit dispatch. Test an old worker sending both a repeat intent and a different new action after lease/fence loss: the enforced dispatch boundary must refuse both before new provider execution. Idempotency support alone or a documented weak backend cannot pass this check. Distinguish a legitimate pre-revocation handoff that completes late from a newly authorized stale send; preserve the former's uncertain receipt without permitting the latter.
+
+Include a concurrent revision/resume race and a lease-expiry/replacement observation: only a current authorized attempt justifies a fresh running state; unreachable observations remain labelled stale/unknown. Exercise explicitly authorized partial/failed closure with an unresolved effect, late receipt arrival, exhausted recovery reserve and revoked lookup authority. Verify limited maintenance cannot dispatch replacement goal work or silently change the terminal outcome; insufficient reserve preserves the unresolved obligation instead of spending anyway.
+
+Separate browser closure, application restart, worker death, host sleep/unreachability and storage/host loss beyond the declared persistence boundary. Assert A-level records survive only within qualified storage guarantees; B-level recovery reconstructs dispatch and reconciles effects when infrastructure returns; C-level availability is never inferred from A/B. During unreachable/stale host contact, the user sees last observed state/checkpoint and unknown/unavailable execution, not confirmed active progress. Host return must not clear user pause/cancellation. A restore test needs a recorded consistent boundary and old-authority fencing, rather than assuming a conversation backup preserves all effects.
 
 ## C: actual isolated computer and human control
 
@@ -40,11 +52,15 @@ Assert browser interaction changes the controlled site's state; exported bytes m
 
 Evidence: service/image pin, observed isolation probes, browser snapshots and site receipts, terminal/file result, persisted-state check, takeover/action sequence, denial results and output hash. Screenshots alone do not prove isolation or correct effects. No unqualified host shell can pass C.
 
+Before provisioning, test the capability router with assignments sufficient for API-only or scoped-file execution, a required interactive browser step, and an isolated terminal/computer step. Record narrower options and why the selected privileges/isolation suffice. Deny browser-to-shell, account and network escalation when the envelope forbids it. Check named credential owner, egress/private-target controls, filesystem roots, session expiry and scoped export; replacement sessions must not reset budget or lose effect uncertainty. Exercise revocation, takeover followed by fresh-state revalidation, qualified session recovery, TTL cleanup and cleanup failure reporting without deleting required evidence. These assertions cannot be passed by configuration labels alone.
+
 ## D: exact-action approval
 
 Prerequisites: fake mutating provider, canonical payload digest, trusted account/audience, expiry controls and one-time consumption. Propose a concrete action and display its complete consequence-bearing data. Exercise allow once, deny, handled by human, duplicate reply, wrong approver, changed payload/target/account, expiry, revoked grant and restart after approval consumption with no provider receipt.
 
 Assert only a matching current approval permits dispatch; meaningful change requires a new decision; rejection and handled outcomes dispatch nothing; duplicate replies do not produce duplicate effects; unrelated users cannot approve or inspect payloads; re-entry uses the intended credential owner. The missing-receipt case follows B and does not blindly consume another approval to retry the same effect. Assert complete correlation and redacted audit evidence.
+
+Attempt to treat a specialist escalation or parent-generated "approved" message as a new grant: it must fail without the relevant grantor and current scope/envelope. Scope revision, credential change and human takeover must revalidate any pending exact action; an old version's decision must not authorize changed work.
 
 ## E: proactive work and notification policy
 
@@ -54,17 +70,25 @@ Assert one canonical occurrence and responsibility; per-occurrence retries do no
 
 Evidence: due keys, claim race, routine/attempt history, failure counters, budget, destination and outbox/provider receipts. A cron job firing once in a healthy process does not pass E.
 
+Add event-driven and contextual fixtures under [the admission contracts](execution_and_security.md#proactive-admission-occurrences-and-attention). Reject forged/unapproved event sources and out-of-scope contextual goals; the latter can produce only a proposal. Match authenticated redelivery and equivalent semantic events to one opportunity, and bind contextual work to the current parent/scope plus opportunity/evidence version and cooldown. Attach authorized contextual work to the existing parent instead of silently creating another responsibility. Race schedule/event/context opportunities for the same goal; bound feedback chains, overlapping work, event catch-up, scans and aggregate consumption. A completed briefing with failed notification must reuse its output and retry/reconcile delivery only. Inspect quiet-period deferral, explicit urgent exceptions, notice coalescing and human policy revocation. Event/semantic identity rules must be specified for the tested source; this is not a claim of perfect deduplication for arbitrary events.
+
+Create two distinct pending action/version notices before another artifact version exists: each must have its own subject-bound identity. Retry one notice after lost acknowledgement using that same identity, without suppressing the other notice, regenerating work or blindly resending an unknown remote effect. Artifact-delivery keys must not be treated as universal keys for every notice.
+
 ## F: non-admin cross-user denial
 
 Prerequisites: Alice and Bob are ordinary authenticated users; separate workspaces and resource grants; known and guessed IDs; no shared-admin fallback. As Bob, attempt Alice's admission replay, read, subscription/replay, revision, pause/resume/cancel, assignment inspection, effect/approval decision, artifact preview/download, source credentials, computer access, routine administration and delivery. Repeat using forged owner/workspace fields and revoked/expired credentials. Check callback and backend-session identity mapping as well as HTTP reads.
 
 Assert denial before data/effect exposure, unchanged Alice state, no cross-user usage charge, no existence/content leak beyond the published error contract, and no elevated fallback. Alice retains access to allowed operations. Include filesystem path traversal/symlink and adapter token/endpoint confusion where relevant. Administrator success is not a substitute. Record the exact covered routes and operations, not a blanket multi-tenant certification.
 
+Include envelope inheritance/escalation, capability routing, credential references/session cleanup, event-source subscription, contextual scans, opportunity deduplication and policy/quiet-period administration in that denial matrix. Wrong-user event or callback identities cannot create work, charge budget, disclose memory/evidence or take over a computer in Alice's scope.
+
 ## G: authenticated continuity across interfaces
 
 Prerequisites: the same authenticated user and workspace on two explicitly supported interfaces, with trusted account linking and revocation. A web plus CLI/SDK fixture can be the first proposal; selected IM channels require separate qualification and must not be advertised automatically. Start on one interface; disconnect; inspect on another; reply to a bound decision; reconnect with replay; attempt the same request twice; revoke one interface and deliver a new result version.
 
 Assert one parent and canonical history, consistent pending action/version, deduplicated commands and delivery, coherent sequence/replay, retained attempt correlations, and current audience checks. Revoked or incorrectly linked interfaces cannot read, act or approve; unsupported surfaces report their limit. A UI transcript copy with a new independent task does not pass. Native mobile and AG-UI compatibility are separate decisions; responsive web is the current product surface.
+
+Use desktop web and phone web as two views of the same responsibility, alongside whichever CLI/SDK surface is qualified. Verify the user can inspect the same plan, completed assignments, artifacts, observed availability and pending decisions, continue the conversation and pause/cancel without a second parent. Approval is exercised only on a supported qualified surface. On an offline/stale view, reject an outdated action/scope decision, disclose freshness, and reconcile replay rather than silently applying a command to the new version. Include cross-interface revision/pause/cancel races and ensure the user's scoped identity/memory continuity does not grant broader resource access.
 
 ## Classification of results
 

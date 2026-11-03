@@ -2,11 +2,11 @@
 
 * **Author:** Codex
 * **Date:** 2026-11-03
-* **State:** New local concept, EGM brainstorm Step 3; awaiting artifact alignment
+* **State:** Focused refinement of the direction accepted in principle; EGM brainstorm Step 3; final owner alignment pending
 
 ## Overview
 
-UCI should accept an outcome, keep responsibility while its execution host is available, use bounded specialist work, and return evidence and useful artifacts when the user returns. A conversation is where the user asks and follows up. Responsibility is the durable record of what the product has agreed to do, across conversations, attempts and supported interfaces.
+UCI should accept an outcome, retain responsibility within its declared persistence boundary, progress the work while qualified execution infrastructure is available, use bounded specialists, and return evidence and useful artifacts when the user returns. A conversation is where the user asks and follows up. Responsibility is the durable record of what the product has agreed to do, across conversations, attempts and supported interfaces.
 
 The user can see what was accepted, what has happened, the remaining limits, what needs a decision, and why a result is complete or incomplete. Browser disconnection does not cancel the responsibility. A sleeping execution host does stop progress; the product must say so. A failed worker may require safe replacement work, provider reconciliation, or a user decision.
 
@@ -15,6 +15,12 @@ Bring together the capabilities requested from OpenDots (specialist coworkers an
 The selected first evaluation remains: **compare three Python API learning resources and deliver an evidence-backed recommendation and actionable study plan**. This evaluates part of a broader personal agent. It does not make learning-resource comparison the product's only purpose.
 
 This document is newly written under the owner's instruction to proceed locally without the missing cloud commit. [Workflow state](workflow_state.md) records that decision. Historical evidence remains in the [handoff](../handoff/HANDOFF.md).
+
+### The personal experience and five pillars
+
+AVEN is the user's AI coworker: it should understand an outcome, carry bounded responsibility, and let the user return with "Where did we get to?" without reconstructing the work. UCI remains the single responsibility authority. Planning, specialists and execution environments serve that experience; they are not the product's end goal.
+
+The five guiding pillars are **persistent identity and memory**, **outcome ownership**, **specialist intelligence**, **autonomous execution**, and **trust and human control**. The responsibility record connects relevant user context, agreed work, bounded contributions, actions, evidence and decisions. Memory use remains scoped, correctable and subject to retention/deletion rules; it is not unrestricted monitoring or the task ledger. Future architectural choices must improve these pillars without introducing services merely to mirror the concepts.
 
 ## Analysis
 
@@ -29,7 +35,7 @@ The missing product contract is acceptance and ownership of an outcome across th
 1. The user requests an outcome in an authenticated surface. The product proposes its deliverables, scope, permitted sources/actions, limits and execution placement. Ambiguous requests remain proposals; ordinary chat and old task cards do not automatically activate work.
 2. Acceptance creates a receipt with one responsibility identity and the agreed version of scope and criteria. Repeated submission with the same request identity returns the same receipt; changed payloads under that identity are rejected. Later scope changes are explicit revisions.
 3. A planner creates only the assignments needed. For U2, one track investigates curriculum and exercises, and another investigates access, cost, accessibility and maintenance. Synthesis compares all three resources, and a separate challenge pass checks decisive claims against the sources.
-4. Each dispatch is bounded by current grants, assignment scope, time and aggregate consumption. A specialist definition can be reused; every actual execution has a distinct attempt linked to the responsibility. Child work cannot enlarge its own authority.
+4. Each specialist receives a versioned authority envelope from its assignment: permitted capabilities/tools and sources, account/workspace boundaries, time/resource reservations, output contract and delegation restrictions. A specialist definition can be reused; each execution has a distinct attempt. It may act autonomously inside that envelope, but requests additional authority from the parent rather than expanding it. The parent verifies its result before counting it toward the outcome.
 5. Progress names meaningful completed work, the active attempt, remaining work, uncertainty, host availability and the next expected step. A heartbeat alone is never evidence of useful progress. The user can pause, cancel, revise scope, or inspect the evidence.
 6. When an action needs approval, the user sees its exact meaningful payload, target, account, consequence and expiry. Approval is bound to that action version and is checked again against current access. A conversation reply saying "yes" without this binding is insufficient.
 7. Restart first reconstructs durable state and reconciles outstanding effects. Completed evidence stays intact. Failed attempts remain visible. Safe replacement uses a new attempt and the same responsibility. Unknown effects block automatic repetition.
@@ -47,11 +53,54 @@ The missing product contract is acceptance and ownership of an outcome across th
 
 These are logical records. A compact service and qualified transactional store may own them. Component count follows operational need, rather than the number of nouns.
 
+### Parent responsibility lifecycle
+
+The following states are conceptual contracts, not a claim about existing UCI code. UCI's responsibility controller is the sole writer of canonical transitions: it enforces authenticated owner decisions or explicitly granted policy, current scope/record versions, worker fencing and the guards below. Specialists report observations and results; they cannot move the parent to completion. Except for explicit scope-revision admission described below, any transition not listed is refused. Budget, permission or safety constraints may narrow execution without asking for broader authority.
+
+| State | Meaning | Permitted next states and authority |
+| --- | --- | --- |
+| `proposed` | Interpreted outcome, not accepted; no execution authority | `accepted` after owner approval or a matching standing admission policy; `cancelled` on authorized withdrawal |
+| `accepted` | Scope, criteria, envelope and durable dispatch eligibility committed; receipt issued | `planning` by the controller; `waiting` if blocked; `paused`/`cancelled` on authorized control |
+| `planning` | Parent prepares or revises bounded assignments inside the accepted scope | `running` when eligible work is claimed; `waiting` if blocked; `paused`/`cancelled`; terminal classification after verification |
+| `running` | At least one assignment has a current authorized execution attempt; useful progress is reported separately | `planning` for bounded replanning; `waiting` when remaining progress is blocked; `paused`/`cancelled`; terminal classification after verification |
+| `waiting` | No eligible forward work can progress; reason and next required event are recorded | `planning`/`running` after the controller validates resolution; `paused`/`cancelled`; terminal classification when the result can be established |
+| `paused` | Deliberate suspension; no new forward dispatch | `planning`/`running`/`waiting` only on authorized resume after revalidation; `cancelled`; no automatic resume merely because a worker restarts |
+| `completed` | All agreed completion predicates for this scope version are satisfied | `accepted` only through explicit owner-approved scope revision; otherwise terminal for this revision |
+| `partially_completed` | A useful verified subset is retained, but decisive requirements remain unmet and current work has ended | Same revision rule; never an alias for successful completion |
+| `failed` | No qualifying useful subset and no permitted path remains to satisfy the outcome under current conditions | Same revision rule; a failed child attempt alone is insufficient |
+| `cancelled` | Authorized owner/controller ended forward work and withdrew unsent delivery | Same revision rule; outstanding operations/receipts remain reconcilable, without silently resuming work |
+
+"Terminal classification" means the controller may choose `completed`, `partially_completed` or `failed` only using the completion/closure guards in [the lifecycle contract](execution_and_security.md#parent-lifecycle-and-transition-authority). A still-possible retry or pending decision normally leaves the parent running or waiting; a useful subset with active remaining work is not yet terminal partial completion. Queued dispatch and cancellation acknowledgements belong to assignment/attempt/control records, rather than adding parent services or states.
+
+Acceptance is idempotent by authenticated owner/workspace/request ID and payload. Scope revisions append an immutable `scope_version` with approval, criteria and envelope; an independent `record_version` guards concurrent commands. An owner-approved material change moves an accepted or terminal revision to `accepted`, fences incompatible work and invalidates mismatching approvals. For a paused/cancelled revision, scope approval must also explicitly authorize resume/reopening; otherwise retain it as a proposal without changing the accepted scope or stop state. A worker restart or routine trigger cannot supply that control decision. Revision never rewrites earlier acceptance, result, consumption or uncertain effects. Bounded replanning inside the agreed envelope does not require a new scope revision. Widening scope, budget, sources, accounts or permissions requires the relevant owner authority and grants.
+
+An assignment has its own queued/active/result-validation/closed status; an attempt records one execution and its succeeded, failed, interrupted, cancelled or unknown outcome. Neither automatically determines the parent state. Before parent completion, UCI verifies the current scope's required artifacts and substantive predicates, validates specialist evidence, resolves forward-execution effects, ensures no outstanding attempt can issue further forward effects, and checks the agreed delivery condition. Optional notifications may remain separate pending/unknown delivery records only when they are not a completion predicate. Partial/failed closure may retain an explicitly unresolved effect under limited reconciliation authority, never permission to restart the goal. Human acceptance is required only if it was an agreed predicate; otherwise it remains a separate, unset decision. Pause/cancel races, late results and recovery retain their history.
+
+### Persistence, recovery and availability
+
+**A. Persistent responsibility/history** preserves accepted scope, plans, attempts, decisions, evidence, artifacts and delivery records across browser closure and qualified storage restarts. **B. Recoverable execution** adds durable dispatch, atomic leases, changing fencing tokens, checkpoints and effect reconciliation so eligible work can resume when infrastructure returns. **C. Continuous execution availability** requires separately provisioned, qualified infrastructure and dependencies. A does not prove B; neither proves C.
+
+Browser closure ends a view, not accepted work. Application/worker restart reconstructs committed records and reconciles outstanding intents before claiming eligible work; incomplete non-durable computation may be repeated only safely and within budget. Host unavailability prevents progress even when records survive. Host/storage loss beyond qualified persistence requires backup/restore, not an automatic survival promise. An unreachable host cannot reliably write its own outage status: other interfaces show last observed state, last meaningful checkpoint, last contact, freshness and `available`/`unavailable`/`unknown` execution availability, with an explicit impediment to progress. They must not present a stale "running" snapshot as confirmed activity.
+
+### Capability-based execution and specialist autonomy
+
+The planner requests the least powerful qualified capability combination that meets an assignment, within its inherited envelope. API retrieval, connected-service operations, browser interaction, isolated computer sessions, terminal execution and file access are distinct grants; a computer session does not imply all of them. An in-process execution router can perform this selection; it is a logical boundary, not a required new service. Every autonomous mutating dispatch needs an enforced, non-bypassable current-authority check; idempotency, cancellation or documenting weaker guarantees cannot replace it. An adapter that cannot enforce this is not qualified for autonomous mutation. [Capability contracts](execution_and_security.md#capability-based-execution-selection) define isolation, credential/network access, workspace ownership, session expiry, takeover, revocation, recovery and cleanup.
+
+Research may use read-only APIs/document access; an interactive site may need a browser; a code analysis may need scoped repository files and an isolated terminal. Sending a message needs the named connected account and exact-action approval where policy requires it. If a narrow path fails, the specialist returns evidence and a request to the parent; it cannot silently switch to a more privileged account, browser, shell or platform. Parent approval alone cannot grant an account or permission the owner has not delegated. Results remain untrusted contributions until the parent checks the output contract, evidence and unresolved effects.
+
+### Governed proactive intelligence
+
+Scheduled intelligence acts at an authorized time; event-driven intelligence responds to an authenticated, permitted source event; contextual intelligence identifies a bounded next action within an existing authorized responsibility. Each needs a versioned admission policy stating purpose, trigger/source, allowed work, owner/workspace, envelope, limits, expiry, audience and attention rules. Monitoring itself requires authorized sources and budget. A contextual opportunity outside the current outcome becomes a proposal for the user, not an automatically accepted obligation.
+
+A routine occurrence or trigger opportunity is distinct from its execution attempts and from notification delivery. Its stable identity survives redelivery, restart and retries; policy prevents overlap, feedback loops and repeated equivalent contextual work. An occurrence may attach work to an existing responsibility, or admit one under an explicit standing policy; it cannot freely invent a new goal. Failure to deliver a notification retries only delivery, subject to uncertain-effect reconciliation; it does not regenerate completed work. Quiet periods defer ordinary notices, with only expressly authorized urgent exceptions. The owner can inspect why work was triggered, change or revoke policy, pause it, and make consequential decisions. [Proactive contracts](execution_and_security.md#proactive-admission-occurrences-and-attention) set these boundaries.
+
 ### Assurance and user control
 
-Execution state, artifact assurance, delivery and human acceptance are separate dimensions. "Running" means a current worker holds authority. "Waiting" identifies a decision, dependency or uncertain effect. "Paused" prevents new dispatch, but an already issued remote operation may still finish. "Cancelled" ends new work and marks unsent delivery withdrawn; it does not undo a completed remote action. Pending results from in-flight actions are recorded and reconciled after cancellation.
+Execution state, artifact assurance, delivery and human acceptance are separate dimensions. "Running" means at least one assignment has a current authorized execution attempt; useful progress and observation freshness are reported separately. If the host cannot be reached, a last-known running state is labelled stale/unknown. "Waiting" identifies a decision, dependency or uncertain effect. "Paused" prevents new dispatch, but an already issued remote operation may still finish. "Cancelled" ends new work and marks unsent delivery withdrawn; it does not undo a completed remote action. Pending results from in-flight actions are recorded and reconciled after cancellation.
 
 For an artifact, produced means bytes exist; mechanical checks cover integrity, format, access and references; substantive review covers whether the evidence supports the conclusions; human accepted means an explicit owner decision on that version. The product may finish an agreed machine-verifiable outcome without silently claiming human acceptance. A later revision creates a new version and preserves the earlier decision.
+
+Supported authenticated interfaces are views and controls over the same responsibility. A user moving from desktop web to phone web should see the same scope/version, plan, progress, completed assignments, artifacts and pending decisions; inspect, approve where supported, pause/cancel and continue the conversation without starting over. Commands are checked centrally against current authority and version. Offline or stale views disclose freshness; reconnect/replay reconciles commands without applying an obsolete decision to a changed action. Native mobile and any IM/CLI approval surface still require explicit qualification under G.
 
 The [execution and security requirements](execution_and_security.md) specify stale-worker fencing, dispatch uncertainty, approval binding, budget reservations and scoped access. [The acceptance plan](acceptance_plan.md) defines observable checks for each capability. These are proposed contracts, not implemented guarantees.
 
@@ -79,9 +128,9 @@ This can reuse hard computer infrastructure while keeping the product coherent. 
 
 ### 3. UCI with a bounded external execution platform
 
-Delegate bounded assignments to a platform such as the bundled OpenBot runtime. Keep UCI responsible for acceptance and final assurance unless a separate, explicit authority migration is chosen. Translate remote jobs, grants, approvals, budgets, artifacts and cancellation through a versioned adapter. Unknown remote completion remains unknown locally until reconciled.
+Delegate bounded assignments to a platform such as the bundled OpenBot runtime. UCI remains responsible for admission, authority, parent state and final assurance. Translate remote jobs, grants, approvals, budgets, artifacts and cancellation through a versioned adapter. Unknown remote completion remains unknown locally until reconciled.
 
-This may reduce runtime construction while adding identity, data, deployment, service, protocol and recovery costs. [The bundled approval executor](https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/openbot/server/src/approvals/execute.ts) demonstrates re-entry checks; it does not establish compatibility with UCI accounts. Reject dual independent authorities that can both declare the same outcome complete without reconciliation. If broader platform ownership wins, specify migration and rollback before adoption.
+This may reduce runtime construction while adding identity, data, deployment, service, protocol and recovery costs. [The bundled approval executor](https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/openbot/server/src/approvals/execute.ts) demonstrates re-entry checks; it does not establish compatibility with UCI accounts. Reject dual independent authorities that can both declare the same outcome complete. Transferring responsibility authority away from UCI would be a new owner-directed product decision outside these three alternatives; it is not implied by using OpenBot.
 
 ### Selection rule
 
@@ -89,7 +138,7 @@ Compare all three on the same U2 inputs, permission policy, whole-responsibility
 
 ## Key Decisions & Staging for Next Steps
 
-Owner decisions already made: capabilities from the three named projects; retain UCI foundations; the U2 outcome and its criteria; work on branch `work`; continue locally without waiting for cloud provenance. The remaining learner profile, numeric limits, resource shortlist and deployment are not personal requirements already supplied by the owner.
+Owner decisions already made: the unified personal coworker direction is accepted in principle; UCI is the single responsibility authority; retain the five pillars, UCI foundations and the three named capability references; retain U2 and its criteria; work on `work` without waiting for cloud provenance. This focused refinement still needs final owner alignment. The remaining learner profile, numeric limits, resource shortlist and deployment are not personal requirements already supplied by the owner.
 
 Proposed defaults for a later evaluation are synthetic non-admin users, public read-only resources, no paid enrollment, deterministic fixture effects, and explicit finite limits recorded before execution. These reduce dependence on private accounts while leaving security and computer tests meaningful. They do not authorize a live run or determine production policy.
 
@@ -102,6 +151,8 @@ Staging keeps the whole product goal visible:
 
 These are concept milestones, not an implementation plan or a declaration of A-G success. Formal design must choose storage and deployment support, transaction boundaries, adapter protocols, error semantics, retention/deletion, migration and tests before coding.
 
-Open product decisions U1-U7 remain in [workflow state](workflow_state.md). The handoff's historical six-reviewer result had four ready for alignment and two requesting revision, with 37 reported Major findings. The raw reports are unavailable. [Traceability](requirements_traceability.md) retains all twelve summarized GF obligations, with no finding marked independently closed. No fresh Goldfish review is claimed.
+Open product decisions U1-U7 remain in [workflow state](workflow_state.md). Formal design must choose the canonical responsibility store and atomic dispatch/claim boundaries, the capability/credential/session adapter contracts, proactive event identity and attention policy, cross-interface synchronization, provisioned availability, and retention/restore semantics. All three execution alternatives remain hypotheses to compare; none has comparative runtime evidence here. U2 success will demonstrate one workload, not the complete AVEN platform.
+
+The handoff's historical six-reviewer result had four ready for alignment and two requesting revision, with 37 reported Major findings. Those raw reports are unavailable. [Traceability](requirements_traceability.md) retains all twelve summarized GF obligations, with no finding independently closed. New focused independent reviews of this refinement are recorded separately in [the refinement review](refinement_review.md); they are not a rerun or replacement of that historical six-lens Goldfish review.
 
 The main unresolved objections are external-effect ambiguity across unqualified backends; responsibility-store consistency across existing conversation stores; and an unproven cost/availability/isolation choice among the alternatives. A concept can state these contracts, but only implementation and controlled execution can establish them. The next decision is owner alignment on this concrete brief; the subsequent EGM handoff choice remains separate.
