@@ -4,7 +4,7 @@ Author: Codex. Date: 2026-11-03 (Asia/Calcutta). Branch: `work`.
 
 Start with [the concepts brief](concepts_brief.md). This is a newly authored continuation of [the handoff](../handoff/HANDOFF.md), grounded in the code on this branch. It is not an import or reconstruction of the missing cloud files.
 
-The earlier owner instruction removed recovery of `136bd41c` as a prerequisite. The current owner review accepts the unified direction in principle and requests five focused refinements before final alignment: parent lifecycle, specialist authority inheritance, persistence versus availability, three forms of governed proactivity, and capability-based execution. This revision addresses those contracts without restarting the brainstorm. The five pillars in the brief keep the personal coworker experience central. U2, A-G, all twelve historical GF obligations and the three execution alternatives are retained.
+The earlier owner instruction removed recovery of `136bd41c` as a prerequisite. After the five focused refinements, the owner has now approved the exact refined brief for final alignment and declared EGM Brainstorm Step 3 complete. [The approval receipt](owner_alignment.md) binds that decision to the brief's commit and SHA256. The five pillars, UCI authority, U2, A-G, all twelve historical GF obligations and the three execution alternatives remain intact.
 
 | Document | Purpose |
 | --- | --- |
@@ -16,8 +16,9 @@ The earlier owner instruction removed recovery of `136bd41c` as a prerequisite. 
 | [Source study](source_study.md) | Selected local and pinned upstream observations, with limits |
 | [Requirements traceability](requirements_traceability.md) | Capability coverage and historical GF-01 through GF-12 obligations |
 | [Workflow state](workflow_state.md) | Owner decisions, provenance, current boundary and next work |
+| [Final owner alignment](owner_alignment.md) | Exact approved brief/version, owner decision and separate pending handoff choice |
 | [Refinement and independent review](refinement_review.md) | Requested changes, rationale, separate focused review evidence and dispositions |
 | [Evidence manifest](evidence_manifest.json) | Input hashes, upstream blob identities and new document hashes |
 | [Verification](validation.json) | Checks actually run on this packet and their limits |
 
-Current deliverable: the refined concept for owner review in EGM brainstorm Step 3. Direction accepted in principle is distinct from final alignment on this version. No acceptance scenario has been run or passed here. Missing historical raw reviews are not reconstructed; newly recorded focused reviews have their own provenance and are not the historical six-lens Goldfish process. No automatic RFC, formal-design or implementation transition is authorized.
+Current stage: Step 3 complete and final artifact alignment received; the separate Step 4 handoff choice is pending. The approved brief stays byte-identical, including its pre-approval status label. That label and pending-alignment statements in prior review snapshots are historical; the approval receipt and workflow record carry the current decision. No acceptance scenario has been run or passed. Missing historical raw reviews are not reconstructed. No automatic RFC, formal-design or implementation transition is authorized.

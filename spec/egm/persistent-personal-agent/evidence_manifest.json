@@ -1,50 +1,19 @@
 {
-  "kind": "focused_step3_refinement_not_historical_reconstruction",
+  "kind": "owner_alignment_record_with_preserved_refinement_evidence",
   "date": "2026-11-03",
   "timezone": "Asia/Calcutta",
-  "baseline_head": "b2de6c123e06118e3df957d71e2d8a374810529d",
-  "owner_decision": "Direction accepted in principle; five focused refinements; final artifact alignment pending; no next-stage advancement.",
+  "baseline_head": "5f8616af0faa0cd411be270742f2790b50ab01e6",
+  "owner_decision": "Refined brief explicitly approved for final owner alignment; Step 3 complete; Step 4 handoff choice pending.",
   "previous_checkpoint": {
-    "commit": "b2de6c123e06118e3df957d71e2d8a374810529d",
-    "packet_files": {
-      "spec/egm/persistent-personal-agent/concepts_brief.md": {
-        "sha256": "15ec0308918255268b26f87136d549aa45ccfbed25edee68b4be3bc3ee5ea062",
-        "git_blob": "6d0e67e8c9207e790c56966391091e9e79873088"
-      },
-      "spec/egm/persistent-personal-agent/validation.json": {
-        "sha256": "f16ef3d119d58cfb41d824b3720177b629e6310041fa4bc3e85ea60d8f6541bf",
-        "git_blob": "e2f82deaf4e0faed7617924ab5bdca7324ec562b"
-      },
-      "spec/egm/persistent-personal-agent/workflow_state.md": {
-        "sha256": "f42404f87c1aa652914239086e5b56e526aaa7d380615e459a5ed3c35ee77ff5",
-        "git_blob": "c6d1302d58c05765b0fa3ee63e939e7415626f22"
-      },
-      "spec/egm/persistent-personal-agent/README.md": {
-        "sha256": "62ec904919674097888288ccb7296e52a839bfafdc88912c3930793149cad4e2",
-        "git_blob": "070babb2a168eefcb7e300056fa111bb8fcb8e4b"
-      },
-      "spec/egm/persistent-personal-agent/working_hypothesis.md": {
-        "sha256": "ea7a3aa31a9ae77c6418d4c8b844235b1eda35a4e2cb22f0b50c32618290abe1",
-        "git_blob": "f21b3ecfffcf00a47f27ec4d85ad8a8288cfb02a"
-      },
-      "spec/egm/persistent-personal-agent/requirements_traceability.md": {
-        "sha256": "ce23b49db8c385bdb126da5a8520a06d697bea9c55b553561a2d5f0bc681aec0",
-        "git_blob": "9a680737a6a6a187cd16e676d7a3992033f125b2"
-      },
-      "spec/egm/persistent-personal-agent/evidence_manifest.json": {
-        "sha256": "9b18eb84d8d2a1cb6e6c9547924ae8589f3ff4d0420d7135ddbfe119db8db8e5",
-        "git_blob": "f1eb5e4c75fb7225ceb0e3369f8aabdf1eeb6999"
-      },
-      "spec/egm/persistent-personal-agent/acceptance_plan.md": {
-        "sha256": "617b8c9f141c28dbb2dd83dda06ad259369e65faca1cdc85145bf149656c3143",
-        "git_blob": "7c7028aa28473af7a24f1ec7a5e48176be6a011a"
-      },
-      "spec/egm/persistent-personal-agent/execution_and_security.md": {
-        "sha256": "65cc78737be7bfb8b9b927493158992668dd8a3b93c1d6f2e58b3b14ecd73b59",
-        "git_blob": "c418ea429b8d7355486cbd5952d1ca8b05758008"
-      }
+    "commit": "5f8616af0faa0cd411be270742f2790b50ab01e6",
+    "evidence_manifest": {
+      "sha256": "ca1ac957a3a766dea5c2268ffc95f42145b8c099b017fe98cdcab1f2ab600fa6",
+      "git_blob": "fe207ae949ac7a516b4cf21a0067320850037f20"
     },
-    "preservation": "Historical bytes remain in this commit and were copied to scratch before editing; current manifest/validation are new revision records."
+    "validation": {
+      "sha256": "2520a22d422ad688f08f10934db9ad28f782ab29f2e58625f9af5ff9a5068613",
+      "git_blob": "0da32516b932adcb5903e80af065555c446f92f7"
+    }
   },
   "protected_input_inventory": [
     {
@@ -1319,8 +1288,12 @@
       "sha256": "6f17315df19ee43aeb8305ad3a20845857e5bd08e5e08b14859f16ae19b44d8a"
     },
     {
+      "path": "spec/egm/persistent-personal-agent/owner_alignment.md",
+      "sha256": "47fc7c22d990259ce383c94ca60890b4555b8a638936d2594ddce57a5047227b"
+    },
+    {
       "path": "spec/egm/persistent-personal-agent/README.md",
-      "sha256": "2151879c9036c9b4f9dd9dffece6dd107a66d3212956a45ec2431b8fb9cabc39"
+      "sha256": "9f5b0ffa8f157e87a57063e49e0c117be44ea4ce85374efe186f41e5f2171064"
     },
     {
       "path": "spec/egm/persistent-personal-agent/refinement_review.md",
@@ -1348,7 +1321,7 @@
     },
     {
       "path": "spec/egm/persistent-personal-agent/workflow_state.md",
-      "sha256": "c5ad379297e6229135e9859ce3222a3fc0d2fed1f52481b5223d6ef6bc29928f"
+      "sha256": "1dc4f275b80cf63294548180008edba383f90d155740428ac5af5bfea65acb08"
     },
     {
       "path": "spec/egm/persistent-personal-agent/working_hypothesis.md",
@@ -1559,5 +1532,59 @@
     "No historical raw Goldfish findings recreated or independently closed.",
     "Focused document reviews are not a six-lens Goldfish review or runtime acceptance.",
     "No application implementation/test/build, A-G run, provider effects or deployment."
-  ]
+  ],
+  "refinement_baseline_head": "b2de6c123e06118e3df957d71e2d8a374810529d",
+  "refinement_predecessor_checkpoint": {
+    "commit": "b2de6c123e06118e3df957d71e2d8a374810529d",
+    "packet_files": {
+      "spec/egm/persistent-personal-agent/concepts_brief.md": {
+        "sha256": "15ec0308918255268b26f87136d549aa45ccfbed25edee68b4be3bc3ee5ea062",
+        "git_blob": "6d0e67e8c9207e790c56966391091e9e79873088"
+      },
+      "spec/egm/persistent-personal-agent/validation.json": {
+        "sha256": "f16ef3d119d58cfb41d824b3720177b629e6310041fa4bc3e85ea60d8f6541bf",
+        "git_blob": "e2f82deaf4e0faed7617924ab5bdca7324ec562b"
+      },
+      "spec/egm/persistent-personal-agent/workflow_state.md": {
+        "sha256": "f42404f87c1aa652914239086e5b56e526aaa7d380615e459a5ed3c35ee77ff5",
+        "git_blob": "c6d1302d58c05765b0fa3ee63e939e7415626f22"
+      },
+      "spec/egm/persistent-personal-agent/README.md": {
+        "sha256": "62ec904919674097888288ccb7296e52a839bfafdc88912c3930793149cad4e2",
+        "git_blob": "070babb2a168eefcb7e300056fa111bb8fcb8e4b"
+      },
+      "spec/egm/persistent-personal-agent/working_hypothesis.md": {
+        "sha256": "ea7a3aa31a9ae77c6418d4c8b844235b1eda35a4e2cb22f0b50c32618290abe1",
+        "git_blob": "f21b3ecfffcf00a47f27ec4d85ad8a8288cfb02a"
+      },
+      "spec/egm/persistent-personal-agent/requirements_traceability.md": {
+        "sha256": "ce23b49db8c385bdb126da5a8520a06d697bea9c55b553561a2d5f0bc681aec0",
+        "git_blob": "9a680737a6a6a187cd16e676d7a3992033f125b2"
+      },
+      "spec/egm/persistent-personal-agent/evidence_manifest.json": {
+        "sha256": "9b18eb84d8d2a1cb6e6c9547924ae8589f3ff4d0420d7135ddbfe119db8db8e5",
+        "git_blob": "f1eb5e4c75fb7225ceb0e3369f8aabdf1eeb6999"
+      },
+      "spec/egm/persistent-personal-agent/acceptance_plan.md": {
+        "sha256": "617b8c9f141c28dbb2dd83dda06ad259369e65faca1cdc85145bf149656c3143",
+        "git_blob": "7c7028aa28473af7a24f1ec7a5e48176be6a011a"
+      },
+      "spec/egm/persistent-personal-agent/execution_and_security.md": {
+        "sha256": "65cc78737be7bfb8b9b927493158992668dd8a3b93c1d6f2e58b3b14ecd73b59",
+        "git_blob": "c418ea429b8d7355486cbd5952d1ca8b05758008"
+      }
+    },
+    "preservation": "Historical bytes remain in this commit and were copied to scratch before editing; current manifest/validation are new revision records."
+  },
+  "owner_alignment": {
+    "receipt_path": "spec/egm/persistent-personal-agent/owner_alignment.md",
+    "approved_commit": "5f8616af0faa0cd411be270742f2790b50ab01e6",
+    "approved_path": "spec/egm/persistent-personal-agent/concepts_brief.md",
+    "approved_sha256": "44ade9029745456288caf520554370363ed189086795a773eb6867589cf303db",
+    "approved_git_blob": "d9a4975934df18742e470bf2f03dc66c0b629c86",
+    "step3_complete": true,
+    "artifact_alignment_received": true,
+    "handoff_choice": null
+  },
+  "approval_verification_scope": "Narrow approval/index/workflow/provenance update; previous selected-source and independent-review results remain historical at the referenced commit."
 }
