@@ -1,0 +1,107 @@
+{
+  "checked_at": "2026-11-03T15:57:02.213445+00:00",
+  "result": "PASS: scoped documentation/provenance/preservation checks",
+  "checks": {
+    "all_protected_documents_unchanged": true,
+    "all_hashed_non_spec_files_unchanged": true,
+    "work_and_openui_head_branch_diff_index_preserved": true,
+    "only_expected_new_packet_files": true,
+    "local_links_and_anchors_resolve": true,
+    "markdown_structure_tables_and_whitespace": true,
+    "all_external_citations_were_read_at_recorded_pins": true,
+    "upstream_utf8_bytes_match_git_blob_and_tree": true,
+    "upstream_recursive_trees_not_truncated": true,
+    "local_source_selectors_resolve_in_ast": true,
+    "twenty_distinct_local_workload_checks": true,
+    "twelve_historical_gf_obligations_mapped": true,
+    "ten_capability_groups_mapped": true,
+    "seven_scenarios_specified": true,
+    "no_application_or_test_code_added": true,
+    "git_diff_whitespace": true
+  },
+  "counts": {
+    "new_markdown_documents": 9,
+    "local_links": 72,
+    "external_citations": 12,
+    "selected_upstream_files": 12,
+    "local_ast_source_files": 10,
+    "protected_documents": 240,
+    "hashed_non_spec_files": 4185
+  },
+  "errors": {
+    "links": [],
+    "format": [],
+    "blobs": [],
+    "selectors": [],
+    "unread_external_citations": [],
+    "protected": [],
+    "source": [],
+    "git_changed_fields": {
+      "DeepTutor": [],
+      "DeepTutor-work": []
+    }
+  },
+  "git": {
+    "DeepTutor": {
+      "head": "7addfd359c540fe82609612c9ca025414ced974a",
+      "branch": "openui",
+      "status": " M spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/concepts_brief.md\n?? azure-openai-setup.json\n?? docs-for-user/FREE_TIER_DEPLOYMENT.md\n?? spec/egm/generative-ui-technical/design_draft.md\n?? spec/egm/generative-ui-technical/drafting-receipt.json\n?? spec/egm/generative-ui-technical/overview-verification.json\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/evidence-and-decisions.md\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/paper-walkthrough.md\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/owner-alignment-1/decision-and-handoff.md\n?? spec/egm/research/generative-ui-2026-11-03/owner-alignment-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/owner-decision-1/decision-brief.md\n?? spec/egm/research/generative-ui-2026-11-03/owner-decision-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/baseline-assessment.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/learning-evidence.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/recommendation.md\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/repository-evidence.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/verification-results.json\n?? the-inevitable-vision-capabilities/REFERENCE_REPOSITORY_ADAPTATION_PLAN.md\n?? the-inevitable-vision-capabilities/archaeology/Deepseek-Harness.md\n?? the-inevitable-vision-capabilities/archaeology/Eve.md\n?? the-inevitable-vision-capabilities/archaeology/Hermes-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/OpenHands.md\n?? the-inevitable-vision-capabilities/archaeology/Opencode.md\n?? the-inevitable-vision-capabilities/archaeology/Prime-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SWE-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SYNTHESIS.md\n",
+      "diff_sha256": "e8b799820d70f08b7c2a5b694489049902884cc661711f1407f2cc60a347d892",
+      "cached_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "index_sha256": "a4df8270682ada63eb4f35a0df50fe6ba442bb31056e9b6f98892d06b7f0e58a"
+    },
+    "DeepTutor-work": {
+      "head": "163b9d2df699a03f88bccab3158966e92e6aea3a",
+      "branch": "work",
+      "status": "?? spec/egm/persistent-personal-agent/README.md\n?? spec/egm/persistent-personal-agent/acceptance_plan.md\n?? spec/egm/persistent-personal-agent/concepts_brief.md\n?? spec/egm/persistent-personal-agent/evidence_manifest.json\n?? spec/egm/persistent-personal-agent/execution_and_security.md\n?? spec/egm/persistent-personal-agent/requirements_traceability.md\n?? spec/egm/persistent-personal-agent/source_study.md\n?? spec/egm/persistent-personal-agent/u2_workload_decision.md\n?? spec/egm/persistent-personal-agent/validation.json\n?? spec/egm/persistent-personal-agent/workflow_state.md\n?? spec/egm/persistent-personal-agent/working_hypothesis.md\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cached_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "index_sha256": "948d26847c581e1758cb57175dc404deb11331bf143dc8aa07dcaca36e74f827"
+    }
+  },
+  "original_checkout_status_added": [],
+  "original_checkout_status_removed": [],
+  "new_packet_paths": [
+    "?? spec/egm/persistent-personal-agent/README.md",
+    "?? spec/egm/persistent-personal-agent/acceptance_plan.md",
+    "?? spec/egm/persistent-personal-agent/concepts_brief.md",
+    "?? spec/egm/persistent-personal-agent/evidence_manifest.json",
+    "?? spec/egm/persistent-personal-agent/execution_and_security.md",
+    "?? spec/egm/persistent-personal-agent/requirements_traceability.md",
+    "?? spec/egm/persistent-personal-agent/source_study.md",
+    "?? spec/egm/persistent-personal-agent/u2_workload_decision.md",
+    "?? spec/egm/persistent-personal-agent/validation.json",
+    "?? spec/egm/persistent-personal-agent/workflow_state.md",
+    "?? spec/egm/persistent-personal-agent/working_hypothesis.md"
+  ],
+  "manifest_sha256": "9b18eb84d8d2a1cb6e6c9547924ae8589f3ff4d0420d7135ddbfe119db8db8e5",
+  "verification_script": {
+    "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-local-1ftxl_1x\\verify_local_packet.py",
+    "sha256": "210953b2f6c331b6f6d6109ba77b9e85342b31d2a57c4e652c6cbc97907cc8a2"
+  },
+  "author_self_review": {
+    "method": "direct read and cross-document review, not an independent Goldfish review",
+    "reviewed": [
+      "new writing vs historical evidence",
+      "all three alternatives and named source repositories",
+      "U2 usefulness vs broad A-G capability coverage",
+      "effect uncertainty and fencing limits",
+      "artifact assurance vs human acceptance",
+      "fixture defaults vs owner requirements",
+      "routine occurrence vs retry vs delivery",
+      "store and host support limitations"
+    ]
+  },
+  "not_run": [
+    "application tests/build",
+    "A-G acceptance",
+    "LOCAL-W workload checks",
+    "live provider/computer/channel qualification",
+    "new independent Goldfish review"
+  ],
+  "owner_alignment": "pending on current brief",
+  "historical_packet_imported": false,
+  "checkpoint_scope": "pre-staging and pre-commit snapshot; normal documentation checkpoint verified separately",
+  "stage": "EGM brainstorm Step 3; artifact alignment next",
+  "remote_push": false
+}
