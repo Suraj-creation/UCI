@@ -64,6 +64,7 @@ This contract owns 4 eligible files, including nested modules/assets listed belo
   - The local selection handler is a small copy of `ChatWorkspace`'s: mouse, pointer and key triggers only, with no debounced `selectionchange`.
 - **Breadcrumb** (`nav` named "Breadcrumb"): Lesson, then each ancestor quote, then this tab's quote, each cut to 40 characters.
   - **Back** appears only when the parent tab is still open.
+  - **Return control styling.** Return to lesson retains its visible label in a compact bordered button with a return-arrow icon and a keyboard focus ring.
   - **Return to lesson** finds `[data-chat-message-id="<root.messageId>"]` in the document, then `[data-unit-id="<root.unitId>"]` inside it. It calls `scrollIntoView({block:"center"})` and `focus()` on the unit, or on the message when the unit is missing. The panel stays open. The button is disabled for `off_branch`, `source_deleted` and `ungrounded`.
 - **Depth limit.** At depth 3 (`nesting.depth >= 3`) the unit Explore buttons and the selection affordance are not rendered. A server "Exploration depth limit reached" error shows in the existing inline `thread.error` row.
 - **Known limits.** `/explorations` lists direct children only, so nested tabs are not restored after a reload (only depth-1 tabs are stored). Return to lesson does nothing when the lesson message is not in the DOM.

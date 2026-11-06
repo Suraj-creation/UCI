@@ -193,6 +193,7 @@ Mounted by `ChatWorkspace` only while `GET /api/sessions/capabilities` lists `se
   - The tab's `tutorNesting` is `{depth: existing anchor depth ?? parent depth + 1, crumbs: [...parent crumbs, parent quote], parentTabId, root: parent root}`.
   - A root tab gets `{depth: 1, crumbs: [], parentTabId: null, root: {messageId, unitId}}`; the active context's depth is then replaced by the listed anchor depth when the server lists the thread.
 - **Wiring into the body.** `QuizFollowupTabBody` receives `lessonReader` (from the reader capability), `onOpenNested` (only while the explorations flag is on) and `onBack` (only while the parent tab is open).
+- **Selection answer heading.** The action label (including Explain) keeps its localized text and uses a restrained message-with-text icon in place of the sparkle mark.
 - **Storage.** Only tabs with no `parentTabId` are persisted; nested tabs are not restored on reload.
 
 ### Lesson Continue control (PR3, spec/egm/design_draft.md TP4.4)

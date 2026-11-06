@@ -22,7 +22,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { GraduationCap, Sparkles } from "lucide-react";
+import { CornerUpLeft, GraduationCap, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import LessonUnits from "@/components/chat/home/LessonUnits";
 import MarkdownRenderer from "@/components/common/MarkdownRenderer";
@@ -317,8 +317,9 @@ export default function QuizFollowupTabBody({
             type="button"
             onClick={returnToLesson}
             disabled={anchorState === "off_branch" || readOnly}
-            className="shrink-0 rounded px-1.5 py-0.5 font-medium text-[var(--primary)] hover:bg-[var(--primary)]/10 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 font-medium text-[var(--foreground)] shadow-sm transition-colors enabled:hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] disabled:cursor-not-allowed disabled:opacity-40"
           >
+            <CornerUpLeft size={13} strokeWidth={1.7} aria-hidden="true" className="shrink-0" />
             {t("Return to lesson")}
           </button>
         </div>
