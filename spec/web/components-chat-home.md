@@ -9,7 +9,10 @@ state, labelled recognized-text fields and deliberate text recovery. Pending
 routing, retained and unconfirmed requests cannot be resent through this surface.
 `LearningModePicker` provides native radio choices for Chat, Step by step, Quiet
 and Interactive in Home. Selecting a choice starts no work; Send and Enter use
-the selected path. Unavailable choices remain visible and disabled. Existing
+the selected path. Unavailable choices remain visible and disabled. The
+choices render as a compact, horizontally centered icon group inside the composer;
+each retains a localized accessible name and a tooltip with its mode description.
+The selected mode hint remains available to screen readers. Existing
 non-Home composer callers retain their prior controls. Interactive uses the same
 ordinary-recorder exclusion as Quiet, including before its first lesson starts.
 Quiet remains microphone-independent and its existing ordinary-recorder exclusion
