@@ -419,7 +419,7 @@ and passed through the existing playback callback. It does not acquire a
 microphone, inspect input/headset devices, grant run authority, or complete a
 concept. All existing intent/attempt/source fences still apply.
 
-`components/QuietLessonPlayer.tsx` presents the existing coordinator snapshot in
+`components/QuietLessonPlayer.tsx` (loaded on demand by `ChatWorkspace` through `next/dynamic`, outside the static `/chat` bundle, and preloaded once Quiet or Interactive is allowed) presents the existing coordinator snapshot in
 one labelled control group below the chat header, outside both the transcript
 scrollport and the composer. It occupies normal flex flow, reserves its own
 height, and wraps within the lesson pane when the tutor or sidebar is open.

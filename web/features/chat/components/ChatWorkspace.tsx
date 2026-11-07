@@ -62,7 +62,6 @@ import { ExplanationProvider } from "@/context/ExplanationContext";
 import { LittleAvenExplanationBridge } from "@/features/chat/components/LittleAvenExplanationBridge";
 import { createExplanationCoordinator } from "@/features/chat/model/explanation";
 import { useQuietFoundation } from "@/hooks/useQuietFoundation";
-import { QuietLessonPlayer } from "@/features/chat/components/QuietLessonPlayer";
 import { audioPolicyEnabled, quietPolicyEnabled } from "@/lib/explanation-policy";
 import {
   GeogebraTabProvider,
@@ -166,6 +165,12 @@ import {
 import { selectionTouchesFigure } from "@/lib/figure-selection";
 import { shouldReturnToChatAfterResearch } from "@/lib/deep-research-report";
 
+// Shown only while a Quiet or Interactive lesson plays, so it loads on demand and
+// stays out of the static /chat bundle (route budget, scripts/route_budgets.mjs).
+const QuietLessonPlayer = dynamic(
+  () => import("@/features/chat/components/QuietLessonPlayer").then((m) => m.QuietLessonPlayer),
+  { ssr: false },
+);
 const NotebookRecordPicker = dynamic(
   () => import("@/components/notebook/NotebookRecordPicker"),
   {
@@ -274,6 +279,10 @@ export default function ChatWorkspace() {
   const [explanationCoordinator] = useState(() => createExplanationCoordinator());
   const [quietAllowed, setQuietAllowed] = useState(false);
   const [interactiveAllowed, setInteractiveAllowed] = useState(false);
+  // Warm the on-demand lesson player once a lesson mode can start, so starting one never waits for it.
+  useEffect(() => {
+    if (quietAllowed || interactiveAllowed) void import("@/features/chat/components/QuietLessonPlayer");
+  }, [quietAllowed, interactiveAllowed]);
   const availableAudioModes = useMemo(() => [
     ...(quietAllowed ? ["quiet" as const] : []),
     ...(interactiveAllowed ? ["interactive" as const] : []),

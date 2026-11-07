@@ -332,7 +332,8 @@ def test_authenticated_current_mineru_golden_maps_from_public_artifacts(tmp_path
     document = sidecar.build_ir(manifest, bundle)
 
     assert document.doc_title == "original"
-    assert document.blocks[0].heading == "AVEN LightRAG Bridge Fixture"
+    # The captured service output predates the product rename and must stay byte-identical.
+    assert document.blocks[0].heading == "DeepTutor LightRAG Bridge Fixture"
     assert document.blocks[0].tables[0].caption == "Table 1. Retrieval engine paths"
     assert "E = m c" in document.blocks[0].equations[0].latex
     assert document.blocks[0].drawings[0].caption == "Figure 1. Synthetic trend chart."
