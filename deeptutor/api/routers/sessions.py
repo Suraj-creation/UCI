@@ -52,6 +52,8 @@ class LessonExperienceFlags(BaseModel):
     explainer: bool = False
     quiet: bool = False
     interactive: bool = False
+    # Typed lesson figures: opt-in, and only reported while the reader is on.
+    figures: bool = False
 
 
 class SessionStoreCapabilities(BaseModel):
@@ -88,8 +90,11 @@ async def session_store_capabilities(response: Response = None):
         "reserve_submission", "submission_turn", "get_message_path", "get_events", "get_turn",
         "begin_turn", "retire_submission", "compare_and_swap_learning_experience",
     ))
-    flags = {**lesson_flags(), "quiet": narration_supported and quiet_policy_enabled(store),
-             "interactive": narration_supported and interactive_policy_enabled(store)}
+    base = lesson_flags()
+    flags = {**base, "quiet": narration_supported and quiet_policy_enabled(store),
+             "interactive": narration_supported and interactive_policy_enabled(store),
+             # Figures hang off lesson units, which exist only with the reader.
+             "figures": bool(base.get("figures")) and bool(base.get("reader"))}
     return SessionStoreCapabilities(
         submission_replacement=callable(getattr(store, "replace_submission", None)),
         atomic_submission_retirement=(

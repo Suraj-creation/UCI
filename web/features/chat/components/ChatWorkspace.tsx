@@ -163,6 +163,7 @@ import {
   verifiedSelectionUnit,
   type SelectionTutorContext,
 } from "@/lib/selection-tutor";
+import { selectionTouchesFigure } from "@/lib/figure-selection";
 import { shouldReturnToChatAfterResearch } from "@/lib/deep-research-report";
 
 const NotebookRecordPicker = dynamic(
@@ -372,6 +373,8 @@ export default function ChatWorkspace() {
   // Lesson mode is an internal, per-conversation opt-in: the toggle exists only
   // while the server's reader flag is on, and units render only when both hold.
   const [lessonReaderFlag, setLessonReaderFlag] = useState(false);
+  // Typed lesson figures: a server flag (off by default), honoured only with the reader.
+  const [lessonFiguresFlag, setLessonFiguresFlag] = useState(false);
   useEffect(() => {
     let live = true;
     let pending = false;
@@ -387,6 +390,7 @@ export default function ChatWorkspace() {
         const caps = await getLessonCapabilities({ fresh: true, signal: controller.signal });
         if (!live) return;
         setLessonReaderFlag(caps.reader);
+        setLessonFiguresFlag(caps.figures === true);
         setLessonGenerationFlag(caps.generation);
         setQuietAllowed(quietPolicyEnabled(caps) && caps.reader && caps.grounded_exploration_anchors);
         setInteractiveAllowed(audioPolicyEnabled(caps, "interactive") && caps.reader && caps.grounded_exploration_anchors);
@@ -1802,6 +1806,12 @@ export default function ChatWorkspace() {
       setSelectionTutorPrompt(null);
       return;
     }
+    // Figure text is not part of the stored lesson text, so a question cannot be
+    // grounded on it; selecting and copying it still work, only the popover is withheld.
+    if (selectionTouchesFigure(range, container)) {
+      setSelectionTutorPrompt(null);
+      return;
+    }
     const text = textFromDomSelection(selection);
     if (text.length < 2) {
       setSelectionTutorPrompt(null);
@@ -1912,7 +1922,8 @@ export default function ChatWorkspace() {
   })();
 
   const exploreLessonUnit = useCallback(
-    (messageId: number, unit: LessonUnit, text: string) => {
+    // `question`: a figure's "Ask about this" sends the learner's question instead of the automatic explanation.
+    (messageId: number, unit: LessonUnit, text: string, question?: string) => {
       const source = state.messages.find((message) => message.id === messageId);
       if (!source) return;
       viewerPanelRef.current?.openSelectionTutorTab(
@@ -1928,6 +1939,7 @@ export default function ChatWorkspace() {
           unitHash: unitHash(text),
         },
         state.language,
+        question,
       );
     },
     [state.language, state.messages, state.sessionId],
@@ -2859,6 +2871,7 @@ export default function ChatWorkspace() {
                         onDiscardFailedSubmission={discardFailedSubmission}
                         onRetryFailedSubmission={quiet.active ? undefined : retryFailedSubmission}
                         lessonReader={lessonReader}
+                        figureSource={lessonReader && lessonFiguresFlag && explanationCoordinator}
                         onExploreUnit={exploreLessonUnit}
                         onLessonDisplayed={onLessonDisplayed}
                         lessonGeneration={lessonGenerationFlag}

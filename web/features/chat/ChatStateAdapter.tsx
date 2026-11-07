@@ -355,6 +355,8 @@ export interface MessageItem {
   rawContent?: string;
   /** Server-written instructional units (`metadata.lesson_units`); spans index `rawContent`. */
   lessonUnits?: LessonUnitsMeta;
+  /** Stored `metadata.lesson_figures`, unvalidated: `LessonUnits` checks it before drawing. */
+  lessonFigures?: unknown;
   /** `metadata.lesson`: this reply ends a stretch, and what comes next. */
   lesson?: LessonStretchMeta;
   /** A Continue user row (`metadata.lesson_summary` present, even when null):
@@ -487,6 +489,7 @@ type Action =
       userMessageId?: number | null;
       assistantMessageId?: number | null;
       lessonUnits?: LessonUnitsMeta | null;
+      lessonFigures?: unknown;
       lesson?: LessonStretchMeta | null;
     }
   | {
@@ -1367,7 +1370,7 @@ function reducer(state: ProviderState, action: Action): ProviderState {
       );
       // The server's spans index the stored (stripped) text, so align the live
       // raw copy's outer whitespace before the renderer validates them.
-      const { lessonUnits, lesson } = action;
+      const { lessonUnits, lessonFigures, lesson } = action;
       const messages =
         (lessonUnits || lesson) && action.assistantMessageId != null
           ? result.messages.map((message) =>
@@ -1377,6 +1380,8 @@ function reducer(state: ProviderState, action: Action): ProviderState {
                     ...(lessonUnits
                       ? {
                           lessonUnits,
+                          // Figures only ever arrive with units (figure writer).
+                          lessonFigures,
                           rawContent: (message.rawContent ?? message.content).trim(),
                         }
                       : {}),
@@ -2109,6 +2114,9 @@ export function ChatStateAdapterProvider({
                   typeof message.metadata.lesson_units === "object"
                     ? { lessonUnits: message.metadata.lesson_units as LessonUnitsMeta }
                     : {}),
+                  ...(message.metadata?.lesson_figures !== undefined
+                    ? { lessonFigures: message.metadata.lesson_figures }
+                    : {}),
                   ...(message.metadata?.lesson && typeof message.metadata.lesson === "object"
                     ? { lesson: message.metadata.lesson as LessonStretchMeta }
                     : {}),
@@ -2306,6 +2314,7 @@ export function ChatStateAdapterProvider({
           user_message_id?: number;
           assistant_message_id?: number;
           lesson_units?: LessonUnitsMeta;
+          lesson_figures?: unknown;
           lesson?: LessonStretchMeta;
         } | null;
         const userMessageId = doneMeta?.user_message_id ?? null;
@@ -2321,6 +2330,7 @@ export function ChatStateAdapterProvider({
             userMessageId,
             assistantMessageId,
             lessonUnits: doneMeta?.lesson_units ?? null,
+            lessonFigures: doneMeta?.lesson_figures,
             lesson: doneMeta?.lesson ?? null,
           });
           if (assistantMessageId != null) {

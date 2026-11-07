@@ -100,8 +100,8 @@ const LazySessionViewerPanel = forwardRef<
         callPanel((panel) => panel.openMarkdownNoteTab()),
       openQuizFollowupTab: (context) =>
         callPanel((panel) => panel.openQuizFollowupTab(context)),
-      openSelectionTutorTab: (selection, language) =>
-        callPanel((panel) => panel.openSelectionTutorTab(selection, language)),
+      openSelectionTutorTab: (selection, language, question) =>
+        callPanel((panel) => panel.openSelectionTutorTab(selection, language, question)),
       // A dropped request resolves without authority rather than hanging.
       prepareSelectionTutorTab: (selection, language) =>
         new Promise((resolve, reject) =>

@@ -5675,6 +5675,11 @@
             "title": "Explorations",
             "type": "boolean"
           },
+          "figures": {
+            "default": false,
+            "title": "Figures",
+            "type": "boolean"
+          },
           "generation": {
             "default": false,
             "title": "Generation",

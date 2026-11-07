@@ -579,7 +579,7 @@ The BFS test-layout listing contains 397 files:
 
 ### Lesson reader tests (PR2)
 
-- **Vitest:** `tests/lesson-units-render.spec.tsx` (units render with `data-unit-id`; malformed and `fallback` metadata render whole; no explore button on `next`; explore disabled while streaming; roving focus; AT16 text equality; `ChatMessageList` uses units only when `lessonReader` is set). `tests/lesson-units-reconcile.spec.tsx` (match keeps DOM nodes, differing ids rebuild, focus follows the offset, no explore from provisional units).
+- **Vitest:** `tests/lesson-units-render.spec.tsx` (units render with `data-unit-id`; malformed and `fallback` metadata render whole; no explore button on `next`; explore disabled while streaming; roving focus; AT16 text equality; `ChatMessageList` uses units only when `lessonReader` is set). `tests/lesson-units-reconcile.spec.tsx` (match keeps DOM nodes, differing ids rebuild, focus follows the offset, no explore from provisional units). `tests/lesson-figures.test.ts` (node: the shared fixture (132 cases) against the TypeScript validator, wrap and width rules, pinned layout, overlap and bounds invariants, text version). `tests/lesson-figures-render.spec.tsx` (flag-off DOM identical, figure inside its unit with name and description, text version equals description, keyboard, no action controls, invalid and malformed records, streaming, whole-message fallback, selection guard). `tests/lesson-figures-failure.spec.tsx` (a failed lazy load drops the figure and keeps every unit). `tests/lesson-figures-roles.spec.tsx` (role outlines, role words once in the text version, key, legacy figures unchanged, stepped roles never move). `tests/lesson-figures-lanes.spec.tsx` (lanes and lifelines, arrow direction, participants and "sends ... to" sentences in order, three actors, step reveal keeps unrevealed messages out of the DOM and moves nothing, Ask offers actors and shown messages and anchors to the revealing unit, invalid record keeps the lesson). The node suite pins role outlines, the lanes layout and its no-overlap invariants. `tests/figure-steps.test.ts` (node: `deriveFigureStep` table: reading mode, start at step 1, one step per clip, pause and stop keep the step, no going back, completed shows all, other message ignored). `tests/lesson-figures-steps.spec.tsx` (a fake coordinator drives steps 1 to 3: nodes, edges, highlights, step text and live-region politeness, text version; positions never move; invalid steps fall back to static).
 - `scripts/e2e-fixture-stack.mjs` also sets `DEEPTUTOR_LESSON_READER` (default `1`) in the throwaway stack.
 
 ### Nested tutor tests (PR2)
@@ -768,6 +768,25 @@ fixture supplies no message-history DONE or synthetic render-ready receipt.
 explicit retirement and subsequent child narration against a strict per-submit
 retirement-ID fence. The existing full Quiet pipeline uses the same conflict
 rule, so a second retirement ID cannot silently pass its mocked HTTP boundary.
+
+## Lesson figure browser journey
+
+`tests/e2e/figure-journeys.audit.ts` is a separate Playwright project
+(`figure-journeys`), excluded from the general UI audit. Run from `web/` with
+`node scripts/e2e-fixture-stack.mjs --figures`. The flag turns
+`DEEPTUTOR_LESSON_FIGURES` on inside the throwaway stack and runs
+`tests/e2e/fixtures/figure-seed.py`. That script seeds two stored lessons
+through `deeptutor.testing.figure_seed`: the stepped roles flow
+`valid_steps_with_roles` and the stepped exchange `valid_lanes_steps_tcp`, both
+from the shared validator fixture. It passes their session ids to Playwright in
+`E2E_FIGURE_SESSIONS`. No model call draws a figure, and the spec is skipped
+without the variable.
+
+The nine cases check:
+- **Keyboard stepping:** Tab to "Step through", then Enter through steps 1 to 3 and back to the complete figure. Focus stays on Next, and the node counts per step are 3, 4, 6.
+- **Exchange and Ask:** arrow direction from sender to recipient, the text version, and an Ask question that reaches the Little Aven thread outside the figure.
+- **Small screens:** at 320, 768 and 1280 px, no page-level horizontal scroll, and every figure button, summary, select and textarea is at least 44 x 44 px (A11Y-7).
+- **Contrast:** at least 4.5:1 for the drawing (all `currentColor`), the text version and the step status, in the light, dark, snow and glass themes (A11Y-5). Backgrounds are composited from computed styles, ignoring backdrop blur.
 
 ## F19 opt-in Quiet browser journey
 

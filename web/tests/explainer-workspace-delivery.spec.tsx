@@ -11,6 +11,8 @@ const caps = vi.hoisted(() => ({ explorations: true, reader: true, generation: t
   explainer: true, quiet: true, atomic_retirement: true, guarded_admission: true, checkpoint_cas: true,
   explanation_narration: true, strict_narration: true }));
 const content = "The first complete concept is displayed.";
+// Opaque here: the figures flag is off, so only the live reconcile is checked.
+const FIGURES = [{ v: "fig1", unit_id: "writer-sent" }];
 const commands: Array<Record<string, unknown>> = [];
 const sockets: Socket[] = [];
 let terminalStatus: string | undefined = "completed";
@@ -70,7 +72,7 @@ class Socket {
       frame("content", 2, content, {});
       frame("result", 3, "", { response: content, completed: !["failed", "cancelled"].includes(terminalStatus ?? "") });
       frame("done", 4, "", { status: terminalStatus, user_message_id: 1, assistant_message_id: 2,
-        lesson_units: lessonUnitsMetadata(content), lesson: { stretch: true, next: "The next concept" } });
+        lesson_units: lessonUnitsMetadata(content), lesson_figures: FIGURES, lesson: { stretch: true, next: "The next concept" } });
     });
   }
 }
@@ -109,6 +111,8 @@ it.each(["completed", "failed", "cancelled", undefined, "", "unknown"] as const)
     expect(live.messages[1].turnStatus).toBeUndefined();
   }
   expect(document.querySelector('[data-chat-message-id="2"] [data-lesson-units="settled"]')).not.toBeNull();
+  // The figure writer's list rides on DONE next to the units (RECONCILE_TURN).
+  expect(live.messages[1].lessonFigures).toEqual(FIGURES);
   if (status === "completed") {
     await waitFor(() => expect(commands.filter(command => command.capability === "explanation_narration")).toHaveLength(1));
     expect(commands.at(-1)).toMatchObject({ session_id: "root-session", explanation_request: {

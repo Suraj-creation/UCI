@@ -1,0 +1,9432 @@
+{
+ "contents": {
+  "c1": "## How a plant makes food\n\nLight energy reaches the chloroplast, where water and carbon dioxide are turned into glucose and oxygen.\n\nThe glucose feeds the plant and the oxygen leaves through the leaf.\n\nNext: why leaves are green",
+  "c2": "L'énergie lumineuse arrive dans le chloroplaste.",
+  "c3": "Intro text for the lesson.\n\n[1]: http://example.com/ref\n",
+  "c4": "植物通过叶绿体把光能和水变成葡萄糖。",
+  "c5": "Light energy and water reach the chloroplast inside the leaf.\n\nCarbon dioxide enters the leaf through tiny pores and also reaches the chloroplast.\n\nThe chloroplast turns these into glucose, which feeds the plant, and oxygen, which leaves the leaf.\n\nNext: why leaves are green",
+  "c6": "**The handshake**\n\n- First the client sends a **SYN** packet to the server.\n- Then the server answers with a **SYN-ACK** packet.\n- Finally the client sends an `ACK` packet.",
+  "c7": "In photosynthesis, a plant takes in CO₂, water and light energy and turns them into glucose and oxygen.\n\nNext: where the oxygen goes",
+  "c8": "First, the client sends a SYN segment to the server to ask for a connection.\n\nThe server replies to the client with a SYN-ACK segment.\n\nFinally, the client sends an ACK segment to the server, and the connection is open.\n\nNext: how data flows",
+  "c9": "The client sends a request to the server, and the server sends a response back to the client.\n\nNext: status codes",
+  "c10": "The browser sends a query to the resolver. The resolver sends a query to the name server. The name server sends an answer to the resolver. The resolver sends an answer to the browser."
+ },
+ "units": {
+  "c1": {
+   "section": [
+    "1-1701a74c",
+    "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7"
+   ],
+   "next": [
+    "2-502568fe",
+    "502568feaa833fc276731da7739b1bbc687065db554a6a01cd39a21feafeb00a"
+   ]
+  },
+  "c2": {
+   "only": [
+    "1-8003ead2",
+    "8003ead299652c5350f7aa087c9a01449a8e900e02a85f9e5e54204b87ee6940"
+   ]
+  },
+  "c4": {
+   "only": [
+    "1-634aed2d",
+    "634aed2dd199001dcacd6c128148b524730635d59acd7cda5c6fe843c6b42e58"
+   ]
+  },
+  "c6": {
+   "only": [
+    "1-fb666faa",
+    "fb666faa9442498f6ee99fb12c0e5c324d74bec8bb75ce8dfcde159ecd5263a8"
+   ]
+  },
+  "c7": {
+   "only": [
+    "1-9cfab77a",
+    "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b"
+   ],
+   "next": [
+    "2-a4d7f551",
+    "a4d7f551c70b12cd69b3834cbd029e3ff9e76e4a180ac6b3b367576d0532f9b0"
+   ]
+  },
+  "c8": {
+   "p1": [
+    "1-5fce6079",
+    "5fce6079a302e2bac2dc4f807f0a07f278321c4713e858cb55e3c4a3b8d17547"
+   ],
+   "p2": [
+    "2-8b17820c",
+    "8b17820c9a2cf2ca05ec2152756a20b9857bb9dfd623a6df0d1ec2ad850cfb8f"
+   ],
+   "p3": [
+    "3-65303cb5",
+    "65303cb5986fb24b7b5819d7625cea9173147d4a4c4c16b331385c8955a171ca"
+   ],
+   "next": [
+    "4-5a7d7971",
+    "5a7d79717c04f5c8ec81bb8fac6bd021bde1727b0f79176de44970c9816aa248"
+   ]
+  },
+  "c9": {
+   "only": [
+    "1-c5a5b813",
+    "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee"
+   ],
+   "next": [
+    "2-d457e201",
+    "d457e201248280c630b4b504f4cbc9c569c16f20fdb7fbe9e669e4094f2b200d"
+   ]
+  },
+  "c10": {
+   "only": [
+    "1-1b2d2f1b",
+    "1b2d2f1b99986bf0ea5505ac6211d9eee960b90a1e3e9edea7628b2418b20c82"
+   ]
+  },
+  "c5": {
+   "p1": [
+    "1-6705da59",
+    "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a"
+   ],
+   "p2": [
+    "2-28777074",
+    "28777074ce8c15bd4ce772b31c8ade0e3a11593571949a1f57286c2890f44365"
+   ],
+   "p3": [
+    "3-c4732150",
+    "c4732150253e401b9eb246de04a58136e557387fbebfaa9ecb4f28009c929af5"
+   ],
+   "next": [
+    "4-502568fe",
+    "502568feaa833fc276731da7739b1bbc687065db554a6a01cd39a21feafeb00a"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "valid_figure",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_empty_list",
+   "content": "c1",
+   "figures": [],
+   "expect": {
+    "accepted": [],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_grounding_ignores_case",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "LIGHT ENERGY",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "not_a_list",
+   "content": "c1",
+   "figures": {},
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      -1,
+      "not_a_list"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "too_large",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      -1,
+      "too_large"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "too_many",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    },
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    },
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    },
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    },
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      -1,
+      "too_many"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "bad_shape_not_object",
+   "content": "c1",
+   "figures": [
+    "x"
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "bad_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "bad_shape_extra_key",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     },
+     "html": "<b>x</b>"
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "bad_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "bad_shape_missing_key",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "bad_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "bad_shape_non_string_title",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": 3,
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "bad_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "unknown_contract",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig2",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "unknown_contract"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "unknown_template",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "mlp_backprop_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "unknown_template"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "unit_not_found_unknown_id",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "9-deadbeef",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "unit_not_found"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "unit_not_found_malformed_id",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "x",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "unit_not_found"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "unit_not_allowed_next_unit",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "2-502568fe",
+     "unit_hash": "502568feaa833fc276731da7739b1bbc687065db554a6a01cd39a21feafeb00a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "unit_not_allowed"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "unit_hash_mismatch_same_id",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "unit_hash_mismatch"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "unit_hash_mismatch_not_hex",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "unit_hash_mismatch"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "duplicate_unit",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    },
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": [
+     [
+      1,
+      "duplicate_unit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "units_unavailable_cross_refs",
+   "content": "c3",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "units_unavailable"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "title_invalid_empty",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "title_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "title_invalid_newline",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "a\nb",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "title_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "title_invalid_markup",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "<b>x</b>",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "title_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "title_invalid_too_long",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "title_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_extra_key",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ],
+      "x": 1
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_nodes_not_list",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": "x",
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_node_extra_key",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0,
+        "x": 10
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_edge_extra_key",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3",
+        "label": "x"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "node_count_too_few",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "node_count"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "node_count_too_many",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "m0",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "m1",
+        "label": "Water",
+        "column": 1
+       },
+       {
+        "id": "m2",
+        "label": "Water",
+        "column": 2
+       },
+       {
+        "id": "m3",
+        "label": "Water",
+        "column": 3
+       },
+       {
+        "id": "m4",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "m5",
+        "label": "Water",
+        "column": 1
+       },
+       {
+        "id": "m6",
+        "label": "Water",
+        "column": 2
+       },
+       {
+        "id": "m7",
+        "label": "Water",
+        "column": 3
+       },
+       {
+        "id": "m8",
+        "label": "Water",
+        "column": 0
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "node_count"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "node_id_uppercase",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "N1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "node_id"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "node_id_not_string",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": 1,
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "node_id"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "column_range_negative",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": -1
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "column_range"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "column_range_too_big",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 4
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "column_range"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "column_range_bool",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": true
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "column_range"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "column_range_float",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 1.5
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "column_range"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_invalid_markup",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "<b>Water",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_invalid_placeholder",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "{value:w1}",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_invalid_zero_width",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Wa​ter",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_invalid_newline",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Wa\nter",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_invalid_double_space",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light  energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_invalid_edge_space",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": " Water",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_invalid_nbsp",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_invalid_empty",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_invalid_too_long",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_unfit_long_word",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "aaaaaaaaaaaaaaaaaaa",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_unfit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_unfit_three_lines",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "aaaaaaaaaaa bbbbbbbbbbb ccccccccccc",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_unfit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "duplicate_id",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n1",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "duplicate_id"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "duplicate_label_case",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "LIGHT ENERGY",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "duplicate_label"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "column_layout_gap",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 3
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 3
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "column_layout"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "column_layout_four_in_column",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 0
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 0
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "column_layout"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "edge_count_none",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": []
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "edge_count"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "edge_unknown_node",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "zz"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "edge_unknown_node"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "edge_unknown_node_not_string",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": [
+         1
+        ]
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "edge_unknown_node"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "edge_not_adjacent",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "edge_not_adjacent"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "edge_backward",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n3",
+        "to": "n1"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "edge_not_adjacent"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "edge_duplicate",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "edge_duplicate"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "node_unconnected",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "node_unconnected"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_not_in_unit",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Sunlight",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_not_in_unit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "label_not_in_unit_digits",
+   "content": "c1",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1701a74c",
+     "unit_hash": "1701a74c1792c28fdb18eca4ca2630560f5c9b118650e8f711f6c0ffcaf8e5c7",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "0.73",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_not_in_unit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "valid_accented_label",
+   "content": "c2",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-8003ead2",
+     "unit_hash": "8003ead299652c5350f7aa087c9a01449a8e900e02a85f9e5e54204b87ee6940",
+     "template": "process_flow_v1",
+     "title": "Énergie",
+     "plan": {
+      "nodes": [
+       {
+        "id": "a",
+        "label": "Énergie lumineuse",
+        "column": 0
+       },
+       {
+        "id": "b",
+        "label": "Chloroplaste",
+        "column": 1
+       }
+      ],
+      "edges": [
+       {
+        "from": "a",
+        "to": "b"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "label_invalid_not_nfc",
+   "content": "c2",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-8003ead2",
+     "unit_hash": "8003ead299652c5350f7aa087c9a01449a8e900e02a85f9e5e54204b87ee6940",
+     "template": "process_flow_v1",
+     "title": "Énergie",
+     "plan": {
+      "nodes": [
+       {
+        "id": "a",
+        "label": "Énergie lumineuse",
+        "column": 0
+       },
+       {
+        "id": "b",
+        "label": "Chloroplaste",
+        "column": 1
+       }
+      ],
+      "edges": [
+       {
+        "from": "a",
+        "to": "b"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "valid_wide_characters",
+   "content": "c4",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-634aed2d",
+     "unit_hash": "634aed2dd199001dcacd6c128148b524730635d59acd7cda5c6fe843c6b42e58",
+     "template": "process_flow_v1",
+     "title": "光合作用",
+     "plan": {
+      "nodes": [
+       {
+        "id": "a",
+        "label": "光能",
+        "column": 0
+       },
+       {
+        "id": "b",
+        "label": "叶绿体",
+        "column": 1
+       },
+       {
+        "id": "c",
+        "label": "葡萄糖",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "a",
+        "to": "b"
+       },
+       {
+        "from": "b",
+        "to": "c"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "label_unfit_wide_characters",
+   "content": "c4",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-634aed2d",
+     "unit_hash": "634aed2dd199001dcacd6c128148b524730635d59acd7cda5c6fe843c6b42e58",
+     "template": "process_flow_v1",
+     "title": "光合作用",
+     "plan": {
+      "nodes": [
+       {
+        "id": "a",
+        "label": "植物通过叶绿体把光能",
+        "column": 0
+       },
+       {
+        "id": "b",
+        "label": "叶绿体",
+        "column": 1
+       },
+       {
+        "id": "c",
+        "label": "葡萄糖",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "a",
+        "to": "b"
+       },
+       {
+        "from": "b",
+        "to": "c"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_unfit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "valid_wide_characters_at_the_limit",
+   "content": "c4",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-634aed2d",
+     "unit_hash": "634aed2dd199001dcacd6c128148b524730635d59acd7cda5c6fe843c6b42e58",
+     "template": "process_flow_v1",
+     "title": "光合作用",
+     "plan": {
+      "nodes": [
+       {
+        "id": "a",
+        "label": "植物通过叶绿体把光",
+        "column": 0
+       },
+       {
+        "id": "b",
+        "label": "叶绿体",
+        "column": 1
+       },
+       {
+        "id": "c",
+        "label": "葡萄糖",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "a",
+        "to": "b"
+       },
+       {
+        "from": "b",
+        "to": "c"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_steps",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_steps_no_highlight",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": []
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": []
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": []
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "steps_shape_not_list",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": "x"
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_shape_extra_key",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ],
+        "narration": "x"
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_shape_reveal_not_list",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": "co2",
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_count_too_many",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_count"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_units_first_not_figure_unit",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_units"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_units_skips_a_unit",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_units"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_units_next_unit",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "o"
+        ],
+        "highlight": []
+       },
+       {
+        "unit_id": "4-502568fe",
+        "reveal": [
+         "g"
+        ],
+        "highlight": []
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_units"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_reveal_twice",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2",
+         "c"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_reveal"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_reveal_missing_node",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g"
+        ],
+        "highlight": [
+         "g"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_reveal"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_reveal_unknown_node",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "zz"
+        ],
+        "highlight": []
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_reveal"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_reveal_empty_step",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c",
+         "co2"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [],
+        "highlight": []
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_reveal"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_highlight_not_revealed_here",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_highlight"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_highlight_too_many",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "le",
+         "w",
+         "c",
+         "le"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_highlight"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_label_not_in_its_unit",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c",
+         "co2"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "g"
+        ],
+        "highlight": []
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "o"
+        ],
+        "highlight": []
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_label_not_in_unit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_extra_key_with_steps",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ],
+      "x": 1
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "steps_count_dropped_static_figure_kept",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "Into the chloroplast",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": []
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": [
+     [
+      0,
+      "steps_count"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "valid_grounding_ignores_emphasis",
+   "content": "c6",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-fb666faa",
+     "unit_hash": "fb666faa9442498f6ee99fb12c0e5c324d74bec8bb75ce8dfcde159ecd5263a8",
+     "template": "process_flow_v1",
+     "title": "The handshake",
+     "plan": {
+      "nodes": [
+       {
+        "id": "s",
+        "label": "SYN packet",
+        "column": 0
+       },
+       {
+        "id": "sa",
+        "label": "SYN-ACK packet",
+        "column": 1
+       },
+       {
+        "id": "a",
+        "label": "ACK packet",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "s",
+        "to": "sa"
+       },
+       {
+        "from": "sa",
+        "to": "a"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "label_not_in_unit_emphasis_is_no_wildcard",
+   "content": "c6",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-fb666faa",
+     "unit_hash": "fb666faa9442498f6ee99fb12c0e5c324d74bec8bb75ce8dfcde159ecd5263a8",
+     "template": "process_flow_v1",
+     "title": "The handshake",
+     "plan": {
+      "nodes": [
+       {
+        "id": "s",
+        "label": "SYN packet",
+        "column": 0
+       },
+       {
+        "id": "sa",
+        "label": "SYN ACK",
+        "column": 1
+       },
+       {
+        "id": "a",
+        "label": "ACK packet",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "s",
+        "to": "sa"
+       },
+       {
+        "from": "sa",
+        "to": "a"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_not_in_unit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "valid_roles_photosynthesis",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "CO₂",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n3",
+        "label": "Light energy",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n4",
+        "label": "Photosynthesis",
+        "column": 1,
+        "role": "process"
+       },
+       {
+        "id": "n5",
+        "label": "Glucose",
+        "column": 2,
+        "role": "output"
+       },
+       {
+        "id": "n6",
+        "label": "Oxygen",
+        "column": 2,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n4",
+        "to": "n5"
+       },
+       {
+        "from": "n4",
+        "to": "n6"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_roles_partial",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "CO₂",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n4",
+        "label": "Photosynthesis",
+        "column": 1,
+        "role": "process"
+       },
+       {
+        "id": "n5",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n6",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n4",
+        "to": "n5"
+       },
+       {
+        "from": "n4",
+        "to": "n6"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_roles_process_in_first_column",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "p",
+        "label": "Photosynthesis",
+        "column": 0,
+        "role": "process"
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 1,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "p",
+        "to": "g"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_roles_minimal_two_nodes",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 1,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "w",
+        "to": "g"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "role_invalid_value",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "CO₂",
+        "column": 0,
+        "role": "source"
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n3",
+        "label": "Light energy",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n4",
+        "label": "Photosynthesis",
+        "column": 1,
+        "role": "process"
+       },
+       {
+        "id": "n5",
+        "label": "Glucose",
+        "column": 2,
+        "role": "output"
+       },
+       {
+        "id": "n6",
+        "label": "Oxygen",
+        "column": 2,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n4",
+        "to": "n5"
+       },
+       {
+        "from": "n4",
+        "to": "n6"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "role_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "role_invalid_case",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "CO₂",
+        "column": 0,
+        "role": "Input"
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n3",
+        "label": "Light energy",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n4",
+        "label": "Photosynthesis",
+        "column": 1,
+        "role": "process"
+       },
+       {
+        "id": "n5",
+        "label": "Glucose",
+        "column": 2,
+        "role": "output"
+       },
+       {
+        "id": "n6",
+        "label": "Oxygen",
+        "column": 2,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n4",
+        "to": "n5"
+       },
+       {
+        "from": "n4",
+        "to": "n6"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "role_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "role_invalid_not_string",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "CO₂",
+        "column": 0,
+        "role": 1
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n3",
+        "label": "Light energy",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n4",
+        "label": "Photosynthesis",
+        "column": 1,
+        "role": "process"
+       },
+       {
+        "id": "n5",
+        "label": "Glucose",
+        "column": 2,
+        "role": "output"
+       },
+       {
+        "id": "n6",
+        "label": "Oxygen",
+        "column": 2,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n4",
+        "to": "n5"
+       },
+       {
+        "from": "n4",
+        "to": "n6"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "role_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "role_invalid_null",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "CO₂",
+        "column": 0,
+        "role": null
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n3",
+        "label": "Light energy",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n4",
+        "label": "Photosynthesis",
+        "column": 1,
+        "role": "process"
+       },
+       {
+        "id": "n5",
+        "label": "Glucose",
+        "column": 2,
+        "role": "output"
+       },
+       {
+        "id": "n6",
+        "label": "Oxygen",
+        "column": 2,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n4",
+        "to": "n5"
+       },
+       {
+        "from": "n4",
+        "to": "n6"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "role_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "role_invalid_list",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "CO₂",
+        "column": 0,
+        "role": [
+         "input"
+        ]
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n3",
+        "label": "Light energy",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n4",
+        "label": "Photosynthesis",
+        "column": 1,
+        "role": "process"
+       },
+       {
+        "id": "n5",
+        "label": "Glucose",
+        "column": 2,
+        "role": "output"
+       },
+       {
+        "id": "n6",
+        "label": "Oxygen",
+        "column": 2,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n4",
+        "to": "n5"
+       },
+       {
+        "from": "n4",
+        "to": "n6"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "role_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "role_layout_input_not_first_column",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "CO₂",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n3",
+        "label": "Light energy",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n4",
+        "label": "Photosynthesis",
+        "column": 1,
+        "role": "process"
+       },
+       {
+        "id": "n5",
+        "label": "Glucose",
+        "column": 2,
+        "role": "input"
+       },
+       {
+        "id": "n6",
+        "label": "Oxygen",
+        "column": 2,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n4",
+        "to": "n5"
+       },
+       {
+        "from": "n4",
+        "to": "n6"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "role_layout"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "role_layout_output_not_last_column",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "CO₂",
+        "column": 0,
+        "role": "output"
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n3",
+        "label": "Light energy",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n4",
+        "label": "Photosynthesis",
+        "column": 1,
+        "role": "process"
+       },
+       {
+        "id": "n5",
+        "label": "Glucose",
+        "column": 2,
+        "role": "output"
+       },
+       {
+        "id": "n6",
+        "label": "Oxygen",
+        "column": 2,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n4",
+        "to": "n5"
+       },
+       {
+        "from": "n4",
+        "to": "n6"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "role_layout"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "role_layout_output_in_middle",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "CO₂",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n3",
+        "label": "Light energy",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "n4",
+        "label": "Photosynthesis",
+        "column": 1,
+        "role": "output"
+       },
+       {
+        "id": "n5",
+        "label": "Glucose",
+        "column": 2,
+        "role": "output"
+       },
+       {
+        "id": "n6",
+        "label": "Oxygen",
+        "column": 2,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n4"
+       },
+       {
+        "from": "n2",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n4",
+        "to": "n5"
+       },
+       {
+        "from": "n4",
+        "to": "n6"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "role_layout"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "role_one_column_rejected_by_edges",
+   "content": "c7",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-9cfab77a",
+     "unit_hash": "9cfab77a5b7d6e0b7e30232d9345bd4b2ea9324503753ac79f08f4cb2ad5d64b",
+     "template": "process_flow_v1",
+     "title": "Photosynthesis",
+     "plan": {
+      "nodes": [
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 0,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "w",
+        "to": "g"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "edge_not_adjacent"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "valid_steps_with_roles",
+   "content": "c5",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-6705da59",
+     "unit_hash": "6705da59e9a82c3c0e4de5c9d5b623babfd2756f2784fa7ce5e9d69bc099295a",
+     "template": "process_flow_v1",
+     "title": "How a plant makes food",
+     "plan": {
+      "nodes": [
+       {
+        "id": "le",
+        "label": "Light energy",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "w",
+        "label": "Water",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "co2",
+        "label": "Carbon dioxide",
+        "column": 0,
+        "role": "input"
+       },
+       {
+        "id": "c",
+        "label": "Chloroplast",
+        "column": 1,
+        "role": "process"
+       },
+       {
+        "id": "g",
+        "label": "Glucose",
+        "column": 2,
+        "role": "output"
+       },
+       {
+        "id": "o",
+        "label": "Oxygen",
+        "column": 2,
+        "role": "output"
+       }
+      ],
+      "edges": [
+       {
+        "from": "le",
+        "to": "c"
+       },
+       {
+        "from": "w",
+        "to": "c"
+       },
+       {
+        "from": "co2",
+        "to": "c"
+       },
+       {
+        "from": "c",
+        "to": "g"
+       },
+       {
+        "from": "c",
+        "to": "o"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-6705da59",
+        "reveal": [
+         "le",
+         "w",
+         "c"
+        ],
+        "highlight": [
+         "c"
+        ]
+       },
+       {
+        "unit_id": "2-28777074",
+        "reveal": [
+         "co2"
+        ],
+        "highlight": [
+         "co2"
+        ]
+       },
+       {
+        "unit_id": "3-c4732150",
+        "reveal": [
+         "g",
+         "o"
+        ],
+        "highlight": [
+         "g",
+         "o"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_lanes_request_response",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_lanes_steps_tcp",
+   "content": "c8",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-5fce6079",
+     "unit_hash": "5fce6079a302e2bac2dc4f807f0a07f278321c4713e858cb55e3c4a3b8d17547",
+     "template": "sequence_lanes_v1",
+     "title": "The TCP handshake",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "SYN"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "SYN-ACK"
+       },
+       {
+        "id": "m3",
+        "from": "c",
+        "to": "s",
+        "label": "ACK"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-5fce6079",
+        "reveal": [
+         "m1"
+        ],
+        "highlight": [
+         "m1"
+        ]
+       },
+       {
+        "unit_id": "2-8b17820c",
+        "reveal": [
+         "m2"
+        ],
+        "highlight": [
+         "m2"
+        ]
+       },
+       {
+        "unit_id": "3-65303cb5",
+        "reveal": [
+         "m3"
+        ],
+        "highlight": [
+         "m3"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_lanes_three_actors_repeated_labels",
+   "content": "c10",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-1b2d2f1b",
+     "unit_hash": "1b2d2f1b99986bf0ea5505ac6211d9eee960b90a1e3e9edea7628b2418b20c82",
+     "template": "sequence_lanes_v1",
+     "title": "A name lookup",
+     "plan": {
+      "lanes": [
+       {
+        "id": "b",
+        "label": "browser"
+       },
+       {
+        "id": "r",
+        "label": "resolver"
+       },
+       {
+        "id": "n",
+        "label": "name server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "q1",
+        "from": "b",
+        "to": "r",
+        "label": "query"
+       },
+       {
+        "id": "q2",
+        "from": "r",
+        "to": "n",
+        "label": "query"
+       },
+       {
+        "id": "a1",
+        "from": "n",
+        "to": "r",
+        "label": "answer"
+       },
+       {
+        "id": "a2",
+        "from": "r",
+        "to": "b",
+        "label": "answer"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "valid_lanes_eight_messages",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       },
+       {
+        "id": "m3",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m4",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       },
+       {
+        "id": "m5",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m6",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       },
+       {
+        "id": "m7",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m8",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "lanes_steps_count_dropped_static_kept",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-c5a5b813",
+        "reveal": [
+         "m1",
+         "m2"
+        ],
+        "highlight": []
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [
+     0
+    ],
+    "rejected": [
+     [
+      0,
+      "steps_count"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_lanes_extra_key",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ],
+      "edges": []
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_lanes_not_list",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": "client",
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_flow_plan_on_lanes_template",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "nodes": [
+       {
+        "id": "n1",
+        "label": "Light energy",
+        "column": 0
+       },
+       {
+        "id": "n2",
+        "label": "Water",
+        "column": 0
+       },
+       {
+        "id": "n3",
+        "label": "Chloroplast",
+        "column": 1
+       },
+       {
+        "id": "n4",
+        "label": "Glucose",
+        "column": 2
+       },
+       {
+        "id": "n5",
+        "label": "Oxygen",
+        "column": 2
+       }
+      ],
+      "edges": [
+       {
+        "from": "n1",
+        "to": "n3"
+       },
+       {
+        "from": "n2",
+        "to": "n3"
+       },
+       {
+        "from": "n3",
+        "to": "n4"
+       },
+       {
+        "from": "n3",
+        "to": "n5"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_lanes_plan_on_flow_template",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "process_flow_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_lane_extra_key",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client",
+        "x": 0
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "plan_shape_message_extra_key",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request",
+        "y": 40
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "plan_shape"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lane_count_one",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "lane_count"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lane_count_four",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       },
+       {
+        "id": "x",
+        "label": "x"
+       },
+       {
+        "id": "y",
+        "label": "y"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "lane_count"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lane_invalid_bad_id",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "Client",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "lane_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lane_invalid_duplicate_id",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "c",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "lane_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lane_invalid_duplicate_label",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "CLIENT"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "lane_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lane_invalid_label_markup",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "<client>"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "lane_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lane_invalid_label_unfit",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "aaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "lane_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lane_invalid_sends_and_receives_nothing",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       },
+       {
+        "id": "x",
+        "label": "back"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "lane_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "message_count_zero",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": []
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "message_count"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "message_count_nine",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m0",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m3",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m4",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m5",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m6",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m7",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m8",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "message_count"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "message_invalid_bad_id",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "M-1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "message_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "message_invalid_duplicate_id",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m1",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "message_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "message_invalid_id_is_a_lane_id",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "c",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "message_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "message_unknown_lane",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "zz",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "message_unknown_lane"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "message_unknown_lane_not_string",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": [
+         "c"
+        ],
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "message_unknown_lane"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "message_self",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "c",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "message_self"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "message_label_invalid",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "{request}"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_invalid"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "message_label_unfit",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "aaaaaaaaaaa bbbbbbbbbbb ccccccccccc"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_unfit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lanes_message_label_not_in_unit",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "FIN"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_not_in_unit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lanes_lane_label_not_in_unit",
+   "content": "c9",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-c5a5b813",
+     "unit_hash": "c5a5b8139d7cce8641beab45f9d51f815925412a345205a4a1d2299f0e345bee",
+     "template": "sequence_lanes_v1",
+     "title": "Request and response",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "browser"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "request"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "response"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_not_in_unit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lanes_steps_out_of_order",
+   "content": "c8",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-5fce6079",
+     "unit_hash": "5fce6079a302e2bac2dc4f807f0a07f278321c4713e858cb55e3c4a3b8d17547",
+     "template": "sequence_lanes_v1",
+     "title": "The TCP handshake",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "SYN"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "SYN-ACK"
+       },
+       {
+        "id": "m3",
+        "from": "c",
+        "to": "s",
+        "label": "ACK"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-5fce6079",
+        "reveal": [
+         "m2"
+        ],
+        "highlight": []
+       },
+       {
+        "unit_id": "2-8b17820c",
+        "reveal": [
+         "m1"
+        ],
+        "highlight": []
+       },
+       {
+        "unit_id": "3-65303cb5",
+        "reveal": [
+         "m3"
+        ],
+        "highlight": []
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_reveal"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lanes_steps_message_label_not_in_its_unit",
+   "content": "c8",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-5fce6079",
+     "unit_hash": "5fce6079a302e2bac2dc4f807f0a07f278321c4713e858cb55e3c4a3b8d17547",
+     "template": "sequence_lanes_v1",
+     "title": "The TCP handshake",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "client"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "SYN-ACK"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "SYN-ACK"
+       },
+       {
+        "id": "m3",
+        "from": "c",
+        "to": "s",
+        "label": "ACK"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-5fce6079",
+        "reveal": [
+         "m1"
+        ],
+        "highlight": [
+         "m1"
+        ]
+       },
+       {
+        "unit_id": "2-8b17820c",
+        "reveal": [
+         "m2"
+        ],
+        "highlight": [
+         "m2"
+        ]
+       },
+       {
+        "unit_id": "3-65303cb5",
+        "reveal": [
+         "m3"
+        ],
+        "highlight": [
+         "m3"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "steps_label_not_in_unit"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lanes_steps_lane_label_not_in_figure_unit",
+   "content": "c8",
+   "figures": [
+    {
+     "v": "fig1",
+     "unit_id": "1-5fce6079",
+     "unit_hash": "5fce6079a302e2bac2dc4f807f0a07f278321c4713e858cb55e3c4a3b8d17547",
+     "template": "sequence_lanes_v1",
+     "title": "The TCP handshake",
+     "plan": {
+      "lanes": [
+       {
+        "id": "c",
+        "label": "network"
+       },
+       {
+        "id": "s",
+        "label": "server"
+       }
+      ],
+      "messages": [
+       {
+        "id": "m1",
+        "from": "c",
+        "to": "s",
+        "label": "SYN"
+       },
+       {
+        "id": "m2",
+        "from": "s",
+        "to": "c",
+        "label": "SYN-ACK"
+       },
+       {
+        "id": "m3",
+        "from": "c",
+        "to": "s",
+        "label": "ACK"
+       }
+      ],
+      "steps": [
+       {
+        "unit_id": "1-5fce6079",
+        "reveal": [
+         "m1"
+        ],
+        "highlight": [
+         "m1"
+        ]
+       },
+       {
+        "unit_id": "2-8b17820c",
+        "reveal": [
+         "m2"
+        ],
+        "highlight": [
+         "m2"
+        ]
+       },
+       {
+        "unit_id": "3-65303cb5",
+        "reveal": [
+         "m3"
+        ],
+        "highlight": [
+         "m3"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "accepted": [],
+    "rejected": [
+     [
+      0,
+      "label_not_in_unit"
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -4,6 +4,8 @@ import {
   Component,
   type KeyboardEvent,
   type ReactNode,
+  Suspense,
+  lazy,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -14,6 +16,7 @@ import { GraduationCap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import AssistantResponse from "@/components/common/AssistantResponse";
+import type { NarrationSource } from "@/lib/figure-steps";
 import type { StreamEvent } from "@/features/chat/model/protocol";
 import {
   type LessonUnit,
@@ -26,15 +29,30 @@ import {
 import { normalizeMarkdownForDisplay } from "@/lib/markdown-display";
 import Tooltip from "@/shared/ui/Tooltip";
 
+// The figure validator and drawing code load on demand: a lesson without a
+// figure never fetches them. Plain React.lazy (not next/dynamic) so a failed
+// load behaves the same under every Next flavour: it rejects at render time and
+// the figure's own boundary, which must sit here outside the lazy module, drops it.
+const FigureForUnit = lazy(() => import("./FigureForUnit"));
+
 export interface LessonUnitsProps {
   /** Raw stored (or live) text. Unit spans index this, never the display text. */
   rawContent: string;
   /** Display text, rendered whole whenever units cannot be used. */
   content: string;
   lessonUnits?: LessonUnitsMeta;
+  /** Raw stored `metadata.lesson_figures`; untrusted until validated here. */
+  lessonFigures?: unknown;
+  /**
+   * Present only while the server flag `lesson_experience.figures` and the reader
+   * are on: the narration coordinator a stepped figure follows. Absent or false,
+   * no figure is read, loaded or drawn.
+   */
+  figureSource?: NarrationSource | false;
   streaming: boolean;
   /** Called for settled, non-`next` units only. */
-  onExplore?: (unit: LessonUnit, text: string) => void;
+  /** `question` is set by a figure's "Ask about this": the learner's own question about that unit. */
+  onExplore?: (unit: LessonUnit, text: string, question?: string) => void;
   /** Runs after a successful commit of authoritative, settled concept units. */
   onDisplayed?: (units: readonly LessonUnit[]) => void;
   /** Why explore is unavailable right now (shown on the disabled button). */
@@ -70,7 +88,7 @@ function WholeMessage({ content, streaming, ...rest }: LessonUnitsProps) {
 }
 
 class UnitsBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
+  { fallback: ReactNode; children: ReactNode; log?: string },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -78,7 +96,7 @@ class UnitsBoundary extends Component<
     return { failed: true };
   }
   componentDidCatch(error: unknown) {
-    console.info("[lesson-units] render failed, showing the whole message", error);
+    console.info(this.props.log ?? "[lesson-units] render failed, showing the whole message", error);
   }
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;
@@ -126,6 +144,14 @@ function LessonUnitsBody(props: LessonUnitsProps) {
       if (concepts.length) onDisplayed?.(concepts);
     }
   }, [streaming, plan.provisional, units, onDisplayed]);
+  // Figures: flag on, message settled, units authoritative, and a non-empty list
+  // stored. Anything else (flag off, no record) mounts nothing and loads nothing;
+  // a rejected record draws nothing (see `FigureForUnit`) and the unit is unchanged.
+  const { lessonFigures, figureSource } = props;
+  const figureList =
+    figureSource && !streaming && !plan.provisional && Array.isArray(lessonFigures) && lessonFigures.length
+      ? lessonFigures
+      : null;
   const unitElement = (index: number) =>
     rootRef.current?.querySelector<HTMLElement>(`[data-unit-index="${index}"]`) ?? null;
 
@@ -204,6 +230,15 @@ function LessonUnitsBody(props: LessonUnitsProps) {
               readingMaterialId={props.readingMaterialId}
               readingMaterialRevision={props.readingMaterialRevision}
             />
+            {figureList ? (
+              // No space is reserved: a figure may move the text below it when it arrives.
+              // A `next` unit never has one (the validator refuses it), so it mounts nothing visible.
+              <UnitsBoundary fallback={null} log="[lesson-figure] render_failed">
+                <Suspense fallback={null}>
+                  <FigureForUnit figures={figureList} content={rawContent} units={units} unitId={unit.id} source={figureSource as NarrationSource} onAsk={canExplore ? onExplore : undefined} />
+                </Suspense>
+              </UnitsBoundary>
+            ) : null}
             {showButton ? (
               <Tooltip label={reason || t("Explore this part")} side="top">
                 <button

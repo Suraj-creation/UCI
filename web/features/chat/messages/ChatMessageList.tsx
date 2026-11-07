@@ -44,6 +44,7 @@ import LessonContinue from "@/components/chat/home/LessonContinue";
 import LessonUnits from "@/components/chat/home/LessonUnits";
 import AssistantResponse from "@/components/common/AssistantResponse";
 import type { LessonUnit, LessonUnitsMeta } from "@/lib/lesson-units";
+import type { NarrationSource } from "@/lib/figure-steps";
 import {
   InlineFileCardProvider,
   mergeGeneratedFiles,
@@ -180,6 +181,7 @@ interface ChatMessageItem {
   content: string;
   rawContent?: string;
   lessonUnits?: LessonUnitsMeta;
+  lessonFigures?: unknown;
   capability?: string;
   events?: StreamEvent[];
   trace?: MessageTraceMetadata;
@@ -689,6 +691,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   msg,
   isStreaming,
   lessonReader,
+  figureSource,
   onExploreUnit,
   onLessonDisplayed,
   outlineStatus,
@@ -710,6 +713,7 @@ export const AssistantMessage = memo(function AssistantMessage({
     content: string;
     rawContent?: string;
     lessonUnits?: LessonUnitsMeta;
+    lessonFigures?: unknown;
     capability?: string;
     events?: StreamEvent[];
     trace?: MessageTraceMetadata;
@@ -717,8 +721,10 @@ export const AssistantMessage = memo(function AssistantMessage({
   isStreaming?: boolean;
   /** Reader flag on AND this session is in lesson mode: answers render as units. */
   lessonReader?: boolean;
+  /** Present only with the server figures flag AND `lessonReader`: the narration source figures follow. */
+  figureSource?: NarrationSource | false;
   /** Explore one settled unit of this message (Selection Tutor, anchored). */
-  onExploreUnit?: (messageId: number, unit: LessonUnit, text: string) => void;
+  onExploreUnit?: (messageId: number, unit: LessonUnit, text: string, question?: string) => void;
   onLessonDisplayed?: (messageId: number, units: readonly LessonUnit[]) => void;
   /**
    * Every mastery verdict in the conversation, by question id. Collected once
@@ -952,11 +958,13 @@ export const AssistantMessage = memo(function AssistantMessage({
       rawContent={msg.rawContent ?? msg.content}
       content={content}
       lessonUnits={msg.lessonUnits}
+      lessonFigures={msg.lessonFigures}
+      figureSource={figureSource}
       onDisplayed={exploreMessageId !== null && onLessonDisplayed ? units => onLessonDisplayed(exploreMessageId, units) : undefined}
       streaming={Boolean(isStreaming)}
       onExplore={
         onExploreUnit && exploreMessageId != null
-          ? (unit, text) => onExploreUnit(exploreMessageId, unit, text)
+          ? (unit, text, question) => onExploreUnit(exploreMessageId, unit, text, question)
           : undefined
       }
       exploreDisabledReason={
@@ -2072,6 +2080,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   onLoadMessageTrace,
   onReleaseMessageTrace,
   lessonReader = false,
+  figureSource,
   onExploreUnit,
   onLessonDisplayed,
   lessonGeneration = false,
@@ -2149,7 +2158,9 @@ export const ChatMessageList = memo(function ChatMessageList({
   onReleaseMessageTrace?: (messageId: number) => void;
   /** Reader flag on AND the session is in lesson mode. */
   lessonReader?: boolean;
-  onExploreUnit?: (messageId: number, unit: LessonUnit, text: string) => void;
+  /** Present only with the server figures flag AND `lessonReader`: the narration source figures follow. */
+  figureSource?: NarrationSource | false;
+  onExploreUnit?: (messageId: number, unit: LessonUnit, text: string, question?: string) => void;
   onLessonDisplayed?: (messageId: number, units: readonly LessonUnit[]) => void;
   /** Generation flag on AND the session in lesson mode: show Continue. */
   lessonGeneration?: boolean;
@@ -2511,6 +2522,7 @@ export const ChatMessageList = memo(function ChatMessageList({
                 msg={msg}
                 isStreaming={isActiveAssistant}
                 lessonReader={lessonReader}
+                figureSource={figureSource}
                 onExploreUnit={onExploreUnit}
                 onLessonDisplayed={onLessonDisplayed}
                 outlineStatus={outlineStatusByIndex.get(i)}

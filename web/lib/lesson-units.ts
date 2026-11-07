@@ -40,7 +40,7 @@ export interface LessonUnitsMeta {
 }
 
 // The same explicit whitespace set as the Python side (JS \s differs).
-const WS = " \\t\\n\\r\\f\\v\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff";
+export const WS = " \\t\\n\\r\\f\\v\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff";
 const WS_RUN = new RegExp(`[${WS}]+`, "g");
 const WS_LEAD = new RegExp(`^[${WS}]+`);
 const WS_TRAIL = new RegExp(`[${WS}]+$`);

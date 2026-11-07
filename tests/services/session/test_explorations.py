@@ -25,21 +25,24 @@ def _flags(monkeypatch: pytest.MonkeyPatch, explorations_on: bool) -> None:
     )
 
 
-def test_lesson_flags_default_off_and_env_override(tmp_path, monkeypatch) -> None:
+def test_lesson_flags_defaults_and_env_override(tmp_path, monkeypatch) -> None:
+    # Supported lesson features default on; typed figures are the opt-in exception.
     service = runtime_settings.RuntimeSettingsService(tmp_path, process_env={})
     assert service.load_system()["lesson_experience"] == {
-        "explorations": False,
-        "reader": False,
-        "generation": False,
-        "selection_actions": False,
-        "explainer": False,
-        "quiet": False,
-        "interactive": False,
+        "explorations": True,
+        "reader": True,
+        "generation": True,
+        "selection_actions": True,
+        "explainer": True,
+        "quiet": True,
+        "interactive": True,
+        "figures": False,
     }
     overridden = runtime_settings.RuntimeSettingsService(
-        tmp_path, process_env={"DEEPTUTOR_LESSON_EXPLORATIONS": "1"}
+        tmp_path, process_env={"DEEPTUTOR_LESSON_EXPLORATIONS": "0", "DEEPTUTOR_LESSON_FIGURES": "1"}
     )
-    assert overridden.load_system()["lesson_experience"]["explorations"] is True
+    flags = overridden.load_system()["lesson_experience"]
+    assert flags["explorations"] is False and flags["figures"] is True
 
 
 def test_extract_keeps_valid_unit_fields_and_drops_invalid() -> None:
