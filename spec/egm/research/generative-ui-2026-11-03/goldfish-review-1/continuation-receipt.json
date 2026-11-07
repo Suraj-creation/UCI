@@ -1,0 +1,26 @@
+{
+  "date_local": "2026-11-03",
+  "timezone": "Asia/Calcutta",
+  "reason": "User resumed after an interruption. Native inventory contained only root; four complete raw reports were preserved, two reports had not returned.",
+  "original_synthesizer": "/root/genui_goldfish_synthesis",
+  "replacement_synthesizer": "/root/genui_goldfish_resume",
+  "interrupted_incomplete_reviewers": [
+    "/root/genui_goldfish_synthesis/genui_migration_brainstormer",
+    "/root/genui_goldfish_synthesis/genui_structural_brainstormer"
+  ],
+  "policy": "Retry only the two missing lenses once in fresh contexts. Do not reconstruct missing reports or rerun the four completed lenses. Preserve their original reports verbatim.",
+  "preserved_raw_sha256": {
+    "raw_codebase_details.md": "beb71f7b3176fed19a46084cefbb81c8bbd6eaff6f6d4c3f190f236526e054fd",
+    "raw_comprehension.md": "ee939fc8a000756d12db53e18c5ba939d46cd003cb9d9fbff6cf26f0ac7a6746",
+    "raw_design_critic.md": "2c53e16246e135272c03a300546f5572bf7ac3847d5539637df182419e164263",
+    "raw_zoom_out.md": "7fde064b287a7851731584bedda5fb522b0bec2498124d424a864c1d3abe640b"
+  },
+  "resume_verification": {
+    "all_nine_frozen_input_hashes_unchanged": true,
+    "branch": "explainer",
+    "head": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+    "tracked_diff_empty": true,
+    "index_diff_empty": true
+  },
+  "scope": "Research and documentation only; no implementation or execution of the application."
+}

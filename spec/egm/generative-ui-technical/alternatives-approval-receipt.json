@@ -1,0 +1,83 @@
+{
+  "date": "2026-11-03",
+  "timezone": "Asia/Calcutta",
+  "branch": "openui",
+  "head": "7addfd359c540fe82609612c9ca025414ced974a",
+  "action": "Administrative approval recording and preservation verification only; work stopped.",
+  "approved_sections": [
+    "Overview & Goals",
+    "Q1-Q3 Technical Plan as an unresolved comparison",
+    "Alternatives Considered as an unselected comparison"
+  ],
+  "owner_requested_revision": false,
+  "owner_requested_revisions_used": 0,
+  "central_conclusion": "Changing the representation producer does not resolve shared semantic-correctness, durable-acceptance, persistence-coherence and bounded-history gaps.",
+  "mechanisms_selected": [],
+  "frameworks_selected": [],
+  "implementation_architecture_selected": null,
+  "all_27_findings": "Open; original IDs and severities retained",
+  "Q4_Q7": "Open and mandatory",
+  "seven_continuing_owner_requirements": "Binding and preserved",
+  "latest_reaffirmations": {
+    "1": "Markdown/native rendering remains a valid and potentially preferable solution.",
+    "2": "Deferring or rejecting richer UI remains a legitimate outcome.",
+    "3": "No richer representation is justified solely by its visual or interactive capabilities.",
+    "4": "Semantic correctness must be established independently of structural or textual matching.",
+    "5": "Technical feasibility, educational value and product readiness are separate decision requirements.",
+    "6": "The complete ordinary answer remains authoritative and independently understandable.",
+    "7": "Existing DeepTutor ownership, selected-text isolation and all [seven continuing owner requirements](technical-plan-owner-approval.md) remain binding."
+  },
+  "paper_conclusions": {
+    "Q1": "conditional",
+    "Q2": "conditional",
+    "Q3": "insufficient evidence for end-to-end bounded complete reconstruction"
+  },
+  "next_section_authorized": false,
+  "architecture_recommendation_authorized": false,
+  "implementation_plan_authorized": false,
+  "pending_approval_question": false,
+  "prior_receipt": "spec/egm/generative-ui-technical/alternatives-receipt.json",
+  "prior_receipt_sha256": "84a0a436fb533e5c1da428f7d025df2e07b33de7a416b3d85672781c51003390",
+  "effort_cap_seconds": 7200,
+  "charged_active_seconds": 5400,
+  "remaining_active_seconds": 1800,
+  "accounting": "No reset. Only this authorized administrative interval is added; owner waiting is excluded. Conservative start includes ten seconds before the first clock sample; a one-minute finishing allowance precedes rounding to five-minute blocks. Unspent budget grants no authority for another stage.",
+  "active_intervals": [
+    {
+      "conservative_start_utc": "2026-11-03T15:23:43+00:00",
+      "clock_checkpoint_utc": "2026-11-03T15:30:55+00:00",
+      "measured_elapsed_seconds": 432,
+      "charged_seconds_including_rounding_and_finalization": 600
+    },
+    {
+      "section": "Q1-Q3 Technical Plan",
+      "conservative_start_utc": "2026-11-03T15:58:20+00:00",
+      "clock_checkpoint_utc": "2026-11-03T16:38:16+00:00",
+      "measured_elapsed_seconds": 2396,
+      "charged_seconds_including_rounding_and_finalization": 2700,
+      "finalization_allowance_seconds_before_rounding": 60
+    },
+    {
+      "section": "Approval recording only",
+      "conservative_start_utc": "2026-11-03T16:48:22+00:00",
+      "clock_checkpoint_utc": "2026-11-03T16:51:05+00:00",
+      "measured_elapsed_seconds": 163,
+      "charged_seconds_including_rounding_and_finalization": 300
+    },
+    {
+      "section": "Alternatives Considered only",
+      "conservative_start_utc": "2026-11-03T17:02:16+00:00",
+      "clock_checkpoint_utc": "2026-11-03T17:22:13+00:00",
+      "measured_elapsed_seconds": 1197,
+      "charged_seconds_including_rounding_and_finalization": 1500
+    },
+    {
+      "section": "Alternatives approval administration only",
+      "conservative_start_utc": "2026-11-03T17:27:55+00:00",
+      "clock_checkpoint_utc": "2026-11-03T17:30:40+00:00",
+      "measured_elapsed_seconds": 165,
+      "charged_seconds_including_rounding_and_finalization": 300
+    }
+  ],
+  "state": "Stopped at explicit owner approval boundary. New explicit authorization is required for any future work."
+}
