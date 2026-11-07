@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Loader2, PanelRightOpen, RotateCcw, Sparkles, X } from "lucide-react";
+import { Loader2, MessageSquareText, PanelRightOpen, RotateCcw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AssistantThreadMessage } from "@/components/quiz/QuizFollowupTabBody";
 import {
@@ -199,7 +199,7 @@ export default function SelectionAnswerWindow({
           className="selection-action-label inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
           data-action-label={action}
         >
-          <Sparkles size={12} strokeWidth={2} aria-hidden="true" />
+          <MessageSquareText size={13} strokeWidth={1.7} aria-hidden="true" className="shrink-0" />
           <span id={titleId}>{actionLabel}</span>
         </span>
         <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--muted-foreground)]">

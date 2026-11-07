@@ -1,9 +1,10 @@
 "use client";
 
 import { useId } from "react";
-import { AlertCircle, Check, Loader2, LogOut, Pause, Play, RotateCw, Square, Volume2 } from "lucide-react";
+import { AlertCircle, AudioLines, BookOpen, Check, CircleStop, Headphones, Loader2, LogOut, Mic, Pause, Play, RotateCw, Volume2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ExplanationSnapshot } from "@/features/chat/model/explanation";
+import { Tooltip } from "@/shared/ui/Tooltip";
 
 type QuietLessonPlayerProps = {
   snapshot: ExplanationSnapshot;
@@ -52,43 +53,59 @@ export function QuietLessonPlayer({ snapshot, mode, onPause, onResume, onStop, o
     : !enabled ? t("Lesson access could not be confirmed. Reopen the lesson to retry audio, or continue reading.")
     : failed ? speechError ?? t("Audio lesson paused. Retry or continue reading.")
     : completed ? t("Choose Continue in the lesson when you are ready.") : null;
-  const StatusIcon = failed ? AlertCircle : preparing ? Loader2 : completed ? Check : Volume2;
-  const buttonClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] disabled:cursor-not-allowed disabled:opacity-50";
+  const StatusIcon = failed ? AlertCircle : preparing ? Loader2 : completed ? Check
+    : phase === "capturing" ? Mic : playing ? Volume2 : phase === "stopped" ? CircleStop : Pause;
+  const ModeIcon = interactive ? AudioLines : Headphones;
+  const exitLabel = interactive ? t("Exit Interactive mode") : t("Exit Quiet mode");
+  const buttonClass = "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)] disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11";
 
   return (
     <div className="mx-auto w-full max-w-[960px] shrink-0 px-4 pt-3 sm:px-6">
       <div role="group" aria-label={lessonLabel} aria-describedby={detail ? detailId : undefined}
-        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--border)] bg-[var(--secondary)] px-3 py-2 text-[var(--foreground)]">
-        <div className="flex min-w-0 flex-[1_1_14rem] items-center gap-3">
-          <StatusIcon size={18} aria-hidden="true"
-            className={`shrink-0 ${failed ? "text-[var(--destructive)]" : "text-[var(--primary)]"} ${preparing ? "motion-safe:animate-spin" : ""}`} />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-sm font-medium">{lessonLabel}</span>
-              {context ? <span className="text-xs text-[var(--muted-foreground)]">{context}</span> : null}
-            </div>
-            <div role="status" aria-live="polite" aria-atomic="true" className="text-xs leading-5 text-[var(--muted-foreground)]">{status}</div>
+        className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[var(--border)]/60 bg-[var(--card)] px-3 py-2 text-[var(--foreground)] shadow-[0_1px_3px_rgba(0,0,0,0.025)]">
+        <div className="flex min-w-0 flex-[1_1_13rem] items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--muted)]/60 text-[var(--muted-foreground)]">
+            <ModeIcon size={15} strokeWidth={1.7} aria-hidden="true" />
+          </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="whitespace-nowrap text-xs font-medium leading-5">{lessonLabel}</span>
+            {context ? <span className="text-[11px] leading-5 text-[var(--muted-foreground)]">{context}</span> : null}
           </div>
         </div>
-        <div className="ms-auto flex max-w-full flex-wrap items-center gap-1">
-          {!completed ? <button type="button" onClick={running ? onPause : onResume}
-            disabled={!running && !canResume}
-            className={`${buttonClass} bg-[var(--foreground)] text-[var(--background)] enabled:hover:opacity-90`}>
-            {running ? <Pause size={15} aria-hidden="true" /> : failed ? <RotateCw size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
-            {running ? t("Pause") : failed ? t("Retry") : t("Resume")}
-          </button> : null}
-          <button type="button" onClick={onStop} disabled={phase === "stopped" || completed}
-            className={`${buttonClass} enabled:hover:bg-[var(--muted)]`}>
-            <Square size={14} aria-hidden="true" />{t("Stop")}
-          </button>
-          <button type="button" onClick={onExit} className={`${buttonClass} enabled:hover:bg-[var(--muted)]`}>
-            <LogOut size={15} aria-hidden="true" />{interactive ? t("Exit Interactive mode") : t("Exit Quiet mode")}
-          </button>
+        <div className="ms-auto flex max-w-full flex-wrap items-center gap-2">
+          <div role="status" aria-live="polite" aria-atomic="true"
+            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] leading-4 ${failed ? "bg-[var(--destructive)]/[0.06] text-[var(--destructive)]" : "text-[var(--muted-foreground)]"}`}>
+            <StatusIcon size={12} strokeWidth={1.8} aria-hidden="true" className={`shrink-0 ${preparing ? "motion-safe:animate-spin" : ""}`} />
+            {status}
+          </div>
+          <div className="flex items-center gap-1">
+            {!completed ? <button type="button" onClick={running ? onPause : onResume}
+              disabled={!running && !canResume}
+              className={`${buttonClass} border border-[var(--border)]/70 bg-[var(--muted)]/45 enabled:hover:border-[var(--border)] enabled:hover:bg-[var(--muted)]`}>
+              {running ? <Pause size={14} strokeWidth={1.8} aria-hidden="true" /> : failed ? <RotateCw size={14} strokeWidth={1.8} aria-hidden="true" /> : <Play size={14} strokeWidth={1.8} aria-hidden="true" />}
+              {running ? t("Pause") : failed ? t("Retry") : t("Resume")}
+            </button> : null}
+            <Tooltip label={t("Stop")} side="bottom">
+              <button type="button" onClick={onStop} disabled={phase === "stopped" || completed} aria-label={t("Stop")}
+                className={`${buttonClass} w-8 px-0 text-[var(--muted-foreground)] enabled:hover:bg-[var(--muted)] enabled:hover:text-[var(--foreground)]`}>
+                <CircleStop size={16} strokeWidth={1.7} aria-hidden="true" />
+              </button>
+            </Tooltip>
+            <span aria-hidden="true" className="mx-1 h-4 w-px bg-[var(--border)]/70" />
+            <Tooltip label={exitLabel} side="bottom">
+              <button type="button" onClick={onExit} aria-label={exitLabel}
+                className={`${buttonClass} w-8 px-0 text-[var(--muted-foreground)] enabled:hover:bg-[var(--muted)] enabled:hover:text-[var(--foreground)]`}>
+                <LogOut size={15} strokeWidth={1.7} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </div>
         </div>
-        {detail ? <div id={detailId} className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--border)] pt-2 text-xs leading-5">
+        {detail ? <div id={detailId} className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--border)]/40 pt-1.5 text-[11px] leading-5">
           <p className="min-w-0 flex-[1_1_14rem] text-[var(--muted-foreground)]">{detail}</p>
           {failed ? <button type="button" onClick={onExit}
-            className={`${buttonClass} underline underline-offset-4 enabled:hover:bg-[var(--muted)]`}>{t("Continue reading")}</button> : null}
+            className={`${buttonClass} !h-6 text-[var(--muted-foreground)] enabled:hover:bg-[var(--muted)] enabled:hover:text-[var(--foreground)] [@media(pointer:coarse)]:!h-11`}>
+            <BookOpen size={13} strokeWidth={1.7} aria-hidden="true" />{t("Continue reading")}
+          </button> : null}
         </div> : null}
       </div>
     </div>

@@ -9,7 +9,10 @@ state, labelled recognized-text fields and deliberate text recovery. Pending
 routing, retained and unconfirmed requests cannot be resent through this surface.
 `LearningModePicker` provides native radio choices for Chat, Step by step, Quiet
 and Interactive in Home. Selecting a choice starts no work; Send and Enter use
-the selected path. Unavailable choices remain visible and disabled. Existing
+the selected path. Unavailable choices remain visible and disabled. The
+choices render as a compact, horizontally centered icon group inside the composer;
+each retains a localized accessible name and a tooltip with its mode description.
+The selected mode hint remains available to screen readers. Existing
 non-Home composer callers retain their prior controls. Interactive uses the same
 ordinary-recorder exclusion as Quiet, including before its first lesson starts.
 Quiet remains microphone-independent and its existing ordinary-recorder exclusion
@@ -190,6 +193,7 @@ Mounted by `ChatWorkspace` only while `GET /api/sessions/capabilities` lists `se
   - The tab's `tutorNesting` is `{depth: existing anchor depth ?? parent depth + 1, crumbs: [...parent crumbs, parent quote], parentTabId, root: parent root}`.
   - A root tab gets `{depth: 1, crumbs: [], parentTabId: null, root: {messageId, unitId}}`; the active context's depth is then replaced by the listed anchor depth when the server lists the thread.
 - **Wiring into the body.** `QuizFollowupTabBody` receives `lessonReader` (from the reader capability), `onOpenNested` (only while the explorations flag is on) and `onBack` (only while the parent tab is open).
+- **Selection answer heading.** The action label (including Explain) keeps its localized text and uses a restrained message-with-text icon in place of the sparkle mark.
 - **Storage.** Only tabs with no `parentTabId` are persisted; nested tabs are not restored on reload.
 
 ### Lesson Continue control (PR3, spec/egm/design_draft.md TP4.4)

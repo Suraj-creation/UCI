@@ -433,7 +433,11 @@ shown as appropriate; Stop and explicit Exit remain separate. Resume/Retry obey
 the existing enabled, source, job and checkpoint-conflict guards. Failures keep
 the text lesson and offer Continue reading through the existing mode-exit
 handler. The player never advances a batch or completes a concept itself.
-Controls use visible labels, keyboard focus rings and 44px minimum height, with
+The player uses a slim, wrapping toolbar with a mode icon, concept context,
+inline status, and a compact labelled Pause/Resume/Retry button. Stop and Exit
+use icon buttons with localized accessible names and tooltips; recovery guidance
+and Continue reading occupy a secondary row only when needed. Controls retain
+keyboard focus rings and 44px minimum touch targets on coarse pointers, with
 a polite atomic status announcement. Existing I4-I6 ownership and playback
 delivery requirements remain unchanged.
 
