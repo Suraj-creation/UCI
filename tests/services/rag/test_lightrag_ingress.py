@@ -142,7 +142,10 @@ def test_bundle_payload_rejects_a_symlinked_parent(tmp_path: Path) -> None:
     markdown = staged.bundle_dir / "markdown.utf8"
     markdown.unlink()
     nested = staged.bundle_dir / "nested"
-    nested.symlink_to(outside, target_is_directory=True)
+    try:
+        nested.symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("Creating symlinks is unavailable on this platform")
     manifest = json.loads(staged.manifest_path.read_text(encoding="utf-8"))
     manifest["markdown"]["path"] = "nested/payload"
     staged.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -164,7 +167,10 @@ def test_source_and_assets_reject_links(tmp_path: Path) -> None:
     assets = tmp_path / "assets"
     assets.mkdir()
     (assets / "outside.png").write_bytes(b"image")
-    (assets / "link.png").symlink_to(assets / "outside.png")
+    try:
+        (assets / "link.png").symlink_to(assets / "outside.png")
+    except OSError:
+        pytest.skip("Creating symlinks is unavailable on this platform")
     with pytest.raises(ingress.IngressError, match="symbolic link"):
         ingress.freeze_document(tmp_path / "version-symlink", ordinary, _structured(assets))
 
@@ -326,7 +332,8 @@ def test_authenticated_current_mineru_golden_maps_from_public_artifacts(tmp_path
     document = sidecar.build_ir(manifest, bundle)
 
     assert document.doc_title == "original"
-    assert document.blocks[0].heading == "AVEN LightRAG Bridge Fixture"
+    # The captured service output predates the product rename and must stay byte-identical.
+    assert document.blocks[0].heading == "DeepTutor LightRAG Bridge Fixture"
     assert document.blocks[0].tables[0].caption == "Table 1. Retrieval engine paths"
     assert "E = m c" in document.blocks[0].equations[0].latex
     assert document.blocks[0].drawings[0].caption == "Figure 1. Synthetic trend chart."

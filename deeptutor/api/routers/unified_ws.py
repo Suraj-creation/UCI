@@ -251,7 +251,8 @@ async def unified_websocket(ws: WebSocket) -> None:
                         str(exc),
                         error_code=(
                             "active_turn_conflict"
-                            if msg.get("explanation_intent") or msg.get("explanation_request") is not None
+                            if msg.get("explanation_intent")
+                            or msg.get("explanation_request") is not None
                             else "start_turn_rejected"
                         ),
                         session_id=str(msg.get("session_id") or ""),

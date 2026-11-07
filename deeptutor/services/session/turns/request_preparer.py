@@ -169,8 +169,11 @@ class TurnRequestPreparer:
             if not all(
                 callable(getattr(self.store, name, None))
                 for name in (
-                    "reserve_submission", "submission_turn", "retire_submission",
-                    "begin_explainer_turn", "run_explainer_admission_effect",
+                    "reserve_submission",
+                    "submission_turn",
+                    "retire_submission",
+                    "begin_explainer_turn",
+                    "run_explainer_admission_effect",
                 )
             ):
                 raise NotImplementedError(
@@ -801,17 +804,23 @@ class TurnRequestPreparer:
             # execution task had started. Include them in guarded admission so
             # a delayed obsolete caller cannot overwrite a newer turn's context.
             for key in (
-                "notebook_references", "history_references", "book_references",
+                "notebook_references",
+                "history_references",
+                "book_references",
                 "reading_references",
-                "question_notebook_references", "partner_group_references",
+                "question_notebook_references",
+                "partner_group_references",
             ):
                 preference_update[key] = list(payload.get(key) or [])
             preference_update["workspace_dependencies"] = {
                 key: list(payload.get(key) or [])
                 for key in (
-                    "notebook_references", "history_references", "book_references",
+                    "notebook_references",
+                    "history_references",
+                    "book_references",
                     "reading_references",
-                    "question_notebook_references", "knowledge_bases",
+                    "question_notebook_references",
+                    "knowledge_bases",
                 )
             }
         lease = None
@@ -876,13 +885,16 @@ class TurnRequestPreparer:
                 if guarded:
                     ownership = (
                         {
-                            "turn_id": lease.turn_id, "owner_id": lease.owner_id,
+                            "turn_id": lease.turn_id,
+                            "owner_id": lease.owner_id,
                             "fencing_token": lease.fencing_token,
                         }
-                        if lease is not None else {}
+                        if lease is not None
+                        else {}
                     )
                     turn = await self.store.begin_explainer_turn(
-                        session["id"], capability=capability,
+                        session["id"],
+                        capability=capability,
                         submission_id=payload["client_submission_id"],
                         preference_patch=(
                             None
@@ -1030,6 +1042,7 @@ class TurnRequestPreparer:
                             raise RuntimeError("Turn ownership was lost during admission.")
                         lease = renewed
                 if guarded and (task_links is not None or reading_catalog is not None):
+
                     def write_local_dependencies():
                         # Both writers use separate local databases and never
                         # call back into the session store. The store's gate
@@ -1040,16 +1053,20 @@ class TurnRequestPreparer:
                             )
                         if reading_catalog is not None:
                             reading_catalog.attach_session(
-                                reading_workspace_id, session["id"],
+                                reading_workspace_id,
+                                session["id"],
                                 title=str(session.get("title") or "New reading conversation"),
                                 active_material_id=reading_material_id or None,
                             )
 
                     linking = asyncio.create_task(
                         self.store.run_explainer_admission_effect(
-                            session["id"], submission_id=payload["client_submission_id"],
-                            turn_id=turn["id"], owner_id=lease.owner_id,
-                            fencing_token=lease.fencing_token, effect=write_local_dependencies,
+                            session["id"],
+                            submission_id=payload["client_submission_id"],
+                            turn_id=turn["id"],
+                            owner_id=lease.owner_id,
+                            fencing_token=lease.fencing_token,
+                            effect=write_local_dependencies,
                         )
                     )
                     try:
@@ -1132,8 +1149,10 @@ class TurnRequestPreparer:
         finally:
             await stop_admission_renewal()
             if (
-                guarded and not owner_transferred
-                and lease is not None and self.coordinator is not None
+                guarded
+                and not owner_transferred
+                and lease is not None
+                and self.coordinator is not None
             ):
                 with contextlib.suppress(Exception):
                     await self.coordinator.release_turn(lease)

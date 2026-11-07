@@ -141,6 +141,12 @@ async def test_exec_tool_reports_missing_artifacts_after_success(
 async def test_exec_tool_runs_python_source_by_default(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # These assert the POSIX command the Linux sandbox receives; the Windows
+    # command shape is pinned by test_exec_tool_uses_windows_shell_syntax.
+    import deeptutor.tools.exec_tool as exec_module
+
+    monkeypatch.setattr(exec_module.sys, "platform", "linux")
+
     path_service = PathService(workspace_root=tmp_path / "data")
     code_workdir = path_service.get_task_workspace("chat", "turn_1") / "code_runs"
     captured: dict[str, Any] = {}
@@ -457,6 +463,12 @@ async def test_web_search_tool_wraps_sync_function(monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.asyncio
 async def test_exec_tool_runs_python_via_sandbox(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # These assert the POSIX command the Linux sandbox receives; the Windows
+    # command shape is pinned by test_exec_tool_uses_windows_shell_syntax.
+    import deeptutor.tools.exec_tool as exec_module
+
+    monkeypatch.setattr(exec_module.sys, "platform", "linux")
+
     from pathlib import Path
 
     path_service = PathService(workspace_root=tmp_path / "data")
@@ -528,6 +540,12 @@ async def test_exec_tool_warns_when_no_artifacts_are_generated(
 
 @pytest.mark.asyncio
 async def test_exec_tool_compiles_cpp(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # These assert the POSIX command the Linux sandbox receives; the Windows
+    # command shape is pinned by test_exec_tool_uses_windows_shell_syntax.
+    import deeptutor.tools.exec_tool as exec_module
+
+    monkeypatch.setattr(exec_module.sys, "platform", "linux")
+
     from pathlib import Path
 
     path_service = PathService(workspace_root=tmp_path / "data")

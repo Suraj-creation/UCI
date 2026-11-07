@@ -114,7 +114,8 @@ async def test_only_one_process_can_begin_an_active_turn_per_session(tmp_path) -
     ]
     try:
         start_path.touch()
-        completed = [process.communicate(timeout=30) for process in processes]
+        # Each child imports the package first; on Windows under load that alone can take tens of seconds.
+        completed = [process.communicate(timeout=120) for process in processes]
     finally:
         for process in processes:
             if process.poll() is None:

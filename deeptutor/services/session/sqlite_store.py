@@ -1755,8 +1755,10 @@ class SQLiteSessionStore:
             scope = get_workspace_scope()
             workspace_id = scope.workspace_id if scope is not None else ""
             if (
-                session is None or session["deleted_at"] is not None
-                or reservation is None or turn is None
+                session is None
+                or session["deleted_at"] is not None
+                or reservation is None
+                or turn is None
                 or reservation["session_id"] != session_id
                 or reservation["turn_id"] != turn_id
                 or reservation["superseded_by"]
@@ -1786,7 +1788,12 @@ class SQLiteSessionStore:
     ) -> None:
         await self._run(
             self._run_explainer_admission_effect_sync,
-            session_id, submission_id, turn_id, owner_id, fencing_token, effect,
+            session_id,
+            submission_id,
+            turn_id,
+            owner_id,
+            fencing_token,
+            effect,
         )
 
     async def create_turn(
@@ -2485,9 +2492,19 @@ class SQLiteSessionStore:
                     compressed_summary, summary_up_to_msg_id, preferences_json
                 ) VALUES (?, ?, ?, ?, '', 0, ?)
                 """,
-                (session_id, safe_title, created_at, updated_at,
-                 _json_dumps({key: value for key, value in (preferences or {}).items()
-                              if key != "learning_experience"})),
+                (
+                    session_id,
+                    safe_title,
+                    created_at,
+                    updated_at,
+                    _json_dumps(
+                        {
+                            key: value
+                            for key, value in (preferences or {}).items()
+                            if key != "learning_experience"
+                        }
+                    ),
+                ),
             )
             prev_id: int | None = None
             count = 0
@@ -3510,7 +3527,9 @@ class SQLiteSessionStore:
             revision = 0
             if "learning_experience" in prefs:
                 try:
-                    revision = LearningExperienceCheckpoint.model_validate(prefs["learning_experience"]).revision
+                    revision = LearningExperienceCheckpoint.model_validate(
+                        prefs["learning_experience"]
+                    ).revision
                 except (ValidationError, TypeError, ValueError) as exc:
                     raise CheckpointConflict(None, invalid=True) from exc
             if revision == MAX_SAFE_REVISION:
@@ -3521,15 +3540,20 @@ class SQLiteSessionStore:
                 {**draft.model_dump(), "revision": revision + 1}
             ).model_dump()
             prefs["learning_experience"] = accepted
-            conn.execute("UPDATE sessions SET preferences_json=?, updated_at=? WHERE id=?",
-                         (_json_dumps(prefs), time.time(), session_id))
+            conn.execute(
+                "UPDATE sessions SET preferences_json=?, updated_at=? WHERE id=?",
+                (_json_dumps(prefs), time.time(), session_id),
+            )
             return accepted
 
     async def compare_and_swap_learning_experience(
         self, session_id: str, expected_revision: int, checkpoint: dict[str, Any]
     ) -> dict[str, Any]:
         return await self._run(
-            self._compare_and_swap_learning_experience_sync, session_id, expected_revision, checkpoint
+            self._compare_and_swap_learning_experience_sync,
+            session_id,
+            expected_revision,
+            checkpoint,
         )
 
     async def update_session_preferences(
@@ -3543,8 +3567,11 @@ class SQLiteSessionStore:
             return None
         session["messages"] = await self.get_messages(session_id)
         redact_private_message_metadata(session["messages"])
-        session["active_turns"] = [turn for turn in await self.list_active_turns(session_id)
-                                   if turn.get("capability") != "explanation_narration"]
+        session["active_turns"] = [
+            turn
+            for turn in await self.list_active_turns(session_id)
+            if turn.get("capability") != "explanation_narration"
+        ]
         return session
 
     # ── Notebook entries ──────────────────────────────────────────────

@@ -324,7 +324,7 @@ This contract owns 32 eligible files, including nested modules/assets listed bel
 - **State (`ChatStateAdapter.tsx`).**
   - `MessageItem.lessonUnits?: LessonUnitsMeta`; the session entry and `ChatState` carry `lessonMode` (`preferences.lesson_mode`), set on load and by `SET_LESSON_MODE`.
   - Hydration keeps `rawContent` (the raw stored text) for assistant rows and copies `metadata.lesson_units`. Spans index `rawContent`, never the display `content`.
-  - `RECONCILE_TURN` carries `lessonUnits` from the DONE metadata and trims the live `rawContent` so its outer whitespace matches the server's stripped text.
+  - `RECONCILE_TURN` carries `lessonUnits` (and `lessonFigures`, set only next to units, from the figure writer) from the DONE metadata and trims the live `rawContent` so its outer whitespace matches the server's stripped text.
   - `cancelStreamingTurn` refetches after `STREAM_END(cancelled)` so the stored units and the message id arrive. The server stores the partial before it closes the turn, so the client polls `getSession` with delays `CANCEL_REFETCH_DELAYS_MS` (0, 0.3, 0.7, 1.5, 3 s) until the session lists no active turn, then calls `loadSessionRef.current(sessionId, { revalidate: true })`. Refetching earlier would replace the partial on screen with a transcript that does not have it yet. If the server never settles, nothing is refetched: the partial stays as shown, readable, with provisional units that cannot be explored.
   - `setLessonMode(enabled)` calls `updateSessionLessonMode` and stores the saved value.
 - **`ChatWorkspace`.**
@@ -419,7 +419,7 @@ and passed through the existing playback callback. It does not acquire a
 microphone, inspect input/headset devices, grant run authority, or complete a
 concept. All existing intent/attempt/source fences still apply.
 
-`components/QuietLessonPlayer.tsx` presents the existing coordinator snapshot in
+`components/QuietLessonPlayer.tsx` (loaded on demand by `ChatWorkspace` through `next/dynamic`, outside the static `/chat` bundle, and preloaded once Quiet or Interactive is allowed) presents the existing coordinator snapshot in
 one labelled control group below the chat header, outside both the transcript
 scrollport and the composer. It occupies normal flex flow, reserves its own
 height, and wraps within the lesson pane when the tutor or sidebar is open.

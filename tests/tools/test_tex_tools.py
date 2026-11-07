@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
+import sys
 import tarfile
 from unittest.mock import MagicMock
 import zipfile
@@ -309,6 +310,10 @@ class TestFindMainTex:
         found = downloader._find_main_tex(tmp_path)
         assert found is not None and found.name == "Main.tex"
 
+    @pytest.mark.skipif(
+        sys.platform == "win32",
+        reason="NTFS globbing is case-insensitive, so *.tex also matches MAIN.TEX",
+    )
     def test_uppercase_extension_file_is_invisible(
         self, downloader: TexDownloader, tmp_path: Path
     ) -> None:

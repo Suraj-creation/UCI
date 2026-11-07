@@ -66,7 +66,10 @@ def test_frontend_asset_resolution_rejects_symlinks(tmp_path: Path) -> None:
     outside = tmp_path / "outside.js"
     outside.write_text("outside", encoding="utf-8")
     (root / "app.js").unlink()
-    (root / "app.js").symlink_to(outside)
+    try:
+        (root / "app.js").symlink_to(outside)
+    except OSError:
+        pytest.skip("Creating symlinks is unavailable on this platform")
     page = parse_frontend_page_manifest(_page())
 
     with pytest.raises(FrontendPageError, match="symlinks"):

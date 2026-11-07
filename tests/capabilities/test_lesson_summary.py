@@ -38,7 +38,9 @@ def _run(coro):
     return asyncio.run(coro)
 
 
-def _thread(store, parent: str, root: str, source: int, quote: str, depth: int, exchange: list) -> str:
+def _thread(
+    store, parent: str, root: str, source: int, quote: str, depth: int, exchange: list
+) -> str:
     child = _run(store.ensure_session(None))["id"]
     _run(
         store.update_session_preferences(
@@ -65,7 +67,9 @@ def _lesson(store) -> tuple[str, int]:
     lesson = _run(store.ensure_session(None))["id"]
     _run(store.add_message(lesson, "user", "teach me recursion"))
     stretch = _run(
-        store.add_message(lesson, "assistant", "**1. Base case** ...\n\nNext: the call stack", metadata=STRETCH)
+        store.add_message(
+            lesson, "assistant", "**1. Base case** ...\n\nNext: the call stack", metadata=STRETCH
+        )
     )
     return lesson, stretch
 
@@ -73,16 +77,37 @@ def _lesson(store) -> tuple[str, int]:
 def test_golden_summary_orders_unresolved_then_recent_and_reports_facts_only(store) -> None:
     lesson, stretch = _lesson(store)
     a = _thread(
-        store, lesson, lesson, stretch, "base case", 1,
-        [("user", "Why does it stop?", None), ("assistant", "It stops because the input is small. More.", "completed")],
+        store,
+        lesson,
+        lesson,
+        stretch,
+        "base case",
+        1,
+        [
+            ("user", "Why does it stop?", None),
+            ("assistant", "It stops because the input is small. More.", "completed"),
+        ],
     )
     _thread(
-        store, lesson, lesson, stretch, "recursive step", 1,
+        store,
+        lesson,
+        lesson,
+        stretch,
+        "recursive step",
+        1,
         [("user", "How is it smaller?", None), ("assistant", "Partial", "cancelled")],
     )
     _thread(  # nested under A; its reply was written before turn_status existed
-        store, a, lesson, 0, "input is small", 2,
-        [("user", "What counts as small?", None), ("assistant", "Anything you can answer directly. Yes.", None)],
+        store,
+        a,
+        lesson,
+        0,
+        "input is small",
+        2,
+        [
+            ("user", "What counts as small?", None),
+            ("assistant", "Anything you can answer directly. Yes.", None),
+        ],
     )
     _thread(store, lesson, lesson, 99999, "elsewhere", 1, [("user", "Not on this path", None)])
 
@@ -130,11 +155,16 @@ def test_unresolved_rules_and_cutoff(store) -> None:
 
 def test_running_tutor_turn_is_unresolved_but_marked_in_progress(store) -> None:
     lesson, stretch = _lesson(store)
-    child = _thread(store, lesson, lesson, stretch, "call stack", 1, [("user", "Where is it stored?", None)])
+    child = _thread(
+        store, lesson, lesson, stretch, "call stack", 1, [("user", "Where is it stored?", None)]
+    )
     _thread(store, lesson, lesson, stretch, "base case", 1, [("user", "Why stop?", None)])
     _run(store.create_turn(child, capability="chat"))
     text = _run(build_exploration_summary(store, lesson, stretch))["text"]
-    assert '"call stack" the learner asked: "Where is it stored?" — an answer was still in progress.' in text
+    assert (
+        '"call stack" the learner asked: "Where is it stored?" — an answer was still in progress.'
+        in text
+    )
     assert '"base case" the learner asked: "Why stop?" — no answer was completed.' in text
 
 
@@ -142,9 +172,16 @@ def test_budget_and_invalid_stretch(store) -> None:
     lesson, stretch = _lesson(store)
     for i in range(40):
         _thread(
-            store, lesson, lesson, stretch, f"term {i}", 1,
-            [("user", f"A fairly long question number {i} about this term " * 3, None),
-             ("assistant", "Answer.", "completed")],
+            store,
+            lesson,
+            lesson,
+            stretch,
+            f"term {i}",
+            1,
+            [
+                ("user", f"A fairly long question number {i} about this term " * 3, None),
+                ("assistant", "Answer.", "completed"),
+            ],
         )
     result = _run(build_exploration_summary(store, lesson, stretch))
     assert result["omitted"] > 0

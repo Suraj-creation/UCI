@@ -217,6 +217,8 @@ export interface SessionViewerPanelHandle {
   openSelectionTutorTab(
     selection: SelectionTutorContext,
     language: string,
+    /** The learner's own question (a figure's "Ask about this"), sent instead of the automatic explanation. */
+    question?: string,
   ): void;
   /**
    * Finds the passage's existing Little Aven thread (or places a new tab for
@@ -702,16 +704,21 @@ function SessionViewerPanelInner(
       selection: SelectionTutorContext,
       language: string,
       parent?: { tabId: string; context: QuizFollowupTabContext },
+      // A figure's "Ask about this": sent instead of the automatic explanation, as a follow-up
+      // even when the thread already has answers. Kept in every retry, so a failure loses no draft.
+      question?: string,
     ): void => {
       if (!normalizeSelectedText(selection.selectedText)) return;
       const key = selectionTutorKey(normalizeSelectedText(selection.selectedText), selection.parentSessionId ?? sessionId, selection.sourceMessageId, selection.unitId);
-      if (pendingActivation.current === key) return;
-      pendingActivation.current = key;
+      const pending = question ? `${key}
+${question}` : key;
+      if (pendingActivation.current === pending) return;
+      pendingActivation.current = pending;
       const sequence = ++activationRef.current;
       const scope = panelScope;
       const observer = followup?.getTutorExplanationObserver?.()?.begin(selection);
       const current = () => mountedRef.current && activationRef.current === sequence && scopeRef.current === scope && (!observer || observer.current());
-      setPreparation({ error: false, retry: () => openTutorTab(selection, language, parent) });
+      setPreparation({ error: false, retry: () => openTutorTab(selection, language, parent, question) });
       onAutoOpen();
       const lookup = loadExplorations().then(async ({ caps, rows, failed }) => {
         if (failed && caps.explainer === true) throw new Error("Exploration lookup failed");
@@ -763,8 +770,9 @@ function SessionViewerPanelInner(
       // need the server's grounding capability, which is not known yet).
       let fallbackTabId: string | null = null;
       const timer = setTimeout(() => {
-        // Only the explicitly disabled legacy manual path may speculate.
-        if (lessonCapsRef.current && lessonCapsRef.current.explainer !== true) fallbackTabId = place(false, undefined)?.id ?? null;
+        // Only the explicitly disabled legacy manual path may speculate, and never with a
+        // figure question: it is sent once the lookup says where (below), so it is never lost.
+        if (!question && lessonCapsRef.current && lessonCapsRef.current.explainer !== true) fallbackTabId = place(false, undefined)?.id ?? null;
       }, TUTOR_LOOKUP_WAIT_MS);
       void lookup.then(async ({ caps, existing }) => {
         clearTimeout(timer);
@@ -775,32 +783,53 @@ function SessionViewerPanelInner(
           const tab = place(caps.grounded_exploration_anchors, existing);
           if (!tab || tab.kind !== "selection-tutor") return;
           if (!followup || !caps.reader || !caps.explorations || !caps.grounded_exploration_anchors
-            || !caps.selection_actions?.includes("explain") || selection.sourceMessageRole !== "assistant"
+            || !question && !caps.selection_actions?.includes("explain") || selection.sourceMessageRole !== "assistant"
             || !selection.sourceMessageId || !parent && visibleMessageIds && !visibleMessageIds.includes(selection.sourceMessageId)
             || existing && existing.anchor_state !== "source_present") {
             observer?.failed();
-            setPreparation({ error: true, message: t("Automatic explanation is unavailable for this passage. You can ask Little Aven in text."),
-              retry: () => openTutorTab(selection, language, parent) });
+            // A figure question was typed already, so "ask in text" would be wrong advice: say the thread did not open.
+            setPreparation({ error: true, message: question ? undefined : t("Automatic explanation is unavailable for this passage. You can ask Little Aven in text."),
+              retry: () => openTutorTab(selection, language, parent, question) });
             return;
           }
           if (existing) await loadFollowupThread(followup, tab.context.questionKey, existing.session_id, current);
           if (!current()) return;
           observer?.ready(tab.context);
           const thread = followup.getThread(tab.context.questionKey);
+          if (question && thread.isStreaming) {
+            observer?.failed();
+            setPreparation({ error: true, message: t("Little Aven is still answering about this passage. Wait for that answer, then try again."),
+              retry: () => openTutorTab(selection, language, parent, question) });
+            return;
+          }
           // Reopen/repeated activation uses the existing answer or pending work.
-          if (thread.isStreaming || thread.messages.some(message => message.role === "assistant" && message.content.trim())) return;
+          if (!question && (thread.isStreaming || thread.messages.some(message => message.role === "assistant" && message.content.trim()))) return;
           const fresh = await getLessonCapabilities({ fresh: true });
           if (!current()) return;
           if (!fresh.explainer || !fresh.reader || !fresh.explorations || !fresh.grounded_exploration_anchors
-            || !fresh.selection_actions?.includes("explain")) throw new Error("Automatic expansion unavailable");
+            || !question && !fresh.selection_actions?.includes("explain")) throw new Error("Automatic expansion unavailable");
           if (!followup.sendMessage({ questionKey: tab.context.questionKey, sessionId: existing?.session_id,
             clientSubmissionId: randomUuid(),
-            content: t(SELECTION_ACTION_REQUESTS.explain), attachments: [], language,
-            config: buildSelectionTutorConfig(tab.context.tutorSelection!, "explain") })) throw new Error("Expansion refused");
+            content: question ?? t(SELECTION_ACTION_REQUESTS.explain), attachments: [], language,
+            config: buildSelectionTutorConfig(tab.context.tutorSelection!, question ? undefined : "explain") })) throw new Error("Expansion refused");
           return;
         }
         if (fallbackTabId === null) {
-          place(caps.grounded_exploration_anchors, existing);
+          const tab = place(caps.grounded_exploration_anchors, existing);
+          if (!question) return;
+          // Without the explainer the tab is the manual path; a figure question is still sent from it,
+          // and a question that cannot be sent shows an error with Retry instead of vanishing.
+          if (!followup || tab?.kind !== "selection-tutor") throw new Error("Question thread unavailable");
+          if (existing) await loadFollowupThread(followup, tab.context.questionKey, existing.session_id, current);
+          if (!current()) return;
+          if (followup.getThread(tab.context.questionKey).isStreaming) {
+            setPreparation({ error: true, message: t("Little Aven is still answering about this passage. Wait for that answer, then try again."),
+              retry: () => openTutorTab(selection, language, parent, question) });
+            return;
+          }
+          if (!followup.sendMessage({ questionKey: tab.context.questionKey, sessionId: existing?.session_id,
+            clientSubmissionId: randomUuid(), content: question, attachments: [], language,
+            config: buildSelectionTutorConfig(tab.context.tutorSelection!) })) throw new Error("Question refused");
           return;
         }
         // Already opened as a new thread: adopt the existing one only while
@@ -823,7 +852,7 @@ function SessionViewerPanelInner(
         if (!current()) return;
         pendingActivation.current = null;
         observer?.failed();
-        setPreparation({ error: true, retry: () => openTutorTab(selection, language, parent) });
+        setPreparation({ error: true, retry: () => openTutorTab(selection, language, parent, question) });
       });
     },
     [buildSelectionTutorTab, followup, loadExplorations, onAutoOpen, panelScope, sessionId, t, visibleMessageIds],
@@ -872,8 +901,8 @@ function SessionViewerPanelInner(
     [onAutoOpen],
   );
   const openSelectionTutorTab = useCallback(
-    (selection: SelectionTutorContext, language: string) =>
-      openTutorTab(selection, language),
+    (selection: SelectionTutorContext, language: string, question?: string) =>
+      openTutorTab(selection, language, undefined, question),
     [openTutorTab],
   );
 

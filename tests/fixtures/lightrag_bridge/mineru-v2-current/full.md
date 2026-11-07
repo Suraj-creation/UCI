@@ -1,4 +1,4 @@
-## AVEN LightRAG Bridge Fixture
+## DeepTutor LightRAG Bridge Fixture
 
 A short paragraph preserves text and heading hierarchy.
 

@@ -637,7 +637,9 @@ class PocketBaseSessionStore:
                     f" && preferences_json.parent_session_id={json.dumps(parent_session_id)}"
                 ),
             }
-            return list(_pb().collection("sessions").get_list(1, 500, query_params=query_params).items)
+            return list(
+                _pb().collection("sessions").get_list(1, 500, query_params=query_params).items
+            )
 
         try:
             records = await asyncio.to_thread(_list)

@@ -6,6 +6,7 @@ import io
 import os
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 import zipfile
 
@@ -146,7 +147,10 @@ def test_install_tree_skips_disallowed_files_and_rejects_symlinks(
     assert svc.read_skill_file("demo", "references/ok.md") == "fine"
 
     pkg2 = _make_package(tmp_path / "pkg2", frontmatter="name: demo2\ndescription: d")
-    (pkg2 / "link.md").symlink_to(pkg2 / "SKILL.md")
+    try:
+        (pkg2 / "link.md").symlink_to(pkg2 / "SKILL.md")
+    except OSError:
+        pytest.skip("Creating symlinks is unavailable on this platform")
     with pytest.raises(SkillImportError):
         svc.install_tree(pkg2)
     assert not (svc.root / "demo2").exists()  # staged tree never lands
@@ -515,10 +519,24 @@ def test_command_provider_fetch(tmp_path: Path, svc: SkillService) -> None:
         provider.search("anything")
 
 
-def test_command_provider_failure_cleans_up() -> None:
-    provider = CommandProvider("myhub", fetch_cmd="false")
-    with pytest.raises(HubError):
-        provider.fetch("demo")
+def test_command_provider_failure_cleans_up(monkeypatch, tmp_path: Path) -> None:
+    made: list[str] = []
+    real_mkdtemp = tempfile.mkdtemp
+
+    def mkdtemp(**kwargs):
+        made.append(real_mkdtemp(dir=tmp_path, **kwargs))
+        return made[-1]
+
+    monkeypatch.setattr(tempfile, "mkdtemp", mkdtemp)
+    # A command that exits non-zero, and one that cannot be started at all: both are HubError,
+    # and both leave no temporary directory behind.
+    for fetch_cmd in (
+        f'"{sys.executable}" -c "raise SystemExit(1)"',
+        "deeptutor-no-such-fetch-command",
+    ):
+        with pytest.raises(HubError):
+            CommandProvider("myhub", fetch_cmd=fetch_cmd).fetch("demo")
+    assert len(made) == 2 and not any(Path(path).exists() for path in made)
 
 
 # ── provider registry ────────────────────────────────────────────────────

@@ -38,9 +38,11 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
     # Conservative chat -> deep_question routing. Explicit requests only, and
     # callers can still pass config.auto_route=false for a single turn.
     "capability_routing_enabled": False,
-    # Supported lesson features are available by default. Explicit disable is
-    # respected. Audio requires the compatible store and narration contracts;
-    # Choosing a mode and granting microphone access remain explicit. Read per call.
+    # Supported lesson features are available by default, except `figures`
+    # (typed lesson figures), which is opt-in and off until enabled. Explicit
+    # disable is respected. Audio requires the compatible store and narration
+    # contracts; choosing a mode and granting microphone access remain explicit.
+    # Read per call.
     "lesson_experience": {
         "explorations": True,
         "reader": True,
@@ -49,6 +51,7 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
         "explainer": True,
         "quiet": True,
         "interactive": True,
+        "figures": False,
     },
     # Reference policy applied after every web-search provider. This belongs in
     # runtime JSON so packaged installs and the settings service share one
@@ -960,6 +963,7 @@ class RuntimeSettingsService:
             ("DEEPTUTOR_LESSON_EXPLAINER", "explainer"),
             ("DEEPTUTOR_LESSON_QUIET", "quiet"),
             ("DEEPTUTOR_LESSON_INTERACTIVE", "interactive"),
+            ("DEEPTUTOR_LESSON_FIGURES", "figures"),
         ):
             if value := self._process_env_value(env_name):
                 lesson[key] = value
@@ -1545,7 +1549,11 @@ def load_system_settings() -> dict[str, Any]:
 
 
 def lesson_flags() -> dict[str, bool]:
-    """The explorable-lesson switches, read at call time (all off by default)."""
+    """The explorable-lesson switches, read at call time.
+
+    Each key defaults to its ``DEFAULT_SYSTEM_SETTINGS`` value: the supported
+    features are on, ``figures`` is off.
+    """
     flags = load_system_settings().get("lesson_experience") or {}
     return {key: bool(flags.get(key)) for key in DEFAULT_SYSTEM_SETTINGS["lesson_experience"]}
 

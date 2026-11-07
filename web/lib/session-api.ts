@@ -16,6 +16,8 @@ export interface LessonCapabilities {
   explainer?: boolean;
   quiet?: boolean;
   interactive?: boolean;
+  /** Typed lesson figures; optional so an older server reads as off. */
+  figures?: boolean;
   explanation_narration?: boolean;
   strict_narration?: boolean;
   atomic_retirement?: boolean;
@@ -51,6 +53,7 @@ async function sessionStoreCapabilities(options: { fresh?: boolean; signal?: Abo
         explainer: lesson.explainer === true,
         quiet: lesson.quiet === true,
         interactive: lesson.interactive === true,
+        figures: lesson.figures === true,
         explanation_narration: raw?.explanation_narration === true,
         strict_narration: raw?.strict_narration === true,
         atomic_retirement: raw?.atomic_submission_retirement === true,

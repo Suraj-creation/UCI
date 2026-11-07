@@ -226,7 +226,8 @@ This contract owns 61 eligible files, including nested modules/assets listed bel
 
 - `LessonCapabilities` now also carries `reader` and `generation` (from `lesson_experience`; false on error).
 - `updateSessionLessonMode(sessionId, enabled, workspaceId?)` calls `PATCH /api/sessions/{id}/lesson-mode` and returns the session preferences. `SessionPreferences` gains `lesson_mode?: boolean`.
-- Client units live in `web/lib/lesson-units.ts` (`splitUnits`, `lessonUnitsMetadata`, `sliceByCodePoints`, `validateLessonUnits`, `reconcileUnits`, `unitHash`).
+- Client units live in `web/lib/lesson-units.ts` (`splitUnits`, `lessonUnitsMetadata`, `sliceByCodePoints`, `validateLessonUnits`, `reconcileUnits`, `unitHash`, and the shared whitespace set `WS`).
+- Typed lesson figures (contract `fig1`, templates `process_flow_v1` with optional node roles and `sequence_lanes_v1`; record type `FigureRecord = FlowRecord | LanesRecord`): `web/lib/lesson-figures.ts` (`validateLessonFigures`, `wrapLabel`, `widthUnits`, `fold`; port of `deeptutor/capabilities/lesson/figures.py`, both run `tests/fixtures/lesson_figure_cases.json`), `web/lib/figure-layout.ts` (`layoutFigure`, `nodeOutline`, `figureTextLines` for flows; `layoutLanes`, `lanesTextLines` for exchanges; deterministic, computed from the complete plan), `web/lib/figure-steps.ts` (`deriveFigureStep`, `NarrationSource`: which step of a stepped figure to show, from the coordinator snapshot; structural types, no feature import) and `web/lib/figure-selection.ts` (`selectionTouchesFigure`, used by `ChatWorkspace.handleMessagesSelection` so figure text never opens the tutor popover). The first two are loaded only by the lazy figure chunk. `LessonCapabilities.figures` (optional, absent reads as off) comes from `/api/sessions/capabilities`.
 
 ## Depends on / used by
 

@@ -59,7 +59,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 - `class IsolatedWorkerCrashed(IsolatedWorkerError)` [deeptutor/runtime/isolated_worker.py:IsolatedWorkerCrashed] — The child exited without returning a protocol envelope.
 - `run_in_isolated_process_sync(callable_path: str, *args: Any, timeout: float=DEFAULT_ISOLATED_TIMEOUT_SECONDS, kwargs: dict[str, Any] | None=None) -> Any` [deeptutor/runtime/isolated_worker.py:run_in_isolated_process_sync] — Run an importable synchronous callable and block until it exits.
 - `async run_in_isolated_process(callable_path: str, *args: Any, timeout: float=DEFAULT_ISOLATED_TIMEOUT_SECONDS, kwargs: dict[str, Any] | None=None) -> Any` [deeptutor/runtime/isolated_worker.py:run_in_isolated_process] — Run a synchronous callable without blocking the caller's event loop. Cancelling the coroutine terminates and joins the child before cancellation is re-raised, so a disconnected request cannot leave an orphan parser.
-- `class ManagedProcess()` [deeptutor/runtime/launcher.py:ManagedProcess].
+- `class ManagedProcess()` [deeptutor/runtime/launcher.py:ManagedProcess]. `KILL_SIGNAL` is `signal.SIGKILL`, or on Windows (no SIGKILL) a stand-in enum member named `SIGKILL` (value 9), so the force-kill round stays distinct from SIGTERM and is named in logs.
 - `class FrontendRuntime()` [deeptutor/runtime/launcher.py:FrontendRuntime].
 - `class ExistingFrontendRuntime()` [deeptutor/runtime/launcher.py:ExistingFrontendRuntime].
 - `class DetachedLauncherPaths()` [deeptutor/runtime/launcher.py:DetachedLauncherPaths].

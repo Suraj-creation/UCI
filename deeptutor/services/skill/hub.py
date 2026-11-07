@@ -626,14 +626,18 @@ class CommandProvider:
             for part in shlex.split(self._fetch_cmd)
         ]
         try:
-            completed = subprocess.run(
-                argv,
-                cwd=str(tmp),
-                capture_output=True,
-                text=True,
-                timeout=_FETCH_CMD_TIMEOUT,
-                check=False,
-            )
+            try:
+                completed = subprocess.run(
+                    argv,
+                    cwd=str(tmp),
+                    capture_output=True,
+                    text=True,
+                    timeout=_FETCH_CMD_TIMEOUT,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                # A missing program or a hung command is a hub failure like any other.
+                raise HubError(f"{self.name}: fetch command could not run: {exc}") from exc
             if completed.returncode != 0:
                 raise HubError(
                     f"{self.name}: fetch command failed "

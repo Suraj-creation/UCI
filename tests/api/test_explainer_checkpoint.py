@@ -12,8 +12,14 @@ from deeptutor.services.session.sqlite_store import SQLiteSessionStore
 
 
 def draft(sid):
-    return {"v": 1, "mode": "quiet", "experience_id": "experience-a",
-            "batch": None, "return_unit": None, "units": []}
+    return {
+        "v": 1,
+        "mode": "quiet",
+        "experience_id": "experience-a",
+        "batch": None,
+        "return_unit": None,
+        "units": [],
+    }
 
 
 @pytest.fixture
@@ -39,13 +45,23 @@ def test_real_checkpoint_cas_endpoint_returns_increment_and_structured_conflict(
     assert asyncio.run(store.get_session(sid))["preferences"]["learning_experience"] == first.json()
 
 
-@pytest.mark.parametrize("patch", [
-    {"expected_revision": -1}, {"expected_revision": True}, {"expected_revision": 0.0},
-    {"expected_revision": 2**53}, {"checkpoint": {"v": 99}}, {"unknown": True},
-])
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"expected_revision": -1},
+        {"expected_revision": True},
+        {"expected_revision": 0.0},
+        {"expected_revision": 2**53},
+        {"checkpoint": {"v": 99}},
+        {"unknown": True},
+    ],
+)
 def test_invalid_checkpoint_wire_shape_is_rejected_before_write(client, patch):
     http, store, sid = client
-    response = http.patch(f"/api/sessions/{sid}/learning-experience", json={"expected_revision": 0, "checkpoint": draft(sid), **patch})
+    response = http.patch(
+        f"/api/sessions/{sid}/learning-experience",
+        json={"expected_revision": 0, "checkpoint": draft(sid), **patch},
+    )
     assert response.status_code == 422
     assert "learning_experience" not in asyncio.run(store.get_session(sid))["preferences"]
 
@@ -62,6 +78,7 @@ def test_checkpoint_api_reports_missing_and_unsupported(client, monkeypatch):
 @pytest.mark.parametrize("supported", [False, True])
 async def test_checkpoint_capability_is_optional_and_does_not_enable_modes(monkeypatch, supported):
     from deeptutor.services.config import runtime_settings
+
     operation = {"compare_and_swap_learning_experience": lambda: None} if supported else {}
     monkeypatch.setattr(sessions, "get_session_store", lambda: SimpleNamespace(**operation))
     monkeypatch.setattr(runtime_settings, "lesson_flags", lambda: {})

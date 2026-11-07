@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from deeptutor.partners.helpers import safe_filename
 from deeptutor.services.memory.snapshot import adapters
 
 
@@ -25,7 +26,11 @@ class _FakePathService:
 
 def _write_session(sessions_dir: Path, key: str, turns: list[tuple[str, str]]) -> None:
     sessions_dir.mkdir(parents=True, exist_ok=True)
-    with (sessions_dir / f"{key}.jsonl").open("w", encoding="utf-8") as fh:
+    # Name the file exactly as the real partner session store does
+    # (``PartnerSessionStore._stem`` → ``safe_filename``, which folds ':' to '_'
+    # on every OS), so the snapshot sees production file names.
+    filename = safe_filename(key)
+    with (sessions_dir / f"{filename}.jsonl").open("w", encoding="utf-8") as fh:
         for i, (role, content) in enumerate(turns):
             fh.write(
                 json.dumps(
@@ -60,7 +65,7 @@ def test_partner_sessions_become_tagged_entities(partner_tree: Path) -> None:
 
     assert len(entities) == 1
     ent = entities[0]
-    assert ent.id == "bot1:telegram:42"
+    assert ent.id == "bot1:telegram_42"  # id = partner + on-disk stem, as in production
     # Partner tag lands in both the label and the metadata.
     assert "Math Tutor" in ent.label
     assert ent.metadata["partner_id"] == "bot1"

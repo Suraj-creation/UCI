@@ -237,8 +237,8 @@ The canonical catalog/runtime-service settings are JSON, but agent budgets and l
 
 ### Lesson experience flags (spec/egm/design_draft.md TP12)
 
-- **Setting.** `DEFAULT_SYSTEM_SETTINGS["lesson_experience"] = {"explorations": False, "reader": False, "generation": False, "selection_actions": False}`, normalised with `_coerce_bool` in `_normalize_system`. `selection_actions` (Slice 2, learning actions on a selection) takes effect only together with `explorations`.
-- **Env overrides:** `DEEPTUTOR_LESSON_EXPLORATIONS`, `DEEPTUTOR_LESSON_READER`, `DEEPTUTOR_LESSON_GENERATION` and `DEEPTUTOR_LESSON_SELECTION_ACTIONS`.
+- **Setting.** `DEFAULT_SYSTEM_SETTINGS["lesson_experience"]` defaults `explorations`, `reader`, `generation`, `selection_actions`, `explainer`, `quiet` and `interactive` to `True` (see "Supported lesson defaults" above) and `figures` to `False`, normalised per key with `_coerce_bool` in `_normalize_system`, so a settings file that lacks a key takes that key's default. `selection_actions` (Slice 2, learning actions on a selection) takes effect only together with `explorations`. `figures` (typed lesson figures, contract `fig1`) is opt-in; `/api/sessions/capabilities` reports it only while `reader` is on.
+- **Env overrides:** `DEEPTUTOR_LESSON_EXPLORATIONS`, `DEEPTUTOR_LESSON_READER`, `DEEPTUTOR_LESSON_GENERATION`, `DEEPTUTOR_LESSON_SELECTION_ACTIONS`, `DEEPTUTOR_LESSON_EXPLAINER`, `DEEPTUTOR_LESSON_QUIET`, `DEEPTUTOR_LESSON_INTERACTIVE` and `DEEPTUTOR_LESSON_FIGURES`.
 - **Reader.** `[deeptutor/services/config/runtime_settings.py:lesson_flags]` reads the booleans at call time, so no restart is needed.
 - **Admin view.** `lesson_experience` is listed in `settings_profile._SYSTEM_FIELDS`.
 

@@ -20,17 +20,18 @@ it.each([
       config: { [key]: id },
     },
   }} />)
-  expect(screen.getByText(kind)).toBeVisible()
+  // The reference tree is lazily loaded (next/dynamic) in ChatMessageList.
+  expect(await screen.findByText(kind)).toBeVisible()
   expect(await screen.findByText(name)).toBeVisible()
 })
 
-it('keeps the subagent selection visible in the same reference tree', () => {
+it('keeps the subagent selection visible in the same reference tree', async () => {
   render(<UserMessage index={0} msg={{
     role: 'user', content: 'Check this', requestSnapshot: {
       content: 'Check this', enabledTools: [], knowledgeBases: ['Codex'], language: 'en',
     },
   }} />)
-  expect(screen.getByText('Ask subagent')).toBeVisible()
+  expect(await screen.findByText('Ask subagent')).toBeVisible()
   expect(screen.getByText('Codex')).toBeVisible()
 })
 

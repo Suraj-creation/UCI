@@ -1213,7 +1213,12 @@ def _extract_selection_tutor_context(
     unit_contract = str(raw.get("unit_contract", "") or "").strip()
     unit_id = str(raw.get("unit_id", "") or "").strip()
     unit_hash = str(raw.get("unit_hash", "") or "").strip().lower()
-    if unit_contract and len(unit_contract) <= 16 and _UNIT_ID_RE.fullmatch(unit_id) and _UNIT_HASH_RE.fullmatch(unit_hash):
+    if (
+        unit_contract
+        and len(unit_contract) <= 16
+        and _UNIT_ID_RE.fullmatch(unit_id)
+        and _UNIT_HASH_RE.fullmatch(unit_hash)
+    ):
         context.update(unit_contract=unit_contract, unit_id=unit_id, unit_hash=unit_hash)
     # Learning action id (Slice 2). Only a known id survives; whether this
     # selection may run it is checked once the source is resolved.
@@ -1540,7 +1545,10 @@ def _fenced(tag: str, text: str) -> str:
 
 
 def _format_selection_tutor_context(
-    context: dict[str, Any], language: str = "en", *, learning_mode: str | None = None,
+    context: dict[str, Any],
+    language: str = "en",
+    *,
+    learning_mode: str | None = None,
 ) -> str:
     from deeptutor.services.session.selection_actions import selection_action_instruction
 
@@ -1549,7 +1557,10 @@ def _format_selection_tutor_context(
 
         try:
             flags = lesson_flags()
-            if not all(flags.get(key) is True for key in ("explainer", learning_mode, "generation", "reader")):
+            if not all(
+                flags.get(key) is True
+                for key in ("explainer", learning_mode, "generation", "reader")
+            ):
                 learning_mode = None
         except Exception:
             learning_mode = None
@@ -1598,7 +1609,9 @@ def _format_selection_tutor_context(
                 ]
             )
         if learning_mode in ("quiet", "interactive"):
-            lines.append("在语音学习模式中，只显示直接回答当前问题的简明要点和必要公式；完整教学由当前回答的语音讲解提供。")
+            lines.append(
+                "在语音学习模式中，只显示直接回答当前问题的简明要点和必要公式；完整教学由当前回答的语音讲解提供。"
+            )
         return "\n".join(lines).strip()
 
     lines = [
@@ -1636,7 +1649,9 @@ def _format_selection_tutor_context(
             ]
         )
     if learning_mode in ("quiet", "interactive"):
-        lines.append("In this audio-led lesson, show only concise points and necessary formulas that answer the current question; its spoken explanation provides the fuller teaching.")
+        lines.append(
+            "In this audio-led lesson, show only concise points and necessary formulas that answer the current question; its spoken explanation provides the fuller teaching."
+        )
     return "\n".join(lines).strip()
 
 

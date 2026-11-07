@@ -18,7 +18,9 @@ def test_owner_routing_probes_are_present_verbatim() -> None:
     assert prompts["What is recursion?"] == "ambiguous_ordinary"
     assert prompts["Explain recursion with a simple example."] == "ambiguous_ordinary"
     assert prompts["Teach me recursion from first principles, one step at a time."] == "lesson"
-    assert prompts["Teach me recursion, and let me explore any part of the explanation."] == "lesson"
+    assert (
+        prompts["Teach me recursion, and let me explore any part of the explanation."] == "lesson"
+    )
 
 
 def test_stretch_marker_uses_only_the_final_line() -> None:

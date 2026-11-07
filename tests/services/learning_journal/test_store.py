@@ -161,3 +161,18 @@ def test_two_workers_do_not_drop_confirmed_records(journal_store):
     records = journal_store.load().records
     assert len(records) == 20
     assert len({record.id for record in records}) == 20
+
+
+@pytest.mark.skipif(__import__("sys").platform != "win32", reason="Windows byte-range lock only")
+def test_windows_file_lock_gives_up_after_its_deadline(tmp_path: Path, monkeypatch) -> None:
+    from deeptutor.services.learning_journal import store as store_module
+
+    monkeypatch.setattr(store_module, "_WIN_LOCK_TIMEOUT_S", 0.2)
+    target = tmp_path / "journal.json"
+    with LearningJournalStore._file_lock(target):
+        # A second handle cannot take the held byte: it fails at the deadline instead of hanging.
+        with pytest.raises(TimeoutError):
+            with LearningJournalStore._file_lock(target):
+                pass
+    with LearningJournalStore._file_lock(target):  # released, so it can be taken again
+        pass

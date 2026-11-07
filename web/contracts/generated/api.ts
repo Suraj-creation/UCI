@@ -13715,6 +13715,11 @@ export interface components {
        */
       readonly explorations: boolean;
       /**
+       * Figures
+       * @default false
+       */
+      readonly figures: boolean;
+      /**
        * Generation
        * @default false
        */

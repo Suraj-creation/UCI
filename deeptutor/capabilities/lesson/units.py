@@ -16,8 +16,8 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
-import unicodedata
 from typing import Any
+import unicodedata
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +30,7 @@ CONNECTIVE_MAX = 60
 # One explicit whitespace set, identical in the TS port (Python's isspace and
 # JS \s disagree on the BOM and on U+001C-U+001F). The regexes below avoid \s,
 # \b and MULTILINE for the same reason: their Python and JS meanings differ.
-_WS_CHARS = (
-    " \t\n\r\f\v  "
-    + "".join(chr(c) for c in range(0x2000, 0x200B))
-    + "    　﻿"
-)
+_WS_CHARS = " \t\n\r\f\v  " + "".join(chr(c) for c in range(0x2000, 0x200B)) + "    　﻿"
 _WS_RUN = re.compile("[" + re.escape(_WS_CHARS) + "]+")
 _THINK = re.compile(r"<think>[\s\S]*?</think>")
 _NEXT = re.compile(r"^(?:Next|下一步)[ \t]*[:：]")
@@ -47,7 +43,9 @@ _CROSS_REF = re.compile(
     r"|<(?:div|details|summary|table|section|pre|ul|ol|blockquote|figure)(?![a-z]))",
     re.IGNORECASE,
 )
-_LEAD_END = re.compile(r"(?:[:：]|(?<![a-z])where|(?<![a-z])gives|其中|得到|可得)[,，]?$", re.IGNORECASE)
+_LEAD_END = re.compile(
+    r"(?:[:：]|(?<![a-z])where|(?<![a-z])gives|其中|得到|可得)[,，]?$", re.IGNORECASE
+)
 _CONNECTIVE = re.compile(
     r"^(?:(?:then|so|thus|hence|therefore|this is|rearranging|substituting|we get)(?![a-z])"
     r"|于是|所以|因此|因而|整理得|代入|我们得到|即)",
@@ -225,7 +223,12 @@ def split_units(content: str) -> list[dict[str, Any]]:
     for ordinal, group in enumerate(groups, start=1):
         start, end = group["blocks"][0]["start"], group["blocks"][-1]["end"]
         units.append(
-            {"id": unit_id(ordinal, content[start:end]), "start": start, "end": end, "kind": group["kind"]}
+            {
+                "id": unit_id(ordinal, content[start:end]),
+                "start": start,
+                "end": end,
+                "kind": group["kind"],
+            }
         )
     return units
 

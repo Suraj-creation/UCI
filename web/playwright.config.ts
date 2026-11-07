@@ -27,6 +27,7 @@ export default defineConfig({
         "**/e2e/multi-worker-turns.audit.ts",
         "**/e2e/lesson-journeys.audit.ts",
         "**/e2e/explainer-journeys.audit.ts",
+        "**/e2e/figure-journeys.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -42,6 +43,12 @@ export default defineConfig({
       name: "explainer-journeys",
       testMatch: "**/e2e/explainer-journeys.audit.ts",
       retries: 0,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Stored lesson figures, no model call: node scripts/e2e-fixture-stack.mjs --figures.
+      name: "figure-journeys",
+      testMatch: "**/e2e/figure-journeys.audit.ts",
       use: { ...devices["Desktop Chrome"] },
     },
     {

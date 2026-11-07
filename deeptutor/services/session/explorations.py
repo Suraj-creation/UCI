@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -69,10 +70,48 @@ def lesson_units_for_insert(content: str, *, lesson_mode: bool, tutor: bool) -> 
     return {"lesson_units": meta}
 
 
+async def lesson_figures_for_insert(
+    content: str, insert_meta: dict[str, Any], *, config: Any, language: str, tutor: bool
+) -> dict[str, Any]:
+    """``{"lesson_figures": [...]}`` for a lesson stretch, or ``{}``.
+
+    One bounded writer call (figure_writer_plan.md), only for stretches with
+    units, figures and reader flags on. Never raises except on cancellation:
+    a failed figure must never fail the turn.
+    """
+    stretch = (insert_meta.get("lesson") or {}).get("stretch")
+    units = insert_meta.get("lesson_units")
+    if tutor or not stretch or not units:
+        return {}
+    try:
+        from deeptutor.capabilities.lesson.figure_writer import write_lesson_figure
+        from deeptutor.services.config.runtime_settings import lesson_flags
+
+        flags = lesson_flags()
+        if not (flags["figures"] and flags["reader"]):
+            return {}
+        started = time.monotonic()
+        figures, reason = await write_lesson_figure(
+            content, units, config=config, language=language
+        )
+    except Exception:
+        logger.warning("lesson figure not written", exc_info=True)
+        return {}
+    logger.info(
+        "lesson.figure reason=%s accepted=%s ms=%d",
+        reason,
+        bool(figures),
+        (time.monotonic() - started) * 1000,
+    )
+    return {"lesson_figures": figures} if figures else {}
+
+
 _STRETCH_MARKER = re.compile(r"^(?:Next|下一步)[ \t]*[:：][ \t]*(.*)$")
 
 
-def lesson_marker_for_insert(content: str, *, lesson_mode: bool, is_continue: bool) -> dict[str, Any]:
+def lesson_marker_for_insert(
+    content: str, *, lesson_mode: bool, is_continue: bool
+) -> dict[str, Any]:
     """``{"lesson": {"stretch": True, "next": ...}}`` for a lesson stretch, or ``{}``.
 
     A stretch is a lesson-mode reply whose final non-empty line is the
@@ -122,7 +161,9 @@ def supports_grounded_anchors(store: Any) -> bool:
     return callable(getattr(store, "get_message_path", None))
 
 
-def unit_matches_source(selection_context: dict[str, Any], source_message: dict[str, Any] | None) -> bool:
+def unit_matches_source(
+    selection_context: dict[str, Any], source_message: dict[str, Any] | None
+) -> bool:
     """Whether the claimed unit exists in the source message with the same text.
 
     Only the Python splitter decides (design TP2.3): the unit comes from the

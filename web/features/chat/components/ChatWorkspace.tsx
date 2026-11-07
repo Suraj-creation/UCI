@@ -62,7 +62,6 @@ import { ExplanationProvider } from "@/context/ExplanationContext";
 import { LittleAvenExplanationBridge } from "@/features/chat/components/LittleAvenExplanationBridge";
 import { createExplanationCoordinator } from "@/features/chat/model/explanation";
 import { useQuietFoundation } from "@/hooks/useQuietFoundation";
-import { QuietLessonPlayer } from "@/features/chat/components/QuietLessonPlayer";
 import { audioPolicyEnabled, quietPolicyEnabled } from "@/lib/explanation-policy";
 import {
   GeogebraTabProvider,
@@ -163,8 +162,15 @@ import {
   verifiedSelectionUnit,
   type SelectionTutorContext,
 } from "@/lib/selection-tutor";
+import { selectionTouchesFigure } from "@/lib/figure-selection";
 import { shouldReturnToChatAfterResearch } from "@/lib/deep-research-report";
 
+// Shown only while a Quiet or Interactive lesson plays, so it loads on demand and
+// stays out of the static /chat bundle (route budget, scripts/route_budgets.mjs).
+const QuietLessonPlayer = dynamic(
+  () => import("@/features/chat/components/QuietLessonPlayer").then((m) => m.QuietLessonPlayer),
+  { ssr: false },
+);
 const NotebookRecordPicker = dynamic(
   () => import("@/components/notebook/NotebookRecordPicker"),
   {
@@ -273,6 +279,10 @@ export default function ChatWorkspace() {
   const [explanationCoordinator] = useState(() => createExplanationCoordinator());
   const [quietAllowed, setQuietAllowed] = useState(false);
   const [interactiveAllowed, setInteractiveAllowed] = useState(false);
+  // Warm the on-demand lesson player once a lesson mode can start, so starting one never waits for it.
+  useEffect(() => {
+    if (quietAllowed || interactiveAllowed) void import("@/features/chat/components/QuietLessonPlayer");
+  }, [quietAllowed, interactiveAllowed]);
   const availableAudioModes = useMemo(() => [
     ...(quietAllowed ? ["quiet" as const] : []),
     ...(interactiveAllowed ? ["interactive" as const] : []),
@@ -372,6 +382,8 @@ export default function ChatWorkspace() {
   // Lesson mode is an internal, per-conversation opt-in: the toggle exists only
   // while the server's reader flag is on, and units render only when both hold.
   const [lessonReaderFlag, setLessonReaderFlag] = useState(false);
+  // Typed lesson figures: a server flag (off by default), honoured only with the reader.
+  const [lessonFiguresFlag, setLessonFiguresFlag] = useState(false);
   useEffect(() => {
     let live = true;
     let pending = false;
@@ -387,6 +399,7 @@ export default function ChatWorkspace() {
         const caps = await getLessonCapabilities({ fresh: true, signal: controller.signal });
         if (!live) return;
         setLessonReaderFlag(caps.reader);
+        setLessonFiguresFlag(caps.figures === true);
         setLessonGenerationFlag(caps.generation);
         setQuietAllowed(quietPolicyEnabled(caps) && caps.reader && caps.grounded_exploration_anchors);
         setInteractiveAllowed(audioPolicyEnabled(caps, "interactive") && caps.reader && caps.grounded_exploration_anchors);
@@ -1802,6 +1815,12 @@ export default function ChatWorkspace() {
       setSelectionTutorPrompt(null);
       return;
     }
+    // Figure text is not part of the stored lesson text, so a question cannot be
+    // grounded on it; selecting and copying it still work, only the popover is withheld.
+    if (selectionTouchesFigure(range, container)) {
+      setSelectionTutorPrompt(null);
+      return;
+    }
     const text = textFromDomSelection(selection);
     if (text.length < 2) {
       setSelectionTutorPrompt(null);
@@ -1912,7 +1931,8 @@ export default function ChatWorkspace() {
   })();
 
   const exploreLessonUnit = useCallback(
-    (messageId: number, unit: LessonUnit, text: string) => {
+    // `question`: a figure's "Ask about this" sends the learner's question instead of the automatic explanation.
+    (messageId: number, unit: LessonUnit, text: string, question?: string) => {
       const source = state.messages.find((message) => message.id === messageId);
       if (!source) return;
       viewerPanelRef.current?.openSelectionTutorTab(
@@ -1928,6 +1948,7 @@ export default function ChatWorkspace() {
           unitHash: unitHash(text),
         },
         state.language,
+        question,
       );
     },
     [state.language, state.messages, state.sessionId],
@@ -2859,6 +2880,7 @@ export default function ChatWorkspace() {
                         onDiscardFailedSubmission={discardFailedSubmission}
                         onRetryFailedSubmission={quiet.active ? undefined : retryFailedSubmission}
                         lessonReader={lessonReader}
+                        figureSource={lessonReader && lessonFiguresFlag && explanationCoordinator}
                         onExploreUnit={exploreLessonUnit}
                         onLessonDisplayed={onLessonDisplayed}
                         lessonGeneration={lessonGenerationFlag}

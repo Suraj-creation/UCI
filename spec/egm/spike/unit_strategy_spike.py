@@ -43,12 +43,36 @@ TEMPERATURE = 0.5
 
 PROMPTS: list[tuple[str, str, str]] = [
     # (id, category, text)
-    ("L1-llm", "lesson", "Teach me how large language models actually work, from the fundamentals to a deep technical understanding. Assume I have no background in machine learning, but don't oversimplify."),
-    ("L2-backprop", "lesson", "I want to really understand backpropagation, including the maths. Teach me step by step from the chain rule upward."),
-    ("L3-fourier", "lesson", "Teach me the Fourier transform from scratch: what it is, the formula, and why it works."),
-    ("L4-entropy", "lesson", "Help me understand entropy deeply, both in thermodynamics and in information theory, and how they relate."),
-    ("L5-tcp", "lesson", "Teach me how TCP works from the ground up, including the handshake, sequence numbers and congestion control."),
-    ("L6-bayes", "lesson", "Teach me Bayes' theorem properly: derive it, explain each term, and build intuition with an example."),
+    (
+        "L1-llm",
+        "lesson",
+        "Teach me how large language models actually work, from the fundamentals to a deep technical understanding. Assume I have no background in machine learning, but don't oversimplify.",
+    ),
+    (
+        "L2-backprop",
+        "lesson",
+        "I want to really understand backpropagation, including the maths. Teach me step by step from the chain rule upward.",
+    ),
+    (
+        "L3-fourier",
+        "lesson",
+        "Teach me the Fourier transform from scratch: what it is, the formula, and why it works.",
+    ),
+    (
+        "L4-entropy",
+        "lesson",
+        "Help me understand entropy deeply, both in thermodynamics and in information theory, and how they relate.",
+    ),
+    (
+        "L5-tcp",
+        "lesson",
+        "Teach me how TCP works from the ground up, including the handshake, sequence numbers and congestion control.",
+    ),
+    (
+        "L6-bayes",
+        "lesson",
+        "Teach me Bayes' theorem properly: derive it, explain each term, and build intuition with an example.",
+    ),
     ("D1-add", "direct", "What is 2 + 2?"),
     ("D2-translate", "direct", "Translate 'good morning, how are you?' into French."),
     ("D3-capital", "direct", "What is the capital of Australia?"),
@@ -92,7 +116,18 @@ A_TOOL = {
                         "additionalProperties": False,
                         "required": ["kind", "markdown", "key_terms"],
                         "properties": {
-                            "kind": {"type": "string", "enum": ["concept", "definition", "example", "formula", "derivation_step", "question", "summary"]},
+                            "kind": {
+                                "type": "string",
+                                "enum": [
+                                    "concept",
+                                    "definition",
+                                    "example",
+                                    "formula",
+                                    "derivation_step",
+                                    "question",
+                                    "summary",
+                                ],
+                            },
                             "markdown": {"type": "string"},
                             "key_terms": {"type": "array", "items": {"type": "string"}},
                         },
@@ -122,7 +157,7 @@ def split_blocks(md: str) -> list[dict[str, Any]]:
     i = 0
 
     def add(kind: str, a: int, b: int) -> None:
-        text = md[offs[a]:offs[b]].strip("\n")
+        text = md[offs[a] : offs[b]].strip("\n")
         if text.strip():
             units.append({"kind": kind, "start": offs[a], "end": offs[b], "text": text})
 
@@ -153,14 +188,24 @@ def split_blocks(md: str) -> list[dict[str, Any]]:
             continue
         if LIST_ITEM.match(lines[i]):
             j = i + 1
-            while j < len(lines) and lines[j].strip() and not LIST_ITEM.match(lines[j]) and not lines[j].strip().startswith(("#", "$$", "```")):
+            while (
+                j < len(lines)
+                and lines[j].strip()
+                and not LIST_ITEM.match(lines[j])
+                and not lines[j].strip().startswith(("#", "$$", "```"))
+            ):
                 j += 1
             # indented continuation after a blank line stays with the item
             add("list_item", i, j)
             i = j
             continue
         j = i + 1
-        while j < len(lines) and lines[j].strip() and not lines[j].strip().startswith(("#", "$$", "```")) and not LIST_ITEM.match(lines[j]):
+        while (
+            j < len(lines)
+            and lines[j].strip()
+            and not lines[j].strip().startswith(("#", "$$", "```"))
+            and not LIST_ITEM.match(lines[j])
+        ):
             j += 1
         add("paragraph", i, j)
         i = j
@@ -173,7 +218,12 @@ def maths_ok(text: str) -> bool:
     t = t.replace("\\$", "")
     dd = t.count("$$")
     single = t.replace("$$", "").count("$")
-    return dd % 2 == 0 and single % 2 == 0 and t.count("\\(") == t.count("\\)") and t.count("\\[") == t.count("\\]")
+    return (
+        dd % 2 == 0
+        and single % 2 == 0
+        and t.count("\\(") == t.count("\\)")
+        and t.count("\\[") == t.count("\\]")
+    )
 
 
 MARK = re.compile(r"\[\[([^\[\]\n]{1,60})\]\]")
@@ -237,7 +287,9 @@ def redact(msg: str) -> str:
 
 
 def system_prompt(strategy: str) -> str:
-    pack = yaml.safe_load((ROOT / "deeptutor/agents/chat/prompts/en/agentic_chat.yaml").read_text(encoding="utf-8"))
+    pack = yaml.safe_load(
+        (ROOT / "deeptutor/agents/chat/prompts/en/agentic_chat.yaml").read_text(encoding="utf-8")
+    )
     parts = [pack["general"], pack["runtime_policy"]]
     if strategy != "baseline":
         parts.append(LESSON_POLICY)
@@ -257,7 +309,7 @@ def first_unit_closed(args: str) -> bool:
     if k < 0:
         return False
     depth, in_str, esc = 0, False, False
-    for ch in args[k + 1:]:
+    for ch in args[k + 1 :]:
         if in_str:
             if esc:
                 esc = False
@@ -277,9 +329,14 @@ def first_unit_closed(args: str) -> bool:
     return False
 
 
-async def run_one(client: Any, base_kwargs: dict[str, Any], strategy: str, pid: str, cat: str, text: str) -> dict[str, Any]:
+async def run_one(
+    client: Any, base_kwargs: dict[str, Any], strategy: str, pid: str, cat: str, text: str
+) -> dict[str, Any]:
     req = dict(base_kwargs)
-    req["messages"] = [{"role": "system", "content": system_prompt(strategy)}, {"role": "user", "content": text}]
+    req["messages"] = [
+        {"role": "system", "content": system_prompt(strategy)},
+        {"role": "user", "content": text},
+    ]
     req["stream"] = True
     req["stream_options"] = {"include_usage": True}
     if strategy == "A":
@@ -409,8 +466,16 @@ async def main() -> None:
             f"ttft={r['ttft_s']} first_unit={r['first_unit_s']} total={r['total_s']} finish={r['finish_reason']} "
             f"out_tok={(r['usage'] or {}).get('completion_tokens')} in_tok={(r['usage'] or {}).get('prompt_tokens')} "
             f"mathsOK={m.get('maths_ok_units')}/{m.get('units')} "
-            + (f"terms={m.get('key_terms')} probs={m.get('mark_problems')} " if r['strategy'] == 'B' else "")
-            + (f"tool={m.get('tool_called')} json={m.get('json_valid')} ctrl={m.get('latex_control_chars')} kinds={m.get('kinds')} " if r['strategy'] == 'A' else "")
+            + (
+                f"terms={m.get('key_terms')} probs={m.get('mark_problems')} "
+                if r["strategy"] == "B"
+                else ""
+            )
+            + (
+                f"tool={m.get('tool_called')} json={m.get('json_valid')} ctrl={m.get('latex_control_chars')} kinds={m.get('kinds')} "
+                if r["strategy"] == "A"
+                else ""
+            )
             + (f"ERR={r['error']}" if r.get("error") else "")
         )
 

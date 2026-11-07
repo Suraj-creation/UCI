@@ -82,8 +82,8 @@ vi.mock('next/navigation', async importOriginal => {
 vi.mock('next/dynamic', async () => {
   const { createElement, lazy, Suspense } = await import('react')
   return { default: (loader: () => Promise<unknown>) => {
-    // Keep heavy pickers out; exercise the real deferred Interactive controls.
-    if (!String(loader).includes('InteractiveLessonControls')) return () => null
+    // Keep heavy pickers out; exercise the real deferred Interactive controls and lesson player.
+    if (!/InteractiveLessonControls|QuietLessonPlayer/.test(String(loader))) return () => null
     const Loaded = lazy(async () => ({ default: await loader() as React.ComponentType<object> }))
     return (props: object) => createElement(Suspense, { fallback: null }, createElement(Loaded, props))
   } }
@@ -376,7 +376,8 @@ describe('ChatWorkspace smoke', () => {
       await (fixture.composerProps?.onSendInteractiveLesson as (text: string) => Promise<unknown>)('Teach me fractions')
     })
     expect(fixture.adapter.sendMessage.mock.calls.at(-1)?.[5]).toMatchObject({ lessonStart: true, learningMode: 'interactive' })
-    expect(screen.getByRole('group', { name: 'Interactive lesson' })).toBeInTheDocument()
+    // The lesson player loads on demand (next/dynamic), so wait for it.
+    expect(await screen.findByRole('group', { name: 'Interactive lesson' })).toBeInTheDocument()
     expect(await screen.findByText('Microphone off')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enable listening' })).toBeDisabled()
     expect(fixture.composerProps?.quietMode).toBe(true)
@@ -490,7 +491,7 @@ describe('ChatWorkspace smoke', () => {
     await act(async () => {
       await (fixture.composerProps?.onSendQuietLesson as (content: string) => Promise<unknown>)('Teach me TCP')
     })
-    const liveOwner = screen.getByRole('group', { name: 'Quiet lesson' })
+    const liveOwner = await screen.findByRole('group', { name: 'Quiet lesson' })
     expect(liveOwner.compareDocumentPosition(screen.getByTestId('composer')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByTestId('composer')).not.toContainElement(liveOwner)
     const intent = fixture.adapter.sendMessage.mock.calls.at(-1)?.[5]?.explanationIntent

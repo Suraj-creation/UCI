@@ -68,9 +68,6 @@ export const PROVIDER_ICONS: Readonly<Record<string, ProviderIconSpec>> = {
 const PROVIDER_ALIASES: Readonly<Record<string, string>> = {
   "y-api": "y_api",
   "yapi": "y_api",
-  "azure": "azure_openai",
-  "azure-openai": "azure_openai",
-  "azureopenai": "azure_openai",
   "google_genai": "gemini",
   "claude": "anthropic",
   "github-copilot": "github_copilot",
@@ -118,6 +115,8 @@ const CHINESE_NAMES: Readonly<Record<string, { name: string; labels: string[] }>
 
 export function canonicalProviderBrand(provider?: string | null): string {
   const key = provider?.trim().toLowerCase() ?? "";
+  // Every Azure service id (azure, azure-openai, azure_realtime, ...) carries the one Azure brand.
+  if (key.startsWith("azure")) return "azure_openai";
   return Object.hasOwn(PROVIDER_ALIASES, key) ? PROVIDER_ALIASES[key] : key;
 }
 

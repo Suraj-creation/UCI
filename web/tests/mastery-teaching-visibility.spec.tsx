@@ -96,7 +96,8 @@ describe("Mastery teaching visibility", () => {
   it("keeps ordinary chat commentary folded when no Mastery question is posed", async () => {
     const events = lessonEvents(false, "rag").filter((item) => !(item.type === "tool_result" && item.metadata?.tool_metadata));
     render(<AssistantMessage msg={{ content: lesson + transition, capability: "chat", events }} />);
-    expect(screen.queryByText(lesson)).not.toBeVisible();
+    // Folded text sits in the lazily loaded trace (next/dynamic): wait for it, then check it is hidden.
+    expect(await screen.findByText(lesson)).not.toBeVisible();
   });
 
   it("does not promote the process before an earlier resolved clarification", async () => {
@@ -109,7 +110,7 @@ describe("Mastery teaching visibility", () => {
       ...lessonEvents(false),
     ];
     render(<AssistantMessage msg={{ content: planning + lesson + transition, capability: "mastery_path", events }} />);
-    expect(screen.queryByText(planning)).not.toBeVisible();
+    expect(await screen.findByText(planning)).not.toBeVisible();
     expect(screen.getByText(lesson)).toBeVisible();
     expect(await screen.findByText(question.prompt)).toBeVisible();
   });

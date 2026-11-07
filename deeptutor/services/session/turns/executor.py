@@ -896,7 +896,9 @@ class TurnExecutor:
                     ),
                 )
                 if not follows:
-                    logger.info("lesson.continue rejected stretch=%s (not the latest reply)", stretch_id)
+                    logger.info(
+                        "lesson.continue rejected stretch=%s (not the latest reply)", stretch_id
+                    )
                     lesson_continue = None
             if lesson_continue:
                 from deeptutor.capabilities.lesson.summary import build_exploration_summary
@@ -1170,6 +1172,7 @@ class TurnExecutor:
             # insert. _resolve_turn_outcome is pure over these two inputs, which
             # are final here; it is called again after the insert unchanged.
             from deeptutor.services.session.explorations import (
+                lesson_figures_for_insert,
                 lesson_marker_for_insert,
                 lesson_units_for_insert,
                 turn_status_stamping_enabled,
@@ -1197,6 +1200,34 @@ class TurnExecutor:
                     is_continue=bool(lesson_continue or payload.get("lesson_start")),
                 ),
             }
+            # Live figure writer: one bounded call, stored with the row and sent on DONE.
+            try:
+                figure_meta = await lesson_figures_for_insert(
+                    assistant_content,
+                    lesson_insert_meta,
+                    config=llm_config,
+                    language=str(payload.get("language", "en") or "en"),
+                    tutor=bool(selection_tutor_context),
+                )
+            except asyncio.CancelledError:
+                # The answer is already complete, so a learner's Stop during the
+                # figure call only skips the figure. Shutdown, a lost lease or a
+                # second cancel request still unwind as before.
+                task = asyncio.current_task()
+                if (
+                    execution.lease_lost
+                    or execution.shutdown_requested
+                    or task is None
+                    or task.cancelling() != 1
+                ):
+                    raise
+                task.uncancel()
+                logger.info(
+                    "lesson.figure skipped: turn %s stopped during the figure call",
+                    execution.turn_id,
+                )
+                figure_meta = {}
+            lesson_insert_meta.update(figure_meta)
             if lesson_insert_meta:
                 assistant_provider_metadata = {
                     **(assistant_provider_metadata or {}),

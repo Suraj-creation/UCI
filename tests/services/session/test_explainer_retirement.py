@@ -311,8 +311,10 @@ async def test_guarded_local_effect_rejects_changed_admission(tmp_path, monkeypa
         session_id, submission_id="original", owner_id="worker", fencing_token=7
     )
     arguments = {
-        "submission_id": "original", "turn_id": turn["id"],
-        "owner_id": "worker", "fencing_token": 7,
+        "submission_id": "original",
+        "turn_id": turn["id"],
+        "owner_id": "worker",
+        "fencing_token": 7,
     }
     if invalid == "retired":
         await store.retire_submission("original", "retire-original")
@@ -347,7 +349,11 @@ async def test_guarded_local_effect_accepts_exact_active_owned_admission(tmp_pat
     )
     effects = []
     await store.run_explainer_admission_effect(
-        session_id, submission_id="original", turn_id=turn["id"],
-        owner_id="worker", fencing_token=7, effect=lambda: effects.append("written"),
+        session_id,
+        submission_id="original",
+        turn_id=turn["id"],
+        owner_id="worker",
+        fencing_token=7,
+        effect=lambda: effects.append("written"),
     )
     assert effects == ["written"]

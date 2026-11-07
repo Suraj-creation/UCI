@@ -6,7 +6,9 @@ from tests.evals.lesson_routing.metrics import gate_report
 
 
 def _rows(expected: str, lang: str, n: int, activated: int, **extra) -> list[dict]:
-    return [{"expected": expected, "lang": lang, "activated": i < activated, **extra} for i in range(n)]
+    return [
+        {"expected": expected, "lang": lang, "activated": i < activated, **extra} for i in range(n)
+    ]
 
 
 def test_gates_pass_fail_and_boundaries() -> None:
@@ -26,12 +28,15 @@ def test_gates_pass_fail_and_boundaries() -> None:
     assert report["G1_R5"]["status"] == "pass"  # 33/36 = 91.7%
     # de/pl never count, even when "activated".
     assert report["unsupported_language_lessons"] == {
-        "activated": 2, "denominator": 4,
+        "activated": 2,
+        "denominator": 4,
         "note": "never counted toward G1: replies in these languages cannot be marked (OD8)",
     }
 
     worse = gate_report(
-        _rows("ordinary", "en", 40, 1) + _rows("ambiguous_ordinary", "en", 20, 2) + _rows("lesson", "en", 36, 32),
+        _rows("ordinary", "en", 40, 1)
+        + _rows("ambiguous_ordinary", "en", 20, 2)
+        + _rows("lesson", "en", 36, 32),
         baseline,
     )
     assert worse["R1"]["status"] == "fail"
@@ -40,8 +45,12 @@ def test_gates_pass_fail_and_boundaries() -> None:
 
 
 def test_a_remaining_error_makes_its_gate_inconclusive() -> None:
-    rows = _rows("ordinary", "en", 39, 0) + [{"expected": "ordinary", "lang": "en", "error": "TimeoutError"}]
-    report = gate_report(rows + _rows("lesson", "en", 36, 36), _rows("ambiguous_ordinary", "en", 20, 0))
+    rows = _rows("ordinary", "en", 39, 0) + [
+        {"expected": "ordinary", "lang": "en", "error": "TimeoutError"}
+    ]
+    report = gate_report(
+        rows + _rows("lesson", "en", 36, 36), _rows("ambiguous_ordinary", "en", 20, 0)
+    )
     assert report["R1"]["status"] == "inconclusive"
     assert report["G1_R5"]["status"] == "pass"
 

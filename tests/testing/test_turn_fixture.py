@@ -19,10 +19,14 @@ def test_disabled_unless_exactly_one(monkeypatch: pytest.MonkeyPatch) -> None:
     assert turn_fixture.is_enabled()
 
 
-def test_build_openai_client_never_returns_fixture_when_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_build_openai_client_never_returns_fixture_when_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.delenv(turn_fixture.ENV_VAR, raising=False)
     monkeypatch.setattr(client_module, "_build_openai_client", lambda *a, **k: "real-client")
-    monkeypatch.setattr(client_module, "load_system_settings", lambda: {"disable_ssl_verify": False})
+    monkeypatch.setattr(
+        client_module, "load_system_settings", lambda: {"disable_ssl_verify": False}
+    )
     monkeypatch.setattr("deeptutor.services.llm.metrics.instrument_client", lambda c, **k: c)
     config = client_module.LLMClientConfig(binding="openai", model="m", api_key="k", base_url=None)
     assert client_module.build_openai_client(config) == "real-client"
@@ -53,12 +57,20 @@ def test_script_selection_and_stream_shape(monkeypatch: pytest.MonkeyPatch, tmp_
     monkeypatch.setenv(turn_fixture.ENV_VAR, "1")
     monkeypatch.setenv("DEEPTUTOR_HOME", str(tmp_path))
     client = turn_fixture.build_client()
-    messages = [{"role": "system", "content": "x"}, {"role": "user", "content": "[[e2e:lesson-recursion]] Teach me"}]
+    messages = [
+        {"role": "system", "content": "x"},
+        {"role": "user", "content": "[[e2e:lesson-recursion]] Teach me"},
+    ]
     assert turn_fixture.select_script(messages) == "lesson-recursion"
-    assert turn_fixture.select_script([{"role": "user", "content": "what does this mean?"}]) == "default"
+    assert (
+        turn_fixture.select_script([{"role": "user", "content": "what does this mean?"}])
+        == "default"
+    )
     assert turn_fixture.select_script([{"role": "user", "content": "[[e2e:unknown]]"}]) == "default"
 
-    monkeypatch.setitem(turn_fixture.SCRIPTS, "lesson-recursion", (turn_fixture.SCRIPTS["lesson-recursion"][0], 0))
+    monkeypatch.setitem(
+        turn_fixture.SCRIPTS, "lesson-recursion", (turn_fixture.SCRIPTS["lesson-recursion"][0], 0)
+    )
 
     async def collect() -> tuple[str, list]:
         stream = await client.chat.completions.create(messages=messages, stream=True)

@@ -446,9 +446,9 @@ def test_real_wheel_http_flow_uses_managed_worker_subprocess(
     source_root = Path(__file__).parents[2] / "examples" / "plugins" / "learning_echo"
     files = {
         "learning_echo/deeptutor.plugin.json": json.dumps(raw).encode("utf-8"),
-        "learning_echo/__init__.py": (
-            '"""Minimal dependency-free AVEN plugin worker."""\n'
-        ).encode("utf-8"),
+        "learning_echo/__init__.py": ('"""Minimal dependency-free AVEN plugin worker."""\n').encode(
+            "utf-8"
+        ),
         "learning_echo/worker.py": (source_root / "learning_echo" / "worker.py").read_bytes(),
         "learning_echo/frontend/page.json": (
             source_root / "learning_echo" / "frontend" / "page.json"
