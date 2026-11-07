@@ -115,7 +115,8 @@ def test_connect_list_and_disconnect_roundtrip(client):
     assert len(listed) == 1
     assert listed[0]["name"] == "MyClaude"
     assert listed[0]["agent_kind"] == "claude_code"
-    assert listed[0]["cwd"] == "/tmp"
+    # The server stores a normalised path, so compare per OS ("\tmp" on Windows).
+    assert listed[0]["cwd"] == str(Path("/tmp"))
 
     gone = client.delete("/api/subagents/connections/MyClaude")
     assert gone.status_code == 200

@@ -45,7 +45,10 @@ async def test_knowledge_task_stream_keeps_idle_sse_connection_alive():
         assert heartbeat == ": keep-alive\n\n"
 
         manager.emit_log("task-idle", "Indexing resumed")
-        event = await asyncio.wait_for(anext(stream), timeout=0.2)
+        # More heartbeats may legitimately precede the log (coarse Windows timers).
+        event = heartbeat
+        while event == heartbeat:
+            event = await asyncio.wait_for(anext(stream), timeout=0.2)
         assert "event: process_log" in event
         assert "Indexing resumed" in event
     finally:

@@ -19,5 +19,7 @@ export default defineConfig({
     include: ["tests/**/*.spec.ts", "tests/**/*.spec.tsx"],
     clearMocks: true,
     restoreMocks: true,
+    // Room for several 5 s async waits (tests/setup/rendered.ts) under full-suite load.
+    testTimeout: 20000,
   },
 });

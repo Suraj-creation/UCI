@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import atexit
 from dataclasses import dataclass
+import enum
 import hashlib
 import json
 import logging
@@ -61,7 +62,12 @@ def _ready_timeout(env_name: str, default: int) -> int:
 BACKEND_READY_TIMEOUT = _ready_timeout(BACKEND_READY_TIMEOUT_ENV, 60)
 FRONTEND_READY_TIMEOUT = _ready_timeout(FRONTEND_READY_TIMEOUT_ENV, 120)
 FRONTEND_REUSE_PROBE_TIMEOUT = 2
-KILL_SIGNAL = getattr(signal, "SIGKILL", signal.SIGTERM)
+if hasattr(signal, "SIGKILL"):
+    KILL_SIGNAL = signal.SIGKILL
+else:
+    # Windows has no SIGKILL; keep the force-kill round distinct from SIGTERM
+    # (taskkill adds /F only for it) and named in log messages.
+    KILL_SIGNAL = enum.IntEnum("KillSignal", {"SIGKILL": 9}).SIGKILL
 WEB_CACHE_DIR = Path("data") / "user" / "runtime" / "web"
 SOURCE_PRODUCTION_DIST_DIR = ".next-deeptutor"
 SOURCE_BUILD_MARKER = ".deeptutor-build.json"

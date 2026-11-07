@@ -9,6 +9,7 @@ import logging
 from pathlib import Path
 import sys
 import threading
+import time
 from typing import Literal
 
 from deeptutor.services.file_io import atomic_write_json
@@ -329,11 +330,22 @@ class LearningJournalStore:
             if sys.platform == "win32":
                 import msvcrt
 
-                if not handle.read(1):
-                    handle.write(b"\0")
-                    handle.flush()
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+                # Lock a byte past EOF: Windows byte-range locks are mandatory,
+                # so locking byte 0 made the other process's read/write of that
+                # byte raise PermissionError. Locking past EOF is legal.
+                handle.seek(_WIN_LOCK_OFFSET)
+                # LK_LOCK only retries once a second and gives up after ten
+                # tries; poll the non-blocking form instead, with a deadline so
+                # a lock that is never released fails instead of hanging.
+                deadline = time.monotonic() + _WIN_LOCK_TIMEOUT_S
+                while True:
+                    try:
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"learning journal lock busy: {path}") from None
+                        time.sleep(0.01)
             else:
                 import fcntl
 
@@ -341,13 +353,15 @@ class LearningJournalStore:
             try:
                 yield
             finally:
-                handle.seek(0)
+                handle.seek(_WIN_LOCK_OFFSET if sys.platform == "win32" else 0)
                 if sys.platform == "win32":
                     msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
                 else:
                     fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
+_WIN_LOCK_OFFSET = 1 << 30
+_WIN_LOCK_TIMEOUT_S = 60.0
 _STORE: LearningJournalStore | None = None
 
 

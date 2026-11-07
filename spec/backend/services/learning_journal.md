@@ -25,7 +25,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `LearningRecord` — [deeptutor/services/learning_journal/models.py:LearningRecord]. One durable insight (ADR-style) that shapes the next lesson.
 - `LearningJournal` — [deeptutor/services/learning_journal/models.py:LearningJournal]. Per-user soft learning state (mission + session + records).
 - `JournalWriteResult` — [deeptutor/services/learning_journal/store.py:JournalWriteResult].
-- `LearningJournalStore` — [deeptutor/services/learning_journal/store.py:LearningJournalStore]. Stateless facade; path resolves via the active PathService.
+- `LearningJournalStore` — [deeptutor/services/learning_journal/store.py:LearningJournalStore]. Stateless facade; path resolves via the active PathService. Cross-process writes take a `.lock` file lock: `fcntl.flock` on POSIX, and on Windows an `msvcrt` byte-range lock at offset 2^30 (past EOF, so readers of the file are never blocked), polled every 10 ms for at most 60 s (`_WIN_LOCK_TIMEOUT_S`), after which it raises `TimeoutError`.
 - `LearningJournalStore.__init__(self) -> None` — [deeptutor/services/learning_journal/store.py:LearningJournalStore.__init__].
 - `LearningJournalStore.load(self) -> LearningJournal` — [deeptutor/services/learning_journal/store.py:LearningJournalStore.load].
 - `get_learning_journal_store() -> LearningJournalStore` — [deeptutor/services/learning_journal/store.py:get_learning_journal_store].

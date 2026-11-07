@@ -9,6 +9,9 @@ from unittest.mock import AsyncMock, MagicMock
 from pydantic import ValidationError
 import pytest
 
+# Channel SDKs come from the optional `partners` extra; skip when it is not installed.
+pytest.importorskip("telegram")
+
 from deeptutor.partners.bus.queue import MessageBus
 from deeptutor.partners.channels.telegram import TelegramChannel, TelegramConfig
 

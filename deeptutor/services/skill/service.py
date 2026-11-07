@@ -483,10 +483,10 @@ class SkillService:
             raise SkillNotFoundError(name)
         skill_dir, _source = resolved
         files: list[str] = []
-        for path in sorted(skill_dir.rglob("*")):
+        for path in skill_dir.rglob("*"):
             if path.is_file() and not path.name.startswith("."):
-                files.append(str(path.relative_to(skill_dir)))
-        return files
+                files.append(path.relative_to(skill_dir).as_posix())
+        return sorted(files)
 
     # ── runtime loading (manifest + always) ─────────────────────────────
 

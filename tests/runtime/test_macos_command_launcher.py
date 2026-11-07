@@ -1,10 +1,17 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import shutil
 import subprocess
 
+import pytest
 
+
+@pytest.mark.skipif(
+    os.name == "nt",
+    reason="executes a bash .command script with a POSIX .venv/bin layout; not runnable on Windows",
+)
 def test_macos_command_launcher_forwards_home_and_arguments(tmp_path: Path) -> None:
     source = Path(__file__).resolve().parents[2] / "start_deeptutor.command"
     launcher = tmp_path / source.name
