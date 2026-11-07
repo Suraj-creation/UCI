@@ -33,7 +33,7 @@ Allow: /docs/open$
 Crawl-delay: nan
 User-agent: OtherBot
 Disallow: /
-User-agent: deeptutor
+User-agent: aven
 Disallow: /docs/open
 Allow: /docs/open
 Disallow: /%7Eprivate
@@ -168,7 +168,7 @@ def test_absurd_crawl_delay_is_ignored_not_honored() -> None:
 User-agent: *
 Disallow: /private
 Crawl-delay: 1000000
-User-agent: deeptutor
+User-agent: aven
 Crawl-delay: 45
 """
     )
