@@ -39,7 +39,8 @@ def test_lesson_flags_defaults_and_env_override(tmp_path, monkeypatch) -> None:
         "figures": False,
     }
     overridden = runtime_settings.RuntimeSettingsService(
-        tmp_path, process_env={"DEEPTUTOR_LESSON_EXPLORATIONS": "0", "DEEPTUTOR_LESSON_FIGURES": "1"}
+        tmp_path,
+        process_env={"DEEPTUTOR_LESSON_EXPLORATIONS": "0", "DEEPTUTOR_LESSON_FIGURES": "1"},
     )
     flags = overridden.load_system()["lesson_experience"]
     assert flags["explorations"] is False and flags["figures"] is True
@@ -48,14 +49,35 @@ def test_lesson_flags_defaults_and_env_override(tmp_path, monkeypatch) -> None:
 def test_extract_keeps_valid_unit_fields_and_drops_invalid() -> None:
     base = {"selected_text": "base case", "parent_session_id": "p", "source_message_id": 7}
     good = _extract_selection_tutor_context(
-        {"selection_tutor_context": {**base, "unit_contract": "lu1", "unit_id": "3-a1b2c3d4", "unit_hash": UNIT_HASH}}
+        {
+            "selection_tutor_context": {
+                **base,
+                "unit_contract": "lu1",
+                "unit_id": "3-a1b2c3d4",
+                "unit_hash": UNIT_HASH,
+            }
+        }
     )
-    assert (good["unit_contract"], good["unit_id"], good["unit_hash"]) == ("lu1", "3-a1b2c3d4", UNIT_HASH)
+    assert (good["unit_contract"], good["unit_id"], good["unit_hash"]) == (
+        "lu1",
+        "3-a1b2c3d4",
+        UNIT_HASH,
+    )
     bad = _extract_selection_tutor_context(
-        {"selection_tutor_context": {**base, "unit_contract": "lu1", "unit_id": "x", "unit_hash": UNIT_HASH}}
+        {
+            "selection_tutor_context": {
+                **base,
+                "unit_contract": "lu1",
+                "unit_id": "x",
+                "unit_hash": UNIT_HASH,
+            }
+        }
     )
     assert "unit_id" not in bad and bad["source_message_id"] == 7
-    assert _extract_selection_tutor_context({"selection_tutor_context": {"unit_id": "1-aaaaaaaa"}}) is None
+    assert (
+        _extract_selection_tutor_context({"selection_tutor_context": {"unit_id": "1-aaaaaaaa"}})
+        is None
+    )
 
 
 LESSON_TEXT = "## Base case\n\nEvery base case stops the calls.\n\nNext: the call stack."
@@ -79,16 +101,30 @@ def test_anchor_written_once_with_depth_root_and_limit(monkeypatch) -> None:
     _flags(monkeypatch, True)
     ctx, source = _unit_ctx()
     first = explorations.build_exploration_anchor(
-        ctx, parent_session_id="lesson", parent_preferences={}, existing_preferences={}, source_message=source
+        ctx,
+        parent_session_id="lesson",
+        parent_preferences={},
+        existing_preferences={},
+        source_message=source,
     )
-    assert first["depth"] == 1 and first["root_session_id"] == "lesson" and first["unit_id"] == ctx["unit_id"]
+    assert (
+        first["depth"] == 1
+        and first["root_session_id"] == "lesson"
+        and first["unit_id"] == ctx["unit_id"]
+    )
     nested = explorations.build_exploration_anchor(
-        ctx, parent_session_id="tutor1", parent_preferences={"exploration_anchor": first}, existing_preferences={}
+        ctx,
+        parent_session_id="tutor1",
+        parent_preferences={"exploration_anchor": first},
+        existing_preferences={},
     )
     assert nested["depth"] == 2 and nested["root_session_id"] == "lesson"
     assert (
         explorations.build_exploration_anchor(
-            ctx, parent_session_id="t", parent_preferences={}, existing_preferences={"exploration_anchor": first}
+            ctx,
+            parent_session_id="t",
+            parent_preferences={},
+            existing_preferences={"exploration_anchor": first},
         )
         is None
     )
@@ -118,13 +154,21 @@ def test_string_message_id_refuses_unit_anchor(monkeypatch) -> None:
     """PocketBase ids are strings and are not grounded server-side (OD7)."""
     _flags(monkeypatch, True)
     anchor = explorations.build_exploration_anchor(
-        {"selected_text": "base case", "source_message_id": "rec_abc", "unit_id": "3-a1b2c3d4", "unit_hash": UNIT_HASH},
+        {
+            "selected_text": "base case",
+            "source_message_id": "rec_abc",
+            "unit_id": "3-a1b2c3d4",
+            "unit_hash": UNIT_HASH,
+        },
         parent_session_id="p",
         parent_preferences={},
         existing_preferences={},
     )
     assert anchor["source_message_id"] is None and anchor["unit_id"] is None
-    assert explorations.anchor_state(anchor, [{"id": "rec_abc", "content": "base case"}]) == "source_unverified"
+    assert (
+        explorations.anchor_state(anchor, [{"id": "rec_abc", "content": "base case"}])
+        == "source_unverified"
+    )
 
 
 def test_unit_fields_kept_only_when_the_source_has_that_unit(monkeypatch) -> None:
@@ -143,7 +187,11 @@ def test_unit_fields_kept_only_when_the_source_has_that_unit(monkeypatch) -> Non
         (ctx, {**source, "content": LESSON_TEXT.replace("stops", "ends")}),
     ):
         anchor = build(bad_ctx, source_message=bad_source, **kw)
-        assert anchor["unit_id"] is None and anchor["source_message_id"] == 7 and anchor["quote"] == "base case"
+        assert (
+            anchor["unit_id"] is None
+            and anchor["source_message_id"] == 7
+            and anchor["quote"] == "base case"
+        )
     # Stored lesson_units are authoritative over a fresh split.
     from deeptutor.capabilities.lesson.units import lesson_units_metadata
 
@@ -157,7 +205,9 @@ def test_insert_units_never_raise_when_the_splitter_fails(monkeypatch) -> None:
     from deeptutor.capabilities.lesson import units
 
     monkeypatch.setattr(
-        runtime_settings, "lesson_flags", lambda: {"explorations": True, "reader": True, "generation": True}
+        runtime_settings,
+        "lesson_flags",
+        lambda: {"explorations": True, "reader": True, "generation": True},
     )
 
     def boom(_content: str):
@@ -169,9 +219,16 @@ def test_insert_units_never_raise_when_the_splitter_fails(monkeypatch) -> None:
 
 def test_anchor_states() -> None:
     anchor = {"source_message_id": 5, "quote": "base   case"}
-    assert explorations.anchor_state(anchor, [{"id": 5, "content": "Every base case stops."}]) == "source_present"
-    assert explorations.anchor_state(anchor, [{"id": 6, "content": "base case"}]) == "source_deleted"
-    assert explorations.anchor_state(anchor, [{"id": 5, "content": "something else"}]) == "ungrounded"
+    assert (
+        explorations.anchor_state(anchor, [{"id": 5, "content": "Every base case stops."}])
+        == "source_present"
+    )
+    assert (
+        explorations.anchor_state(anchor, [{"id": 6, "content": "base case"}]) == "source_deleted"
+    )
+    assert (
+        explorations.anchor_state(anchor, [{"id": 5, "content": "something else"}]) == "ungrounded"
+    )
 
 
 def test_supports_grounded_anchors_only_with_branch_paths(tmp_path) -> None:
@@ -276,7 +333,10 @@ def test_lesson_mode_endpoint_writes_preference(tmp_path, monkeypatch) -> None:
     with TestClient(app) as client:
         res = client.patch(f"/api/sessions/{lesson}/lesson-mode", json={"enabled": True})
         assert res.json()["session"]["preferences"]["lesson_mode"] is True
-        assert client.patch("/api/sessions/missing/lesson-mode", json={"enabled": True}).status_code == 404
+        assert (
+            client.patch("/api/sessions/missing/lesson-mode", json={"enabled": True}).status_code
+            == 404
+        )
 
 
 def test_stretch_marker_written_for_lesson_replies_and_continue(monkeypatch) -> None:
@@ -287,10 +347,15 @@ def test_stretch_marker_written_for_lesson_replies_and_continue(monkeypatch) -> 
     assert mark(lesson, lesson_mode=True, is_continue=False) == {
         "lesson": {"stretch": True, "next": "the call stack."}
     }
-    assert mark("基本情形。\n下一步：调用栈", lesson_mode=True, is_continue=False)["lesson"]["next"] == "调用栈"
+    assert (
+        mark("基本情形。\n下一步：调用栈", lesson_mode=True, is_continue=False)["lesson"]["next"]
+        == "调用栈"
+    )
     assert mark("2 + 2 = 4.", lesson_mode=True, is_continue=False) == {}
     assert mark(lesson, lesson_mode=False, is_continue=False) == {}
-    assert mark("No marker.", lesson_mode=True, is_continue=True) == {"lesson": {"stretch": True, "next": None}}
+    assert mark("No marker.", lesson_mode=True, is_continue=True) == {
+        "lesson": {"stretch": True, "next": None}
+    }
     flags["generation"] = False
     assert mark(lesson, lesson_mode=True, is_continue=True) == {}
 

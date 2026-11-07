@@ -26,7 +26,9 @@ async def test_lesson_mode_follows_the_conversation_and_continue_is_gated(
     monkeypatch.setattr(runtime, "_run_turn", capture_turn)
 
     async def send(session_id: str | None, **extra) -> str:
-        session, turn = await runtime.start_turn({"session_id": session_id, "content": "hi", **extra})
+        session, turn = await runtime.start_turn(
+            {"session_id": session_id, "content": "hi", **extra}
+        )
         await runtime._executions[turn["id"]].task
         return session["id"]
 
@@ -64,13 +66,17 @@ async def test_explicit_lesson_start_turns_on_lesson_mode_only_when_allowed(
     monkeypatch.setattr(runtime_settings, "lesson_flags", lambda: flags)
 
     async def capture_turn(execution) -> None:
-        seen.append((execution.payload["_lesson_mode"], bool(execution.payload.get("lesson_start"))))
+        seen.append(
+            (execution.payload["_lesson_mode"], bool(execution.payload.get("lesson_start")))
+        )
         await store.transition_turn(execution.turn_id, "completed")
 
     monkeypatch.setattr(runtime, "_run_turn", capture_turn)
 
     async def send(session_id: str | None, **extra) -> str:
-        session, turn = await runtime.start_turn({"session_id": session_id, "content": "Teach me SQL joins", **extra})
+        session, turn = await runtime.start_turn(
+            {"session_id": session_id, "content": "Teach me SQL joins", **extra}
+        )
         await runtime._executions[turn["id"]].task
         return session["id"]
 
@@ -94,10 +100,18 @@ async def test_explicit_lesson_start_turns_on_lesson_mode_only_when_allowed(
     from deeptutor.services.session.turns.request_preparer import _REPLAY_SNAPSHOT_FIELDS
 
     snapshot_kwargs = {
-        "content": "Teach me SQL joins", "capability": "chat", "config": {}, "attachments": [],
-        "notebook_references": [], "history_references": [], "partner_group_references": [],
-        "question_notebook_references": [], "book_references": [], "persona": "",
-        "memory_references": [], "llm_selection": None,
+        "content": "Teach me SQL joins",
+        "capability": "chat",
+        "config": {},
+        "attachments": [],
+        "notebook_references": [],
+        "history_references": [],
+        "partner_group_references": [],
+        "question_notebook_references": [],
+        "book_references": [],
+        "persona": "",
+        "memory_references": [],
+        "llm_selection": None,
     }
     started = _request_snapshot_metadata(payload={"lesson_start": True}, **snapshot_kwargs)
     plain_snapshot = _request_snapshot_metadata(payload={}, **snapshot_kwargs)
@@ -106,10 +120,17 @@ async def test_explicit_lesson_start_turns_on_lesson_mode_only_when_allowed(
     assert _REPLAY_SNAPSHOT_FIELDS["lesson_start"] == "lessonStart"
 
     intent = {"experience_id": "experience", "intent_id": "question", "epoch": 1}
-    quiet = _request_snapshot_metadata(payload={"lesson_start": True, "_learning_mode": "quiet",
-        "explanation_intent": intent}, **snapshot_kwargs)
+    quiet = _request_snapshot_metadata(
+        payload={"lesson_start": True, "_learning_mode": "quiet", "explanation_intent": intent},
+        **snapshot_kwargs,
+    )
     assert quiet["request_snapshot"]["learningMode"] == "quiet"
     assert quiet["request_snapshot"]["explanationIntent"] == intent
-    assert "learningMode" not in _request_snapshot_metadata(payload={"learning_mode": "quiet"}, **snapshot_kwargs)["request_snapshot"]
+    assert (
+        "learningMode"
+        not in _request_snapshot_metadata(payload={"learning_mode": "quiet"}, **snapshot_kwargs)[
+            "request_snapshot"
+        ]
+    )
     assert "explanation_intent" not in _REPLAY_SNAPSHOT_FIELDS
     assert "learning_mode" not in _REPLAY_SNAPSHOT_FIELDS

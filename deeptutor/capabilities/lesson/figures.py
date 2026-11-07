@@ -86,8 +86,14 @@ _MARKUP = "<>&{}"
 # Hangul Jamo, CJK (radicals to Yi), Hangul syllables, compatibility ideographs,
 # CJK compatibility forms, fullwidth forms, supplementary ideographic planes.
 _WIDE = (
-    (0x1100, 0x115F), (0x2E80, 0xA4CF), (0xAC00, 0xD7A3), (0xF900, 0xFAFF),
-    (0xFE30, 0xFE6F), (0xFF00, 0xFF60), (0xFFE0, 0xFFE6), (0x20000, 0x3FFFD),
+    (0x1100, 0x115F),
+    (0x2E80, 0xA4CF),
+    (0xAC00, 0xD7A3),
+    (0xF900, 0xFAFF),
+    (0xFE30, 0xFE6F),
+    (0xFF00, 0xFF60),
+    (0xFFE0, 0xFFE6),
+    (0x20000, 0x3FFFD),
 )
 
 _FIGURE_KEYS = {"v", "unit_id", "unit_hash", "template", "title", "plan"}
@@ -172,8 +178,14 @@ def _grounded(labels: list[str], text: str) -> bool:
     return all(label_in_text(label, text) for label in labels)
 
 
-def _check_steps(plan: dict[str, Any], ordered: list[dict[str, Any]], first: int, content: str,
-                 items: str = "nodes", in_order: bool = False) -> str | None:
+def _check_steps(
+    plan: dict[str, Any],
+    ordered: list[dict[str, Any]],
+    first: int,
+    content: str,
+    items: str = "nodes",
+    in_order: bool = False,
+) -> str | None:
     """Rules for the optional ``steps`` list. One step per consecutive concept unit,
     starting at the figure's own unit; every item (``nodes`` or ``messages``) revealed
     exactly once, by the step whose unit text names it, and with ``in_order`` in list order."""
@@ -183,22 +195,38 @@ def _check_steps(plan: dict[str, Any], ordered: list[dict[str, Any]], first: int
     if not STEPS[0] <= len(steps) <= STEPS[1]:
         return "steps_count"
     for step in steps:
-        if not isinstance(step, dict) or set(step) != _STEP_KEYS or not isinstance(step["unit_id"], str):
+        if (
+            not isinstance(step, dict)
+            or set(step) != _STEP_KEYS
+            or not isinstance(step["unit_id"], str)
+        ):
             return "steps_shape"
-        if not all(isinstance(ids, list) and all(isinstance(i, str) for i in ids)
-                   for ids in (step["reveal"], step["highlight"])):
+        if not all(
+            isinstance(ids, list) and all(isinstance(i, str) for i in ids)
+            for ids in (step["reveal"], step["highlight"])
+        ):
             return "steps_shape"
     for offset, step in enumerate(steps):
         at = first + offset
-        if at >= len(ordered) or ordered[at]["id"] != step["unit_id"] or ordered[at]["kind"] == "next":
+        if (
+            at >= len(ordered)
+            or ordered[at]["id"] != step["unit_id"]
+            or ordered[at]["kind"] == "next"
+        ):
             return "steps_units"
     labels = {item["id"]: item["label"] for item in plan[items]}
     revealed: list[str] = [i for step in steps for i in step["reveal"]]
-    if (any(not step["reveal"] for step in steps) or len(revealed) != len(set(revealed))
-            or set(revealed) != set(labels) or (in_order and revealed != list(labels))):
+    if (
+        any(not step["reveal"] for step in steps)
+        or len(revealed) != len(set(revealed))
+        or set(revealed) != set(labels)
+        or (in_order and revealed != list(labels))
+    ):
         return "steps_reveal"
     for step in steps:
-        if len(step["highlight"]) > MAX_HIGHLIGHT or not set(step["highlight"]) <= set(step["reveal"]):
+        if len(step["highlight"]) > MAX_HIGHLIGHT or not set(step["highlight"]) <= set(
+            step["reveal"]
+        ):
             return "steps_highlight"
     for offset, step in enumerate(steps):
         unit = ordered[first + offset]
@@ -246,7 +274,9 @@ def _check_plan(plan: Any) -> str | None:
     # (A one-column plan never gets this far as a valid figure: edges join adjacent columns.)
     for node in nodes:
         role = node.get("role")
-        if (role == "input" and node["column"] != 0) or (role == "output" and node["column"] != used[-1]):
+        if (role == "input" and node["column"] != 0) or (
+            role == "output" and node["column"] != used[-1]
+        ):
             return "role_layout"
     if not EDGES[0] <= len(edges) <= EDGES[1]:
         return "edge_count"
@@ -255,7 +285,11 @@ def _check_plan(plan: Any) -> str | None:
         if not isinstance(edge, dict) or set(edge) != _EDGE_KEYS:
             return "plan_shape"
         source, target = edge["from"], edge["to"]
-        if not (isinstance(source, str) and isinstance(target, str)) or source not in columns or target not in columns:
+        if (
+            not (isinstance(source, str) and isinstance(target, str))
+            or source not in columns
+            or target not in columns
+        ):
             return "edge_unknown_node"
         if columns[target] != columns[source] + 1:
             return "edge_not_adjacent"
@@ -269,7 +303,10 @@ def _check_plan(plan: Any) -> str | None:
 
 def _check_lanes(plan: Any) -> str | None:
     """Structure and limits of a ``sequence_lanes_v1`` plan; grounding is checked by the caller."""
-    if not isinstance(plan, dict) or set(plan) not in (_LANES_PLAN_KEYS, _LANES_PLAN_KEYS | {"steps"}):
+    if not isinstance(plan, dict) or set(plan) not in (
+        _LANES_PLAN_KEYS,
+        _LANES_PLAN_KEYS | {"steps"},
+    ):
         return "plan_shape"
     lanes, messages = plan["lanes"], plan["messages"]
     if not isinstance(lanes, list) or not isinstance(messages, list):
@@ -282,8 +319,14 @@ def _check_lanes(plan: Any) -> str | None:
         if not isinstance(lane, dict) or set(lane) != _LANE_KEYS:
             return "plan_shape"
         lane_id, label = lane["id"], lane["label"]
-        if (not isinstance(lane_id, str) or not _NODE_ID.match(lane_id) or lane_id in lane_ids
-                or not _text_ok(label, LABEL_MAX) or wrap_label(label) is None or fold(label) in lane_labels):
+        if (
+            not isinstance(lane_id, str)
+            or not _NODE_ID.match(lane_id)
+            or lane_id in lane_ids
+            or not _text_ok(label, LABEL_MAX)
+            or wrap_label(label) is None
+            or fold(label) in lane_labels
+        ):
             return "lane_invalid"
         lane_ids.append(lane_id)
         lane_labels.append(fold(label))
@@ -295,10 +338,18 @@ def _check_lanes(plan: Any) -> str | None:
         if not isinstance(message, dict) or set(message) != _MESSAGE_KEYS:
             return "plan_shape"
         message_id, source, target = message["id"], message["from"], message["to"]
-        if (not isinstance(message_id, str) or not _NODE_ID.match(message_id)
-                or message_id in message_ids or message_id in lane_ids):
+        if (
+            not isinstance(message_id, str)
+            or not _NODE_ID.match(message_id)
+            or message_id in message_ids
+            or message_id in lane_ids
+        ):
             return "message_invalid"
-        if not (isinstance(source, str) and isinstance(target, str)) or source not in lane_ids or target not in lane_ids:
+        if (
+            not (isinstance(source, str) and isinstance(target, str))
+            or source not in lane_ids
+            or target not in lane_ids
+        ):
             return "message_unknown_lane"
         if source == target:
             return "message_self"
@@ -313,13 +364,16 @@ def _check_lanes(plan: Any) -> str | None:
     return None
 
 
-def _check_figure(figure: Any, ordered: list[dict[str, Any]], status: str, content: str,
-                  taken: set[str]) -> tuple[dict[str, Any] | None, str | None]:
+def _check_figure(
+    figure: Any, ordered: list[dict[str, Any]], status: str, content: str, taken: set[str]
+) -> tuple[dict[str, Any] | None, str | None]:
     """``(record, None)`` accepted; ``(None, reason)`` rejected; ``(record_without_steps,
     steps_reason)`` when only the steps are invalid and the figure still stands as static."""
     if not isinstance(figure, dict) or set(figure) != _FIGURE_KEYS:
         return None, "bad_shape"
-    if not all(isinstance(figure[key], str) for key in ("v", "unit_id", "unit_hash", "template", "title")):
+    if not all(
+        isinstance(figure[key], str) for key in ("v", "unit_id", "unit_hash", "template", "title")
+    ):
         return None, "bad_shape"
     if figure["v"] != CONTRACT:
         return None, "unknown_contract"
@@ -360,14 +414,19 @@ def _check_figure(figure: Any, ordered: list[dict[str, Any]], status: str, conte
         if not _grounded(labels, unit_text):
             return None, steps_reason
         taken.add(figure["unit_id"])
-        return {**figure, "plan": {key: value for key, value in plan.items() if key != "steps"}}, steps_reason
+        return {
+            **figure,
+            "plan": {key: value for key, value in plan.items() if key != "steps"},
+        }, steps_reason
     if not _grounded(labels, unit_text):
         return None, "label_not_in_unit"
     taken.add(figure["unit_id"])
     return figure, None
 
 
-def validate_lesson_figures(figures: object, content: str) -> tuple[list[dict[str, Any]], list[Rejection]]:
+def validate_lesson_figures(
+    figures: object, content: str
+) -> tuple[list[dict[str, Any]], list[Rejection]]:
     """Split ``figures`` into the accepted records and the rejections. Never raises.
 
     ``content`` is the stored assistant text the figures belong to. Units are

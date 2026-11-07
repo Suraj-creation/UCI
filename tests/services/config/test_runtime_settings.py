@@ -70,9 +70,13 @@ def test_capability_routing_defaults_to_disabled(tmp_path) -> None:
     assert service.load_system()["capability_routing_enabled"] is False
 
 
-def test_supported_lesson_features_default_on_and_respect_explicit_disable(tmp_path, monkeypatch) -> None:
+def test_supported_lesson_features_default_on_and_respect_explicit_disable(
+    tmp_path, monkeypatch
+) -> None:
     service = RuntimeSettingsService(tmp_path / "settings")
-    expected = dict.fromkeys(("explorations", "reader", "generation", "selection_actions", "explainer", "quiet"), True)
+    expected = dict.fromkeys(
+        ("explorations", "reader", "generation", "selection_actions", "explainer", "quiet"), True
+    )
     expected["interactive"] = True
     expected["figures"] = False  # opt-in: typed lesson figures are the one default-off flag
     assert service.load_system(include_process_overrides=False)["lesson_experience"] == expected
@@ -83,14 +87,24 @@ def test_supported_lesson_features_default_on_and_respect_explicit_disable(tmp_p
     assert service.load_system()["lesson_experience"]["explainer"] is False
 
 
-def test_lesson_figures_flag_is_off_by_default_and_enabled_explicitly(tmp_path, monkeypatch) -> None:
+def test_lesson_figures_flag_is_off_by_default_and_enabled_explicitly(
+    tmp_path, monkeypatch
+) -> None:
     service = RuntimeSettingsService(tmp_path / "settings")
-    assert service.load_system(include_process_overrides=False)["lesson_experience"]["figures"] is False
+    assert (
+        service.load_system(include_process_overrides=False)["lesson_experience"]["figures"]
+        is False
+    )
     # A settings file that predates the key still reads as off, never as on.
     service.save_system({"lesson_experience": {"quiet": False}})
-    assert service.load_system(include_process_overrides=False)["lesson_experience"]["figures"] is False
+    assert (
+        service.load_system(include_process_overrides=False)["lesson_experience"]["figures"]
+        is False
+    )
     service.save_system({"lesson_experience": {"figures": True}})
-    assert service.load_system(include_process_overrides=False)["lesson_experience"]["figures"] is True
+    assert (
+        service.load_system(include_process_overrides=False)["lesson_experience"]["figures"] is True
+    )
     service.save_system({"lesson_experience": {"figures": False}})
     monkeypatch.setenv("DEEPTUTOR_LESSON_FIGURES", "1")
     assert service.load_system()["lesson_experience"]["figures"] is True

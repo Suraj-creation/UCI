@@ -121,11 +121,17 @@ def validate_selection_action(action: str, context: dict, *, is_formula: bool) -
     if action not in SELECTION_ACTIONS:
         reason, message = "unknown", "Unknown learning action."
     elif action not in available_selection_actions():
-        reason, message = "disabled", "Learning actions are turned off. You can still ask Little Aven."
+        reason, message = (
+            "disabled",
+            "Learning actions are turned off. You can still ask Little Aven.",
+        )
     elif not grounded or context.get("source_message_role") != "assistant":
-        reason, message = "ungrounded", (
-            "Learning actions work on a finished, saved reply, and this passage could not "
-            "be checked against one. You can still ask Little Aven about it."
+        reason, message = (
+            "ungrounded",
+            (
+                "Learning actions work on a finished, saved reply, and this passage could not "
+                "be checked against one. You can still ask Little Aven about it."
+            ),
         )
     elif SELECTION_ACTIONS[action].formula_only and not is_formula:
         reason, message = "not_formula", "Derive step by step needs a whole formula to be selected."

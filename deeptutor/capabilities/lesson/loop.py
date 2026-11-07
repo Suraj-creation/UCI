@@ -32,7 +32,12 @@ def _generation_enabled() -> bool:
 
 def _load(language: str, name: str) -> str:
     lang = "zh" if language.lower().startswith("zh") else "en"
-    return resources.files(__package__).joinpath("prompts", lang, f"{name}.md").read_text(encoding="utf-8").strip()
+    return (
+        resources.files(__package__)
+        .joinpath("prompts", lang, f"{name}.md")
+        .read_text(encoding="utf-8")
+        .strip()
+    )
 
 
 class LessonLoopCapability:
@@ -70,7 +75,10 @@ class LessonLoopCapability:
             from deeptutor.services.config.runtime_settings import lesson_flags
 
             flags = lesson_flags()
-            if all(flags.get(key) is True for key in ("explainer", lesson["learning_mode"], "generation", "reader")):
+            if all(
+                flags.get(key) is True
+                for key in ("explainer", lesson["learning_mode"], "generation", "reader")
+            ):
                 stretch = _load(language, "concise")
         if lesson.get("start"):
             content = _load(language, "start").replace("{stretch}", stretch)

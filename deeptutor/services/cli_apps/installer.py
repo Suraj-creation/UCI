@@ -241,8 +241,18 @@ def _clean_env() -> dict[str, str]:
     Passing the app's whole environment would hand a third-party ``setup.py``
     every provider API key the process holds.
     """
-    keep = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR",
-            "SYSTEMROOT", "TEMP", "TMP")  # last three: Windows needs them for sockets/tempfiles
+    keep = (
+        "PATH",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "TMPDIR",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "SYSTEMROOT",
+        "TEMP",
+        "TMP",
+    )  # last three: Windows needs them for sockets/tempfiles
     env = {key: os.environ[key] for key in keep if key in os.environ}
     env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
     # Proxy settings are deployment infrastructure, not app state: an install

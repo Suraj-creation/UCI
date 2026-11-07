@@ -27,8 +27,11 @@ async def main() -> None:
     out = {}
     for key, (prompt, content, case) in LESSONS.items():
         seeded = await seed_figure_lesson(
-            store, user_text=prompt, assistant_text=data["contents"][content],
-            figures=cases[case]["figures"], title=f"Figure journey: {key}",
+            store,
+            user_text=prompt,
+            assistant_text=data["contents"][content],
+            figures=cases[case]["figures"],
+            title=f"Figure journey: {key}",
         )
         out[key] = seeded["session_id"]
     print(json.dumps(out))

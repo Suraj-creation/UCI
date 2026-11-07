@@ -530,7 +530,10 @@ def test_command_provider_failure_cleans_up(monkeypatch, tmp_path: Path) -> None
     monkeypatch.setattr(tempfile, "mkdtemp", mkdtemp)
     # A command that exits non-zero, and one that cannot be started at all: both are HubError,
     # and both leave no temporary directory behind.
-    for fetch_cmd in (f'"{sys.executable}" -c "raise SystemExit(1)"', "deeptutor-no-such-fetch-command"):
+    for fetch_cmd in (
+        f'"{sys.executable}" -c "raise SystemExit(1)"',
+        "deeptutor-no-such-fetch-command",
+    ):
         with pytest.raises(HubError):
             CommandProvider("myhub", fetch_cmd=fetch_cmd).fetch("demo")
     assert len(made) == 2 and not any(Path(path).exists() for path in made)

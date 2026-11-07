@@ -41,7 +41,9 @@ def test_spans_are_trimmed_ordered_and_cover_all_text(case: dict) -> None:
         covered.update(range(unit["start"], unit["end"]))
         previous_end = unit["end"]
     if case["expected"]["status"] == "ok":
-        stray = [i for i, ch in enumerate(content) if ch not in units._WS_CHARS and i not in covered]
+        stray = [
+            i for i, ch in enumerate(content) if ch not in units._WS_CHARS and i not in covered
+        ]
         assert stray == []
 
 

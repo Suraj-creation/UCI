@@ -896,7 +896,9 @@ class TurnExecutor:
                     ),
                 )
                 if not follows:
-                    logger.info("lesson.continue rejected stretch=%s (not the latest reply)", stretch_id)
+                    logger.info(
+                        "lesson.continue rejected stretch=%s (not the latest reply)", stretch_id
+                    )
                     lesson_continue = None
             if lesson_continue:
                 from deeptutor.capabilities.lesson.summary import build_exploration_summary
@@ -1220,7 +1222,10 @@ class TurnExecutor:
                 ):
                     raise
                 task.uncancel()
-                logger.info("lesson.figure skipped: turn %s stopped during the figure call", execution.turn_id)
+                logger.info(
+                    "lesson.figure skipped: turn %s stopped during the figure call",
+                    execution.turn_id,
+                )
                 figure_meta = {}
             lesson_insert_meta.update(figure_meta)
             if lesson_insert_meta:

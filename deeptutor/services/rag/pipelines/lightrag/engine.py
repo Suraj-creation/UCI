@@ -92,9 +92,7 @@ def _controlled_class():
             parser_engine: str | None = None,
         ) -> str:
             if parser_engine not in (None, PARSER_ENGINE):
-                raise IngressError(
-                    f"Unsupported parser engine for AVEN ingress: {parser_engine}"
-                )
+                raise IngressError(f"Unsupported parser engine for AVEN ingress: {parser_engine}")
             name = _validate_component(file_path, label="file_path")
             if source_file is not None:
                 source_name = _validate_component(source_file, label="source_file")

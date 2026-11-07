@@ -137,18 +137,35 @@ class LearningExperienceDraft(_Value):
         else:
             ids = [unit.target.source.unitId for unit in self.units]
             keys = [unit.target.key for unit in self.units]
-            if ids != self.batch.displayedUnitIds or len(set(ids)) != len(ids) or len(set(keys)) != len(keys):
+            if (
+                ids != self.batch.displayedUnitIds
+                or len(set(ids)) != len(ids)
+                or len(set(keys)) != len(keys)
+            ):
                 raise ValueError("Units must match the unique ordered displayed batch")
             if self.return_unit is not None and self.return_unit not in keys:
                 raise ValueError("Return unit must belong to the current batch")
             for unit in self.units:
                 source = unit.target.source
-                if (source.sessionId != self.batch.sessionId or source.messageId != self.batch.messageId
-                        or source.revision != unit.target.revision):
+                if (
+                    source.sessionId != self.batch.sessionId
+                    or source.messageId != self.batch.messageId
+                    or source.revision != unit.target.revision
+                ):
                     raise ValueError("Unit source must match the current batch")
-                if unit.narration is not None and unit.narration.targetRevision != unit.target.revision:
+                if (
+                    unit.narration is not None
+                    and unit.narration.targetRevision != unit.target.revision
+                ):
                     raise ValueError("Narration must match its target revision")
-        if len(json.dumps(self.model_dump(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > MAX_CHECKPOINT_BYTES:
+        if (
+            len(
+                json.dumps(self.model_dump(), ensure_ascii=False, separators=(",", ":")).encode(
+                    "utf-8"
+                )
+            )
+            > MAX_CHECKPOINT_BYTES
+        ):
             raise ValueError("Checkpoint exceeds 64 KiB")
         return self
 

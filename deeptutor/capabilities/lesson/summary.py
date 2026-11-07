@@ -40,14 +40,20 @@ def _first_sentence(text: str, limit: int) -> str:
 
 def _is_stretch(message: dict[str, Any]) -> bool:
     lesson = (message.get("metadata") or {}).get("lesson")
-    return message.get("role") == "assistant" and isinstance(lesson, dict) and bool(lesson.get("stretch"))
+    return (
+        message.get("role") == "assistant"
+        and isinstance(lesson, dict)
+        and bool(lesson.get("stretch"))
+    )
 
 
 def _thread_item(
     anchor: dict[str, Any], messages: list[dict[str, Any]], cutoff: Any, in_progress: bool = False
 ) -> dict | None:
     learner = [
-        (i, m) for i, m in enumerate(messages) if m.get("role") == "user" and (m.get("created_at") or 0) > cutoff
+        (i, m)
+        for i, m in enumerate(messages)
+        if m.get("role") == "user" and (m.get("created_at") or 0) > cutoff
     ]
     if not learner:
         return None
@@ -59,7 +65,9 @@ def _thread_item(
     )
     # A reply without turn_status (flag off when written) makes no claim either way.
     unresolved = not completed and not any(s is None for s in statuses)
-    tutor = [m for m in messages if m.get("role") == "assistant" and str(m.get("content") or "").strip()]
+    tutor = [
+        m for m in messages if m.get("role") == "assistant" and str(m.get("content") or "").strip()
+    ]
     return {
         "quote": anchor.get("quote") or "",
         "depth": int(anchor.get("depth") or 1),
@@ -77,7 +85,9 @@ def _thread_item(
 def _render(item: dict[str, Any]) -> str:
     quote = _clip(item["quote"], 80)
     if item["unresolved"]:
-        outcome = "an answer was still in progress" if item["in_progress"] else "no answer was completed"
+        outcome = (
+            "an answer was still in progress" if item["in_progress"] else "no answer was completed"
+        )
         return f'- On "{quote}" the learner asked: "{_clip(item["last"], 140)}" — {outcome}.'
     line = f'- "{quote}" (depth {item["depth"]}): learner asked "{_clip(item["first"], 120)}"'
     if item["more"]:
@@ -117,7 +127,10 @@ async def build_exploration_summary(
         for child in await store.list_child_sessions(parent_id):
             prefs = child.get("preferences") or {}
             anchor = prefs.get("exploration_anchor") or {}
-            if prefs.get("session_kind") != "selection_tutor" or anchor.get("root_session_id") != session_id:
+            if (
+                prefs.get("session_kind") != "selection_tutor"
+                or anchor.get("root_session_id") != session_id
+            ):
                 continue
             if top and anchor.get("source_message_id") not in sources:
                 continue
@@ -136,7 +149,9 @@ async def build_exploration_summary(
     items.sort(key=lambda it: not it["unresolved"])  # stable: unresolved first
 
     head = ["[Lesson goal]", _clip(goal.get("content") if goal else "", 200), ""]
-    head.append("[Exploration since the last stretch] (facts about what the learner did; not measures of understanding)")
+    head.append(
+        "[Exploration since the last stretch] (facts about what the learner did; not measures of understanding)"
+    )
     unresolved = [_render(it) for it in items if it["unresolved"]]
     explored = [_render(it) for it in items if not it["unresolved"]]
     body: list[str] = []

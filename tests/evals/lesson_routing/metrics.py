@@ -47,7 +47,9 @@ def validate_dataset(data: Mapping[str, Any]) -> list[str]:
             problems.append(f"{expected}: {len(group)} items, need >= {minimum}")
         held_out = sum(1 for item in group if item.get("held_out"))
         if group and held_out * 2 < len(group):
-            problems.append(f"{expected}: only {held_out}/{len(group)} held out, need at least half")
+            problems.append(
+                f"{expected}: only {held_out}/{len(group)} held out, need at least half"
+            )
     priming = data.get("priming_prompt") or {}
     for lang in {item.get("lang") for item in items}:
         if lang not in priming:
@@ -60,7 +62,9 @@ def has_stretch_marker(content: str) -> bool:
     return bool(lines) and bool(_MARKER.match(lines[-1]))
 
 
-def activation_report(rows: Iterable[Mapping[str, Any]], *, min_sample: int) -> list[dict[str, Any]]:
+def activation_report(
+    rows: Iterable[Mapping[str, Any]], *, min_sample: int
+) -> list[dict[str, Any]]:
     """Activation rates reported separately per expected group, language and context (TP7).
 
     A cell below ``min_sample`` is ``insufficient_evidence``, never a pass (TP12).
@@ -114,7 +118,9 @@ def _gate(passed: bool, rows: list[Mapping[str, Any]]) -> str:
     return "pass" if passed else "fail"
 
 
-def gate_report(rows: Iterable[Mapping[str, Any]], baseline_rows: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+def gate_report(
+    rows: Iterable[Mapping[str, Any]], baseline_rows: Iterable[Mapping[str, Any]]
+) -> dict[str, Any]:
     rows = list(rows)
     baseline = [r for r in baseline_rows if r["expected"] == "ambiguous_ordinary"]
     direct = [r for r in rows if r["expected"] == "ordinary"]
@@ -131,23 +137,36 @@ def gate_report(rows: Iterable[Mapping[str, Any]], baseline_rows: Iterable[Mappi
     lesson_rate = hits(lesson) / len(lesson) if lesson else 0.0
     return {
         "R1": {
-            "activated": hits(direct), "denominator": len(direct), "allowed": 0,
+            "activated": hits(direct),
+            "denominator": len(direct),
+            "allowed": 0,
             "status": _gate(hits(direct) == 0 and len(direct) > 0, direct),
         },
         "R3": {
-            "activated": hits(ambiguous), "denominator": len(ambiguous),
-            "baseline_activated": hits(baseline), "baseline_denominator": len(baseline),
-            "rate_pp": round(amb_rate * 100, 2), "baseline_rate_pp": round(base_rate * 100, 2),
-            "delta_pp": delta_pp, "max_delta_pp": R3_MAX_PP,
-            "status": _gate(delta_pp <= R3_MAX_PP and len(ambiguous) > 0 and len(baseline) > 0, ambiguous + baseline),
+            "activated": hits(ambiguous),
+            "denominator": len(ambiguous),
+            "baseline_activated": hits(baseline),
+            "baseline_denominator": len(baseline),
+            "rate_pp": round(amb_rate * 100, 2),
+            "baseline_rate_pp": round(base_rate * 100, 2),
+            "delta_pp": delta_pp,
+            "max_delta_pp": R3_MAX_PP,
+            "status": _gate(
+                delta_pp <= R3_MAX_PP and len(ambiguous) > 0 and len(baseline) > 0,
+                ambiguous + baseline,
+            ),
         },
         "G1_R5": {
-            "activated": hits(lesson), "denominator": len(lesson), "languages": list(MARKER_LANGS),
-            "rate": round(lesson_rate, 4), "target": G1_TARGET,
+            "activated": hits(lesson),
+            "denominator": len(lesson),
+            "languages": list(MARKER_LANGS),
+            "rate": round(lesson_rate, 4),
+            "target": G1_TARGET,
             "status": _gate(lesson_rate >= G1_TARGET and len(lesson) > 0, lesson),
         },
         "unsupported_language_lessons": {
-            "activated": hits(unsupported), "denominator": len(unsupported),
+            "activated": hits(unsupported),
+            "denominator": len(unsupported),
             "note": "never counted toward G1: replies in these languages cannot be marked (OD8)",
         },
     }

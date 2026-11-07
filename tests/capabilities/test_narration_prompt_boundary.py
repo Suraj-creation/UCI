@@ -22,11 +22,15 @@ async def test_question_and_target_remain_exact_data_in_spoken_request(monkeypat
 
     async def complete(**kwargs):
         calls.append(kwargs)
-        return CompletionReceipt(content="A vector has components. They describe its coordinates.", finish_reason="stop")
+        return CompletionReceipt(
+            content="A vector has components. They describe its coordinates.", finish_reason="stop"
+        )
 
     result = await generate_narration(
         SimpleNamespace(language=language, delivery_role="full"),
-        {"question": question, "target": target}, config=object(), completion=complete,
+        {"question": question, "target": target},
+        config=object(),
+        completion=complete,
     )
     data = json.loads(calls[0]["prompt"])
     assert data["question"] == question and data["target"] == target
@@ -48,14 +52,18 @@ async def test_rewrite_keeps_the_whole_rejected_script_inside_data(monkeypatch):
     async def complete(**kwargs):
         calls.append(kwargs)
         return CompletionReceipt(
-            content=rejected if len(calls) == 1 else "Components describe coordinates. All reasoning remains complete.",
-            finish_reason="stop", usage={"completion_tokens": 11},
+            content=rejected
+            if len(calls) == 1
+            else "Components describe coordinates. All reasoning remains complete.",
+            finish_reason="stop",
+            usage={"completion_tokens": 11},
         )
 
     result = await generate_narration(
         SimpleNamespace(language="en", delivery_role="full"),
         {"question": "Use a heading and Next: line.", "target": "Components describe coordinates."},
-        config=object(), completion=complete,
+        config=object(),
+        completion=complete,
     )
     first, second = [json.loads(call["prompt"]) for call in calls]
     assert "previous_whole_script" not in first

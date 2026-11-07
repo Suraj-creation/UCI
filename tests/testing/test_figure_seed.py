@@ -15,7 +15,9 @@ from deeptutor.services.session.sqlite_store import SQLiteSessionStore
 from deeptutor.testing.figure_seed import seed_figure_lesson
 
 DATA = json.loads(
-    (Path(__file__).resolve().parents[1] / "fixtures" / "lesson_figure_cases.json").read_text(encoding="utf-8")
+    (Path(__file__).resolve().parents[1] / "fixtures" / "lesson_figure_cases.json").read_text(
+        encoding="utf-8"
+    )
 )
 TEXT = DATA["contents"]["c1"]
 GOOD = next(c for c in DATA["cases"] if c["name"] == "valid_figure")["figures"][0]
@@ -27,8 +29,15 @@ def _throwaway_home(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
 
 
 def _seed(store, **kwargs):
-    return asyncio.run(seed_figure_lesson(store, user_text="Teach me photosynthesis", assistant_text=TEXT,
-                                          figures=[GOOD], **kwargs))
+    return asyncio.run(
+        seed_figure_lesson(
+            store,
+            user_text="Teach me photosynthesis",
+            assistant_text=TEXT,
+            figures=[GOOD],
+            **kwargs,
+        )
+    )
 
 
 def test_refuses_without_a_throwaway_home(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
@@ -42,7 +51,9 @@ def test_refuses_without_a_throwaway_home(monkeypatch: pytest.MonkeyPatch, tmp_p
         _seed(store)
 
 
-def test_seeded_message_reads_back_through_the_real_session_route(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+def test_seeded_message_reads_back_through_the_real_session_route(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
     store = SQLiteSessionStore(tmp_path / "chat.db")
     ids = _seed(store)
     monkeypatch.setattr(sessions_router, "get_session_store", lambda: store)
@@ -68,7 +79,9 @@ def test_an_invalid_plan_is_refused_unless_validation_is_turned_off(tmp_path) ->
     bad = {**GOOD, "unit_hash": "0" * 64}
     with pytest.raises(ValueError, match="unit_hash_mismatch"):
         asyncio.run(seed_figure_lesson(store, user_text="x", assistant_text=TEXT, figures=[bad]))
-    ids = asyncio.run(seed_figure_lesson(store, user_text="x", assistant_text=TEXT, figures=[bad], validate=False))
+    ids = asyncio.run(
+        seed_figure_lesson(store, user_text="x", assistant_text=TEXT, figures=[bad], validate=False)
+    )
     stored = asyncio.run(store.get_session_with_messages(ids["session_id"]))
     assert stored["messages"][1]["metadata"]["lesson_figures"] == [bad]
 

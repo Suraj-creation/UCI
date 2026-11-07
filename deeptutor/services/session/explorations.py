@@ -109,7 +109,9 @@ async def lesson_figures_for_insert(
 _STRETCH_MARKER = re.compile(r"^(?:Next|下一步)[ \t]*[:：][ \t]*(.*)$")
 
 
-def lesson_marker_for_insert(content: str, *, lesson_mode: bool, is_continue: bool) -> dict[str, Any]:
+def lesson_marker_for_insert(
+    content: str, *, lesson_mode: bool, is_continue: bool
+) -> dict[str, Any]:
     """``{"lesson": {"stretch": True, "next": ...}}`` for a lesson stretch, or ``{}``.
 
     A stretch is a lesson-mode reply whose final non-empty line is the
@@ -159,7 +161,9 @@ def supports_grounded_anchors(store: Any) -> bool:
     return callable(getattr(store, "get_message_path", None))
 
 
-def unit_matches_source(selection_context: dict[str, Any], source_message: dict[str, Any] | None) -> bool:
+def unit_matches_source(
+    selection_context: dict[str, Any], source_message: dict[str, Any] | None
+) -> bool:
     """Whether the claimed unit exists in the source message with the same text.
 
     Only the Python splitter decides (design TP2.3): the unit comes from the

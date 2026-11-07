@@ -90,7 +90,9 @@ def require_safe_environment() -> None:
     """Refuse to run outside a throwaway data home."""
     home = os.getenv("DEEPTUTOR_HOME")
     if not home:
-        raise RuntimeError(f"{ENV_VAR}=1 requires DEEPTUTOR_HOME to point at a temporary directory.")
+        raise RuntimeError(
+            f"{ENV_VAR}=1 requires DEEPTUTOR_HOME to point at a temporary directory."
+        )
     resolved = Path(home).resolve()
     temp_root = Path(tempfile.gettempdir()).resolve()
     if temp_root not in (resolved, *resolved.parents):
@@ -111,7 +113,9 @@ def _latest_user_text(messages: list[dict[str, Any]]) -> str:
         if isinstance(content, str):
             return content
         if isinstance(content, list):
-            return " ".join(str(part.get("text") or "") for part in content if isinstance(part, dict))
+            return " ".join(
+                str(part.get("text") or "") for part in content if isinstance(part, dict)
+            )
     return ""
 
 
@@ -129,7 +133,9 @@ def select_script(messages: list[dict[str, Any]]) -> str:
     return name if name in SCRIPTS else "default"
 
 
-def _chunk(content: str | None = None, finish_reason: str | None = None, usage: Any = None) -> SimpleNamespace:
+def _chunk(
+    content: str | None = None, finish_reason: str | None = None, usage: Any = None
+) -> SimpleNamespace:
     choices = []
     if content is not None or finish_reason is not None:
         choices = [
@@ -144,10 +150,14 @@ def _chunk(content: str | None = None, finish_reason: str | None = None, usage: 
 
 class _ScriptStream:
     def __init__(self, text: str, delay: float) -> None:
-        self._pieces = [text[i : i + _CHUNK_CHARS] for i in range(0, len(text), _CHUNK_CHARS)] or [""]
+        self._pieces = [text[i : i + _CHUNK_CHARS] for i in range(0, len(text), _CHUNK_CHARS)] or [
+            ""
+        ]
         self._delay = delay
         self._usage = SimpleNamespace(
-            prompt_tokens=100, completion_tokens=max(1, len(text) // 4), total_tokens=100 + max(1, len(text) // 4)
+            prompt_tokens=100,
+            completion_tokens=max(1, len(text) // 4),
+            total_tokens=100 + max(1, len(text) // 4),
         )
 
     def __aiter__(self):
@@ -181,7 +191,11 @@ class _Completions:
         if kwargs.get("stream"):
             return _ScriptStream(text, delay)
         return SimpleNamespace(
-            choices=[SimpleNamespace(message=SimpleNamespace(content=text, tool_calls=None), finish_reason="stop")],
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content=text, tool_calls=None), finish_reason="stop"
+                )
+            ],
             usage=None,
         )
 

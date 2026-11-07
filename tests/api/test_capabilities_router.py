@@ -108,9 +108,7 @@ def test_slow_capability_discovery_does_not_block_websocket_accept(monkeypatch) 
         assert released.wait(10), "discovery was not released"
         return []
 
-    monkeypatch.setattr(
-        registry_module.get_capability_registry(), "get_manifests", slow_manifests
-    )
+    monkeypatch.setattr(registry_module.get_capability_registry(), "get_manifests", slow_manifests)
     app = FastAPI()
     app.include_router(capabilities.router, prefix="/api/capabilities")
 

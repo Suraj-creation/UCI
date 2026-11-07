@@ -11,7 +11,9 @@ from deeptutor.capabilities.lesson import figures
 from deeptutor.capabilities.lesson.units import lesson_units_metadata, unit_hash
 
 DATA = json.loads(
-    (Path(__file__).resolve().parents[1] / "fixtures" / "lesson_figure_cases.json").read_text(encoding="utf-8")
+    (Path(__file__).resolve().parents[1] / "fixtures" / "lesson_figure_cases.json").read_text(
+        encoding="utf-8"
+    )
 )
 CASES = DATA["cases"]
 
@@ -40,7 +42,9 @@ def test_every_reason_code_has_a_case() -> None:
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
 def test_shared_cases(case) -> None:
-    accepted, rejected = figures.validate_lesson_figures(case["figures"], DATA["contents"][case["content"]])
+    accepted, rejected = figures.validate_lesson_figures(
+        case["figures"], DATA["contents"][case["content"]]
+    )
     assert [[r.index, r.reason] for r in rejected] == case["expect"]["rejected"]
     figs = case["figures"]
     # Accepted = the expected positions, in order; a figure whose only problem was its
@@ -57,7 +61,17 @@ def test_shared_cases(case) -> None:
 
 def test_validator_never_raises_on_hostile_input() -> None:
     content = DATA["contents"]["c1"]
-    for hostile in (None, 1, "x", [None], [[]], [{"v": []}], [object()], [float("nan")], {"a": {"b": []}}):
+    for hostile in (
+        None,
+        1,
+        "x",
+        [None],
+        [[]],
+        [{"v": []}],
+        [object()],
+        [float("nan")],
+        {"a": {"b": []}},
+    ):
         accepted, rejected = figures.validate_lesson_figures(hostile, content)
         assert accepted == [] and rejected
 

@@ -7,8 +7,8 @@ import sqlite3
 from threading import Barrier, Event
 from types import SimpleNamespace
 
-import pytest
 from pydantic import ValidationError
+import pytest
 
 from deeptutor.services.session.learning_experience import (
     CheckpointConflict,
@@ -18,12 +18,32 @@ from deeptutor.services.session.sqlite_store import SQLiteSessionStore
 
 
 def draft(session_id, state="not_started"):
-    target = {"kind": "home_unit", "key": "unit-a", "revision": "source-v1",
-              "source": {"sessionId": session_id, "messageId": "1", "unitId": "a", "revision": "source-v1"}}
-    return {"v": 1, "mode": "quiet", "experience_id": "experience-a",
-            "batch": {"sessionId": session_id, "messageId": "1", "turnId": "turn-a", "contentRevision": "batch-v1",
-                      "unitContract": "lu1", "displayedUnitIds": ["a"]},
-            "return_unit": "unit-a", "units": [{"target": target, "state": state, "narration": None}]}
+    target = {
+        "kind": "home_unit",
+        "key": "unit-a",
+        "revision": "source-v1",
+        "source": {
+            "sessionId": session_id,
+            "messageId": "1",
+            "unitId": "a",
+            "revision": "source-v1",
+        },
+    }
+    return {
+        "v": 1,
+        "mode": "quiet",
+        "experience_id": "experience-a",
+        "batch": {
+            "sessionId": session_id,
+            "messageId": "1",
+            "turnId": "turn-a",
+            "contentRevision": "batch-v1",
+            "unitContract": "lu1",
+            "displayedUnitIds": ["a"],
+        },
+        "return_unit": "unit-a",
+        "units": [{"target": target, "state": state, "narration": None}],
+    }
 
 
 @pytest.mark.asyncio
@@ -57,11 +77,15 @@ def test_two_instances_concurrent_cas_has_exactly_one_winner(tmp_path):
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(write, stores))
     assert sum(isinstance(result, dict) for result in results) == 1
-    assert [result.current_revision for result in results if isinstance(result, CheckpointConflict)] == [1]
+    assert [
+        result.current_revision for result in results if isinstance(result, CheckpointConflict)
+    ] == [1]
 
 
 @pytest.mark.asyncio
-async def test_stale_whole_preference_snapshot_cannot_restore_checkpoint_or_lose_other_updates(tmp_path):
+async def test_stale_whole_preference_snapshot_cannot_restore_checkpoint_or_lose_other_updates(
+    tmp_path,
+):
     path = tmp_path / "checkpoint.db"
     a, b = SQLiteSessionStore(path), SQLiteSessionStore(path)
     sid = (await a.create_session())["id"]
@@ -81,10 +105,18 @@ async def test_stale_whole_preference_snapshot_cannot_restore_checkpoint_or_lose
 async def test_generic_and_import_writers_cannot_create_checkpoint(tmp_path):
     store = SQLiteSessionStore(tmp_path / "checkpoint.db")
     sid = (await store.create_session())["id"]
-    await store.update_session_preferences(sid, {"learning_experience": {"v": 99}, "ordinary": True})
+    await store.update_session_preferences(
+        sid, {"learning_experience": {"v": 99}, "ordinary": True}
+    )
     assert "learning_experience" not in (await store.get_session(sid))["preferences"]
-    await store.import_session("imported_example", "Imported", 1, 1,
-                               {"learning_experience": {"v": 99}, "import": {"source": "test"}}, [])
+    await store.import_session(
+        "imported_example",
+        "Imported",
+        1,
+        1,
+        {"learning_experience": {"v": 99}, "import": {"source": "test"}},
+        [],
+    )
     assert "learning_experience" not in (await store.get_session("imported_example"))["preferences"]
 
 
@@ -107,10 +139,12 @@ def test_whole_preference_writers_acquire_sqlite_writer_before_read(tmp_path, mo
     @contextmanager
     def instrumented_connect():
         with original_connect() as conn:
+
             def trace(statement):
                 if statement.upper().startswith("BEGIN IMMEDIATE"):
                     connected.set()
                     assert allow_begin.wait(10)
+
             conn.set_trace_callback(trace)
             yield conn
 
@@ -118,18 +152,41 @@ def test_whole_preference_writers_acquire_sqlite_writer_before_read(tmp_path, mo
     with a._connect() as conn, ThreadPoolExecutor(max_workers=1) as pool:
         conn.execute("BEGIN IMMEDIATE")
         if family == "generic":
-            future = pool.submit(b._update_session_preferences_sync, sid, {**stale, "ordinary": "new"})
+            future = pool.submit(
+                b._update_session_preferences_sync, sid, {**stale, "ordinary": "new"}
+            )
         elif family == "migration":
-            conn.execute("UPDATE sessions SET preferences_json=? WHERE id=?",
-                         (json.dumps({"learning_experience": first, "capability": "mastery_path", "mastery_path_id": "path"}), sid))
+            conn.execute(
+                "UPDATE sessions SET preferences_json=? WHERE id=?",
+                (
+                    json.dumps(
+                        {
+                            "learning_experience": first,
+                            "capability": "mastery_path",
+                            "mastery_path_id": "path",
+                        }
+                    ),
+                    sid,
+                ),
+            )
             future = pool.submit(b._migrate_workspace_preferences_sync)
         else:
             future = pool.submit(b._import_session_sync, sid, "ignored", 1, 1, stale, [])
         try:
             assert connected.wait(10), "writer did not acquire BEGIN IMMEDIATE before its read"
             current = {**draft(sid, "uncertain"), "revision": 2}
-            prefs = json.loads(conn.execute("SELECT preferences_json FROM sessions WHERE id=?", (sid,)).fetchone()[0])
-            conn.execute("UPDATE sessions SET preferences_json=? WHERE id=?", (json.dumps({**prefs, "learning_experience": current, "unrelated": "survives"}), sid))
+            prefs = json.loads(
+                conn.execute("SELECT preferences_json FROM sessions WHERE id=?", (sid,)).fetchone()[
+                    0
+                ]
+            )
+            conn.execute(
+                "UPDATE sessions SET preferences_json=? WHERE id=?",
+                (
+                    json.dumps({**prefs, "learning_experience": current, "unrelated": "survives"}),
+                    sid,
+                ),
+            )
             conn.commit()
         finally:
             allow_begin.set()
@@ -150,7 +207,9 @@ async def test_write_failure_rolls_back_and_same_revision_can_recover(tmp_path):
     store = SQLiteSessionStore(path)
     sid = (await store.create_session())["id"]
     with sqlite3.connect(path) as conn:
-        conn.execute("CREATE TRIGGER fail_checkpoint BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ABORT, 'write failed'); END")
+        conn.execute(
+            "CREATE TRIGGER fail_checkpoint BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ABORT, 'write failed'); END"
+        )
     with pytest.raises(sqlite3.IntegrityError, match="write failed"):
         await store.compare_and_swap_learning_experience(sid, 0, draft(sid))
     assert "learning_experience" not in (await store.get_session(sid))["preferences"]
@@ -160,13 +219,18 @@ async def test_write_failure_rolls_back_and_same_revision_can_recover(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_unknown_existing_version_never_resets_to_zero_and_generic_writer_preserves_it(tmp_path):
+async def test_unknown_existing_version_never_resets_to_zero_and_generic_writer_preserves_it(
+    tmp_path,
+):
     path = tmp_path / "checkpoint.db"
     store = SQLiteSessionStore(path)
     sid = (await store.create_session())["id"]
     unknown = {"v": 99, "revision": 12}
     with sqlite3.connect(path) as conn:
-        conn.execute("UPDATE sessions SET preferences_json=? WHERE id=?", (json.dumps({"learning_experience": unknown}), sid))
+        conn.execute(
+            "UPDATE sessions SET preferences_json=? WHERE id=?",
+            (json.dumps({"learning_experience": unknown}), sid),
+        )
     with pytest.raises(CheckpointConflict) as error:
         await store.compare_and_swap_learning_experience(sid, 0, draft(sid))
     assert error.value.current_revision is None
@@ -179,15 +243,27 @@ async def test_explicit_exit_uses_cas_and_cannot_be_undone_by_stale_write(tmp_pa
     store = SQLiteSessionStore(tmp_path / "checkpoint.db")
     sid = (await store.create_session())["id"]
     await store.compare_and_swap_learning_experience(sid, 0, draft(sid))
-    exit_state = {"v": 1, "mode": "default", "experience_id": "experience-a", "batch": None, "return_unit": None, "units": []}
-    assert (await store.compare_and_swap_learning_experience(sid, 1, exit_state))["mode"] == "default"
+    exit_state = {
+        "v": 1,
+        "mode": "default",
+        "experience_id": "experience-a",
+        "batch": None,
+        "return_unit": None,
+        "units": [],
+    }
+    assert (await store.compare_and_swap_learning_experience(sid, 1, exit_state))[
+        "mode"
+    ] == "default"
     with pytest.raises(CheckpointConflict):
         await store.compare_and_swap_learning_experience(sid, 1, draft(sid))
 
 
 @pytest.mark.asyncio
-async def test_checkpoint_scope_and_batch_root_are_enforced_inside_transaction(tmp_path, monkeypatch):
+async def test_checkpoint_scope_and_batch_root_are_enforced_inside_transaction(
+    tmp_path, monkeypatch
+):
     from deeptutor.services.workspace import context
+
     scope = {"workspace_id": "a"}
     monkeypatch.setattr(context, "get_workspace_scope", lambda: SimpleNamespace(**scope))
     store = SQLiteSessionStore(tmp_path / "checkpoint.db")
@@ -200,10 +276,19 @@ async def test_checkpoint_scope_and_batch_root_are_enforced_inside_transaction(t
     assert "learning_experience" not in (await store.get_session(sid))["preferences"]
 
 
-@pytest.mark.parametrize("change", [
-    {"v": 2}, {"v": True}, {"v": 1.0}, {"playing": True}, {"units": [{}] * 129}, {"mode": "unknown"},
-    {"return_unit": "missing"}, {"experience_id": ""},
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"v": 2},
+        {"v": True},
+        {"v": 1.0},
+        {"playing": True},
+        {"units": [{}] * 129},
+        {"mode": "unknown"},
+        {"return_unit": "missing"},
+        {"experience_id": ""},
+    ],
+)
 def test_checkpoint_schema_rejects_unknown_or_unbounded_state(change):
     with pytest.raises(ValidationError):
         LearningExperienceDraft.model_validate({**draft("session"), **change})

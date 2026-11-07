@@ -27,17 +27,29 @@ def _capabilities(monkeypatch: pytest.MonkeyPatch, tmp_path, flags: dict[str, bo
 def test_figures_is_off_by_default_while_supported_features_stay_on(monkeypatch, tmp_path) -> None:
     # No monkeypatched flags: the real defaults, with no process override.
     monkeypatch.delenv("DEEPTUTOR_LESSON_FIGURES", raising=False)
-    monkeypatch.setattr(runtime_settings, "load_system_settings", lambda: {
-        "lesson_experience": dict(runtime_settings.DEFAULT_SYSTEM_SETTINGS["lesson_experience"])
-    })
+    monkeypatch.setattr(
+        runtime_settings,
+        "load_system_settings",
+        lambda: {
+            "lesson_experience": dict(runtime_settings.DEFAULT_SYSTEM_SETTINGS["lesson_experience"])
+        },
+    )
     flags = _capabilities(monkeypatch, tmp_path, None)
     assert flags["figures"] is False
     assert flags["reader"] is True and flags["explorations"] is True
 
 
 def test_figures_requires_the_reader(monkeypatch, tmp_path) -> None:
-    on = {"explorations": True, "reader": True, "generation": True, "selection_actions": True,
-          "explainer": True, "quiet": True, "interactive": True, "figures": True}
+    on = {
+        "explorations": True,
+        "reader": True,
+        "generation": True,
+        "selection_actions": True,
+        "explainer": True,
+        "quiet": True,
+        "interactive": True,
+        "figures": True,
+    }
     assert _capabilities(monkeypatch, tmp_path, on)["figures"] is True
     assert _capabilities(monkeypatch, tmp_path, {**on, "reader": False})["figures"] is False
     assert _capabilities(monkeypatch, tmp_path, {**on, "figures": False})["figures"] is False

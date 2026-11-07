@@ -38,8 +38,10 @@ def _renumber(plan: Any, template: Any = TEMPLATE) -> Any:
         out = {
             **plan,
             "nodes": [{**node, "id": new[node["id"]]} for node in plan["nodes"]],
-            "edges": [{**e, "from": new.get(e["from"], e["from"]), "to": new.get(e["to"], e["to"])}
-                      for e in plan["edges"]],
+            "edges": [
+                {**e, "from": new.get(e["from"], e["from"]), "to": new.get(e["to"], e["to"])}
+                for e in plan["edges"]
+            ],
         }
         if "steps" in plan:
             out["steps"] = [
@@ -61,7 +63,12 @@ def _renumber_lanes(plan: Any) -> Any:
             **plan,
             "lanes": [{**lane, "id": lanes[lane["id"]]} for lane in plan["lanes"]],
             "messages": [
-                {**m, "id": messages[m["id"]], "from": lanes.get(m["from"], m["from"]), "to": lanes.get(m["to"], m["to"])}
+                {
+                    **m,
+                    "id": messages[m["id"]],
+                    "from": lanes.get(m["from"], m["from"]),
+                    "to": lanes.get(m["to"], m["to"]),
+                }
                 for m in plan["messages"]
             ],
         }
@@ -105,7 +112,9 @@ async def write_lesson_figure(
         .read_text(encoding="utf-8")
     )
     text_of = {u["id"]: content[u["start"] : u["end"]] for u in units}
-    data: dict[str, Any] = {"units": [{"unit_id": uid, "text": text} for uid, text in text_of.items()]}
+    data: dict[str, Any] = {
+        "units": [{"unit_id": uid, "text": text} for uid, text in text_of.items()]
+    }
 
     async def attempt() -> tuple[list[dict[str, Any]] | None, str, dict[str, Any] | None, str]:
         """``(figures, reason, stepped record or None, raw text)``."""
@@ -133,7 +142,9 @@ async def write_lesson_figure(
             return None, "no_figure", None, ""
         if not isinstance(proposal, dict) or not {"unit_id", "title", "plan"} <= set(proposal):
             return None, "bad_shape", None, ""
-        unit_text = text_of.get(proposal["unit_id"]) if isinstance(proposal["unit_id"], str) else None
+        unit_text = (
+            text_of.get(proposal["unit_id"]) if isinstance(proposal["unit_id"], str) else None
+        )
         template = proposal.get("template", TEMPLATE)
         record = {
             "v": CONTRACT,
@@ -145,7 +156,11 @@ async def write_lesson_figure(
         }
         accepted, rejected = validate_lesson_figures([record], content)
         reason = rejected[0].reason if rejected else "ok"
-        stepped = record if isinstance(record["plan"], dict) and isinstance(record["plan"].get("steps"), list) else None
+        stepped = (
+            record
+            if isinstance(record["plan"], dict) and isinstance(record["plan"].get("steps"), list)
+            else None
+        )
         # A steps-only rejection still accepts the static figure; its reason is reported.
         return accepted or None, reason, stepped, receipt.content
 
@@ -153,7 +168,10 @@ async def write_lesson_figure(
     if stepped is None or reason == "ok":
         return figures, reason
     data["previous_proposal"] = raw
-    data["rejection"] = {"reason": reason, "labels_not_in_their_unit": _ungrounded(stepped, text_of)}
+    data["rejection"] = {
+        "reason": reason,
+        "labels_not_in_their_unit": _ungrounded(stepped, text_of),
+    }
     retry_figures, retry_reason, _, _ = await attempt()
     if retry_reason == "ok" or figures is None:
         return retry_figures, f"{retry_reason}_after_retry"
@@ -174,7 +192,8 @@ def _ungrounded(record: dict[str, Any], text_of: dict[str, str]) -> list[str]:
             labels[item_id]
             for step in plan["steps"]
             for item_id in step["reveal"]
-            if item_id in labels and not label_in_text(labels[item_id], text_of.get(step["unit_id"], ""))
+            if item_id in labels
+            and not label_in_text(labels[item_id], text_of.get(step["unit_id"], ""))
         ]
     except (TypeError, KeyError, AttributeError):
         return []

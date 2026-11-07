@@ -234,15 +234,25 @@ def test_ws_reports_scoped_derived_busy_without_claiming_admission(protocol_clie
 
     turns.start_turn = busy
     with client.websocket_connect("/ws") as socket:
-        socket.send_json({
-            "type": "start_turn", "protocol_version": "2.0", "content": "",
-            "session_id": "source", "client_submission_id": "derived-busy",
-            "persist_user_message": False, "explanation_request": {
-                "source_message_id": 2, "source_revision": "a" * 64,
-                "unit_id": "0-abcd1234", "unit_hash": "b" * 64,
-                "branch_leaf_message_id": 2, "question_message_id": 1, "language": "en",
-            },
-        })
+        socket.send_json(
+            {
+                "type": "start_turn",
+                "protocol_version": "2.0",
+                "content": "",
+                "session_id": "source",
+                "client_submission_id": "derived-busy",
+                "persist_user_message": False,
+                "explanation_request": {
+                    "source_message_id": 2,
+                    "source_revision": "a" * 64,
+                    "unit_id": "0-abcd1234",
+                    "unit_hash": "b" * 64,
+                    "branch_leaf_message_id": 2,
+                    "question_message_id": 1,
+                    "language": "en",
+                },
+            }
+        )
         frame = socket.receive_json()
     assert frame["error_code"] == "active_turn_conflict"
     assert frame["retryable"] is True

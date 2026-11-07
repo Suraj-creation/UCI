@@ -50,7 +50,9 @@ ANSWER_CALL_KINDS = {"llm_final_response", "agent_loop_round"}
 def _isolated_home(active_home: Path) -> Path:
     source = active_home / "data" / "user" / "settings"
     if not source.is_dir():
-        raise SystemExit(f"No settings directory under the active home ({active_home}); cannot reach the model.")
+        raise SystemExit(
+            f"No settings directory under the active home ({active_home}); cannot reach the model."
+        )
     home = Path(tempfile.mkdtemp(prefix="deeptutor-e1-"))
     shutil.copytree(source, home / "data" / "user" / "settings")
     return home
@@ -112,7 +114,9 @@ async def _run_turn(app: Any, request: dict[str, Any]) -> dict[str, Any]:
         "total_s": round(time.perf_counter() - started, 3),
         "content": assistants[-1].get("content", "") if assistants else "",
         # The server's own marker (metadata.lesson, PR3); absent outside lesson mode.
-        "server_stretch": bool(((assistants[-1].get("metadata") or {}).get("lesson") or {}).get("stretch"))
+        "server_stretch": bool(
+            ((assistants[-1].get("metadata") or {}).get("lesson") or {}).get("stretch")
+        )
         if assistants
         else False,
     }
@@ -218,7 +222,9 @@ async def main() -> None:
     parser.add_argument("--concurrency", type=int, default=3)
     parser.add_argument("--min-sample", type=int, default=20)
     parser.add_argument("--request-extra", default="{}")
-    parser.add_argument("--lesson-mode", action="store_true", help="PR3 arm: lesson-mode sessions, generation on")
+    parser.add_argument(
+        "--lesson-mode", action="store_true", help="PR3 arm: lesson-mode sessions, generation on"
+    )
     parser.add_argument(
         "--explicit-start",
         action="store_true",
@@ -227,7 +233,9 @@ async def main() -> None:
     # Default is the smallest useful check (owner preference: 4-5 prompts, lowest cost).
     # The full 50-prompt set runs only with --all, and only when explicitly requested.
     parser.add_argument("--ids", default="L07,D01,D08,M04,M05", help="comma-separated item ids")
-    parser.add_argument("--all", action="store_true", help="run the full dataset (costly; ask first)")
+    parser.add_argument(
+        "--all", action="store_true", help="run the full dataset (costly; ask first)"
+    )
     parser.add_argument("--warmup", type=int, default=1)
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
@@ -274,7 +282,13 @@ async def main() -> None:
         async def guarded(job: tuple[dict[str, Any], str, int], attempt: int = 1) -> dict[str, Any]:
             async with sem:
                 row = await _run_item(
-                    app, *job, data["priming_prompt"], extra, args.lesson_mode, args.explicit_start, attempt
+                    app,
+                    *job,
+                    data["priming_prompt"],
+                    extra,
+                    args.lesson_mode,
+                    args.explicit_start,
+                    attempt,
                 )
             with rows_path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -322,18 +336,25 @@ async def main() -> None:
         "activation": activation_report(final_rows(rows), min_sample=args.min_sample),
         "first_content": {
             group: latency_summary(
-                (r.get("first_content_s") for r in final_rows(rows) if r["expected"] == group and not r.get("error")),
+                (
+                    r.get("first_content_s")
+                    for r in final_rows(rows)
+                    if r["expected"] == group and not r.get("error")
+                ),
                 min_sample=200,
             )
             for group in ("lesson", "ordinary", "ambiguous_ordinary")
         },
         "first_content_all": latency_summary(
-            (r.get("first_content_s") for r in final_rows(rows) if not r.get("error")), min_sample=200
+            (r.get("first_content_s") for r in final_rows(rows) if not r.get("error")),
+            min_sample=200,
         ),
     }
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"report": report, "rows": rows}, indent=2, ensure_ascii=False), encoding="utf-8")
+    out.write_text(
+        json.dumps({"report": report, "rows": rows}, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 

@@ -11,7 +11,9 @@ from deeptutor.capabilities.lesson.units import lesson_units_metadata
 from deeptutor.services.llm.factory import CompletionReceipt
 
 _FIXTURE = json.loads(
-    (Path(__file__).parents[1] / "fixtures" / "lesson_figure_cases.json").read_text(encoding="utf-8")
+    (Path(__file__).parents[1] / "fixtures" / "lesson_figure_cases.json").read_text(
+        encoding="utf-8"
+    )
 )
 CONTENT = _FIXTURE["contents"]["c5"]
 UNITS = lesson_units_metadata(CONTENT)
@@ -38,7 +40,9 @@ def _completion(content="", finish="stop", exc=None, delay=0.0, calls=None):
 
 def _run(completion, **kwargs):
     return asyncio.run(
-        write_lesson_figure(CONTENT, UNITS, config=None, language="en", completion=completion, **kwargs)
+        write_lesson_figure(
+            CONTENT, UNITS, config=None, language="en", completion=completion, **kwargs
+        )
     )
 
 
@@ -73,7 +77,11 @@ def test_accepted_with_steps():
         {"unit_id": "2-28777074", "reveal": ["co2"], "highlight": ["co2"]},
     ]
     content = json.dumps(
-        {"unit_id": "1-6705da59", "title": "Inputs", "plan": {"nodes": nodes, "edges": edges, "steps": steps}}
+        {
+            "unit_id": "1-6705da59",
+            "title": "Inputs",
+            "plan": {"nodes": nodes, "edges": edges, "steps": steps},
+        }
     )
     figures, reason = _run(_completion(content))
     assert reason == "ok" and len(figures[0]["plan"]["steps"]) == 2
@@ -113,8 +121,13 @@ STEPS = [
 
 def _stepped(label_for_le="Light energy"):
     nodes = [dict(n, label=label_for_le) if n["id"] == "le" else n for n in STEPPED_NODES]
-    return json.dumps({"unit_id": "1-6705da59", "title": "Inputs",
-                       "plan": {"nodes": nodes, "edges": STEPPED_EDGES, "steps": STEPS}})
+    return json.dumps(
+        {
+            "unit_id": "1-6705da59",
+            "title": "Inputs",
+            "plan": {"nodes": nodes, "edges": STEPPED_EDGES, "steps": STEPS},
+        }
+    )
 
 
 def test_rejected_stepped_proposal_is_retried_once_with_the_failing_labels():
@@ -123,20 +136,31 @@ def test_rejected_stepped_proposal_is_retried_once_with_the_failing_labels():
     assert reason == "ok_after_retry" and len(figures[0]["plan"]["steps"]) == 2
     second = json.loads(calls[1]["prompt"])
     assert second["previous_proposal"] == _stepped("Sunlight")
-    assert second["rejection"] == {"reason": "steps_label_not_in_unit", "labels_not_in_their_unit": ["Sunlight"]}
+    assert second["rejection"] == {
+        "reason": "steps_label_not_in_unit",
+        "labels_not_in_their_unit": ["Sunlight"],
+    }
     assert "units" in second and len(calls) == 2
 
 
 def test_static_rejection_is_not_retried():
     calls: list = []
-    assert _run(_sequence(_proposal().replace("Light energy", "Sunlight"), calls=calls)) == (None, "label_not_in_unit")
+    assert _run(_sequence(_proposal().replace("Light energy", "Sunlight"), calls=calls)) == (
+        None,
+        "label_not_in_unit",
+    )
     assert len(calls) == 1
 
 
 def test_failed_retry_reports_both_and_keeps_nothing_or_the_first_static():
-    assert _run(_sequence(_stepped("Sunlight"), RuntimeError("down"))) == (None, "error_after_retry")
+    assert _run(_sequence(_stepped("Sunlight"), RuntimeError("down"))) == (
+        None,
+        "error_after_retry",
+    )
     assert _run(_sequence(_stepped("Sunlight"), "not json")) == (None, "bad_json_after_retry")
-    steps_dropped = _proposal(steps=[{"unit_id": "1-6705da59", "reveal": ["le", "w", "c"], "highlight": []}])
+    steps_dropped = _proposal(
+        steps=[{"unit_id": "1-6705da59", "reveal": ["le", "w", "c"], "highlight": []}]
+    )
     figures, reason = _run(_sequence(steps_dropped, "not json"))
     assert reason == "steps_count_retry_bad_json" and "steps" not in figures[0]["plan"]
 
@@ -175,11 +199,19 @@ def test_model_node_ids_are_renumbered_in_edges_and_steps():
     ]
     edges = [{"from": n, "to": "chloro plast"} for n in ("Light-Energy", "Water", "CO2")]
     steps = [
-        {"unit_id": "1-6705da59", "reveal": ["Light-Energy", "Water", "chloro plast"], "highlight": ["chloro plast"]},
+        {
+            "unit_id": "1-6705da59",
+            "reveal": ["Light-Energy", "Water", "chloro plast"],
+            "highlight": ["chloro plast"],
+        },
         {"unit_id": "2-28777074", "reveal": ["CO2"], "highlight": ["CO2"]},
     ]
     content = json.dumps(
-        {"unit_id": "1-6705da59", "title": "Inputs", "plan": {"nodes": nodes, "edges": edges, "steps": steps}}
+        {
+            "unit_id": "1-6705da59",
+            "title": "Inputs",
+            "plan": {"nodes": nodes, "edges": edges, "steps": steps},
+        }
     )
     figures, reason = _run(_completion(content))
     assert reason == "ok"
@@ -190,14 +222,36 @@ def test_model_node_ids_are_renumbered_in_edges_and_steps():
 
 
 def test_roles_survive_renumbering_and_a_misplaced_role_is_rejected():
-    nodes = [{**NODES[0], "role": "input"}, {**NODES[1], "role": "input"}, {**NODES[2], "role": "process"}]
-    figures, reason = _run(_completion(json.dumps(
-        {"unit_id": "1-6705da59", "title": "Into the chloroplast", "plan": {"nodes": nodes, "edges": EDGES}})))
+    nodes = [
+        {**NODES[0], "role": "input"},
+        {**NODES[1], "role": "input"},
+        {**NODES[2], "role": "process"},
+    ]
+    figures, reason = _run(
+        _completion(
+            json.dumps(
+                {
+                    "unit_id": "1-6705da59",
+                    "title": "Into the chloroplast",
+                    "plan": {"nodes": nodes, "edges": EDGES},
+                }
+            )
+        )
+    )
     assert reason == "ok"
     assert [n.get("role") for n in figures[0]["plan"]["nodes"]] == ["input", "input", "process"]
     nodes[2]["role"] = "input"  # an input outside column 0: refused, never silently changed
-    assert _run(_completion(json.dumps(
-        {"unit_id": "1-6705da59", "title": "Into the chloroplast", "plan": {"nodes": nodes, "edges": EDGES}}))) == (None, "role_layout")
+    assert _run(
+        _completion(
+            json.dumps(
+                {
+                    "unit_id": "1-6705da59",
+                    "title": "Into the chloroplast",
+                    "plan": {"nodes": nodes, "edges": EDGES},
+                }
+            )
+        )
+    ) == (None, "role_layout")
 
 
 def test_renumbering_leaves_bad_shapes_for_the_validator():
@@ -217,7 +271,13 @@ def test_too_few_units_makes_no_call():
     calls: list = []
     meta = lesson_units_metadata("Just one paragraph.")
     result = asyncio.run(
-        write_lesson_figure("Just one paragraph.", meta, config=None, language="en", completion=_completion(calls=calls))
+        write_lesson_figure(
+            "Just one paragraph.",
+            meta,
+            config=None,
+            language="en",
+            completion=_completion(calls=calls),
+        )
     )
     assert result == (None, "no_units") and calls == []
 
@@ -225,7 +285,9 @@ def test_too_few_units_makes_no_call():
 def test_zh_prompt_selected():
     calls: list = []
     asyncio.run(
-        write_lesson_figure(CONTENT, UNITS, config=None, language="zh-CN", completion=_completion("{}", calls=calls))
+        write_lesson_figure(
+            CONTENT, UNITS, config=None, language="zh-CN", completion=_completion("{}", calls=calls)
+        )
     )
     assert "原样复制" in calls[0]["system_prompt"]
 
@@ -244,12 +306,26 @@ def _lanes(lane_label="client", steps=True):
         ],
     }
     if steps:
-        plan["steps"] = [{"unit_id": u, "reveal": [m], "highlight": [m]} for u, m in zip(TCP_UNITS, ("syn", "syn-ack", "ack"))]
-    return json.dumps({"unit_id": TCP_UNITS[0], "template": "sequence_lanes_v1", "title": "The TCP handshake", "plan": plan})
+        plan["steps"] = [
+            {"unit_id": u, "reveal": [m], "highlight": [m]}
+            for u, m in zip(TCP_UNITS, ("syn", "syn-ack", "ack"))
+        ]
+    return json.dumps(
+        {
+            "unit_id": TCP_UNITS[0],
+            "template": "sequence_lanes_v1",
+            "title": "The TCP handshake",
+            "plan": plan,
+        }
+    )
 
 
 def _run_tcp(completion):
-    return asyncio.run(write_lesson_figure(TCP, lesson_units_metadata(TCP), config=None, language="en", completion=completion))
+    return asyncio.run(
+        write_lesson_figure(
+            TCP, lesson_units_metadata(TCP), config=None, language="en", completion=completion
+        )
+    )
 
 
 def test_sequence_lanes_proposal_is_accepted_with_lane_and_message_ids_renumbered():
@@ -259,7 +335,11 @@ def test_sequence_lanes_proposal_is_accepted_with_lane_and_message_ids_renumbere
     assert figure["template"] == "sequence_lanes_v1"
     plan = figure["plan"]
     assert [lane["id"] for lane in plan["lanes"]] == ["l1", "l2"]
-    assert [(m["id"], m["from"], m["to"]) for m in plan["messages"]] == [("m1", "l1", "l2"), ("m2", "l2", "l1"), ("m3", "l1", "l2")]
+    assert [(m["id"], m["from"], m["to"]) for m in plan["messages"]] == [
+        ("m1", "l1", "l2"),
+        ("m2", "l2", "l1"),
+        ("m3", "l1", "l2"),
+    ]
     assert [s["reveal"] for s in plan["steps"]] == [["m1"], ["m2"], ["m3"]]
 
 
@@ -276,4 +356,7 @@ def test_stepped_lanes_retry_names_a_lane_label_missing_from_the_figure_unit():
     calls: list = []
     figures, reason = _run_tcp(_sequence(_lanes("network"), _lanes(), calls=calls))
     assert reason == "ok_after_retry" and figures[0]["template"] == "sequence_lanes_v1"
-    assert json.loads(calls[1]["prompt"])["rejection"] == {"reason": "label_not_in_unit", "labels_not_in_their_unit": ["network"]}
+    assert json.loads(calls[1]["prompt"])["rejection"] == {
+        "reason": "label_not_in_unit",
+        "labels_not_in_their_unit": ["network"],
+    }

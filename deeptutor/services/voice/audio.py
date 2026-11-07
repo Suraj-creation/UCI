@@ -10,9 +10,7 @@ import wave
 
 from .base import VoiceProviderError
 
-FFMPEG_STT_INSTALL_HINT = (
-    "Install FFmpeg, add its bin directory to AVEN's PATH, then restart AVEN."
-)
+FFMPEG_STT_INSTALL_HINT = "Install FFmpeg, add its bin directory to AVEN's PATH, then restart AVEN."
 
 
 def pcm_to_wav(audio: bytes, sample_rate: int = 24000) -> bytes:

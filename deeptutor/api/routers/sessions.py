@@ -86,15 +86,27 @@ async def session_store_capabilities(response: Response = None):
     grounded = supports_grounded_anchors(store)
     if response is not None:
         response.headers["Cache-Control"] = "no-store"
-    narration_supported = grounded and all(callable(getattr(store, name, None)) for name in (
-        "reserve_submission", "submission_turn", "get_message_path", "get_events", "get_turn",
-        "begin_turn", "retire_submission", "compare_and_swap_learning_experience",
-    ))
+    narration_supported = grounded and all(
+        callable(getattr(store, name, None))
+        for name in (
+            "reserve_submission",
+            "submission_turn",
+            "get_message_path",
+            "get_events",
+            "get_turn",
+            "begin_turn",
+            "retire_submission",
+            "compare_and_swap_learning_experience",
+        )
+    )
     base = lesson_flags()
-    flags = {**base, "quiet": narration_supported and quiet_policy_enabled(store),
-             "interactive": narration_supported and interactive_policy_enabled(store),
-             # Figures hang off lesson units, which exist only with the reader.
-             "figures": bool(base.get("figures")) and bool(base.get("reader"))}
+    flags = {
+        **base,
+        "quiet": narration_supported and quiet_policy_enabled(store),
+        "interactive": narration_supported and interactive_policy_enabled(store),
+        # Figures hang off lesson units, which exist only with the reader.
+        "figures": bool(base.get("figures")) and bool(base.get("reader")),
+    }
     return SessionStoreCapabilities(
         submission_replacement=callable(getattr(store, "replace_submission", None)),
         atomic_submission_retirement=(
@@ -148,9 +160,13 @@ async def update_learning_experience(session_id: str, body: LearningExperienceWr
     try:
         return await operation(session_id, body.expected_revision, body.checkpoint.model_dump())
     except CheckpointConflict as exc:
-        raise HTTPException(status_code=409, detail={
-            "code": exc.code, "current_revision": exc.current_revision,
-        }) from exc
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": exc.code,
+                "current_revision": exc.current_revision,
+            },
+        ) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Session not found") from exc
     except ValueError as exc:

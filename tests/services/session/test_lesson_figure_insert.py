@@ -17,7 +17,9 @@ from deeptutor.services.session.sqlite_store import SQLiteSessionStore
 from deeptutor.services.session.turn_runtime import TurnRuntimeManager
 
 CONTENT = json.loads(
-    (Path(__file__).parents[2] / "fixtures" / "lesson_figure_cases.json").read_text(encoding="utf-8")
+    (Path(__file__).parents[2] / "fixtures" / "lesson_figure_cases.json").read_text(
+        encoding="utf-8"
+    )
 )["contents"]["c5"]
 PROPOSAL = {
     "unit_id": "1-6705da59",
@@ -43,7 +45,11 @@ async def _run_turn(monkeypatch, tmp_path, *, figures_flag: bool, completion, st
 
         async def build(self, **_kwargs):
             return SimpleNamespace(
-                conversation_history=[], conversation_summary="", context_text="", token_count=0, budget=0
+                conversation_history=[],
+                conversation_summary="",
+                context_text="",
+                token_count=0,
+                budget=0,
             )
 
     class FakeOrchestrator:
@@ -61,7 +67,9 @@ async def _run_turn(monkeypatch, tmp_path, *, figures_flag: bool, completion, st
         return None
 
     monkeypatch.setattr("deeptutor.services.llm.config.get_llm_config", lambda: SimpleNamespace())
-    monkeypatch.setattr("deeptutor.services.session.context_builder.ContextBuilder", FakeContextBuilder)
+    monkeypatch.setattr(
+        "deeptutor.services.session.context_builder.ContextBuilder", FakeContextBuilder
+    )
     monkeypatch.setattr("deeptutor.runtime.orchestrator.ChatOrchestrator", FakeOrchestrator)
     monkeypatch.setattr(
         "deeptutor.services.memory.get_memory_store",

@@ -41,7 +41,9 @@ async def seed_figure_lesson(
     if validate:
         _, rejected = validate_lesson_figures(figures, assistant_text)
         if rejected:
-            raise ValueError("figures rejected: " + ", ".join(f"{r.index}:{r.reason}" for r in rejected))
+            raise ValueError(
+                "figures rejected: " + ", ".join(f"{r.index}:{r.reason}" for r in rejected)
+            )
     session = await store.create_session(title)
     session_id = session["id"]
     await store.update_session_preferences(session_id, {"lesson_mode": True})
@@ -57,4 +59,8 @@ async def seed_figure_lesson(
             "lesson_figures": figures,
         },
     )
-    return {"session_id": session_id, "user_message_id": user_id, "assistant_message_id": assistant_id}
+    return {
+        "session_id": session_id,
+        "user_message_id": user_id,
+        "assistant_message_id": assistant_id,
+    }
