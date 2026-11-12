@@ -938,6 +938,33 @@ Additions in the draft that are not in the brief: the cookie and CSRF amendment,
 fail-open points, and the usage-ledger gate (G §1.3).
 
 Target directory: `spec/egm/institutional_platform/` (unchanged). **Status: final for Wave 1.**
-Sub-drafts D, E and F remain to be written.
+
+## Wave 2 sub-drafts (drafted 2026-11-12, awaiting owner approval)
+
+| Sub-draft | Slice | Review | Status |
+|---|---|---|---|
+| [D — People provisioning and roster import](design/D_people_roster.md) | S6 | [goldfish_review_D.md](goldfish_review_D.md): 38 findings, all resolved in D §D15 | revision 2, awaiting approval |
+| [E — Conversations, evidence, usage, quotas](design/E_conversations_evidence.md) | S7 | [goldfish_review_E.md](goldfish_review_E.md): 26 findings, all resolved in E §E18 | revision 2, awaiting approval |
+| [F — Institution dashboard and UI](design/F_dashboard_ui.md) | S8 | [goldfish_review_F.md](goldfish_review_F.md): 28 findings, all resolved in F §F17 | revision 2, awaiting approval |
+
+**Amendments these drafts propose to approved text.** None takes effect before owner
+approval. Approving a sub-draft approves its rows.
+
+| Text | Proposed amendment | Source |
+|---|---|---|
+| CUJ 3 "Then" | rollback restores the pre-import state for every row nobody has acted on; claimed, used and dependent rows are kept and listed | D §D6 |
+| CUJ 4 "Then" | "Feedback on submitted lab and case work is written as append-only evidence" replaces "Practice results…" | E §E2 |
+| CUJ 7 "Then" (institutional profile only) | personal requests are also refused while PostgreSQL is down (identity is in PostgreSQL); nothing is written to SQLite | E §E13 |
+| IP-D35 conditions | the mastery storage interface is delivered in S7b; until then, mastery is unavailable in institutional context | E §E2 |
+| IP-D10 | safety-flag excerpts deferred until a safety classifier exists | E §E8 |
+| B2 vocabulary | `create_assignment` withdrawn (people stay out of config); `create_group` added | D §D3, §D9 |
+| G §4.1 and the index S6 row | Fintech inputs read as C3 (roster) and C4 (age), not C2 and C5; S7 moves the mastery interface to S7b | D §D2, E §E2 |
+| G §5.4 | `POST /contexts` accepts `run_key`; `/me` returns run contexts and permissions | F §F10 |
+| G §5.6 | adds `people.import`, `people.read`, `people.enroll`, `people.assign`, `people.end_learner`, `evidence.submit.self`, `evidence.judge`, `submission.read.run`, `usage.read`, `conversation.break_glass.request`, `conversation.break_glass.approve`, `dashboard.read`, `run.summary.read`, `programme.detail.read` | D §D8, E, F §F10 |
+| G §3, §6.7, §7.2 | the nav entry is shown to any member; CUJ 3 is API-level in S6 and Playwright in S8; the export signing key is a new secret | F §F13, D §D12, E §E14 |
+| S5 behaviour | `kb.ingest` must use an approved embedding route | E §E9 |
+
+Owner questions are listed in D §D14, E §E17 and F's header notes. Each has a recommended
+default.
 
 *Drafted with EGM*
