@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from deeptutor.multi_user.paths import get_admin_path_service
+from deeptutor.multi_user.paths import deployment_settings_paths
 
 _SERVER_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
 
@@ -115,7 +115,7 @@ class MCPConfig(BaseModel):
 
 
 def mcp_config_path() -> Path:
-    return get_admin_path_service().get_settings_dir() / MCP_CONFIG_FILENAME
+    return deployment_settings_paths().get_settings_dir() / MCP_CONFIG_FILENAME
 
 
 def load_mcp_config() -> MCPConfig:

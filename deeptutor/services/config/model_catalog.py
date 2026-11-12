@@ -650,16 +650,19 @@ class ModelCatalogService:
 
 
 def get_model_catalog_service() -> ModelCatalogService:
-    try:
-        from deeptutor.multi_user.context import get_current_user
-        from deeptutor.multi_user.paths import get_admin_path_service
+    from deeptutor.multi_user.context import get_current_user_or_none
+    from deeptutor.multi_user.missing_user import is_fail_closed
+    from deeptutor.multi_user.paths import deployment_settings_paths
 
-        if not get_current_user().is_admin:
-            return ModelCatalogService.get_instance(
-                get_admin_path_service().get_settings_file("model_catalog")
-            )
-    except Exception:
-        pass
+    # The model catalog is deployment configuration: non-admin callers (and the
+    # institutional profile with no request user) read the deployment catalog.
+    # No broad fallback: a silent switch to the caller's own workspace would be
+    # the wrong store (I2). Personal installs keep their exact previous paths.
+    user = get_current_user_or_none()
+    if (user is not None and not user.is_admin) or (user is None and is_fail_closed()):
+        return ModelCatalogService.get_instance(
+            deployment_settings_paths().get_settings_file("model_catalog")
+        )
     return ModelCatalogService.get_instance(get_path_service().get_settings_file("model_catalog"))
 
 

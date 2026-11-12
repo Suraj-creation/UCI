@@ -1,0 +1,212 @@
+"""``aven.config/v1`` operation vocabulary (B2). One Pydantic model per op.
+
+Entities are referenced by natural ``key``, never by database id, which makes
+re-applying idempotent. The list of operations is the future changeset
+payload (I10). Membership changes are not config operations: people arrive
+through invites and roster import, so no personal data sits in config files.
+
+Additions to B2's table, both mechanical:
+- ``new_definition_version`` opens version N of a definition (copying the
+  latest published version), because B3 requires changes to a pinned version
+  to target a new version and B2 had no operation that creates one.
+- Node operations carry ``definition``; B2's example omitted it on
+  ``add_activity_slot``, which is ambiguous with more than one definition.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+import re
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+KEY = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}$")
+MAX_OPERATIONS = 2000
+
+
+class _Op(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def _key(value: str) -> str:
+    if not KEY.match(value or ""):
+        raise ValueError("keys are lowercase slugs: a-z, 0-9, '-', '_' (max 63)")
+    return value
+
+
+Key = Annotated[str, Field(max_length=63)]
+
+
+class SetOrgProfile(_Op):
+    op: Literal["set_org_profile"]
+    display_name: str = Field(max_length=200)
+    category: str | None = None
+    legal_name: str | None = Field(default=None, max_length=300)
+
+
+class CreateUnit(_Op):
+    op: Literal["create_unit"]
+    key: Key
+    unit_label: str = Field(max_length=60)
+    name: str = Field(max_length=200)
+    parent: Key | None = None
+
+
+class CreateDefinition(_Op):
+    op: Literal["create_definition"]
+    key: Key
+    kind_label: str = Field(max_length=60)
+    title: str = Field(max_length=300)
+    system_of_record: str | None = Field(default=None, max_length=100)
+
+
+class NewDefinitionVersion(_Op):
+    op: Literal["new_definition_version"]
+    definition: Key
+    version: int = Field(ge=2)
+
+
+class AddNode(_Op):
+    op: Literal["add_node"]
+    definition: Key
+    key: Key
+    node_label: str = Field(max_length=60)
+    title: str = Field(max_length=300)
+    parent: Key | None = None
+    position: int = Field(default=0, ge=0)
+    facets: dict[str, Any] = Field(default_factory=dict)
+    objectives: list[str] = Field(default_factory=list)
+
+
+class MoveNode(_Op):
+    op: Literal["move_node"]
+    definition: Key
+    key: Key
+    parent: Key | None = None
+    position: int = Field(default=0, ge=0)
+
+
+class SetNodeFacets(_Op):
+    op: Literal["set_node_facets"]
+    definition: Key
+    key: Key
+    facets: dict[str, Any]
+
+
+class AddActivitySlot(_Op):
+    op: Literal["add_activity_slot"]
+    definition: Key
+    node: Key
+    key: Key
+    slot_kind: str
+    capability_template: str | None = None
+    settings: dict[str, Any] = Field(default_factory=dict)
+
+
+class PublishDefinitionVersion(_Op):
+    op: Literal["publish_definition_version"]
+    definition: Key
+    version: int | None = Field(default=None, ge=1)
+
+
+class CreateRun(_Op):
+    op: Literal["create_run"]
+    key: Key
+    definition: Key
+    version: int = Field(ge=1)
+    display_label: str = Field(max_length=200)
+    starts_on: date
+    ends_on: date
+    unit: Key | None = None
+    system_of_record: str | None = None
+
+
+class SetRunSchedule(_Op):
+    op: Literal["set_run_schedule"]
+    run: Key
+    node: Key
+    release_at: datetime
+    session_at: datetime | None = None
+    external_link: str | None = Field(default=None, max_length=500)
+
+    @field_validator("external_link")
+    @classmethod
+    def _https(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith("https://"):
+            raise ValueError("external_link must be an https URL")
+        return value
+
+
+class UpgradeRun(_Op):
+    op: Literal["upgrade_run"]
+    run: Key
+    version: int = Field(ge=1)
+
+
+class CreateFramework(_Op):
+    op: Literal["create_framework"]
+    key: Key
+    kind: str
+    title: str = Field(max_length=300)
+    version: str = Field(max_length=40)
+    owner: Literal["tenant", "platform"] = "tenant"
+
+
+class AddFrameworkNode(_Op):
+    op: Literal["add_framework_node"]
+    framework: Key
+    code: str = Field(max_length=80)
+    title: str = Field(max_length=300)
+    parent: str | None = Field(default=None, max_length=80)
+    facets: dict[str, Any] = Field(default_factory=dict)
+
+
+class AddFrameworkEdge(_Op):
+    op: Literal["add_framework_edge"]
+    from_: str = Field(alias="from", max_length=150)  # "<framework>:<code>"
+    to: str = Field(max_length=150)
+    edge_type: str
+
+
+class AlignNode(_Op):
+    op: Literal["align_node"]
+    definition: Key
+    node: Key
+    framework: Key
+    code: str = Field(max_length=80)
+
+
+class DefineRoleLabel(_Op):
+    op: Literal["define_role_label"]
+    role_key: Literal["owner", "admin", "advisor", "instructor", "learner"]
+    label: str = Field(max_length=60)
+
+
+class SetPolicy(_Op):
+    op: Literal["set_policy"]
+    age_policy: Literal["adult_only"] | None = None  # minors blocked (IP-D07)
+    visibility: dict[str, Any] | None = None
+    quotas: dict[str, Any] | None = None
+
+
+Operation = Annotated[
+    SetOrgProfile | CreateUnit | CreateDefinition | NewDefinitionVersion | AddNode | MoveNode
+    | SetNodeFacets | AddActivitySlot | PublishDefinitionVersion | CreateRun | SetRunSchedule
+    | UpgradeRun | CreateFramework | AddFrameworkNode | AddFrameworkEdge | AlignNode
+    | DefineRoleLabel | SetPolicy,
+    Field(discriminator="op"),
+]
+
+#: Operation families added by later slices register here (S5: content).
+EXTRA_OPERATIONS: dict[str, type[BaseModel]] = {}
+
+
+class ConfigFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["aven.config/v1"] = Field(alias="schema")
+    template: str = Field(pattern=r"^[a-z0-9-]+@\d+\.\d+\.\d+$")
+    tenant: str
+    facts: dict[str, Any] = Field(default_factory=dict)
+    operations: list[dict[str, Any]] = Field(max_length=MAX_OPERATIONS)

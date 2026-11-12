@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextvars import ContextVar, Token
 from typing import Any
 
+from .missing_user import on_missing_user
 from .models import CurrentUser, normalize_role
 from .paths import local_admin_user, scope_for_user
 
@@ -20,7 +21,12 @@ def reset_current_user(token: Token[CurrentUser | None]) -> None:
 
 
 def get_current_user() -> CurrentUser:
-    return _current_user.get() or local_admin_user()
+    user = _current_user.get()
+    if user is None:
+        # Personal: counted fallback to local admin. Institutional: raises (I2).
+        on_missing_user("get_current_user")
+        return local_admin_user()
+    return user
 
 
 def get_current_user_or_none() -> CurrentUser | None:
@@ -29,6 +35,7 @@ def get_current_user_or_none() -> CurrentUser | None:
 
 def user_from_token_payload(payload: Any | None) -> CurrentUser:
     if payload is None:
+        on_missing_user("user_from_token_payload")
         return local_admin_user()
     user_id = str(getattr(payload, "user_id", "") or "")
     username = str(getattr(payload, "username", "") or "local")

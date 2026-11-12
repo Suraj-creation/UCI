@@ -28,6 +28,36 @@ forbidden_modules =
 ignore_imports =
     deeptutor.learning.tests.** -> deeptutor.api.**
 
+[importlinter:contract:personal-never-imports-institution]
+name = Personal layers never import the institutional platform (I14, A2)
+type = forbidden
+source_modules =
+    deeptutor.core
+    deeptutor.runtime
+    deeptutor.services
+    deeptutor.learning
+    deeptutor.knowledge
+    deeptutor.multi_user
+    deeptutor.capabilities
+    deeptutor.agents
+    deeptutor.app
+forbidden_modules =
+    deeptutor.institution
+
+[importlinter:contract:institution-boundaries]
+name = Institutional code never imports users.json identity or API adapters (A5)
+type = forbidden
+source_modules =
+    deeptutor.institution
+forbidden_modules =
+    deeptutor.multi_user.identity
+    deeptutor.api
+# Direct imports only. Reusing the shared KB engine (SP-3) and the grants policy
+# reaches multi_user.identity transitively through many lazy paths. In the
+# institutional profile those calls raise MissingContextError (I2, tested), so no
+# users.json read happens. See IMPLEMENTATION_LEDGER contradiction 5.
+allow_indirect_imports = True
+
 [importlinter:contract:app-adapter-direction]
 name = Application does not import API adapters
 type = forbidden

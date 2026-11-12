@@ -1518,12 +1518,14 @@ def _bool_env(value: Any) -> str:
 
 
 def _global_settings_dir() -> Path:
+    # Deployment settings, never the caller's workspace: a broad fallback here
+    # would silently read another account's settings (I2). Only an import
+    # failure during early bootstrap falls back.
     try:
-        from deeptutor.multi_user.paths import get_admin_path_service
-
-        return get_admin_path_service().get_settings_dir()
-    except Exception:
+        from deeptutor.multi_user.paths import deployment_settings_paths
+    except ImportError:
         return get_path_service().get_settings_dir()
+    return deployment_settings_paths().get_settings_dir()
 
 
 def get_runtime_settings_service() -> RuntimeSettingsService:

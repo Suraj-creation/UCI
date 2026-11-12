@@ -192,9 +192,9 @@ class ApplicationContainer:
 
         from deeptutor.multi_user.identity import list_user_info
         from deeptutor.multi_user.models import CurrentUser
-        from deeptutor.multi_user.paths import local_admin_user, scope_for_user
+        from deeptutor.multi_user.paths import maintenance_admin_users, scope_for_user
 
-        users = [local_admin_user()]
+        users = maintenance_admin_users()
         for record in list_user_info():
             user_id = str(record.get("id") or "").strip()
             role = str(record.get("role") or "user")
@@ -240,9 +240,13 @@ class ApplicationContainer:
 
         from deeptutor.multi_user.identity import list_user_info
         from deeptutor.multi_user.models import CurrentUser
-        from deeptutor.multi_user.paths import local_admin_user, scope_for_user, user_context
+        from deeptutor.multi_user.paths import (
+            maintenance_admin_users,
+            scope_for_user,
+            user_context,
+        )
 
-        users = [local_admin_user()]
+        users = maintenance_admin_users()
         users.extend(
             CurrentUser(
                 id=str(record.get("id") or ""),

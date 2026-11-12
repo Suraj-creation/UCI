@@ -396,9 +396,13 @@ class TurnRequestPreparer:
             capability_route.capability if capability_route is not None else requested_capability
         )
         try:
-            from deeptutor.multi_user.learning_access import apply_learning_policy
+            # The context-selected AccessPolicy gates the turn (IP-D38): grants in
+            # personal context; PostgreSQL relationships in institutional context.
+            from deeptutor.multi_user.access_policy import current_access_policy
 
-            payload = apply_learning_policy({**payload, "capability": capability})
+            payload = current_access_policy().apply_turn_policy(
+                {**payload, "capability": capability}
+            )
         except PermissionError as exc:
             raise RuntimeError(str(exc)) from exc
 

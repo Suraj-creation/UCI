@@ -156,6 +156,20 @@ class PluginApproval:
         return {"digest": self.digest, "approved_at": self.approved_at}
 
 
+def _default_plugin_state_path() -> Path:
+    """Inside a request: the caller's settings. Institutional process level (no
+    request user, fail-closed): the deployment settings explicitly, since the
+    admin fallback is refused (I2). Personal installs are unchanged."""
+    from deeptutor.multi_user.context import get_current_user_or_none
+    from deeptutor.multi_user.missing_user import is_fail_closed
+
+    if get_current_user_or_none() is None and is_fail_closed():
+        from deeptutor.multi_user.paths import deployment_settings_paths
+
+        return deployment_settings_paths().get_settings_file("plugins")
+    return get_path_service().get_settings_file("plugins")
+
+
 class PluginRegistry:
     """Discover installed manifests and catalog entries without importing them."""
 
@@ -167,7 +181,7 @@ class PluginRegistry:
         deeptutor_version: str = __version__,
         installed_distributions: Any | None = None,
     ) -> None:
-        self.state_path = state_path or get_path_service().get_settings_file("plugins")
+        self.state_path = state_path or _default_plugin_state_path()
         self.catalog_path = catalog_path
         self.deeptutor_version = Version(deeptutor_version)
         self._installed_distributions = installed_distributions

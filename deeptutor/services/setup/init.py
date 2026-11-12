@@ -185,12 +185,14 @@ def init_user_directories(project_root: Path | None = None) -> None:
     _ensure_essential_settings(path_service)
 
 
-def _ensure_essential_settings(path_service) -> None:
+def _ensure_essential_settings(path_service, *, seed_admin_personas: bool = True) -> None:
     """
     Ensure essential settings files exist.
 
     This is the minimal initialization needed at startup.
     All other directories are created on-demand when files are saved.
+    ``seed_admin_personas=False`` writes settings only: the institutional
+    profile has no admin workspace to seed (I2).
     """
     interface_file = path_service.get_settings_file("interface")
     _write_json_if_missing(interface_file, DEFAULT_INTERFACE_SETTINGS)
@@ -208,7 +210,8 @@ def _ensure_essential_settings(path_service) -> None:
     except Exception as e:
         _get_setup_logger().warning(f"Failed to initialise runtime JSON settings: {e}")
 
-    _seed_default_personas()
+    if seed_admin_personas:
+        _seed_default_personas()
 
 
 def _seed_default_personas() -> None:

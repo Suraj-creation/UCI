@@ -84,6 +84,14 @@ def _assigned_admin_names() -> set[str]:
 
 
 def resolve_kb(kb_ref: str, *, require_write: bool = False) -> KnowledgeResource:
+    """Every KB resolution goes through the context-selected AccessPolicy (IP-D38)."""
+    from .access_policy import current_access_policy
+
+    return current_access_policy().resolve_kb(kb_ref, require_write=require_write)
+
+
+def resolve_personal_kb(kb_ref: str, *, require_write: bool = False) -> KnowledgeResource:
+    """Personal-context resolution through grants (``GrantsAccessPolicy`` only)."""
     from deeptutor.services.workspace.context import current_workspace_id
     from deeptutor.services.workspace.knowledge import (
         canonical_kb_id,

@@ -234,14 +234,14 @@ async def migrate_all_legacy_chat_scopes(*, dry_run: bool = False) -> list[dict[
     from deeptutor.multi_user.identity import list_user_info
     from deeptutor.multi_user.models import CurrentUser
     from deeptutor.multi_user.paths import (
-        local_admin_user,
+        maintenance_admin_users,
         scope_for_user,
         user_context,
     )
     from deeptutor.services.path_service import get_path_service
     from deeptutor.services.session import get_session_store
 
-    users = [local_admin_user()]
+    users = maintenance_admin_users()
     for record in list_user_info():
         user_id = str(record.get("id") or "").strip()
         role = str(record.get("role") or "user")

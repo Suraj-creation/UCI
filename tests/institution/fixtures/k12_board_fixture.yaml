@@ -1,0 +1,46 @@
+# K-12 reference fixture (G9, CUJ 10). Hand-built from public syllabus outline
+# titles and unit codes only — no syllabus or textbook content. Placeholder for
+# the owner's choice of extracts (open question Q-H).
+#
+# age_policy is adult_only because the pilot blocks minors (IP-D07); this file
+# exercises the *structure* only and is never applied to a real school.
+schema: aven.config/v1
+template: k12-board@1.0.0
+tenant: tenant-b
+facts:
+  age_policy: adult_only
+  content_rights_attested_by: person:fixture@example.org
+operations:
+  - {op: create_framework, key: cbse-physics-11, kind: syllabus, title: CBSE Physics Class 11 (outline), version: "2026"}
+  - {op: add_framework_node, framework: cbse-physics-11, code: U1, title: Units and Measurements}
+  - {op: add_framework_node, framework: cbse-physics-11, code: U2, title: Motion in a Straight Line}
+  - {op: add_framework_node, framework: cbse-physics-11, code: U3, title: Laws of Motion}
+  - {op: create_framework, key: isc-physics-11, kind: syllabus, title: ISC Physics Class 11 (outline), version: "2026"}
+  - {op: add_framework_node, framework: isc-physics-11, code: S1, title: Physical World and Measurement}
+  - {op: add_framework_node, framework: isc-physics-11, code: S2, title: Kinematics}
+  - {op: add_framework_node, framework: isc-physics-11, code: S3, title: Laws of Motion}
+  - {op: create_framework, key: jee-physics, kind: exam, title: JEE Main Physics (outline), version: "2026"}
+  - {op: add_framework_node, framework: jee-physics, code: J1, title: Units and Measurements}
+  - {op: add_framework_node, framework: jee-physics, code: J2, title: Kinematics}
+  - {op: add_framework_node, framework: jee-physics, code: J3, title: Laws of Motion}
+  # Cross-framework overlap: same topic in two boards, and board topics inside the exam.
+  - {op: add_framework_edge, from: "isc-physics-11:S3", to: "cbse-physics-11:U3", edge_type: exact_match_of}
+  - {op: add_framework_edge, from: "cbse-physics-11:U1", to: "jee-physics:J1", edge_type: part_of}
+  - {op: add_framework_edge, from: "cbse-physics-11:U2", to: "jee-physics:J2", edge_type: part_of}
+  - {op: add_framework_edge, from: "isc-physics-11:S2", to: "jee-physics:J2", edge_type: part_of}
+  - {op: create_definition, key: physics-11-cbse, kind_label: subject course, title: Physics 11 (CBSE)}
+  - {op: add_node, definition: physics-11-cbse, key: ch1, node_label: chapter, title: Units and Measurements, position: 1, facets: {board: cbse, class: 11}}
+  - {op: add_node, definition: physics-11-cbse, key: ch1-t1, parent: ch1, node_label: topic, title: SI units, position: 1}
+  - {op: add_activity_slot, definition: physics-11-cbse, node: ch1-t1, key: ch1-t1-read, slot_kind: reading}
+  - {op: add_activity_slot, definition: physics-11-cbse, node: ch1-t1, key: ch1-t1-quiz, slot_kind: assessment}
+  - {op: add_node, definition: physics-11-cbse, key: ch2, node_label: chapter, title: Motion in a Straight Line, position: 2, facets: {board: cbse, class: 11}}
+  - {op: align_node, definition: physics-11-cbse, node: ch1, framework: cbse-physics-11, code: U1}
+  - {op: align_node, definition: physics-11-cbse, node: ch2, framework: cbse-physics-11, code: U2}
+  - {op: publish_definition_version, definition: physics-11-cbse}
+  - {op: create_definition, key: physics-11-isc, kind_label: subject course, title: Physics 11 (ISC)}
+  - {op: add_node, definition: physics-11-isc, key: ch1, node_label: chapter, title: Kinematics, position: 1, facets: {board: isc, class: 11}}
+  - {op: align_node, definition: physics-11-isc, node: ch1, framework: isc-physics-11, code: S2}
+  - {op: publish_definition_version, definition: physics-11-isc}
+  - {op: create_unit, key: senior-secondary, unit_label: wing, name: Senior Secondary}
+  - {op: create_run, key: 11a-2026, definition: physics-11-cbse, version: 1, display_label: Class 11 A, starts_on: 2026-04-01, ends_on: 2027-03-31, unit: senior-secondary}
+  - {op: create_run, key: 11b-2026, definition: physics-11-isc, version: 1, display_label: Class 11 B, starts_on: 2026-04-01, ends_on: 2027-03-31, unit: senior-secondary}

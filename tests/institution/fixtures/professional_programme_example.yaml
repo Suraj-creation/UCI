@@ -1,0 +1,32 @@
+# Synthetic professional programme (test data only; no customer data, I9).
+# Same shape as a weekend certificate: phases -> sessions -> concept/case/lab slots.
+schema: aven.config/v1
+template: professional-programme@1.0.0
+tenant: tenant-a
+facts:
+  age_policy: adult_only
+  content_rights_attested_by: person:lead@example.org
+operations:
+  - {op: set_policy, age_policy: adult_only}
+  - {op: define_role_label, role_key: advisor, label: Programme lead}
+  - {op: create_framework, key: outcomes, kind: outcomes, title: Programme outcomes, version: "1"}
+  - {op: add_framework_node, framework: outcomes, code: O1, title: Explain the payments landscape}
+  - {op: add_framework_node, framework: outcomes, code: O2, title: Build a working prototype}
+  - {op: create_definition, key: example-launchpad, kind_label: programme, title: Example Launchpad}
+  - {op: add_node, definition: example-launchpad, key: phase-1, node_label: phase, title: Foundations, position: 1}
+  - {op: add_node, definition: example-launchpad, key: s01, parent: phase-1, node_label: session, title: The payments map, position: 1, facets: {domain: payments, week: 1}, objectives: [Name the main payment rails]}
+  - {op: add_activity_slot, definition: example-launchpad, node: s01, key: s01-concept, slot_kind: concept}
+  - {op: add_activity_slot, definition: example-launchpad, node: s01, key: s01-case, slot_kind: case}
+  - {op: add_activity_slot, definition: example-launchpad, node: s01, key: s01-lab, slot_kind: lab}
+  - {op: add_node, definition: example-launchpad, key: s02, parent: phase-1, node_label: session, title: Ledgers and settlement, position: 2, facets: {domain: payments, week: 2}}
+  - {op: add_activity_slot, definition: example-launchpad, node: s02, key: s02-lab, slot_kind: lab}
+  - {op: add_node, definition: example-launchpad, key: phase-2, node_label: phase, title: Build, position: 2}
+  - {op: add_node, definition: example-launchpad, key: s03, parent: phase-2, node_label: session, title: Demo day, position: 1}
+  - {op: add_activity_slot, definition: example-launchpad, node: s03, key: s03-project, slot_kind: project}
+  - {op: align_node, definition: example-launchpad, node: s01, framework: outcomes, code: O1}
+  - {op: align_node, definition: example-launchpad, node: s03, framework: outcomes, code: O2}
+  - {op: publish_definition_version, definition: example-launchpad}
+  - {op: create_run, key: cohort-01, definition: example-launchpad, version: 1, display_label: Cohort 01, starts_on: 2026-12-05, ends_on: 2027-03-13}
+  - {op: set_run_schedule, run: cohort-01, node: s01, release_at: "2026-12-05T03:30:00Z", external_link: "https://example.org/live/s01"}
+  - {op: set_run_schedule, run: cohort-01, node: s02, release_at: "2026-12-12T03:30:00Z"}
+  - {op: set_run_schedule, run: cohort-01, node: s03, release_at: "2027-03-13T03:30:00Z"}

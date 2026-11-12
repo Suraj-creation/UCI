@@ -20,7 +20,11 @@ from .paths import SYSTEM_ROOT, ensure_system_dirs
 GRANTS_DIR = SYSTEM_ROOT / "grants"
 
 LEARNING_CAPABILITIES = {"chat", "immersive_reading"}
-LEARNING_AGE_BANDS = {"6-8", "9-12", "13-15"}
+# "18+" serves adult learners' personal context in an institutional deployment
+# (IP-D38). Institutional access never comes from grants.
+LEARNING_AGE_BANDS = {"6-8", "9-12", "13-15", "18+"}
+#: A grant only ever governs the personal context (IP-D38).
+GRANT_SCOPES = {"personal"}
 LEARNING_PERSONAS = {"teacher"}
 LEARNING_SURFACES = {"books", "chat", "reading"}
 _EXTENSION_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
@@ -145,6 +149,8 @@ def _normalize_learning_policy(value: Any) -> dict[str, Any] | None:
     }
     if surfaces is not None:
         normalized["allowed_surfaces"] = surfaces
+    if "scope" in value:
+        normalized["scope"] = str(value.get("scope") or "").strip()
     normalized["reading"] = {
         "allow_upload": bool(raw_reading.get("allow_upload", True)),
         "material_ids": material_ids,
@@ -337,6 +343,8 @@ def validate_grant(grant: dict[str, Any]) -> None:
         return
     if not isinstance(policy, dict):
         raise ValueError("learning_policy must be an object or null")
+    if "scope" in policy and policy["scope"] not in GRANT_SCOPES:
+        raise ValueError("learning_policy.scope must be 'personal': grants never authorize institutional access")
     if policy.get("age_band") not in LEARNING_AGE_BANDS:
         raise ValueError(
             f"learning_policy.age_band must be one of: {', '.join(sorted(LEARNING_AGE_BANDS))}"

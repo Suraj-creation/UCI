@@ -63,6 +63,14 @@ app.add_typer(provider_app, name="provider")
 app.add_typer(book_app, name="book")
 app.add_typer(workspace_app, name="workspace")
 
+# Institutional operator commands. ``register`` defines commands only; every
+# command imports deeptutor.institution lazily (personal users never load it).
+from .institution import register as register_institution  # noqa: E402
+
+inst_app = typer.Typer(help="Institutional deployment operator commands.")
+app.add_typer(inst_app, name="inst")
+register_institution(inst_app)
+
 register_partner(partner_app)
 register_chat(chat_app)
 register_kb(kb_app)

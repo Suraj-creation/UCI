@@ -22,11 +22,11 @@ from deeptutor.services.model_selection import list_llm_options
 
 from .context import get_current_user
 from .grants import load_grant
-from .paths import get_admin_path_service
+from .paths import deployment_settings_paths
 
 
 def admin_catalog_service() -> ModelCatalogService:
-    return ModelCatalogService(path=get_admin_path_service().get_settings_file("model_catalog"))
+    return ModelCatalogService(path=deployment_settings_paths().get_settings_file("model_catalog"))
 
 
 def admin_catalog() -> dict[str, Any]:

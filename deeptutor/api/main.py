@@ -102,6 +102,10 @@ def _build_cors_settings() -> dict[str, object]:
     }
 
 
+class _SkipPersonalServices(Exception):
+    """Control flow: skip a personal-deployment-only startup block."""
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
@@ -111,6 +115,21 @@ async def lifespan(app: FastAPI):
     # Execute on startup
     logger.info("Application startup")
     app.state.ready = False
+
+    # Institutional profile: database checks + fail-closed context, before any
+    # other startup work can touch a store (A2, I2). Personal installs skip this
+    # and never import deeptutor.institution (I14).
+    from deeptutor.runtime.deployment_profile import is_institutional
+
+    # Steps below marked "personal deployment only" act as the local admin or
+    # iterate users.json accounts. An institutional deployment has neither, so
+    # they are skipped explicitly instead of failing closed at runtime (I2).
+    # Per-Person personal-store recovery arrives with S7 (SP-2 findings).
+    institutional = is_institutional()
+    if institutional:
+        from deeptutor.institution import startup as institution_startup
+
+        app.state.institution_settings = institution_startup()
 
     # Validate configuration consistency
     validate_tool_consistency()
@@ -133,7 +152,11 @@ async def lifespan(app: FastAPI):
         broadcast=ProgressBroadcaster.get_instance().broadcast,
         emit_task_event=get_task_stream_manager().emit,
     )
-    migration_reports = await application_container.run_startup_data_migrations()
+    migration_reports = (
+        {"legacy_chat": [], "workspace_preferences": []}
+        if institutional  # personal deployment only
+        else await application_container.run_startup_data_migrations()
+    )
     legacy_reports = migration_reports["legacy_chat"]
     migrated_reports = [report for report in legacy_reports if report.get("source_hash")]
     if migrated_reports:
@@ -156,9 +179,10 @@ async def lifespan(app: FastAPI):
     try:
         from deeptutor.learning.assessment import reconcile_linked_assessments
 
-        recovered, failed = await reconcile_linked_assessments()
-        if recovered or failed:
-            logger.info("Linked assessment recovery: recovered=%s failed=%s", recovered, failed)
+        if not institutional:  # personal deployment only
+            recovered, failed = await reconcile_linked_assessments()
+            if recovered or failed:
+                logger.info("Linked assessment recovery: recovered=%s failed=%s", recovered, failed)
     except Exception:
         logger.exception("Failed to reconcile linked assessments at startup")
 
@@ -267,7 +291,10 @@ async def lifespan(app: FastAPI):
         raise ValueError(f"Unknown background command kind: {kind}")
 
     cron_service = None
+    background_supervisor = None
     try:
+        if institutional:  # cron, partners, GitHub/web sync act as the local admin
+            raise _SkipPersonalServices
         from deeptutor.services.cron import get_cron_service
 
         cron_service = get_cron_service()
@@ -284,33 +311,36 @@ async def lifespan(app: FastAPI):
             )
 
         cron_service.change_notifier = _notify_cron_change
+    except _SkipPersonalServices:
+        pass
     except Exception:
         logger.exception("Failed to configure cron change notifications")
 
     from deeptutor.runtime.background_leader import BackgroundLeaderSupervisor
 
-    background_supervisor = BackgroundLeaderSupervisor(
-        application_container.coordinator,
-        application_container.worker_id,
-        start_callbacks=[
-            _start_partners,
-            _start_cron,
-            _start_github_sync,
-            _start_web_source_sync,
-        ],
-        stop_callbacks=[
-            _stop_partners,
-            _stop_cron,
-            _stop_github_sync,
-            _stop_web_source_sync,
-        ],
-        recovery_callback=application_container.recover_once,
-        control_callback=_handle_background_command,
-        renew_interval_seconds=application_container.settings.renew_interval_seconds,
-        recovery_interval_seconds=application_container.settings.recovery_interval_seconds,
-    )
-    app.state.background_supervisor = background_supervisor
-    await background_supervisor.start()
+    if not institutional:  # personal deployment only
+        background_supervisor = BackgroundLeaderSupervisor(
+            application_container.coordinator,
+            application_container.worker_id,
+            start_callbacks=[
+                _start_partners,
+                _start_cron,
+                _start_github_sync,
+                _start_web_source_sync,
+            ],
+            stop_callbacks=[
+                _stop_partners,
+                _stop_cron,
+                _stop_github_sync,
+                _stop_web_source_sync,
+            ],
+            recovery_callback=application_container.recover_once,
+            control_callback=_handle_background_command,
+            renew_interval_seconds=application_container.settings.renew_interval_seconds,
+            recovery_interval_seconds=application_container.settings.recovery_interval_seconds,
+        )
+        app.state.background_supervisor = background_supervisor
+        await background_supervisor.start()
 
     # Ping PocketBase if configured — logs a warning (not an error) if unreachable
     try:
@@ -329,6 +359,8 @@ async def lifespan(app: FastAPI):
         )
         from deeptutor.services.path_service import get_path_service
 
+        if institutional:  # personal deployment only (admin memory files)
+            raise _SkipPersonalServices
         get_path_service().migrate_legacy_memory_markdown()
         backup = migrate_v1_if_needed()
         if backup is not None:
@@ -336,6 +368,8 @@ async def lifespan(app: FastAPI):
         # Rename the legacy ``tutorbot`` memory surface (footnote refs, L2
         # doc, snapshot/trace dirs, L3 meta keys) to ``partner``.
         migrate_partner_surface_if_needed()
+    except _SkipPersonalServices:
+        pass
     except Exception as e:
         logger.warning(f"v1 memory migration failed: {e}")
 
@@ -349,10 +383,16 @@ async def lifespan(app: FastAPI):
     install_progress_ports(broadcast=None, emit_task_event=None)
 
     try:
-        await background_supervisor.close()
-        logger.info("Leader-owned background services stopped")
+        if background_supervisor is not None:
+            await background_supervisor.close()
+            logger.info("Leader-owned background services stopped")
     except Exception as e:
         logger.warning(f"Failed to stop background leader: {e}")
+
+    if institutional:
+        from deeptutor.institution import shutdown as institution_shutdown
+
+        institution_shutdown()
 
     try:
         await application_container.close()
@@ -413,6 +453,13 @@ app = FastAPI(
     redirect_slashes=False,
 )
 app.add_middleware(WorkspaceActivityMiddleware)
+
+from deeptutor.runtime.deployment_profile import is_institutional as _is_institutional  # noqa: E402
+
+if _is_institutional():
+    from deeptutor.api.institution_setup import configure_app as _configure_institution
+
+    _configure_institution(app)
 
 
 @app.middleware("http")
@@ -519,10 +566,20 @@ app.add_middleware(
 
 # Initialize user directories on startup
 try:
-    from deeptutor.services.setup import init_user_directories
+    if _is_institutional():
+        # No admin workspace in an institutional deployment (I2): only the
+        # essential deployment settings files are ensured.
+        from deeptutor.multi_user.paths import deployment_settings_paths
+        from deeptutor.services.setup.init import _ensure_essential_settings
 
-    init_user_directories()
+        _ensure_essential_settings(deployment_settings_paths(), seed_admin_personas=False)
+    else:
+        from deeptutor.services.setup import init_user_directories
+
+        init_user_directories()
 except Exception:
+    if _is_institutional():
+        raise  # no silent admin-path fallback in an institutional deployment
     # Fallback: just create the main directory if it doesn't exist
     user_dir = get_path_service().get_public_outputs_root()
     if not user_dir.exists():

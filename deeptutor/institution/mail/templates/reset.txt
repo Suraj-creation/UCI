@@ -1,0 +1,10 @@
+Subject: Reset your AVEN password for $org_name
+Hello $recipient_name,
+
+Someone asked to reset the password for your AVEN account with $org_name.
+
+This link works once and expires in 30 minutes. Resetting signs you out everywhere:
+
+$link
+
+If you did not ask for this, ignore this email. Your password stays the same.

@@ -118,10 +118,10 @@ def admin_enabled_optional_tools() -> list[str]:
     ``DEFAULT_UI_SETTINGS``) so a missing or unreadable settings file never
     silently strips tools.
     """
-    from deeptutor.multi_user.paths import get_admin_path_service
+    from deeptutor.multi_user.paths import deployment_settings_paths
 
     try:
-        path = get_admin_path_service().get_settings_file("interface")
+        path = deployment_settings_paths().get_settings_file("interface")
         if not path.exists():
             return list(USER_TOGGLEABLE_TOOL_NAMES)
         with open(path, encoding="utf-8") as handle:

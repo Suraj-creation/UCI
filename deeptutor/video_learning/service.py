@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 import httpx
 
-from deeptutor.multi_user.paths import get_admin_path_service, get_current_path_service
+from deeptutor.multi_user.paths import deployment_settings_paths, get_current_path_service
 from deeptutor.services.file_io import atomic_write_json
 
 ProviderName = Literal["youtube", "invidious"]
@@ -169,7 +169,7 @@ def normalize_video_learning_settings(payload: Any) -> dict[str, Any]:
 
 
 def video_learning_settings_path() -> Path:
-    return get_admin_path_service().get_settings_file("video_learning")
+    return deployment_settings_paths().get_settings_file("video_learning")
 
 
 def load_video_learning_settings() -> dict[str, Any]:

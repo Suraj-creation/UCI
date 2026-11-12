@@ -28,6 +28,7 @@ from typing import Iterator
 from deeptutor.runtime.home import get_runtime_home
 from deeptutor.services.path_service import PathService
 
+from .missing_user import is_fail_closed, on_admin_scope, on_missing_user
 from .models import LOCAL_ADMIN_ID, LOCAL_ADMIN_USERNAME, CurrentUser, UserScope
 
 logger = logging.getLogger(__name__)
@@ -87,6 +88,9 @@ def migrate_legacy_multi_user_tree() -> None:
 
 
 def admin_scope() -> UserScope:
+    # Covers local_admin_user() and scope_for_user(is_admin=True): the admin
+    # data root is unreachable in the institutional (fail-closed) profile.
+    on_admin_scope()
     return UserScope(kind="admin", user_id=LOCAL_ADMIN_ID, root=ADMIN_WORKSPACE_ROOT.resolve())
 
 
@@ -97,6 +101,15 @@ def local_admin_user() -> CurrentUser:
         role="admin",
         scope=admin_scope(),
     )
+
+
+def maintenance_admin_users() -> list[CurrentUser]:
+    """The admin scope for process-wide maintenance loops, if this profile has one.
+
+    Startup migrations and turn recovery iterate "admin + every local user".
+    The institutional profile has no reachable admin scope (I2), so it gets none.
+    """
+    return [] if is_fail_closed() else [local_admin_user()]
 
 
 def scope_for_user(user_id: str, *, is_admin: bool) -> UserScope:
@@ -146,6 +159,20 @@ def get_path_service_for_scope(scope: UserScope) -> PathService:
     return service
 
 
+def deployment_settings_paths() -> PathService:
+    """Deployment configuration (``data/user/settings``): runtime settings, model
+    catalog, MCP config, ``deployment.json`` itself.
+
+    Same directory as the admin scope's settings, resolved without the admin
+    scope, so it stays readable in every profile. Only ``get_settings_dir`` /
+    ``get_settings_file`` may be used on it: the admin *workspace data* remains
+    unreachable in the institutional profile (I2).
+    """
+    return get_path_service_for_scope(
+        UserScope(kind="admin", user_id=LOCAL_ADMIN_ID, root=ADMIN_WORKSPACE_ROOT.resolve())
+    )
+
+
 def get_admin_path_service() -> PathService:
     return get_path_service_for_scope(admin_scope())
 
@@ -155,6 +182,7 @@ def get_account_path_service() -> PathService:
 
     user = get_current_user_or_none()
     if user is None:
+        on_missing_user("get_account_path_service")
         return PathService.get_instance()
     if user.scope.kind == "user":
         ensure_scope_workspace(user.scope)
@@ -186,6 +214,8 @@ def _resolve_owner() -> tuple[str, PathService]:
     user = get_current_user_or_none()
     if user is None:
         # No request scope: CLI runs and background jobs act as the deployment.
+        # The institutional profile refuses instead (I2).
+        on_missing_user("resolve_owner")
         return LOCAL_ADMIN_ID, PathService.get_instance()
     if is_partner_user_id(user.id):
         # A partner is a synthetic user, not a person: it has a workspace but no

@@ -19,11 +19,18 @@ def qualified_kb_id(name: str, workspace_id: str = "") -> str:
 
 def workspace_id_for_kb_base_dir(base_dir: str | Path) -> str | None:
     """Find the owned storage scope for a KB directory used by a background job."""
+    from deeptutor.multi_user.context import get_current_user_or_none
+    from deeptutor.multi_user.missing_user import is_fail_closed
     from deeptutor.multi_user.paths import get_account_path_service
     from deeptutor.services.path_service import get_path_service
     from deeptutor.services.workspace import get_content_workspace_service
     from deeptutor.services.workspace.context import workspace_context
 
+    if get_current_user_or_none() is None and is_fail_closed():
+        # Institutional profile with no account in context (tenant KB ingestion):
+        # the directory cannot be an account workspace — same answer as for
+        # partner directories. Never falls back to the admin account (I2).
+        return None
     root = Path(base_dir).resolve()
     if root == get_account_path_service().get_knowledge_bases_root().resolve():
         return ""

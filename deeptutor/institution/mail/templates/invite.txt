@@ -1,0 +1,10 @@
+Subject: You're invited to $org_name on AVEN
+Hello $recipient_name,
+
+$org_name has invited you to join its learning environment on AVEN.
+
+Open this link to accept. It works once and expires in 7 days:
+
+$link
+
+If you were not expecting this invitation, you can ignore this email.

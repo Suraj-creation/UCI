@@ -1,0 +1,10 @@
+Subject: Confirm your email for $org_name on AVEN
+Hello $recipient_name,
+
+Confirm this email address for your AVEN account with $org_name.
+
+This link works once and expires in 24 hours:
+
+$link
+
+If you did not ask for this, you can ignore this email.

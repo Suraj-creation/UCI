@@ -396,6 +396,18 @@ def _extract_token(authorization: str | None, dt_token: str | None) -> str | Non
 # ---------------------------------------------------------------------------
 
 
+#: Installed by the institutional profile (``deeptutor.api.institution_setup``):
+#: replaces users.json/JWT auth with institutional sessions and context
+#: resolution for every route, HTTP and WebSocket. ``None`` in personal installs.
+_external_http_auth = None
+_external_ws_auth = None
+
+
+def install_external_authenticator(http_auth, ws_auth) -> None:
+    global _external_http_auth, _external_ws_auth
+    _external_http_auth, _external_ws_auth = http_auth, ws_auth
+
+
 def _install_current_user(payload: TokenPayload | None) -> _CtxToken:
     """Install the request-local current-user ContextVar from an auth result.
 
@@ -444,6 +456,10 @@ async def require_auth(
     endpoint to read the unset default. That regression was the root cause
     of #481.
     """
+    if _external_http_auth is not None:
+        payload = await _external_http_auth(request)
+        _install_request_workspace(request)
+        return payload
     if not AUTH_ENABLED:
         _install_current_user(None)
         _install_request_workspace(request)
@@ -559,6 +575,17 @@ async def ws_require_auth(ws: WebSocket) -> _CtxToken | _WsAuthFailed:
         finally:
             reset_current_user(user_token)
     """
+    if _external_ws_auth is not None:
+        user_token = await _external_ws_auth(ws)
+        if user_token is None:
+            return ws_auth_failed  # the authenticator closed the socket
+        try:
+            _install_request_workspace(ws)
+        except HTTPException:
+            reset_current_user(user_token)
+            await ws.close(code=4004)
+            return ws_auth_failed
+        return user_token
     payload = None
     if AUTH_ENABLED:
         token = ws.query_params.get("token") or ws.cookies.get(_COOKIE_NAME)
@@ -589,6 +616,10 @@ async def require_admin(
     the event loop and the user ContextVar set by ``require_auth`` is visible
     to the endpoint.
     """
+    if _external_http_auth is not None:
+        # Institutional deployments have no deployment admin account: operators
+        # act through the CLI only (A8, I11).
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
     if not AUTH_ENABLED:
         return _local_admin_token_payload()
 
