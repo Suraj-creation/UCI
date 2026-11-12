@@ -170,9 +170,8 @@ policy decides which sentences appear.
 
 ## F8. Roster import screens (CUJ 3)
 
-1. **Upload.** Pick a CSV and a default Run. In `importer_attests` mode, a required
-   checkbox reads "I confirm every person in this file is 18 or older", with the basis from
-   the readiness fact shown beside it (D9).
+1. **Upload.** Pick a CSV and a default Run. The page states that every learner row needs
+   an adult confirmation column (D4), and names the mapped column.
 2. **Preview.**
    - Counts by outcome as summary chips.
    - A table of rows with line number, email, name, role, Run, outcome and reason
