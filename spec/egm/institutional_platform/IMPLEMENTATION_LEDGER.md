@@ -65,10 +65,10 @@ first in each section. Nothing here is committed unless the owner authorizes it.
 | S2 Identity, operator, audit, mail | **complete** (local mail only) | ✓ |
 | S3 Authorization and context | **complete** | ✓ |
 | S4 Education core, config and release | **complete** | ✓ (CLI path not separately tested) |
-| S5 Content and context assembly | **complete**; turns still disabled | ✓ (real embedding pipeline not exercised, see S5) |
+| S5 Content and context assembly | **complete**; the turn gate is lifted only by S7 configuration | ✓ (real embedding pipeline not exercised, see S5) |
 | S6 Roster import and people (D) | **complete** | ✓ (Playwright CUJ 3 moves to S8, D12-16) |
 | S7 Conversations, evidence, usage, quotas (E) | **complete**; turns run only when every E11 gate is configured | ✓ (live model and real retrieval not exercised, see S7) |
-| S8 | **in progress**: F approved 2026-11-12 | — |
+| S8 Institution UI and dashboard (F) | **complete** for the pilot surfaces; gaps listed in S8 | ✓ (full-stack Playwright CUJs not run, see S8) |
 | S9 | not started: needs Q-I, RPO/RTO | — |
 
 **Owner approval, 2026-11-12.** The owner instructed implementation of S6, S7 and S8 after
@@ -77,7 +77,8 @@ recommended default for every owner question** (D §D14, E §E17), and of the in
 amendments table. Fintech facts (C3, C4, C6), Q-B and Q-G remain open: the code refuses
 until they are configured.
 
-**Next slice:** S8.
+**Next:** S9 (operations and go-live) once Q-I is named. Turns stay off until Q-B, Q-G,
+C3, C4 and C6 are answered and configured.
 
 Infrastructure (S9) can start once Q-I is named.
 
@@ -150,6 +151,87 @@ Infrastructure (S9) can start once Q-I is named.
       this host.
   - 2 docs-contract tests (`test_provider_cli`, `test_docker_compose`) read `README.md`. It
     was committed as `Loading!` in `6fd95c7e2`, before this work.
+
+## S8 — Institution UI and dashboard
+
+**Status: COMPLETE for the pilot surfaces (exit criteria pass at the API and component
+level; see the limitations).**
+
+What was built:
+- **Backend** (`dashboard.py`, `institution_dashboard.py`):
+  - `/me` returns switcher contexts (`run_key`, `run_label`, `status`, organisation name;
+    recently ended memberships are kept for 30 days) and permissions per membership;
+  - `/contexts` accepts `run_key`;
+  - `/dashboard` is the union of sections across active memberships;
+  - `/programmes/{key}`, `/runs/{key}/summary`, `GET /facts`;
+  - session `materials` and an authorized `resources/{id}/content` download;
+  - new permissions `dashboard.read`, `run.summary.read` (instructor: assigned Run) and
+    `programme.detail.read`;
+  - `FileMailer`, localhost only.
+- **Shell:**
+  - profile detection by the institutional 404 envelope;
+  - the institutional auth adapter (runtime-auth flag and recovery principal set);
+  - single-flight cross-tab refresh in `apiFetch`, with a re-probe before refresh;
+  - the institutional proxy gate (`DEEPTUTOR_DEPLOYMENT_PROFILE`);
+  - institutional logout clears context ids.
+- **UI:**
+  - the space switcher;
+  - fourteen pages under `/institution`: overview, cohort home, cohort tutor (SSE,
+    materials, submission slots with advisory feedback, share, history), Run tabs, roster
+    import (preview, commit, rollback with plan), people, releases, readiness, usage,
+    access requests (single-admin state), break-glass reader, shared reader, privacy
+    statement and memory toggle, programme detail;
+  - transcripts render as plain text.
+- **i18n:** 157 keys in en, zh, de, pl and uk. German follows the catalogue's informal
+  "du" and glossary rules. fr falls back above its floor.
+
+Deviations from F (recorded):
+- **Navigation.** The space switcher is its own sidebar block, not a `PRIMARY_NAV` entry
+  with a `profiles` field. It never enters the persisted personal layout, so no derived
+  list can leak it (review m11, closed by construction).
+- **Transport.** The tutor streams over HTTP SSE (the S7 deviation), not `/ws`.
+- **Transcripts.** Rendered as plain text, which is stricter than the "safe Markdown"
+  mode.
+
+Tests (actual):
+- Backend `test_dashboard.py`: **5 passed**. Coverage:
+  - `/me` contexts and permissions, `run_key` contexts;
+  - role-shaped dashboard (owner, instructor, advisor; learner 403);
+  - programme, summary, facts and their permissions;
+  - learner materials and download gated by release and enrollment;
+  - `FileMailer` localhost-only.
+- Institutional suite total: **216 passed.**
+- Web:
+  - vitest **218 files / 1177 tests passed**, including `institution-shell.spec.ts`
+    (7: switcher rows, SSE parsing, proxy gate, single-flight refresh, re-probe);
+  - node tests **1599 passed**;
+  - `tsc` clean; eslint 0 errors (warnings pre-existing); dependency-cruiser clean;
+    `i18n:check` and `contracts:check` pass.
+- Playwright project `institution` (real Next pages, preinstalled Chromium, mocked
+  `/api`): **4 passed**. Coverage:
+  - a personal backend receives no `/api/inst` request and no switcher renders;
+  - learner `/institution` → cohort → session → a tutor turn carrying `X-AVEN-Context`,
+    with no personal session route called;
+  - a hostile transcript renders inert;
+  - the visibility statement.
+
+Limitations (open, owner to schedule):
+- **No full-stack browser run of CUJ 2–6** against the real backend and PostgreSQL. API
+  behaviour is covered by pytest; the browser flows run against mocks. A stack script is
+  needed.
+- **Not built:**
+  - the strict CSP header on `/institution/*`;
+  - the institutional OpenAPI export and generated types (`institution-api.ts` types are
+    hand-written);
+  - `@axe-core/playwright` scans;
+  - mobile-specific layouts beyond the responsive defaults.
+- **Personal-auth surfaces** (profile editing, avatar, guardian and handoff pages) are not
+  hidden yet in the institutional profile. `/login` and `/register` are redirected by the
+  proxy gate only.
+- **S4 literals.** The S4 pages (`login`, `invite`, `verify`, `reset`, `releases/[id]`)
+  still use English literals.
+- **Installs.** `npm ci` needs `--replace-registry-host=registry.npmmirror.com` in
+  environments that block that mirror. The lockfile is unchanged.
 
 ## S7 — Institutional conversations, evidence, usage and quotas
 

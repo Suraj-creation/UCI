@@ -8,6 +8,8 @@ export interface RequestOptions extends RequestInit {
 }
 
 let runtimeAuthEnabled = false;
+let institutionalMode = false;
+let refreshInFlight: Promise<boolean> | null = null;
 
 export function apiUrl(path: string): string {
   return scopedUrl(path);
@@ -25,6 +27,52 @@ export function setRuntimeAuthEnabled(enabled: boolean): void {
   runtimeAuthEnabled = enabled;
 }
 
+/** Institutional deployment (F3): sessions refresh through `/api/inst/auth/refresh`
+ * and sign-in lives at `/institution/login`. Never set in personal installs. */
+export function setInstitutionalMode(enabled: boolean): void {
+  institutionalMode = enabled;
+}
+
+export function isInstitutionalMode(): boolean {
+  return institutionalMode;
+}
+
+export function institutionLoginHref(returnPath: string): string {
+  return `/institution/login?next=${encodeURIComponent(returnPath)}`;
+}
+
+/**
+ * Refresh the institutional session at most once at a time (F3, review B1).
+ *
+ * Refresh tokens rotate and presenting a spent one revokes the session, so
+ * parallel 401s must never each refresh. Within a tab one promise is shared;
+ * across tabs a Web Lock serialises refreshes, and the holder first re-probes
+ * `/api/inst/me` because another tab may already have refreshed the shared
+ * cookie. Returns whether the session is usable afterwards.
+ */
+export function refreshInstitutionalSession(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  const run = async (): Promise<boolean> => {
+    const probe = await fetch(scopedUrl("/api/inst/me"), { credentials: "include" });
+    if (probe.ok) return true;
+    const refreshed = await fetch(scopedUrl("/api/inst/auth/refresh"), {
+      method: "POST",
+      credentials: "include",
+    });
+    return refreshed.ok;
+  };
+  const locks = typeof navigator !== "undefined" && "locks" in navigator ? navigator.locks : undefined;
+  // The DOM typing omits Awaited<T>; then() flattens the nested promise.
+  const viaLock: Promise<boolean> = locks ? locks.request("aven-refresh", run).then((inner) => inner) : run();
+  const attempt: Promise<boolean> = viaLock
+    .catch(() => false)
+    .finally(() => {
+      refreshInFlight = null;
+    });
+  refreshInFlight = attempt;
+  return attempt;
+}
+
 export async function apiFetch(
   input: RequestInfo | URL,
   init?: RequestInit & { skipAuthRedirect?: boolean },
@@ -33,7 +81,19 @@ export async function apiFetch(
   const scopedInput = typeof input === "string" ? scopedUrl(input)
     : input instanceof URL ? new URL(scopedUrl(input.toString()))
     : new Request(scopedUrl(input.url), input);
-  const response = await fetch(scopedInput, { credentials: "include", ...fetchInit });
+  let response = await fetch(scopedInput, { credentials: "include", ...fetchInit });
+
+  if (
+    response.status === 401 &&
+    institutionalMode &&
+    !(scopedInput instanceof Request) &&
+    !String(scopedInput).includes("/api/inst/auth/")
+  ) {
+    // Access cookies live 15 minutes (A5): refresh once, then retry once.
+    if (await refreshInstitutionalSession()) {
+      response = await fetch(scopedInput, { credentials: "include", ...fetchInit });
+    }
+  }
 
   if (
     response.status === 401 &&
@@ -41,7 +101,8 @@ export async function apiFetch(
     !skipAuthRedirect &&
     typeof window !== "undefined"
   ) {
-    window.location.href = loginHref(browserReturnPath(window.location));
+    const returnPath = browserReturnPath(window.location);
+    window.location.href = institutionalMode ? institutionLoginHref(returnPath) : loginHref(returnPath);
     return new Promise(() => {});
   }
 

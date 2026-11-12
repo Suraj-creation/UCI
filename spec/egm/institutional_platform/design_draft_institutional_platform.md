@@ -944,8 +944,8 @@ Target directory: `spec/egm/institutional_platform/` (unchanged). **Status: fina
 | Sub-draft | Slice | Review | Status |
 |---|---|---|---|
 | [D — People provisioning and roster import](design/D_people_roster.md) | S6 | [goldfish_review_D.md](goldfish_review_D.md): 38 findings, all resolved in D §D15 | **approved 2026-11-12; S6 implemented** |
-| [E — Conversations, evidence, usage, quotas](design/E_conversations_evidence.md) | S7 | [goldfish_review_E.md](goldfish_review_E.md): 26 findings, all resolved in E §E18 | **approved 2026-11-12** |
-| [F — Institution dashboard and UI](design/F_dashboard_ui.md) | S8 | [goldfish_review_F.md](goldfish_review_F.md): 28 findings, all resolved in F §F17 | **approved 2026-11-12** |
+| [E — Conversations, evidence, usage, quotas](design/E_conversations_evidence.md) | S7 | [goldfish_review_E.md](goldfish_review_E.md): 26 findings, all resolved in E §E18 | **approved 2026-11-12; implemented** |
+| [F — Institution dashboard and UI](design/F_dashboard_ui.md) | S8 | [goldfish_review_F.md](goldfish_review_F.md): 28 findings, all resolved in F §F17 | **approved 2026-11-12; implemented** |
 
 **Amendments to approved text.** Approved by the owner on 2026-11-12, together with D, E
 and F, with the recommended default for each owner question.

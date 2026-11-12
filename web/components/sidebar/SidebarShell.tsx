@@ -30,6 +30,7 @@ import type { ReadingCollectionLabel } from "@/lib/reading-workspace-api";
 import type { StudyCourse } from "@/lib/courses-api";
 import { useSidebarResize } from "@/hooks/useSidebarResize";
 import { SidebarHome, SidebarNav } from "@/components/sidebar/SidebarNav";
+import { SpaceSwitcher } from "@/components/space-switcher/SpaceSwitcher";
 import { SECONDARY_NAV, isNavActive } from "@/components/sidebar/nav-entries";
 import Tooltip from "@/shared/ui/Tooltip";
 import {
@@ -210,6 +211,7 @@ export function SidebarShell({
           </button>
         </div>
 
+        <SpaceSwitcher collapsed />
         <SidebarHome collapsed onHomeClick={handleHomeClick} />
         <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain">
           <SidebarNav
@@ -279,6 +281,7 @@ export function SidebarShell({
         </button>
       </div>
 
+      <SpaceSwitcher />
       <SidebarHome onHomeClick={handleHomeClick} />
 
       {/* Modules and conversations share one scroll region below Home. */}

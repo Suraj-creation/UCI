@@ -1,0 +1,107 @@
+/**
+ * Institutional profile, end to end in a browser (sub-draft F §F15) against
+ * mocked `/api/*` responses. The backend contracts are covered by
+ * tests/institution (pytest, real PostgreSQL); this proves the pages:
+ * profile detection, the learner's cohort tutor, transcript safety, the
+ * visibility statement, and that a personal backend never sees /api/inst.
+ */
+import { expect, test, type Page, type Route } from "@playwright/test";
+
+const ME = {
+  person: { id: "P1", email: "learner@example.org", display_name: "Learner", email_verified: true },
+  memberships: [{ id: "M1", role_key: "learner", status: "active" }],
+  contexts: [
+    { zone: "personal", context_ref_id: "CP" },
+    { zone: "institutional", membership_id: "M1", role_key: "learner", status: "active",
+      org_display_name: "Fintech School", run_key: "cohort-03", run_label: "Launchpad cohort 03" },
+  ],
+  permissions: { M1: ["content.read", "evidence.submit.self", "programme.read"] },
+};
+
+const json = (route: Route, body: unknown, status = 200) =>
+  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+async function institutionalBackend(page: Page, tutorText = "Hello, learner.") {
+  const seen: { url: string; context: string | null }[] = [];
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    seen.push({ url: path, context: route.request().headers()["x-aven-context"] ?? null });
+    if (path === "/api/auth/status") return json(route, { error: { code: "not_found", message: "Not found.", request_id: "r" } }, 404);
+    if (path === "/api/inst/me") return json(route, ME);
+    if (path === "/api/inst/contexts") return json(route, { context_ref_id: "CTX1", zone: "institutional" });
+    if (path === "/api/inst/runs/cohort-03/nodes") {
+      return json(route, [{ key: "s01", title: "UPI and real-time payments", node_label: "session", release_at: null,
+        session_at: null, external_link: null, slots: [{ key: "s01-lab", slot_kind: "lab" }] }]);
+    }
+    if (path === "/api/inst/runs/cohort-03/nodes/s01/materials") {
+      return json(route, [{ key: "notes", title: "Session notes", kind: "document", purpose: "core", external_link: null, download: null }]);
+    }
+    if (path === "/api/inst/conversations") return json(route, []);
+    if (path.startsWith("/api/inst/me/")) return json(route, []);
+    if (path === "/api/inst/visibility") {
+      return json(route, { evidence_learner_level: [], evidence_export: [], break_glass: "maker_checker",
+        break_glass_max_hours: 72, personal_memory_enabled: false, submissions: "formative_only" });
+    }
+    if (path === "/api/inst/tutor/turns") {
+      const sse = [
+        `event: session\ndata: ${JSON.stringify({ session_id: "S1", turn_id: "T1" })}\n\n`,
+        `event: delta\ndata: ${JSON.stringify({ text: tutorText })}\n\n`,
+        `event: done\ndata: ${JSON.stringify({ message_id: 2 })}\n\n`,
+      ].join("");
+      return route.fulfill({ status: 200, contentType: "text/event-stream", body: sse });
+    }
+    return json(route, {});
+  });
+  return seen;
+}
+
+test("a personal backend never receives an /api/inst request", async ({ page }) => {
+  const inst: string[] = [];
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.startsWith("/api/inst")) inst.push(path);
+    if (path === "/api/auth/status") {
+      return json(route, { enabled: false, authenticated: true, user_id: "local-admin", role: "admin", is_admin: true });
+    }
+    return json(route, {});
+  });
+  await page.goto("/chat");
+  await page.waitForTimeout(1500);
+  expect(inst).toEqual([]);
+  await expect(page.getByRole("navigation", { name: "Spaces" })).toHaveCount(0);
+});
+
+test("a learner opens the cohort tutor and the turn carries the cohort context", async ({ page }) => {
+  const seen = await institutionalBackend(page);
+  await page.goto("/institution");
+  await expect(page).toHaveURL(/\/institution\/learn\/cohort-03$/);
+  await expect(page.getByRole("heading", { name: "Fintech School · Launchpad cohort 03" })).toBeVisible();
+  await page.getByRole("link", { name: "UPI and real-time payments" }).click();
+  await expect(page.getByText("Session notes")).toBeVisible();
+  await page.getByPlaceholder("Ask the tutor about this session").fill("What is UPI?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("Hello, learner.")).toBeVisible();
+  const turn = seen.find((s) => s.url === "/api/inst/tutor/turns");
+  expect(turn?.context).toBe("CTX1");
+  // No personal session route is called from the cohort tutor (F6).
+  expect(seen.some((s) => s.url.startsWith("/api/v1/sessions") || s.url.startsWith("/api/sessions"))).toBe(false);
+});
+
+test("a hostile transcript renders as inert text", async ({ page }) => {
+  await institutionalBackend(page, '<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>');
+  await page.goto("/institution/learn/cohort-03/sessions/s01");
+  await page.getByPlaceholder("Ask the tutor about this session").fill("hi");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("<img src=x", { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+  await expect(page.locator("ol[aria-label='Conversation'] img")).toHaveCount(0);
+});
+
+test("the privacy page states what the institution can and cannot see", async ({ page }) => {
+  await institutionalBackend(page);
+  await page.goto("/institution/privacy");
+  await expect(page.getByText("Programme staff see totals for the cohort, not your individual results.")).toBeVisible();
+  await expect(page.getByText(/Nobody at your institution can read your tutor conversations/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Personal memory" })).toBeVisible();
+});

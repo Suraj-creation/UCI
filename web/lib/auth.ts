@@ -1,5 +1,6 @@
 import { browserStorage } from "@/shared/storage";
-import { apiFetch, apiUrl, setRuntimeAuthEnabled } from "@/lib/api";
+import { apiFetch, apiUrl, isInstitutionalMode, setInstitutionalMode, setRuntimeAuthEnabled } from "@/lib/api";
+import type { InstitutionMe } from "@/lib/institution-api";
 import { updateRecoveryPrincipal } from "@/lib/recovery-principal";
 
 // Auth state is resolved at runtime from the backend (`/api/auth/status`),
@@ -20,6 +21,8 @@ export interface AuthStatus {
   preset?: "standard" | "learner" | "custom" | null;
   /** Avatar marker: "", "icon:<name>:<color>", or "img:<version>". */
   avatar?: string;
+  /** Institutional deployment only (F3): the Person's memberships and contexts. */
+  institution?: InstitutionMe | null;
   learning_policy?: {
     age_band: string;
     locked_persona: string;
@@ -63,6 +66,9 @@ function listenForAuthBoundary(): void {
   window.addEventListener("storage", (event) => {
     if (event.key !== AUTH_BOUNDARY_KEY) return;
     invalidateAuthStatusCache();
+    if (isInstitutionalMode()) {
+      void import("@/lib/institution-context").then((m) => m.clearInstitutionContexts());
+    }
     void fetchAuthStatus();
   });
 }
@@ -81,6 +87,7 @@ export function fetchAuthStatus(): Promise<AuthStatus | null> {
     const request = (async () => {
       try {
         const res = await apiFetch(apiUrl("/api/auth/status"));
+        if (res.status === 404) return await institutionalStatus(res);
         if (!res.ok) return null;
         const status: AuthStatus = await res.json();
         // Record the real auth state so apiFetch's in-session 401 → /login redirect
@@ -108,6 +115,35 @@ export function fetchAuthStatus(): Promise<AuthStatus | null> {
     authStatusRequest = request;
   }
   return authStatusRequest;
+}
+
+/**
+ * The institutional profile refuses ``/api/auth/*`` with its own error envelope
+ * (F3). Only that envelope switches the shell into institutional mode, so a
+ * personal backend (which always mounts ``/api/auth/status``) never probes
+ * ``/api/inst``. Any other 404 stays "status unavailable", as before.
+ */
+async function institutionalStatus(res: Response): Promise<AuthStatus | null> {
+  const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null;
+  if (body?.error?.code !== "not_found") return null;
+  setInstitutionalMode(true);
+  const me = await apiFetch(apiUrl("/api/inst/me"), { skipAuthRedirect: true });
+  if (me.status === 401) {
+    return { enabled: true, authenticated: false, role: "user", is_admin: false, institution: null };
+  }
+  if (!me.ok) return null;
+  const data = (await me.json()) as InstitutionMe;
+  return {
+    enabled: true,
+    authenticated: true,
+    user_id: data.person.id,
+    username: data.person.email,
+    role: "user",
+    is_admin: false, // there is no deployment admin in this profile (ledger S3)
+    preset: "standard",
+    learning_policy: null,
+    institution: data,
+  };
 }
 
 /**
@@ -209,8 +245,13 @@ export async function checkIsFirstUser(): Promise<boolean> {
 export async function logout(): Promise<void> {
   invalidateAuthStatusCache();
   try {
-    await apiFetch(apiUrl("/api/auth/logout"), {
+    if (isInstitutionalMode()) {
+      const { clearInstitutionContexts } = await import("@/lib/institution-context");
+      clearInstitutionContexts();
+    }
+    await apiFetch(apiUrl(isInstitutionalMode() ? "/api/inst/auth/logout" : "/api/auth/logout"), {
       method: "POST",
+      skipAuthRedirect: true,
     });
   } catch {
     // Ignore — we'll redirect regardless

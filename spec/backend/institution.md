@@ -47,6 +47,7 @@ sub-drafts A, B, C and G. Execution state:
 | [deeptutor/institution/tutor.py](../../deeptutor/institution/tutor.py) | Cohort tutor: gate (E11), C5 assembly, server-side retrieval over bound `org:` KBs, one streamed call on the pinned route. Sealed: no personal user is installed. |
 | [deeptutor/institution/conversations/](../../deeptutor/institution/conversations/) | `PgConversationStore` (scoped by tenant, Person, ContextRef; store resolver and SQLite guard), shares, break-glass, visibility, memory opt-in. |
 | [deeptutor/institution/evidence.py](../../deeptutor/institution/evidence.py) | Submissions, evaluation job, append-only evidence, instructor judgements, evidence reads. |
+| [deeptutor/institution/dashboard.py](../../deeptutor/institution/dashboard.py) | Dashboard read models shaped by the caller's memberships; switcher contexts; materials (F). |
 | [deeptutor/institution/llm_routes.py](../../deeptutor/institution/llm_routes.py), [usage.py](../../deeptutor/institution/usage.py) | Approved routes (no default); usage sink and quotas. |
 | [deeptutor/api/institution_deps.py](../../deeptutor/api/institution_deps.py) | Cookies, client ip, `current_person`, institutional HTTP/WS authenticators. |
 | `deeptutor/api/routers/institution_{auth,invites,people,org,mail_events}.py` | `/api/inst/*` routes (G §5.4). |
@@ -109,6 +110,9 @@ sub-drafts A, B, C and G. Execution state:
   - evidence: `runs/{key}/nodes/{node}/slots/{slot}/submissions`, `me/{evidence,submissions}`,
     `runs/{key}/evidence[.csv]`, `runs/{key}/submissions/{id}`, `evidence/{id}/judgements`;
   - `usage`, `visibility`, `memberships/{id}/personal-memory`, `export-keys` (public);
+  - dashboard (F10): `dashboard`, `programmes/{key}`, `runs/{key}/summary`, `facts` (GET),
+    `runs/{key}/nodes/{node}/materials`, `resources/{version_id}/content`; `me` returns run
+    contexts and per-membership permissions; `contexts` accepts `run_key`;
   - organisation and programmes: `org`, `programmes`, `runs/{key}`, `runs/{key}/nodes`;
   - configuration: `releases`, `releases/{id}`, `releases/{id}/{approve,reject}`, `facts`;
   - system: `mail/events`, `health`.

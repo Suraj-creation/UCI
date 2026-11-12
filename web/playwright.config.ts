@@ -28,8 +28,20 @@ export default defineConfig({
         "**/e2e/lesson-journeys.audit.ts",
         "**/e2e/explainer-journeys.audit.ts",
         "**/e2e/figure-journeys.audit.ts",
+        "**/e2e/institution/**",
       ],
       use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Institutional profile (sub-draft F): the real pages against mocked
+      // /api/inst responses. Run: npx playwright test --project institution
+      name: "institution",
+      testMatch: "**/e2e/institution/*.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        // A preinstalled browser (e.g. a CI image) can be named explicitly.
+        launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
+      },
     },
     {
       // Deterministic model fixture (spec/egm/design_draft.md TP14). Start the

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchAuthStatus } from "@/lib/auth";
+import type { InstitutionMe } from "@/lib/institution-api";
 
 export interface LearningPolicyState {
   /** Surfaces this account may open. Everything else is hidden, not a 403. */
@@ -27,6 +28,8 @@ export interface AuthStatusState {
    * absent instead of offered and then rejected (#1222).
    */
   learningPolicy: LearningPolicyState | null;
+  /** Institutional deployment only (F3): memberships, contexts, permissions. */
+  institution: InstitutionMe | null;
 }
 
 const INITIAL: AuthStatusState = {
@@ -37,6 +40,7 @@ const INITIAL: AuthStatusState = {
   statusAvailable: false,
   loading: true,
   learningPolicy: null,
+  institution: null,
 };
 
 function learningPolicyFromStatus(
@@ -72,6 +76,7 @@ function loadAuthStatus(): Promise<AuthStatusState> {
     statusAvailable: status !== null,
     loading: false,
     learningPolicy: learningPolicyFromStatus(status),
+    institution: status?.institution ?? null,
   }));
 }
 

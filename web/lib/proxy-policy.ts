@@ -88,3 +88,26 @@ export function classifyToken(
 
   return "valid";
 }
+
+// ---------------------------------------------------------------- institutional (F3)
+
+export const INSTITUTION_LOGIN_PATH = "/institution/login";
+export const INSTITUTION_COOKIES = ["aven_at", "aven_rt"] as const;
+const INSTITUTION_PUBLIC = ["/institution/login", "/institution/invite", "/institution/verify", "/institution/reset"];
+
+export function isInstitutionalProfile(raw: string | undefined): boolean {
+  return (raw ?? "").trim().toLowerCase() === "institutional";
+}
+
+/**
+ * The page gate when the web deployment serves an institutional backend
+ * (``DEEPTUTOR_DEPLOYMENT_PROFILE=institutional``). Personal mode never calls it.
+ * A session cookie only lets the page load; every API call is still authorized
+ * by the backend.
+ */
+export function institutionalGate(pathname: string, hasSessionCookie: boolean): "next" | "login" {
+  if (INSTITUTION_PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return "next";
+  if (pathname === LOGIN_PATH || pathname.startsWith("/register")) return "login";
+  if (isAuthExempt(pathname)) return "next";
+  return hasSessionCookie ? "next" : "login";
+}

@@ -6,8 +6,12 @@ import {
   CODEX_CALLBACK_API_PATH,
   COOKIE_NAME,
   LOGIN_PATH,
+  INSTITUTION_COOKIES,
+  INSTITUTION_LOGIN_PATH,
   classifyToken,
+  institutionalGate,
   isAuthExempt,
+  isInstitutionalProfile,
   isBackendPath,
   isCodexCallbackPath,
   isRetiredPagePath,
@@ -28,6 +32,9 @@ const API_BASE_URL = resolveBackendApiBase();
 const AUTH_ENABLED = parseAuthEnabled(
   process.env.DEEPTUTOR_AUTH_ENABLED ?? process.env.NEXT_PUBLIC_AUTH_ENABLED,
 );
+
+// Set with the deployment when this web app serves an institutional backend (F3).
+const INSTITUTIONAL = isInstitutionalProfile(process.env.DEEPTUTOR_DEPLOYMENT_PROFILE);
 
 // Redirect to the login page, preserving the intended destination in `next`.
 // A present-but-invalid cookie is cleared so the browser stops resending it;
@@ -73,6 +80,19 @@ export function proxy(req: NextRequest): NextResponse {
         }),
       },
     });
+  }
+
+  // 2a. Institutional deployment: its own sign-in and session cookies (F3).
+  if (INSTITUTIONAL) {
+    const hasSession = INSTITUTION_COOKIES.some((name) => Boolean(req.cookies.get(name)?.value));
+    if (institutionalGate(pathname, hasSession) === "next") return NextResponse.next();
+    const loginUrl = req.nextUrl.clone();
+    loginUrl.pathname = INSTITUTION_LOGIN_PATH;
+    loginUrl.search = "";
+    if (pathname !== "/login" && !pathname.startsWith("/register")) {
+      loginUrl.searchParams.set("next", `${pathname}${search}`);
+    }
+    return NextResponse.redirect(loginUrl);
   }
 
   // 2. Auth gate — multi-user mode only. Disabled by default, and never blocks
