@@ -22,6 +22,26 @@ first in each section. Nothing here is committed unless the owner authorizes it.
   `test_db_foundation.py` took 52 s, and no test takes more than 9 s
   (`--durations`). Do not read those two wall times as a hang.
 
+## Session 2026-11-12 — Wave 2 drafting
+
+- **Branch state.** S1–S5 are committed on `B2B2C` as `d11a69668` ("Implement institutional
+  platform foundation"), pushed to `origin/B2B2C`. The 2026-11-12 handoff's "uncommitted"
+  note predates that commit.
+- **Environment.** A Linux cloud container: Python 3.13.18 in a fresh venv with the
+  `institution` extra; system PostgreSQL **16.15** (not `pgserver`).
+- **Baseline re-run.** `tests/institution`, `tests/multi_user/test_missing_user_policy.py`
+  and `tests/architecture/test_institution_imports.py`: **165 passed**, 0 failed (1 min 51 s).
+- **Drafted.** Sub-drafts D ([people and roster](design/D_people_roster.md)),
+  E ([conversations, evidence, usage, quotas](design/E_conversations_evidence.md)) and
+  F ([dashboard and UI](design/F_dashboard_ui.md)). Each gets a fresh goldfish review,
+  then owner approval. **S6–S8 code does not start before approval.**
+- **Found while drafting:**
+  - G §4.1 labels the Fintech roster inputs "C2" and "C5"; the checklist numbers are C3 and
+    C4 (D2).
+  - The web shell cannot sign in an institutional user, because `/api/auth/status` is
+    refused in that profile (F1).
+  - Only `tool_composition.py:363` reaches SQLite directly during a chat turn (E-F3).
+
 ## Preflight — 2026-11-08
 
 - **Documents.** All exist and agree: the design index, sub-drafts A, B, C and G, the
