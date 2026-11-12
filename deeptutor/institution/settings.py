@@ -65,6 +65,7 @@ class MailSettings:
     region: str = "ap-south-1"
     from_address: str = ""
     sns_topic_arn: str = ""
+    directory: str = ""  # provider ``file`` only (localhost end-to-end tests)
 
     @classmethod
     def from_raw(cls, raw: Any, *, local: bool) -> MailSettings:
@@ -72,10 +73,12 @@ class MailSettings:
         if not isinstance(raw, dict):
             raise InstitutionConfigError("mail must be an object")
         provider = str(raw.get("provider") or "ses")
-        if provider not in {"ses", "recording"}:
-            raise InstitutionConfigError("mail.provider must be ses or recording")
-        if provider == "recording" and not local:
-            raise InstitutionConfigError("mail.provider=recording is allowed only on localhost")
+        if provider not in {"ses", "recording", "file"}:
+            raise InstitutionConfigError("mail.provider must be ses, recording or file")
+        if provider in {"recording", "file"} and not local:
+            raise InstitutionConfigError(f"mail.provider={provider} is allowed only on localhost")
+        if provider == "file" and not raw.get("directory"):
+            raise InstitutionConfigError("mail.directory is required for the file provider")
         region = str(raw.get("region") or "ap-south-1")
         if provider == "ses" and region != "ap-south-1":
             raise InstitutionConfigError("SES must run in ap-south-1 (IP-D40)")
@@ -84,6 +87,7 @@ class MailSettings:
             region=region,
             from_address=str(raw.get("from_address") or ""),
             sns_topic_arn=str(raw.get("sns_topic_arn") or ""),
+            directory=str(raw.get("directory") or ""),
         )
         if provider == "ses" and "@" not in settings.from_address:
             raise InstitutionConfigError("mail.from_address is required for SES")
@@ -102,6 +106,8 @@ class InstitutionalSettings:
     institutional_turns_enabled: bool = False
     storage_root: str = ""  # tenant KB roots on the app volume (C4)
     local: bool = False
+    llm_routes: tuple = ()  # approved routes (E9); empty means no institutional call runs
+    export_signing_key_ref: str = ""  # Ed25519 key for departure exports (E14, G §7.2)
 
     @classmethod
     def from_profile(cls, profile: DeploymentProfile) -> InstitutionalSettings:
@@ -121,12 +127,9 @@ class InstitutionalSettings:
         local = (parsed.hostname or "") in _LOCAL_HOSTS
         if parsed.scheme == "http" and not local:
             raise InstitutionConfigError("public_base_url must use https outside localhost")
-        if raw.get("institutional_turns_enabled"):
-            # Tutor turns in institutional context stay off until S7 ships the
-            # PostgreSQL session store, evidence and usage protections (G §1.3).
-            raise InstitutionConfigError(
-                "institutional_turns_enabled cannot be set before S7 (sub-draft E) is implemented"
-            )
+        from .llm_routes import parse_routes
+
+        routes = parse_routes(raw.get("llm_routes"))
         return cls(
             tenant_key=tenant_key,
             database_settings_ref=str(db_ref),
@@ -137,6 +140,9 @@ class InstitutionalSettings:
             mail=MailSettings.from_raw(raw.get("mail"), local=local),
             storage_root=str(raw.get("institution_storage_root") or ""),
             local=local,
+            institutional_turns_enabled=bool(raw.get("institutional_turns_enabled")),
+            llm_routes=routes,
+            export_signing_key_ref=str(raw.get("export_signing_key_ref") or ""),
         )
 
     def object_store(self):

@@ -103,6 +103,33 @@ def test_mail_settings_refuse_unsafe_values(mail) -> None:
         InstitutionalSettings.from_profile(_good(mail=mail))
 
 
-def test_institutional_turns_cannot_be_enabled_before_s7() -> None:
-    with pytest.raises(InstitutionConfigError, match="S7"):
-        InstitutionalSettings.from_profile(_good(institutional_turns_enabled=True))
+ROUTE = {
+    "route_id": "chat-a", "purpose": "chat", "provider": "stub", "model": "stub-1", "region": "ap-south-1",
+    "data_classes": ["institutional_conversation"], "zero_data_retention": True,
+    "price": {"currency": "USD", "input_per_mtok": 1.0, "output_per_mtok": 2.0, "price_version": "2026-11"},
+    "credential_ref": "env:AVEN_TEST_ROUTE_KEY",
+}
+
+
+def test_turn_switch_and_routes_parse_with_no_default_route() -> None:
+    """S7 (E9, E11): the switch is operator-set; routes have no default."""
+    settings = InstitutionalSettings.from_profile(_good(institutional_turns_enabled=True))
+    assert settings.institutional_turns_enabled is True and settings.llm_routes == ()
+    with_route = InstitutionalSettings.from_profile(_good(llm_routes=[ROUTE]))
+    assert with_route.llm_routes[0].route_id == "chat-a"
+    assert with_route.llm_routes[0].cost(1_000_000, 500_000) == 2.0
+
+
+@pytest.mark.parametrize("bad", [
+    {**ROUTE, "data_classes": ["personal"]},
+    {**ROUTE, "purpose": "voice"},
+    {k: v for k, v in ROUTE.items() if k != "price"},
+])
+def test_invalid_routes_are_refused(bad) -> None:
+    with pytest.raises(InstitutionConfigError):
+        InstitutionalSettings.from_profile(_good(llm_routes=[bad]))
+
+
+def test_duplicate_route_ids_are_refused() -> None:
+    with pytest.raises(InstitutionConfigError):
+        InstitutionalSettings.from_profile(_good(llm_routes=[ROUTE, ROUTE]))

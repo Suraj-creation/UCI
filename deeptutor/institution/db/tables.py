@@ -22,7 +22,7 @@ refresh_token = ddl.refresh_token_v1(metadata)
 email_token = ddl.email_token_v1(metadata)
 membership = ddl.membership_v1(metadata)
 invite = ddl.invite_v1(metadata)
-outbound_email = ddl.outbound_email_v1(metadata)
+outbound_email = ddl.outbound_email_v2(metadata)  # v2: 0008
 email_suppression = ddl.email_suppression_v1(metadata)
 
 # 0004 authorization and context
@@ -58,3 +58,16 @@ resource_binding = ddl.resource_binding_v1(metadata)
 roster_import = ddl.roster_import_v1(metadata)
 roster_import_row = ddl.roster_import_row_v1(metadata)
 departure = ddl.departure_v1(metadata)
+
+# 0008 institutional conversations, evidence, usage
+inst_session = ddl.inst_session_v1(metadata)
+inst_message = ddl.inst_message_v1(metadata)
+inst_turn = ddl.inst_turn_v1(metadata)
+inst_turn_event = ddl.inst_turn_event_v1(metadata)
+conversation_share = ddl.conversation_share_v1(metadata)
+break_glass = ddl.break_glass_v1(metadata)
+work_submission = ddl.work_submission_v1(metadata)
+submission_feedback = ddl.submission_feedback_v1(metadata)
+evidence = ddl.evidence_v1(metadata)
+llm_usage = ddl.llm_usage_v1(metadata)
+membership_preference = ddl.membership_preference_v1(metadata)

@@ -111,10 +111,11 @@ def test_withdraw_and_end_take_effect_next_request(client, inst_runtime) -> None
     with rt.engine.connect() as conn:
         row = conn.execute(T.departure.select().where(T.departure.c.id == departure_id)).mappings().one()
     assert row["status"] == "pending"
-    assert run_departure(rt.engine, rt.tenant_id, departure_id) == "failed"  # exporter arrives in S7
+    assert run_departure(rt.engine, rt.tenant_id, departure_id) == "exported"  # S7 exporter (E14)
+    assert run_departure(rt.engine, rt.tenant_id, departure_id) == "exported"  # idempotent
     with rt.engine.connect() as conn:
-        assert conn.execute(sa.select(T.departure.c.last_error).where(T.departure.c.id == departure_id)).scalar_one() \
-            == "export_unavailable"
+        assert conn.execute(sa.select(T.departure.c.status).where(T.departure.c.id == departure_id)).scalar_one() \
+            == "exported"
 
 
 def test_transfer_keeps_pending_and_refuses_closed_runs(client, inst_runtime) -> None:  # noqa: F811

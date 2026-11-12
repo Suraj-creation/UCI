@@ -1,0 +1,10 @@
+Subject: A notice about your account at $org_name on AVEN
+Hello $recipient_name,
+
+Something changed about who can see your conversations in $org_name on AVEN.
+
+You can see what happened, when, and for how long, on your privacy page:
+
+$link
+
+If you did not expect this, contact $org_name.

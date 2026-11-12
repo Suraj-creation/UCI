@@ -208,12 +208,60 @@ class RosterPolicy(BaseModel):
         return value
 
 
+StaffRole = Literal["owner", "admin", "advisor"]
+
+
+class VisibilityPolicy(BaseModel):
+    """``policy.visibility`` (E8, IP-D10). Transcripts are never visible by role."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_learner_level: list[StaffRole] = Field(default_factory=list)
+    evidence_export: list[Literal["owner", "admin", "advisor", "instructor"]] = Field(default_factory=list)
+    break_glass: Literal["disabled", "maker_checker"] = "maker_checker"
+    break_glass_max_hours: int = Field(default=72, ge=1, le=168)
+
+
+class QuotaPolicy(BaseModel):
+    """``policy.quotas`` (E12, I12). Values come from Q-G; every key is required."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    learner_daily_tokens: int = Field(gt=0)
+    org_monthly_cost: float = Field(gt=0)
+    concurrent_turns: int = Field(gt=0, le=1000)
+
+
+class Rubric(BaseModel):
+    """``activity_slot.settings.rubric`` (E7): criteria with a descriptor per band."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    class Criterion(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        code: Key
+        title: str = Field(max_length=200)
+        bands: dict[Literal["not_yet", "developing", "meets", "exceeds"], str]
+
+        @field_validator("bands")
+        @classmethod
+        def _all_bands(cls, value: dict) -> dict:
+            if set(value) != {"not_yet", "developing", "meets", "exceeds"}:
+                raise ValueError("every band needs a descriptor")
+            if any(not text.strip() or len(text) > 500 for text in value.values()):
+                raise ValueError("band descriptors are 1-500 characters")
+            return value
+
+    criteria: list[Criterion] = Field(min_length=1, max_length=12)
+
+
 class SetPolicy(_Op):
     op: Literal["set_policy"]
     age_policy: Literal["adult_only"] | None = None  # minors blocked (IP-D07)
-    visibility: dict[str, Any] | None = None
-    quotas: dict[str, Any] | None = None
+    visibility: VisibilityPolicy | None = None
+    quotas: QuotaPolicy | None = None
     roster: RosterPolicy | None = None
+    submissions: Literal["disabled", "formative_only"] | None = None  # Fintech C6
 
 
 class CreateGroup(_Op):

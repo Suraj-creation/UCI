@@ -30,6 +30,7 @@ class Template:
     facets: dict[str, list[Any] | None]
     facts: dict[str, str]
     content_hash: str
+    rubric_slots: tuple[str, ...] = ()
     raw: dict[str, Any] = field(repr=False, default_factory=dict)
 
     @property
@@ -68,6 +69,7 @@ def _parse(path: Path) -> Template:
         facets=dict(raw.get("facets") or {}),
         facts=facts,
         content_hash=hashlib.sha256(text.encode()).hexdigest(),
+        rubric_slots=tuple(raw.get("rubric_slots") or ()),
         raw=raw,
     )
 

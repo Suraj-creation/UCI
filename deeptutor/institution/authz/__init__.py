@@ -101,6 +101,9 @@ def _advisor_invite_ceiling(conn, ctx, membership, resource) -> bool:
 
 @relation("programme.read", "instructor")
 @relation("content.read", "instructor")
+@relation("evidence.judge", "instructor")
+@relation("run.summary.read", "instructor")
+@relation("submission.read.run", "instructor")
 @relation("evidence.read.run", "instructor")
 @relation("conversation.read.shared", "instructor")
 def _instructs_run(conn, ctx, membership, resource) -> bool:
@@ -118,6 +121,7 @@ def _instructor_reads_assigned_run(conn, ctx, membership, resource) -> bool:
 
 @relation("programme.read", "learner")
 @relation("content.read", "learner")
+@relation("evidence.submit.self", "learner")
 def _learner_enrolled(conn, ctx, membership, resource) -> bool:
     """Enrollment lives in the education core (S4); registered there."""
     from deeptutor.institution.education import learner_enrolled

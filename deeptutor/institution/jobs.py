@@ -119,6 +119,15 @@ def build_app(conninfo: str) -> procrastinate.App:
 
         return run_departure(get_engine(), deployment_tenant_id(), departure_id)
 
+    @context_task("submission.evaluate")
+    def submission_evaluate(submission_id: str) -> str:
+        from .context import TenantContext, current_principal
+        from .db import get_engine
+        from .evidence import evaluate_submission
+
+        return evaluate_submission(get_engine(), TenantContext(deployment_tenant_id(), current_principal.get()),
+                                   submission_id)
+
     @context_task("roster.purge")
     def roster_purge() -> int:
         from .context import TenantContext
@@ -130,6 +139,7 @@ def build_app(conninfo: str) -> procrastinate.App:
     app.mail_send = mail_send  # type: ignore[attr-defined]
     app.person_departure = person_departure  # type: ignore[attr-defined]
     app.roster_purge = roster_purge  # type: ignore[attr-defined]
+    app.submission_evaluate = submission_evaluate  # type: ignore[attr-defined]
     app.context_task = context_task  # type: ignore[attr-defined]  # for slices that add tasks
     return app
 
@@ -170,4 +180,18 @@ def dispatch_departures(departure_ids: list[str]) -> list[str]:
         except Exception as exc:
             logger.error("could not enqueue departure %s: %s", departure_id, type(exc).__name__)
             failed.append(departure_id)
+    return failed
+
+
+def dispatch_evaluations(person_id: str, context_ref_id: str, submission_ids: list[str]) -> list[str]:
+    """Defer ``submission.evaluate`` as the learner, in the submission's context.
+    A failed enqueue leaves the submission ``pending`` (E7: never claimed done)."""
+    failed: list[str] = []
+    for submission_id in submission_ids:
+        try:
+            get_app().submission_evaluate.defer(**person_payload(person_id, context_ref_id,
+                                                                 submission_id=submission_id))
+        except Exception as exc:
+            logger.error("could not enqueue evaluation %s: %s", submission_id, type(exc).__name__)
+            failed.append(submission_id)
     return failed

@@ -117,6 +117,8 @@ def configure_app(app: FastAPI) -> None:
     from deeptutor.api.institution_deps import institutional_http_auth, institutional_ws_auth
     from deeptutor.api.routers import (
         institution_auth,
+        institution_conversations,
+        institution_dashboard,
         institution_health,
         institution_invites,
         institution_mail_events,
@@ -134,6 +136,6 @@ def configure_app(app: FastAPI) -> None:
     app.add_exception_handler(MissingContextError, _missing_context)
     for module in (
         institution_health, institution_auth, institution_invites,
-        institution_mail_events, institution_people, institution_org,
+        institution_mail_events, institution_people, institution_org, institution_conversations, institution_dashboard,
     ):
         app.include_router(module.router, prefix="/api/inst", tags=["institution"])

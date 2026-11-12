@@ -111,6 +111,7 @@ def reset_confirm(body: ResetConfirmBody) -> Response:
 class ContextBody(BaseModel):
     membership_id: str = Field(max_length=26)
     run_id: str | None = Field(default=None, max_length=26)
+    run_key: str | None = Field(default=None, max_length=63)  # F10: the switcher addresses Runs by key
 
 
 @router.post("/contexts")
@@ -122,9 +123,18 @@ def open_context(body: ContextBody, person: AuthenticatedPerson = Depends(curren
     runtime = get_runtime()
     ctx = TenantContext(runtime.tenant_id, person.principal)
     with unit_of_work(runtime.engine) as conn:
+        run_id = body.run_id
+        if body.run_key and not run_id:
+            from deeptutor.institution.errors import ContextInvalid
+            from deeptutor.institution.people.service import run_by_key
+
+            try:
+                run_id = run_by_key(conn, ctx, body.run_key)["id"]
+            except Exception as exc:
+                raise ContextInvalid("This context is not available to you.") from exc
         ref = open_institutional_context(
             conn, ctx, person_id=person.principal.person_id,
-            membership_id=body.membership_id, run_id=body.run_id,
+            membership_id=body.membership_id, run_id=run_id,
         )
     return {"context_ref_id": ref.id, "zone": ref.zone}
 
@@ -136,16 +146,16 @@ def me(person: AuthenticatedPerson = Depends(current_person)) -> dict:
 
     runtime = get_runtime()
     ctx = TenantContext(runtime.tenant_id, person.principal)
+    from deeptutor.institution.dashboard import contexts_for, permissions_for
+
     with unit_of_work(runtime.engine) as conn:
         memberships = MembershipRepository(conn).list_for_person(ctx, person.principal.person_id)
         personal = personal_context(conn, ctx, person.principal.person_id)
+        institutional = contexts_for(conn, ctx, person.principal.person_id)
     return {
         "contexts": [{"zone": "personal", "context_ref_id": personal.id}]
-        + [
-            {"zone": "institutional", "membership_id": m["id"], "role_key": m["role_key"]}
-            for m in memberships
-            if m["status"] == "active"
-        ],
+        + [{"zone": "institutional", **entry} for entry in institutional],
+        "permissions": permissions_for(memberships),
         "person": {
             "id": person.person["id"],
             "email": person.person["primary_email"],

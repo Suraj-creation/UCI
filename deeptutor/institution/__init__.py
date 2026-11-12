@@ -56,10 +56,12 @@ def get_runtime() -> Runtime:
 
 
 def _build_mailer(settings: InstitutionalSettings):
-    from .mail import RecordingMailer, SesMailer
+    from .mail import FileMailer, RecordingMailer, SesMailer
 
     if settings.mail.provider == "ses":
         return SesMailer(settings.mail.from_address, region=settings.mail.region)
+    if settings.mail.provider == "file":
+        return FileMailer(settings.mail.directory)
     return RecordingMailer()
 
 
@@ -119,6 +121,15 @@ def startup(
     content.configure(object_store if object_store is not None else settings.object_store(),
                       settings.resolved_storage_root())
     register_access_policy_resolver(resolve_policy)
+    # S7 (sub-draft E): departure exporter, usage counters, conversation store
+    # resolver, interrupted-turn recovery.
+    from . import departure, usage
+    from .conversations import store as conversation_store
+
+    departure.install_exporter()
+    usage.ledger(org["id"]).seed(engine, org["id"])
+    conversation_store.install(engine, org["id"])
+    conversation_store.recover_interrupted_turns(engine, org["id"])
     reset_fallback_counts()
     enable_fail_closed(True)
     _settings = settings
@@ -146,6 +157,12 @@ def shutdown(*, dispose: bool = True) -> None:
     from . import content
 
     content.configure(None, None)
+    from . import departure, usage
+    from .conversations import store as conversation_store
+
+    conversation_store.uninstall()
+    departure.EXPORTERS.clear()
+    usage.reset()
     configure_engine(None)
     set_deployment_tenant(None)
     jobs.configure(None)

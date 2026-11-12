@@ -42,7 +42,11 @@ def send_outbound(
             return "suppressed"
         raw, digest = new_token()
         recipient_name = ""
-        if row["related_type"] == "invite":
+        if row["purpose"] == "notice":
+            # Notices carry no token and no details: the learner reads them on
+            # their privacy page (E8). Nothing about a transcript is emailed.
+            raw = ""
+        elif row["related_type"] == "invite":
             invite = InviteRepository(conn).get(ctx, row["related_id"])
             if invite is None or invite["claimed_at"] or invite["revoked_at"] or invite["expires_at"] <= now():
                 outbox.update(ctx, outbound_id, status="failed", last_error="invite no longer valid")
@@ -63,7 +67,8 @@ def send_outbound(
         subject, text, html_body = render(
             row["purpose"],
             org_name=org["display_name"],
-            link=link_for(row["purpose"], public_base_url, raw),
+            link=link_for(row["purpose"], public_base_url, raw) if raw else
+            f"{public_base_url.rstrip('/')}/institution/privacy",
             recipient_name=recipient_name,
         )
         message = OutgoingMessage(

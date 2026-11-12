@@ -5035,7 +5035,19 @@ class SQLiteSessionStore:
 _instances: dict[str, SQLiteSessionStore] = {}
 
 
+_sqlite_guard = None  # registered by the institutional profile only (E5, SP-2 step 2)
+
+
+def register_sqlite_guard(guard) -> None:
+    """``guard()`` raises when personal SQLite must not be opened (institutional
+    context). ``None`` restores personal behaviour."""
+    global _sqlite_guard
+    _sqlite_guard = guard
+
+
 def get_sqlite_session_store() -> SQLiteSessionStore:
+    if _sqlite_guard is not None:
+        _sqlite_guard()
     db_path = get_path_service().get_chat_history_db().resolve()
     key = str(db_path)
     if key not in _instances:
@@ -5050,6 +5062,8 @@ def get_sqlite_session_store_for(path_service: Any) -> SQLiteSessionStore:
     bank entries into the learner-facing bank; the target scope's path service
     resolves its chat-history db, and instances stay cached per resolved path.
     """
+    if _sqlite_guard is not None:
+        _sqlite_guard()
     db_path = path_service.get_chat_history_db().resolve()
     key = str(db_path)
     if key not in _instances:

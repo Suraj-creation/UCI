@@ -1,0 +1,30 @@
+# Professional programme template (B2), 1.1.0: adds rubric_slots for formative feedback
+# on submitted work (E7) and the typed policy keys of D and E. Platform-authored;
+# no customer data.
+# A programme Definition of phases and sessions; each session holds activity
+# slots (concept, case, lab, ...); one Run per cohort.
+template_id: professional-programme
+version: 1.1.0
+environment_kind: professional_programme
+labels:
+  definition: programme
+  run: cohort
+  period: cohort dates
+node_labels: [phase, session]
+max_depth: 2
+slot_kinds: [concept, case, lab, reading, assessment, project, discussion]
+# Facet keys allowed on nodes; null means free text.
+facets:
+  domain: null
+  week: null
+# Readiness facts and the gate at which each must be stated (B5).
+facts:
+  age_policy: apply
+  content_rights_attested_by: apply
+  roster_source: go_live
+  success_criteria: go_live
+  contract_signed: go_live
+  llm_routes_approved: go_live
+
+# Slot kinds whose settings may carry a rubric (E7).
+rubric_slots: [lab, case]

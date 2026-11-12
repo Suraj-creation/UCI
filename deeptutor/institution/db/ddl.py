@@ -898,6 +898,288 @@ def person_group_member_v2(md: sa.MetaData) -> sa.Table:
     return table
 
 
+# --------------------------------------------------------------------------- 0008
+
+SUBMISSION_STATUS = ("pending", "evaluated", "failed")
+EVIDENCE_KINDS = ("formative_feedback", "instructor_judgement")
+EVIDENCE_SOURCES = ("tutor", "instructor")
+BANDS = ("not_yet", "developing", "meets", "exceeds")
+BREAK_GLASS_STATUS = ("requested", "approved", "denied", "revoked", "expired")
+BREAK_GLASS_REASONS = ("safety", "conduct_investigation", "legal_request", "learner_request")
+TURN_STATUS = ("queued", "running", "waiting_input", "completed", "failed", "cancelled")
+
+
+def inst_session_v1(md: sa.MetaData) -> sa.Table:
+    """An institutional conversation (E5). Bound to one ContextRef for life (I3)."""
+    table = tenant_table(
+        md,
+        "inst_session",
+        sa.Column("person_id", ID, sa.ForeignKey("person.id"), nullable=False),
+        sa.Column("context_ref_id", ID, nullable=False),
+        sa.Column("membership_id", ID, nullable=False),
+        sa.Column("run_id", ID, nullable=False),
+        sa.Column("title", sa.Text, nullable=False, server_default="New conversation"),
+        _jsonb("preferences"),
+        sa.Column("compressed_summary", sa.Text, nullable=False, server_default=""),
+        sa.Column("summary_up_to_msg_id", sa.BigInteger, nullable=False, server_default="0"),
+        _ts("deleted_at"),
+        _ts("updated_at", nullable=False),
+        tenant_fk("context_ref_id", "context_ref"),
+        tenant_fk("membership_id", "membership"),
+        tenant_fk("run_id", "run"),
+    )
+    sa.Index("ix_inst_session_tenant_owner", table.c.tenant_id, table.c.person_id, table.c.context_ref_id,
+             table.c.updated_at)
+    return table
+
+
+def inst_message_v1(md: sa.MetaData) -> sa.Table:
+    """Messages keep integer ids, like the personal store, because the turn
+    pipeline orders and watermarks by id (summary_up_to_msg_id)."""
+    table = sa.Table(
+        "inst_message",
+        md,
+        sa.Column("id", sa.BigInteger, sa.Identity(), primary_key=True),
+        sa.Column("tenant_id", ID, sa.ForeignKey("organization.id"), nullable=False),
+        sa.Column("session_id", ID, nullable=False),
+        sa.Column("parent_message_id", sa.BigInteger),
+        sa.Column("role", sa.Text, nullable=False),
+        sa.Column("content", sa.Text, nullable=False, server_default=""),
+        sa.Column("capability", sa.Text, nullable=False, server_default=""),
+        _jsonb("events", "'[]'::jsonb"),
+        _jsonb("metadata"),
+        sa.Column("turn_id", sa.Text),
+        _ts("superseded_at"),
+        _created_at(),
+        sa.UniqueConstraint("tenant_id", "id"),
+        tenant_fk("session_id", "inst_session"),
+    )
+    sa.Index("ix_inst_message_tenant_session", table.c.tenant_id, table.c.session_id, table.c.id)
+    return table
+
+
+def inst_turn_v1(md: sa.MetaData) -> sa.Table:
+    table = sa.Table(
+        "inst_turn",
+        md,
+        sa.Column("id", sa.Text, primary_key=True),
+        sa.Column("tenant_id", ID, sa.ForeignKey("organization.id"), nullable=False),
+        sa.Column("session_id", ID, nullable=False),
+        sa.Column("capability", sa.Text, nullable=False, server_default=""),
+        sa.Column("status", sa.Text, nullable=False, server_default="running"),
+        sa.Column("error", sa.Text, nullable=False, server_default=""),
+        sa.Column("owner_id", sa.Text, nullable=False, server_default=""),
+        sa.Column("fencing_token", sa.BigInteger, nullable=False, server_default="0"),
+        sa.Column("state_version", sa.Integer, nullable=False, server_default="1"),
+        sa.Column("failure_code", sa.Text, nullable=False, server_default=""),
+        sa.Column("retryable", sa.Boolean, nullable=False, server_default=sa.false()),
+        sa.Column("assistant_message_id", sa.BigInteger),
+        _created_at(),
+        _ts("updated_at", nullable=False),
+        _ts("finished_at"),
+        sa.UniqueConstraint("tenant_id", "id"),
+        tenant_fk("session_id", "inst_session"),
+        _check_in("status", TURN_STATUS, "status"),
+    )
+    sa.Index("ix_inst_turn_tenant_session", table.c.tenant_id, table.c.session_id, table.c.updated_at)
+    sa.Index("uq_inst_turn_one_active", table.c.session_id, unique=True,
+             postgresql_where=sa.text("status IN ('queued', 'running', 'waiting_input')"))
+    return table
+
+
+def inst_turn_event_v1(md: sa.MetaData) -> sa.Table:
+    table = sa.Table(
+        "inst_turn_event",
+        md,
+        sa.Column("id", sa.BigInteger, sa.Identity(), primary_key=True),
+        sa.Column("tenant_id", ID, sa.ForeignKey("organization.id"), nullable=False),
+        sa.Column("turn_id", sa.Text, nullable=False),
+        sa.Column("seq", sa.Integer, nullable=False),
+        _jsonb("event"),
+        _created_at(),
+        sa.UniqueConstraint("tenant_id", "turn_id", "seq"),
+        tenant_fk("turn_id", "inst_turn"),
+    )
+    return table
+
+
+def conversation_share_v1(md: sa.MetaData) -> sa.Table:
+    return tenant_table(
+        md,
+        "conversation_share",
+        sa.Column("session_id", ID, nullable=False),
+        sa.Column("up_to_message_id", sa.BigInteger, nullable=False),
+        sa.Column("created_by_person_id", ID, sa.ForeignKey("person.id"), nullable=False),
+        _ts("revoked_at"),
+        tenant_fk("session_id", "inst_session"),
+    )
+
+
+def break_glass_v1(md: sa.MetaData) -> sa.Table:
+    return tenant_table(
+        md,
+        "break_glass",
+        sa.Column("learner_membership_id", ID, nullable=False),
+        sa.Column("run_id", ID, nullable=False),
+        sa.Column("requested_by_person_id", ID, sa.ForeignKey("person.id"), nullable=False),
+        sa.Column("requested_by_membership_id", ID, nullable=False),
+        sa.Column("reason_code", sa.Text, nullable=False),
+        sa.Column("reason", sa.Text, nullable=False),
+        sa.Column("hours", sa.Integer, nullable=False),
+        sa.Column("status", sa.Text, nullable=False, server_default="requested"),
+        sa.Column("approved_by_person_id", ID, sa.ForeignKey("person.id")),
+        _ts("approved_at"),
+        _ts("expires_at"),
+        _ts("revoked_at"),
+        tenant_fk("learner_membership_id", "membership"),
+        tenant_fk("requested_by_membership_id", "membership"),
+        tenant_fk("run_id", "run"),
+        _check_in("status", BREAK_GLASS_STATUS, "status"),
+        _check_in("reason_code", BREAK_GLASS_REASONS, "reason_code"),
+        sa.CheckConstraint("approved_by_person_id IS NULL OR approved_by_person_id <> requested_by_person_id",
+                           name="maker_checker"),
+    )
+
+
+def work_submission_v1(md: sa.MetaData) -> sa.Table:
+    """Learner work submitted for feedback (E7): the only source of evidence."""
+    return tenant_table(
+        md,
+        "work_submission",
+        sa.Column("person_id", ID, sa.ForeignKey("person.id"), nullable=False),
+        sa.Column("membership_id", ID, nullable=False),
+        sa.Column("enrollment_id", ID, nullable=False),
+        sa.Column("run_id", ID, nullable=False),
+        sa.Column("node_id", ID, nullable=False),
+        sa.Column("activity_slot_id", ID, nullable=False),
+        sa.Column("context_ref_id", ID, nullable=False),
+        sa.Column("text", sa.Text),
+        sa.Column("link", sa.Text),
+        sa.Column("status", sa.Text, nullable=False, server_default="pending"),
+        sa.Column("attempts", sa.Integer, nullable=False, server_default="0"),
+        sa.Column("last_error", sa.Text),
+        sa.Column("supersedes", ID),
+        _ts("updated_at", nullable=False),
+        tenant_fk("membership_id", "membership"),
+        tenant_fk("enrollment_id", "enrollment"),
+        tenant_fk("run_id", "run"),
+        tenant_fk("node_id", "definition_node"),
+        tenant_fk("activity_slot_id", "activity_slot"),
+        tenant_fk("context_ref_id", "context_ref"),
+        _check_in("status", SUBMISSION_STATUS, "status"),
+        sa.CheckConstraint("(text IS NOT NULL) <> (link IS NOT NULL)", name="text_or_link"),
+    )
+
+
+def submission_feedback_v1(md: sa.MetaData) -> sa.Table:
+    return tenant_table(
+        md,
+        "submission_feedback",
+        sa.Column("submission_id", ID, nullable=False),
+        sa.Column("text", sa.Text, nullable=False),
+        sa.UniqueConstraint("tenant_id", "submission_id"),
+        tenant_fk("submission_id", "work_submission"),
+    )
+
+
+def evidence_v1(md: sa.MetaData) -> sa.Table:
+    """Append-only (I6): aven_app has INSERT and SELECT only. ``id`` is the
+    server-generated ``evidence_id``."""
+    table = tenant_table(
+        md,
+        "evidence",
+        sa.Column("person_id", ID, sa.ForeignKey("person.id"), nullable=False),
+        sa.Column("membership_id", ID, nullable=False),
+        sa.Column("enrollment_id", ID, nullable=False),
+        sa.Column("run_id", ID, nullable=False),
+        sa.Column("definition_version_id", ID, nullable=False),
+        sa.Column("node_id", ID, nullable=False),
+        sa.Column("activity_slot_id", ID, nullable=False),
+        _jsonb("resource_version_ids", "'[]'::jsonb"),
+        sa.Column("kind", sa.Text, nullable=False),
+        sa.Column("source", sa.Text, nullable=False),
+        sa.Column("advisory", sa.Boolean, nullable=False),
+        sa.Column("submission_id", ID),
+        _jsonb("result"),
+        sa.Column("route_id", sa.Text),
+        sa.Column("model", sa.Text),
+        sa.Column("evaluation_version", sa.Text),
+        sa.Column("actor_person_id", ID, sa.ForeignKey("person.id")),
+        sa.Column("supersedes", ID),
+        tenant_fk("membership_id", "membership"),
+        tenant_fk("enrollment_id", "enrollment"),
+        tenant_fk("run_id", "run"),
+        tenant_fk("definition_version_id", "definition_version"),
+        tenant_fk("node_id", "definition_node"),
+        tenant_fk("activity_slot_id", "activity_slot"),
+        tenant_fk("submission_id", "work_submission"),
+        tenant_fk("supersedes", "evidence"),
+        _check_in("kind", EVIDENCE_KINDS, "kind"),
+        _check_in("source", EVIDENCE_SOURCES, "source"),
+    )
+    sa.Index("ix_evidence_tenant_run", table.c.tenant_id, table.c.run_id, table.c.person_id)
+    sa.Index("uq_evidence_supersedes", table.c.tenant_id, table.c.supersedes, unique=True,
+             postgresql_where=sa.text("supersedes IS NOT NULL"))
+    return table
+
+
+def llm_usage_v1(md: sa.MetaData) -> sa.Table:
+    """Append-only usage of institutional LLM calls (E12, IP-D29)."""
+    table = tenant_table(
+        md,
+        "llm_usage",
+        sa.Column("person_id", ID),
+        sa.Column("context_ref_id", ID),
+        sa.Column("run_id", ID),
+        sa.Column("purpose", sa.Text, nullable=False),
+        sa.Column("session_id", sa.Text),
+        sa.Column("turn_id", sa.Text),
+        sa.Column("submission_id", ID),
+        sa.Column("route_id", sa.Text, nullable=False),
+        sa.Column("model", sa.Text, nullable=False),
+        sa.Column("prompt_tokens", sa.Integer, nullable=False, server_default="0"),
+        sa.Column("completion_tokens", sa.Integer, nullable=False, server_default="0"),
+        sa.Column("total_tokens", sa.Integer, nullable=False, server_default="0"),
+        sa.Column("estimated_cost", sa.Numeric(14, 6), nullable=False, server_default="0"),
+        sa.Column("price_version", sa.Text, nullable=False),
+        _ts("at", nullable=False),
+        _check_in("purpose", ("chat", "evaluation", "embedding"), "purpose"),
+    )
+    sa.Index("ix_llm_usage_tenant_at", table.c.tenant_id, table.c.at)
+    return table
+
+
+def membership_preference_v1(md: sa.MetaData) -> sa.Table:
+    return tenant_table(
+        md,
+        "membership_preference",
+        sa.Column("membership_id", ID, nullable=False),
+        sa.Column("personal_memory_enabled", sa.Boolean, nullable=False, server_default=sa.false()),
+        _ts("updated_at", nullable=False),
+        sa.UniqueConstraint("tenant_id", "membership_id"),
+        tenant_fk("membership_id", "membership"),
+    )
+
+
+CONVERSATION_BUILDERS_0008 = (
+    inst_session_v1, inst_message_v1, inst_turn_v1, inst_turn_event_v1, conversation_share_v1,
+    break_glass_v1, work_submission_v1, submission_feedback_v1, evidence_v1, llm_usage_v1,
+    membership_preference_v1,
+)
+
+MAIL_PURPOSE_V2 = (*MAIL_PURPOSE, "notice")
+
+
+def outbound_email_v2(md: sa.MetaData) -> sa.Table:
+    """0008: purpose ``notice`` (break-glass, E8)."""
+    table = outbound_email_v1(md)
+    for constraint in list(table.constraints):
+        if isinstance(constraint, sa.CheckConstraint) and constraint.name == "purpose":
+            table.constraints.remove(constraint)
+    table.append_constraint(_check_in("purpose", MAIL_PURPOSE_V2, "purpose"))
+    return table
+
+
 def template_catalog_v1(md: sa.MetaData) -> sa.Table:
     """Global. Templates ship in the code repository (B2)."""
     return sa.Table(

@@ -66,6 +66,12 @@ def ingest(engine: Engine, ctx: TenantContext, payload: dict[str, Any]) -> None:
     if row["processing_status"] == "indexed":
         return
     try:
+        # Indexing embeds institutional content: it needs an approved embedding
+        # route (E9, S7 amendment). Without one the item fails and stays resumable.
+        from deeptutor.institution import get_runtime
+        from deeptutor.institution.llm_routes import route_for
+
+        route_for(get_runtime().settings.llm_routes, "embedding")
         data = content.get_store().get(ctx.tenant_id, row["object_key"])
         if hashlib.sha256(data).hexdigest() != row["content_hash"]:
             raise ValueError("object content does not match its recorded hash")

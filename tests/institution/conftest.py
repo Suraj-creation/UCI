@@ -110,13 +110,38 @@ def two_tenants(migrated_db):
 
 
 PUBLIC_URL = "https://aven.example.org"
+EXPORT_KEY_B64 = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="  # test-only Ed25519 seed (32 bytes)
+
+
+def stub_route(route_id: str, purpose: str) -> dict:
+    return {
+        "route_id": route_id, "purpose": purpose, "provider": "stub", "model": f"stub-{purpose}",
+        "region": "ap-south-1", "data_classes": ["institutional_conversation"], "zero_data_retention": True,
+        "price": {"currency": "USD", "input_per_mtok": 1.0, "output_per_mtok": 2.0, "price_version": "test"},
+        "credential_ref": "env:AVEN_TEST_ROUTE_KEY",
+    }
+
+
+STUB_ROUTES = [stub_route("chat-stub", "chat"), stub_route("eval-stub", "evaluation"),
+               stub_route("embed-stub", "embedding")]
 JWT_SECRET = "test-only-jwt-secret-0123456789abcdef"
 TOPIC_ARN = "arn:aws:sns:ap-south-1:123456789012:aven-ses-events"
 
 
 @pytest.fixture(autouse=True)
+def _isolated_personal_users_root(monkeypatch, tmp_path):
+    """Personal workspaces (departure exports, the memory opt-in) live under a
+    temporary root, never the checkout's data/ directory."""
+    from deeptutor.multi_user import paths
+
+    monkeypatch.setattr(paths, "USERS_ROOT", tmp_path / "personal-users")
+
+
+@pytest.fixture(autouse=True)
 def _test_jwt_secret(monkeypatch):
     monkeypatch.setenv("AVEN_TEST_JWT_SECRET", JWT_SECRET)
+    monkeypatch.setenv("AVEN_TEST_EXPORT_KEY", EXPORT_KEY_B64)
+    monkeypatch.setenv("AVEN_TEST_ROUTE_KEY", "test-only-route-key")
 
 
 def institutional_profile(tenant_key: str = "tenant-a", **extra):
@@ -128,6 +153,8 @@ def institutional_profile(tenant_key: str = "tenant-a", **extra):
         "database_settings_ref": "env:AVEN_UNUSED_DB_URL",
         "public_base_url": PUBLIC_URL,
         "jwt_secret_ref": "env:AVEN_TEST_JWT_SECRET",
+        "export_signing_key_ref": "env:AVEN_TEST_EXPORT_KEY",
+        "llm_routes": STUB_ROUTES,
         "mail": {
             "provider": "ses",
             "from_address": "no-reply@notify.aven.example",

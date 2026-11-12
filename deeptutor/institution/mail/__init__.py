@@ -81,6 +81,27 @@ class RecordingMailer:
         return f"recording-{len(self.sent)}"
 
 
+class FileMailer(RecordingMailer):
+    """Localhost and end-to-end tests only (F16): each message is also written to
+    ``directory`` as JSON, so a browser test can read an invite link. Enforced by
+    settings exactly like ``RecordingMailer``."""
+
+    def __init__(self, directory: str) -> None:
+        super().__init__()
+        from pathlib import Path
+
+        self.directory = Path(directory)
+        self.directory.mkdir(parents=True, exist_ok=True)
+
+    def send(self, message: OutgoingMessage) -> str:
+        import json
+
+        message_id = super().send(message)
+        (self.directory / f"{message_id}.json").write_text(json.dumps(
+            {"to": message.to, "subject": message.subject, "text": message.text}), encoding="utf-8")
+        return message_id
+
+
 class SesMailer:
     """SES v2 ``SendEmail``. The sender is AVEN-owned; the institution is the display name."""
 

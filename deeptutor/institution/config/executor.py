@@ -357,6 +357,13 @@ class Executor:
         node = self._node(version, op.node)
         if op.slot_kind not in self.template.slot_kinds:
             self.fail("template.slot_kind", op.key, f"slot_kind {op.slot_kind!r} not in {self.template.slot_kinds}")
+        if "rubric" in op.settings:
+            if op.slot_kind not in self.template.rubric_slots:
+                self.fail("slot.rubric", op.key, f"{op.slot_kind!r} slots cannot carry a rubric in {self.template.ref}")
+            try:
+                O.Rubric.model_validate(op.settings["rubric"])
+            except ValueError as exc:
+                self.fail("slot.rubric", op.key, f"invalid rubric: {exc}")
         desired = {"slot_kind": op.slot_kind, "capability_template": op.capability_template, "settings": op.settings}
         existing = self._one(T.activity_slot, node_id=node["id"], key=op.key)
         if existing is not None and all(existing[k] == v for k, v in desired.items()):

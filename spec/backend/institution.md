@@ -43,7 +43,11 @@ sub-drafts A, B, C and G. Execution state:
 | [deeptutor/institution/templates/](../../deeptutor/institution/templates/) | Platform templates (`professional-programme@1.0.0`). |
 | [deeptutor/institution/content/](../../deeptutor/institution/content/) | ObjectStore (S3/filesystem), content operations, `kb.ingest`, turn assembly, KB access (C4, C5). |
 | [deeptutor/institution/people/](../../deeptutor/institution/people/) | Roster import (parse, classify, preview hash, commit, rollback and its plan), per-person operations, membership end with owner protection, people read models, row-PII purge (D). |
-| [deeptutor/institution/departure.py](../../deeptutor/institution/departure.py) | Departure trigger processing; the exporter is registered by S7 (E §E14). |
+| [deeptutor/institution/departure.py](../../deeptutor/institution/departure.py) | Departure processing and the signed Ed25519 export into the learner's personal store (E §E14). |
+| [deeptutor/institution/tutor.py](../../deeptutor/institution/tutor.py) | Cohort tutor: gate (E11), C5 assembly, server-side retrieval over bound `org:` KBs, one streamed call on the pinned route. Sealed: no personal user is installed. |
+| [deeptutor/institution/conversations/](../../deeptutor/institution/conversations/) | `PgConversationStore` (scoped by tenant, Person, ContextRef; store resolver and SQLite guard), shares, break-glass, visibility, memory opt-in. |
+| [deeptutor/institution/evidence.py](../../deeptutor/institution/evidence.py) | Submissions, evaluation job, append-only evidence, instructor judgements, evidence reads. |
+| [deeptutor/institution/llm_routes.py](../../deeptutor/institution/llm_routes.py), [usage.py](../../deeptutor/institution/usage.py) | Approved routes (no default); usage sink and quotas. |
 | [deeptutor/api/institution_deps.py](../../deeptutor/api/institution_deps.py) | Cookies, client ip, `current_person`, institutional HTTP/WS authenticators. |
 | `deeptutor/api/routers/institution_{auth,invites,people,org,mail_events}.py` | `/api/inst/*` routes (G §5.4). |
 | [deeptutor_cli/institution.py](../../deeptutor_cli/institution.py) | `deeptutor inst ...` operator CLI (imports the package lazily). |
@@ -80,6 +84,13 @@ sub-drafts A, B, C and G. Execution state:
     enrollments.
   - Rollback undoes only what the import recorded, in the claim's lock order.
 - `invites.ensure_membership` / `issue_invite` — the split `create_invite` (role ceiling in both).
+- `tutor.prepare(...)` then `tutor.stream(...)`: every refusal happens before the first
+  byte; the stream is `session`, `delta`*, then `done` or `error`. Chat never writes evidence.
+- `evidence.submit` → job `submission.evaluate` → advisory `evidence` and feedback;
+  `evidence.judge` supersedes.
+- `services.session.register_store_resolver` and
+  `services.session.sqlite_store.register_sqlite_guard`: institutional seams; no-ops in
+  personal installs.
 - `assemble_turn(engine, ctx, ref, node_key=None)` — C5. It is called by
   `InstitutionalAccessPolicy.apply_turn_policy`, which then raises
   `institution.turns_disabled` until S7.
@@ -91,6 +102,13 @@ sub-drafts A, B, C and G. Execution state:
   - enrollment and assignment: `runs/{key}/enrollments`, `enrollments/{id}/{withdraw,transfer}`,
     `runs/{key}/assignments`, `assignments/{id}`, `groups/{key}/members[/{membership_id}]`;
   - people reads: `people`, `runs/{key}/people` (instructors: names only);
+  - tutor and conversations: `tutor/turns` (SSE), `conversations[/{id}]`,
+    `conversations/{id}/share`, `runs/{key}/shared-conversations`, `shared-conversations/{id}`;
+  - break-glass: `break-glass`, `break-glass/{id}/{approve,deny,revoke}`,
+    `break-glass/{id}/conversations[/{session_id}]`, `me/break-glass`;
+  - evidence: `runs/{key}/nodes/{node}/slots/{slot}/submissions`, `me/{evidence,submissions}`,
+    `runs/{key}/evidence[.csv]`, `runs/{key}/submissions/{id}`, `evidence/{id}/judgements`;
+  - `usage`, `visibility`, `memberships/{id}/personal-memory`, `export-keys` (public);
   - organisation and programmes: `org`, `programmes`, `runs/{key}`, `runs/{key}/nodes`;
   - configuration: `releases`, `releases/{id}`, `releases/{id}/{approve,reject}`, `facts`;
   - system: `mail/events`, `health`.

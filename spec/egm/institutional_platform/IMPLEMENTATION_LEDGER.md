@@ -67,7 +67,8 @@ first in each section. Nothing here is committed unless the owner authorizes it.
 | S4 Education core, config and release | **complete** | ✓ (CLI path not separately tested) |
 | S5 Content and context assembly | **complete**; turns still disabled | ✓ (real embedding pipeline not exercised, see S5) |
 | S6 Roster import and people (D) | **complete** | ✓ (Playwright CUJ 3 moves to S8, D12-16) |
-| S7 / S8 | **in progress**: E and F approved 2026-11-12 | — |
+| S7 Conversations, evidence, usage, quotas (E) | **complete**; turns run only when every E11 gate is configured | ✓ (live model and real retrieval not exercised, see S7) |
+| S8 | **in progress**: F approved 2026-11-12 | — |
 | S9 | not started: needs Q-I, RPO/RTO | — |
 
 **Owner approval, 2026-11-12.** The owner instructed implementation of S6, S7 and S8 after
@@ -76,7 +77,7 @@ recommended default for every owner question** (D §D14, E §E17), and of the in
 amendments table. Fintech facts (C3, C4, C6), Q-B and Q-G remain open: the code refuses
 until they are configured.
 
-**Next slice:** S7.
+**Next slice:** S8.
 
 Infrastructure (S9) can start once Q-I is named.
 
@@ -149,6 +150,147 @@ Infrastructure (S9) can start once Q-I is named.
       this host.
   - 2 docs-contract tests (`test_provider_cli`, `test_docker_compose`) read `README.md`. It
     was committed as `Loading!` in `6fd95c7e2`, before this work.
+
+## S7 — Institutional conversations, evidence, usage and quotas
+
+**Status: COMPLETE (exit criteria pass with a stubbed model).** Institutional turns run
+only when **all** of these are true:
+- the operator switch `institutional_turns_enabled` is on;
+- an approved chat route exists and the `llm_routes_approved` fact is stated;
+- every quota is set;
+- the C5 assembly passes.
+
+Q-B and Q-G still have no values, so a real deployment stays refused.
+
+### Sealed-turn inventory (E3) and the resulting design change
+
+A read-only inventory traced the personal chat pipeline (`/ws` → `TurnApplicationService` →
+preparer → executor → agent loop). It has more than a dozen **unconditional** personal-path
+dependencies:
+- workspace-writer activity leases (`app/service.py:146`, `request_preparer.py:140`);
+- the account workspace service (`request_preparer.py:247-283`, `executor.py:996`);
+- model selection and tool grants (`request_preparer.py:572-597`);
+- the learning journal (`executor.py:587`);
+- skills (`executor.py:624`);
+- the task board (`executor.py:957`);
+- the attachment store (`executor.py:335`);
+- `get_current_user` (`executor.py:602`).
+
+It also mounts tools by composition, and the scoped registry executes any built-in tool
+name.
+
+Sealing that pipeline would mean refactoring every one of those personal call sites.
+**Implemented instead:** a dedicated cohort-tutor runner, sealed by construction.
+- `deeptutor/institution/tutor.py`; route `POST /api/inst/tutor/turns`, which streams
+  server-sent events.
+- `/api/inst/*` routes never install a personal user. The test asserts that
+  `get_current_user()` raises inside the model call.
+
+What this changes against E (owner to note):
+
+| E text | Implemented | Why |
+|---|---|---|
+| E4 tool set `{rag_search, ask_user}` | no tool loop: retrieval over the bound `org:` KBs runs server-side before one model call; no `ask_user` (E-Q6) | no personal tool can mount, and no model can call one |
+| E5 store used by the personal turn path; submission-ledger methods | `PgConversationStore` is used by the tutor runner and the conversation routes; `client_submission_id` is refused | the tutor (F6) has no resubmission |
+| E6 `/ws` accepts institutional contexts with new close codes | `/ws` keeps refusing every institutional context (4403); the tutor uses HTTP streaming, so 401 and refresh follow the normal fetch path | stricter than E6, and simpler for F |
+| E5 history summarisation; LLM titles | history capped at the last 20 messages; title = first message (60 chars); no extra model call | fewer model calls, each one metered |
+| E8 notice email names reason and period | a generic notice links to the privacy page, which shows reason, period and status | nothing about access appears in email |
+| E14 file name `<tenant_key>-<date>.json` | `<tenant_key>-<date>-<departure_id>.json` | idempotent per departure |
+
+### What was built
+
+- **Migration `0008`:**
+  - `inst_session`, `inst_message` (integer ids), `inst_turn` (one active per session),
+    `inst_turn_event`;
+  - `conversation_share`, `break_glass` (a check constraint enforces approver ≠ requester);
+  - `work_submission`, `submission_feedback`, `evidence` (`uq_evidence_supersedes`),
+    `llm_usage`, `membership_preference`;
+  - `outbound_email.purpose` gains `notice`.
+
+  `evidence`, `llm_usage` and `inst_turn_event` are append-only. The other tables are
+  no-delete.
+- **Store** (`conversations/store.py`): the chat subset with the SQLite return shapes; every
+  query is scoped by tenant, Person and ContextRef. Other methods raise `StoreRefused`.
+  Regenerate supersedes rather than deletes. Startup fails interrupted turns
+  (`worker_lost`).
+- **Personal-side seams (no-ops in personal):** `register_store_resolver`
+  (`get_session_store`) and `register_sqlite_guard` (`get_sqlite_session_store[_for]`). The
+  institutional resolver raises without a context.
+- **Routes and quotas:**
+  - `llm_routes` settings with the `chat` / `evaluation` / `embedding` purposes, an https
+    `base_url`, the deployment `credential_ref` and price;
+  - the client is built from the route only;
+  - usage is recorded synchronously in `llm_usage` with estimated cost;
+  - in-process quota counters are seeded from PostgreSQL; a failed sink write pauses
+    calls (`store.unavailable`);
+  - `quota.unconfigured`, `quota.exceeded` and the concurrency slot.
+- **Evidence:** typed `policy.submissions`, `visibility` and `quotas`; template
+  `professional-programme@1.1.0` (`rubric_slots`) with rubric validation at release.
+  - Submit (`evidence.submit.self`) → job `submission.evaluate` (person principal,
+    context re-validated) → gate → evaluation route → feedback plus an advisory record
+    with provenance.
+  - Model output is validated: unknown bands fail, unknown criteria are dropped.
+  - Instructor judgements supersede; a concurrent second judgement → `evidence.superseded`.
+  - Staff see aggregates unless `evidence_learner_level` includes them. The CSV needs
+    `X-AVEN-Request` and `evidence_export`.
+- **Privacy:**
+  - snapshot shares with read and audit in one unit of work;
+  - break-glass request, list (`cannot_be_approved: single_admin`), approval by a
+    different Person, notice email, requester-only reads (audited), revoke, expiry,
+    learner listing;
+  - memory opt-in (system prompt only, never stored);
+  - `GET /visibility`.
+- **Departure:** a signed Ed25519 bundle (evidence, submissions, feedback, own
+  conversations) written into the learner's personal store; `GET /api/inst/export-keys`;
+  exporter errors leave the row `failed` and retryable.
+- **S5 amendment:** `kb.ingest` requires an approved embedding route.
+- **Permissions:** `evidence.submit.self`, `evidence.judge`, `submission.read.run`,
+  `usage.read`, `conversation.break_glass.request`, `conversation.break_glass.approve`.
+
+Tests (actual, PostgreSQL 16.15, stubbed model client, retriever and memory reader):
+- `test_tutor.py`: **12 passed**. Coverage:
+  - stream, storage and usage, with a sealed-scope assertion;
+  - client `llm_selection` and `tools` ignored;
+  - no email or name in the prompt;
+  - each gate condition on its own;
+  - daily quota;
+  - sink-failure pause;
+  - memory opt-in not stored;
+  - unreleased node and foreign session;
+  - resolver and SQLite guard;
+  - startup recovery;
+  - instructor preview without submission.
+- `test_evidence_privacy.py`: **9 passed**. Coverage:
+  - `submissions.disabled`, and no evidence from chat;
+  - evaluation provenance;
+  - append-only by privilege;
+  - judgement supersedes, concurrent judgement 409;
+  - aggregate default and CSV gates;
+  - snapshot share and revoke;
+  - break-glass with the same Person holding owner and admin, the approver unable to
+    read, notice queued, learner listing, expiry;
+  - signed export verified with the published key, idempotent;
+  - invalid model output leaves the submission pending;
+  - rubric model and template.
+- Settings: route validation (3 cases) and no default route.
+- Full institutional suite: **211 passed.** `lint-imports`: 5 kept, 0 broken. `ruff`: clean.
+- Personal regression, `pytest tests/services/session tests/app tests/multi_user`:
+  **1042 passed, 3 failed**. The 3 failures (`test_context_builder` ×2,
+  `test_model_history` ×1) also fail on the untouched baseline `d11a696` (temporary
+  worktree): `data/user/settings/agents.yaml` is absent in this container. **Not
+  regressions.**
+
+Limitations:
+- **No live model call and no real retrieval were exercised.** `ChatClient` (an
+  OpenAI-compatible SDK client on the route) and `_default_retriever` (KB engine
+  `retrieve_nodes` on the tenant KB path) need one staging run with an approved route (Q-B).
+- **Embedding route provenance is checked, not enforced per call.** The KB engine uses the
+  deployment embedding configuration; the embedding route must name the same provider and
+  model (ops checklist). Embedding usage is estimated from the query length.
+- **CUJ 7 (stopping PostgreSQL mid-session)** is not automated. Store errors surface as
+  `store.unavailable`, and nothing writes to SQLite (guarded).
+- **The PostgreSQL store is not exercised by the personal pipeline**, so the shared
+  protocol conformance suite (G §6.3) covers only the methods the tutor uses.
 
 ## S6 — People provisioning and roster import
 

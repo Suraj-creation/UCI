@@ -13,30 +13,36 @@ PEOPLE_STAFF = (
     "people.import", "people.read", "people.enroll", "people.assign", "people.end_learner",
 )
 
+#: Institutional conversations and evidence (E7, E8, E12). Owner and admin only.
+GOVERNANCE = ("usage.read", "conversation.break_glass.request", "conversation.break_glass.approve")
+
+#: Dashboard read models (F10).
+DASHBOARD_STAFF = ("dashboard.read", "run.summary.read", "programme.detail.read")
+
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "owner": frozenset(
         {
             "config.read", "config.approve", "people.invite", "people.manage",
             "programme.read", "content.read", "audit.read", "evidence.read.run",
-            *PEOPLE_STAFF,
+            *PEOPLE_STAFF, *GOVERNANCE, *DASHBOARD_STAFF,
         }
     ),
     "admin": frozenset(
         {
             "config.read", "config.approve", "people.invite", "people.manage",
             "programme.read", "content.read", "audit.read", "evidence.read.run",
-            *PEOPLE_STAFF,
+            *PEOPLE_STAFF, *GOVERNANCE, *DASHBOARD_STAFF,
         }
     ),
     "advisor": frozenset(
         {"config.read", "people.invite", "programme.read", "content.read", "evidence.read.run",
-         *PEOPLE_STAFF}
+         *PEOPLE_STAFF, *DASHBOARD_STAFF}
     ),
     "instructor": frozenset(
         {"programme.read", "content.read", "evidence.read.run", "conversation.read.shared",
-         "people.read"}
+         "people.read", "evidence.judge", "submission.read.run", "dashboard.read", "run.summary.read"}
     ),
-    "learner": frozenset({"programme.read", "content.read"}),
+    "learner": frozenset({"programme.read", "content.read", "evidence.submit.self"}),
     "guest_instructor": frozenset(),  # reserved
 }
 
@@ -46,7 +52,7 @@ ADVISOR_INVITABLE = frozenset({"learner", "instructor"})
 #: Permissions whose decision also depends on a relationship to the resource.
 RELATIONSHIP_SCOPED = frozenset(
     {"people.invite", "programme.read", "content.read", "evidence.read.run", "conversation.read.shared",
-     "people.read"}
+     "people.read", "evidence.judge", "submission.read.run", "evidence.submit.self", "run.summary.read"}
 )
 
 ALL_PERMISSIONS = frozenset().union(*ROLE_PERMISSIONS.values())
