@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from sqlalchemy.engine import Connection
 
-from .catalog import APPEND_ONLY_TABLES
+from .catalog import APPEND_ONLY_TABLES, NO_DELETE_TABLES
 
 REQUIRED_ROLES = ("aven_app", "aven_readonly")
 READONLY_VIEWS = ("ops_audit_counts",)
@@ -44,6 +44,9 @@ def apply_grants(conn: Connection) -> None:
     for table in APPEND_ONLY_TABLES:
         if _table_exists(conn, table):
             statements.append(f"REVOKE UPDATE, DELETE, TRUNCATE ON {table} FROM aven_app")
+    for table in NO_DELETE_TABLES:
+        if _table_exists(conn, table):
+            statements.append(f"REVOKE DELETE, TRUNCATE ON {table} FROM aven_app")
     for view in READONLY_VIEWS:
         if _table_exists(conn, view):
             statements.append(f"GRANT SELECT ON {view} TO aven_readonly")

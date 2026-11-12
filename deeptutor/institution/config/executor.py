@@ -239,6 +239,19 @@ class Executor:
         patch = {k: v for k, v in op.model_dump(exclude={"op"}).items() if v is not None}
         self._settings_patch("policy", patch, "policy")
 
+    def _op_create_group(self, op: O.CreateGroup) -> None:
+        run = self._run(op.run)
+        existing = self._one(T.person_group, key=op.key)
+        desired = {"run_id": run["id"], "label": op.label, "purpose": op.purpose}
+        if existing is None:
+            self._insert(T.person_group, key=op.key, **desired)
+            self.change("person_group", op.key, "create")
+        elif existing["run_id"] != run["id"]:
+            self.fail("group.run", op.key, "a group cannot move to another run")
+        elif (existing["label"], existing["purpose"]) != (op.label, op.purpose):
+            self._update(T.person_group, existing["id"], label=op.label, purpose=op.purpose)
+            self.change("person_group", op.key, "update")
+
     # ---------------------------------------------------------- education core
 
     def _op_create_definition(self, op: O.CreateDefinition) -> None:

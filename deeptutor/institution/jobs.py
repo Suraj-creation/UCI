@@ -24,7 +24,7 @@ from .mail import TransientMailError
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_JOB_PRINCIPALS = frozenset({"mailer", "provisioner"})
+SYSTEM_JOB_PRINCIPALS = frozenset({"mailer", "provisioner", "departure", "roster"})
 
 
 class MissingJobContext(Exception):
@@ -112,7 +112,24 @@ def build_app(conninfo: str) -> procrastinate.App:
             mailer=_mail_runtime["mailer"], public_base_url=_mail_runtime["public_base_url"],
         )
 
+    @context_task("person.departure")
+    def person_departure(departure_id: str) -> str:
+        from .db import get_engine
+        from .departure import run_departure
+
+        return run_departure(get_engine(), deployment_tenant_id(), departure_id)
+
+    @context_task("roster.purge")
+    def roster_purge() -> int:
+        from .context import TenantContext
+        from .db import get_engine
+        from .people.service import purge_roster_pii
+
+        return purge_roster_pii(get_engine(), TenantContext(deployment_tenant_id(), SystemPrincipal("roster")))
+
     app.mail_send = mail_send  # type: ignore[attr-defined]
+    app.person_departure = person_departure  # type: ignore[attr-defined]
+    app.roster_purge = roster_purge  # type: ignore[attr-defined]
     app.context_task = context_task  # type: ignore[attr-defined]  # for slices that add tasks
     return app
 
@@ -140,4 +157,17 @@ def dispatch_mail(outbound_ids: list[str]) -> list[str]:
         except Exception as exc:  # enqueue failure must not undo the committed business action
             logger.error("could not enqueue mail %s: %s", outbound_id, type(exc).__name__)
             failed.append(outbound_id)
+    return failed
+
+
+def dispatch_departures(departure_ids: list[str]) -> list[str]:
+    """Defer ``person.departure`` for committed ``departure`` rows (D6). Rows whose
+    enqueue fails stay ``pending``; ``deeptutor inst departures resend`` retries."""
+    failed: list[str] = []
+    for departure_id in departure_ids:
+        try:
+            get_app().person_departure.defer(**system_payload("departure", departure_id=departure_id))
+        except Exception as exc:
+            logger.error("could not enqueue departure %s: %s", departure_id, type(exc).__name__)
+            failed.append(departure_id)
     return failed

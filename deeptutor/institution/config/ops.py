@@ -183,18 +183,55 @@ class DefineRoleLabel(_Op):
     label: str = Field(max_length=60)
 
 
+ROSTER_COLUMNS = ("email", "given_name", "family_name", "role", "run", "external_user_id",
+                  "adult_confirmed", "group")
+
+
+class RosterPolicy(BaseModel):
+    """``policy.roster`` (D2, D9): how this institution's roster export maps to
+    the canonical columns. Adult confirmation is always per row (IP-D07)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    columns: dict[str, str] = Field(default_factory=dict)
+    system_of_record: str | None = Field(default=None, max_length=100)
+    rollback_hours: int = Field(default=72, ge=1, le=720)
+
+    @field_validator("columns")
+    @classmethod
+    def _known(cls, value: dict[str, str]) -> dict[str, str]:
+        unknown = sorted(set(value) - set(ROSTER_COLUMNS))
+        if unknown:
+            raise ValueError(f"unknown roster columns: {', '.join(unknown)}")
+        if any(not header.strip() or len(header) > 120 for header in value.values()):
+            raise ValueError("roster headers are 1-120 characters")
+        return value
+
+
 class SetPolicy(_Op):
     op: Literal["set_policy"]
     age_policy: Literal["adult_only"] | None = None  # minors blocked (IP-D07)
     visibility: dict[str, Any] | None = None
     quotas: dict[str, Any] | None = None
+    roster: RosterPolicy | None = None
+
+
+class CreateGroup(_Op):
+    """A person group in a Run, e.g. a Demo Day team (D9). Structure only:
+    members come from roster import or the group routes, never from config."""
+
+    op: Literal["create_group"]
+    key: Key
+    run: Key
+    label: str = Field(max_length=200)
+    purpose: str | None = Field(default=None, max_length=200)
 
 
 Operation = Annotated[
     SetOrgProfile | CreateUnit | CreateDefinition | NewDefinitionVersion | AddNode | MoveNode
     | SetNodeFacets | AddActivitySlot | PublishDefinitionVersion | CreateRun | SetRunSchedule
     | UpgradeRun | CreateFramework | AddFrameworkNode | AddFrameworkEdge | AlignNode
-    | DefineRoleLabel | SetPolicy,
+    | DefineRoleLabel | SetPolicy | CreateGroup,
     Field(discriminator="op"),
 ]
 

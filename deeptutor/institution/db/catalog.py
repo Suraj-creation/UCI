@@ -28,3 +28,10 @@ PROCRASTINATE_TABLES = frozenset(
 
 #: The application role has INSERT + SELECT only on these (I6, I7, A10).
 APPEND_ONLY_TABLES = ("audit_event", "operator_audit", "context_ref")
+
+#: The application role has no DELETE (or TRUNCATE) on these: rows are retired,
+#: never removed (G §5.1, D5).
+NO_DELETE_TABLES = (
+    "roster_import", "roster_import_row", "departure", "enrollment", "assignment",
+    "person_group_member",
+)

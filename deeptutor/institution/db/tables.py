@@ -26,7 +26,7 @@ outbound_email = ddl.outbound_email_v1(metadata)
 email_suppression = ddl.email_suppression_v1(metadata)
 
 # 0004 authorization and context
-assignment = ddl.assignment_v1(metadata)
+assignment = ddl.assignment_v2(metadata)  # v2: 0007
 access_grant = ddl.access_grant_v1(metadata)
 context_ref = ddl.context_ref_v1(metadata)
 
@@ -41,9 +41,9 @@ activity_slot = ddl.activity_slot_v1(metadata)
 period = ddl.period_v1(metadata)
 run = ddl.run_v1(metadata)
 run_schedule = ddl.run_schedule_v1(metadata)
-enrollment = ddl.enrollment_v1(metadata)
+enrollment = ddl.enrollment_v2(metadata)  # v2: 0007
 person_group = ddl.person_group_v1(metadata)
-person_group_member = ddl.person_group_member_v1(metadata)
+person_group_member = ddl.person_group_member_v2(metadata)  # v2: 0007
 framework = ddl.framework_v1(metadata)
 framework_node = ddl.framework_node_v1(metadata)
 framework_edge = ddl.framework_edge_v1(metadata)
@@ -53,3 +53,8 @@ node_alignment = ddl.node_alignment_v1(metadata)
 resource = ddl.resource_v1(metadata)
 resource_version = ddl.resource_version_v1(metadata)
 resource_binding = ddl.resource_binding_v1(metadata)
+
+# 0007 people provisioning and roster import
+roster_import = ddl.roster_import_v1(metadata)
+roster_import_row = ddl.roster_import_row_v1(metadata)
+departure = ddl.departure_v1(metadata)

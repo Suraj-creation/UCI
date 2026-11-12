@@ -780,6 +780,124 @@ def resource_binding_v1(md: sa.MetaData) -> sa.Table:
 CONTENT_BUILDERS_0006 = (resource_v1, resource_version_v1, resource_binding_v1)
 
 
+# --------------------------------------------------------------------------- 0007
+
+ROSTER_STATUS = ("previewed", "committed", "rolled_back", "expired", "failed")
+DEPARTURE_STATUS = ("pending", "exported", "failed")
+
+
+def roster_import_v1(md: sa.MetaData) -> sa.Table:
+    """One roster upload (D5). The raw file is never stored."""
+    return tenant_table(
+        md,
+        "roster_import",
+        sa.Column("status", sa.Text, nullable=False, server_default="previewed"),
+        sa.Column("default_run_id", ID),
+        sa.Column("file_sha256", sa.Text, nullable=False),
+        sa.Column("row_count", sa.Integer, nullable=False),
+        _jsonb("counts"),
+        sa.Column("preview_hash", sa.Text, nullable=False),
+        _jsonb("mapping"),
+        sa.Column("policy_release_id", ID),
+        sa.Column("created_by_membership_id", ID, nullable=False),
+        _ts("expires_at", nullable=False),
+        _ts("committed_at"),
+        _ts("rollback_until"),
+        _ts("rolled_back_at"),
+        sa.Column("error_code", sa.Text),
+        _ts("pii_purged_at"),
+        tenant_fk("default_run_id", "run"),
+        tenant_fk("created_by_membership_id", "membership"),
+        _check_in("status", ROSTER_STATUS, "status"),
+    )
+
+
+def roster_import_row_v1(md: sa.MetaData) -> sa.Table:
+    table = tenant_table(
+        md,
+        "roster_import_row",
+        sa.Column("import_id", ID, nullable=False),
+        sa.Column("line_no", sa.Integer, nullable=False),
+        sa.Column("email", sa.Text),
+        sa.Column("display_name", sa.Text),
+        sa.Column("role_key", sa.Text),
+        sa.Column("run_id", ID),
+        sa.Column("external_user_id", sa.Text),
+        sa.Column("group_id", ID),
+        _jsonb("inputs"),  # the parsed row as uploaded; purged with the PII (D5)
+        sa.Column("outcome", sa.Text, nullable=False),
+        sa.Column("membership_action", sa.Text, nullable=False),
+        sa.Column("run_action", sa.Text, nullable=False),
+        _jsonb("reasons", "'[]'::jsonb"),
+        _jsonb("warnings", "'[]'::jsonb"),
+        sa.Column("person_id", ID),
+        sa.Column("membership_id", ID),
+        sa.Column("enrollment_id", ID),
+        sa.Column("assignment_id", ID),
+        sa.Column("group_member_id", ID),
+        sa.Column("invite_id", ID),
+        _jsonb("undo"),
+        sa.Column("rollback_result", sa.Text),
+        tenant_fk("import_id", "roster_import"),
+        tenant_fk("run_id", "run"),
+        tenant_fk("group_id", "person_group"),
+    )
+    sa.Index("ix_roster_import_row_tenant_import", table.c.tenant_id, table.c.import_id, table.c.line_no)
+    return table
+
+
+def departure_v1(md: sa.MetaData) -> sa.Table:
+    """Durable trigger for the departure export (D6, E14)."""
+    return tenant_table(
+        md,
+        "departure",
+        sa.Column("membership_id", ID, nullable=False),
+        sa.Column("status", sa.Text, nullable=False, server_default="pending"),
+        sa.Column("attempts", sa.Integer, nullable=False, server_default="0"),
+        sa.Column("last_error", sa.Text),
+        sa.Column("sha256", sa.Text),
+        sa.Column("key_id", sa.Text),
+        _ts("exported_at"),
+        _ts("updated_at"),
+        sa.UniqueConstraint("tenant_id", "membership_id"),
+        tenant_fk("membership_id", "membership"),
+        _check_in("status", DEPARTURE_STATUS, "status"),
+    )
+
+
+PEOPLE_BUILDERS_0007 = (roster_import_v1, roster_import_row_v1, departure_v1)
+
+
+def enrollment_v2(md: sa.MetaData) -> sa.Table:
+    """0007: provenance of roster-created enrollments (D5)."""
+    table = enrollment_v1(md)
+    table.append_column(sa.Column("created_by_import_id", ID))
+    table.append_constraint(tenant_fk("created_by_import_id", "roster_import"))
+    return table
+
+
+def assignment_v2(md: sa.MetaData) -> sa.Table:
+    """0007: provenance, and one open assignment per relationship (D5)."""
+    table = assignment_v1(md)
+    table.append_column(sa.Column("created_by_import_id", ID))
+    table.append_constraint(tenant_fk("created_by_import_id", "roster_import"))
+    sa.Index(
+        "uq_assignment_open", table.c.tenant_id, table.c.membership_id, table.c.relation,
+        table.c.target_type, table.c.target_id, unique=True,
+        postgresql_where=sa.text("valid_to IS NULL"),
+    )
+    return table
+
+
+def person_group_member_v2(md: sa.MetaData) -> sa.Table:
+    """0007: removal is a timestamp, never a DELETE (G §5.1)."""
+    table = person_group_member_v1(md)
+    table.append_column(sa.Column("added_at", sa.DateTime(timezone=True), nullable=False,
+                                  server_default=sa.func.now()))
+    table.append_column(sa.Column("removed_at", sa.DateTime(timezone=True)))
+    return table
+
+
 def template_catalog_v1(md: sa.MetaData) -> sa.Table:
     """Global. Templates ship in the code repository (B2)."""
     return sa.Table(

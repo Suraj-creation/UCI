@@ -37,22 +37,51 @@ def run_exists(conn: Connection, ctx: TenantContext, run_id: str) -> bool:
     return conn.execute(sa.select(r.c.id).where(r.c.tenant_id == ctx.tenant_id, r.c.id == run_id)).first() is not None
 
 
-def enroll(conn: Connection, ctx: TenantContext, run_id: str, membership_id: str) -> str:
-    """Primitive for roster import (D). Learners only; instructors are Assignments."""
+def enroll(conn: Connection, ctx: TenantContext, run_id: str, membership_id: str, *,
+           status: str = "active", created_by_import_id: str | None = None) -> str:
+    """Enroll a learner Membership in a Run (D6). Instructors are Assignments.
+
+    ``status`` follows the Membership: ``active`` when it is active, ``pending``
+    until the invite is claimed. An existing row for the pair is re-used
+    (``re_enroll``), since enrollment is unique per (tenant, run, membership).
+    """
     m = T.membership
     role = conn.execute(
         sa.select(m.c.role_key).where(m.c.tenant_id == ctx.tenant_id, m.c.id == membership_id)
     ).scalar_one_or_none()
     if role != "learner":
         raise NotFound()
+    existing = find_enrollment(conn, ctx, run_id, membership_id)
+    if existing is not None:
+        re_enroll(conn, ctx, existing["id"], status=status)
+        return existing["id"]
     enrollment_id = new_id()
     conn.execute(
         T.enrollment.insert().values(
             id=enrollment_id, tenant_id=ctx.tenant_id, run_id=run_id, membership_id=membership_id,
-            status="active", started_at=now(),
+            status=status, started_at=now() if status == "active" else None,
+            created_by_import_id=created_by_import_id,
         )
     )
     return enrollment_id
+
+
+def find_enrollment(conn: Connection, ctx: TenantContext, run_id: str, membership_id: str,
+                    *, for_update: bool = False) -> dict[str, Any] | None:
+    e = T.enrollment
+    stmt = e.select().where(e.c.tenant_id == ctx.tenant_id, e.c.run_id == run_id, e.c.membership_id == membership_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    row = conn.execute(stmt).mappings().first()
+    return dict(row) if row else None
+
+
+def re_enroll(conn: Connection, ctx: TenantContext, enrollment_id: str, *, status: str) -> None:
+    e = T.enrollment
+    conn.execute(
+        e.update().where(e.c.tenant_id == ctx.tenant_id, e.c.id == enrollment_id)
+        .values(status=status, started_at=now() if status == "active" else None, ended_at=None)
+    )
 
 
 def get_run_by_key(conn: Connection, ctx: TenantContext, run_key: str) -> dict[str, Any]:

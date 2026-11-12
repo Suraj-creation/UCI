@@ -42,6 +42,8 @@ sub-drafts A, B, C and G. Execution state:
 | [deeptutor/institution/config/](../../deeptutor/institution/config/) | `aven.config/v1` operations, templates, executor, plan/submit/decide/apply/resume (B). |
 | [deeptutor/institution/templates/](../../deeptutor/institution/templates/) | Platform templates (`professional-programme@1.0.0`). |
 | [deeptutor/institution/content/](../../deeptutor/institution/content/) | ObjectStore (S3/filesystem), content operations, `kb.ingest`, turn assembly, KB access (C4, C5). |
+| [deeptutor/institution/people/](../../deeptutor/institution/people/) | Roster import (parse, classify, preview hash, commit, rollback and its plan), per-person operations, membership end with owner protection, people read models, row-PII purge (D). |
+| [deeptutor/institution/departure.py](../../deeptutor/institution/departure.py) | Departure trigger processing; the exporter is registered by S7 (E §E14). |
 | [deeptutor/api/institution_deps.py](../../deeptutor/api/institution_deps.py) | Cookies, client ip, `current_person`, institutional HTTP/WS authenticators. |
 | `deeptutor/api/routers/institution_{auth,invites,people,org,mail_events}.py` | `/api/inst/*` routes (G §5.4). |
 | [deeptutor_cli/institution.py](../../deeptutor_cli/institution.py) | `deeptutor inst ...` operator CLI (imports the package lazily). |
@@ -69,13 +71,26 @@ sub-drafts A, B, C and G. Execution state:
 - `release.plan / submit / decide / apply / resume` — see sub-draft B.
   - `apply` refuses a stale plan (change-list hash) and writes nothing.
   - Provisioning items are idempotent per `(release, item_key)`.
+- `people.service.preview / commit / rollback(apply=False|True)` — sub-draft D.
+  - Preview writes nothing and never returns stored Person data; one public `invite`
+    outcome hides whether an account exists.
+  - Commit takes the tenant advisory lock, recomputes the preview hash, and refuses with
+    `roster.stale` (nothing written). A retried commit returns the stored result.
+  - Enrollment status follows the Membership; the invite claim activates `pending`
+    enrollments.
+  - Rollback undoes only what the import recorded, in the claim's lock order.
+- `invites.ensure_membership` / `issue_invite` — the split `create_invite` (role ceiling in both).
 - `assemble_turn(engine, ctx, ref, node_key=None)` — C5. It is called by
   `InstitutionalAccessPolicy.apply_turn_policy`, which then raises
   `institution.turns_disabled` until S7.
 - **Routes** (`/api/inst`):
   - auth: `auth/{login,refresh,logout,logout-all,verify/*,reset/*}`, `me`, `contexts`;
   - invites and people: `invites/{preview,claim}`, `invites`, `invites/{id}`,
-    `members/{id}/revoke-sessions`;
+    `invites/{id}/resend`, `members/{id}/revoke-sessions`, `members/{id}/end`;
+  - roster: `roster-imports`, `roster-imports/{id}`, `roster-imports/{id}/{commit,rollback,rollback-plan}`;
+  - enrollment and assignment: `runs/{key}/enrollments`, `enrollments/{id}/{withdraw,transfer}`,
+    `runs/{key}/assignments`, `assignments/{id}`, `groups/{key}/members[/{membership_id}]`;
+  - people reads: `people`, `runs/{key}/people` (instructors: names only);
   - organisation and programmes: `org`, `programmes`, `runs/{key}`, `runs/{key}/nodes`;
   - configuration: `releases`, `releases/{id}`, `releases/{id}/{approve,reject}`, `facts`;
   - system: `mail/events`, `health`.
@@ -94,6 +109,8 @@ sub-drafts A, B, C and G. Execution state:
   `MissingContextError`. The maintenance loops skip the admin scope.
 - **I6/I7:** `aven_app` cannot `UPDATE`, `DELETE` or `TRUNCATE` `audit_event` or
   `operator_audit`, and cannot run DDL. A failed audit insert rolls back the action.
+  `NO_DELETE_TABLES` (roster, departure, enrollment, assignment, group members) have no
+  `DELETE` either: rows are retired, never removed.
 - **I14:** `tests/architecture/test_institution_imports.py`, plus import-linter contracts
   `personal-never-imports-institution` and `institution-boundaries`.
 

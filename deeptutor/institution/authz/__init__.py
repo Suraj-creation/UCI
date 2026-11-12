@@ -109,6 +109,13 @@ def _instructs_run(conn, ctx, membership, resource) -> bool:
     return has_assignment(conn, ctx, membership["id"], "instructs", "run", resource.run_id)
 
 
+@relation("people.read", "instructor")
+def _instructor_reads_assigned_run(conn, ctx, membership, resource) -> bool:
+    """Instructors see the people of Runs they instruct, never the tenant list (D8)."""
+    return bool(resource is not None and resource.run_id
+                and has_assignment(conn, ctx, membership["id"], "instructs", "run", resource.run_id))
+
+
 @relation("programme.read", "learner")
 @relation("content.read", "learner")
 def _learner_enrolled(conn, ctx, membership, resource) -> bool:

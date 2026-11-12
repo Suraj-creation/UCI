@@ -201,6 +201,29 @@ def register(app: typer.Typer) -> None:
             shutdown()
         typer.echo(f"dispatched {len(ids) - len(failed)} of {len(ids)}")
 
+    departures_app = typer.Typer(help="Departure exports (CUJ 9).")
+    app.add_typer(departures_app, name="departures")
+
+    @departures_app.command("resend")
+    def departures_resend(tenant: str = typer.Option(...)) -> None:
+        """Re-dispatch departure exports still `pending` or `failed` (metadata only)."""
+        from deeptutor.institution import get_runtime, shutdown, startup
+        from deeptutor.institution.departure import pending_departures
+        from deeptutor.institution.jobs import dispatch_departures
+
+        _check_tenant(tenant)
+        try:
+            startup()
+            runtime = get_runtime()
+            _operator(runtime.engine)
+            ids = pending_departures(runtime.engine, runtime.tenant_id)
+            failed = dispatch_departures(ids)
+        except Exception as exc:
+            _fail(exc)
+        finally:
+            shutdown()
+        typer.echo(f"dispatched {len(ids) - len(failed)} of {len(ids)}")
+
     def _release_ctx():
         from deeptutor.institution import get_runtime, startup
         from deeptutor.institution.context import TenantContext

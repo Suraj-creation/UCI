@@ -104,13 +104,14 @@ def _usable(invite: dict[str, Any] | None) -> bool:
     )
 
 
-def create_invite(
-    conn: Connection, ctx: TenantContext, *, email: str, role_key: str, unit_id: str | None = None
+def ensure_membership(
+    conn: Connection, ctx: TenantContext, *, email: str, role_key: str, unit_id: str | None = None,
+    display_name: str = "",
 ) -> tuple[str, str]:
-    """Create (or re-issue) an invite. Returns ``(invite_id, outbound_email_id)``.
+    """Find or create the Person (pending) and the Membership (``invited``).
 
-    Authorization (``people.invite``) is the caller's job; the role ceiling is
-    enforced here so no caller can skip it.
+    Returns ``(person_id, membership_id)``. A Person is never duplicated: one row
+    per normalised email (A5). The role ceiling applies to every caller (A7).
     """
     check_role_ceiling(ctx.principal, role_key)
     email = normalise_email(email)
@@ -118,28 +119,52 @@ def create_invite(
         raise Conflict("This address cannot receive email.", code="mail.suppressed")
     people = PersonRepository(conn)
     person = people.get_by_email(email, for_update=True)
-    person_id = person["id"] if person else people.create(email, status="pending")
+    person_id = person["id"] if person else people.create(email, display_name=display_name, status="pending")
     memberships = MembershipRepository(conn)
     membership = memberships.find(ctx, person_id, role_key)
     if membership is None:
-        membership_id = memberships.create(ctx, person_id, role_key, unit_id=unit_id)
-    else:
-        membership_id = membership["id"]
-        if membership["status"] == "active":
-            raise Conflict("This person already holds that role.", code="invite.already_member")
-        if membership["status"] in {"ended", "suspended"}:
-            memberships.set_status(ctx, membership_id, "invited")
+        return person_id, memberships.create(ctx, person_id, role_key, unit_id=unit_id)
+    if membership["status"] == "active":
+        raise Conflict("This person already holds that role.", code="invite.already_member")
+    if membership["status"] in {"ended", "suspended"}:
+        memberships.set_status(ctx, membership["id"], "invited")
+    return person_id, membership["id"]
+
+
+def issue_invite(conn: Connection, ctx: TenantContext, membership_id: str) -> tuple[str, str]:
+    """A fresh invite for an ``invited``/``pending`` Membership. Re-inviting revokes
+    older tokens (A7). Returns ``(invite_id, outbound_email_id)``."""
+    membership = MembershipRepository(conn).get(ctx, membership_id)
+    if membership is None:
+        raise NotFound()
+    check_role_ceiling(ctx.principal, membership["role_key"])
+    person = PersonRepository(conn).get(membership["person_id"])
+    email = person["primary_email"]
+    if SuppressionRepository(conn).is_suppressed(email):
+        raise Conflict("This address cannot receive email.", code="mail.suppressed")
     invites = InviteRepository(conn)
-    invites.revoke_open_for_membership(ctx, membership_id)  # re-invite revokes older tokens
-    invite_id = invites.insert(ctx, email=email, role_key=role_key, membership_id=membership_id)
+    invites.revoke_open_for_membership(ctx, membership_id)
+    invite_id = invites.insert(ctx, email=email, role_key=membership["role_key"], membership_id=membership_id)
     outbound_id = OutboundEmailRepository(conn).queue(
         ctx, purpose="invite", recipient=email, related_type="invite", related_id=invite_id
     )
     AuditRepository(conn).record(
         ctx, "invite.create", target_type="invite", target_id=invite_id,
-        detail={"role_key": role_key, "membership_id": membership_id},
+        detail={"role_key": membership["role_key"], "membership_id": membership_id},
     )
     return invite_id, outbound_id
+
+
+def create_invite(
+    conn: Connection, ctx: TenantContext, *, email: str, role_key: str, unit_id: str | None = None
+) -> tuple[str, str]:
+    """Create (or re-issue) a single invite. Returns ``(invite_id, outbound_email_id)``.
+
+    Authorization (``people.invite``) is the caller's job; the role ceiling is
+    enforced here so no caller can skip it.
+    """
+    _, membership_id = ensure_membership(conn, ctx, email=email, role_key=role_key, unit_id=unit_id)
+    return issue_invite(conn, ctx, membership_id)
 
 
 def revoke_invite(conn: Connection, ctx: TenantContext, invite_id: str) -> None:
@@ -228,6 +253,8 @@ class InviteClaims:
             if membership is None or membership["status"] not in {"invited", "pending"}:
                 raise InvalidToken("This invitation is no longer valid.")
             memberships.set_status(self.ctx, membership["id"], "active")
+            # Pending enrollments (roster import, D6) start with the Membership.
+            activate_pending_enrollments(conn, self.ctx, membership["id"])
             invites.mark(self.ctx, invite["id"], claimed_at=now())
             actor = authenticated.principal if authenticated else PersonPrincipal(person["id"], "invite-claim")
             AuditRepository(conn).record(
@@ -257,8 +284,21 @@ def invite_status(conn: Connection, ctx: TenantContext, invite_id: str) -> dict[
     }
 
 
+def activate_pending_enrollments(conn: Connection, ctx: TenantContext, membership_id: str) -> int:
+    e = tables.enrollment
+    result = conn.execute(
+        e.update()
+        .where(e.c.tenant_id == ctx.tenant_id, e.c.membership_id == membership_id, e.c.status == "pending")
+        .values(status="active", started_at=now())
+    )
+    return result.rowcount or 0
+
+
 __all__ = [
     "InviteClaims",
+    "activate_pending_enrollments",
+    "ensure_membership",
+    "issue_invite",
     "InviteRepository",
     "check_role_ceiling",
     "create_invite",

@@ -66,12 +66,17 @@ first in each section. Nothing here is committed unless the owner authorizes it.
 | S3 Authorization and context | **complete** | ✓ |
 | S4 Education core, config and release | **complete** | ✓ (CLI path not separately tested) |
 | S5 Content and context assembly | **complete**; turns still disabled | ✓ (real embedding pipeline not exercised, see S5) |
-| S6 / S7 / S8 | **not started**: need sub-drafts D / E / F approved | — |
+| S6 Roster import and people (D) | **complete** | ✓ (Playwright CUJ 3 moves to S8, D12-16) |
+| S7 / S8 | **in progress**: E and F approved 2026-11-12 | — |
 | S9 | not started: needs Q-I, RPO/RTO | — |
 
-**Next eligible slice:** none without an owner action. Either:
-- write and approve sub-draft D (roster import; also needs Fintech answers C2, C5); or
-- write and approve sub-draft E (needed before any tutor turn, plus Q-B and Q-G).
+**Owner approval, 2026-11-12.** The owner instructed implementation of S6, S7 and S8 after
+reviewing D, E and F (revision 2). That is recorded as approval of D, E and F **with the
+recommended default for every owner question** (D §D14, E §E17), and of the index
+amendments table. Fintech facts (C3, C4, C6), Q-B and Q-G remain open: the code refuses
+until they are configured.
+
+**Next slice:** S7.
 
 Infrastructure (S9) can start once Q-I is named.
 
@@ -144,6 +149,94 @@ Infrastructure (S9) can start once Q-I is named.
       this host.
   - 2 docs-contract tests (`test_provider_cli`, `test_docker_compose`) read `README.md`. It
     was committed as `Loading!` in `6fd95c7e2`, before this work.
+
+## S6 — People provisioning and roster import
+
+**Status: COMPLETE (exit criteria pass).**
+
+What was built:
+- **Migration `0007`:**
+  - new tables `roster_import`, `roster_import_row` (with `inputs`, purged with the PII),
+    `departure`;
+  - `enrollment_v2` and `assignment_v2` add `created_by_import_id`;
+  - partial unique index `uq_assignment_open`;
+  - `person_group_member_v2` adds `added_at` and `removed_at`.
+
+  A new `NO_DELETE_TABLES` list revokes DELETE and TRUNCATE from `aven_app`.
+- **Invites.** `create_invite` is split into `ensure_membership` and `issue_invite`; the
+  role ceiling applies in both. The claim activates the Membership's `pending`
+  enrollments. `education.enroll` gains `status` and re-uses an existing row.
+- **Roster** (`institution/people/roster.py`):
+  - parse with the size and row caps, UTF-8 BOM, strict CSV, sanitised names;
+  - outcomes as a membership action × run action;
+  - one public `invite` outcome;
+  - one invite per person per file;
+  - a preview hash over every fact read.
+- **Service** (`institution/people/service.py`):
+  - preview (writes rows only, five open previews per tenant);
+  - commit under `pg_advisory_xact_lock`; a stale hash → `roster.stale` with nothing
+    written; a retried commit returns the stored result; precondition errors → `failed`
+    plus `roster.stale`; gated on `roster_source`;
+  - rollback and its dry-run plan, in the claim's lock order; `kept_claimed`,
+    `kept_used` (a ContextRef exists), `kept_dependent`;
+  - per-person operations: enroll, withdraw, transfer, assign, unassign, group add and
+    remove, resend;
+  - membership end with owner protection, departure row and conditional session
+    revocation;
+  - read models; the row-PII purge.
+- **Permissions:** `people.import`, `people.read`, `people.enroll`, `people.assign`,
+  `people.end_learner` (owner, admin, advisor); `people.read` for instructors, limited to
+  assigned Runs (names only).
+- **Config:** typed `policy.roster` (`columns`, `system_of_record`, `rollback_hours`) and
+  the `create_group` operation.
+- **Jobs:** system principals `departure` and `roster`; tasks `person.departure` and
+  `roster.purge`. The departure job marks `failed / export_unavailable` until S7 registers
+  the exporter. `dispatch_departures` and the CLI `deeptutor inst departures resend`.
+- **API:** 17 new routes in `institution_people.py` (contract updated).
+
+Deviations from D:
+- Template `professional-programme@1.1.0` moves to S7, where its rubric schema lands.
+  The typed `policy.roster` lives in the operation model, independent of the template.
+- `roster_import.policy_release_id` records the latest applied release; the hash covers
+  the `policy.roster` content itself.
+- SES throttling: verified already transient (`mail/__init__.py:118-122`); no change.
+
+Tests (actual, PostgreSQL 16.15):
+- `test_roster.py`: **12 passed**. Coverage:
+  - the outcome matrix and every reject code;
+  - preview writes nothing;
+  - no account enumeration;
+  - an active learner added to a second cohort gets access at once;
+  - one invite per person per file;
+  - claim activates pending enrollments;
+  - retry-safe commit;
+  - stale (suppression changed) and expired commits;
+  - the `roster_source` gate;
+  - ended memberships never reinstated;
+  - rollback reverts unclaimed rows, keeps claimed ones, and the plan equals the result;
+  - re-enroll restored on rollback;
+  - two imports on one Membership;
+  - caps and unreadable files;
+  - PII purge;
+  - role conflict and assignment idempotence.
+- `test_people_ops.py`: **9 passed**. Coverage:
+  - advisor upload, commit, plan and rollback over HTTP;
+  - no email in audit;
+  - learners and instructors refused;
+  - instructor names-only people view, other Runs 404;
+  - withdraw refuses the next `POST /contexts`;
+  - the advisor ends a learner → `departure` row → job `export_unavailable`;
+  - transfer keeps `pending` and refuses closed Runs;
+  - owner protection;
+  - assign and unassign are idempotent and revoke access;
+  - cross-tenant 404.
+- Full institutional suite: **186 passed** (2 min 2 s).
+- `lint-imports`: **5 kept, 0 broken.** `ruff`: clean.
+
+Limitations:
+- Upload and purge rate limiting rely on the open-preview cap. The per-membership upload
+  limiter of D7 is not separately implemented [follow-up].
+- CUJ 3 in Playwright waits for the S8 screens.
 
 ## S5 — Content and context assembly
 
