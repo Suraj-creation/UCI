@@ -15,9 +15,11 @@ import { browserStorage } from "@/shared/storage";
  */
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Fragment,
+  Suspense,
+  useLayoutEffect,
   useCallback,
   useEffect,
   useMemo,
@@ -45,6 +47,8 @@ import {
   isNavActive,
   navVisibleUnderPolicy,
 } from "@/components/sidebar/nav-entries";
+import { useAvailability } from "@/features/responsibilities/useAvailability";
+import { activeWorkspaceId, scopedUrl } from "@/lib/workspace-scope";
 import { useAuthStatus } from "@/hooks/useAuthStatus";
 import { Tooltip } from "@/shared/ui/Tooltip";
 import { useDragSort, type DragSort } from "@/hooks/useDragSort";
@@ -57,6 +61,10 @@ import {
   writeNavLayout,
   type SidebarNavLayout,
 } from "@/lib/sidebar-layout";
+
+function navDestination(href: string) {
+  return href === "/responsibilities" ? scopedUrl(href) : href;
+}
 
 const MODULE_NAV_HREFS = PRIMARY_NAV_HREFS.filter((href) => href !== "/chat");
 
@@ -85,6 +93,14 @@ interface SidebarNavProps {
   onNavigate: (event: React.MouseEvent) => void;
 }
 
+// The utility sidebar also survives query-only navigation outside WorkspaceRuntimeBoundary.
+function NavWorkspace({ onChange }: { onChange: (id: string) => void }) {
+  const query = useSearchParams();
+  const workspace = query.get("dt_workspace") ?? query.get("workspace") ?? "";
+  useLayoutEffect(() => onChange(workspace), [onChange, workspace]);
+  return null;
+}
+
 export function SidebarNav({
   collapsed,
   scrollRef,
@@ -111,13 +127,19 @@ export function SidebarNav({
     setMoreExpanded(browserStorage.readRaw("local", MORE_EXPANDED_KEY) === "1");
   }, []);
 
-  const { learningPolicy } = useAuthStatus();
+  const auth = useAuthStatus();
+  const { learningPolicy } = auth;
+  const [workspace, setWorkspace] = useState(activeWorkspaceId);
+  const lifecycleAvailable = !!useAvailability(auth, workspace).qualified;
+  const workspaceObserver = auth.enabled && auth.authenticated ? (
+    <Suspense><NavWorkspace onChange={setWorkspace} /></Suspense>
+  ) : null;
   const moduleHrefs = useMemo(
     () =>
       MODULE_NAV_HREFS.filter((href) =>
-        navVisibleUnderPolicy(href, learningPolicy?.allowedSurfaces ?? null),
+        (href !== "/responsibilities" || lifecycleAvailable) && navVisibleUnderPolicy(href, learningPolicy?.allowedSurfaces ?? null),
       ),
-    [learningPolicy],
+    [learningPolicy, lifecycleAvailable],
   );
   const resolved = useMemo(
     () => resolveNavLayout(moduleHrefs, layout, DEFAULT_COLLAPSED_NAV),
@@ -207,6 +229,7 @@ export function SidebarNav({
   if (collapsed) {
     return (
       <nav className="mt-1 flex w-full flex-col items-center gap-1 px-1.5">
+        {workspaceObserver}
         {resolved.visible.map((href) => (
           <RailRow
             key={href}
@@ -274,7 +297,7 @@ export function SidebarNav({
                   ) : (
                     <Link
                       key={href}
-                      href={href}
+                      href={navDestination(href)}
                       prefetch={false}
                       onClick={(event) => {
                         closeMenus();
@@ -369,7 +392,7 @@ export function SidebarNav({
         ) : (
           <Link
             key={`${href}-destination`}
-            href={href}
+            href={navDestination(href)}
             prefetch={false}
             draggable={false}
             onClick={href === "/chat" ? onHomeClick : onNavigate}
@@ -404,6 +427,7 @@ export function SidebarNav({
 
   return (
     <nav className="px-2 pt-1">
+      {workspaceObserver}
       <div className="space-y-px">
         {resolved.visible.map((href) => (
           <Fragment key={href}>{renderRow(href, visibleDrag, false)}</Fragment>
@@ -651,7 +675,7 @@ function RailRow({
   return (
     <Tooltip label={label} description={description} side="right">
       <Link
-        href={href}
+        href={navDestination(href)}
         prefetch={false}
         onClick={href === "/chat" ? onHomeClick : undefined}
         aria-label={label}

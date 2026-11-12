@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from dataclasses import dataclass
 import os
+from pathlib import Path
 import socket
 from typing import Any
 import uuid
@@ -27,6 +29,121 @@ from deeptutor.services.session.scope import store_scope
 from deeptutor.services.session.turn_runtime import TurnRuntimeManager
 
 from .service import TurnApplicationService
+
+
+@dataclass(frozen=True, repr=False)
+class _NativeScope:
+    user: Any
+    workspace: Any
+
+
+class NativeResponsibilityAccess:
+    """Local native adapters. No HTTP request, credential, or context crosses the wire."""
+
+    @staticmethod
+    def enabled():
+        from deeptutor.services import auth
+
+        return bool(auth.AUTH_ENABLED and not auth.POCKETBASE_ENABLED and auth.AUTH_SECRET)
+
+    def capture_actor(self, verified_payload, token):
+        from deeptutor.multi_user.context import get_current_user_or_none
+        from deeptutor.services import auth
+        from deeptutor.services.responsibility.access import AccessError, capture_actor
+        from deeptutor.services.workspace.context import get_workspace_scope
+
+        user = get_current_user_or_none()
+        workspace = get_workspace_scope()
+        if (
+            not self.enabled()
+            or not isinstance(verified_payload, auth.TokenPayload)
+            or verified_payload.device_credential_id
+            or verified_payload.device_session_nonce
+            or user is None
+            or workspace is None
+            or not token
+            or not verified_payload.user_id
+            or (user.id, user.username, user.role)
+            != (verified_payload.user_id, verified_payload.username, verified_payload.role)
+            or user.scope.root != workspace.account_root
+        ):
+            raise AccessError("authentication_required")
+        return capture_actor(
+            principal_id=user.id,
+            workspace_id=workspace.workspace_id,
+            token=token,
+            trusted_scope=_NativeScope(user, workspace),
+        )
+
+    @contextlib.contextmanager
+    def current(self, proof, *, write):
+        from jose import JWTError, jwt
+
+        from deeptutor.multi_user import grants, identity
+        from deeptutor.multi_user.paths import scope_for_user, user_context
+        from deeptutor.services import auth
+        from deeptutor.services.responsibility.access import AccessError
+        from deeptutor.services.workspace.activity import data_activity
+        from deeptutor.services.workspace.context import workspace_context
+        from deeptutor.services.workspace.data_migration import assert_no_pending_recovery
+        from deeptutor.services.workspace.models import WorkspaceError
+
+        scope = proof.trusted_scope
+        if not self.enabled() or not isinstance(scope, _NativeScope):
+            raise AccessError("authentication_required")
+        user = scope.user
+        try:
+            # Native decoding only. The legacy decoder can infer a missing UID
+            # from mutable usernames or select a device/PocketBase session.
+            claims = jwt.decode(
+                proof.token.get_secret_value(),
+                auth.AUTH_SECRET,
+                algorithms=[auth._ALGORITHM],
+                options={"require_exp": True},
+            )
+        except (ValueError, JWTError, TypeError):
+            raise AccessError("authentication_required") from None
+        if (
+            claims.get("uid") != proof.principal_id
+            or proof.principal_id != user.id
+            or claims.get("sub") != user.username
+            or claims.get("role") != user.role
+            or claims.get("dcid")
+            or claims.get("dcs")
+        ):
+            raise AccessError("authentication_required")
+        try:
+            existing = identity.read_current_native_record(user.id)
+            if (
+                not existing
+                or existing[0] != user.username
+                or existing[1]["disabled"]
+                or existing[1]["role"] != user.role
+                or existing[1]["preset"] == "learner"
+                or grants.load_grant(user.id)["learning_policy"] is not None
+                or user.scope != scope_for_user(user.id, is_admin=user.is_admin)
+            ):
+                raise AccessError("access_denied")
+        except (identity.NativeIdentityStorageError, grants.GrantStorageError, OSError, ValueError):
+            raise AccessError("native_source_unavailable") from None
+        try:
+            with (
+                user_context(user),
+                workspace_context(scope.workspace),
+                data_activity(),
+                workspace_context(proof.workspace_id) as current,
+            ):
+                assert_no_pending_recovery(reject_unreadable=True)
+                if (
+                    current.workspace_id != scope.workspace.workspace_id
+                    or current.account_root != scope.workspace.account_root
+                    or current.content_root != scope.workspace.content_root
+                    or (write and current.archived)
+                ):
+                    raise AccessError("access_denied")
+                yield current
+        except (WorkspaceError, OSError):
+            raise AccessError("workspace_unavailable") from None
 
 
 class StoreProvider:
@@ -82,7 +199,23 @@ class ApplicationContainer:
         settings: CoordinationSettings,
         coordinator: RuntimeCoordinator,
         worker_id: str,
+        system_settings: dict | None = None,
     ) -> None:
+        from deeptutor.runtime.home import get_runtime_home
+        from deeptutor.services.responsibility.owner import ResponsibilityOwner
+
+        system = system_settings if system_settings is not None else {}
+        self.responsibility_access = NativeResponsibilityAccess()
+        # Keep the original runtime home spelling for symlink/junction checks.
+        configured_home = os.environ.get("DEEPTUTOR_HOME")
+        self.responsibility_owner = ResponsibilityOwner(
+            Path(configured_home).absolute() if configured_home else get_runtime_home(),
+            system.get("responsibility_lifecycle", {"mode": "off", "profile": None}),
+            native_enabled=self.responsibility_access.enabled,
+            workers=system.get("backend_workers", 1),
+            reload=os.getenv("DEEPTUTOR_DEV_RELOAD", "").strip().lower() in {"1", "on", "true", "yes"},
+            access=self.responsibility_access,
+        )
         self.settings = settings
         self.coordinator = coordinator
         self.worker_id = worker_id
@@ -103,9 +236,8 @@ class ApplicationContainer:
 
     @classmethod
     def build(cls) -> "ApplicationContainer":
-        settings = CoordinationSettings.from_runtime_settings(
-            load_system_settings(), load_integrations_settings()
-        )
+        system = load_system_settings()
+        settings = CoordinationSettings.from_runtime_settings(system, load_integrations_settings())
         coordinator: RuntimeCoordinator
         if settings.backend == "redis":
             coordinator = RedisCoordinator(
@@ -117,7 +249,7 @@ class ApplicationContainer:
         else:
             coordinator = MemoryCoordinator(lease_ttl_seconds=settings.lease_ttl_seconds)
         worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
-        return cls(settings=settings, coordinator=coordinator, worker_id=worker_id)
+        return cls(settings=settings, coordinator=coordinator, worker_id=worker_id, system_settings=system)
 
     async def start(self) -> None:
         if self._started:
@@ -126,9 +258,15 @@ class ApplicationContainer:
             raise RuntimeConfigurationError(
                 "Turn coordination backend is unavailable; refusing to start"
             )
+        try:
+            await self.responsibility_owner.start()
+        except BaseException:
+            await self.responsibility_owner.close()
+            raise
         self._started = True
 
     async def close(self) -> None:
+        await self.responsibility_owner.close()
         if not self._started:
             return
         await self.runtime_registry.close(drain_timeout_seconds=60.0)

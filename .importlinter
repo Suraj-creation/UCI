@@ -35,3 +35,29 @@ source_modules =
     deeptutor.app
 forbidden_modules =
     deeptutor.api
+
+[importlinter:contract:responsibility-tracking-boundary]
+name = Responsibility tracking cannot depend on API/application or effect executors
+type = forbidden
+source_modules =
+    deeptutor.services.responsibility
+forbidden_modules =
+    deeptutor.api
+    deeptutor.app
+    deeptutor.runtime.turn_engine
+    deeptutor.runtime.orchestrator
+    deeptutor.runtime.registry
+    deeptutor.tools
+    deeptutor.agents
+    deeptutor.capabilities
+    deeptutor.services.llm
+    deeptutor.services.embedding
+    deeptutor.services.search
+    deeptutor.services.sandbox
+    deeptutor.services.subagent
+    deeptutor.services.provider_registry
+    deeptutor.services.mcp
+    deeptutor.services.partners
+    deeptutor.services.cron
+    deeptutor.services.videogen
+    deeptutor.services.voice

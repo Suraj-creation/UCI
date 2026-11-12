@@ -1,0 +1,356 @@
+import { expect as baseExpect, test, type APIRequestContext, type Locator } from '@playwright/test'
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import type {
+  SchemaCommandEnvelope, SchemaCommandResult, SchemaResponsibilityDetail, SchemaSnapshot,
+} from '../../contracts/generated/api'
+
+type Account = { username: string; password: string; uid: string }
+type Fixture = { alice: Account; bob: Account; instance: string; workspaces: string[] }
+const expect = baseExpect.configure({ timeout: 30_000 })
+const prefix = '/api/responsibilities/v1'
+const scoped = (route: string, ws: string) => `${prefix}/${route}?dt_workspace=${encodeURIComponent(ws)}`
+async function read<T>(api: APIRequestContext, url: string): Promise<T> {
+  const response = await api.get(url)
+  if (!response.ok()) throw Error(url + " returned " + response.status() + " " + await response.text())
+  return response.json()
+}
+
+test('retains native scoped tracking, receipts and feed across process restart', async (
+  { page, context, browser, playwright, baseURL }, info
+) => {
+  test.setTimeout(540_000)
+  page.setDefaultTimeout(45_000)
+  expect(baseURL).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/)
+  const home = process.env.DEEPTUTOR_HOME!
+  const fixture: Fixture = JSON.parse(readFileSync(path.join(home, 'browser-fixture.json'), 'utf8'))
+  const project = info.project.name
+  const ws = fixture.workspaces[project === 'responsibilities-desktop' ? 0 : 1]
+  const separate = fixture.workspaces.find(id => id !== ws)!
+  const flag = (name: string) => path.join(home, name)
+  const arm = (name: string) => writeFileSync(flag(name), '', { flag: 'wx' })
+  const api = context.request
+  const probe = async () => {
+    const value = await read<{ instance: string; pid: number }>(api, '/api/evaluation-instance')
+    expect(value.instance).toBe(fixture.instance)
+    return value.pid
+  }
+  await probe()
+  const operations: SchemaCommandEnvelope[] = []
+  const receipts: SchemaCommandResult[] = []
+  const events: string[] = []
+  const forbidden: string[] = []
+  const routes = new Set<string>()
+  const trace: object[] = []
+  const log = (label: string, data: object) => {
+    trace.push({ label, ...data })
+    writeFileSync(info.outputPath('observations.json'), JSON.stringify(trace, null, 2))
+  }
+  const snap = () => read<SchemaSnapshot>(api, scoped('snapshot', ws))
+  async function receipt(id: string): Promise<SchemaCommandResult> {
+    // An unknown lookup can be retried by its original identity. Surface
+    // every refusal; never replay a command to recover a missing reply.
+    const url = scoped('commands/' + id, ws)
+    for (const delay of [0, 1000, 2000, 4000]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay))
+      const response = await api.get(url)
+      const body = await response.json()
+      if (response.status() === 200) return body
+      expect(response.status(), JSON.stringify(body)).toBe(503)
+      expect(body.error.outcome).toBe('unknown')
+      log('original lookup refused', { id, code: body.error.code, delay })
+    }
+    throw Error('Original receipt remained unresolved: ' + id)
+  }
+  const detail = (id: string) => read<SchemaResponsibilityDetail>(api, scoped('responsibilities/' + id, ws))
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  async function ready(locator: Locator, enabled = true, timeout = 60_000) {
+    const posts = operations.length
+    let attempts = 0
+    let nextRetry = Date.now() + 1000
+    await expect.poll(async () => {
+      if (await locator.isVisible() && (!enabled || await locator.isEnabled())) return true
+      // The real UI explicitly offers a read-only repair after an unavailable
+      // snapshot/detail. Exercise that control, with bounded 1/2/4s backoff.
+      const retry = button('Retry loading').first()
+      if (attempts < 3 && Date.now() >= nextRetry && await retry.isVisible() && await retry.isEnabled()) {
+        attempts++
+        nextRetry = Date.now() + 1000 * 2 ** attempts
+        await retry.click({ timeout: 3000 })
+        log('explicit read-only retry', { attempts, location: page.url(), time: Date.now() })
+        expect(operations).toHaveLength(posts)
+      }
+      return false
+    }, { timeout, intervals: [200, 500, 1000] }).toBe(true)
+  }
+  async function choose(name: string) {
+    const action = button(name)
+    await ready(action)
+    await action.click()
+  }
+  const capture = (name: string) => page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' })
+
+  // This project never intercepts same-origin lifecycle, auth or Task Board.
+  // Block external browser requests, including unrelated shell release lookups.
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => {
+    const target = new URL(route.request().url())
+    forbidden.push(target.origin + target.pathname)
+    return route.abort()
+  })
+  // Empty surrounding sidebar indexes and disabled capability discovery. An
+  // exact path allowlist leaves every native, task and tracking URL untouched.
+  const shellOnly: Record<string, object> = {
+    '/api/settings/ui': { language: 'en' },
+    '/api/settings': {},
+    '/api/settings/llm-options': { active: null, options: [] },
+    '/api/sessions': { sessions: [] },
+    '/api/courses': { courses: [] },
+    '/api/mastery-paths/topics/index': { topics: [] },
+    '/api/reading/workspaces/index': { collections: [] },
+  }
+  await context.route(url => url.origin === baseURL && Object.hasOwn(shellOnly, url.pathname), route => {
+    if (route.request().method() !== 'GET') throw Error('Unexpected shell mutation')
+    return route.fulfill({ json: shellOnly[new URL(route.request().url()).pathname],
+      headers: { 'x-evaluation-fixture': 'disabled-shell' } })
+  })
+  page.on('response', async r => {
+    const url = new URL(r.url())
+    if (url.pathname === prefix + '/availability') {
+      const data = await r.json().catch(() => null)
+      if (data && !data.available) log('unavailable', { status: r.status(), reason: data.reason })
+    }
+  })
+  page.on('requestfailed', r => {
+    if (new URL(r.url()).pathname.startsWith(prefix)) log('failed transport', { path: new URL(r.url()).pathname, error: r.failure() })
+  })
+  page.on('request', req => {
+    const url = new URL(req.url())
+    if (url.pathname.startsWith('/api/')) {
+      const readAllowed = Object.hasOwn(shellOnly, url.pathname) ||
+        ['/api/auth/status', '/api/auth/is_first_user', '/api/task-board', '/api/task-board/events',
+          '/api/system/update', '/api/settings/workspace/registrations'].includes(url.pathname) ||
+        url.pathname.startsWith(prefix + '/')
+      const allowed = req.method() === 'GET' ? readAllowed : req.method() === 'POST' &&
+        [prefix + '/commands', '/api/auth/login'].includes(url.pathname)
+      if (url.origin !== baseURL || !allowed) forbidden.push(req.method() + ' ' + url.pathname)
+    }
+    if (url.pathname.startsWith('/api/')) routes.add(req.method() + ' ' + url.pathname)
+    if (url.pathname === prefix + '/commands' && req.method() === 'POST') operations.push(req.postDataJSON())
+    if (/^\/ws(?:\/|$)/.test(url.pathname))
+      forbidden.push(req.method() + ' ' + url.pathname)
+  })
+  page.on('websocket', socket => {
+    if (!new URL(socket.url()).pathname.startsWith('/_next/')) forbidden.push(socket.url())
+  })
+  const network = await context.newCDPSession(page)
+  await network.send('Network.enable')
+  network.on('Network.eventSourceMessageReceived', event => {
+    if (event.eventName === 'responsibility_changed') events.push(event.data)
+  })
+  const title = 'Review a chapter · ' + (project.endsWith('mobile') ? 'mobile' : 'desktop')
+  const initialRoute = '/responsibilities?dt_workspace=' + ws
+  const realLogin = async (client: APIRequestContext, account: Account) => {
+    const response = await client.post('/api/auth/login', {
+      data: { username: account.username, password: account.password },
+    })
+    expect(response.ok()).toBe(true)
+    const status = await read<{ user_id: string }>(client, '/api/auth/status')
+    expect(status.user_id).toBe(account.uid)
+  }
+  async function submit(label: string, state: string) {
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: label, exact: true })).toBeEnabled({ timeout: 30_000 })
+    const reply = page.waitForResponse(r => new URL(r.url()).pathname === prefix + '/commands'
+      && r.request().method() === 'POST')
+    await dialog.getByRole('button', { name: label, exact: true }).click()
+    const r = await reply
+    const contentType = r.headers()['content-type'] || ''
+    if (!contentType.toLowerCase().includes('application/json')) {
+      log('non-JSON command transport', { status: r.status(), contentType, timing: r.request().timing(),
+        commandId: operations.at(-1)?.command_id, operation: operations.at(-1)?.command.operation })
+      throw Error('Non-JSON command response; see transport observations')
+    }
+    const body = await r.json()
+    const commandId = operations.at(-1)!.command_id
+    let result: SchemaCommandResult
+    if (r.status() === 200) {
+      result = body
+    } else {
+      log('command response refused', { commandId, operation: operations.at(-1)!.command.operation,
+        status: r.status(), timing: r.request().timing(), body })
+      // A timed-out operation may already have committed. Count it only if
+      // the original identity and applied receipt are proved on real storage.
+      expect(r.status(), JSON.stringify(body)).toBe(503)
+      expect(body.error.outcome, JSON.stringify(body)).toBe('unknown')
+      result = await receipt(commandId)
+    }
+    expect(result.outcome).toBe('applied')
+    expect(result.record?.state).toBe(state)
+    expect(result.command_id).toBe(operations.at(-1)?.command_id)
+    receipts.push(result)
+    await expect(dialog).toHaveCount(0)
+    log('applied', result)
+    return result
+  }
+  async function verifyRestart(id: string, state: string) {
+    const before = await snap()
+    const d = await detail(id)
+    expect(d.record.state).toBe(state)
+    const old = await probe()
+    const count = operations.length
+    arm('restart-server')
+    await expect.poll(() => existsSync(flag('restart-server')), { timeout: 90_000 }).toBe(false)
+    const current = await probe()
+    expect(current).not.toBe(old)
+    await realLogin(api, fixture.alice)
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await ready(page.getByRole('heading', { name: d.scope.title }), false)
+    expect(new URL(page.url()).searchParams.get('responsibility')).toBe(id)
+    expect(await snap()).toEqual(before)
+    expect(await detail(id)).toEqual(d)
+    for (const original of receipts) expect(await receipt(original.command_id)).toEqual(original)
+    await expect(page.locator('section[aria-label="Current scope"] ol li')).toHaveCount(d.history.length)
+    expect(operations).toHaveLength(count)
+    log('retained-store restart', { old, current, state, snapshot: before, detail: d, receipts: receipts.length })
+  }
+  try {
+    await page.goto('/login?next=' + encodeURIComponent(initialRoute), { waitUntil: 'domcontentloaded', timeout: 180_000 })
+    await page.getByLabel('Email or username').fill(fixture.alice.username, { timeout: 150_000 })
+    await page.getByLabel('Password', { exact: true }).fill(fixture.alice.password)
+    await button('Sign in').click()
+    await ready(button('Accept a responsibility'), true, 150_000)
+    const initial = await snap()
+    expect(initial.records).toEqual([])
+    const a = await read<{ principal_id: string; execution_supported: boolean }>(api, scoped('availability', ws))
+    expect(a).toMatchObject({ principal_id: fixture.alice.uid, execution_supported: false, workspace_id: ws })
+    const board = await api.post('/api/task-board/cards', { data: { title: 'Manual card · ' + project } })
+    expect(board.status()).toBe(201)
+    const manualBoard = await board.json()
+    expect(await snap()).toEqual(initial)
+
+    await choose('Accept a responsibility')
+    await page.getByLabel('Title', { exact: true }).fill(title)
+    await page.getByLabel('Outcome', { exact: true }).fill('Explain the chapter in my own words.')
+    await page.getByLabel('Completion criteria (one per line)').fill('Write a summary\nList two questions')
+    await capture('review')
+    const accepted = await submit('Accept and track', 'waiting')
+    const id = accepted.record!.responsibility_id
+    await ready(page.getByRole('heading', { name: title }), false)
+    await ready(button('Pause tracking'))
+    await expect(page.getByRole('link', { name: 'View ' + title })).toContainText('Waiting for execution support')
+    await capture('accepted')
+
+    // Commit a real pause and lose only its acknowledgement. With driver
+    // lookup still unavailable the original identity survives a page reload.
+    await choose('Pause tracking')
+    arm('cut-reply')
+    arm('cut-lookup')
+    const unknown = page.waitForResponse(r => r.url().includes('/commands/') && r.status() === 503)
+    await page.getByRole('dialog').getByRole('button', { name: 'Pause tracking' }).click()
+    const firstLookup = await unknown
+    const lost = operations.at(-1)!.command_id
+    expect(new URL(firstLookup.url()).pathname).toBe(prefix + '/commands/' + lost)
+    // The unknown command does not refresh the cut. Only the real route-owned
+    // feed can publish its committed pause while the original lookup is down.
+    await expect(page.getByRole('link', { name: 'View ' + title })).toContainText('Paused', { timeout: 20_000 })
+    const pending = page.waitForResponse(r => new URL(r.url()).pathname === prefix + '/commands/' + lost && r.status() === 503)
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await pending
+    await expect(page.getByText(lost, { exact: true })).toBeVisible()
+    await capture('unknown')
+    unlinkSync(flag('cut-lookup'))
+    const resolved = page.waitForResponse(r => new URL(r.url()).pathname === prefix + '/commands/' + lost && r.status() === 200)
+    await button('Check saved result').click()
+    const paused: SchemaCommandResult = await (await resolved).json()
+    expect(paused.record?.state).toBe('paused')
+    expect(paused.command_id).toBe(lost)
+    receipts.push(paused)
+    expect(operations).toHaveLength(2)
+    await expect(page.getByText(lost, { exact: true })).toHaveCount(0)
+    log('original recovered after reload', paused)
+
+    await choose('Revise scope')
+    await expect(page.getByRole('checkbox', { name: 'Resume after this scope revision.' })).not.toBeChecked()
+    await page.getByLabel('Outcome', { exact: true }).fill('Explain two examples from the chapter.')
+    await submit('Save revised scope', 'paused')
+    await verifyRestart(id, 'paused')
+    await choose('Resume tracking')
+    await submit('Resume tracking', 'waiting')
+    await choose('Cancel responsibility')
+    await submit('Cancel responsibility', 'cancelled')
+    await verifyRestart(id, 'cancelled')
+    await capture('cancelled')
+    await choose('Revise scope')
+    const reopen = page.getByRole('checkbox', { name: /Reopen this cancelled responsibility/ })
+    await expect(reopen).not.toBeChecked()
+    await expect(button('Save revised scope')).toBeDisabled()
+    await page.getByLabel('Title', { exact: true }).fill(title + ' (reopened)')
+    await reopen.check()
+    await submit('Save revised scope', 'waiting')
+    await ready(page.getByRole('heading', { name: title + ' (reopened)' }), false)
+    const final = await detail(id)
+    expect(final.scope.scope_version).toBe(3)
+    expect(final.history.map(h => h.reason)).toEqual(expect.arrayContaining([
+      'tracking_accepted', 'execution_unavailable', 'paused', 'scope_revised', 'resumed', 'cancelled', 'scope_reopened',
+    ]))
+    const last = receipts.at(-1)!
+    // Successful commands trigger a fresh snapshot that can supersede their own feed frame.
+    expect(await read(api, '/api/task-board')).toEqual(manualBoard)
+    await ready(button('Pause tracking'))
+    await capture('reopened')
+    await page.getByRole('heading', { name: 'History' }).scrollIntoViewIfNeeded()
+    await capture('history')
+    expect(operations.map(x => x.command.operation)).toEqual(['admit', 'pause', 'revise', 'resume', 'cancel', 'revise'])
+
+    // Replay committed changes from a cursor issued before both restarts.
+    const replay = await page.evaluate(async ({ url, finalCursor }) => {
+      return new Promise<string[]>((resolve, reject) => {
+        const s = new EventSource(url)
+        const seen: string[] = []
+        const timeout = setTimeout(() => { s.close(); reject(Error('replay timed out')) }, 15_000)
+        s.addEventListener('responsibility_changed', e => {
+          seen.push(e.lastEventId)
+          if (e.lastEventId === finalCursor) {
+            clearTimeout(timeout); s.close(); resolve(seen)
+          }
+        })
+        s.onerror = () => { clearTimeout(timeout); s.close(); reject(Error('replay failed')) }
+      })
+    }, { url: scoped('events', ws) + '&cursor=' + initial.cursor, finalCursor: last.cursor })
+    expect(replay).toEqual(receipts.map(r => r.cursor))
+    await expect.poll(() => events.map(e => JSON.parse(e).cursor)).toContain(last.cursor)
+    const bob = await playwright.request.newContext({ baseURL })
+    try {
+      await realLogin(bob, fixture.bob)
+      for (const [client, other] of [[api, separate], [bob, '']] as const) {
+        const otherSnapshot = await read<SchemaSnapshot>(client, scoped('snapshot', other))
+        expect(otherSnapshot.records.map(r => r.responsibility_id)).not.toContain(id)
+        for (const route of ['responsibilities/' + id, 'commands/' + lost]) {
+          const denied = await client.get(scoped(route, other))
+          expect(denied.status()).toBe(404)
+        }
+        const deniedControl = await client.post(scoped('commands', other), {
+          data: { ...operations[1], command_id: randomUUID() },
+        })
+        expect(deniedControl.status()).toBe(404)
+        const deniedFeed = await client.get(scoped('events', other) + '&cursor=' + last.cursor)
+        expect(deniedFeed.status()).toBe(403)
+        expect((await deniedFeed.json()).error.code).toBe('scope_denied')
+      }
+      expect((await bob.get(scoped('snapshot', ws))).status()).toBe(403)
+      expect((await detail(id))).toEqual(final)
+    } finally {
+      await bob.dispose()
+    }
+    expect(forbidden).toEqual([])
+    log('qualification', { project, browser: browser.version(), viewport: page.viewportSize(),
+      operations: operations.map(op => op.command.operation), replay, forbidden, routes: [...routes].sort() })
+  } catch (error) {
+    await capture('failure').catch(() => {})
+    log('failure', { location: page.url(), text: (await page.locator('body').innerText().catch(() => '')).slice(0, 2000),
+      routes: [...routes], forbidden })
+    throw error
+  }
+})
+

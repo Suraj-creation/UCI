@@ -1,0 +1,34 @@
+"""Private request capture and a port for the application's local native sources."""
+
+from contextlib import AbstractContextManager
+from typing import Protocol
+
+from pydantic import SecretStr, ValidationError
+
+from .models import ActorProof
+
+
+class AccessError(RuntimeError):
+    outcome = "not_applied"
+
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
+
+
+class NativeAccess(Protocol):
+    def current(self, proof: ActorProof, *, write: bool) -> AbstractContextManager: ...
+
+
+def capture_actor(*, principal_id: str, workspace_id: str, token: str, trusted_scope) -> ActorProof:
+    if not token or trusted_scope is None:
+        raise AccessError("authentication_required")
+    try:
+        return ActorProof(
+            principal_id=principal_id,
+            workspace_id=workspace_id,
+            token=SecretStr(token),
+            trusted_scope=trusted_scope,
+        )
+    except (ValidationError, TypeError):
+        raise AccessError("authentication_required") from None

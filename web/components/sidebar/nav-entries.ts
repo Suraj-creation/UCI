@@ -1,6 +1,7 @@
 import { LEARNING_HUB } from '@/lib/learning-routes'
 import {
   Bot,
+  ClipboardList,
   GraduationCap,
   HeartHandshake,
   House,
@@ -68,6 +69,7 @@ export const PRIMARY_NAV: NavEntry[] = [
     tooltipKey: 'kanban.intro',
     surfaces: ['chat'],
   },
+  { href: '/responsibilities', label: 'responsibilities.title', icon: ClipboardList, tooltipKey: 'responsibilities.navHint' },
   {
     href: '/co-writer',
     label: 'Co-Writer',

@@ -1,0 +1,310 @@
+{
+  "checked_at": "2026-11-03T16:44:29.891963+05:30",
+  "result": "PASS for scoped recovery documentation and historical EGM upstream-source provenance; UCI packet recovery BLOCKED",
+  "worktree": {
+    "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+    "branch": "work",
+    "head": "163b9d2df699a03f88bccab3158966e92e6aea3a",
+    "tracked_changes": [],
+    "staged_changes": [],
+    "untracked_records": [
+      "spec/egm/recovery/local_continuation_2026-11-03.md",
+      "spec/egm/recovery/local_continuation_2026-11-03_validation.json",
+      "spec/egm/recovery/recovery_attempt_2_2026-11-03.md",
+      "spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json"
+    ]
+  },
+  "original_checkout": {
+    "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+    "branch": "openui",
+    "head": "7addfd359c540fe82609612c9ca025414ced974a",
+    "changed_observed_fields": [
+      "status"
+    ],
+    "added_status_rows": [
+      "?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/verification-results.json"
+    ],
+    "removed_status_rows": [],
+    "scope": "HEAD, branch, tracked diff digest and semantic index-entry digest are preservation checks. A new untracked verification-results.json appeared in the separate openui checkout while recovery ran; no recovery command wrote it. Status inventory differences are retained as observations. Unrelated untracked contents were not read."
+  },
+  "historical_preservation": {
+    "paths_checked": 243,
+    "changed_paths": [],
+    "previous_local_records_preserved": [
+      "spec/egm/recovery/local_continuation_2026-11-03.md",
+      "spec/egm/recovery/local_continuation_2026-11-03_validation.json"
+    ],
+    "preservation_baseline_scratch": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-recovery-pass2-ivdsxnb4\\preservation_baseline.json",
+    "baseline_from_previous_attempt": true
+  },
+  "recovered_historical_egm_source": {
+    "source": "Upstream Git objects fetched at the historically reported full EGM pin, not original cloud installation bytes.",
+    "upstream": "https://github.com/google/elephant-goldfish-model",
+    "commit": "a119668d7dc5d558664ba711d4671d11fb7270a8",
+    "tree": "fef3d7c1677efc0bec6520d9b0d625b0c9f6215b",
+    "scratch_checkout": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-recovery-pass2-ivdsxnb4\\egm-a119668d",
+    "source_archive": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-recovery-pass2-ivdsxnb4\\egm-a119668d-source.tar",
+    "archive_sha256": "fb38ad68fa8df65849f99903e3e843410153a230e9a516391af783a0b321bfaf",
+    "archive_commit_header": "a119668d7dc5d558664ba711d4671d11fb7270a8",
+    "git_fsck_exit_code": 0,
+    "workflow_files": {
+      "skills/egm-brainstorm/SKILL.md": {
+        "sha256": "fb594315b47dca4bbea878fc77cec42a1a3ef8c75a8b903b1812260391a13ed9",
+        "git_blob": "b2772c74edc60f3abe8ff85517e7301bcbc50666",
+        "exact_git_and_archive_match": true,
+        "matches_current_installed_text_after_crlf_normalization": true
+      },
+      "docs/codex.md": {
+        "sha256": "a7390390c233ece29a2ee7508a8d328b6b4ee200f649417c097687c76f014ad0",
+        "git_blob": "ac90f90464a012faf6a1add49d329e73c2464b35",
+        "exact_git_and_archive_match": true,
+        "matches_current_installed_text_after_crlf_normalization": true
+      },
+      "docs/harnesses.md": {
+        "sha256": "d1e24628833a5f081285c1494d28422b30f17000aadf8b3c291cdae025eaadd6",
+        "git_blob": "7b6fecc77bc16232ee1f72bd6be48d78971a2b93",
+        "exact_git_and_archive_match": true,
+        "matches_current_installed_text_after_crlf_normalization": false
+      },
+      "resources/execution_instructions.md": {
+        "sha256": "06f0ee648efa2fefd79081d01f32c4930d709fa709df42d06a287f97a8582179",
+        "git_blob": "068fb8402db7783ba46be1eab95ea5baae7a018f",
+        "exact_git_and_archive_match": true,
+        "matches_current_installed_text_after_crlf_normalization": true
+      },
+      "plugin.json": {
+        "sha256": "227c4a9e4c337c6f43941287af5e6a09e6a247372ec6b98cca03f8ac0cf166e7",
+        "git_blob": "3c92f7d82df6c35df00158d323dbec269cd841b7",
+        "exact_git_and_archive_match": true,
+        "matches_current_installed_text_after_crlf_normalization": true
+      }
+    },
+    "provenance_limit": "Recovered upstream source at the historically reported pin. This is not recovery of the original cloud installation bytes, its runtime receipts, or the UCI feature packet.",
+    "archive_all_member_git_blob_checks": {
+      "members_checked": 229,
+      "mismatched_members": [],
+      "runtime_instruction_files_expected": 76,
+      "missing_runtime_instruction_files": []
+    }
+  },
+  "uci_recovery": {
+    "feature_packet_restored": false,
+    "original_cloud_installation_restored": false,
+    "original_feature_files_modified": [],
+    "t3_title_search": {
+      "all_projects": true,
+      "title_contains": "Set up UCI",
+      "count": 0
+    },
+    "t3_checkpoint_search": {
+      "query": "136bd41c",
+      "matches": "Current continuation only; no original source identified."
+    },
+    "environment_link_invocation": "t3_environment_link unavailable in this session; no original cloud filesystem access established.",
+    "retained_pull_request_refs": [
+      {
+        "ref": "refs/pull/1/head",
+        "sha": "7b9dd4466ba8f68303258828adce10d9565a2862"
+      },
+      {
+        "ref": "refs/pull/2/head",
+        "sha": "bcb8d7236da64d21aa65c1e60f6b303a1ec68913"
+      }
+    ],
+    "connected_repository_search": {
+      "query": "UCI",
+      "matched_repositories": [
+        "Suraj-creation/UCI"
+      ],
+      "archive_filter_applied": false,
+      "repository_forks_count": 0
+    },
+    "repository_actions_artifacts": {
+      "connector_listing": "Unsupported endpoint; read-only existing gh CLI fallback used.",
+      "command": "gh api repos/Suraj-creation/UCI/actions/artifacts",
+      "total_count": 0
+    },
+    "global_commit_prefix_searches": {
+      "192df887": {
+        "returned_count": 2,
+        "returned_candidates": [
+          {
+            "sha": "192df887f54a5de6940f34296cf935876ffd6231",
+            "repository": "Ronak-wappnet/Test-api",
+            "created_at": "2023-03-30T19:29:55.000+05:30"
+          },
+          {
+            "sha": "192df8870a955e12ddac3867b1780d9e957cdbe6",
+            "repository": "Beit-Hatfutsot/dbs-back",
+            "created_at": "2016-12-27T15:59:07.000+02:00"
+          }
+        ],
+        "assessment": "Returned candidates belong to unrelated repositories and predate the 2026-11-03 investigation; none accepted as recovered UCI history. Search is not exhaustive."
+      },
+      "d45c57e3": {
+        "returned_count": 2,
+        "returned_candidates": [
+          {
+            "sha": "d45c57e320236ea7b4dc03c710d0d85c54c61b9a",
+            "repository": "waghcwb/temp",
+            "created_at": "2022-03-12T19:58:06.000-03:00"
+          },
+          {
+            "sha": "d45c57e3927f05444a151fcc19090cf86d20a5cf",
+            "repository": "MigraineKR/jhs.status",
+            "created_at": "2026-07-22T04:23:31.000Z"
+          }
+        ],
+        "assessment": "Returned candidates belong to unrelated repositories and predate the 2026-11-03 investigation; none accepted as recovered UCI history. Search is not exhaustive."
+      },
+      "eef82138": {
+        "returned_count": 5,
+        "returned_candidates": [
+          {
+            "sha": "eef82138cf6dff0ab4b80465231c99dd924ad1c5",
+            "repository": "eagleck01/Nglb-415",
+            "created_at": "2026-09-26T17:25:10.000+08:00"
+          },
+          {
+            "sha": "eef821382279517daf12e72b87837db2c6cc7390",
+            "repository": "aprnabagchi-codingal/L8ACP",
+            "created_at": "2026-07-02T11:37:53.000+05:30"
+          },
+          {
+            "sha": "eef82138fcaeac3fcecd23c7bf90b8a3da836acc",
+            "repository": "zenon-capital-dev/partner-prosper-dash",
+            "created_at": "2026-05-19T11:43:35.000Z"
+          },
+          {
+            "sha": "eef821385750a3d395312c3e817f2cb7896417f8",
+            "repository": "mrantonyara/iOSWidgetUniversam",
+            "created_at": "2026-10-02T12:36:59.000+05:00"
+          },
+          {
+            "sha": "eef821388838b8a64c6737fcea35f19f94c0e0d2",
+            "repository": "johmanhenubrinoi/ludc",
+            "created_at": "2026-09-26T15:13:06.000Z"
+          }
+        ],
+        "assessment": "Returned candidates belong to unrelated repositories and predate the 2026-11-03 investigation; none accepted as recovered UCI history. Search is not exhaustive."
+      },
+      "136bd41c": {
+        "returned_count": 3,
+        "returned_candidates": [
+          {
+            "sha": "136bd41cd28a34e40a827b2152d23fd09937745e",
+            "repository": "TovarischSuhov/youtube_updater",
+            "created_at": "2026-09-21T23:12:37.000Z"
+          },
+          {
+            "sha": "136bd41c7d8a6136356254f6560e2bb52369e506",
+            "repository": "dukewf04/Academy_TOP",
+            "created_at": "2024-07-08T19:49:56.000+05:00"
+          },
+          {
+            "sha": "136bd41c2bb8e57739f9819a2eeb9136e9a0ec49",
+            "repository": "okinjp/tor_ips",
+            "created_at": "2024-06-24T15:00:43.000+09:00"
+          }
+        ],
+        "assessment": "Returned candidates belong to unrelated repositories and predate the 2026-11-03 investigation; none accepted as recovered UCI history. Search is not exhaustive."
+      }
+    },
+    "bounded_local_search": {
+      "roots": [
+        "C:/Users/Govin/Documents/ChatGPT",
+        "C:/Users/Govin/Documents/Codex",
+        "C:/Users/Govin/Downloads",
+        "C:/Users/Govin/Desktop/pocket_uci"
+      ],
+      "filename_terms": [
+        "durable-agent",
+        "persistent-personal-agent",
+        "u2_workload",
+        "goldfish_hypothesis",
+        "workflow_state",
+        "working_hypothesis",
+        "concepts_brief",
+        "handoff",
+        "136bd41c"
+      ],
+      "filename_matches": [],
+      "selected_export_text_marker_matches": [],
+      "additional_related_clone_matches": [],
+      "additional_clone_roots_include": "C:/Users/Govin/.codex/worktrees",
+      "archives_checked": [
+        {
+          "name": "THE_INEVITABLE.zip",
+          "members": 101,
+          "feature_filename_matches": []
+        },
+        {
+          "name": "universal_cognitive_surface_research.zip",
+          "members": 3,
+          "feature_filename_matches": []
+        },
+        {
+          "name": "academic_advisor_knowledge_package_verified.zip",
+          "members": 15,
+          "feature_filename_matches": []
+        }
+      ],
+      "scope_limit": "Targeted bounded search; no claim about every disk, unprovided archive or backup."
+    },
+    "local_transcript_search": {
+      "original_cloud_session_filenames_found": false,
+      "checkpoint_marker_hits": "Current T3 Code session only",
+      "current_session_meta": {
+        "id": "01a1a0eb-114a-76a3-8f09-865029cf8060",
+        "timestamp": "2026-11-03T10:18:42.510Z",
+        "cwd": "C:/Users/Govin/Desktop/deeptutor",
+        "originator": "T3 Code"
+      },
+      "original_conversation_recovered": false
+    },
+    "missing_source": "Original durable-agent at 136bd41c or verified descendant/archive including full spec/egm/persistent-personal-agent packet and original evidence/manifests.",
+    "permanent_deletion_claimed": false,
+    "owner_source_location_question": "Sent asynchronously during this attempt. No new source location supplied as of this record."
+  },
+  "new_documents": [
+    {
+      "path": "spec/egm/recovery/recovery_attempt_2_2026-11-03.md",
+      "sha256": "3c3de82f40ebcb0c6ee799d6a3a53de1b18b7f21e8043f520f14d284c4c44123"
+    },
+    {
+      "path": "spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json",
+      "own_hash_excluded": true
+    }
+  ],
+  "documentation_checks": {
+    "local_link_count": 5,
+    "local_link_errors": [],
+    "manual_review": "Historical source recovery is distinguished from original installation and UCI feature recovery. U2 approval, dissent and A-G remain unchanged; no stage transition or fabricated original manifest."
+  },
+  "checks": {
+    "work_branch_and_head_preserved": true,
+    "original_openui_branch_head_tracked_diff_and_index_preserved": true,
+    "all_243_preserved_paths_unchanged": true,
+    "no_tracked_changes": true,
+    "no_staged_changes": true,
+    "only_expected_four_untracked_records": true,
+    "new_local_links_resolve": true,
+    "new_markdown_fences_balanced": true,
+    "egm_archive_hash_matches": true,
+    "egm_archive_full_commit_matches": true,
+    "egm_all_archive_entries_matched_git_blobs": true,
+    "egm_runtime_instruction_files_complete": true,
+    "egm_git_fsck_passed": true,
+    "git_diff_whitespace_checks": true,
+    "new_record_whitespace_checks": true
+  },
+  "application_tests_run": [],
+  "acceptance_scenarios_run": [],
+  "new_goldfish_reviews": [],
+  "live_workload_actions": [],
+  "implementation_actions": [],
+  "commits_or_pushes": [],
+  "egm_stage_advanced": false,
+  "verification_script_scratch": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-recovery-pass2-ivdsxnb4\\verify_recovery2.py",
+  "next_action": "Obtain an accessible original durable workspace or verifiable export/ref. Verify feature provenance before authorized Step 3 refinement; retain the separate later artifact-alignment and EGM handoff gates."
+}

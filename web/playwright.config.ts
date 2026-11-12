@@ -25,8 +25,19 @@ export default defineConfig({
         "**/epub-reader.audit.ts",
         "**/e2e/turn-lifecycle.audit.ts",
         "**/e2e/multi-worker-turns.audit.ts",
+        "**/e2e/responsibility-lifecycle.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "responsibilities-desktop",
+      testMatch: "**/e2e/responsibility-lifecycle.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce" },
+    },
+    {
+      name: "responsibilities-mobile",
+      testMatch: "**/e2e/responsibility-lifecycle.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce" },
     },
     {
       name: "critical-turns",

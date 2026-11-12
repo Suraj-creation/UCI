@@ -7,6 +7,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from deeptutor.api.contracts.export import DeepTutorAPI
 from deeptutor.api.security_guard import install_security_guard
 from deeptutor.logging import configure_logging
 from deeptutor.services.config import (
@@ -124,6 +125,26 @@ async def lifespan(app: FastAPI):
     if application_container is None:
         application_container = get_application_container()
         app.state.application_container = application_container
+    from deeptutor.services.responsibility.stream import StreamRegistry
+
+    streams = app.state.responsibility_streams = StreamRegistry()
+    try:
+        async with _running_application(app, application_container):
+            try:
+                yield
+            finally:
+                app.state.ready = False
+                streams.close()
+                await application_container.responsibility_owner.close()
+    except BaseException:
+        # Includes startup failures after acquiring the native owner lock.
+        streams.close()
+        await application_container.close()
+        raise
+
+
+@asynccontextmanager
+async def _running_application(app: FastAPI, application_container):
     await application_container.start()
     from deeptutor.api.utils.progress_broadcaster import ProgressBroadcaster
     from deeptutor.api.utils.task_log_stream import get_task_stream_manager
@@ -402,7 +423,7 @@ async def lifespan(app: FastAPI):
 
 from deeptutor.services.workspace.activity import WorkspaceActivityMiddleware
 
-app = FastAPI(
+app = DeepTutorAPI(
     title="DeepTutor API",
     version="1.0.0",
     lifespan=lifespan,
@@ -560,6 +581,7 @@ from deeptutor.api.routers import (
     quiz_judge,
     reading,
     reading_extensions,
+    responsibilities,
     sessions,
     settings,
     skills,
@@ -581,6 +603,7 @@ from deeptutor.api.routers.file_library import router as file_library_router  # 
 from deeptutor.api.routers.multi_user import router as multi_user_router  # noqa: E402
 
 # Auth router is public — login/logout/register/status require no token
+app.include_router(responsibilities.router)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(outputs.router, prefix="/files/outputs", tags=["outputs"])
 app.include_router(

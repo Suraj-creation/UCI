@@ -1,6 +1,97 @@
 {
   "components": {
     "schemas": {
+      "AcceptedScope": {
+        "additionalProperties": false,
+        "properties": {
+          "completion_criteria": {
+            "items": {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Completion Criteria",
+            "type": "array"
+          },
+          "evaluation_expires_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Evaluation Expires At",
+            "type": "string"
+          },
+          "evaluation_profile_fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Evaluation Profile Fingerprint",
+            "type": "string"
+          },
+          "evaluation_profile_id": {
+            "const": "evaluation-v1",
+            "title": "Evaluation Profile Id",
+            "type": "string"
+          },
+          "execution_policy": {
+            "const": "tracking_only",
+            "title": "Execution Policy",
+            "type": "string"
+          },
+          "instance_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "outcome": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Outcome",
+            "type": "string"
+          },
+          "scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "evaluation_profile_id",
+          "evaluation_profile_fingerprint",
+          "evaluation_expires_at",
+          "title",
+          "outcome",
+          "completion_criteria",
+          "execution_policy",
+          "scope_version"
+        ],
+        "title": "AcceptedScope",
+        "type": "object"
+      },
+      "AccessLost": {
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "const": "access_lost",
+            "default": "access_lost",
+            "title": "Event",
+            "type": "string"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          }
+        },
+        "title": "AccessLost",
+        "type": "object"
+      },
       "ActionPayload": {
         "properties": {
           "locale": {
@@ -223,6 +314,37 @@
           "password"
         ],
         "title": "AdminCreateUserRequest",
+        "type": "object"
+      },
+      "Admit": {
+        "additionalProperties": false,
+        "properties": {
+          "accept_tracking": {
+            "const": true,
+            "title": "Accept Tracking",
+            "type": "boolean"
+          },
+          "operation": {
+            "const": "admit",
+            "title": "Operation",
+            "type": "string"
+          },
+          "request_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ScopeInput"
+          }
+        },
+        "required": [
+          "operation",
+          "request_id",
+          "scope",
+          "accept_tracking"
+        ],
+        "title": "Admit",
         "type": "object"
       },
       "AnnotationInfo": {
@@ -726,6 +848,157 @@
           "operation_id"
         ],
         "title": "AutoMarkResponse",
+        "type": "object"
+      },
+      "Availability": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "evaluation_expires_at": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evaluation Expires At"
+          },
+          "execution_supported": {
+            "const": false,
+            "default": false,
+            "title": "Execution Supported",
+            "type": "boolean"
+          },
+          "inspection_until": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Inspection Until"
+          },
+          "instance_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Instance Id"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "inspection",
+                  "evaluation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "principal_id": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Principal Id"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "store_epoch": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Store Epoch"
+          },
+          "tracking_supported": {
+            "title": "Tracking Supported",
+            "type": "boolean"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          }
+        },
+        "required": [
+          "mode",
+          "enabled",
+          "available",
+          "read_only",
+          "reason",
+          "tracking_supported"
+        ],
+        "title": "Availability",
         "type": "object"
       },
       "BilingualPairingInfo": {
@@ -1353,6 +1626,48 @@
         "title": "BulkCategoryRequest",
         "type": "object"
       },
+      "Cancel": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "operation": {
+            "const": "cancel",
+            "title": "Operation",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "operation"
+        ],
+        "title": "Cancel",
+        "type": "object"
+      },
       "CatalogPayload": {
         "properties": {
           "catalog": {
@@ -1518,6 +1833,51 @@
           "new_type"
         ],
         "title": "ChangeBlockTypeRequest",
+        "type": "object"
+      },
+      "ChangeEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "cursor": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Cursor",
+            "type": "string"
+          },
+          "event": {
+            "const": "responsibility_changed",
+            "default": "responsibility_changed",
+            "title": "Event",
+            "type": "string"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/ResponsibilitySummary"
+          },
+          "seq": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cursor",
+          "seq",
+          "command_id",
+          "record"
+        ],
+        "title": "ChangeEnvelope",
         "type": "object"
       },
       "ChannelOnboardingStartRequest": {
@@ -1791,6 +2151,170 @@
           "model"
         ],
         "title": "CodexReasoningEffortUpdate",
+        "type": "object"
+      },
+      "CommandEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "discriminator": {
+              "mapping": {
+                "admit": "#/components/schemas/Admit",
+                "cancel": "#/components/schemas/Cancel",
+                "pause": "#/components/schemas/Pause",
+                "resume": "#/components/schemas/Resume",
+                "revise": "#/components/schemas/Revise"
+              },
+              "propertyName": "operation"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Admit"
+              },
+              {
+                "$ref": "#/components/schemas/Pause"
+              },
+              {
+                "$ref": "#/components/schemas/Resume"
+              },
+              {
+                "$ref": "#/components/schemas/Cancel"
+              },
+              {
+                "$ref": "#/components/schemas/Revise"
+              }
+            ],
+            "title": "Command"
+          },
+          "command_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "protocol_version",
+          "command_id",
+          "command"
+        ],
+        "title": "CommandEnvelope",
+        "type": "object"
+      },
+      "CommandResult": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cursor"
+          },
+          "last_seq": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775806,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Seq"
+          },
+          "operation": {
+            "enum": [
+              "admit",
+              "pause",
+              "resume",
+              "cancel",
+              "revise"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "applied",
+              "rejected"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResponsibilitySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope_version": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775806,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Version"
+          },
+          "transition_ids": {
+            "items": {
+              "maximum": 9223372036854775806,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "title": "Transition Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "command_id",
+          "operation",
+          "outcome",
+          "reason",
+          "record",
+          "scope_version",
+          "transition_ids"
+        ],
+        "title": "CommandResult",
         "type": "object"
       },
       "CommitRequest": {
@@ -2893,6 +3417,36 @@
           "name"
         ],
         "title": "CreateWorkspacePayload",
+        "type": "object"
+      },
+      "CurrentVersions": {
+        "additionalProperties": false,
+        "properties": {
+          "control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Control Version",
+            "type": "integer"
+          },
+          "record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Record Version",
+            "type": "integer"
+          },
+          "scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Scope Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "record_version",
+          "scope_version",
+          "control_version"
+        ],
+        "title": "CurrentVersions",
         "type": "object"
       },
       "DailyUsage": {
@@ -4070,6 +4624,77 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistoryEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "command_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "committed_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Committed At",
+            "type": "string"
+          },
+          "control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Control Version",
+            "type": "integer"
+          },
+          "from_state": {
+            "$ref": "#/components/schemas/ResponsibilityState"
+          },
+          "reason": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Record Version",
+            "type": "integer"
+          },
+          "scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "to_state": {
+            "$ref": "#/components/schemas/ResponsibilityState"
+          },
+          "transition_seq": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Transition Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "transition_seq",
+          "from_state",
+          "to_state",
+          "scope_version",
+          "record_version",
+          "control_version",
+          "actor_id",
+          "command_id",
+          "reason",
+          "committed_at"
+        ],
+        "title": "HistoryEntry",
         "type": "object"
       },
       "ImaConfigUpdate": {
@@ -7262,6 +7887,48 @@
         "title": "PartnerSeatRetryRequest",
         "type": "object"
       },
+      "Pause": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "operation": {
+            "const": "pause",
+            "title": "Operation",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "operation"
+        ],
+        "title": "Pause",
+        "type": "object"
+      },
       "PauseBookRequest": {
         "properties": {
           "book_id": {
@@ -8745,6 +9412,327 @@
         "title": "ResolveRequest",
         "type": "object"
       },
+      "ResponsibilityDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntry"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "history_next_before": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775806,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History Next Before"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/ResponsibilitySummary"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AcceptedScope"
+          }
+        },
+        "required": [
+          "record",
+          "scope",
+          "history",
+          "history_next_before"
+        ],
+        "title": "ResponsibilityDetail",
+        "type": "object"
+      },
+      "ResponsibilityErrorDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "command_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Command Id"
+          },
+          "current_versions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentVersions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "not_applied",
+              "unknown"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "outcome"
+        ],
+        "title": "ResponsibilityErrorDetail",
+        "type": "object"
+      },
+      "ResponsibilityProtocolDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "access_lost": {
+            "$ref": "#/components/schemas/AccessLost"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "change": {
+            "$ref": "#/components/schemas/ChangeEnvelope"
+          },
+          "command": {
+            "$ref": "#/components/schemas/CommandEnvelope"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/ResponsibilityDetail"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ResponsibilityTransportError"
+          },
+          "protocol": {
+            "const": "responsibility-v1",
+            "default": "responsibility-v1",
+            "title": "Protocol",
+            "type": "string"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CommandResult"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot"
+          }
+        },
+        "required": [
+          "command",
+          "result",
+          "error",
+          "availability",
+          "snapshot",
+          "detail",
+          "change",
+          "access_lost"
+        ],
+        "title": "ResponsibilityProtocolDocument",
+        "type": "object"
+      },
+      "ResponsibilityState": {
+        "enum": [
+          "proposed",
+          "accepted",
+          "planning",
+          "running",
+          "waiting",
+          "paused",
+          "completed",
+          "partially_completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "ResponsibilityState",
+        "type": "string"
+      },
+      "ResponsibilitySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_commands": {
+            "items": {
+              "enum": [
+                "pause",
+                "resume",
+                "cancel",
+                "revise"
+              ],
+              "type": "string"
+            },
+            "title": "Allowed Commands",
+            "type": "array"
+          },
+          "blocker": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocker"
+          },
+          "control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Control Version",
+            "type": "integer"
+          },
+          "created_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Created At",
+            "type": "string"
+          },
+          "last_seq": {
+            "maximum": 9223372036854775806,
+            "minimum": 0,
+            "title": "Last Seq",
+            "type": "integer"
+          },
+          "record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Record Version",
+            "type": "integer"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ResponsibilityState"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "title",
+          "state",
+          "blocker",
+          "record_version",
+          "scope_version",
+          "control_version",
+          "created_at",
+          "updated_at",
+          "last_seq",
+          "allowed_commands"
+        ],
+        "title": "ResponsibilitySummary",
+        "type": "object"
+      },
+      "ResponsibilityTransportError": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ResponsibilityErrorDetail"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ResponsibilityTransportError",
+        "type": "object"
+      },
+      "Resume": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "operation": {
+            "const": "resume",
+            "title": "Operation",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "operation"
+        ],
+        "title": "Resume",
+        "type": "object"
+      },
       "ResumeBookRequest": {
         "properties": {
           "book_id": {
@@ -8828,6 +9816,62 @@
           "desired_retention"
         ],
         "title": "ReviewSettingsRequest",
+        "type": "object"
+      },
+      "Revise": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "operation": {
+            "const": "revise",
+            "title": "Operation",
+            "type": "string"
+          },
+          "reopen_cancelled": {
+            "default": false,
+            "title": "Reopen Cancelled",
+            "type": "boolean"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "resume_after_revision": {
+            "default": false,
+            "title": "Resume After Revision",
+            "type": "boolean"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ScopeInput"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "operation",
+          "scope"
+        ],
+        "title": "Revise",
         "type": "object"
       },
       "RoundSummaryRequest": {
@@ -9026,6 +10070,47 @@
           "recovery_interval_seconds"
         ],
         "title": "RuntimeStatus",
+        "type": "object"
+      },
+      "ScopeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "completion_criteria": {
+            "items": {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Completion Criteria",
+            "type": "array"
+          },
+          "execution_policy": {
+            "const": "tracking_only",
+            "title": "Execution Policy",
+            "type": "string"
+          },
+          "outcome": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Outcome",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "outcome",
+          "completion_criteria",
+          "execution_policy"
+        ],
+        "title": "ScopeInput",
         "type": "object"
       },
       "ServerPayload": {
@@ -9647,6 +10732,55 @@
           "ref"
         ],
         "title": "SkillInstallPayload",
+        "type": "object"
+      },
+      "Snapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Cursor",
+            "type": "string"
+          },
+          "instance_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "last_seq": {
+            "maximum": 9223372036854775806,
+            "minimum": 0,
+            "title": "Last Seq",
+            "type": "integer"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/ResponsibilitySummary"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "store_epoch": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Store Epoch",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "store_epoch",
+          "cursor",
+          "last_seq",
+          "records"
+        ],
+        "title": "Snapshot",
         "type": "object"
       },
       "SoulCreateRequest": {
@@ -47927,6 +49061,895 @@
         "summary": "Unlink Reading Session",
         "tags": [
           "reading"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/availability": {
+      "get": {
+        "operationId": "responsibility_v1_availability",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Availability",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/commands": {
+      "post": {
+        "operationId": "responsibility_v1_commands_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandEnvelope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Responsibility-Duplicate": {
+                "schema": {
+                  "enum": [
+                    "true",
+                    "false"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CommandResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ResponsibilityTransportError"
+                    }
+                  ],
+                  "title": "Response 409 Responsibility V1 Commands Post"
+                }
+              }
+            },
+            "description": "Conflict",
+            "headers": {
+              "X-Responsibility-Duplicate": {
+                "schema": {
+                  "enum": [
+                    "true",
+                    "false"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Post Command",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/commands/{command_id}": {
+      "get": {
+        "operationId": "responsibility_v1_command_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Command Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Command",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/events": {
+      "get": {
+        "operationId": "responsibility_v1_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": true,
+            "schema": {
+              "title": "Cursor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Detached change events or access_lost, with idle heartbeat comments."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Events",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{id}": {
+      "get": {
+        "operationId": "responsibility_v1_detail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "history_before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775806,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "History Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "history_limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "History Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Detail",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/snapshot": {
+      "get": {
+        "operationId": "responsibility_v1_snapshot_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Snapshot",
+        "tags": [
+          "responsibilities"
         ]
       }
     },

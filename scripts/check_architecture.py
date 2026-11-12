@@ -44,12 +44,14 @@ def _resolve_from_import(
     node: ast.ImportFrom,
 ) -> list[str]:
     if node.level == 0:
-        return [str(node.module or "")]
+        base = str(node.module or "")
+        return [base, *[f"{base}.{alias.name}" for alias in node.names if alias.name != "*"]]
     package = importer.split(".") if is_package else importer.split(".")[:-1]
     ascend = node.level - 1
     prefix = package[: max(0, len(package) - ascend)]
     if node.module:
-        return [".".join([*prefix, node.module])]
+        base = ".".join([*prefix, node.module])
+        return [base, *[f"{base}.{alias.name}" for alias in node.names if alias.name != "*"]]
     return [".".join([*prefix, alias.name]) for alias in node.names]
 
 
@@ -72,7 +74,7 @@ def collect_import_edges(project_root: Path) -> list[ImportEdge]:
                     node=node,
                 )
             for imported in imported_names:
-                if imported == "deeptutor" or imported.startswith("deeptutor."):
+                if imported:
                     edges.append(
                         ImportEdge(
                             importer=importer,
@@ -82,6 +84,25 @@ def collect_import_edges(project_root: Path) -> list[ImportEdge]:
                         )
                     )
     return edges
+
+
+RESPONSIBILITY_PACKAGE = "deeptutor.services.responsibility"
+RESPONSIBILITY_EFFECT_IMPORTS = (
+    "deeptutor.api", "deeptutor.app", "deeptutor.runtime.turn_engine",
+    "deeptutor.runtime.orchestrator", "deeptutor.runtime.registry",
+    "deeptutor.tools", "deeptutor.agents", "deeptutor.capabilities",
+    "deeptutor.services.llm", "deeptutor.services.embedding",
+    "deeptutor.services.search", "deeptutor.services.sandbox",
+    "deeptutor.services.subagent", "deeptutor.services.provider_registry",
+    "deeptutor.services.mcp", "deeptutor.services.partners",
+    "deeptutor.services.cron", "deeptutor.services.videogen", "deeptutor.services.voice",
+    "openai", "anthropic", "dashscope", "perplexity", "perplexityai",
+    "httpx", "requests", "aiohttp", "urllib.request", "subprocess",
+)
+
+
+def _within(module: str, prefix: str) -> bool:
+    return module == prefix or module.startswith(prefix + ".")
 
 
 def _layer(package_root: str) -> str:
@@ -148,7 +169,7 @@ def architecture_violations(project_root: Path) -> list[str]:
 
     for edge in edges:
         source = edge.importer_root
-        target = edge.imported_root
+        target = edge.imported_root if _within(edge.imported, "deeptutor") else ""
         if source == "core" and target in {"app", "api", "runtime", "services"}:
             reject(edge, "core may contain values/protocols only")
         if source == "app" and target == "api":
@@ -157,6 +178,27 @@ def architecture_violations(project_root: Path) -> list[str]:
             reject(edge, "domain/runtime code must not depend on API adapters")
         if source not in {"", "api", "app"} and target == "app":
             reject(edge, "domain/runtime code must not depend on the application facade")
+        in_responsibility = _within(edge.importer, RESPONSIBILITY_PACKAGE)
+        if in_responsibility and any(_within(edge.imported, prefix) for prefix in RESPONSIBILITY_EFFECT_IMPORTS):
+            reject(edge, "responsibility lifecycle must not depend on effectful executors/adapters")
+        if in_responsibility and _within(edge.imported, "sqlite3") and edge.importer != RESPONSIBILITY_PACKAGE + ".ledger":
+            reject(edge, "responsibility sqlite3 ownership belongs only to private ledger.py")
+        if not in_responsibility and _within(edge.imported, RESPONSIBILITY_PACKAGE + ".ledger"):
+            reject(edge, "canonical ledger is private; adapters must use the owner port")
+
+    # A syntactic backdoor through owner._ledger is still a storage dependency,
+    # even when no explicit ledger import appears in the adapter source.
+    for path in sorted((project_root / "deeptutor").rglob("*.py")):
+        if "tests" in path.parts or "__pycache__" in path.parts:
+            continue
+        importer, _ = _module_name(path, project_root)
+        if not (_within(importer, "deeptutor.api") or _within(importer, "deeptutor.app")):
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and node.attr in {"_ledger", "_conn", "_connection", "raw_connection"}:
+                edge = ImportEdge(importer, node.attr, path, node.lineno)
+                reject(edge, "application adapters cannot access raw canonical storage")
 
     graph: dict[str, set[str]] = {
         "core": set(),
@@ -165,6 +207,8 @@ def architecture_violations(project_root: Path) -> list[str]:
         "adapter": set(),
     }
     for edge in edges:
+        if not edge.imported.startswith("deeptutor."):
+            continue
         source_layer = _layer(edge.importer_root)
         target_layer = _layer(edge.imported_root)
         if source_layer != target_layer:

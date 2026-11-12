@@ -70,3 +70,17 @@ Disposition for every row: **addressed in the proposed concept; implementation a
 - [Owner decisions and open U1-U7](workflow_state.md)
 
 Each capability has a proposed contract and future verification path. This mapping is completeness of planned coverage, not a passing implementation report or a new Goldfish synthesis.
+
+## Corrective LR follow-up (2026-11-04)
+
+The original mappings and GF dispositions above are retained. This additive author mapping applies to the corrective Step 3 candidate, not the frozen independent review's verdict. [D01-D04](concepts_brief.md#key-decisions--staging-for-next-steps) retain their actual governing dispositions. [The historical review](refinement_review.md) is unchanged; [current dispositions and limitations](corrective-refinement-2026-11-04/lr_dispositions.md) identify what still applied to the later repository bytes.
+
+| Finding | Affected existing obligations | Current contract | Specified evidence, not executed |
+| --- | --- | --- | --- |
+| LR-01 | CAP-01/04/06/08; REF-01; GF-02/12 | [Scope revisions](execution_and_security.md#scope-revisions-and-subordinate-records): accepted revision preserves pause; distinct versioned resume, expected-version race denial | [B-LR01](acceptance_plan.md#b-lr01-paused-scope-revision): admit while paused, explicit combined resume, stale/concurrent command and retained safeguards |
+| LR-02 | CAP-02/04/05/06; REF-02/03/05; GF-04/05/09 | [Worker authority](execution_and_security.md#worker-authority-and-attempts): mandatory new-dispatch fencing; separate original-effect reconciliation within provider scope/retention | [B-LR02](acceptance_plan.md#b-lr02-stale-worker-new-effect-dispatch): replaced A sends a different new action, denied before provider; unchanged effect count; earlier authorized effect finishes late |
+| LR-03 | CAP-01/04/08; REF-01/03; GF-09/11/12 | [Lifecycle](concepts_brief.md#parent-responsibility-lifecycle) and [assurance](concepts_brief.md#assurance-and-user-control): running is outstanding execution, ownership/health/freshness separate | [B-LR03](acceptance_plan.md#b-lr03-outstanding-execution-without-current-worker-ownership): expired lease, no replacement, unknown effect, stale host; waiting and eligible recovery |
+| LR-04 | CAP-01/04/06; REF-01/03; GF-04/06/12 | [Closure guards](execution_and_security.md#completion-and-closure-guards): explicitly bounded terminal maintenance of original effects, retained authority/reserve, no forward restart | [B-LR04](acceptance_plan.md#b-lr04-limited-reconciliation-after-terminal-partialfailure-closure): partial/failed late receipt, no reopen/replacement, unavailable lookup and exhausted reserve |
+| LR-05 | CAP-01/04/08; REF-03; GF-09/11 | [Persistence A/B/C](concepts_brief.md#persistence-recovery-and-availability): retain responsibility within qualified boundary; progress only with infrastructure | Existing B availability and G freshness assertions retained; opening and A/B/C wording unchanged |
+
+U2/LOCAL-W01 through LOCAL-W20, all A-G scenarios and GF-01 through GF-12 retain their prior evidence/status. These additions specify acceptance evidence; they do not pass a scenario, close a historical finding or qualify a runtime.

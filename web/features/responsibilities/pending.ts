@@ -1,0 +1,145 @@
+import type { SchemaCommandEnvelope } from '@/contracts/generated/api'
+import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
+import { uuid, type BrowserOwner } from './model'
+export type Pending = {
+  command_id: string
+  request_id?: string
+  target_id?: string
+  operation: SchemaCommandEnvelope['command']['operation']
+  created_at: number
+}
+function prefix(principal: string) {
+  return 'deeptutor.responsibilities.v1.' + encodeURIComponent(principal) + '/'
+}
+function key(owner: BrowserOwner) {
+  return prefix(owner.principal) + encodeURIComponent(owner.workspace)
+}
+function storage<T>(fn: (store: Storage) => T): T {
+  try {
+    return fn(window.sessionStorage)
+  } catch {
+    throw Error('storageUnavailable')
+  }
+}
+export function newId() {
+  const source = globalThis.crypto
+  let bytes: Uint8Array
+  try {
+    if (source?.randomUUID) {
+      const id = source.randomUUID()
+      if (uuid(id)) return id
+    }
+    if (!source?.getRandomValues) throw Error()
+    bytes = source.getRandomValues(new Uint8Array(16))
+  } catch {
+    throw Error('randomnessUnavailable')
+  }
+  bytes[6] = (bytes[6] & 15) | 64
+  bytes[8] = (bytes[8] & 63) | 128
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join('-')
+}
+function valid(v: unknown): v is Pending {
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    !('operation' in v) ||
+    !('command_id' in v) ||
+    !uuid(v.command_id) ||
+    !('created_at' in v) ||
+    !Number.isSafeInteger(v.created_at) ||
+    Object.keys(v).length !== 4
+  )
+    return false
+  if (v.operation === 'admit') return 'request_id' in v && uuid(v.request_id)
+  return (
+    ['pause', 'resume', 'revise', 'cancel'].some(op => op === v.operation) &&
+    'target_id' in v &&
+    uuid(v.target_id)
+  )
+}
+export function listPending(owner: BrowserOwner): Pending[] {
+  return storage(store => {
+    const raw = store.getItem(key(owner))
+    if (raw === null) return []
+    const values: unknown = JSON.parse(raw)
+    if (
+      !Array.isArray(values) ||
+      values.length > 8 ||
+      !values.every(valid) ||
+      new Set(values.map(r => r.command_id)).size !== values.length
+    )
+      throw Error()
+    return values
+  })
+}
+export function remember(owner: BrowserOwner, env: SchemaCommandEnvelope): Pending {
+  const rows = listPending(owner)
+  if (rows.length >= 8 || rows.some(p => p.command_id === env.command_id))
+    throw Error('pendingLimit')
+  const cmd = env.command
+  const pending = {
+    command_id: env.command_id,
+    operation: cmd.operation,
+    created_at: Date.now(),
+    ...(cmd.operation === 'admit'
+      ? { request_id: cmd.request_id }
+      : { target_id: cmd.responsibility_id }),
+  }
+  if (!valid(pending)) throw Error('randomnessUnavailable')
+  storage(store => store.setItem(key(owner), JSON.stringify([...rows, pending])))
+  return pending
+}
+export function forget(owner: BrowserOwner, commandId: string) {
+  const left = listPending(owner).filter(p => p.command_id !== commandId)
+  storage(store =>
+    left.length ? store.setItem(key(owner), JSON.stringify(left)) : store.removeItem(key(owner))
+  )
+}
+export function clearPrincipal(principal: string) {
+  storage(store => {
+    const owned = prefix(principal)
+    for (let i = store.length - 1; i >= 0; i--) {
+      const k = store.key(i)
+      if (k?.startsWith(owned)) store.removeItem(k)
+    }
+  })
+}
+// Keep the logout listener alive across route unmounts. Only the verified owner
+// string is captured in this browser tab; a principal event releases the listener.
+let watchedPrincipal: string | null = null
+export function watchPendingOwner(principal: string) {
+  if (
+    typeof window === 'undefined' ||
+    watchedPrincipal === principal ||
+    recoveryPrincipal() !== principal
+  )
+    return
+  watchedPrincipal = principal
+  const boundary = () => {
+    if (recoveryPrincipal() === principal) return
+    window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
+    if (watchedPrincipal === principal) watchedPrincipal = null
+    try {
+      clearPrincipal(principal)
+    } catch {
+      /* Retry removal on the next verified owner boundary. */
+    }
+  }
+  window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
+}
+export function clearOtherPrincipals(principal: string) {
+  storage(store => {
+    for (let i = store.length - 1; i >= 0; i--) {
+      const k = store.key(i)
+      if (k?.startsWith('deeptutor.responsibilities.v1.') && !k.startsWith(prefix(principal)))
+        store.removeItem(k)
+    }
+  })
+}

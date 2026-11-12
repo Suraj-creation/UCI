@@ -13,6 +13,7 @@ import threading
 from typing import Any
 
 from deeptutor.services.file_io import atomic_write_text
+from deeptutor.services.responsibility.arbitration import CONTROL
 
 from .identity import get_user_by_id
 from .paths import SYSTEM_ROOT, ensure_system_dirs
@@ -267,6 +268,7 @@ def _validated_grant(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     return grant
 
 
+@CONTROL.source_update()
 def _write_grant(
     user_id: str, payload: dict[str, Any], *, with_receipt: bool
 ) -> tuple[dict[str, Any], GrantWriteReceipt | None]:
@@ -298,6 +300,7 @@ def save_grant_with_receipt(
     return grant, receipt
 
 
+@CONTROL.source_update()
 def restore_grant_if_unchanged(user_id: str, receipt: GrantWriteReceipt) -> bool:
     """Restore a failed transaction only while its own write is current."""
     path = grant_path(user_id)

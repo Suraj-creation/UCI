@@ -1,12 +1,114 @@
 # Remaining owner decisions and next EGM gate
 
-Date: 2026-11-04. Status: D01-B admission, D02-A availability, D03-B ledger arrangement and D04 E-A initial execution direction approved; D05 is the single active gate. D03 engine/design/qualification and D06 handoff remain open. [Section approval](alternatives_owner_approval.md), [D01](decisions/d01_independent_admission.md), [D02](decisions/d02_host_dependent_recovery.md), [D03](decisions/d03_dedicated_embedded_ledger.md), [D04](decisions/d04_native_bounded_execution.md), [approved draft](../../design_draft.md), [current verification](d04_validation.json).
+## Current continuation: Slice 1 implementation design baseline approved (2026-11-07)
+
+[The owner's Option 1 approval](../implementation/slice_01_owner_approval_2026-11-07.md) closes review of the exact Slice 1 plan and its incorporated bindings/file inventory. The plan/full draft and all prior decisions/approvals/evidence retain their exact bytes. This is scoped first-slice design approval, not whole-AVEN completion or runtime qualification.
+
+Coding awaits the separate explicit go-ahead retained in the reviewed gate and plan. No new design question is introduced by this receipt. On implementation authorization, use the approved inventory/tasks and declare any required plan change before expanding work; preserve full remaining AVEN requirements and the qualified-runtime acceptance gate. [Fresh verification](../implementation/slice_01_approval_validation_2026-11-07.json) records this approval-only update. No production source/database/environment or Git history operation occurs here.
+
+
+## Current continuation: reviewed Slice 1 implementation plan proposed (2026-11-07)
+
+[The owner explicitly switches delivery to reviewed slices](slice_by_slice_owner_direction_2026-11-07.md), authorizing a scoped first-lifecycle implementation plan before whole-platform finalization while preserving all approved decisions/requirements. No coding authorization is inferred.
+
+[The proposed file-complete plan](../implementation/slice_01_lifecycle_plan.md) supplies one exact file list, concrete slice/runtime/API/source-ordering bindings, eight tasks and required acceptance evidence. [The formal scoped Step 5 section](../../design_draft.md#detailed-implementation-plan-slice-1-responsibility-lifecycle) incorporates exact artifact hashes and preserves the full prior approved draft. These new concrete plan bindings await this owner review; they are not silently labeled earlier approvals.
+
+The current single gate is approve this exact Slice 1 plan as the reviewed design baseline or request revisions. No separate execution-method/implementation dispatch is substituted for review. [Verification](../implementation/slice_01_plan_validation_2026-11-07.json) covers paths/source/coverage/preservation only, with the unqualified current SQLite runtime disclosed. Subsequent coding still requires explicit go-ahead; production activation/full AVEN qualification remains separate. Earlier register/decision/approval/evidence bodies remain preserved below.
+
+
+## Current continuation: HTTP/SSE public profile selected; coding not authorized (2026-11-07)
+
+[The new D08 follow-up](decisions/d08_http_reads_sse_changes.md) records the explicit HTTP command/read plus SSE change profile and retained WS alternative. It selects no private worker protocol, public hosting/auth provider or actual issuing/confinement mechanism. The formal draft and all previous decisions/approvals remain unchanged.
+
+The owner requests a plain account of progress and implementation timing. The current full-spec-first EGM process has not reached Step 5/file-complete planning, final review or implementation authorization. That question supplies no new approval to code or silently replace the process. A bounded lifecycle slice is the existing proposed first implementation target; any change to earlier slice-by-slice implementation requires an explicit workflow decision, preserving the complete requirements and reviewing the concrete slice plan. [Current verification](http_sse_choice_validation_2026-11-07.json) binds this minimal record update. Previous register bodies remain preserved below.
+
+
+## Current continuation: handoff section approved; D08 public transport unselected (2026-11-07)
+
+[The new exact-byte approval receipt](control_handoff_owner_approval_2026-11-07.md) records approval of the deployment-wide control/effect-handoff candidate without changing the formal draft. All previous directions and approvals retain their actual scopes; concrete issuing and other runtime bindings are not qualified by section approval.
+
+[The next owner gate](interface_transport_gate_2026-11-07.md) develops D08's expressly reserved client-facing transport/API style. Option 1 uses HTTP commands and canonical snapshot/disposition reads with SSE changes; Option 2 uses a separate bidirectional WS responsibility protocol for commands/queries/replies/changes. Neither profile is selected or ranked. Existing turn protocol/lifecycle stays separate and compatible, and D07 polling remains worker discovery rather than a user feed.
+
+[Fresh verification](interface_transport_gate_validation_2026-11-07.json) binds preservation and bounded source evidence. The answer will not select worker-to-owner transport, public adapter process placement, external permission bridge, provider adapter, Step 5 or implementation. Derive the chosen public command/snapshot/change contract only after the owner answer and present any resulting formal section at its own gate. Previous register/decision/research/validation bytes remain preserved below.
+
+
+## Current continuation: global arbitration decided; logical handoff section pending (2026-11-07)
+
+[The new scope receipt](decisions/d06_deployment_wide_arbitration.md) records the owner's explicit deployment-wide arbitration selection and its cross-account contention cost. The overlapping-authority-key alternative is retained, not a fallback. This does not change database/process/worker placement, ownership, complete mediation or stop-confirmed recovery.
+
+The authorized derivation appends [the integrated control/effect-handoff continuation](../../design_draft.md#technical-plan-continuation-deployment-wide-control-and-effect-handoff). The old 143,819-byte approved draft remains an exact prefix. The new candidate proposes guarded transaction-to-issue ownership, bounded setup and cleanup, original durable uncertainty and route-specific qualification; it is not approved by the scope answer. [Fresh verification](d06_handoff_validation_2026-11-07.json) identifies the exact candidate and preserves prior records.
+
+The current single gate is approve or request revisions to this bounded formal continuation. Its actual-hook, time/external-revocation, credential/egress and concrete runtime bindings remain qualification/design blockers; no new trust/dependency/support boundary or implementation is selected. All previous receipts/approvals/research/validations and earlier register bodies remain unchanged below, with their historical snapshot meanings.
+
+
+## Current continuation: transaction discipline approved; D06 arbitration scope unselected (2026-11-07)
+
+[The new exact-byte section receipt](deployment_discipline_owner_approval_2026-11-07.md) records approval of the deployment-wide identity/transaction discipline candidate without changing the formal draft. All selected D01-D14/follow-up directions and earlier approvals remain governing at their limited scopes.
+
+[The next D06 owner gate](d06_control_send_scope_gate_2026-11-07.md) compares one deployment-wide same-process control/send arbitration boundary with overlapping boundaries for the complete trusted authority dependency set plus deployment recovery exclusion. Neither is selected or ranked. Both preserve one canonical SQLite database and the selected owner/dispatcher process; neither permits an old committed intent/cached permit, unmediated external revocation or unfinished async task to stand in for actual current-authority handoff.
+
+[Fresh approval/gate verification](d06_ordering_gate_validation_2026-11-07.json) retains exact identities and a new bounded abstract ordering/key-coverage exercise. Its conditional results do not prove real adapter/clock/credential/OS behavior. The selected scope must later yield a concrete qualified protocol, with a separate owner gate for any new material trust/dependency/support boundary. No new formal section, Step 5, complete specification, runtime capability or implementation is approved here. Prior register bodies and evidence remain unchanged below.
+
+
+## Current continuation: deployment-wide database selected; derived section awaiting approval (2026-11-07)
+
+[The exact owner receipt](decisions/d03_deployment_wide_canonical_database.md) selects Option 1 of the physical canonical transaction/accounting gate: one deployment-wide SQLite database mediated by the qualified UCI owner. Every supported bundle includes all affected authoritative records in one transaction. Logical scope/access remains independent; external conversation/artifact/memory ownership and no direct worker storage access remain governing. The alternative is retained for explicit reconsideration, not fallback.
+
+The authorized derivation appends [deployment-wide identity and transaction discipline](../../design_draft.md#technical-plan-continuation-deployment-wide-identity-and-transaction-discipline). It proposes trusted mappings, commit constraints, original-command/connection ownership, bounded contention/recovery and objective future tests without selecting physical implementation or final send ordering. [Fresh verification](deployment_domain_validation_2026-11-07.json) binds the exact unapproved candidate and preserves the full earlier approved prefix and prior decision bodies.
+
+The current single gate is section approval or requested revision of that candidate. The domain choice itself is not reopened, and no further architecture is selected by deriving these contracts. The complete specification/Step 5/runtime qualification/implementation remain unapproved. Historical pending narratives below, including the earlier domain-choice gate and research checkpoint, retain their exact bytes and snapshot meanings.
+
+
+## Current continuation: exact section approved; transaction-domain choice pending (2026-11-07)
+
+[The owner approval receipt](canonical_continuation_owner_approval_2026-11-07.md) records the explicit approval of the exact canonical identity/transaction/stop-confirmed recovery continuation. This closes that section gate only. Approved draft bytes and all D01-D14/follow-up bodies remain unchanged; the older pending narratives below remain historical.
+
+[New pinned reference and UCI research](../research/2026-11-07/provenance.md) supplies additional static source evidence under EGM and the installed Lean REA skill. [The capability/reuse/readiness delta](../research/2026-11-07/reconciliation.md) preserves the 81-row assessment and all requirement IDs/statuses; it adopts no dependency or authority.
+
+The next unselected consequential choice is [physical canonical transaction/accounting domain](canonical_transaction_domain_gate_2026-11-07.md). Option 1 uses one deployment-wide canonical SQLite database; Option 2 partitions the one canonical ledger into closed accounting domains whose required bundles each remain in one database. Neither means workspace-local independent budget counters or multiple competing authorities. The owner chooses the consistency/operating boundary; derived schema names/indexes follow as engineering. [Fresh verification](continuation_research_validation_2026-11-07.json) binds this checkpoint. No new formal section, Step 5, implementation or runtime qualification is approved.
+
+
+## Current continuation: stop-confirmed recovery selected; section approval pending (2026-11-07)
+
+The owner explicitly chooses [single-host, stop-confirmed recovery](decisions/d03_single_host_stop_confirmed_recovery.md), with operator-assisted reconciliation where needed before restore execution. The independent live-fencing alternative remains available only for explicit reconsideration. Earlier decision bodies and receipts are unchanged.
+
+The next gate is review of [the appended Technical Plan continuation](../../design_draft.md#technical-plan-continuation-canonical-identity-transactions-and-stop-confirmed-recovery). It derives canonical scoped identities, constraints, atomic command bundles, concurrency/version and closed startup/restore contracts. It preserves the entire prior approved full draft as an exact prefix and leaves consequential physical storage/authority/protocol/cross-store bindings explicitly open. [Fresh verification](d03_recovery_validation.json) records the new candidate/section identity and preservation checks. The source skill requires section review after this update; no further architectural choice is answered by preparing it.
+
+Approval is limited to the exact continuation, not a complete physical schema, final effect-handoff mechanism, complete specification, Step 5, runtime qualification or implementation. Earlier current/pending labels below retain their checkpoint meanings.
+
+## Current continuation: WAL/FULL selected; owner recovery pending (2026-11-07)
+
+[The new D03 profile receipt](decisions/d03_wal_full_profile.md) records the owner's explicit WAL + FULL choice, checkpoint/WAL-file/backup requirements and retained rollback alternative. The profile's choice is closed; its concrete storage, connection, transaction and failure qualification remains open. Earlier engine/profile/placement decisions and all original register bodies remain unchanged.
+
+[The readiness delta and exclusive-owner recovery gate](owner_recovery_gate_2026-11-07.md) follow order 2 of the preserved readiness assessment. The next owner choice is single-host ownership with stop-confirmed recovery, or automatic reassignment through an independent live fencing authority. Neither is selected or defaulted. This changes operating/trust boundaries; exact implementation APIs and numeric tuning remain engineering/configuration work within the eventual choice. Neither a file lock, lease expiry nor restored counter alone establishes all required authority/current-control guarantees.
+
+[Fresh verification](wal_profile_validation_2026-11-07.json) preserves approved content and earlier artifacts. No later architecture choice, formal section, Step 5 transition, implementation, activation, staging or commit is approved by the WAL selection. The earlier current/pending entries below remain historical.
+
+## Current continuation: D06 placement selected; SQLite profile pending (2026-11-07)
+
+The owner's explicit [D06 placement decision](decisions/d06_colocated_ledger_dispatcher.md) selects the same qualified UCI process as the ledger owner, preserving separate logical roles, current-authority control/send ordering, complete mediation, crash reconciliation and transactions ended before network operations. The separate-process placement is retained for explicit reconsideration. [Receipt verification](d06_placement_validation.json) preserves the preceding 315-file specification baseline.
+
+[The readiness matrix and design path](implementation_readiness_2026-11-07.md) distinguish recorded directions from incomplete contracts, missing configuration and future qualification. They map all requested requirement families and order remaining work. The next single owner gate is [SQLite journal and durability profile](implementation_readiness_2026-11-07.md#next-single-owner-gate-sqlite-journal-and-durability-profile), already reserved in the SQLite receipt: WAL with commit synchronization, or rollback journal with directory synchronization, both subject to qualified storage assumptions. Neither is selected, ranked or activated. [Current verification](readiness_validation_2026-11-07.json) checks preservation and matrix traceability.
+
+All earlier decision bodies, receipts, approved draft/concept and evidence remain unchanged. D06 placement alone does not select the final ordering/fencing protocol, storage settings, public/internal transport, memory-publication or backup participant mechanism. Step 5, complete-specification approval, independent review and implementation remain separate gates. Earlier pending labels below are historical.
+
+## Current continuation: SQLite selected; dispatcher/ledger-owner boundary pending (2026-11-07)
+
+The owner-supplied continuation handover explicitly selects **Option 1, SQLite relational ledger**, behind the previously selected ledger-owning UCI process. [The new D03 engine receipt](decisions/d03_sqlite_relational_ledger.md) records the instruction's provenance, all ten exact design requirements, direct-worker-access prohibition and retained LMDB alternative. [Technical reconciliation](d03_sqlite_reconciliation_2026-11-07.md) separates required canonical transactions from projections, external dispatch and multi-store recovery, and classifies remaining owner decisions, planning, configuration, qualification and deferred capabilities. [Fresh documentation verification](d03_engine_validation.json) checks preservation separately from historical results.
+
+The next single owner gate is [D06 dispatcher versus ledger-owner process boundary](decisions/d03_sqlite_relational_ledger.md#next-required-owner-gate-d06-dispatcher-and-ledger-owner-process-boundary): same qualified UCI process or distinct qualified UCI processes with a qualified owner-mediated handoff protocol. Neither is selected or ranked. This dependency-based order follows Rule 13 and the expressly reserved D03/D06 boundaries; EGM does not prescribe this AVEN-specific ordering. Neither choice can replace current-authority checks with a cached permit or hold database locks across provider dispatch.
+
+D01-D14, D03 access, the approved draft, original register bodies and earlier evidence remain unchanged. All engine/version/schema/journal/sync/storage/connection/transaction/process/host/topology bindings beyond the selected engine remain open at their recorded scope. Missing operational inputs can be required configuration that blocks affected work; material architectural alternatives still need owner choice. The full Implementation Specification remains incomplete and unapproved; Step 5, runtime implementation/qualification, activation and commits remain unauthorized.
+
+## Preserved prior register checkpoint (2026-11-05)
+
+Date: 2026-11-05. Status: D01-B through D14 primary directions and D03's mediated-owner access follow-up are approved at their recorded scope. One ledger-owning UCI process mediates authenticated commands/queries; other workers cannot open/read/write ledger storage directly. The next single gate is D03's embedded engine, with SQLite and LMDB unselected. [D01](decisions/d01_independent_admission.md), [D02](decisions/d02_host_dependent_recovery.md), [D03](decisions/d03_dedicated_embedded_ledger.md), [D04](decisions/d04_native_bounded_execution.md), [D05](decisions/d05_separately_provisioned_workers.md), [D06](decisions/d06_trusted_uci_dispatcher.md), [D07](decisions/d07_canonical_polling.md), [D08](decisions/d08_separate_responsibility_interface.md), [D09](decisions/d09_reusable_bounded_standing_admission.md), [D10](decisions/d10_shared_account_aggregate_ceiling.md), [D11](decisions/d11_durable_scoped_memory_write_owner.md), [D12](decisions/d12_record_class_lifetimes.md), [D13](decisions/d13_per_surface_exact_action_approval.md), [D14](decisions/d14_coordinated_backup_boundary.md), [mediated access and engine gate](decisions/d03_ledger_owner_access.md), [engine evidence](d03_engine_evidence_2026-11-05.md), [approved draft](../../design_draft.md), [current verification](d03_access_validation.json).
 
 ## Source of truth and decision procedure
 
-The approved Q1-Q3 Technical Plan and Alternatives Considered at `bc852c5f3732ece97c522bac6397c145ccd9e561` remain unchanged. Later explicit D01-D04 receipts govern admission, availability, ledger arrangement and the E-A initial execution direction. They are owner addenda, not rewrites of approved bodies or evidence of implementation readiness/qualification. No engine, worker, provider, transport or D06 protocol is inferred. Installed `egm-draft` rule 13 requires owner-choice gates; Step 5 remains separately unauthorized and needs impactful decisions resolved.
+The approved historical Q1-Q3/Alternatives bodies and Technical Plan reconciliation remain byte-identical. Explicit owner receipts govern the recorded directions and the newly chosen canonical-access boundary; they are addenda, not rewrites or integrated qualification. Ledger ownership does not automatically host the dispatcher, memory writer, public API or UI. No engine/schema/path, concrete process/transport/host/provider/topology, shared-filesystem support, numeric recovery/policy value, backup mechanism/product or live activation is inferred. Installed `egm-draft` rule 13 reserves consequential alternatives to the owner; Step 5 remains separately unauthorized and needs impactful choices resolved.
 
-The next primary gate is **D05 only**, using the existing worker-placement/lifetime question below. D01/D02, D03's arrangement and D04's E-A direction are decided. D03 engine/schema/configuration/concurrency/restore qualification and D06 handoff remain open; D05-D14 are not simultaneous requests. E-A does not determine worker placement. These coupled choices still block implementation-ready planning. IDs/order are administrative rather than plugin-prescribed infrastructure choices. Preserved earlier entries retain their recorded dependency/selection wording; later receipts/current state identify the owner addenda. Silence is not consent.
+The next required gate is **D03 embedded ledger engine**, already reserved by the D03 receipt and now compared through bounded repository/primary-document evidence. SQLite relational transactions and LMDB transactional key/value records are unranked, unselected candidates behind the chosen ledger owner. D03-B and D01-D14 remain settled; no engine follows automatically from current dependencies. Concrete schema/transaction/fencing/command bindings and all recorded qualification/policy inputs remain dependencies, not hidden implementation choices. Missing policy values may be validated required configuration that blocks affected execution; architecture with multiple material answers still returns to rule 13. No Step 5 or full-specification approval is inferred. Original decision bodies from D01 onward remain unchanged checkpoints; current receipts/metadata govern later choices. Silence is not consent.
 
 Every candidate retains UCI responsibility authority, the five pillars, all CAP obligations, U2/twenty LOCAL-W checks, A-G and the existing GF statuses. Qualified dispatch, scoped authority, bounded work, explicit uncertainty and meaningful assurance are constraints; no option may waive them.
 

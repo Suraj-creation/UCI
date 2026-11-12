@@ -44,7 +44,8 @@ function localNetworkHosts() {
   return hosts;
 }
 
-const SETTINGS_DIR = path.resolve(__dirname, "..", "data", "user", "settings");
+const runtimeHome = process.env.DEEPTUTOR_HOME || path.resolve(__dirname, "..");
+const SETTINGS_DIR = path.resolve(runtimeHome, "data", "user", "settings");
 const SYSTEM_SETTINGS = readJsonFile(path.join(SETTINGS_DIR, "system.json"));
 const AUTH_SETTINGS = readJsonFile(path.join(SETTINGS_DIR, "auth.json"));
 const BACKEND_PORT = firstNonEmpty(

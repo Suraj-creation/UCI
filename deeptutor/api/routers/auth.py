@@ -519,7 +519,8 @@ def _install_request_workspace(request) -> None:
             raise WorkspaceError("Restore this workspace before changing its data.")
         # Management/migration requests acquire their own exclusive lease.
         task_board_request = path == "/api/task-board" or path.startswith("/api/task-board/")
-        if getattr(request, "method", None) is not None and (
+        lifecycle_request = path == "/api/responsibilities/v1" or path.startswith("/api/responsibilities/v1/")
+        if not lifecycle_request and getattr(request, "method", None) is not None and (
             not management or (task_board_request and path != "/api/task-board/events")
         ):
             from deeptutor.services.workspace.activity import acquire_activity
@@ -709,19 +710,19 @@ async def require_learning_surface(
         assert_learning_surface,
         learning_surface_allowed,
     )
+    from deeptutor.services.responsibility.arbitration import ControlBusy
 
     route_path = _resolved_route_path(request)
     # The landing page combines independent learning surfaces (#1987). Admit
     # any granted surface; the handler filters its readers with the same policy.
-    if (
-        request.method == "GET"
-        and request.url.path == "/api/dashboard/learning-index"
-        and route_path == "/api/dashboard/learning-index"
-        and any(learning_surface_allowed(surface) for surface in ("books", "chat", "reading"))
-    ):
-        return
-
     try:
+        if (
+            request.method == "GET"
+            and request.url.path == "/api/dashboard/learning-index"
+            and route_path == "/api/dashboard/learning-index"
+            and any(learning_surface_allowed(surface) for surface in ("books", "chat", "reading"))
+        ):
+            return
         assert_learning_surface(
             _learning_surface_for_path(
                 request.url.path,
@@ -729,6 +730,8 @@ async def require_learning_surface(
                 route_path=route_path,
             )
         )
+    except ControlBusy:
+        raise HTTPException(status_code=503, detail="Account policy is busy.") from None
     except PermissionError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
