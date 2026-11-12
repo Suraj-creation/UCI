@@ -40,7 +40,11 @@ first in each section. Nothing here is committed unless the owner authorizes it.
     C4 (D2).
   - The web shell cannot sign in an institutional user, because `/api/auth/status` is
     refused in that profile (F1).
-  - Only `tool_composition.py:363` reaches SQLite directly during a chat turn (E-F3).
+  - ~~Only `tool_composition.py:363` reaches SQLite directly during a chat turn.~~
+    **Corrected after review:** an institutional request currently installs the Person's
+    personal user, so personal stores stay reachable through many paths: composed tools,
+    the copied payload, `learner_has_topics` → `mastery.sqlite3`, and attachments (E1,
+    E-F3 to E-F6). E rev 2 answers this with a sealed turn scope (E3).
 
 ## Preflight — 2026-11-08
 
