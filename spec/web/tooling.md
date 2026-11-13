@@ -181,3 +181,14 @@ Observed direct importers: No direct importer found in the eligible JS/TS invent
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+`web/playwright.config.ts` adds responsibilities-desktop and responsibilities-mobile (Desktop Chrome/Pixel 7, reduced motion) selecting the dedicated audit, excluded from generic ui-audit. Public runner invokes installed pinned Playwright CLI directly with one worker/retries 0, never npx fetch/download/fallback. Existing `web/next.config.js` and `web/tests/next-config-runtime-home.test.ts` honor explicit isolated DEEPTUTOR_HOME when locating settings instead of silently reading repository data.
+
+The final browser runner starts Next from its own validated byte-identical tracked working-tree frontend snapshot plus version metadata, with an exact link to installed ordinary web/node_modules. Source paths/ancestors/file identity/hardlinks/copy and teardown hashes are checked; concurrent edits are preserved and fail verification. Nonce dist/tsconfig/next-env outputs live only inside that project. All owned processes stop before unlink/home cleanup; uncertainty retains the home. Direct contracts/typecheck/check:fast still target the actual worktree. This supersedes the earlier shared declaration snapshot/restore setup for browser startup.
+
+A2 `web/scripts/generate-contracts.mjs` compares only CRLF-pair/LF representation equivalence before deciding unchanged; both check/generate preserve equivalent raw bytes, and real content drift still fails. This supersedes LF-mirror-only verification; no .superpowers dependency in public runner. Test-only Next heap 1536MiB and private outer one Vitest worker are disclosed host resource choices, not app/canonical budget changes. [Evaluation](../../docs-for-user/responsibility-lifecycle-evaluation.md), [results](../egm/persistent-personal-agent/implementation/slice_01_results.md).

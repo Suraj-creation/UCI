@@ -49242,6 +49242,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -49419,6 +49429,16 @@
             "in": "query",
             "name": "dt_workspace",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -49744,6 +49764,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -49871,6 +49901,16 @@
             "in": "query",
             "name": "dt_workspace",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -53334,6 +53374,23 @@
       "get": {
         "operationId": "get_llm_options_api_settings_llm_options_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "companion_workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Companion Workspace"
+            }
+          },
           {
             "in": "header",
             "name": "Authorization",
@@ -65296,6 +65353,22 @@
         "parameters": [
           {
             "in": "header",
+            "name": "X-DeepTutor-Voice-Selection",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Deeptutor-Voice-Selection"
+            }
+          },
+          {
+            "in": "header",
             "name": "Authorization",
             "required": false,
             "schema": {
@@ -65352,6 +65425,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "The selected speech target is unavailable or changed."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -65374,6 +65450,22 @@
         "description": "Synthesize ``text`` to audio using the active TTS provider.",
         "operationId": "text_to_speech_api_voice_tts_post",
         "parameters": [
+          {
+            "in": "header",
+            "name": "X-DeepTutor-Voice-Selection",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Deeptutor-Voice-Selection"
+            }
+          },
           {
             "in": "header",
             "name": "Authorization",
@@ -65425,6 +65517,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "The selected speech target is unavailable or changed."
           },
           "422": {
             "content": {

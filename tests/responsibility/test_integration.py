@@ -95,3 +95,129 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
         "text/event-stream"
         in openapi["paths"][prefix + "/events"]["get"]["responses"]["200"]["content"]
     )
+
+
+def test_evaluation_input_rejects_nonordinary_file_before_reading(tmp_path):
+    from scripts import verify_responsibility_slice as runner
+
+    web = tmp_path / "web"
+    web.mkdir()
+    ordinary = tmp_path / "ordinary.txt"
+    ordinary.write_text("fixture")
+    linked = web / "next-env.d.ts"
+    os.link(ordinary, linked)
+    with pytest.raises(RuntimeError, match="ordinary"):
+        runner.project_bytes(web, Path("next-env.d.ts"))
+
+
+def test_evaluation_private_next_project_preserves_concurrent_edit(tmp_path, monkeypatch):
+    from scripts import verify_responsibility_slice as runner
+
+    web = tmp_path / "web"
+    web.mkdir()
+    declaration = web / "next-env.d.ts"
+    declaration.write_text("original")
+    (web / "tsconfig.json").write_text("{}")
+    (web / "node_modules").mkdir()
+    include_tool = Path("scripts/next-type-includes.mjs")
+    (web / "scripts").mkdir()
+    (web / include_tool).write_bytes((runner.WEB / include_tool).read_bytes())
+    version = tmp_path / "deeptutor" / "__version__.py"
+    version.parent.mkdir()
+    version.write_text('__version__ = "fixture"')
+    monkeypatch.setattr(runner, "WEB", web)
+    monkeypatch.setattr(runner, "ROOT", tmp_path)
+    monkeypatch.setattr(runner, "project_files", lambda env: [Path("next-env.d.ts"), Path("tsconfig.json"), include_tool])
+    with runner.fresh_home() as home:
+        with pytest.raises(RuntimeError, match="changed"):
+            with runner.next_inputs(runner.environment(home)) as (project, _):
+                (project / "next-env.d.ts").write_text("private Next output")
+                assert declaration.read_text() == "original"
+                declaration.write_text("concurrent user edit")
+        assert declaration.read_text() == "concurrent user edit"
+
+
+def test_evaluation_waits_for_actual_backend_after_launcher_failure():
+    from scripts import verify_responsibility_slice as runner
+
+    waits = []
+    class Process:
+        def __init__(self, name, code):
+            self.name, self.code = name, code
+
+        def wait(self, timeout):
+            waits.append(self.name)
+            return self.code
+
+    with pytest.raises(RuntimeError, match="shutdown"):
+        runner.wait_backend_exit(Process("launcher", 7), Process("ASGI", 0))
+    assert set(waits) == {"launcher", "ASGI"}
+
+
+@pytest.mark.parametrize("label", ["test", "backend"])
+def test_evaluation_tree_reaps_child_after_root_exit_and_identification_failure(label):
+    from scripts import verify_responsibility_slice as runner
+
+    # The Node parent deliberately exits before teardown. Its harmless child
+    # continues waiting, under the group's retained identity / kernel job.
+    script = """
+const {spawn} = require('node:child_process');
+const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+  stdio: 'ignore', windowsHide: true, detached: process.platform === 'win32'
+});
+require('node:fs').writeFileSync(process.argv[1], String(child.pid));
+child.unref();
+"""
+    with runner.fresh_home() as home:
+        pid_file = home / "leaf.pid"
+        handle = None
+        try:
+            failure = "identification cut" if label == "test" else "forced process cleanup"
+            with pytest.raises(RuntimeError, match=failure):
+                with runner.process_tree([runner.node_binary(), "-e", script, pid_file],
+                        runner.environment(home), home / "job.log", label, home) as (launcher, job):
+                    assert launcher.wait(timeout=10) == 0
+                    pid = int(pid_file.read_text())
+                    if job is not None:
+                        handle = job.identify(pid)
+                        assert handle.poll() is None
+                    if label == "backend":
+                        # Normal context exit still fails qualification when force
+                        # is needed to remove an independently observed live leaf.
+                        pass
+                    elif job is not None:
+                        # PID 0 cannot be opened as a user process. Cleanup must
+                        # still reach the already-owned leaf after that failure.
+                        try:
+                            job.identify(0)
+                        except OSError as error:
+                            raise RuntimeError("identification cut") from error
+                        pytest.fail("OpenProcess unexpectedly accepted PID 0")
+                    else:
+                        raise RuntimeError("identification cut")
+            if handle is not None:
+                assert handle.wait(timeout=0) != 0
+            else:
+                stat = Path(f"/proc/{pid}/stat")
+                assert not stat.exists() or stat.read_text().rsplit(")", 1)[1].split()[0] == "Z"
+        finally:
+            if handle is not None:
+                handle.close()
+
+
+@pytest.mark.asyncio
+async def test_evaluation_lifespan_shutdown_failure_rejects_generation(tmp_path, monkeypatch):
+    from tests.responsibility import evaluation_app
+
+    async def fixture(scope, receive, send):
+        assert scope["type"] == "lifespan"
+        assert (await receive())["type"] == "lifespan.startup"
+        await send({"type": "lifespan.startup.complete"})
+        assert (await receive())["type"] == "lifespan.shutdown"
+        await send({"type": "lifespan.shutdown.failed", "message": "fixture close failure"})
+
+    monkeypatch.setattr(evaluation_app, "make_app", lambda home: fixture)
+    (tmp_path / "stop-server").touch()
+    with pytest.raises(RuntimeError, match="shutdown"):
+        await evaluation_app.serve(tmp_path, 0)
+    assert not (tmp_path / "shutdown-complete").exists()

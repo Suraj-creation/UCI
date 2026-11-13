@@ -148,3 +148,10 @@ The following are source-configured commands for a separately configured applica
 | web | `npm run audit`, `npm run test:e2e:critical`, `npm run test:e2e:multi-worker` | Playwright projects; reachable configured services required |
 
 The Python API schema exporter is intentionally absent from the executed checks: rendering imports the effectful API module even with --check. Inspecting source/AST and saved schema files avoids that initialization. The preparation [plan](EGM_PREPARATION.md), [scope snapshot](EGM_PACKAGE_SCOPE.md) and [baseline audit](EGM_EXISTING_AUDIT.md) remain available as historical inputs; current contracts and verification reports describe the completed execution snapshot.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Slice 1 now has owning [lifecycle service](backend/services/responsibility.md), [v1 HTTP/SSE](backend/api-responsibilities.md) and [browser feature](web/features-responsibilities.md) contracts. [Evaluation instructions](../docs-for-user/responsibility-lifecycle-evaluation.md) and [implementation evidence](egm/persistent-personal-agent/implementation/slice_01_results.md) name actual commands, runtime, failure cuts and remaining scope. T1–T7 have scoped specification/quality approval; T8 documentation is ready for independent review and final whole-slice review remains pending. This addition does not revise the October source-snapshot counts or close full AVEN/U2/A–G/GF gates.

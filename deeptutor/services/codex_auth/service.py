@@ -147,6 +147,14 @@ def _codex_account_binding(account_id: str) -> str:
     return hashlib.sha256(account_id.encode("utf-8")).hexdigest()
 
 
+def _profile_matches_account(profile: Mapping[str, Any], account_id: str | None) -> bool:
+    return bool(
+        account_id
+        and profile.get("managed_by") == MANAGED_BY
+        and profile.get("codex_account_binding") == _codex_account_binding(account_id)
+    )
+
+
 def _managed_model(
     model: CodexModel,
     reasoning_effort: str | None = None,
@@ -734,12 +742,7 @@ class CodexOAuthService:
 
     def profile_matches_current_account(self, profile: Mapping[str, Any]) -> bool:
         credentials = self._store.load_credentials()
-        return bool(
-            credentials is not None
-            and profile.get("managed_by") == MANAGED_BY
-            and profile.get("codex_account_binding")
-            == _codex_account_binding(credentials.account_id)
-        )
+        return _profile_matches_account(profile, credentials.account_id if credentials else None)
 
     def validate_runtime_profile(
         self,
@@ -1166,6 +1169,25 @@ class CodexOAuthService:
 
 _SERVICE_INSTANCES: dict[str, CodexOAuthService] = {}
 _RELOCATED_SECRET_ROOTS: set[str] = set()
+
+
+def inspect_profile_matches_current_account(profile: Mapping[str, Any]) -> bool:
+    """Check a managed option in local storage without initializing the OAuth service."""
+    from deeptutor.multi_user.paths import inspect_owner_paths
+
+    paths = inspect_owner_paths()
+    protected = CodexCredentialStore(paths.secrets_root)
+    if protected.inspect_store_exists():
+        return _profile_matches_account(profile, protected.inspect_current_account_id())
+    # Normal relocation caches the resolved protected owner root. Only compute
+    # that key after validating its lexical ancestry, even for a missing store.
+    key = str(paths.secrets_root.resolve())
+    if key in _RELOCATED_SECRET_ROOTS:
+        return False
+    legacy_account = CodexCredentialStore(paths.user_root).inspect_current_account_id()
+    if protected.inspect_store_exists() or key in _RELOCATED_SECRET_ROOTS:
+        return False
+    return _profile_matches_account(profile, legacy_account)
 
 
 def _codex_user_root() -> Path:

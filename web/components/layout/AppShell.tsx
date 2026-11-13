@@ -29,6 +29,8 @@ interface AppShellProps {
   /** The route group's sidebar (workspace or utility). */
   sidebar: ReactNode;
   children: ReactNode;
+  /** Eligible route-local UI, removed while the navigation drawer is open. */
+  floating?: ReactNode;
 }
 
 /**
@@ -47,7 +49,7 @@ interface AppShellProps {
  * the very first server-rendered paint is already correct on a phone. JS only
  * owns the part that is stateful anyway: whether the drawer is open.
  */
-export default function AppShell({ sidebar, children }: AppShellProps) {
+export default function AppShell({ sidebar, children, floating }: AppShellProps) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const { isMobile } = useDevice();
@@ -125,6 +127,11 @@ export default function AppShell({ sidebar, children }: AppShellProps) {
           </div>
 
           <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+          {!drawerOpen && floating ? (
+            <div className="z-30 flex shrink-0 justify-end px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 empty:hidden">
+              {floating}
+            </div>
+          ) : null}
         </main>
       </div>
     </SidebarDrawerContext.Provider>

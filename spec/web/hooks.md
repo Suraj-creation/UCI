@@ -83,7 +83,8 @@ This contract owns 36 eligible files, including nested modules/assets listed bel
 - web/hooks/useTopicSourceLibrary.ts: `[web/hooks/useTopicSourceLibrary.ts:SourceCandidateKind]`; `[web/hooks/useTopicSourceLibrary.ts:SourceContainerKind]`; `[web/hooks/useTopicSourceLibrary.ts:SourceCandidate]`; `[web/hooks/useTopicSourceLibrary.ts:SourceLibrary]`; `[web/hooks/useTopicSourceLibrary.ts:SourceChildren]`; `[web/hooks/useTopicSourceLibrary.ts:KnowledgeBaseFiles]`; `[web/hooks/useTopicSourceLibrary.ts:useTopicSourceLibrary]` — `useTopicSourceLibrary(tr: Translate)`; `[web/hooks/useTopicSourceLibrary.ts:toggleSourceSelection]` — `toggleSourceSelection(selected: Set<string>, key: string, candidates: readonly SourceCandidate[]): Set<string>`; `[web/hooks/useTopicSourceLibrary.ts:hydrateTopicSource]` — `hydrateTopicSource(candidate: SourceCandidate): Promise<TopicSourceInput>`; `[web/hooks/useTopicSourceLibrary.ts:sourceRequest]` — `sourceRequest<T>(path: string, workspaceId = ''): Promise<T>`.
 - web/hooks/useVoiceAutoplay.ts: `[web/hooks/useVoiceAutoplay.ts:useVoiceAutoplayPreference]` — `useVoiceAutoplayPreference()`; `[web/hooks/useVoiceAutoplay.ts:useVoiceAutoplay]` — `useVoiceAutoplay(scopeKey?: string)`.
 - web/hooks/useVoiceMathSpeak.ts: `[web/hooks/useVoiceMathSpeak.ts:useVoiceMathSpeakPreference]` — `useVoiceMathSpeakPreference()`.
-- web/hooks/useVoiceRecorder.ts: `[web/hooks/useVoiceRecorder.ts:RecorderState]`; `[web/hooks/useVoiceRecorder.ts:useVoiceRecorder]` — `useVoiceRecorder(onTranscript: (text: string) => void)`.
+- web/hooks/useVoiceRecorder.ts: `[web/hooks/useVoiceRecorder.ts:RecorderState]`; `[web/hooks/useVoiceRecorder.ts:useVoiceRecorder]` — `useVoiceRecorder(onTranscript: (text: string) => void, options?: RecorderOptions)`.
+- web/hooks/useSpeechPlayback.ts: `MediaLease`, `SpeechOptions`, `useSpeechPlayback(options: SpeechOptions)` and `stopActiveChatPlayback()` share the chat media owner.
 - web/hooks/useWorkspaceBinding.ts: `[web/hooks/useWorkspaceBinding.ts:useWorkspaceBinding]` — `useWorkspaceBinding(state: BindingState, configureSession: (patch: { workspaceId: string | null }, key: string) => void)`.
 - web/hooks/useWorkspaceChatActions.ts: `[web/hooks/useWorkspaceChatActions.ts:useWorkspaceChatActions]` — `useWorkspaceChatActions(options: { pinnedCapability?: string } = {})`.
 
@@ -101,11 +102,11 @@ Observed direct importers: `web/app/(workspace)/kanban/page.tsx`, `web/app/(work
 - `[web/hooks/useMasteryStudySession.ts:useMasteryStudySession]` has an explicit failure branch: `throw new Error( t( "This session belongs to a different topic. Open a session from this topic instead.", ), );`.
 - `[web/hooks/useMcpServers.ts:useMcpServers]` has an explicit failure branch: `throw new Error("no authorization URL");`.
 - `[web/hooks/useTopicSourceLibrary.ts:sourceRequest]` has an explicit failure branch: `throw new Error('Could not load source (${response.status})')`.
-- `[web/hooks/useVoiceRecorder.ts:useVoiceRecorder]` has an explicit failure branch: `throw new Error( detail?.detail || 'Transcription failed (HTTP ${resp.status}).', );`.
+- `[web/hooks/useVoiceRecorder.ts:useVoiceRecorder]` exposes recording/transcription failures through `error` and localized `errorKey`; guarded failures use fixed categories and do not expose upstream content.
 
 ## Side Effects
 
-- `[web/hooks/useVoiceRecorder.ts:useVoiceRecorder]` requests microphone permission through getUserMedia, owns MediaRecorder plus its MediaStream tracks, buffers nonempty audio chunks and posts multipart audio to /api/voice/stt after stop. It releases tracks, updates recording/transcribing/error state and invokes the latest transcript callback on nonempty text. Unmount stops an active recorder and its tracks, but recorder.stop still invokes its transcription onstop handler; there is no request-abort or unmounted-response guard in this hook, so cleanup does not promise suppression of the subsequent upload/callback.
+- `[web/hooks/useVoiceRecorder.ts:useVoiceRecorder]` requests microphone permission only from explicit start, synchronously reserves one operation and owns its recorder, stream, chunks, timer and abort signal. Explicit stop alone authorizes one multipart upload. Discard, visibility loss, revoked lease, limits and unmount invalidate first, detach handlers, abort, release tracks and drop buffered bytes; late permission streams are retired without recorder construction or upload. Every asynchronous continuation and native event checks the captured operation and lease. Only a current nonempty transcript invokes the latest callback; the editor consumer must append through its latest state to preserve typing during STT.
 - `[web/hooks/useKnowledgeProgress.ts:useKnowledgeProgress]` owns per-KB progress WebSockets alongside credentials-enabled task EventSource streams. Current-socket/source and task-ID checks discard stale events; terminal progress settles task state and closes the active transports. WebSocket retry grows from500ms to a5s cap and resets on open; EventSource reconnects itself while the progress socket remains the terminal-state fallback. Starting/resuming binds the current task, dismissal/KB cleanup closes corresponding transports, and unmount closes all sockets/EventSources plus retry timers. Task/progress/log/callback state is updated on those guarded event branches rather than merely registering listeners.
 
 - `web/hooks/use-linger-expand.ts`: explicit calls to `setTimeout`.
@@ -133,3 +134,64 @@ Observed direct importers: `web/app/(workspace)/kanban/page.tsx`, `web/app/(work
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+## 2026-11-13 companion C4 media contract
+
+`MediaLease = { selection: string; current: () => boolean }` captures the
+individual operation. `RecorderOptions` adds optional `lease`, `maxMs` and
+`maxBytes`; `useVoiceRecorder(onTranscript, options?)` preserves the original
+`RecorderState`, error, toggle, start and stop and adds `requesting`, `discard`
+and `errorKey`. A present supplier returning null, empty selection or stale
+lease refuses; omission preserves unguarded ordinary calls. Guarded capture
+caps at 60 seconds/8 MiB (or a smaller requested limit), discards at limits and
+uses native webm/ogg/mp4 actual MIME with parameters stripped. Only Finish/stop
+uploads one `file` part and an optional exact selection header, with no identity
+or body metadata overrides. Ordinary calls retain stop-to-transcribe behavior.
+
+`useSpeechPlayback({ content, lease?, onError })` returns `state: idle | loading |
+playing`, `play(): Promise<void>` and `stop(): void`. `stopActiveChatPlayback()`
+stops the shared owner including pending synthesis. The existing
+`PlayAudioButton` delegates to this hook and keeps its ordinary autoplay
+preference and upstream/timeout notification contract. Guarded calls are manual,
+reject blank/raw >4,096-character input, use only `{text}` and the selection
+header, and map the server's prepared-text limit to the localized playback-limit
+category. No clipping, retry, speech fallback or AudioContext is introduced.
+All body/blob/play continuations check the captured lease and owner. Cleanup
+detaches audio handlers, aborts, pauses/releases audio and revokes its URL once.
+The shared capture exclusion spans permission, recording and transcription;
+opening the mic first stops chat playback and speech cannot overlap capture.
+No passive hook effect requests microphone, STT or TTS. Component media tests
+and native voice tests use controlled synthetic boundaries; actual browser,
+hardware and provider behavior remain separate qualification work.
+
+### C4 fix1 lifecycle and boundary clarification, 2026-11-13
+
+Reaching a guarded duration or byte cap discards, including equality. Positive
+finite custom caps can lower the 60-second/8-MiB hard caps. Invalid, nonpositive
+or nonfinite overrides retain the guarded hard cap; ordinary omitted limits
+remain uncapped. Each capture holds a monotonic performance-clock deadline.
+Finish checks that deadline synchronously, independently of timer delivery, and
+an accepted in-time Finish retires its alarm before requesting native stop. A
+queued native stop can therefore complete after the deadline without changing
+an already accepted Finish. Both incremental bytes and the final blob must be
+strictly below the cap. The actual recorder MIME base token must be nonempty
+and supported at start and finish before the shared parameter sanitizer runs.
+
+Public initiating actions capture a committed origin. Recorder start is bound
+to its supplier and limit options; Play is bound to its supplier, displayed
+reply and originating error callback. A retained action after an origin change
+refuses, including guarded-to-omitted transitions; it never reads a successor's
+options. An unchanged supplier/limit/reply can retain a valid action through
+editor or error-callback rerenders. Transcript delivery alone uses the latest
+committed callback. Stop/discard remain reliable local retirement controls.
+Callers still fence their own asynchronous verification before invoking an
+initiating action. In-flight continuations retain their captured operation and
+lease rather than adopting a new supplier.
+
+Mounted validity and resource disposal use layout setup/cleanup, symmetrically
+including StrictMode replay. Removal invalidates before surviving sibling layout
+effects and before passive cleanup. Permission, JSON and audio continuations
+cannot acquire or deliver against a removed owner. The guarded raw playback
+ceiling counts Unicode code points, not UTF-16 code units: 4,096 supplementary
+characters can occupy 8,192 code units. This is separate from the server's
+possibly stricter prepared-text cap; it changes no HTTP schema or provider rule.

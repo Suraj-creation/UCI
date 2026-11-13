@@ -374,3 +374,10 @@ Observed direct importers: `web/features/co-writer/components/CoWriterWorkspace.
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Add `web/app/(workspace)/responsibilities/page.tsx` → ResponsibilitiesPage. `/responsibilities?dt_workspace=<workspace>&responsibility=<optional UUID>` retains authorized workspace and selected parent through list/detail navigation. Feature availability is resolved before lifecycle data/feed; direct unavailable routes display honest state and no command/data leakage. It uses the existing workspace shell; [feature contract](features-responsibilities.md).

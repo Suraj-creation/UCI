@@ -66,3 +66,15 @@ Wire-model construction itself has no explicit I/O. The exporter imports the API
 ## Verification
 
 All enums, model fields, validators and unions above were compared to the complete source AST and read implementation. The saved OpenAPI route identities were statically reconciled with API registrations after normalizing path converters. Neither Python exporter nor application tests were executed. Suggested test configuration: `python -m pytest tests/api` from repository root and `npm run contracts:check` from web (the latter checks local frontend schema outputs).
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+`deeptutor/api/contracts/responsibility_protocol.py` owns safe transport-error/access_lost wire values and publishes the domain v1 DTOs through the exporter. `deeptutor/api/contracts/export.py`, invoked by `scripts/export_frontend_contracts.py`, adds responsibility schemas without leaking ActorProof/CheckedActor/internal plans. Only `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` change for this protocol; six paths/21 schemas are added, existing560 paths/356 schemas remain equal. Both turn schema/TS raw hashes are preserved. [HTTP/SSE owner](api-responsibilities.md), [web DTO owner](../web/contracts.md).
+
+
+## November 12, 2026 correction to the initial Slice 1 evidence
+
+The four command/original/snapshot/detail HTTP operations declare the optional bounded reviewed-context precondition. Availability and SSE retain their existing parameters. Scope fields, error envelope shapes and canonical v1/turn-v2 models are unchanged. [Responsibility API](api-responsibilities.md).

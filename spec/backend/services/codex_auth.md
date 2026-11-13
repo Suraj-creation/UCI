@@ -118,3 +118,9 @@ Starts browser/device/callback flows, performs token/account/model requests, wri
 
 - Static evidence: owned Python sources were parsed with the standard-library AST; package selectors and file ownership are checked without importing application modules. Runtime behavior and optional-provider compatibility still require executable checks.
 - Focused verification target exists: `pytest tests/services/codex_auth`. This command was not run for this documentation task.
+
+## Companion inspection
+
+`inspect_profile_matches_current_account(profile)` checks a managed personal model against the current owner's account binding without constructing an OAuth client. It validates the lexical ancestry of the protected store before reading. An existing protected store takes precedence, including after sign-out. A safe legacy-only store can supply the binding while relocation is unsettled. The reader checks protected precedence and the settled marker again after the legacy read.
+
+`CodexCredentialStore.inspect_current_account_id()` reads the generation, parses the local credential record with the existing validator, then checks the generation again. A missing state file retains the native generation-zero semantics. The reader accepts a stable, matching generation and returns only its account ID to the internal binding check. It does not acquire a writable file lock or create, relocate, chmod or refresh a store. The check samples the existing atomic writer protocol and supplies local configuration evidence for the current read.

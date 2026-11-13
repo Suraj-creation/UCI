@@ -70,10 +70,12 @@ function listenForAuthBoundary(): void {
 /**
  * Call the backend to check whether the current session is authenticated.
  * Returns null on network error so callers can decide how to handle it.
+ * Force bypasses a completed cache entry, sharing any current request without
+ * manufacturing an identity boundary while that request is pending.
  */
-export function fetchAuthStatus(): Promise<AuthStatus | null> {
+export function fetchAuthStatus(options?: { force?: boolean }): Promise<AuthStatus | null> {
   listenForAuthBoundary();
-  if (cachedAuthStatus && cachedAuthStatus.expiresAt > Date.now()) {
+  if (options?.force !== true && cachedAuthStatus && cachedAuthStatus.expiresAt > Date.now()) {
     return Promise.resolve(cachedAuthStatus.value);
   }
   if (!authStatusRequest) {

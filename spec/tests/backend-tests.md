@@ -75,3 +75,17 @@ None from this metadata/config/source inspection. Running tests can create tempo
 ## Verification
 
 Configured roots/markers/options and on-disk test-group names/counts were checked without importing tests. The complete root conftest source was read to verify its shared fixtures, autouse guards and teardown effects; individual test bodies and real owner state were not read. Suggested future suite: `python -m pytest tests deeptutor/learning/tests` from repository root with the source-defined dependency/marker setup. This is a documented command, not a passing result.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+The dedicated `tests/responsibility/` fixtures set synthetic scope/native sources and qualified storage; `--require-qualified-storage` turns unsupported metadata into failure rather than an accepted skip. Pure model/import-boundary phases use dedicated --confcutdir before root legacy autouse fixtures; all app/test imports require a fresh pre-existing DEEPTUTOR_HOME. [Public evaluation guide](../../docs-for-user/responsibility-lifecycle-evaluation.md) defines exact phases and full compatibility paths. `scripts/verify_responsibility_slice.py` is standalone public tooling; `evaluation_app.py` builds real native auth/manual Task Board/lifecycle routers and controls real Uvicorn generations with no provider executor. Final 33 HTTP/SSE/integration tests (0 skips) include six harness cut regressions: linked input rejection, concurrent edit preservation, independent exit waits, exited root/failed OpenProcess, surviving child/forced cleanup and actual lifespan failure. Model125+architecture27 and qualified storage171 are prior unchanged-source evidence, not newly rerun counts. Windows/NTFS process and browser evidence qualifies the named configuration only; Linux branch is source-reviewed, unexecuted.
+
+`.importlinter`, `scripts/check_architecture.py` and `tests/architecture/test_import_boundaries.py` enforce no responsibility dependency on API/app/effect executors, sqlite3 only in private ledger.py, and no raw ledger access from adapters (including relative imports/aliases and package initializers). These are architecture checks, not execution proof. The existing config/launcher/canonical-route tests own their default-off/topology/compatibility extensions.
+
+
+## November 12, 2026 correction regressions
+
+The qualified HTTP/SSE/integration phase now includes 38 tests. The partial-body fixture pauses after one chunk and resolves the same original after receipt lookup. A separate late original survives actual owner shutdown/reopen with the retained store. Two enrolled synthetic native accounts share the empty workspace. The fixture verifies a valid review condition, genuine omission, malformed/repeated or mismatched conditions, private-read and mutation denials, a foreign cursor under the changed cookie and an unchanged second-user cut. The evaluation app forwards the condition through the original post-commit fault wrapper. [Current evidence](../egm/persistent-personal-agent/implementation/slice_01_results.md).

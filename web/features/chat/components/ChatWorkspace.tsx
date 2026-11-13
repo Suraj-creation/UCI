@@ -17,6 +17,7 @@ import {
   type KeyboardEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -35,7 +36,7 @@ import { useTranslation } from "react-i18next";
 import type { SelectedRecord } from "@/lib/notebook-selection-types";
 import type { SelectedHistorySession } from "@/components/chat/HistorySessionPicker";
 import type { SelectedQuestionEntry } from "@/components/chat/QuestionBankPicker";
-import ChatComposer from "@/components/chat/home/ChatComposer";
+import ChatComposer, { type ComposerClaim } from "@/components/chat/home/ChatComposer";
 import { ChatMessageList } from "@/features/chat/messages";
 import { TurnNavigator } from "@/components/chat/home/TurnNavigator";
 import SessionLoadingView from "@/components/chat/home/SessionLoadingView";
@@ -89,6 +90,7 @@ import { useAttachmentLimits } from "@/lib/attachment-limits";
 import {
   hasPendingAskUser,
   hasPendingUserCard,
+  pendingAskUserKeyInMessages,
   REPLY_SENT_AS_NEW_MESSAGE,
 } from "@/lib/ask-user-state";
 import { notify } from "@/lib/notifications";
@@ -1804,11 +1806,14 @@ export default function ChatWorkspace() {
   );
 
   const handleAddFiles = useCallback(
-    async (files: File[]) => {
+    async (files: File[], current?: () => boolean) => {
+      if (current && !current()) return [];
       const accepted = filterAndReportFiles(files);
-      if (!accepted.length) return;
+      if (!accepted.length) return [];
       const next = await Promise.all(accepted.map(fileToAttachment));
+      if (current && !current()) return [];
       setAttachments((prev) => [...prev, ...next]);
+      return accepted;
     },
     [fileToAttachment, filterAndReportFiles],
   );
@@ -1841,8 +1846,35 @@ export default function ChatWorkspace() {
       .catch(() => undefined);
   }, []);
 
+  const questionIdentity = awaitingUserReply
+    ? pendingAskUserKeyInMessages(state.messages) + (lastMessage?.events?.at(-1)?.turn_id ?? "") : "";
+  const editorContext = useMemo(() => ({
+    key: state.sessionKey, sessionId: state.sessionId, route: sessionIdParam, questionIdentity,
+    attachments, selectedBookReferences, selectedReadingReferences, selectedHistorySessions,
+    selectedAgentSessions, selectedNotebookRecords, selectedQuestionEntries, selectedMemoryFiles,
+    selectedPartner, selectedPartnerGroup, selectedAgent, subagentBudget, resourceReuse, draftTaskIds,
+    tools: state.enabledTools, kbs: state.knowledgeBases, resources: state.resourceSelection,
+    capability: state.activeCapability, mode: state.workspaceMode, model: state.llmSelection,
+    persona: state.personaSelection, language: state.replyLanguageOverride,
+    branches: state.selectedBranches, courseId, quizConfig, quizPdf, visualizeConfig, researchConfig,
+  }), [state.sessionKey, state.sessionId, sessionIdParam, questionIdentity, attachments,
+    selectedBookReferences, selectedReadingReferences, selectedHistorySessions, selectedAgentSessions,
+    selectedNotebookRecords, selectedQuestionEntries, selectedMemoryFiles, selectedPartner,
+    selectedPartnerGroup, selectedAgent, subagentBudget, resourceReuse, draftTaskIds, state.enabledTools,
+    state.knowledgeBases, state.resourceSelection, state.activeCapability, state.workspaceMode,
+    state.llmSelection, state.personaSelection, state.replyLanguageOverride, state.selectedBranches,
+    courseId, quizConfig, quizPdf, visualizeConfig, researchConfig]);
+  const liveEditor = useRef<typeof editorContext | null>(null);
+  useLayoutEffect(() => {
+    liveEditor.current = editorContext;
+    return () => { liveEditor.current = null; };
+  }, [editorContext]);
+
   const handleSend = useCallback(
-    async (content: string) => {
+    async (content: string, claim?: ComposerClaim) => {
+      const current = () => !claim || (claim.current() && liveEditor.current === editorContext &&
+        (!sessionIdParam || sessionIdParam === state.sessionId));
+      if (!current()) return;
       // An existing session saves its selector before the next turn starts.
       // The composer may be used immediately after changing the dropdown.
       if (!(await waitForReplyLanguageSave(
@@ -1850,8 +1882,8 @@ export default function ChatWorkspace() {
           ? replyLanguageSaveRef.current.pending
           : null,
         content,
-        (draft) => prefillInputRef.current?.(draft),
-      ))) return;
+        (draft) => { if (!claim) prefillInputRef.current?.(draft); },
+      )) || !current()) return;
       // A turn paused on a question: what the user typed is their answer, not
       // a new message. Routing it here means the card is one way to answer,
       // not the only one — and a card that never rendered no longer strands
@@ -1859,10 +1891,14 @@ export default function ChatWorkspace() {
       if (awaitingUserReplyRef.current) {
         if (!content.trim()) return;
         try {
-          if (await submitUserReply({ text: content })) return;
+          if (await submitUserReply({ text: content })) {
+            if (current()) claim?.consume();
+            return;
+          }
+          if (!current()) return;
         } catch {
           notify(t(COMMAND_CONFIRMATION_FAILED), { tone: "error" });
-          prefillInputRef.current?.(content);
+          if (!claim) prefillInputRef.current?.(content);
           return;
         }
         // Refused: the turn that asked is gone. Do NOT stop here. The
@@ -1982,6 +2018,23 @@ export default function ChatWorkspace() {
       // Persona is NOT passed per-call here: it is a session-level
       // preference (state.personaSelection) that sendMessage resolves and
       // sends with every turn.
+      if (!current()) return;
+      const releaseSelections = () => {
+        setKBs(retainedKnowledgeBases(state.knowledgeBases, agentNameSet, resourceReuse.policy));
+        if (!resourceReuse.policy.persona) setPersonaSelection("");
+        setResourceSelection({skills: resourceReuse.policy.skills ? state.resourceSelection.skills : [], mcp: resourceReuse.policy.mcp ? state.resourceSelection.mcp : []});
+        shouldAutoScrollRef.current = true;
+        if (!resourceReuse.policy.partner) setSelectedPartner(null);
+        if (!resourceReuse.policy.partner_group) setSelectedPartnerGroup(null);
+        if (!resourceReuse.policy.attachments) setAttachments([]);
+        if (!resourceReuse.policy.books) setSelectedBookReferences([]);
+        if (!resourceReuse.policy.reading) setSelectedReadingReferences([]);
+        if (!resourceReuse.policy.notebooks) setSelectedNotebookRecords([]);
+        if (!resourceReuse.policy.chat_history) setSelectedHistorySessions([]);
+        if (!resourceReuse.policy.my_agents) setSelectedAgentSessions([]);
+        if (!resourceReuse.policy.question_bank) setSelectedQuestionEntries([]);
+        if (!resourceReuse.policy.memory) setSelectedMemoryFiles([]);
+      };
       sendMessage(
         messageContent,
         extraAttachments,
@@ -1991,28 +2044,20 @@ export default function ChatWorkspace() {
         {
           bookReferences: bookReferencesPayload,
           readingReferences: readingReferencesPayload,
+          ...(claim ? { onAdmission: (submissionId: string) => {
+            if (!current() || !claim.consume(submissionId)) return false;
+            releaseSelections();
+            return true;
+          } } : {}),
         },
         questionNotebookReferencesPayload,
         undefined,
         memoryPayload,
       );
-      setKBs(retainedKnowledgeBases(state.knowledgeBases, agentNameSet, resourceReuse.policy));
-      if (!resourceReuse.policy.persona) setPersonaSelection("");
-      setResourceSelection({skills: resourceReuse.policy.skills ? state.resourceSelection.skills : [], mcp: resourceReuse.policy.mcp ? state.resourceSelection.mcp : []});
-      shouldAutoScrollRef.current = true;
-      if (!resourceReuse.policy.partner) setSelectedPartner(null);
-      if (!resourceReuse.policy.partner_group) setSelectedPartnerGroup(null);
-      if (!resourceReuse.policy.attachments) setAttachments([]);
-      if (!resourceReuse.policy.books) setSelectedBookReferences([]);
-      if (!resourceReuse.policy.reading) setSelectedReadingReferences([]);
-      if (!resourceReuse.policy.notebooks) setSelectedNotebookRecords([]);
-      if (!resourceReuse.policy.chat_history) setSelectedHistorySessions([]);
-      if (!resourceReuse.policy.my_agents) setSelectedAgentSessions([]);
-      if (!resourceReuse.policy.question_bank) setSelectedQuestionEntries([]);
-      if (!resourceReuse.policy.memory) setSelectedMemoryFiles([]);
+      if (!claim) releaseSelections();
     },
     [
-      draftTaskIds, state.sessionId, resourceReuse, state.knowledgeBases, state.resourceSelection, agentNameSet, setKBs, setPersonaSelection, setResourceSelection,
+      editorContext, sessionIdParam, draftTaskIds, state.sessionId, resourceReuse, state.knowledgeBases, state.resourceSelection, agentNameSet, setKBs, setPersonaSelection, setResourceSelection,
       attachments,
       bookReferencesPayload,
       courseId,
@@ -2775,6 +2820,9 @@ export default function ChatWorkspace() {
                 onResourceSelectionChange={setResourceSelection}
                 onToggleMemoryFile={handleToggleMemoryFile}
                 onSend={handleSend}
+                onSendWithAdmission={handleSend}
+                managedSessionKey={state.sessionKey}
+                promotedDraft={state.promotedDraft}
                 awaitingUserReply={awaitingUserReply}
                 onRemoveAttachment={removeAttachment}
                 onPreviewAttachment={handlePreviewPendingAttachment}

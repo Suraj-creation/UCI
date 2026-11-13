@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { commandDisposition, lookupDisposition } from '@/features/responsibilities/api'
+import {
+  commandDisposition,
+  lookupDisposition,
+  readSnapshot,
+  readDetail,
+} from '@/features/responsibilities/api'
 import { remember, listPending, clearPrincipal, newId } from '@/features/responsibilities/pending'
 import { commandId, requestId, owner, receipt } from './fixtures/responsibilities'
 const command = {
@@ -47,7 +52,7 @@ it('losing a POST reply retains only scoped IDs and checks only the original rec
     ['/api/responsibilities/v1/commands/' + commandId + '?dt_workspace=ws_test', 'GET', 'include'],
   ])
 })
-it('only an original qualified not_found settles an absent receipt', async () => {
+it('a legacy absent receipt preserves the original identity', async () => {
   const pending = remember(owner, command)
   const error = {
     protocol_version: '1.0',
@@ -65,7 +70,7 @@ it('only an original qualified not_found settles an absent receipt', async () =>
     .mockResolvedValueOnce(Response.json({ ...receipt(), command_id: requestId }))
   vi.stubGlobal('fetch', fetch)
   expect((await lookupDisposition(owner, pending)).kind).toBe('unknown')
-  expect((await lookupDisposition(owner, pending)).kind).toBe('not_applied')
+  expect((await lookupDisposition(owner, pending)).kind).toBe('unknown')
   expect((await lookupDisposition(owner, pending)).kind).toBe('unknown')
 })
 it('eight-entry cap, storage errors and unavailable crypto fail closed; cleanup is principal-specific', () => {
@@ -119,4 +124,19 @@ it('distinguishes a durable rejection from uncertain transport and never overwri
   expect(listPending(owner)).toEqual([item])
   vi.stubGlobal('crypto', { getRandomValues: (bytes: Uint8Array) => bytes.fill(255) })
   expect(newId()).toBe('ffffffff-ffff-4fff-bfff-ffffffffffff')
+})
+
+it('refuses context-dependent fetches locally without verified qualification', async () => {
+  const unverified = { principal: owner.principal, workspace: owner.workspace }
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const item = remember(unverified, command)
+  expect(await commandDisposition(unverified, command)).toMatchObject({
+    kind: 'unknown',
+    denied: true,
+  })
+  expect(await lookupDisposition(unverified, item)).toMatchObject({ kind: 'unknown', denied: true })
+  await expect(readSnapshot(unverified)).rejects.toThrow('scope_denied')
+  await expect(readDetail(unverified, commandId)).rejects.toThrow('scope_denied')
+  expect(fetch).not.toHaveBeenCalled()
 })

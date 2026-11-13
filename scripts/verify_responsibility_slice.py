@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.request import HTTPCookieProcessor, ProxyHandler, Request, build_opener
+from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from uuid import uuid4
 from xml.etree import ElementTree
 
@@ -44,6 +44,8 @@ def fresh_home():
         if (home.resolve(strict=True) != home or home.parent != Path(tempfile.gettempdir()).resolve()
                 or not home.name.startswith("aven-evaluation-") or marker.read_text() != home.name):
             raise RuntimeError("Lost ownership of temporary home")
+        if any(home.glob(".active-tree-*")) or os.path.lexists(home / "source/web/node_modules"):
+            raise RuntimeError(f"Cleanup unconfirmed; retained owned evaluation home {home}")
         shutil.rmtree(home)
         print("Removed owned evaluation home", home, flush=True)
 
@@ -122,6 +124,7 @@ def contracts(python, env, check):
 
 def reject_dotenv():
     for directory in (ROOT, WEB):
+        ordinary_directory(directory)
         for suffix in ("", ".local", ".development", ".production", ".test",
                        ".development.local", ".production.local", ".test.local"):
             if os.path.lexists(directory / (".env" + suffix)):
@@ -134,68 +137,199 @@ def port():
         return sock.getsockname()[1]
 
 
+def ordinary_directory(path):
+    import stat
+    path = Path(path).absolute()
+    for directory in (*reversed(path.parents), path):
+        attributes = directory.lstat()
+        if (not stat.S_ISDIR(attributes.st_mode) or directory.is_symlink()
+                or getattr(attributes, "st_file_attributes", 0) & 0x400):
+            raise RuntimeError(f"Expected ordinary directory: {directory}")
+    if path.resolve(strict=True) != path:
+        raise RuntimeError(f"Redirected directory: {path}")
+    return path
+
+
+def project_bytes(root, relative):
+    import stat
+    if relative.is_absolute() or ".." in relative.parts:
+        raise RuntimeError("Unexpected source location")
+    path = root / relative
+    ordinary_directory(path.parent)
+    original = path.lstat()
+    if (not stat.S_ISREG(original.st_mode) or original.st_nlink != 1
+            or getattr(original, "st_file_attributes", 0) & 0x400):
+        raise RuntimeError(f"Expected ordinary source file: {path}")
+    with path.open("rb") as source:
+        opened = os.fstat(source.fileno())
+        if not os.path.samestat(opened, original) or path.resolve(strict=True) != path:
+            raise RuntimeError(f"Source replaced before opening: {path}")
+        data = source.read()
+        after = os.fstat(source.fileno())
+        if (opened.st_size != after.st_size or opened.st_mtime_ns != after.st_mtime_ns
+                or not os.path.samestat(after, path.lstat())):
+            raise RuntimeError(f"Source changed while reading: {path}")
+    return data
+
+
+def project_files(env):
+    # Only the actual tracked frontend sources used by Next. No Git content
+    # export: read working-tree bytes, including current edits, without EOL conversion.
+    directories = {"app", "components", "context", "contracts", "features", "hooks",
+                   "i18n", "lib", "locales", "public", "shared", "types", "vendor"}
+    files = {"next-env.d.ts", "next.config.js", "package.json", "package-lock.json",
+             "postcss.config.js", "proxy.ts", "tailwind.config.js", "tsconfig.json",
+             "scripts/dev.mjs", "scripts/compact-locale-loader.cjs", "scripts/next-type-includes.mjs"}
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "web"], cwd=ROOT, env=env)
+    selected = []
+    for entry in tracked.split(b"\0"):
+        if entry:
+            relative = Path(os.fsdecode(entry)).relative_to("web")
+            if relative.parts[0] in directories or relative.as_posix() in files:
+                if any(part.startswith(".env") for part in relative.parts):
+                    raise RuntimeError("Unexpected dotenv candidate in frontend source")
+                selected.append(relative)
+    return selected
+
+
 @contextmanager
-def next_inputs(env):
+def next_inputs(env, evidence=None):
+    # Next mutates declarations. Give each instance its own project, so it
+    # never writes a shared declaration and never needs to restore user bytes.
+    ordinary_directory(WEB)
+    dependencies = ordinary_directory(WEB / "node_modules")
+    home = Path(env["DEEPTUTOR_HOME"])
+    project = home / "source" / "web"
+    project.mkdir(parents=True)
+    selected = [(WEB, rel, project / rel) for rel in project_files(env)]
+    version = Path("deeptutor/__version__.py")
+    selected.append((ROOT, version, project.parent / version))
+    manifest = {}
+    for root, rel, output in selected:
+        data = project_bytes(root, rel)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("xb") as copied:
+            copied.write(data)
+        key = (root / rel).relative_to(ROOT).as_posix()
+        manifest[key] = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        if digest(output) != manifest[key]["sha256"]:
+            raise RuntimeError(f"Private frontend copy mismatch: {key}")
+    if evidence:
+        (evidence / "frontend-source.json").write_text(json.dumps(manifest, indent=2))
     tag = uuid4().hex
-    dist = WEB / (".next-aven-" + tag)
-    config = WEB / ("tsconfig.aven-" + tag + ".json")
-    inputs = {WEB / name: (WEB / name).read_bytes() for name in ("next-env.d.ts", "tsconfig.json")}
-    if os.path.lexists(config):
-        raise RuntimeError("Next configuration path already exists")
-    proof = Path(env["DEEPTUTOR_HOME"]) / "next-generated-proof"
-    proof.mkdir()
-    declaration = proof / "next-env.d.ts"
-    declaration.write_bytes(inputs[WEB / "next-env.d.ts"])
-    dist.mkdir()
-    owns_config = False
+    overrides = dict(DEEPTUTOR_NEXT_DIST_DIR=".next-aven-" + tag,
+                     DEEPTUTOR_NEXT_TSCONFIG="tsconfig.aven-" + tag + ".json")
+    link = project / "node_modules"
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(dependencies), str(link))
+    else:
+        link.symlink_to(dependencies, target_is_directory=True)
     try:
-        config.touch(exist_ok=False)
-        owns_config = True
-        # Use the same include rewriting as the existing build wrapper.
+        if link.resolve(strict=True) != dependencies:
+            raise RuntimeError("Unexpected installed dependency location")
         run([node_binary(), "--input-type=module", "-e", """
 import {readFileSync,writeFileSync} from 'node:fs';
 import {configureTypeIncludes} from './scripts/next-type-includes.mjs';
-import generator from 'next/dist/lib/typescript/writeAppTypeDeclarations.js';
-await generator.writeAppTypeDeclarations({baseDir: process.argv[3], distDir: process.argv[2] + '/dev',
-  imageImportsEnabled: true, hasPagesDir: false, hasAppDir: true});
-writeFileSync(process.argv[1], configureTypeIncludes(readFileSync('tsconfig.json','utf8'), process.argv[2]));
-""", config.name, dist.name, proof], env, WEB)
-        yield dict(DEEPTUTOR_NEXT_DIST_DIR=dist.name, DEEPTUTOR_NEXT_TSCONFIG=config.name)
+writeFileSync(process.argv[1], configureTypeIncludes(readFileSync('tsconfig.json','utf8'), process.argv[2]), {flag:'wx'});
+""", overrides["DEEPTUTOR_NEXT_TSCONFIG"], overrides["DEEPTUTOR_NEXT_DIST_DIR"]], env, project)
+        yield project, overrides
     finally:
-        for path in (config, dist):
-            if path.resolve() != path or path.parent != WEB or tag not in path.name:
-                raise RuntimeError("Unexpected Next output destination")
-        try:
-            for path, original in inputs.items():
-                current = path.read_bytes()
-                if current != original:
-                    # Restore only the exact bytes this installed Next version
-                    # generates for our unique dist. Preserve concurrent edits.
-                    if path.name != "next-env.d.ts" or current != declaration.read_bytes():
-                        raise RuntimeError(f"Unexpected concurrent change to {path}; preserved")
-                    path.write_bytes(original)
-                print("Verified tracked input", path.name, digest(path), flush=True)
-        finally:
-            if owns_config:
-                config.unlink(missing_ok=True)
-            shutil.rmtree(dist)
-
-
-def spawn(argv, env, log, cwd=ROOT):
-    argv = list(map(str, argv))
-    print(json.dumps(dict(argv=argv, home=env["DEEPTUTOR_HOME"], log=str(log))), flush=True)
-    with log.open("wb") as output:
-        return subprocess.Popen(argv, stdout=output, stderr=subprocess.STDOUT, env=env, cwd=cwd,
-                                start_new_session=os.name != "nt")
-
-
-def terminate_tree(proc, env):
-    if proc.poll() is None:
+        if any(home.glob(".active-tree-*")):
+            raise RuntimeError("Process teardown unconfirmed; retained private frontend")
+        if link.resolve(strict=True) != dependencies:
+            raise RuntimeError("Private dependency link changed")
         if os.name == "nt":
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], env=env, check=True)
+            link.rmdir()
         else:
-            os.killpg(proc.pid, signal.SIGKILL)
-        proc.wait(timeout=20)
+            link.unlink()
+        for root, rel, _ in selected:
+            key = (root / rel).relative_to(ROOT).as_posix()
+            if hashlib.sha256(project_bytes(root, rel)).hexdigest() != manifest[key]["sha256"]:
+                raise RuntimeError(f"Concurrent frontend source changed and was preserved: {key}")
+        print("Verified private frontend and unchanged working-tree inputs", len(manifest),
+              manifest["web/next-env.d.ts"], manifest["web/tsconfig.json"], flush=True)
+
+
+
+class WindowsProcess:
+    def __init__(self, handle, pid):
+        self.handle = handle
+        self.pid = pid
+        self.returncode = None
+
+    def wait(self, timeout):
+        import _winapi
+        if _winapi.WaitForSingleObject(self.handle, int(1000 * timeout)) != _winapi.WAIT_OBJECT_0:
+            raise TimeoutError(f"Process {self.pid} did not exit")
+        self.returncode = _winapi.GetExitCodeProcess(self.handle)
+        return self.returncode
+
+    def poll(self):
+        import _winapi
+        if _winapi.WaitForSingleObject(self.handle, 0) == _winapi.WAIT_OBJECT_0:
+            return self.wait(0)
+        return None
+
+    def close(self):
+        import _winapi
+        _winapi.CloseHandle(self.handle)
+
+
+class PosixGroup:
+    """Hold the un-reaped session leader's PID until its process group is stopped."""
+    def __init__(self, argv, env, log, cwd):
+        with log.open("wb") as out:
+            self.process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=out,
+                                            stderr=subprocess.STDOUT, start_new_session=True)
+        self.pid = self.process.pid
+        self.returncode = None
+
+    def poll(self):
+        info = os.waitid(os.P_PID, self.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+        if info:
+            self.returncode = info.si_status if info.si_code == os.CLD_EXITED else -info.si_status
+        return self.returncode
+
+    def wait(self, timeout):
+        deadline = time.monotonic() + timeout
+        while self.poll() is None:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Session leader did not exit")
+            time.sleep(.05)
+        return self.returncode
+
+    def live_members(self):
+        members = []
+        for proc in Path("/proc").glob("[0-9]*"):
+            try:
+                fields = (proc / "stat").read_bytes().rsplit(b")", 1)[1].split()
+            except (FileNotFoundError, ProcessLookupError):
+                continue
+            if int(fields[2]) == self.pid and fields[0] not in (b"Z", b"X"):
+                members.append(proc.name)
+        return members
+
+    def close(self, label):
+        # Keeping the session leader un-reaped prevents group-ID reuse even
+        # when the CLI exits before its workers. Linux is the POSIX evaluation host.
+        if label == "backend":
+            deadline = time.monotonic() + 3
+            while self.live_members() and time.monotonic() < deadline:
+                time.sleep(.05)
+        forced = bool(self.live_members())
+        try:
+            if forced:
+                os.killpg(self.pid, signal.SIGKILL)
+            deadline = time.monotonic() + 20
+            while self.live_members():
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("Owned POSIX process group did not stop")
+                time.sleep(.05)
+            return forced
+        finally:
+            self.process.wait(timeout=20)
+
 
 
 class WindowsProcessTree:
@@ -224,6 +358,7 @@ class WindowsProcessTree:
 
         self.ctypes = ctypes
         self.accounting = Accounting
+        self.identified = []
         self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         handle = wintypes.HANDLE
         for name, argtypes, result in [
@@ -231,6 +366,8 @@ class WindowsProcessTree:
             ("SetInformationJobObject", [handle, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD], wintypes.BOOL),
             ("QueryInformationJobObject", [handle, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p], wintypes.BOOL),
             ("AssignProcessToJobObject", [handle, handle], wintypes.BOOL),
+            ("IsProcessInJob", [handle, handle, ctypes.POINTER(wintypes.BOOL)], wintypes.BOOL),
+            ("ResumeThread", [handle], wintypes.DWORD),
             ("TerminateJobObject", [handle, wintypes.UINT], wintypes.BOOL),
             ("CloseHandle", [handle], wintypes.BOOL),
         ]:
@@ -258,8 +395,59 @@ class WindowsProcessTree:
             self.handle, 1, self.ctypes.byref(info), self.ctypes.sizeof(info), None))
         return info.total, info.active
 
+    def identify(self, pid):
+        import _winapi
+        from ctypes import byref, wintypes
+        # SYNCHRONIZE and QUERY_LIMITED_INFORMATION, for both identity and exit status.
+        process = WindowsProcess(_winapi.OpenProcess(0x101000, False, pid), pid)
+        try:
+            member = wintypes.BOOL()
+            self.checked(self.kernel.IsProcessInJob(process.handle, self.handle, byref(member)))
+            if not member.value:
+                raise RuntimeError("Probed ASGI process is outside the evaluation job")
+            self.identified.append(process)
+            return process
+        except BaseException:
+            process.close()
+            raise
+
+    def launch(self, argv, env, log, cwd):
+        import _winapi
+        import msvcrt
+        with log.open("wb") as out, open(os.devnull, "rb") as inp:
+            handles = [msvcrt.get_osfhandle(f.fileno()) for f in (inp, out)]
+            for handle in handles:
+                os.set_handle_inheritable(handle, True)
+            startup = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESTDHANDLES,
+                hStdInput=handles[0], hStdOutput=handles[1], hStdError=handles[1],
+                lpAttributeList={"handle_list": handles})
+            # CREATE_SUSPENDED prevents even a venv launcher from spawning before assignment.
+            handle, thread, pid, _ = _winapi.CreateProcess(argv[0], subprocess.list2cmdline(argv),
+                None, None, True, 0x4 | _winapi.CREATE_NO_WINDOW, env, str(cwd), startup)
+        process = WindowsProcess(handle, pid)
+        try:
+            self.checked(self.kernel.AssignProcessToJobObject(self.handle, handle))
+            if self.kernel.ResumeThread(thread) == 0xffffffff:
+                raise self.ctypes.WinError(self.ctypes.get_last_error())
+            return process
+        except BaseException:
+            _winapi.TerminateProcess(handle, 1)
+            try:
+                process.wait(20)
+            finally:
+                process.close()
+            raise
+        finally:
+            _winapi.CloseHandle(thread)
+
     def close(self, label):
         try:
+            # After successful lifespan/handle waits, allow Windows to finish
+            # job accounting. A backend descendant requiring force fails the run.
+            if label == "backend":
+                deadline = time.monotonic() + 3
+                while self.counts()[1] and time.monotonic() < deadline:
+                    time.sleep(.05)
             total, active = self.counts()
             if active:
                 self.checked(self.kernel.TerminateJobObject(self.handle, 1))
@@ -270,52 +458,103 @@ class WindowsProcessTree:
             print(f"Owned {label} job: {total} processes, {active} live at teardown, {remaining} remaining", flush=True)
             if remaining:
                 raise RuntimeError("Owned descendants did not exit")
+            for process in self.identified:
+                process.wait(timeout=20)
+            return bool(active)
         finally:
             self.checked(self.kernel.CloseHandle(self.handle))
 
 
 @contextmanager
-def node_tree(argv, env, log, label):
+def process_tree(argv, env, log, label, cwd):
+    argv = list(map(str, argv))
+    print(json.dumps(dict(argv=argv, home=env["DEEPTUTOR_HOME"], log=str(log), cwd=str(cwd))), flush=True)
+    ownership = Path(env["DEEPTUTOR_HOME"]) / (".active-tree-" + label)
+    ownership.touch(exist_ok=False)
     if os.name != "nt":
-        process = spawn(argv, env, log, WEB)
+        process = PosixGroup(argv, env, log, cwd)
         try:
-            yield process
+            yield process, None
         finally:
-            terminate_tree(process, env)
+            forced = process.close(label)
+            ownership.unlink()
+            if label == "backend" and forced:
+                raise RuntimeError("Backend required forced process cleanup")
         return
 
-    # No CLI/user JS can spawn children before the kernel job is assigned.
-    # The initial node.exe blocks here. Forks inheriting execArgv find the open gate.
-    gate = Path(env["DEEPTUTOR_HOME"]) / (label + "-gate.cjs")
-    gate.write_text("""
-const {existsSync} = require('node:fs');
-const stop = Date.now() + 30000;
-const wait = new Int32Array(new SharedArrayBuffer(4));
-while (!existsSync(__filename + '.ready')) {
-  if (Date.now() > stop) throw Error('Missing owned process job');
-  Atomics.wait(wait, 0, 0, 25);
-}
-""", encoding="utf-8")
     job = WindowsProcessTree()
     process = None
     try:
-        process = spawn([argv[0], "--require", gate, *argv[1:]], env, log, WEB)
-        job.checked(job.kernel.AssignProcessToJobObject(job.handle, int(process._handle)))
-        gate.with_suffix(".cjs.ready").touch(exist_ok=False)
-        yield process
+        process = job.launch(argv, env, log, cwd)
+        yield process, job
     finally:
         try:
-            job.close(label)
+            forced = job.close(label)
         finally:
             if process is not None:
-                if process.poll() is None:
-                    process.kill()  # Also covers failure to assign the waiting root.
-                process.wait(timeout=20)
+                try:
+                    process.wait(timeout=20)
+                finally:
+                    process.close()
+        ownership.unlink()
+        if label == "backend" and forced:
+            raise RuntimeError("Backend required forced process cleanup")
+
+
+def wait_backend_exit(launcher, asgi):
+    failures = []
+    for name, process in (("ASGI", asgi), ("launcher", launcher)):
+        try:
+            code = process.wait(timeout=30)
+            if code:
+                failures.append(f"{name} exited {code}")
+        except (TimeoutError, OSError) as exc:
+            failures.append(f"{name}: {exc}")
+    if failures:
+        raise RuntimeError("Backend shutdown failed: " + ", ".join(failures))
+
+
+@contextmanager
+def backend_generation(python, env, home, port_number, base, instance, log):
+    pid_file = home / "server.pid"
+    complete = home / "shutdown-complete"
+    stop = home / "stop-server"
+    if any(os.path.lexists(p) for p in (pid_file, complete, stop)):
+        raise RuntimeError("Unexpected generation control files")
+    with ExitStack() as handles:
+        with process_tree([python, APP, "serve", "--port", port_number], env, log, "backend", ROOT) as (root, job):
+            # Even failed startup/probe/OpenProcess is inside the owned job/group.
+            pid = wait_instance(base, instance, root, home)
+            if job is not None:
+                asgi = job.identify(pid)
+                handles.callback(asgi.close)
+            elif pid == root.pid:
+                asgi = root
+            else:
+                raise RuntimeError("Unexpected POSIX backend PID")
+            try:
+                yield root
+            finally:
+                stop.touch(exist_ok=False)
+                wait_backend_exit(root, asgi)
+                if complete.read_text() != str(pid):
+                    raise RuntimeError("Missing ASGI generation shutdown confirmation")
+                print("Confirmed backend exit and lifespan shutdown", pid, "launcher", root.pid, flush=True)
+
+    # Never consume generation signals until independent waits and full job teardown succeeded.
+    for path in (pid_file, complete, stop):
+        path.unlink()
+
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def wait_instance(base, instance, backend, home, frontend=None):
     deadline = time.monotonic() + 150
-    http = build_opener(ProxyHandler({}))
+    http = build_opener(ProxyHandler({}), NoRedirect())
     last = ""
     while time.monotonic() < deadline:
         for process in (backend, frontend):
@@ -331,14 +570,14 @@ def wait_instance(base, instance, backend, home, frontend=None):
         if actual != {"instance": instance, "pid": int((home / "server.pid").read_text())}:
             raise RuntimeError("Loopback instance mismatch")
         print("Verified instance", base, actual, flush=True)
-        return
+        return actual["pid"]
     raise RuntimeError("Timed out probing owned instance: " + last)
 
 
 def warm_pages(base, fixture):
     # Compile both cold dev routes before measuring interactive hydration. Use
     # a disposable native cookie jar; Playwright still signs in from scratch.
-    web = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
+    web = build_opener(ProxyHandler({}), NoRedirect(), HTTPCookieProcessor(CookieJar()))
     def get(route):
         with web.open(base + route, timeout=180) as response:
             if response.geturl() != base + route or response.status != 200:
@@ -380,46 +619,22 @@ def browser(python, env, home):
     if original["initialization"] != "fresh":
         raise RuntimeError("Bootstrap did not produce a fresh profile")
     (evidence / "profile-fresh.json").write_bytes(marker.read_bytes())
-    stop = home / "stop-server"
     restart = home / "restart-server"
     generation = 0
-    backend = None
+    backend_scope = ExitStack()
 
     def start():
-        nonlocal backend, generation
+        nonlocal generation
         generation += 1
-        backend = spawn([python, APP, "serve", "--port", backend_port], env,
-                        evidence / f"backend-{generation}.log")
-        wait_instance(backend_base, fixture["instance"], backend, home)
-
-    def close():
-        if backend is None:
-            return
-        # On Windows a venv launcher waits for a separate CPython process.
-        # Wait on the real ASGI process handle as well as the launch handle.
-        server_handle = None
-        pid_file = home / "server.pid"
-        if os.name == "nt" and pid_file.exists() and backend.poll() is None:
-            import _winapi
-            server_handle = _winapi.OpenProcess(0x00100000, False, int(pid_file.read_text()))
-        stop.touch()
-        try:
-            if backend.wait(timeout=30) != 0:
-                raise RuntimeError("Evaluation backend exited abnormally")
-            if server_handle is not None and _winapi.WaitForSingleObject(server_handle, 10000) != 0:
-                raise RuntimeError("ASGI process did not exit")
-            print("Confirmed backend exit", pid_file.read_text(), "launcher", backend.pid, flush=True)
-        finally:
-            if server_handle is not None:
-                _winapi.CloseHandle(server_handle)
-            terminate_tree(backend, env)
-            pid_file.unlink(missing_ok=True)
-            stop.unlink(missing_ok=True)
+        return backend_scope.enter_context(backend_generation(
+            python, env, home, backend_port, backend_base, fixture["instance"],
+            evidence / f"backend-{generation}.log",
+        ))
 
     with ExitStack() as stack:
-        overrides = stack.enter_context(next_inputs(env))
-        stack.callback(close)
-        start()
+        project, overrides = stack.enter_context(next_inputs(env, evidence))
+        stack.callback(backend_scope.close)
+        backend = start()
         if json.loads(marker.read_text()) != {**original, "initialization": "ready"}:
             raise RuntimeError("Owner changed the declared profile or failed to initialize")
         (evidence / "profile-ready.json").write_bytes(marker.read_bytes())
@@ -430,24 +645,24 @@ def browser(python, env, home):
         next_env = dict(env, **overrides, NODE_OPTIONS="--max-old-space-size=1536",
                         DEEPTUTOR_API_BASE_URL=backend_base,
                         NEXT_PUBLIC_API_BASE=backend_base, BACKEND_PORT=str(backend_port))
-        frontend = stack.enter_context(node_tree([node_binary(), "scripts/dev.mjs", "--webpack", "--hostname", "127.0.0.1",
-                          "--port", frontend_port], next_env, evidence / "next.log", "next"))
+        frontend, _ = stack.enter_context(process_tree([node_binary(), "scripts/dev.mjs", "--webpack", "--hostname", "127.0.0.1",
+                          "--port", frontend_port], next_env, evidence / "next.log", "next", project))
 
         wait_instance(frontend_base, fixture["instance"], backend, home, frontend)
         warm_pages(frontend_base, fixture)
         result = evidence / "playwright.json"
         # Invoke the installed Playwright CLI directly: npx must never fetch a package.
-        playwright = stack.enter_context(node_tree([node_binary(), "node_modules/@playwright/test/cli.js", "test",
+        playwright, _ = stack.enter_context(process_tree([node_binary(), "node_modules/@playwright/test/cli.js", "test",
                             "--project=responsibilities-desktop", "--project=responsibilities-mobile",
                             "--workers=1", "--retries=0", "--reporter=json", "--output", evidence / "results"],
-                           dict(env, WEB_BASE_URL=frontend_base), result, "playwright"))
+                           dict(env, WEB_BASE_URL=frontend_base), result, "playwright", WEB))
 
         while playwright.poll() is None:
             if restart.exists():
-                close()
+                backend_scope.close()
                 if digest(marker) != ready:
                     raise RuntimeError("Ready marker changed before retained-store restart")
-                start()
+                backend = start()
                 wait_instance(frontend_base, fixture["instance"], backend, home, frontend)
                 if digest(marker) != ready:
                     raise RuntimeError("Restart altered evaluation epoch/expiry/limits")

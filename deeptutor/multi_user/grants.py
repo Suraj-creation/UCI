@@ -16,7 +16,7 @@ from deeptutor.services.file_io import atomic_write_text
 from deeptutor.services.responsibility.arbitration import CONTROL
 
 from .identity import get_user_by_id
-from .paths import SYSTEM_ROOT, ensure_system_dirs
+from .paths import SYSTEM_ROOT, ensure_system_dirs, plain_file_exists
 
 GRANTS_DIR = SYSTEM_ROOT / "grants"
 
@@ -156,6 +156,10 @@ def _normalize_learning_policy(value: Any) -> dict[str, Any] | None:
 
 def grant_path(user_id: str) -> Path:
     ensure_system_dirs()
+    return _grant_file(user_id)
+
+
+def _grant_file(user_id: str) -> Path:
     return GRANTS_DIR / f"{user_id}.json"
 
 
@@ -219,6 +223,23 @@ def load_grant(user_id: str) -> dict[str, Any]:
     path = grant_path(user_id)
     if not path.exists():
         return empty_grant(user_id)
+    return _read_grant(user_id, path)
+
+
+def inspect_grant(user_id: str) -> dict[str, Any]:
+    """Read the native assignment without creating directories or a writable lock."""
+    if not user_id or Path(user_id).name != user_id or "/" in user_id or "\\" in user_id:
+        raise GrantStorageError("Invalid account identifier")
+    path = _grant_file(user_id)
+    try:
+        if not plain_file_exists(path):
+            return empty_grant(user_id)
+    except OSError as exc:
+        raise GrantStorageError("Grant unavailable for inspection") from exc
+    return _read_grant(user_id, path)
+
+
+def _read_grant(user_id: str, path: Path) -> dict[str, Any]:
     try:
         stored = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:

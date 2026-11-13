@@ -358,7 +358,7 @@ it('renders and submits a reviewed admission from a fresh authorized HTTP cut wh
     for (const [label, value] of [
       ['titleLabel', 'My scope'],
       ['outcomeLabel', 'Outcome'],
-      ['criteriaLabel', 'Criterion'],
+      ['criterion', 'Criterion'],
     ]) {
       fireEvent.change(screen.getByLabelText('responsibilities.' + label), { target: { value } })
     }
@@ -591,3 +591,66 @@ it.each([
     }
   }
 )
+
+it('retains the original while its lookup is missing or its reviewed account is denied', async () => {
+  scopedBrowser()
+  const admission = {
+    operation: 'admit' as const,
+    accept_tracking: true as const,
+    scope: {
+      title: 'Title',
+      outcome: 'Goal',
+      completion_criteria: ['Done'],
+      execution_policy: 'tracking_only' as const,
+    },
+  }
+  const original = remember(owner, {
+    protocol_version: '1.0',
+    command_id: commandId,
+    command: { ...admission, request_id: requestId },
+  })
+  let staleCookie = false
+  const lookups: string[] = []
+  const fetch = vi.fn(async (path: string, init: RequestInit) => {
+    if (path.includes('/snapshot')) return Response.json(snapshot())
+    if (path.includes('/commands/' + commandId)) {
+      lookups.push(new Headers(init.headers).get('X-Responsibility-Context')!)
+      return Response.json(
+        {
+          protocol_version: '1.0',
+          error: {
+            code: staleCookie ? 'scope_denied' : 'not_found',
+            message: 'Unavailable',
+            outcome: staleCookie ? 'unknown' : 'not_applied',
+            command_id: commandId,
+          },
+        },
+        { status: staleCookie ? 403 : 404 }
+      )
+    }
+    throw Error('Unexpected request')
+  })
+  vi.stubGlobal('fetch', fetch)
+  const gate = { availability, owner, current: () => true }
+  const hook = renderHook(() => useLifecycle(gate, null))
+  try {
+    await waitFor(() => expect(hook.result.current.notice).toBe('receiptPending'))
+    expect(listPending(owner)).toEqual([original])
+    await act(async () => {
+      await hook.result.current.submit(admission)
+    })
+    expect(hook.result.current.notice).toBe('pendingLimit')
+    // Synthetic cookie change without a local principal-change event.
+    staleCookie = true
+    await act(async () => {
+      await hook.result.current.recover(commandId)
+    })
+    expect(lookups).toEqual([owner.reviewedContext, owner.reviewedContext])
+    expect(hook.result.current.readCurrent).toBe(false)
+    expect(listPending(owner)).toEqual([original])
+    expect(fetch.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true)
+  } finally {
+    hook.unmount()
+    resetBrowser()
+  }
+})

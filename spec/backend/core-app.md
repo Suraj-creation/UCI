@@ -121,3 +121,10 @@ Consumers enter through the exported definitions/resource loaders described abov
 Static verification: the owned file inventory and cited local definitions were extracted from the current source with standard-library AST parsing; no application imports, credentials/runtime data reads, or application tests were performed. Source selectors and relative links are checked separately from behavioral runtime coverage.
 
 For a later configured application verification run, use the repository runner `python -m pytest` from the repository root (`pyproject.toml` owns runner configuration). A source-only review can repeat `rg -n "class |def " deeptutor/app/__init__.py deeptutor/app/container.py deeptutor/app/contracts.py deeptutor/app/engine.py deeptutor/app/facade.py deeptutor/app/service.py`. These commands are documented, not executed here.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+`deeptutor/app/container.py` owns NativeResponsibilityAccess and one ResponsibilityOwner using runtime lifecycle mode/profile, worker/reload/native-auth inputs. This facade is separate from TurnApplicationService/TurnEngine; it does not turn accepted tracking into a chat/SDK/execution job. Container start awaits owner start and closes on failure; close awaits actual owner termination. Native current token/workspace/policy reads occur under G, then existing source locks/activity; no user-supplied authority/admin fallback. [Service owner](services/responsibility.md), [API](api-responsibilities.md).

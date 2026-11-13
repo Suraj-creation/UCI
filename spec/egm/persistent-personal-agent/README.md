@@ -149,3 +149,24 @@ The earlier owner instruction removed recovery of `136bd41c` as a prerequisite. 
 | [D03 access verification](drafting/d03_access_validation.json) | Fresh exact decision/source artifact, preservation and link checks |
 
 Current activity: D03's access follow-up selects one ledger-owning UCI process for authenticated scoped commands/queries, with no direct storage access by other workers. [The receipt](drafting/decisions/d03_ledger_owner_access.md) records ten mandatory command/ownership/recovery requirements and no sender/memory/API co-location assumption. D01-D14 and the complete [formal artifact](../design_draft.md) remain byte-identical. The next gate is the embedded engine: [new bounded evidence](drafting/d03_engine_evidence_2026-11-05.md) compares SQLite and LMDB without selection/ranking. No engine/schema/path/protocol/process/host/provider/topology is chosen, installed or qualified. The full Implementation Specification remains incomplete and unapproved; no Step 5, implementation, migration, backup activation or deployment begins, and no acceptance/GF status changes.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Slice 1's implemented tracking lifecycle is documented in [results](implementation/slice_01_results.md), [public evaluation guide](../../../docs-for-user/responsibility-lifecycle-evaluation.md), [service](../../backend/services/responsibility.md), [API](../../backend/api-responsibilities.md) and [web](../../web/features-responsibilities.md). Scoped T1–T7 specification/quality reviews approved; Task 8/final whole-slice review and owner inspection remain pending. Default off, execution_supported=false, accepted tracking waits on execution_unavailable. No production/provider activation or full AVEN acceptance.
+
+The November 12 [source research index](research/2026-11-12/README.md) retains Seen/Inferred/Unknown static findings. Current OpenDots 46eaf96/OpenDuet edb9126 production backend is unchanged since November 7 pins; OpenMuse a4944f4 shows a header mascot and text/task surfaces, while floating voice remains roadmap rather than observed runtime proof. No reference app/provider was executed or imported. The later [explicit companion approval](implementation/companion_interaction_owner_approval_2026-11-12.md) supersedes the research index's earlier pending-choice narrative: the exact design, six-task plan and 47-file inventory are approved for coding AFTER Slice 1 final review. This is approved next work, not implemented avatar/voice capability, execution authority or waived acceptance gates. The three frozen artifacts and receipt are preserved.
+
+Full retained scope remains: actual planning/execution and separately operated workers/specialists; claims, durable checkpoints and source fencing; unknown original external effects and provider-qualified reconciliation; aggregate parent/grant/account resource and money reservations; consequential payload/account/target/version approvals and grants; scheduled/event/contextual standing proactivity, matching/occurrences/attention; real isolated computer C, credentials/egress/revocation/takeover/cleanup; other-channel/native approval parity; useful U2 three-resource research and delivered artifacts; governed memory/artifact publication/correction/deletion/retained-copy/backup/restore; D14/governance and production availability/qualification. No tracking receipt, avatar, timer or source-example lease closes these obligations. U2/LOCAL-W01–20, CAP-01–10, all A–G and GF-01–12 retain prior evidence/status and require their full acceptance evidence.
+
+
+## November 12, 2026 correction to the initial Slice 1 evidence
+
+Whole-slice review required three corrections to tracking recovery, reviewed account/store binding and criterion editing. A4 stays within the effective 99 source/document paths. The independent correction re-review remains outstanding. [Correction evidence](implementation/slice_01_results.md).
+
+
+## Current implementation status — 2026-11-12 final review
+
+Slice 1 passed its [final scoped specification/quality review](../../../.superpowers/sdd/slice_01_lifecycle_plan/slice-01-final-fix1-review-2026-11-12.md): three findings addressed, zero open load-bearing findings. [Results and limitations](implementation/slice_01_results.md) preserve all evaluated evidence and remaining AVEN gates. The already-approved companion C1–C6 implementation is next, including its [three-path native connection correction](implementation/companion_interaction_amendment_01_2026-11-12.md). This closes the code-review prerequisite, with default-off/production-closed status and all full-platform obligations retained.

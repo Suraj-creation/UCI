@@ -53,7 +53,7 @@ _UNAVAILABLE = frozenset(
     incompatible_or_unavailable_store incompatible_store_identity_or_schema incompatible_stored_context
     transaction_deadline storage_outcome_unknown storage_unavailable storage_integrity_unavailable
     snapshot_capacity_exhausted cursor_capacity_exhausted change_capacity_exhausted checkpoint_unavailable
-    unfinished_operation
+    unfinished_operation original_unresolved
 """.split()
 )
 
@@ -101,6 +101,16 @@ class ResponsibilityRoute(APIRoute):
                 {"in": "query", "name": "dt_workspace", "schema": {"type": "string"}},
             ],
         }
+
+        if self.operation_id in {
+            "responsibility_v1_commands_post", "responsibility_v1_command_get",
+            "responsibility_v1_snapshot_get", "responsibility_v1_detail_get",
+        }:
+            self.openapi_extra["parameters"].append({
+                "in": "header", "name": "X-Responsibility-Context",
+                "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+                "schema": {"type": "string", "minLength": 1, "maxLength": 2048},
+            })
 
     def get_route_handler(self):
         handle = super().get_route_handler()
@@ -159,6 +169,15 @@ router = APIRouter(
     route_class=ResponsibilityRoute,
     responses={s: {"model": ResponsibilityTransportError} for s in (401, 403, 404, 409, 422, 503)},
 )
+
+
+def _reviewed_context(request):
+    values = request.headers.getlist("x-responsibility-context")
+    if not values:
+        return None
+    if len(values) != 1 or not 1 <= len(values[0]) <= 2048:
+        raise AccessError("scope_denied")
+    return values[0]
 
 
 def _container(request):
@@ -248,7 +267,7 @@ async def post_command(request: Request, response: Response, actor=Depends(_acto
     owner = _container(request).responsibility_owner
     envelope = await _command_body(request, owner.profile.limits["body_bytes"])
     request.state.responsibility_command_id = envelope.command_id
-    disposition = await owner.command_with_metadata(actor, envelope)
+    disposition = await owner.command_with_metadata(actor, envelope, _reviewed_context(request))
     response.headers["X-Responsibility-Duplicate"] = "true" if disposition.duplicate else "false"
     if disposition.result.outcome == "rejected":
         response.status_code = 409
@@ -261,15 +280,17 @@ async def post_command(request: Request, response: Response, actor=Depends(_acto
     response_model=CommandResult,
 )
 async def get_command(request: Request, command_id: UUID4String, actor=Depends(_actor)):
-    result = await _container(request).responsibility_owner.get_command(actor, command_id)
+    result = await _container(request).responsibility_owner.get_command(
+        actor, command_id, _reviewed_context(request)
+    )
     if result is None:
-        return _error("not_found", "not_applied", command_id=command_id)
+        return _error("original_unresolved", "unknown", command_id=command_id)
     return result
 
 
 @router.get("/snapshot", operation_id="responsibility_v1_snapshot_get", response_model=Snapshot)
 async def snapshot(request: Request, actor=Depends(_actor)):
-    return await _container(request).responsibility_owner.snapshot(actor)
+    return await _container(request).responsibility_owner.snapshot(actor, _reviewed_context(request))
 
 
 def _query_integer(value):
@@ -295,7 +316,7 @@ async def detail(
     history_limit: HistoryLimit = 50,
 ):
     result = await _container(request).responsibility_owner.detail(
-        actor, id, history_before, history_limit
+        actor, id, history_before, history_limit, _reviewed_context(request)
     )
     if result is None:
         return _error("not_found", "not_applied")

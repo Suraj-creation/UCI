@@ -17,6 +17,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/voice/discovery.py` | Live voice discovery. No bundled voice IDs, guessed endpoints or static fallback. |
 | `deeptutor/services/voice/options.py` | Speech parameter hints, shared by settings and runtime defaults. |
 | `deeptutor/services/voice/preview.py` | A transient TTS audition: explicit draft selection and no runtime writes. |
+| `deeptutor/services/voice/selection.py` | Read-only inspection of explicit companion speech selections and current chat eligibility. |
 | `deeptutor/services/voice/speech_text.py` | LaTeX/math verbalizer for the TTS pre-layer. |
 | `deeptutor/services/voice/adapters/__init__.py` | Voice adapter registry. |
 | `deeptutor/services/voice/adapters/dashscope.py` | Native Aliyun DashScope voice adapters. |
@@ -27,6 +28,14 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/voice/adapters/volcengine.py` | Doubao Speech HTTP v3, separate from Volcengine Ark. |
 
 ## Interface
+
+`configured_voice_selection(catalog, kind, principal, workspace)` reads a detached catalog with linked connections resolved in memory. It requires exactly one explicit active profile and model in that service, a selectable profile, a recognized binding/adapter, and an HTTP(S) endpoint. Hosted configurations require a configured credential. Recognized local or custom keyless targets require an explicit loopback endpoint. Unresolved or ambiguous targets, unregistered adapters and endpoints carrying userinfo, query or fragment yield a null selection.
+
+The SHA-256 validator binds the version, principal, normalized workspace, service, profile/model IDs, resolved provider, model name, provider source identity and endpoint origin/path. Keys and extra headers are excluded. Inspection reads configuration locally and produces no provider, billing or connectivity observation. Guarded calls share this inspected catalog with the native facade.
+
+The native OpenRouter TTS adapter can automatically issue a second provider POST after an unsuccessful speech request. Companion TTS therefore yields null for that adapter. OpenRouter STT is evaluated independently, and ordinary voice requests retain their existing adapter behavior.
+
+For keyless local and custom bindings, inspection checks that the effective endpoint comes from an installed source URL or enabled service override. A registry default alone supplies no such evidence. Present malformed provider or connection references withhold that service's validator. Deterministic adapter constraints include native case-sensitive MiniMax and Volcengine formats and Gemini's model-ID parser.
 
 `synthesize_speech`, `transcribe_audio` and `transcribe_audio_cues` resolve configuration and dispatch separate TTS/STT adapter registries. `verbalize_latex_for_speech` prepares reader-facing speech without changing source documents.
 
@@ -144,3 +153,18 @@ Sends audio/text to configured providers, receives/materializes audio and may us
 
 - Static evidence: owned Python sources were parsed with the standard-library AST; package selectors and file ownership are checked without importing application modules. Runtime behavior and optional-provider compatibility still require executable checks.
 - No package-specific test directory was established at `tests/services/voice`; use the repository test index to select integration coverage. No application tests were run.
+
+## 2026-11-13 companion C4: complete prepared speech
+
+`synthesize_speech` adds keyword-only `allow_truncation: bool = True`.
+The omitted default preserves native Markdown clipping and the historical
+unclipped `strip_markdown=False` path. With `allow_truncation=False`, the facade
+resolves the supplied catalog once, chooses Math Speak once and prepares once
+with `max_chars=0` (or strips raw text when Markdown cleaning is disabled).
+Empty prepared text keeps the native `VoiceProviderError`. A complete prepared
+string above a positive resolved `max_input_chars` raises the local
+`SpeechInputLimitError(ValueError)` with `voice_input_too_long`, before adapter
+acquisition or dispatch. Exact boundaries and nonpositive uncapped limits
+dispatch the complete projection once. This performs no splitting, retry,
+fallback, catalog mutation or provider observation. The known server cap is
+distinct from the companion client's 4,096 raw-character ceiling.

@@ -234,3 +234,22 @@ The 17 pre-existing component contracts were repaired with valid notes preserved
 | [web/tooling.md](web/tooling.md) | Created |
 | [web/types.md](web/types.md) | Created |
 | [web/vendor.md](web/vendor.md) | Created |
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+The opening228-document count is the historical package snapshot. Register these additive owning contracts/evidence separately:
+
+| Document | Slice 1 role |
+| --- | --- |
+| [backend/services/responsibility.md](backend/services/responsibility.md) | New service ownership for all nine lifecycle modules. |
+| [backend/api-responsibilities.md](backend/api-responsibilities.md) | New router and responsibility_protocol ownership. |
+| [web/features-responsibilities.md](web/features-responsibilities.md) | New workspace route and nine feature modules. |
+| [Evaluation guide](../docs-for-user/responsibility-lifecycle-evaluation.md) | New public isolated qualification instructions. |
+| [Slice results](egm/persistent-personal-agent/implementation/slice_01_results.md) | Append-only runtime, decisions, failures and review handoff. |
+
+Existing service/API/app/auth/multi-user/config/generated-contract/web route/sidebar/locale/test/tooling owners receive dated deltas; original snapshot bodies are retained. [A1 book contract](backend/api-book.md) owns its reviewed additional route integration. Effective implementation inventory is99 paths (44 creates/55 modifications): original 95 plus book.py/api-book.md A1 and generator/existing generator test A2; the frozen inventory is unchanged. November 12 Next declaration restoration and exact generated-config deletion are owned-output recovery, not another app capability. Research and approved next companion planning are separate outputs outside these 99. [Results](egm/persistent-personal-agent/implementation/slice_01_results.md) records exact source accounting and review limits.
+
+A3 replaces only the guide CREATE path with `docs-for-user/responsibility-lifecycle-evaluation.md` to respect the existing public-guide/ignore convention. Effective inventory remains 99 (44C55M); original frozen inventory and old source-snapshot prefixes are unchanged. The byte-identical moved guide is visible in ordinary Git status; no ignore-rule/staging change. [Results](egm/persistent-personal-agent/implementation/slice_01_results.md) records the reviewed correction and cost.

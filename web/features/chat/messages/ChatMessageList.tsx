@@ -46,18 +46,16 @@ import {
   mergeGeneratedFiles,
 } from "@/components/common/InlineFileCard";
 import Tooltip from "@/shared/ui/Tooltip";
-import type {
-  MessageAttachment,
-  MessageRequestSnapshot,
+import {
+  buildChatVisiblePath,
+  type MessageAttachment,
+  type MessageRequestSnapshot,
 } from "@/features/chat/ChatStateAdapter";
-import { apiFetch, apiUrl } from "@/lib/api";
+import { useSpeechPlayback } from "@/hooks/useSpeechPlayback";
+import { apiUrl } from "@/lib/api";
 import { notify } from "@/lib/notifications";
 import { docIconFor } from "@/lib/doc-attachments";
 import { useVoiceAutoplay } from "@/hooks/useVoiceAutoplay";
-import {
-  SPEECH_PLAYBACK_FAILURE_MESSAGE,
-  SPEECH_TIMEOUT_MESSAGE,
-} from "@/lib/voice-settings";
 import { extractMathAnimatorResult } from "@/lib/math-animator-types";
 import {
   extractQuizQuestions,
@@ -68,7 +66,7 @@ import { extractVisualizeResult } from "@/lib/visualize-types";
 import type { StreamEvent } from "@/features/chat/model/protocol";
 import { hasVisibleMarkdownContent } from "@/lib/markdown-display";
 import type { SelectedBookReference } from "@/lib/book-references";
-import { buildVisiblePath, type SiblingInfo } from "@/lib/message-branches";
+import type { SiblingInfo } from "@/lib/message-branches";
 import { turnAnchorKey } from "@/lib/chat-outline";
 import { readingPassageHref } from "@/lib/reading-citations";
 import { shouldSubmitOnEnter } from "@/lib/composer-keyboard";
@@ -153,6 +151,8 @@ const VisualizationViewer = dynamic(
 
 
 interface ChatMessageItem {
+  suppressAutoplay?: true;
+  recoveryDisplayAfter?: number | null;
   id?: number;
   role: "user" | "assistant" | "system";
   content: string;
@@ -1339,22 +1339,6 @@ export function CopyActionButton({
 
 // Speaker button: synthesizes this one reply and plays it. Auto-play of later
 // replies is a Settings preference (`autoPlayFresh`), not a first-click prompt.
-let activePlayback: { owner: object; stop: () => void } | null = null;
-
-async function ttsErrorMessage(resp: Response): Promise<string> {
-  try {
-    const body = (await resp.json()) as { detail?: unknown };
-    if (typeof body.detail === "string" && body.detail.trim()) return body.detail;
-    if (Array.isArray(body.detail)) {
-      const first = body.detail[0] as { msg?: string } | undefined;
-      if (typeof first?.msg === "string" && first.msg.trim()) return first.msg;
-    }
-  } catch {
-    /* non-JSON error body */
-  }
-  return "";
-}
-
 export function PlayAudioButton({
   content,
   conversationKey,
@@ -1366,99 +1350,15 @@ export function PlayAudioButton({
 }) {
   const { t } = useTranslation();
   const { autoplayEnabled } = useVoiceAutoplay(conversationKey);
-  const [state, setState] = useState<"idle" | "loading" | "playing">("idle");
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const urlRef = useRef<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const genRef = useRef(0);
+  const reportPlaybackError = useCallback(
+    (message: string) => notify(t(message), { tone: "error" }),
+    [t],
+  );
+  const { state, play, stop } = useSpeechPlayback({
+    content,
+    onError: reportPlaybackError,
+  });
   const autoPlayedRef = useRef(false);
-  const playbackOwnerRef = useRef<object>({});
-
-  const cleanup = useCallback(() => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-    if (urlRef.current) {
-      URL.revokeObjectURL(urlRef.current);
-      urlRef.current = null;
-    }
-  }, []);
-
-  const stop = useCallback(() => {
-    genRef.current += 1;
-    cleanup();
-    setState("idle");
-    if (activePlayback?.owner === playbackOwnerRef.current) activePlayback = null;
-  }, [cleanup]);
-
-  const play = useCallback(async () => {
-    activePlayback?.stop();
-    const gen = ++genRef.current;
-    abortRef.current?.abort();
-    const ac = new AbortController();
-    abortRef.current = ac;
-    activePlayback = { owner: playbackOwnerRef.current, stop };
-    setState("loading");
-    try {
-      const resp = await apiFetch(apiUrl("/api/voice/tts"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: content }),
-        signal: ac.signal,
-      });
-      if (gen !== genRef.current) return;
-      if (!resp.ok) {
-        const detail = await ttsErrorMessage(resp);
-        if (gen !== genRef.current) return;
-        notify(
-          t(detail || (resp.status === 504 ? SPEECH_TIMEOUT_MESSAGE : SPEECH_PLAYBACK_FAILURE_MESSAGE)),
-          { tone: "error" },
-        );
-        stop();
-        return;
-      }
-      const blob = await resp.blob();
-      if (gen !== genRef.current) return;
-      if (urlRef.current) {
-        URL.revokeObjectURL(urlRef.current);
-        urlRef.current = null;
-      }
-      const url = URL.createObjectURL(blob);
-      urlRef.current = url;
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => {
-        if (gen !== genRef.current) return;
-        setState("idle");
-        cleanup();
-        if (activePlayback?.owner === playbackOwnerRef.current) activePlayback = null;
-      };
-      audio.onerror = () => {
-        if (gen !== genRef.current) return;
-        notify(t(SPEECH_PLAYBACK_FAILURE_MESSAGE), {
-          tone: "error",
-        });
-        stop();
-      };
-      await audio.play();
-      if (gen !== genRef.current) {
-        audio.pause();
-        return;
-      }
-      setState("playing");
-    } catch (err) {
-      if (gen !== genRef.current) return;
-      if (err instanceof Error && err.name === "AbortError") return;
-      notify(t(SPEECH_PLAYBACK_FAILURE_MESSAGE), {
-        tone: "error",
-      });
-      stop();
-    }
-  }, [cleanup, content, stop, t]);
-
   const handleClick = useCallback(() => {
     if (state === "playing" || state === "loading") {
       stop();
@@ -1476,12 +1376,6 @@ export function PlayAudioButton({
     const id = window.setTimeout(() => void play(), 0);
     return () => window.clearTimeout(id);
   }, [autoPlayFresh, autoplayEnabled, content, play]);
-
-  useEffect(() => () => {
-    genRef.current += 1;
-    cleanup();
-    if (activePlayback?.owner === playbackOwnerRef.current) activePlayback = null;
-  }, [cleanup]);
 
   return (
     <div className="relative inline-flex">
@@ -2103,7 +1997,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   // UI shows exactly one continuous thread, with arrow nav exposed on the
   // user message where branching diverges.
   const { messages: visibleMessages, siblingsByMessageId } = useMemo(
-    () => buildVisiblePath(messages, selectedBranches),
+    () => buildChatVisiblePath(messages, selectedBranches),
     [messages, selectedBranches],
   );
 
@@ -2254,7 +2148,7 @@ export const ChatMessageList = memo(function ChatMessageList({
             pairedUserMessage: null as ChatMessageItem | null,
           };
         }
-        const pairedUserMessage =
+        const pairedUserMessage = effectiveMsg.recoveryDisplayAfter !== undefined ? null :
           [...visibleMessages.slice(0, originalIndex)]
             .reverse()
             .find((previous) => previous.role === "user") ?? null;
@@ -2497,7 +2391,7 @@ export const ChatMessageList = memo(function ChatMessageList({
                         content={msg.content}
                         conversationKey={sessionId ?? undefined}
                         autoPlayFresh={
-                          isLastAssistant && freshlyCompletedIndex === i
+                          !msg.suppressAutoplay && isLastAssistant && freshlyCompletedIndex === i
                         }
                       />
                     )}

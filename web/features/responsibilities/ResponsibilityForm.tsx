@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SchemaAvailability, SchemaResponsibilityDetail } from '@/contracts/generated/api'
 import { Button, Dialog, Field, InlineAlert } from '@/shared/ui'
-import { buildScope, trimScopeText } from './model'
+import { buildScope, trimCriterionText, trimScopeText } from './model'
 import type { Lifecycle } from './useLifecycle'
 
 const inputClass =
@@ -36,7 +36,7 @@ export function ResponsibilityForm({
   const [base, setBase] = useState(initial)
   const [title, setTitle] = useState(initial?.scope.title ?? '')
   const [outcome, setOutcome] = useState(initial?.scope.outcome ?? '')
-  const [criteria, setCriteria] = useState(initial?.scope.completion_criteria.join('\n') ?? '')
+  const [criteria, setCriteria] = useState([...(initial?.scope.completion_criteria ?? [''])])
   const [resume, setResume] = useState(false)
   const [reopen, setReopen] = useState(false)
   const [clock, setClock] = useState(() => Date.now())
@@ -50,14 +50,6 @@ export function ResponsibilityForm({
     t('{{used}} / {{limit}} characters', { used, limit })
   const titleLength = characterCount(title),
     outcomeLength = characterCount(outcome)
-  const lines = criteria.split(/\r?\n/)
-  const badCriterion = lines.map(characterCount).find(length => length === 0 || length > 1000)
-  const criteriaError =
-    lines.length > 20
-      ? lines.length + ' / 20'
-      : criteria && badCriterion !== undefined
-        ? countError(badCriterion, 1000)
-        : undefined
   const record = base?.record
   const changed =
     !!record &&
@@ -151,19 +143,48 @@ export function ResponsibilityForm({
             onChange={e => setOutcome(e.target.value)}
           />
         </Field>
-        <Field
-          label={t('responsibilities.criteriaLabel')}
-          hint={criteria && lines.length <= 20 ? lines.length + ' / 20' : undefined}
-          error={criteriaError}
-        >
-          <textarea
-            required
-            rows={3}
-            className={inputClass}
-            value={criteria}
-            onChange={e => setCriteria(e.target.value)}
-          />
-        </Field>
+        <fieldset className="min-w-0 space-y-3">
+          <legend className="text-sm font-medium">{t('responsibilities.criteriaGroup')}</legend>
+          {criteria.map((criterion, index) => {
+            const length = [...trimCriterionText(criterion)].length
+            return (
+              <div key={index} className="space-y-1">
+                <Field
+                  label={t('responsibilities.criterion', { number: index + 1 })}
+                  error={
+                    length > 1000 || (criterion && !length) ? countError(length, 1000) : undefined
+                  }
+                >
+                  <textarea
+                    required
+                    rows={2}
+                    className={inputClass}
+                    value={criterion}
+                    onChange={e =>
+                      setCriteria(
+                        criteria.map((value, i) => (i === index ? e.target.value : value))
+                      )
+                    }
+                  />
+                </Field>
+                <Button
+                  variant="ghost"
+                  disabled={criteria.length === 1}
+                  onClick={() => setCriteria(criteria.filter((_, i) => i !== index))}
+                >
+                  {t('responsibilities.removeCriterion', { number: index + 1 })}
+                </Button>
+              </div>
+            )
+          })}
+          <Button
+            variant="secondary"
+            disabled={criteria.length >= 20}
+            onClick={() => setCriteria([...criteria, ''])}
+          >
+            {t('responsibilities.addCriterion')}
+          </Button>
+        </fieldset>
         {record && (
           <p className="text-sm text-muted-foreground">
             {t('responsibilities.scopeVersion', { version: record.scope_version })} →{' '}
@@ -230,11 +251,11 @@ export function ResponsibilityForm({
                 <dd className="whitespace-pre-wrap break-words">{latest.scope.outcome}</dd>
               </div>
               <div>
-                <dt className="font-medium">{t('responsibilities.criteriaLabel')}</dt>
+                <dt className="font-medium">{t('responsibilities.criteriaGroup')}</dt>
                 <dd>
                   <ul className="list-disc pl-5">
                     {latest.scope.completion_criteria.map((criterion, i) => (
-                      <li key={i} className="break-words">
+                      <li key={i} className="whitespace-pre-wrap break-words">
                         {criterion}
                       </li>
                     ))}

@@ -1,6 +1,8 @@
 """Real native auth and scoped SQLite through the six public v1 routes."""
 
 from contextlib import asynccontextmanager
+import asyncio
+import base64
 import json
 from types import SimpleNamespace
 from uuid import uuid4
@@ -134,10 +136,9 @@ async def test_http_lifecycle_scope_versions_and_historical_dispositions(surface
     error(await c.get(f"responsibilities/{rid}?history_limit=1.0"), 422, "not_applied")
     error(await c.get(f"responsibilities/{rid}?history_before=2.0"), 422, "not_applied")
     assert (await c.get("commands/" + item["command_id"])).json() == original
-    for path in ("commands/" + item["command_id"], "responsibilities/" + rid):
-        assert (
-            error(await c.get(path, headers=surface.headers[1]), 404, "not_applied") == "not_found"
-        )
+    other = surface.headers[1]
+    error(await c.get("commands/" + item["command_id"], headers=other), 503, "unknown")
+    error(await c.get("responsibilities/" + rid, headers=other), 404, "not_applied")
     assert (await c.get("snapshot", headers=surface.headers[1])).json()["records"] == []
 
 
@@ -219,7 +220,7 @@ async def test_archived_and_foreign_workspaces(surface):
     item = admit().model_dump(mode="json")
     assert (await c.post("commands", json=item, headers=headers)).status_code == 200
     assert (await c.get("snapshot")).json()["records"] == []
-    error(await c.get("commands/" + item["command_id"]), 404, "not_applied")
+    error(await c.get("commands/" + item["command_id"]), 503, "unknown")
     with user_context(surface.users[0]), data_activity(exclusive=True):
         catalog.update_workspace(ws, archived=True)
     assert len((await c.get("snapshot", headers=headers)).json()["records"]) == 1
@@ -266,6 +267,11 @@ async def test_inspection_preserves_reads_and_rejects_new_commands(surface, tmp_
         assert (await surface.client.get("snapshot")).json()["records"] == [original["record"]]
         response = await surface.client.post("commands", json=admit().model_dump(mode="json"))
         assert error(response, 503, "not_applied") == "read_only"
+        mismatched = await surface.client.post(
+            "commands", json=admit().model_dump(mode="json"),
+            headers={"X-Responsibility-Context": "wrong"},
+        )
+        assert error(mismatched, 403, "not_applied") == "scope_denied"
     finally:
         await owner.close()
 
@@ -411,3 +417,127 @@ async def test_disconnect_after_commit_returns_original_result(surface):
     recovered = await surface.client.get("commands/" + item["command_id"])
     assert recovered.status_code == 200 and recovered.json()["outcome"] == "applied"
     assert (await surface.client.get("snapshot")).json()["last_seq"] == 1
+
+
+@pytest.mark.asyncio
+async def test_unseen_original_remains_unknown_until_same_command_commits(surface):
+    item = admit().model_dump(mode="json")
+    path = "commands/" + item["command_id"]
+    response = await surface.client.get(path)
+    error(response, 503, "unknown")
+    assert response.json()["error"]["command_id"] == item["command_id"]
+    accepted = await surface.client.post("commands", json=item)
+    assert accepted.status_code == 200
+    assert (await surface.client.get(path)).json() == accepted.json()
+
+
+@pytest.mark.asyncio
+async def test_explicit_empty_context_denies_snapshot(surface):
+    response = await surface.client.get("snapshot", headers={"X-Responsibility-Context": ""})
+    assert error(response, 403, "not_applied") == "scope_denied"
+
+
+@pytest.mark.asyncio
+async def test_partial_body_read_does_not_settle_original(surface):
+    item = admit().model_dump(mode="json")
+    body = json.dumps(item).encode()
+    receiving, complete = asyncio.Event(), asyncio.Event()
+
+    async def partial_body():
+        yield body[:1]
+        receiving.set()
+        await complete.wait()
+        yield body[1:]
+
+    post = asyncio.create_task(surface.client.post("commands", content=partial_body()))
+    try:
+        await asyncio.wait_for(receiving.wait(), timeout=5)
+        path = "commands/" + item["command_id"]
+        error(await surface.client.get(path), 503, "unknown")
+    finally:
+        complete.set()
+        accepted = await post
+    assert accepted.status_code == 200
+    assert (await surface.client.get(path)).json() == accepted.json()
+    assert (await surface.client.get("snapshot")).json()["last_seq"] == 1
+
+
+@pytest.mark.asyncio
+async def test_late_original_resolves_after_same_store_restart(surface, tmp_path):
+    from deeptutor.services.responsibility.owner import ResponsibilityOwner
+
+    c = surface.client
+    item = admit().model_dump(mode="json")
+    path = "commands/" + item["command_id"]
+    before = (await c.get("snapshot")).json()
+    error(await c.get(path), 503, "unknown")
+    await surface.owner.close()
+    container = surface.app.state.application_container
+    replacement = ResponsibilityOwner(
+        tmp_path, {"mode": "evaluation", "profile": "evaluation-v1"},
+        workers=1, reload=False, native_enabled=container.responsibility_access.enabled,
+        access=container.responsibility_access,
+    )
+    container.responsibility_owner = replacement
+    try:
+        await replacement.start()
+        assert before == (await c.get("snapshot")).json()
+        error(await c.get(path), 503, "unknown")
+        result = await c.post("commands", json=item)
+        assert result.status_code == 200
+        assert result.json() == (await c.get(path)).json()
+        assert (await c.get("snapshot")).json()["last_seq"] == 1
+    finally:
+        await replacement.close()
+
+
+@pytest.mark.asyncio
+async def test_reviewed_context_checked_against_authenticated_native_store(surface):
+    c = surface.client
+    context = (await c.get("availability")).json()
+    fields = [1, context["principal_id"], context["workspace_id"],
+              context["instance_id"], context["store_epoch"]]
+    assert fields[2] == ""
+
+    def encode(values):
+        data = json.dumps(values, separators=(",", ":"), ensure_ascii=False).encode()
+        return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+    header = "X-Responsibility-Context"
+    value = encode(fields)
+    reviewed = {header: value}
+    cut = (await c.get("snapshot", headers=reviewed)).json()
+    assert cut == (await c.get("snapshot")).json()
+    for index, different in [(2, "ws_different"), (3, str(uuid4())), (4, str(uuid4()))]:
+        other = fields.copy()
+        other[index] = different
+        response = await c.get("snapshot", headers={header: encode(other)})
+        assert error(response, 403, "not_applied") == "scope_denied"
+    for supplied in [[(header, value), (header, value)], [(header, value + "=")],
+                     [(header, "!" * 2049)], [(header, "%%%")],
+                     [(header, encode([True, *fields[1:]]))]]:
+        refused = await c.get("snapshot", headers=supplied)
+        assert error(refused, 403, "not_applied") == "scope_denied"
+        assert value not in refused.text
+
+    envelope = admit().model_dump(mode="json")
+    original = (await c.post("commands", json=envelope, headers=reviewed)).json()
+    path = "commands/" + envelope["command_id"]
+    detail_path = "responsibilities/" + original["record"]["responsibility_id"]
+    assert (await c.get(path, headers=reviewed)).json() == original
+    assert (await c.get(detail_path, headers=reviewed)).status_code == 200
+
+    # Authentic native second session in the same default workspace.
+    c.headers.pop("authorization")
+    c.cookies.set("dt_token", surface.headers[1]["Authorization"].split()[1])
+    native = (await c.get("availability")).json()
+    assert native["principal_id"] == surface.users[1].id and native["workspace_id"] == ""
+    native_cut = (await c.get("snapshot")).json()
+    for route in ("snapshot", detail_path, path):
+        response = await c.get(route, headers=reviewed)
+        assert error(response, 403, "unknown" if route == path else "not_applied") == "scope_denied"
+    refused = await c.post("commands", json=admit().model_dump(mode="json"), headers=reviewed)
+    assert error(refused, 403, "not_applied") == "scope_denied"
+    assert error(await c.get("events", params={"cursor": cut["cursor"]}), 403, "not_applied") == "scope_denied"
+    assert native_cut == (await c.get("snapshot")).json()
+    assert (await c.get(path, headers={**surface.headers[0], **reviewed})).json() == original

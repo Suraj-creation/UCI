@@ -180,3 +180,10 @@ These rules come from class-validator bodies as well as Field declarations. Cond
 
 - Static verification: route decorators, router constructors, application mounts, dependency expressions, full function ASTs, models, raises/assertions and I/O call sites were inspected without importing or executing the application. Compare every table row with its cited handler and the mount in `deeptutor/api/main.py`.
 - Suggested runtime verification (not executed in this documentation pass): `python -m pytest tests/api` from repository root. Test presence is not proof of route behavior.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+`require_auth` exempts only exact `/api/responsibilities/v1` and its slash-prefixed descendants from legacy workspace activity acquisition, avoiding activity→G inversion; authentication/current workspace/learning checks remain. Other routes retain legacy activity behavior. Native account/grant and repair writes acquire G before existing source locks; activity-bearing callers try G without waiting and return pre-effect 503 when busy. A1 [book deletion](api-book.md) checks original authorization/404 before the nonblocking guard and covers deletion+ACL cleanup synchronously; no cross-store atomicity claim. Original-receipt failures in the lifecycle adapter, including401/403/source failure, are unknown, not proof of nonapplication. [New API contract](api-responsibilities.md).

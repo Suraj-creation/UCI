@@ -759,3 +759,10 @@ The source declares **686 explicit mounted registrations: 677 HTTP method/path p
 ## Verification
 
 The inventory was extracted without app imports: 54 application router mounts, router prefixes/constructor dependencies, every method decorator, handler dependency expression and plugin `add_api_route` loop were reconciled. OpenAPI comparison normalizes Starlette `{name:path}` converters to `{name}`; its only additional source route is the intentionally schema-hidden GET `/api/knowledge-bases/list`. WebSocket coverage comes from source, not OpenAPI. Application tests were not run.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Register [api-responsibilities.md](api-responsibilities.md), owning `deeptutor/api/routers/responsibilities.py` and `deeptutor/api/contracts/responsibility_protocol.py`. Add GET availability, POST commands, GET commands/{command_id}, GET snapshot, GET responsibilities/{id}, GET events under `/api/responsibilities/v1`. These six OpenAPI paths/21 schemas are additive to the historical 560/356; turn routes and protocol remain compatible. Authentication, original dispositions and stream limits are defined by the new owner.

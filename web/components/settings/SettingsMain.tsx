@@ -13,7 +13,7 @@ import { SETTINGS_RETURN_KEY } from './SettingsReturnTracker'
 import Modal from '@/components/common/Modal'
 import { useSettings } from '@/features/settings/store/SettingsStore'
 
-export default function SettingsMain({ children }: { children: React.ReactNode }) {
+export default function SettingsMain({ children, floating }: { children: React.ReactNode; floating?: React.ReactNode }) {
   const { t } = useTranslation()
   const pathname = usePathname()
   const router = useRouter()
@@ -92,6 +92,11 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
           </PageContainer>
         </div>
         <SettingsToolbar />
+        {!mobileOpen && !leaving && floating ? (
+          <div data-companion-rail className="flex shrink-0 justify-end px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 empty:hidden">
+            {floating}
+          </div>
+        ) : null}
       </main>
       <Modal
         isOpen={mobileOpen}

@@ -2,6 +2,7 @@ import UtilitySidebar from "@/components/sidebar/UtilitySidebar";
 import AppShell from "@/components/layout/AppShell";
 import { CapabilityAccessProvider } from "@/components/access/CapabilityAccessContext";
 import CapabilityGate from "@/components/access/CapabilityGate";
+import { CompanionHost } from "@/features/companion/CompanionHost";
 
 export default function UtilityLayout({
   children,
@@ -10,7 +11,10 @@ export default function UtilityLayout({
 }>) {
   return (
     <CapabilityAccessProvider>
-      <AppShell sidebar={<UtilitySidebar />}>
+      <AppShell
+        sidebar={<UtilitySidebar />}
+        floating={<CompanionHost mode="handoff" />}
+      >
         <CapabilityGate>{children}</CapabilityGate>
       </AppShell>
     </CapabilityAccessProvider>

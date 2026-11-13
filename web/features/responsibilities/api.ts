@@ -21,6 +21,10 @@ export class ReadFailure extends Error {
     super(code)
   }
 }
+function condition(owner: BrowserOwner) {
+  if (!owner.reviewedContext) throw new ReadFailure(403, 'scope_denied')
+  return { 'X-Responsibility-Context': owner.reviewedContext }
+}
 async function get<T>(
   owner: BrowserOwner,
   path: string,
@@ -29,6 +33,7 @@ async function get<T>(
 ) {
   const res = await apiFetch(url(owner, path), {
     method: 'GET',
+    headers: path === '/availability' ? undefined : condition(owner),
     cache: 'no-store',
     credentials: 'include',
     skipAuthRedirect: true,
@@ -77,9 +82,8 @@ async function disposition(
       cache: 'no-store',
       skipAuthRedirect: true,
       signal,
-      ...(env
-        ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(env) }
-        : {}),
+      headers: { ...condition(owner), ...(env ? { 'Content-Type': 'application/json' } : {}) },
+      body: env ? JSON.stringify(env) : undefined,
     })
     denied = res.status === 401 || res.status === 403
     const body: unknown = await res.json()
@@ -105,15 +109,10 @@ async function disposition(
       error.outcome !== 'not_applied'
     )
       return { kind: 'unknown', denied }
-    if (
-      env
-        ? res.status >= 400 && res.status < 500
-        : res.status === 404 &&
-          error.code === 'not_found' &&
-          error.command_id === original.command_id
-    )
+    if (env && res.status >= 400 && res.status < 500)
       return { kind: 'not_applied', code: error.code, denied }
-  } catch {
+  } catch (error) {
+    if (error instanceof ReadFailure && error.status === 403) denied = true
     /* Aborts, malformed replies and transport failures have no durable disposition. */
   }
   return { kind: 'unknown', denied }

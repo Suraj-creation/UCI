@@ -1,9 +1,10 @@
 import { expect as baseExpect, test, type APIRequestContext, type Locator } from '@playwright/test'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { createServer } from 'node:http'
 import path from 'node:path'
 import type {
-  SchemaCommandEnvelope, SchemaCommandResult, SchemaResponsibilityDetail, SchemaSnapshot,
+  SchemaChangeEnvelope, SchemaCommandEnvelope, SchemaCommandResult, SchemaResponsibilityDetail, SchemaSnapshot,
 } from '../../contracts/generated/api'
 
 type Account = { username: string; password: string; uid: string }
@@ -11,8 +12,9 @@ type Fixture = { alice: Account; bob: Account; instance: string; workspaces: str
 const expect = baseExpect.configure({ timeout: 30_000 })
 const prefix = '/api/responsibilities/v1'
 const scoped = (route: string, ws: string) => `${prefix}/${route}?dt_workspace=${encodeURIComponent(ws)}`
+test.use({ serviceWorkers: 'block' })
 async function read<T>(api: APIRequestContext, url: string): Promise<T> {
-  const response = await api.get(url)
+  const response = await api.get(url, { maxRedirects: 0 })
   if (!response.ok()) throw Error(url + " returned " + response.status() + " " + await response.text())
   return response.json()
 }
@@ -39,7 +41,8 @@ test('retains native scoped tracking, receipts and feed across process restart',
   await probe()
   const operations: SchemaCommandEnvelope[] = []
   const receipts: SchemaCommandResult[] = []
-  const events: string[] = []
+  let storeEpoch: string
+  const frames: { requestId: string; lastEventId: string; change: SchemaChangeEnvelope }[] = []
   const forbidden: string[] = []
   const routes = new Set<string>()
   const trace: object[] = []
@@ -54,7 +57,7 @@ test('retains native scoped tracking, receipts and feed across process restart',
     const url = scoped('commands/' + id, ws)
     for (const delay of [0, 1000, 2000, 4000]) {
       if (delay) await new Promise(resolve => setTimeout(resolve, delay))
-      const response = await api.get(url)
+      const response = await api.get(url, { maxRedirects: 0 })
       const body = await response.json()
       if (response.status() === 200) return body
       expect(response.status(), JSON.stringify(body)).toBe(503)
@@ -91,12 +94,20 @@ test('retains native scoped tracking, receipts and feed across process restart',
   }
   const capture = (name: string) => page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' })
 
-  // This project never intercepts same-origin lifecycle, auth or Task Board.
-  // Block external browser requests, including unrelated shell release lookups.
-  await context.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => {
-    const target = new URL(route.request().url())
-    forbidden.push(target.origin + target.pathname)
-    return route.abort()
+  const owned = new URL(baseURL!)
+  const hmr = new URL('/_next/webpack-hmr', owned)
+  hmr.protocol = 'ws:'
+  const isHmr = (url: URL) => url.origin === hmr.origin && url.pathname === hmr.pathname
+    && !url.username && !url.password && [...url.searchParams.keys()].every(k => k === 'id')
+  const probes = new Set<string>()
+  const denied = (url: string) => { if (!probes.has(url)) forbidden.push(url) }
+  await context.route(url => ['http:', 'https:'].includes(url.protocol) && url.origin !== owned.origin, route => {
+    denied(route.request().url())
+    return route.abort('blockedbyclient')
+  })
+  await context.routeWebSocket(url => !isHmr(url), socket => {
+    denied(socket.url())
+    return socket.close({ code: 1008, reason: 'Outside evaluation origin' })
   })
   // Empty surrounding sidebar indexes and disabled capability discovery. An
   // exact path allowlist leaves every native, task and tracking URL untouched.
@@ -126,6 +137,7 @@ test('retains native scoped tracking, receipts and feed across process restart',
   })
   page.on('request', req => {
     const url = new URL(req.url())
+    if (['http:', 'https:'].includes(url.protocol) && url.origin !== owned.origin) denied(url.href)
     if (url.pathname.startsWith('/api/')) {
       const readAllowed = Object.hasOwn(shellOnly, url.pathname) ||
         ['/api/auth/status', '/api/auth/is_first_user', '/api/task-board', '/api/task-board/events',
@@ -140,18 +152,68 @@ test('retains native scoped tracking, receipts and feed across process restart',
     if (/^\/ws(?:\/|$)/.test(url.pathname))
       forbidden.push(req.method() + ' ' + url.pathname)
   })
-  page.on('websocket', socket => {
-    if (!new URL(socket.url()).pathname.startsWith('/_next/')) forbidden.push(socket.url())
-  })
   const network = await context.newCDPSession(page)
   await network.send('Network.enable')
-  network.on('Network.eventSourceMessageReceived', event => {
-    if (event.eventName === 'responsibility_changed') events.push(event.data)
+  // Chromium applies this rule to redirect hops as well. The installed
+  // Playwright route API by itself only handles the first URL of a redirect.
+  await network.send('Network.setBlockedURLs', { urlPatterns: [
+    { urlPattern: owned.origin + '/*', block: false },
+    { urlPattern: 'http://*:*/*', block: true }, { urlPattern: 'https://*:*/*', block: true },
+  ] })
+  const openFeeds = new Map<string, string>()
+  const scopedFeed = (url: URL) => url.origin === owned.origin && url.pathname === prefix + '/events'
+    && url.searchParams.get('dt_workspace') === ws
+  network.on('Network.responseReceived', event => {
+    if (event.type === 'EventSource' && event.response.status === 200 && scopedFeed(new URL(event.response.url))) {
+      const since = new URL(event.response.url).searchParams.get('cursor')!
+      openFeeds.set(event.requestId, since)
+      log('route stream opened', { requestId: event.requestId, since })
+    }
   })
+  network.on('Network.loadingFailed', event => openFeeds.delete(event.requestId))
+  network.on('Network.loadingFinished', event => openFeeds.delete(event.requestId))
+  network.on('Network.eventSourceMessageReceived', event => {
+    if (event.eventName === 'responsibility_changed') {
+      const frame = { requestId: event.requestId, lastEventId: event.eventId, change: JSON.parse(event.data) }
+      frames.push(frame)
+      log('received change frame', { requestId: frame.requestId, cursor: frame.lastEventId, commandId: frame.change.command_id })
+    }
+  })
+  async function verifyNetworkGuard() {
+    let connections = 0
+    const listener = createServer((_, res) => res.end('probe'))
+    listener.on('connection', () => connections++)
+    listener.on('upgrade', (_, socket) => socket.destroy())
+    await new Promise<void>((resolve, reject) => {
+      listener.once('error', reject)
+      listener.listen(0, '127.0.0.1', resolve)
+    })
+    try {
+      const address = listener.address()
+      if (!address || typeof address === 'string') throw Error('Missing probe port')
+      const http = `http://127.0.0.1:${address.port}/ordinary-page`
+      const wsUrl = `ws://127.0.0.1:${address.port}/_next/webpack-hmr`
+      probes.add(http)
+      probes.add(wsUrl)
+      const httpBlocked = await page.evaluate(url =>
+        fetch(url, { mode: 'no-cors' }).then(() => false, () => true), http)
+      const closeCode = await page.evaluate(url => new Promise<number>(resolve => {
+        new WebSocket(url).onclose = e => resolve(e.code)
+      }), wsUrl)
+      expect(httpBlocked).toBe(true)
+      expect(closeCode).toBe(1008)
+      expect(connections).toBe(0)
+      log('foreign HTTP and WS refused', { httpBlocked, closeCode, connections })
+    } finally {
+      await new Promise<void>((resolve, reject) => listener.close(e => e ? reject(e) : resolve()))
+      probes.clear()
+    }
+  }
   const title = 'Review a chapter · ' + (project.endsWith('mobile') ? 'mobile' : 'desktop')
   const initialRoute = '/responsibilities?dt_workspace=' + ws
   const realLogin = async (client: APIRequestContext, account: Account) => {
     const response = await client.post('/api/auth/login', {
+      maxRedirects: 0,
       data: { username: account.username, password: account.password },
     })
     expect(response.ok()).toBe(true)
@@ -188,6 +250,11 @@ test('retains native scoped tracking, receipts and feed across process restart',
     expect(result.outcome).toBe('applied')
     expect(result.record?.state).toBe(state)
     expect(result.command_id).toBe(operations.at(-1)?.command_id)
+    const condition = await r.request().headerValue('x-responsibility-context')
+    expect(condition).toBeTruthy()
+    expect(JSON.parse(Buffer.from(condition!, 'base64url').toString('utf8'))).toEqual(
+      [1, fixture.alice.uid, ws, fixture.instance, storeEpoch]
+    )
     receipts.push(result)
     await expect(dialog).toHaveCount(0)
     log('applied', result)
@@ -216,15 +283,17 @@ test('retains native scoped tracking, receipts and feed across process restart',
   }
   try {
     await page.goto('/login?next=' + encodeURIComponent(initialRoute), { waitUntil: 'domcontentloaded', timeout: 180_000 })
+    await verifyNetworkGuard()
     await page.getByLabel('Email or username').fill(fixture.alice.username, { timeout: 150_000 })
     await page.getByLabel('Password', { exact: true }).fill(fixture.alice.password)
     await button('Sign in').click()
     await ready(button('Accept a responsibility'), true, 150_000)
     const initial = await snap()
+    storeEpoch = initial.store_epoch
     expect(initial.records).toEqual([])
     const a = await read<{ principal_id: string; execution_supported: boolean }>(api, scoped('availability', ws))
     expect(a).toMatchObject({ principal_id: fixture.alice.uid, execution_supported: false, workspace_id: ws })
-    const board = await api.post('/api/task-board/cards', { data: { title: 'Manual card · ' + project } })
+    const board = await api.post('/api/task-board/cards', { maxRedirects: 0, data: { title: 'Manual card · ' + project } })
     expect(board.status()).toBe(201)
     const manualBoard = await board.json()
     expect(await snap()).toEqual(initial)
@@ -232,8 +301,24 @@ test('retains native scoped tracking, receipts and feed across process restart',
     await choose('Accept a responsibility')
     await page.getByLabel('Title', { exact: true }).fill(title)
     await page.getByLabel('Outcome', { exact: true }).fill('Explain the chapter in my own words.')
-    await page.getByLabel('Completion criteria (one per line)').fill('Write a summary\nList two questions')
+    const criteria = ['Write a summary\nList two questions', 'Explain 🪴']
+    await page.getByLabel('Criterion 1', { exact: true }).fill(criteria[0])
+    await button('Add criterion').click()
+    await page.getByLabel('Criterion 2', { exact: true }).fill(criteria[1])
+    await expect(page.getByLabel('Criterion 1', { exact: true })).toHaveValue(criteria[0])
     await capture('review')
+    const firstCriterion = page.getByLabel('Criterion 1', { exact: true })
+    await firstCriterion.focus()
+    await expect(firstCriterion).toBeFocused()
+    await firstCriterion.press('Tab')
+    const removeFirst = button('Remove criterion 1')
+    await expect(removeFirst).toBeFocused()
+    const bounds = await removeFirst.boundingBox()
+    expect(bounds).toBeTruthy()
+    expect(bounds!.x).toBeGreaterThanOrEqual(0)
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+    await capture('criteria-focus')
+    log('criterion controls', { count: criteria.length, multiline: true, keyboardFocus: 'Remove criterion 1', bounds })
     const accepted = await submit('Accept and track', 'waiting')
     const id = accepted.record!.responsibility_id
     await ready(page.getByRole('heading', { name: title }), false)
@@ -244,6 +329,12 @@ test('retains native scoped tracking, receipts and feed across process restart',
     // Commit a real pause and lose only its acknowledgement. With driver
     // lookup still unavailable the original identity survives a page reload.
     await choose('Pause tracking')
+    // The applied admission deliberately replaces the pre-admission feed.
+    // Pin the route connection opened from its exact accepted HTTP cut.
+    const fromAcceptedCut = () => [...openFeeds].filter(([, since]) => since === accepted.cursor)
+    await expect.poll(() => fromAcceptedCut().length).toBe(1)
+    const [[originalFeed]] = fromAcceptedCut()
+    log('route stream before pause', { requestId: originalFeed, since: accepted.cursor })
     arm('cut-reply')
     arm('cut-lookup')
     const unknown = page.waitForResponse(r => r.url().includes('/commands/') && r.status() === 503)
@@ -251,6 +342,12 @@ test('retains native scoped tracking, receipts and feed across process restart',
     const firstLookup = await unknown
     const lost = operations.at(-1)!.command_id
     expect(new URL(firstLookup.url()).pathname).toBe(prefix + '/commands/' + lost)
+    const pauseFrame = () => frames.find(frame => frame.requestId === originalFeed
+      && frame.change.command_id === lost && frame.change.record.responsibility_id === id
+      && frame.change.record.state === 'paused' && frame.change.cursor === frame.lastEventId)
+    await expect.poll(pauseFrame, { timeout: 20_000 }).toBeTruthy()
+    expect(existsSync(flag('cut-lookup'))).toBe(true)
+    log('original route pause frame', { originalFeed, ...pauseFrame()!, lookupStatus: firstLookup.status() })
     // The unknown command does not refresh the cut. Only the real route-owned
     // feed can publish its committed pause while the original lookup is down.
     await expect(page.getByRole('link', { name: 'View ' + title })).toContainText('Paused', { timeout: 20_000 })
@@ -290,6 +387,7 @@ test('retains native scoped tracking, receipts and feed across process restart',
     await submit('Save revised scope', 'waiting')
     await ready(page.getByRole('heading', { name: title + ' (reopened)' }), false)
     const final = await detail(id)
+    expect(final.scope.completion_criteria).toEqual(criteria)
     expect(final.scope.scope_version).toBe(3)
     expect(final.history.map(h => h.reason)).toEqual(expect.arrayContaining([
       'tracking_accepted', 'execution_unavailable', 'paused', 'scope_revised', 'resumed', 'cancelled', 'scope_reopened',
@@ -319,26 +417,43 @@ test('retains native scoped tracking, receipts and feed across process restart',
       })
     }, { url: scoped('events', ws) + '&cursor=' + initial.cursor, finalCursor: last.cursor })
     expect(replay).toEqual(receipts.map(r => r.cursor))
-    await expect.poll(() => events.map(e => JSON.parse(e).cursor)).toContain(last.cursor)
     const bob = await playwright.request.newContext({ baseURL })
     try {
       await realLogin(bob, fixture.bob)
+      const reviewed = await read<SchemaSnapshot>(api, scoped('snapshot', ''))
+      const condition = Buffer.from(JSON.stringify([1, fixture.alice.uid, '', reviewed.instance_id, reviewed.store_epoch])).toString('base64url')
+      const checked = { 'X-Responsibility-Context': condition }
+      const nativeBefore = await read<SchemaSnapshot>(bob, scoped('snapshot', ''))
+      const correct = await api.get(scoped('snapshot', ''), { headers: checked, maxRedirects: 0 })
+      expect(await correct.json()).toEqual(reviewed)
+      const stale = await bob.get(scoped('snapshot', ''), { headers: checked, maxRedirects: 0 })
+      expect(stale.status()).toBe(403)
+      expect((await stale.json()).error.code).toBe('scope_denied')
+      const stalePost = await bob.post(scoped('commands', ''), {
+        headers: checked, maxRedirects: 0,
+        data: { ...operations[0], command_id: randomUUID() },
+      })
+      expect(stalePost.status()).toBe(403)
+      expect((await stalePost.json()).error).toMatchObject({ code: 'scope_denied', outcome: 'not_applied' })
+      expect(await read<SchemaSnapshot>(bob, scoped('snapshot', ''))).toEqual(nativeBefore)
+      log('reviewed condition through Next', { correct: correct.status(), staleRead: stale.status(), stalePost: stalePost.status(), commonWorkspace: '', unchanged: true })
       for (const [client, other] of [[api, separate], [bob, '']] as const) {
         const otherSnapshot = await read<SchemaSnapshot>(client, scoped('snapshot', other))
         expect(otherSnapshot.records.map(r => r.responsibility_id)).not.toContain(id)
         for (const route of ['responsibilities/' + id, 'commands/' + lost]) {
-          const denied = await client.get(scoped(route, other))
-          expect(denied.status()).toBe(404)
+          const denied = await client.get(scoped(route, other), { maxRedirects: 0 })
+          expect(denied.status()).toBe(route.startsWith('commands/') ? 503 : 404)
         }
         const deniedControl = await client.post(scoped('commands', other), {
+          maxRedirects: 0,
           data: { ...operations[1], command_id: randomUUID() },
         })
         expect(deniedControl.status()).toBe(404)
-        const deniedFeed = await client.get(scoped('events', other) + '&cursor=' + last.cursor)
+        const deniedFeed = await client.get(scoped('events', other) + '&cursor=' + last.cursor, { maxRedirects: 0 })
         expect(deniedFeed.status()).toBe(403)
         expect((await deniedFeed.json()).error.code).toBe('scope_denied')
       }
-      expect((await bob.get(scoped('snapshot', ws))).status()).toBe(403)
+      expect((await bob.get(scoped('snapshot', ws), { maxRedirects: 0 })).status()).toBe(403)
       expect((await detail(id))).toEqual(final)
     } finally {
       await bob.dispose()

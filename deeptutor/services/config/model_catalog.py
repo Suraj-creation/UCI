@@ -288,6 +288,17 @@ class ModelCatalogService:
             self.save(catalog)
             return catalog
 
+    def read_selection_snapshot(self) -> dict[str, Any]:
+        """Read the installed selections without migrating IDs or persisting defaults."""
+        with self._lock:
+            try:
+                catalog = self._read_existing_catalog()
+                if not isinstance(catalog.get("services"), dict) or not catalog["services"]:
+                    return {}
+                return self.resolve_connections(catalog, exact=True)
+            except (OSError, TypeError, AttributeError, ValueError):
+                return {}
+
     def _read_existing_catalog(self) -> dict[str, Any]:
         if not self.path.exists() or self.path.stat().st_size == 0:
             return {}
@@ -329,7 +340,9 @@ class ModelCatalogService:
         current = self.save(catalog or self.load())
         return {"catalog_path": str(self.path), "services": list(current.get("services", {}))}
 
-    def resolve_connections(self, catalog: dict[str, Any]) -> dict[str, Any]:
+    def resolve_connections(
+        self, catalog: dict[str, Any], *, exact: bool = False
+    ) -> dict[str, Any]:
         """Mirror linked connections' credentials into profiles, without saving.
 
         ``save`` mirrors connections as a side effect of persisting, so a
@@ -341,16 +354,41 @@ class ModelCatalogService:
         """
 
         resolved = deepcopy(catalog)
-        connections = self._normalize_connections(resolved)
+        if exact:
+            # Keep dangling/ambiguous references visible to the selection check.
+            # Neither fabricate connection IDs nor unlink a profile on this path.
+            connections = {}
+            ambiguous = set()
+            links = resolved.get("connections")
+            for link in links if isinstance(links, list) else []:
+                if not isinstance(link, dict) or not isinstance(link.get("id"), str):
+                    continue
+                link_id = link["id"]
+                if link_id in connections:
+                    ambiguous.add(link_id)
+                elif link_id.strip():
+                    connections[link_id] = link
+            for link_id in ambiguous:
+                del connections[link_id]
+        else:
+            connections = self._normalize_connections(resolved)
         for service_name in SERVICE_NAMES:
             if service_name not in CONNECTABLE_SERVICES:
                 continue
             service = resolved.get("services", {}).get(service_name)
             if not isinstance(service, dict):
                 continue
-            for profile in service.get("profiles", []):
-                if isinstance(profile, dict):
-                    self._apply_connection(profile, service_name, connections)
+            profiles = service.get("profiles", [])
+            if exact and not isinstance(profiles, list):
+                continue
+            for profile in profiles:
+                if not isinstance(profile, dict):
+                    continue
+                if exact:
+                    ref = profile.get("connection_id")
+                    if not isinstance(ref, str) or ref not in connections:
+                        continue
+                self._apply_connection(profile, service_name, connections)
         return resolved
 
     def _drop_legacy_llm_tasks(self, catalog: dict[str, Any]) -> bool:

@@ -21,7 +21,7 @@ from deeptutor.services.config.provider_links import resolve_profile_provider
 from deeptutor.services.model_selection import list_llm_options
 
 from .context import get_current_user
-from .grants import load_grant
+from .grants import inspect_grant, load_grant
 from .paths import get_admin_path_service
 
 
@@ -69,12 +69,22 @@ def is_owner_bound(profile: dict[str, Any]) -> bool:
     return bool(profile.get("owner_bound"))
 
 
-def redacted_model_access(user_id: str | None = None) -> dict[str, list[dict[str, Any]]]:
+def redacted_model_access(
+    user_id: str | None = None,
+    *,
+    catalog: dict[str, Any] | None = None,
+    grant: dict[str, Any] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
     user = get_current_user()
     if user_id is None:
         user_id = user.id
-    grant = load_grant(user_id)
-    catalog = admin_catalog()
+    read_only = catalog is not None
+    if grant is None:
+        grant = inspect_grant(user_id) if read_only else load_grant(user_id)
+    elif user_id != user.id or grant.get("user_id") != user_id:
+        raise ValueError("Grant snapshot does not match the current account.")
+    if catalog is None:
+        catalog = admin_catalog()
     result: dict[str, list[dict[str, Any]]] = {"llm": []}
     for item in grant.get("models", {}).get("llm", []) or []:
         profile_id = str(item.get("profile_id") or item.get("id") or "")
@@ -130,18 +140,29 @@ def redacted_model_access(user_id: str | None = None) -> dict[str, list[dict[str
         # the grant editor's gift to assign.
         from .personal_models import personal_llm_rows
 
-        result["llm"].extend(personal_llm_rows())
+        result["llm"].extend(
+            personal_llm_rows(read_only=True) if read_only else personal_llm_rows()
+        )
     return result
 
 
-def allowed_llm_options() -> dict[str, Any]:
+def allowed_llm_options(
+    *, catalog: dict[str, Any] | None = None, grant: dict[str, Any] | None = None
+) -> dict[str, Any]:
     user = get_current_user()
+    snapshot = catalog
+    if catalog is None:
+        catalog = admin_catalog()
     if user.is_admin:
-        return list_llm_options(admin_catalog())
-    catalog = admin_catalog()
+        return list_llm_options(catalog)
     llm_service = catalog.get("services", {}).get("llm", {})
     active_profile_id = str(llm_service.get("active_profile_id") or "")
     active_model_id = str(llm_service.get("active_model_id") or "")
+    access = (
+        redacted_model_access(user.id)
+        if snapshot is None
+        else redacted_model_access(user.id, catalog=snapshot, grant=grant)
+    )
     options = [
         {
             "profile_id": item.get("profile_id"),
@@ -163,7 +184,7 @@ def allowed_llm_options() -> dict[str, Any]:
                 and item.get("model_id") == active_model_id
             ),
         }
-        for item in redacted_model_access(user.id).get("llm", [])
+        for item in access.get("llm", [])
         if item.get("available")
     ]
     active = next(

@@ -19,8 +19,9 @@ Transport boundary: 2 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/voice.py:text_to_speech]`: `async text_to_speech(payload: TTSRequest) -> Response`. Synthesize ``text`` to audio using the active TTS provider. Imported DeepTutor calls: `_parse_pcm_content_type`, `_pcm16_to_wav`, `synthesize_speech`.
-- `[deeptutor/api/routers/voice.py:speech_to_text]`: `async speech_to_text(file: UploadFile=File(...), language: str \| None=Form(default=None)) -> dict[str, str]`. Transcribe an uploaded audio clip using the active STT provider. Imported DeepTutor calls: `transcribe_audio`.
+- `text_to_speech` accepts the existing JSON body and returns audio bytes. PCM is returned in a WAV container. `speech_to_text` accepts the existing file/language multipart body and returns the transcript in `text`.
+- Both endpoints accept an optional `X-DeepTutor-Voice-Selection` header from the scoped model-options read. On receipt, the router checks the installed workspace, current principal, grants, policy and explicit service selection. An empty, stale, mismatched or unavailable selection returns 409 before a provider call. Native authentication, learning-surface, workspace and upload checks retain their own denial statuses.
+- A successful guard passes the same checked catalog object into the existing speech facade. Guarded provider errors expose stable error categories. Omitting the header preserves the existing shared voice flow and provider error handling.
 
 ### Local schema / class surface
 
@@ -45,3 +46,14 @@ Transport boundary: 2 explicit mounted method/path registrations. The table belo
 
 - Static verification: route decorators, router constructors, application mounts, dependency expressions, full function ASTs, models, raises/assertions and I/O call sites were inspected without importing or executing the application. Compare every table row with its cited handler and the mount in `deeptutor/api/main.py`.
 - Suggested runtime verification (not executed in this documentation pass): `python -m pytest tests/api` from repository root. Test presence is not proof of route behavior.
+
+## 2026-11-13 companion C4: guarded complete-text synthesis
+
+After the existing nonempty/current selection guard succeeds, TTS alone passes
+`allow_truncation=False` alongside the exact checked catalog snapshot. Only the
+facade's narrow `SpeechInputLimitError` maps to HTTP 400 with the existing body
+shape `{"detail":"voice_input_too_long"}`. Other configuration, timeout and
+provider categories retain their native guarded/unguarded branches. Unguarded
+TTS omits this option; STT never receives it. Request fields, selection header,
+success audio/content type, PCM wrapping, Cache-Control and OpenAPI request and
+success schemas are unchanged. No provider/account/selection mutation occurs.

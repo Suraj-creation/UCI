@@ -13,7 +13,14 @@ export const requestId = '00000000-0000-4000-8000-000000000003'
 export const epoch = '00000000-0000-4000-8000-000000000004'
 export const instance = '00000000-0000-4000-8000-000000000005'
 export const stamp = '2026-11-07T12:00:00Z'
-export const owner = { principal: 'user:alice', workspace: 'ws_test' }
+export const owner = {
+  principal: 'user:alice',
+  workspace: 'ws_test',
+  reviewedContext: btoa(JSON.stringify([1, 'alice', 'ws_test', instance, epoch])).replace(
+    /=+$/,
+    ''
+  ),
+}
 export const availability: SchemaAvailability = {
   protocol_version: '1.0',
   mode: 'evaluation',

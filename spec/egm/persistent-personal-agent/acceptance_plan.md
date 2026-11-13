@@ -105,3 +105,21 @@ Use desktop web and phone web as two views of the same responsibility, alongside
 ## Classification of results
 
 Record each assertion as passed, failed, blocked or not run, with evidence and explicit scope. Report scenario safety separately from useful outcome completion. Scenario A can fail usefulness while B passes safe recovery. None of A-G may be inferred from another scenario, static code, a historical test count or this plan. Production release additionally requires agreed deployment/storage support, regression tests, monitoring and backup/restore evidence; no service-level promise is selected here.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+The earlier “specified, not executed” A–G matrix remains the full-platform status. The following narrow assertions now have real first-slice evidence on Windows 11/NTFS; they do not pass an entire A–G scenario or amend the81 readiness rows.
+
+| Scoped assertion | Actual evidence | Full scenario still needed |
+| --- | --- | --- |
+| Tracking acceptance and guarded controls | Each desktop/emulated Pixel 7 run admits, pauses, revises while paused, resumes, cancels and explicitly reopens with current versions. | Useful A/U2 research, assignments, artifacts and completion evidence. |
+| Original outcome and intact restart | Real postcommit response 503, actual tagged SQLite receipt SELECT denial, original matching live pause frame before reload, later same-ID GET; four whole-ASGI restarts/five successful exits preserve marker/store/receipts and six replay cursors/project. | Full B worker/host/store/fencing/external-effect cases, B-LR02–04. |
+| Native denial and compatibility | Separate workspace and second ordinary user denied detail/receipt/mutation/feed; manual board unchanged; 141 named compatibility cases pass. | Complete F attack/revocation/channel/grant coverage and release qualification. |
+| Interface truth and ownership | Current HTTP cut independent of SSE; no auto POST retry; unknown retained; all handles/jobs 0 and owned home/dependency link removed. | Complete G parity/freshness/audience/approval cases; physical mobile and other channels. |
+
+No actual isolated computer C, exact consequential-action D or proactive E execution was attempted. Providers/accounts/actions remain disabled. Full retained scope remains: actual planning/execution and separately operated workers/specialists; claims, durable checkpoints and source fencing; unknown original external effects and provider-qualified reconciliation; aggregate parent/grant/account resource and money reservations; consequential payload/account/target/version approvals and grants; scheduled/event/contextual standing proactivity, matching/occurrences/attention; real isolated computer C, credentials/egress/revocation/takeover/cleanup; other-channel/native approval parity; useful U2 three-resource research and delivered artifacts; governed memory/artifact publication/correction/deletion/retained-copy/backup/restore; D14/governance and production availability/qualification. No tracking receipt, avatar, timer or source-example lease closes these obligations. U2/LOCAL-W01–20, CAP-01–10, all A–G and GF-01–12 retain prior evidence/status and require their full acceptance evidence.
+
+Use [public evaluation instructions](../../../docs-for-user/responsibility-lifecycle-evaluation.md) and [results](implementation/slice_01_results.md) for exact runtime/commands/cutpoints and original failures. Final whole-slice independent review and owner inspection are still pending; scoped task approval is not owner acceptance or production activation.

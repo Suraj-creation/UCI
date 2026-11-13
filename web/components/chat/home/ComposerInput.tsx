@@ -100,6 +100,7 @@ interface ComposerInputProps {
 export interface ComposerInputHandle {
   clear: () => void;
   getValue: () => string;
+  getRevision: () => number;
   /**
    * Programmatically replace the textarea contents (used by the
    * ``AskUserOptions`` chip click handler — picks an option, prefills
@@ -226,10 +227,12 @@ export const ComposerInput = memo(
     // letting `memo` on ChatSpaceMenu actually skip re-renders when
     // `showAtPopup` doesn't change.
     const inputRef = useRef("");
+    const editRevision = useRef(0);
     const { isComposingRef, onCompositionStart, onCompositionEnd } =
       useImeComposing();
     // Helper that always updates state and ref together so they can't drift.
     const setInputBoth = useCallback((value: string) => {
+      editRevision.current++;
       inputRef.current = value;
       setInput(value);
     }, []);
@@ -240,7 +243,11 @@ export const ComposerInput = memo(
         clear: () => {
           setInputBoth("");
           onInputChange("");
+          setShowAtPopup(false);
+          setShowSlashPopup(false);
+          setShowLanguagePopup(false);
         },
+        getRevision: () => editRevision.current,
         getValue: () => inputRef.current,
         setValue: (value: string) => {
           const text = value ?? "";

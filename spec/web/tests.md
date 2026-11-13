@@ -465,3 +465,17 @@ If invoked, Node runner deletes/regenerates dist/node-tests and spawns compilati
 
 - Enumerated all listed test names by one-level BFS without reading their contents. Read runner/configuration source.
 - Proposed, **not executed** from `web/`: `npm run test:node`, `npm run test:unit`, `npm run test:e2e:critical`, `npm run test:e2e:multi-worker`, `npm run audit`. These script names exist in package.json.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+New ownership: `web/tests/responsibility-model.test.ts` (pure parsing/monotonicity), `responsibility-api.spec.ts` (strict transport/dispositions), `responsibility-sync.spec.tsx` (scoped hooks/feed/readCurrent/pending recovery), `responsibilities-page.spec.tsx` and `fixtures/responsibilities.ts` (rendered review/versions/reopen/locales). Existing sidebar-defaults, learner-navigation and sidebar-prefetch tests extend availability/scoped nav regressions. Mocked rendered/network fixtures are not runtime qualification. T7 focused six files passed 60 cases; final full run on unchanged app/unit code passed 1323 Node and 835 Vitest/172 files, no skips. Fix-round harness changes were verified by fresh types/focused audit lint/contracts/AST and33 HTTP tests, not another full 835 run.
+
+`web/tests/e2e/responsibility-lifecycle.audit.ts` owns the actual desktop/Pixel 7 controlled browser workflow: six UI operations, real native HTTP/SQLite, original-stream pause under lost response/unreadable receipt, later original lookup/replay, cross-scope denial, manual board and actual backend restarts. Only disabled legacy shell resources are labelled fixture responses. Foreign HTTP/WS guard canaries hit an independent listener zero times. No canonical mocks/provider execution. [Evaluation guide](../../docs-for-user/responsibility-lifecycle-evaluation.md) supplies full commands and runtime limits. Existing `web/tests/generated-contracts.test.ts` covers A2 real CLI CRLF/read-only/generate preservation and substantive drift rejection; no content-normalization waiver.
+
+
+## November 12, 2026 correction regressions
+
+Rendered API/sync/page coverage exercises original-ID retention after unknown and legacy negative lookups, missing or delayed account notifications, fail-closed requests without qualification, title-only multiline/20-item revision, per-item edit/remove/add and all six translated catalogs. Native ASGI/SQLite covers the actual owner and authority checks. The desktop and emulated-mobile audit checks the real Next route with correct and mismatched reviewed conditions, real per-item editor names, a multiline accepted/revised scope and keyboard focus. See the [dated results, exact commands and limits](../egm/persistent-personal-agent/implementation/slice_01_results.md).

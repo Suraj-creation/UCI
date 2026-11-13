@@ -35015,6 +35015,8 @@ export interface operations {
       readonly header?: {
         readonly Authorization?: string | null;
         readonly "x-deeptutor-workspace"?: string;
+        /** @description Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context"?: string;
       };
       readonly path?: never;
       readonly cookie?: {
@@ -35104,6 +35106,8 @@ export interface operations {
       readonly header?: {
         readonly Authorization?: string | null;
         readonly "x-deeptutor-workspace"?: string;
+        /** @description Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context"?: string;
       };
       readonly path: {
         readonly command_id: string;
@@ -35272,6 +35276,8 @@ export interface operations {
       readonly header?: {
         readonly Authorization?: string | null;
         readonly "x-deeptutor-workspace"?: string;
+        /** @description Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context"?: string;
       };
       readonly path: {
         readonly id: string;
@@ -35355,6 +35361,8 @@ export interface operations {
       readonly header?: {
         readonly Authorization?: string | null;
         readonly "x-deeptutor-workspace"?: string;
+        /** @description Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context"?: string;
       };
       readonly path?: never;
       readonly cookie?: {
@@ -37060,7 +37068,9 @@ export interface operations {
   };
   readonly get_llm_options_api_settings_llm_options_get: {
     readonly parameters: {
-      readonly query?: never;
+      readonly query?: {
+        readonly companion_workspace?: string | null;
+      };
       readonly header?: {
         readonly Authorization?: string | null;
       };
@@ -42902,6 +42912,7 @@ export interface operations {
       readonly query?: never;
       readonly header?: {
         readonly Authorization?: string | null;
+        readonly "X-DeepTutor-Voice-Selection"?: string | null;
       };
       readonly path?: never;
       readonly cookie?: {
@@ -42925,6 +42936,13 @@ export interface operations {
           };
         };
       };
+      /** @description The selected speech target is unavailable or changed. */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content?: never;
+      };
       /** @description Validation Error */
       readonly 422: {
         headers: {
@@ -42941,6 +42959,7 @@ export interface operations {
       readonly query?: never;
       readonly header?: {
         readonly Authorization?: string | null;
+        readonly "X-DeepTutor-Voice-Selection"?: string | null;
       };
       readonly path?: never;
       readonly cookie?: {
@@ -42961,6 +42980,13 @@ export interface operations {
         content: {
           readonly "application/json": unknown;
         };
+      };
+      /** @description The selected speech target is unavailable or changed. */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       readonly 422: {

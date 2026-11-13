@@ -79,9 +79,9 @@ def make_app(home):
     lookup = SQLiteLedger.command_result
     lost_id = None
 
-    async def submit_with_cut(proof, envelope):
+    async def submit_with_cut(proof, envelope, reviewed_context=None):
         nonlocal lost_id
-        result = await submit(proof, envelope)
+        result = await submit(proof, envelope, reviewed_context)
         armed = home / "cut-reply"
         if armed.exists():
             armed.unlink()
@@ -173,8 +173,23 @@ async def serve(home, port):
     import uvicorn
 
     (home / "server.pid").write_text(str(os.getpid()))
+    shutdown_complete = False
+    app = make_app(home)
+
+    async def confirm_lifespan(scope, receive, send):
+        if scope["type"] != "lifespan":
+            return await app(scope, receive, send)
+
+        async def observe(message):
+            nonlocal shutdown_complete
+            await send(message)
+            if message["type"] == "lifespan.shutdown.complete":
+                shutdown_complete = True
+
+        await app(scope, receive, observe)
+
     server = uvicorn.Server(uvicorn.Config(
-        make_app(home), host="127.0.0.1", port=port, timeout_graceful_shutdown=2,
+        confirm_lifespan, host="127.0.0.1", port=port, lifespan="on", timeout_graceful_shutdown=2,
     ))
     async def stop_when_requested():
         while not (home / "stop-server").exists():
@@ -186,6 +201,10 @@ async def serve(home, port):
         await server.serve()
         if not server.started:
             raise RuntimeError("Evaluation backend failed to start")
+        if not shutdown_complete or server.lifespan.error_occurred or server.lifespan.shutdown_failed:
+            raise RuntimeError("Evaluation backend lifespan shutdown did not complete")
+        with (home / "shutdown-complete").open("x") as proof:
+            proof.write(str(os.getpid()))
     finally:
         watcher.cancel()
 

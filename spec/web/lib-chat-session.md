@@ -206,3 +206,16 @@ Observed direct importers: `web/app/(utility)/courses/[courseId]/page.tsx`, `web
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+
+## Workspace draft revisions, November 13, 2026
+
+The existing v1 drafts store keeps text and attachments and stamps each coordinated nonempty write with a fresh internal UUID. The ordinary read and transfer APIs return their established public content. Reading older unversioned drafts leaves the stored bytes alone.
+
+Managed callers capture the observed principal, raw workspace, pathname and an editor lifetime before asynchronous work. An owned read verifies native auth mode and ID and returns a receipt for the exact storage key. A readable missing record differs from unavailable identity, failed restoration and a pending read. A conditional write verifies the same native identity, then compares the receipt and current owner in a single readwrite transaction on that key. Matching stored revisions identify coordinated writes. Legacy records match only while still unversioned with the same original text and ordered attachments. A replacement, including a same-content rewrite or delete and recreate, retires the old receipt. Success requires transaction completion. The caller preserves stale or unread drafts and does not blindly retry a failed mutation. Unmodified legacy bundles and direct external writers do not supply the coordinated revision guarantee.
+
+
+The composer may compare two owned read receipts using the same revision and legacy-record rules as the draft transaction, including the fixed owner and location. Equality can identify content already restored into a surviving editor. A mutation still needs a current owned receipt and the transaction's own comparison.
+
+
+A managed nonempty put may expose its candidate receipt after the guarded store comparison and put have been issued. This is a pending identity only. Its Promise reports success solely on transaction completion. The composer uses these separate observations to recognize a committed editor save during a draft promotion.

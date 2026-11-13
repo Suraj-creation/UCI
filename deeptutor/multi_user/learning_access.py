@@ -5,8 +5,11 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from deeptutor.services.responsibility.arbitration import CONTROL, ControlBusy
+
 from .context import get_current_user
-from .grants import load_grant
+from .grants import GrantStorageError, inspect_grant, learner_grant, load_grant
+from .models import CurrentUser
 
 
 def learning_policy_for_user(user_id: str, *, is_admin: bool = False) -> dict[str, Any] | None:
@@ -14,16 +17,48 @@ def learning_policy_for_user(user_id: str, *, is_admin: bool = False) -> dict[st
     if is_admin:
         return None
     loaded = load_grant(user_id)
-    policy = loaded.get("learning_policy")
-    if policy is None:
+    preset = None
+    if loaded.get("learning_policy") is None:
         from .identity import get_user_by_id
 
         user = get_user_by_id(user_id)
-        if user is not None and str(user[1].get("preset") or "standard") == "learner":
-            from .grants import learner_grant
+        preset = user[1].get("preset") if user is not None else None
+    return _effective_policy(user_id, loaded, preset)
 
-            policy = learner_grant(user_id).get("learning_policy")
+
+def _effective_policy(user_id: str, grant: dict, preset: str | None) -> dict[str, Any] | None:
+    policy = grant.get("learning_policy")
+    if policy is None and preset == "learner":
+        policy = learner_grant(user_id).get("learning_policy")
     return deepcopy(policy) if isinstance(policy, dict) else None
+
+
+def inspect_learning_access(user: CurrentUser) -> tuple[dict, dict | None] | None:
+    """Sample this ordinary account's current assignment and policy without repairs."""
+    from . import identity
+    from .paths import plain_file_exists
+
+    try:
+        # A request may already hold workspace activity. Never wait here for
+        # a writer that may need that lease. The identity reader reenters G.
+        with CONTROL.source_update(blocking=False):
+            if not plain_file_exists(identity.USERS_FILE):
+                return None
+            found = identity.read_current_native_record(user.id)
+            if found is None:
+                return None
+            username, record = found
+            if (
+                username != user.username
+                or record["id"] != user.id
+                or record["role"] != user.role
+                or record["disabled"]
+            ):
+                return None
+            grant = inspect_grant(user.id)
+            return grant, _effective_policy(user.id, grant, record["preset"])
+    except (ControlBusy, GrantStorageError, identity.NativeIdentityStorageError, OSError):
+        return None
 
 
 def current_learning_policy() -> dict[str, Any] | None:

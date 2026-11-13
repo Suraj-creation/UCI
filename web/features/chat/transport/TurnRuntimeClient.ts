@@ -42,6 +42,8 @@ export interface TurnRuntimeClientOptions {
   replayProbeDelayMs?: number;
   commandAckTimeoutMs?: number;
   onEvent: (event: ServerEvent) => void;
+  /** Gate cursor-bearing and error envelopes before they can affect replay or the UI. */
+  acceptsStream?: (event: ServerEvent) => boolean;
   onStateChange?: (state: RuntimeConnectionState) => void;
   onDiagnostic?: (diagnostic: string) => void;
   onReconcile?: (cursor: { turnId: string; afterSeq: number }) => void;
@@ -57,6 +59,7 @@ interface PendingCommand {
   settle?: (accepted: boolean) => void;
   fail?: (error: Error) => void;
   timeoutHandle?: unknown;
+  oneShot?: boolean;
 }
 
 const ACKNOWLEDGED_COMMAND_TYPES = new Set([
@@ -145,6 +148,15 @@ export class TurnRuntimeClient {
     return this.connectionState;
   }
 
+  get openGeneration(): number | null {
+    return this.socket?.readyState === SOCKET_OPEN && this.connectionState === "connected"
+      ? this.generation : null;
+  }
+
+  get hasPendingCommands(): boolean {
+    return this.pending.length > 0;
+  }
+
   get cursor(): { turnId: string | null; afterSeq: number } {
     return { turnId: this.turnId, afterSeq: this.lastSeq };
   }
@@ -204,6 +216,21 @@ export class TurnRuntimeClient {
     this.enqueue(command);
   }
 
+  sendIfOpen(command: ClientCommand, current: () => boolean): boolean {
+    return this.writeIfOpen(command, current);
+  }
+
+  private writeIfOpen(command: ClientCommand, current: () => boolean, writing?: () => void): boolean {
+    const socket = this.socket;
+    const generation = this.openGeneration;
+    const encoded = JSON.stringify(command);
+    if (!socket || generation === null || !current() ||
+        socket !== this.socket || generation !== this.openGeneration) return false;
+    writing?.();
+    socket.send(encoded);
+    return true;
+  }
+
   /**
    * Send a command and resolve with the server's verdict on it.
    *
@@ -214,7 +241,7 @@ export class TurnRuntimeClient {
    * throws a delivery error when no acknowledgement arrives; a command
    * type the protocol never acknowledges resolves ``true`` on dispatch.
    */
-  sendAwaitingAck(command: ClientCommand): Promise<boolean> {
+  sendAwaitingAck(command: ClientCommand, current?: () => boolean): Promise<boolean> {
     return new Promise<boolean>((resolve, reject) => {
       const prepared = prepareCommand(command);
       const pending: PendingCommand = {
@@ -223,6 +250,7 @@ export class TurnRuntimeClient {
         sentGeneration: -1,
         settle: resolve,
         fail: reject,
+        oneShot: Boolean(current),
       };
       if (pending.requiresAck) {
         // A live connection can still lose its ACK. Reopen the card without
@@ -234,6 +262,25 @@ export class TurnRuntimeClient {
         }, this.options.commandAckTimeoutMs);
       }
       this.pending.push(pending);
+      if (current) {
+        try {
+          if (this.writeIfOpen(pending.command, current, () => {
+            pending.sentGeneration = this.generation;
+          })) {
+            if (!pending.requiresAck) {
+              this.removePending(pending);
+              resolve(true);
+            }
+          } else {
+            this.removePending(pending);
+            resolve(false);
+          }
+        } catch {
+          this.removePending(pending);
+          reject(new CommandDeliveryError());
+        }
+        return;
+      }
       this.flushPending();
       if (!pending.requiresAck) resolve(true);
     });
@@ -249,6 +296,11 @@ export class TurnRuntimeClient {
     this.pending.push(pending);
     this.flushPending();
     return pending;
+  }
+
+  private removePending(pending: PendingCommand): void {
+    this.clearCommandTimeout(pending);
+    this.pending = this.pending.filter((item) => item !== pending);
   }
 
   private clearCommandTimeout(pending: PendingCommand): void {
@@ -285,7 +337,8 @@ export class TurnRuntimeClient {
     // than leaving the UI that sent them pending forever.
     for (const pending of this.pending) {
       this.clearCommandTimeout(pending);
-      pending.fail?.(new CommandDeliveryError());
+      if (pending.oneShot && pending.sentGeneration < 0) pending.settle?.(false);
+      else pending.fail?.(new CommandDeliveryError());
     }
     this.pending = [];
     this.buffered.clear();
@@ -317,7 +370,9 @@ export class TurnRuntimeClient {
     if (event.type === "command_ack") {
       const remaining: PendingCommand[] = [];
       for (const item of this.pending) {
-        if (item.commandId === event.command_id) {
+        if (item.commandId === event.command_id && (!item.oneShot ||
+            (item.command.type === event.command_type && "turn_id" in item.command &&
+              item.command.turn_id === event.turn_id))) {
           this.clearCommandTimeout(item);
           item.settle?.(event.accepted);
         } else remaining.push(item);
@@ -331,6 +386,7 @@ export class TurnRuntimeClient {
       this.options.onEvent(event);
       return;
     }
+    if (event.type === "pong" || this.options.acceptsStream?.(event) === false) return;
     if (event.type === "protocol_error") {
       this.options.onDiagnostic?.(
         `turn protocol error; code=${event.error_code}; retryable=${String(event.retryable)}`,
@@ -343,7 +399,6 @@ export class TurnRuntimeClient {
       this.options.onEvent(event);
       return;
     }
-    if (event.type === "pong") return;
     this.acceptStreamEvent(event as StreamEvent);
   }
 
@@ -404,6 +459,13 @@ export class TurnRuntimeClient {
   private handleClose(socket: TurnSocket): void {
     if (socket !== this.socket) return;
     this.socket = null;
+    for (const item of this.pending) {
+      if (item.oneShot) {
+        this.removePending(item);
+        if (item.sentGeneration < 0) item.settle?.(false);
+        else item.fail?.(new CommandDeliveryError());
+      }
+    }
     this.clearReplayProbe();
     if (this.stopped) return;
     this.setState(this.turnId ? "recovering" : "connecting");
@@ -432,7 +494,7 @@ export class TurnRuntimeClient {
   private flushPending(): void {
     if (!this.socket || this.socket.readyState !== SOCKET_OPEN) return;
     for (const pending of this.pending) {
-      if (pending.sentGeneration === this.generation) continue;
+      if (pending.oneShot || pending.sentGeneration === this.generation) continue;
       this.sendNow(pending.command);
       pending.sentGeneration = this.generation;
     }

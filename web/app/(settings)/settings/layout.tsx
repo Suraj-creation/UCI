@@ -7,6 +7,7 @@ import {
 } from "@/features/settings/store";
 import { SettingsAccessProvider } from "@/features/settings/navigation/SettingsAccessProvider";
 import { SettingsTourOverlay } from "@/components/settings/SettingsTourOverlay";
+import { CompanionHost } from "@/features/companion/CompanionHost";
 
 export default function SettingsLayout({
   children,
@@ -19,7 +20,9 @@ export default function SettingsLayout({
         <UiSettingsProvider>
           <ModelCatalogProvider>
             <SettingsDraftProvider>
-              <SettingsMain>{children}</SettingsMain>
+              <SettingsMain floating={<CompanionHost mode="handoff" />}>
+                {children}
+              </SettingsMain>
               {/* Mounted once at the layout level so the cross-route guided tour
                   survives navigation between the hub and its sub-pages. */}
               <SettingsTourOverlay />

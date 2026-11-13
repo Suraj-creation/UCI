@@ -14,7 +14,31 @@ import {
   saveWorkspaceDraft,
   readWorkspaceDraft,
   type WorkspaceDraft,
+  type DraftReceipt,
+  captureDraftOwner,
+  readOwnedWorkspaceDraft,
+  sameDraftReceipt,
+  writeOwnedWorkspaceDraft,
 } from "@/lib/workspace-drafts";
+import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from "@/lib/recovery-principal";
+import { activeWorkspaceId } from "@/lib/workspace-scope";
+
+interface RepresentedDraft {
+  handle: ComposerInputHandle;
+  receipt: DraftReceipt;
+  unread?: WorkspaceDraft;
+}
+
+interface StagedEditorPut {
+  candidate: DraftReceipt;
+  committed: Promise<RepresentedDraft | null>;
+}
+
+export interface ComposerClaim {
+  current: () => boolean;
+  consume: (submissionId?: string) => boolean;
+}
+
 import {
   ArrowUp,
   BookMarked,
@@ -282,6 +306,9 @@ export default memo(function ChatComposer({
   agentsAvailable = true,
   onToggleMemoryFile,
   onSend,
+  onSendWithAdmission,
+  managedSessionKey,
+  promotedDraft,
   onRemoveAttachment,
   onPreviewAttachment,
   onRemoveHistory,
@@ -435,6 +462,9 @@ export default memo(function ChatComposer({
   agentsAvailable?: boolean;
   onToggleMemoryFile: (file: SpaceMemoryFile) => void;
   onSend: (content: string) => void;
+  onSendWithAdmission?: (content: string, claim: ComposerClaim) => Promise<void>;
+  managedSessionKey?: string;
+  promotedDraft?: { key: string; submissionId: string };
   onRemoveAttachment: (index: number) => void;
   onPreviewAttachment?: (index: number) => void;
   onRemoveHistory: (sessionId: string) => void;
@@ -448,7 +478,7 @@ export default memo(function ChatComposer({
   onDragOver: (event: React.DragEvent) => void;
   onDrop: (event: React.DragEvent) => void;
   onPaste: (event: React.ClipboardEvent) => void;
-  onAddFiles: (files: File[]) => void;
+  onAddFiles: (files: File[], current?: () => boolean) => void | Promise<void | File[]>;
   onSelectCapability: (value: string) => void;
   onCancelStreaming: () => void;
   /**
@@ -526,15 +556,176 @@ export default memo(function ChatComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const draftAttachmentsRef = useRef(attachments);
   const addDraftFilesRef = useRef(onAddFiles);
-  useEffect(() => {
+  useLayoutEffect(() => {
     draftAttachmentsRef.current = attachments;
   }, [attachments]);
   useEffect(() => {
     addDraftFilesRef.current = onAddFiles;
   }, [onAddFiles]);
+  const managed = Boolean(onSendWithAdmission);
+  const [admittedDraft, setAdmittedDraft] = useState<{ key: string; submissionId: string } | null>(null);
+  const editorKey = promotedDraft && admittedDraft?.key === promotedDraft.key &&
+    admittedDraft.submissionId === promotedDraft.submissionId ? promotedDraft.key : managedSessionKey;
+  const unrelatedOrigin = promotedDraft && editorKey !== promotedDraft.key ? promotedDraft.key : null;
+  const previousLocation = useRef<{
+    key: string; pathname: string; principal: string; workspace: string;
+    stagedPuts: Set<StagedEditorPut>;
+  } | null>(null);
+  const principal = managed ? recoveryPrincipal() : null;
+  const rawWorkspace = managed ? activeWorkspaceId() : "";
+  const pathname = managed && typeof window !== "undefined" ? window.location.pathname : "";
+  const restoreContents = useCallback(async (draft: WorkspaceDraft, currentOwner?: () => boolean) => {
+    const restoreText = () => {
+      const current = inputHandleRef.current?.getValue() || "";
+      inputHandleRef.current?.setValue(current ? `${draft.text}\n${current}` : draft.text);
+    };
+    if (!currentOwner) restoreText();
+    const withBytes = draft.attachments.filter(item => item.base64);
+    const files = withBytes.map(item => {
+      const bytes = Uint8Array.from(atob(item.base64!), char => char.charCodeAt(0));
+      return new File([bytes], item.filename, { type: item.mimeType || "application/octet-stream" });
+    });
+    let added: void | File[];
+    if (files.length) {
+      if (currentOwner) added = await addDraftFilesRef.current(files, currentOwner);
+      else await addDraftFilesRef.current(files);
+    }
+    if (!currentOwner?.()) return;
+    restoreText();
+    // Attachment restoration can be partial (missing bytes or the current
+    // file limits). Preserve only the portion never placed in the editor.
+    const restored = new Set(withBytes.filter((_, index) => !Array.isArray(added) || added.includes(files[index])));
+    const unread = draft.attachments.filter(item => !restored.has(item));
+    return unread.length ? { text: "", attachments: unread } : undefined;
+  }, []);
+  const collectDraft = useCallback((): WorkspaceDraft => ({
+    text: inputHandleRef.current?.getValue() || "",
+    attachments: draftAttachmentsRef.current.map(({ filename, base64, mimeType }) => ({ filename, base64, mimeType })),
+  }), []);
+  const submissionSerial = useRef(0);
+  const representedDraft = useRef<RepresentedDraft | null>(null);
+  const managedDraft = useRef<{
+    current: () => boolean;
+    ready: Promise<void>;
+    restoring: boolean;
+    receipt: DraftReceipt | null;
+    unrestored?: WorkspaceDraft;
+    writeSerial: number;
+    consumptions: number;
+  } | null>(null);
+  useLayoutEffect(() => {
+    if (!managed || !editorKey) return;
+    const owner = captureDraftOwner();
+    if (!owner) return;
+    const prior = previousLocation.current;
+    const otherPromotion = !!prior && prior.key === unrelatedOrigin && prior.pathname === pathname &&
+      prior.principal === principal && prior.workspace === rawWorkspace && editorKey !== prior.key;
+    const previousDraft = otherPromotion ? representedDraft.current : null;
+    const predecessorPuts = otherPromotion ? [...prior.stagedPuts] : [];
+    representedDraft.current = null;
+    const stagedPuts = new Set<StagedEditorPut>();
+    previousLocation.current = { key: editorKey, pathname, principal: owner.principal, workspace: rawWorkspace, stagedPuts };
+    let alive = true;
+    const retire = () => { alive = false; };
+    const current = () => alive && recoveryPrincipal() === owner.principal &&
+      activeWorkspaceId() === owner.workspace && window.location.pathname === owner.pathname;
+    const lifetime: NonNullable<typeof managedDraft.current> = { current, ready: Promise.resolve(), restoring: true, receipt: null, writeSerial: 0, consumptions: 0 };
+    managedDraft.current = lifetime;
+    lifetime.ready = readOwnedWorkspaceDraft(owner, current).then(async receipt => {
+      if (!current() || !receipt) return;
+      const handle = inputHandleRef.current;
+      // A serialized read can see a predecessor's put which was already
+      // staged when BIND retired its editor. Only its exact committed receipt
+      // can describe that value. No old lifetime gets mutation permission.
+      const staged = predecessorPuts.find(put => sameDraftReceipt(put.candidate, receipt));
+      const representation = staged ? await staged.committed : previousDraft;
+      if (!current()) return;
+      const survived = representation && representation.handle === handle && handle === inputHandleRef.current &&
+        sameDraftReceipt(representation.receipt, receipt);
+      if (otherPromotion) lifetime.unrestored = survived ? representation.unread : receipt.record;
+      else if (receipt.record) lifetime.unrestored = await restoreContents(receipt.record, current);
+      if (!current()) return;
+      lifetime.receipt = receipt;
+      if (handle && inputHandleRef.current === handle && (!otherPromotion || survived)) {
+        representedDraft.current = { handle, receipt, unread: lifetime.unrestored };
+      }
+    }).catch(() => {
+      // Unknown saved content cannot be cleared. The native switch may re-read
+      // and merge it under the same owner and a conditional store transaction.
+    }).finally(() => { lifetime.restoring = false; });
+    const save = (event: Event) => {
+      const handle = inputHandleRef.current;
+      const revision = handle?.getRevision();
+      const attachments = draftAttachmentsRef.current;
+      const serial = ++lifetime.writeSerial;
+      const consumptions = lifetime.consumptions;
+      const unchanged = () => current() && handle === inputHandleRef.current &&
+        handle?.getRevision() === revision && attachments === draftAttachmentsRef.current &&
+        lifetime.writeSerial === serial;
+      const persist = async () => {
+        await lifetime.ready;
+        if (!unchanged()) throw new Error("Draft changed during save");
+        let draft = collectDraft();
+        let receipt = lifetime.receipt;
+        if (!receipt) {
+          if (!draft.text && !draft.attachments.length) return;
+          receipt = await readOwnedWorkspaceDraft(owner, unchanged);
+          if (!receipt || !unchanged()) throw new Error("Draft owner changed during save");
+          lifetime.receipt = receipt;
+          lifetime.unrestored = receipt.record;
+        }
+        if (lifetime.unrestored) draft = {
+          text: [lifetime.unrestored.text, draft.text].filter(Boolean).join("\n"),
+          attachments: [...lifetime.unrestored.attachments, ...draft.attachments],
+        };
+        const unread = lifetime.unrestored;
+        let staged: StagedEditorPut | undefined;
+        const write = writeOwnedWorkspaceDraft(receipt, draft, unchanged, candidate => {
+          // This observer is called in the asynchronous IDB get callback only
+          // after its current-owner compare and nonempty put were issued.
+          staged = { candidate, committed: representation };
+          stagedPuts.add(staged);
+        });
+        const representation: Promise<RepresentedDraft | null> = write.then(next => {
+          if (!next || !handle || lifetime.consumptions !== consumptions || lifetime.receipt !== receipt) return null;
+          return { handle, receipt: next, unread };
+        }, () => null);
+        try {
+          const next = await write;
+          // Adopt the commit before releasing its staged evidence. BIND can
+          // therefore observe either the pending operation or the adopted receipt.
+          if (next && current() && lifetime.receipt === receipt) {
+            lifetime.receipt = next;
+            if (handle && handle === inputHandleRef.current && consumptions === lifetime.consumptions) {
+              representedDraft.current = { handle, receipt: next, unread };
+            }
+          }
+          if (!next || !unchanged()) throw new Error("Draft changed during save");
+        } finally {
+          if (staged) stagedPuts.delete(staged);
+        }
+      };
+      (event as CustomEvent<Promise<void>[]>).detail.push(persist());
+    };
+    const retireAccount = () => {
+      retire();
+      representedDraft.current = null;
+      previousLocation.current = null;
+    };
+    window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, retireAccount);
+    window.addEventListener("deeptutor:before-workspace-switch", save);
+    return () => {
+      retire();
+      if (managedDraft.current === lifetime) managedDraft.current = null;
+      window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, retireAccount);
+      window.removeEventListener("deeptutor:before-workspace-switch", save);
+    };
+  }, [managed, editorKey, unrelatedOrigin, principal, rawWorkspace, pathname, collectDraft, restoreContents]);
+
   const restoredDraftRef = useRef(false);
   const restoreFailedRef = useRef(false);
   useEffect(() => {
+    if (managed) return;
     let alive = true;
     const restore = readWorkspaceDraft();
     if (!restoredDraftRef.current) {
@@ -543,21 +734,7 @@ export default memo(function ChatComposer({
           if (!alive || restoredDraftRef.current) return;
           restoredDraftRef.current = true;
           if (!draft) return;
-          const current = inputHandleRef.current?.getValue() || "";
-          inputHandleRef.current?.setValue(
-            current ? `${draft.text}\n${current}` : draft.text,
-          );
-          const files = draft.attachments
-            .filter((item) => item.base64)
-            .map((item) => {
-              const bytes = Uint8Array.from(atob(item.base64!), (char) =>
-                char.charCodeAt(0),
-              );
-              return new File([bytes], item.filename, {
-                type: item.mimeType || "application/octet-stream",
-              });
-            });
-          if (files.length) addDraftFilesRef.current(files);
+          return restoreContents(draft);
         })
         .catch((error) => {
           if (!alive) return;
@@ -568,12 +745,6 @@ export default memo(function ChatComposer({
           );
         });
     }
-    const collectDraft = () => ({
-      text: inputHandleRef.current?.getValue() || "",
-      attachments: draftAttachmentsRef.current.map(
-        ({ filename, base64, mimeType }) => ({ filename, base64, mimeType }),
-      ),
-    });
     // The stored draft never made it into the composer, so saving the composer
     // as-is could clobber it. Skip when nothing new was typed; otherwise merge
     // the new input on top of the stored draft. If even the re-read fails,
@@ -611,7 +782,7 @@ export default memo(function ChatComposer({
       alive = false;
       window.removeEventListener("deeptutor:before-workspace-switch", save);
     };
-  }, []);
+  }, [managed, collectDraft, restoreContents]);
   if (lastCapMenuOpen !== capMenuOpen) {
     setLastCapMenuOpen(capMenuOpen);
     if (!capMenuOpen) setMoreCapsOpen(false);
@@ -707,6 +878,49 @@ export default memo(function ChatComposer({
         onRequestConfigConfirm();
         return false;
       }
+      if (onSendWithAdmission) {
+        const lifetime = managedDraft.current;
+        const handle = inputHandleRef.current;
+        if (!lifetime || !handle) return false;
+        const restoringAtClick = lifetime.restoring;
+        const serial = ++submissionSerial.current;
+        const revision = handle.getRevision();
+        const attachments = draftAttachmentsRef.current;
+        let claimed = false;
+        const current = () => !claimed && serial === submissionSerial.current && lifetime.current() &&
+          lifetime === managedDraft.current && handle === inputHandleRef.current &&
+          handle.getRevision() === revision && attachments === draftAttachmentsRef.current;
+        const consume = (submissionId?: string) => {
+          if (!current()) return false;
+          claimed = true;
+          lifetime.consumptions++;
+          representedDraft.current = null;
+          if (submissionId && managedSessionKey && !promotedDraft) {
+            setAdmittedDraft({ key: managedSessionKey, submissionId });
+          }
+          handle.clear();
+          focusTextarea();
+          const clearedRevision = handle.getRevision();
+          const receipt = lifetime.receipt;
+          if (receipt?.record) {
+            const writeSerial = ++lifetime.writeSerial;
+            const sameEditor = () => lifetime.current() && lifetime.writeSerial === writeSerial &&
+              handle === inputHandleRef.current && handle.getRevision() === clearedRevision;
+            const remaining = lifetime.unrestored ?? { text: "", attachments: [] };
+            void writeOwnedWorkspaceDraft(receipt, remaining, sameEditor)
+              .then(next => { if (next && lifetime.current() && lifetime.receipt === receipt) lifetime.receipt = next; })
+              .catch(() => {});
+          }
+          return true;
+        };
+        void lifetime.ready.then(() => {
+          if (restoringAtClick && lifetime.receipt?.record) return;
+          if (current()) return onSendWithAdmission(content, { current, consume });
+        }).catch(() => {});
+        // ComposerInput also owns an immediate keyboard clear in legacy mode.
+        // A managed submission clears only through its original claim.
+        return false;
+      }
       onSend(content);
       if (!restoreFailedRef.current) {
         void saveWorkspaceDraft({ text: "", attachments: [] }).catch(() => {});
@@ -720,7 +934,7 @@ export default memo(function ChatComposer({
       return true;
     },
     [awaitingUserReply, capabilityConfigConfirmed, capabilityNeedsConfig,
-      focusTextarea, isStreaming, onRequestConfigConfirm, onSend],
+      focusTextarea, isStreaming, onRequestConfigConfirm, onSend, onSendWithAdmission, managedSessionKey, promotedDraft],
   );
 
   const { board: taskBoard } = useTaskBoard();

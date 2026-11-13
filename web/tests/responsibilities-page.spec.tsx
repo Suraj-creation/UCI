@@ -87,7 +87,7 @@ class Feed extends EventTarget {
 }
 const dictionaries: Record<string, Record<string, string>> = { en, zh, de, pl, fr, uk }
 let language = createInstance()
-const text = (key: keyof typeof contract.en) => language.t(key)
+const text = (key: keyof typeof en) => language.t(key)
 function page() {
   return render(
     <I18nextProvider i18n={language}>
@@ -121,6 +121,7 @@ function server(initial: SchemaResponsibilityDetail | null = null, reply: Reply 
     expect(url).toContain('dt_workspace=ws_test')
     expect(init?.credentials).toBe('include')
     if (url.includes('/availability')) return Response.json(availability)
+    expect(new Headers(init?.headers).get('X-Responsibility-Context')).toBe(owner.reviewedContext)
     if (url.includes('/snapshot'))
       return Response.json({
         ...snapshot(current?.record.last_seq ?? 0),
@@ -223,9 +224,15 @@ function fillDraft() {
   for (const [key, value] of [
     ['responsibilities.titleLabel', '<img src=x onerror=alert(1)>'],
     ['responsibilities.outcomeLabel', 'Review the chapter'],
-    ['responsibilities.criteriaLabel', 'Summarize ideas\nWrite questions'],
   ] as const)
     fireEvent.change(screen.getByLabelText(text(key)), { target: { value } })
+  fireEvent.change(screen.getByLabelText(language.t('responsibilities.criterion', { number: 1 })), {
+    target: { value: 'Summarize ideas' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: text('responsibilities.addCriterion') }))
+  fireEvent.change(screen.getByLabelText(language.t('responsibilities.criterion', { number: 2 })), {
+    target: { value: 'Write questions' },
+  })
 }
 beforeEach(async () => {
   sessionStorage.clear()
@@ -259,13 +266,16 @@ afterEach(() => {
 it.each(Object.keys(dictionaries))(
   'ships every reviewed lifecycle key and placeholder in %s',
   locale => {
-    const expected = Object.keys(contract.en).sort()
+    const expected = Object.keys(contract.en)
+    const additions = ['criteriaGroup', 'criterion', 'addCriterion', 'removeCriterion'].map(
+      key => 'responsibilities.' + key
+    )
     const entries = dictionaries[locale]
     expect(
       Object.keys(entries)
         .filter(key => key.startsWith('responsibilities.'))
         .sort()
-    ).toEqual(expected)
+    ).toEqual([...expected, ...additions].sort())
     for (const key of expected) {
       expect(entries[key].trim()).not.toBe('')
       expect(entries[key].match(/{{\w+}}/g) ?? []).toEqual(
@@ -403,7 +413,10 @@ it('shows the latest accepted scope beside the retained revision and requires de
     expected_record_version: 3,
     expected_scope_version: 2,
     expected_control_version: 2,
-    scope: { title: '<img src=x onerror=alert(1)>' },
+    scope: {
+      title: '<img src=x onerror=alert(1)>',
+      completion_criteria: ['Summarize ideas', 'Write questions'],
+    },
   })
 })
 
@@ -532,9 +545,9 @@ it.each(['rejected', 'unknown'] as const)(
     expect(screen.getByLabelText(text('responsibilities.titleLabel'))).toHaveValue(
       '<img src=x onerror=alert(1)>'
     )
-    expect(screen.getByLabelText(text('responsibilities.criteriaLabel'))).toHaveValue(
-      'Summarize ideas\nWrite questions'
-    )
+    expect(
+      screen.getByLabelText(language.t('responsibilities.criterion', { number: 1 }))
+    ).toHaveValue('Summarize ideas')
     expect(h.posts).toHaveLength(1)
     if (reply === 'unknown') {
       expect(listPending(owner)).toHaveLength(1)
@@ -591,3 +604,113 @@ it.each(['disabled', 'unknown', 'unverified'] as const)(
     expect(Feed.all).toHaveLength(0)
   }
 )
+
+it.each([1, 20])('preserves every criterion on a title-only revision of %i items', async count => {
+  const initial = detail()
+  const criteria = Array.from({ length: count }, (_, i) =>
+    i === 0 ? '\u001cRead α\nExplain 🪴\u001f' : 'Item ' + i
+  )
+  const h = await selected({
+    ...initial,
+    scope: { ...initial.scope, completion_criteria: criteria },
+  })
+  fireEvent.click(screen.getByRole('button', { name: text('responsibilities.revise') }))
+  criteria.forEach((value, i) => {
+    expect(
+      screen.getByLabelText(language.t('responsibilities.criterion', { number: i + 1 }))
+    ).toHaveValue(value)
+  })
+  fireEvent.change(screen.getByLabelText(text('responsibilities.titleLabel')), {
+    target: { value: 'Only the title changed' },
+  })
+  const save = screen.getByRole('button', { name: text('responsibilities.saveRevision') })
+  expect(save).toBeEnabled()
+  fireEvent.click(save)
+  await waitFor(() => expect(h.posts).toHaveLength(1))
+  expect(h.posts[0].command).toMatchObject({ scope: { completion_criteria: criteria } })
+})
+
+it('edits an individual criterion and removes only that item at the array bounds', async () => {
+  const initial = detail()
+  const first = Array.from({ length: 20 }, (_, i) => 'Criterion ' + i)
+  const h = await selected({ ...initial, scope: { ...initial.scope, completion_criteria: first } })
+  fireEvent.click(screen.getByRole('button', { name: text('responsibilities.revise') }))
+  const add = screen.getByRole('button', { name: text('responsibilities.addCriterion') })
+  expect(add).toBeDisabled()
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: language.t('responsibilities.removeCriterion', { number: 2 }),
+    })
+  )
+  expect(add).toBeEnabled()
+  fireEvent.click(add)
+  const last = screen.getByLabelText(language.t('responsibilities.criterion', { number: 20 }))
+  const save = screen.getByRole('button', { name: text('responsibilities.saveRevision') })
+  expect(save).toBeDisabled()
+  fireEvent.change(last, { target: { value: '🌱'.repeat(1001) } })
+  expect(save).toBeDisabled()
+  fireEvent.change(last, { target: { value: '🌱'.repeat(1000) } })
+  expect(save).toBeEnabled()
+  expect(h.posts).toHaveLength(0)
+  fireEvent.click(save)
+  await waitFor(() => expect(h.posts).toHaveLength(1))
+  expect(h.posts[0].command).toMatchObject({
+    scope: { completion_criteria: [first[0], ...first.slice(2), '🌱'.repeat(1000)] },
+  })
+})
+
+it('closes a reviewed draft on account mismatch before a local account notification', async () => {
+  window.history.replaceState(null, '', '/responsibilities')
+  const emptyAvailability = { ...availability, workspace_id: '' }
+  const observed: string[] = []
+  let sessionAccount = 'alice'
+  const fetch = vi.fn(async (path: string, init: RequestInit) => {
+    if (path.includes('/availability')) return Response.json(emptyAvailability)
+    const condition = new Headers(init.headers).get('X-Responsibility-Context')!
+    const binding = JSON.parse(atob(condition.replaceAll('-', '+').replaceAll('_', '/')))
+    expect(binding).toEqual([1, 'alice', '', availability.instance_id, availability.store_epoch])
+    if (path.includes('/snapshot')) {
+      const cut = snapshot(0)
+      const cursor = btoa(
+        JSON.stringify({
+          account_id: 'alice',
+          seq: 0,
+          store_epoch: cut.store_epoch,
+          v: 1,
+          workspace_id: '',
+        })
+      )
+        .replaceAll('+', '-')
+        .replaceAll('/', '_')
+        .replace(/=+$/, '')
+      return Response.json({ ...cut, cursor })
+    }
+    if (init.method === 'POST') {
+      observed.push(sessionAccount)
+      return Response.json(
+        {
+          protocol_version: '1.0',
+          error: {
+            outcome: 'not_applied',
+            code: 'scope_denied',
+            message: 'Scope denied.',
+          },
+        },
+        { status: 403 }
+      )
+    }
+    throw Error('Unexpected request')
+  })
+  vi.stubGlobal('fetch', fetch)
+  page()
+  const open = await screen.findByRole('button', { name: text('responsibilities.new') })
+  await waitFor(() => expect(open).toBeEnabled())
+  fireEvent.click(open)
+  fillDraft()
+  sessionAccount = 'bob'
+  fireEvent.click(screen.getByRole('button', { name: text('responsibilities.accept') }))
+  await screen.findByRole('heading', { name: text('responsibilities.unavailableTitle') })
+  expect(observed).toEqual(['bob'])
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(listPending({ ...owner, workspace: '' })).toEqual([])
+})

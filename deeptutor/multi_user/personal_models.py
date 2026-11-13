@@ -28,6 +28,7 @@ and a partner turn keeps inheriting the login of the human who owns it.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 from deeptutor.services.config.model_catalog import ModelCatalogService
@@ -37,8 +38,14 @@ from .paths import get_owner_path_service
 _CODEX_MANAGED_BY = "openai_codex_oauth"
 
 
-def _codex_profile_is_current(profile: dict[str, Any]) -> bool:
+def _codex_profile_is_current(profile: dict[str, Any], *, read_only: bool = False) -> bool:
     try:
+        if read_only:
+            from deeptutor.services.codex_auth.service import (
+                inspect_profile_matches_current_account,
+            )
+
+            return inspect_profile_matches_current_account(profile)
         from deeptutor.services.codex_auth import get_codex_oauth_service
 
         return get_codex_oauth_service().profile_matches_current_account(profile)
@@ -59,7 +66,7 @@ def owner_catalog_service() -> ModelCatalogService:
     )
 
 
-def _personal_catalog_profiles() -> list[dict[str, Any]]:
+def _personal_catalog_profiles(*, read_only: bool = False) -> list[dict[str, Any]]:
     """Owner-bound LLM profiles from the owner's own catalog.
 
     Empty for an administrator: their owner-bound profiles already live in
@@ -72,23 +79,42 @@ def _personal_catalog_profiles() -> list[dict[str, Any]]:
     user = get_current_user_or_none()
     if user is None or user.is_admin:
         return []
-    service = owner_catalog_service()
-    # Checked rather than loaded blind: ``load()`` writes a default catalog
-    # when the file is absent, and a user who never touched Codex should not
-    # get a settings file created on every options request.
-    if not service.path.exists():
-        return []
-    profiles = service.load().get("services", {}).get("llm", {}).get("profiles", []) or []
+    if read_only:
+        from .paths import inspect_owner_paths, plain_file_exists
+
+        try:
+            owner = inspect_owner_paths()
+            path = owner.account.get_settings_file("model_catalog")
+            # A cached PathService may still refer to an earlier location. Read
+            # only the plain catalog at the current native owner's lexical root.
+            lexical_path = owner.user_root / "settings" / path.name
+            if path != lexical_path or not plain_file_exists(lexical_path):
+                return []
+            service = ModelCatalogService.get_instance(lexical_path)
+            if service.path != lexical_path:
+                return []
+            catalog = service.read_selection_snapshot()
+        except (OSError, RuntimeError):
+            return []
+        matches_account = partial(_codex_profile_is_current, read_only=True)
+    else:
+        service = owner_catalog_service()
+        # An ordinary options read does not create a first personal catalog.
+        if not service.path.exists():
+            return []
+        catalog = service.load()
+        matches_account = _codex_profile_is_current
+    profiles = catalog.get("services", {}).get("llm", {}).get("profiles", []) or []
     return [
         profile
         for profile in profiles
         if isinstance(profile, dict)
         and is_owner_bound(profile)
-        and (profile.get("managed_by") != _CODEX_MANAGED_BY or _codex_profile_is_current(profile))
+        and (profile.get("managed_by") != _CODEX_MANAGED_BY or matches_account(profile))
     ]
 
 
-def personal_llm_rows() -> list[dict[str, Any]]:
+def personal_llm_rows(*, read_only: bool = False) -> list[dict[str, Any]]:
     """Personal models in the row shape ``redacted_model_access`` returns.
 
     ``source="personal"`` is what tells the frontend these came from the
@@ -96,7 +122,7 @@ def personal_llm_rows() -> list[dict[str, Any]]:
     them a connect/disconnect card instead of a read-only assignment.
     """
     rows: list[dict[str, Any]] = []
-    for profile in _personal_catalog_profiles():
+    for profile in _personal_catalog_profiles(read_only=read_only):
         profile_id = str(profile.get("id") or "")
         for model in profile.get("models", []) or []:
             if not isinstance(model, dict):

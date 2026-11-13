@@ -183,3 +183,54 @@ Observed direct importers: `web/app/(workspace)/chat/[sessionId]/page.tsx`, `web
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+
+### Companion ordinary turn binding
+
+The existing adapter accepts a companion start only for the reviewed principal, raw and canonical workspace, selected native conversation, ordinary capability and current operation. An exact granted profile/model and fresh client submission ID enter the ordinary snapshot and native v2 start builder. The same-key start slot is taken synchronously across composer and companion calls. On an occupied conversation the losing submission is blocked. A guarded start can replace an idle ordinary runner. Its URL pins the raw workspace selector and canonical workspace/account expectations for every generation. Canonical General is encoded in the existing payload field.
+
+The socket makes one physical start attempt after a bounded wait. A stale or closed pre-write attempt is known unsent. A successful write is locally queued. A throwing write is uncertain. Reconnect resumes the native cursor and never replays a companion start or guarded cancel. The transient selected binding follows the matching native session promotion and terminal turn/message IDs. It carries no provider settlement receipt. The optimistic companion assistant row suppresses fresh-reply autoplay, including when terminal IDs are absent. ID reconciliation and matched history revalidation preserve that suppression. Manual read-aloud and ordinary-origin fresh replies retain their normal controls.
+
+Companion cancel requires a current selected binding, assigned turn ID, the original runner and its qualified physical generation. Only the matching accepted command acknowledgement yields acknowledged. A refusal yields refused and loss or timeout yields unknown. Acknowledgement does not terminate the conversation projection. The native matching terminal stream owns that state.
+
+
+The main Workspace opts the ordinary composer into a local admission callback. The callback checks the original editor and resource selection while the session slot is held, then consumes that draft before native optimistic persistence. Preparation, card replies and file reads can outlive an edit. An edit or owner change invalidates the original claim, and a reply with uncertain delivery keeps its editor. The callback stays out of request snapshots and wire frames. The selected adapter state exposes the original key and submission of an actual draft-to-server promotion so the editor can retain its lifetime on that transition. The workspace-draft store owns conditional persistence separately.
+
+A generation loss before the first BIND leaves a written start uncertain. For an already known session, recovery can read its existing transcript and correlate a unique native submission and its persisted assistant child and turn. A missing native session address or ambiguous history leaves the binding uncertain. A retired runner can never advance its successor’s cursor. During the normal post-DONE title grace period the existing map still owns the original socket, allowing the next start to retire it before opening its replacement.
+
+
+A locally uncertain start retains the submission slot without adding a terminal error to the conversation. A matching late BIND restores its running projection. Guarded active-turn and protocol-error envelopes are checked before replay cursor or presentation changes. A delayed native history read can affect only its captured runner and binding. Each missing-ID reply remains visible until the transcript identifies that particular submission, assistant child and turn. A distinct persisted turn beneath that reply on the selected branch retires its active binding while the earlier row keeps its autoplay suppression.
+
+
+When a foreground native session load identifies a different active turn, the adapter retires the original companion runner before applying the snapshot. Its replacement ordinary runner starts with the active ID from the response and resumes that turn directly on open. A background read cannot displace a still-running guarded owner.
+
+
+Every newly created recovery runner, including one opened after a completed turn's title grace expired, queues its initial subscribe_turn for the active turn returned by native history before connecting. A parked card can retain the prior turn address in local state. That address cannot seed the next connection. The read owner admits only its selected session/turn frames, and a fresh ordinary start uses its own runner.
+
+
+### Recovered assistant rows, November 13, 2026
+
+A native session read can identify a running turn before its message rows appear. ChatStateAdapter projects that turn's replay into the assistant identified by its native trace, events or the active summary's assistant ID. When history lacks that evidence, the adapter creates a separate local assistant. ChatMessageList displays it after the selected transcript and keeps its native parent unknown until matching DONE or history supplies the relationship. An actual user row enters through native history. An older companion answer retains its text and autoplay suppression. A fresh ordinary recovery answer follows ordinary playback behavior.
+
+Matching DONE supplies the recovered assistant and user IDs independently. A legacy completion keeps its local reply visible through a lagging read. Its temporary ID cannot address a native message. Exact later history takes its place, and a stale active summary for the just-finished owner cannot reopen that subscription. A subsequent ordinary send continues from the visible reply and uses its persisted ID when available.
+
+An in-flight recovery keeps its socket-bound turn identity across a foreground read that already reports the session completed. Its remaining frames still update the same assistant.
+
+### Foreground history during native turn recovery, November 13, 2026
+
+The recovering assistant has a per-turn cursor for the prefix represented in the chat. A foreground history response can supply its native assistant ID and parent even when its text is older than the stream. The adapter keeps accepted text and events when the matching row is absent or its saved cursor falls behind. A current or ahead native row supplies its saved prefix. Replay fills omitted trace events in sequence order and appends answer text only beyond that prefix. The idle resume command uses the represented cursor for this turn.
+
+A saved answer without a positive cursor remains available for a textless replay. When a replay from zero supplies answer text, it establishes the prefix for subsequent deltas. A recovered row whose native parent has yet to appear retains its display position until the transcript supplies that parent.
+
+### Shared playback owner, November 13, 2026 (C4)
+
+`PlayAudioButton` retains its `content`, `conversationKey` and `autoPlayFresh`
+props, ordinary autoplay preference and presentation controls in
+`ChatMessageList.tsx`. It delegates speech request, stop, Audio lifecycle and
+object-URL cleanup to `useSpeechPlayback` in the [hooks contract](hooks.md).
+This supersedes only the historical Side Effects row's attribution of direct
+playback `apiFetch`, `URL.createObjectURL` and `URL.revokeObjectURL` calls to
+ChatMessageList. Other chat side effects remain with their existing owners.
+The companion suppression predicate and all native/recovered-row identity,
+display and cursor semantics above remain unchanged. This ownership correction
+does not qualify physical hardware, remote speech quality or provider stop.

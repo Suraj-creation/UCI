@@ -6,7 +6,7 @@ import { fetchAuthStatus } from '@/lib/auth'
 import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
 import { activeWorkspaceId } from '@/lib/workspace-scope'
 import { readAvailability } from './api'
-import { availableFor, type BrowserOwner } from './model'
+import { availableFor, reviewedContext, type BrowserOwner } from './model'
 import { watchPendingOwner, clearOtherPrincipals } from './pending'
 
 const AVAILABILITY_EVENT = 'deeptutor:responsibility-availability'
@@ -15,7 +15,11 @@ function subscribePrincipal(fn: () => void) {
   return () => window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, fn)
 }
 export function notifyAvailability(owner: BrowserOwner, retry = false) {
-  window.dispatchEvent(new CustomEvent(AVAILABILITY_EVENT, { detail: { ...owner, retry } }))
+  window.dispatchEvent(
+    new CustomEvent(AVAILABILITY_EVENT, {
+      detail: { principal: owner.principal, workspace: owner.workspace, retry },
+    })
+  )
 }
 export interface Qualified {
   owner: BrowserOwner
@@ -93,7 +97,12 @@ export function useAvailability(auth: AuthStatusState, workspace = activeWorkspa
           setAnswer({ key, status: 'off', expired: true })
           return
         }
-        setAnswer({ key, status: 'ready', qualified: { owner, availability: a, current } })
+        const verifiedOwner = { ...owner, reviewedContext: reviewedContext(a, owner) }
+        setAnswer({
+          key,
+          status: 'ready',
+          qualified: { owner: verifiedOwner, availability: a, current },
+        })
         expiry = setTimeout(() => notifyAvailability(owner, true), Math.min(remaining, 2147483647))
       } catch {
         if (current()) {

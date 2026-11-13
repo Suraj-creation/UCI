@@ -14,7 +14,11 @@ import type {
   SchemaSnapshot,
 } from '@/contracts/generated/api'
 
-export type BrowserOwner = { principal: string; workspace: string }
+export type BrowserOwner = {
+  principal: string
+  workspace: string
+  readonly reviewedContext?: string
+}
 export type Summary = SchemaResponsibilitySummary
 export type Control = Summary['allowed_commands'][number]
 type Check = (value: unknown) => boolean
@@ -204,15 +208,18 @@ const error = object<SchemaResponsibilityTransportError>({
 // Unicode White_Space plus Python str.strip's information separators.
 export const trimScopeText = (s: string) =>
   s.replace(/^[\p{White_Space}\u001c-\u001f]+|[\p{White_Space}\u001c-\u001f]+$/gu, '')
+// Pydantic's constrained strings strip Unicode White_Space, and preserve U+001C–001F.
+export const trimCriterionText = (s: string) =>
+  s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
 export function buildScope(
   title: string,
   outcome: string,
-  criteria: string
+  criteria: readonly string[]
 ): SchemaScopeInput | null {
   const value = {
     title: trimScopeText(title),
     outcome: trimScopeText(outcome),
-    completion_criteria: criteria.split(/\r?\n/).map(trimScopeText),
+    completion_criteria: criteria.map(trimCriterionText),
     execution_policy: 'tracking_only',
   }
   return scopeInput(value) ? value : null
@@ -232,6 +239,18 @@ export function availableFor(a: SchemaAvailability, owner: BrowserOwner) {
     !!a.evaluation_expires_at &&
     !!a.inspection_until
   )
+}
+export function reviewedContext(a: SchemaAvailability, owner: BrowserOwner) {
+  if (!availableFor(a, owner)) return fail()
+  const bytes = new TextEncoder().encode(
+    JSON.stringify([1, a.principal_id, a.workspace_id, a.instance_id, a.store_epoch])
+  )
+  const value = btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '')
+  if (value.length > 2048) return fail()
+  return value
 }
 export function parseError(v: unknown) {
   if (!v || typeof v !== 'object' || !('error' in v) || !v.error || typeof v.error !== 'object')

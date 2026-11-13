@@ -75,3 +75,12 @@ On normal post-yield shutdown: mark not ready; remove progress ports; close back
 ## Verification
 
 Static source review reconciled all 54 router mounts and 686 explicit registrations without app imports. Startup steps, local catch behavior and normal shutdown were read in source. Suggested application checks (not run): `python -m pytest tests/api tests/app tests/runtime` and `lint-imports` from repository root. Runtime startup/provider/network readiness is not asserted by this documentation pass.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+`deeptutor/api/main.py` includes the additive responsibilities router and creates per-app StreamRegistry. The existing application container starts the independent lifecycle owner; teardown marks readiness false, closes streams and awaits owner close. Startup failure also closes streams and awaits container cleanup, including acquired native owner lifetime. Network/SSE cancellation does not unlock unfinished canonical work. Actual startup-failure and ASGI 2.3/2.4 disconnect tests plus whole-process Windows restart/exit evidence appear in [results](../egm/persistent-personal-agent/implementation/slice_01_results.md); [API owner](api-responsibilities.md).
+
+`deeptutor/api/run_server.py` refuses inspection/evaluation startup with reload or multiple backend workers before Uvicorn launch. The native source checks and topology admission also remain enforced in the owner; launcher refusal is not a substitute for owner qualification.

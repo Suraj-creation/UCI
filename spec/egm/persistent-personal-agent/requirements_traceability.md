@@ -84,3 +84,29 @@ The original mappings and GF dispositions above are retained. This additive auth
 | LR-05 | CAP-01/04/08; REF-03; GF-09/11 | [Persistence A/B/C](concepts_brief.md#persistence-recovery-and-availability): retain responsibility within qualified boundary; progress only with infrastructure | Existing B availability and G freshness assertions retained; opening and A/B/C wording unchanged |
 
 U2/LOCAL-W01 through LOCAL-W20, all A-G scenarios and GF-01 through GF-12 retain their prior evidence/status. These additions specify acceptance evidence; they do not pass a scenario, close a historical finding or qualify a runtime.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+This is first-slice evidence appended after the historical mappings, not closure of their full requirements. All 81 readiness-matrix rows and historical statuses remain intact.
+
+| Obligation | Observed Slice 1 contribution | Remaining boundary |
+| --- | --- | --- |
+| D01/D03, T1/T2, CAP-01 | Scoped durable tracking admission, versions, controls, original receipts and same-store intent/change bundle. | Execution/assignment/action/accounting schemas and actual useful completion. |
+| D02/D05/D07, CAP-04 | Intact-store whole-ASGI process restart, blocked planning intent and retained original outcomes. | Worker claims/checkpoints, source fencing and external-effect reconciliation; no full B-LR02. |
+| D06/global G, DOM/HND | Current native auth/source order, no issuing route, truthful unknowns and owned cleanup. | Actual action-hook/clock/permission/credential/egress and adapter qualification. |
+| D08/D13, CAP-06/08 | Native-auth HTTP/SSE and version-bound desktop/emulated mobile owner controls. | Exact consequential approvals and channel/native parity; full D/G remain open. |
+| D09/D10, CAP-02/07 | No standing/external authority, finite evaluation queues/storage. | Resource reservations, workers/specialists, proactive occurrence/matching/attention and recovery spend. |
+| D11/D12/D14, CAP-03/09 | Separate owners and unchanged manual board/learning/turn compatibility. | Memory/blob governance, useful research/artifact delivery, deletion/restore and live production qualification. |
+| U2, LOCAL-W, A–G, GF | Named Windows first-slice tests and scoped task reviews. | Full workload, actual isolated computer C, common acceptance and independent historical finding dispositions. |
+
+Full retained scope remains: actual planning/execution and separately operated workers/specialists; claims, durable checkpoints and source fencing; unknown original external effects and provider-qualified reconciliation; aggregate parent/grant/account resource and money reservations; consequential payload/account/target/version approvals and grants; scheduled/event/contextual standing proactivity, matching/occurrences/attention; real isolated computer C, credentials/egress/revocation/takeover/cleanup; other-channel/native approval parity; useful U2 three-resource research and delivered artifacts; governed memory/artifact publication/correction/deletion/retained-copy/backup/restore; D14/governance and production availability/qualification. No tracking receipt, avatar, timer or source-example lease closes these obligations. U2/LOCAL-W01–20, CAP-01–10, all A–G and GF-01–12 retain prior evidence/status and require their full acceptance evidence.
+
+[Results](implementation/slice_01_results.md) is the command/evidence authority; [evaluation](../../../docs-for-user/responsibility-lifecycle-evaluation.md) describes repeatable qualification. T1–T7 scoped reviews approved; Task 8/final whole-slice review pending. [Approved companion next work](implementation/companion_interaction_owner_approval_2026-11-12.md) is separate and gated after that final review, with no implementation/activation claim.
+
+
+## November 12, 2026 correction to the initial Slice 1 evidence
+
+A4 corrects D08 original recovery finality, native reviewed-context equality and lossless accepted-scope revision. An absent original can remain unknown indefinitely. The matched browser binds four private HTTP operations to the verified context. Revision retains each accepted criterion and its position. The 81 readiness rows retain their prior status. See the [dated evidence](implementation/slice_01_results.md).

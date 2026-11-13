@@ -22,3 +22,10 @@ Package contracts group the actual imported/rendered frontend boundaries. [Appli
 - [types](types.md) — owns 1 eligible files.
 - [vendor](vendor.md) — owns 17 eligible files.
 - [mobile](mobile.md) — cross-cutting evidence/layout contract.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Register [features-responsibilities.md](features-responsibilities.md) for the workspace Responsibilities route, its nine feature modules, scope-qualified HTTP/SSE, explicit tracking/control UI and metadata-only original recovery. It is additive to manual Task Board and existing conversation/learning features. Current HTTP data authorizes submission independently of feed connection; no provider or background execution.

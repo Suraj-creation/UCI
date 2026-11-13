@@ -50,3 +50,15 @@ Observed direct importers: `web/features/chat/ChatStateAdapter.tsx`, `web/featur
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Responsibility-v1 DTOs/events are generated from backend OpenAPI in `web/contracts/schema/openapi.json` → `web/contracts/generated/api.ts`; hand-authored client validators consume unknown data and verify protocol/scope/epoch/sequence/versions before use. Error outcomes distinguish unknown/not_applied and canonical applied/rejected; opaque cursor is echoed intact. Turn schema SHA256 `ec6e85e64bb1c8d95da033b842c03ef370639433f3fec845d7c589f246b77e02`, TS `b88e141e6d56681679ec56364e311039f67e8844b907b59280b5d7f285267a45` remain unchanged. A2 direct CRLF-equivalent comparisons preserve raw bytes and still reject content drift; [tooling](tooling.md), [API owner](../backend/api-responsibilities.md).
+
+
+## November 12, 2026 correction to the initial Slice 1 evidence
+
+The corrected OpenAPI and generated API instructions expose one optional `X-Responsibility-Context` header on commands POST, original GET, snapshot GET and detail GET. The matched browser requires the precondition once qualified. All canonical model fields and raw turn-v2 artifacts retain their existing contracts.

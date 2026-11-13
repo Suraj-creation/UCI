@@ -56,3 +56,10 @@ Observed direct importers: `web/app/(utility)/avatar-preview/page.tsx`, `web/app
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
 
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+`web/components/sidebar/nav-entries.ts` adds Responsibilities beside Task Board. SidebarNav gates it on positive current native/feature availability and existing learning-policy visibility; off/failed/unresolved/learner/mismatched contexts hide it. Expanded row, folded More and visible rail links all preserve dt_workspace using the same helper. Saved custom order/folds remain compatible. Positive tests align raw UID, owner principal, workspace, query and pathname rather than using an empty-scope fixture. [Feature owner](features-responsibilities.md), [tests](tests.md).

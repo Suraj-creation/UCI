@@ -217,11 +217,11 @@ function Workspace({ gate }: { gate: Qualified }) {
                   </div>
                   <div className="space-y-2">
                     <h3 className={PAGE_SECTION_TITLE_CLASS}>
-                      {t('responsibilities.criteriaLabel')}
+                      {t('responsibilities.criteriaGroup')}
                     </h3>
                     <ul className="list-disc space-y-1 pl-5 text-sm">
                       {detail.scope.completion_criteria.map((criterion, i) => (
-                        <li className="break-words" key={i}>
+                        <li className="whitespace-pre-wrap break-words" key={i}>
                           {criterion}
                         </li>
                       ))}

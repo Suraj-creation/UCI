@@ -20,6 +20,742 @@ from deeptutor.services.embedding import config as embedding_config_module
 from deeptutor.services.llm import client as llm_client_module
 from deeptutor.services.llm import config as llm_config_module
 from deeptutor.services.settings import interface_settings
+from tests.multi_user import conftest as account_fixtures
+
+mu_isolated_root = account_fixtures.mu_isolated_root
+make_user = account_fixtures.make_user
+as_user = account_fixtures.as_user
+
+
+def _companion_catalog():
+    services = {}
+    for kind in ("llm", "stt", "tts"):
+        profiles = [
+            {
+                "id": name,
+                "binding": "lmstudio",
+                "base_url": "http://127.0.0.1:8001/v1",
+                "models": [{"id": "m", "model": f"{kind}-{name}"}],
+            }
+            for name in ("decoy", "chosen")
+        ]
+        services[kind] = {
+            "active_profile_id": "chosen",
+            "active_model_id": "m",
+            "profiles": profiles,
+        }
+    return {"services": services}
+
+
+@pytest.fixture
+def companion_http(mu_isolated_root, monkeypatch):
+    from fastapi import Depends, FastAPI
+    from fastapi.testclient import TestClient
+
+    from deeptutor.api.routers import auth, voice
+    from deeptutor.multi_user import identity
+    from deeptutor.multi_user.paths import get_admin_path_service
+    from deeptutor.services import auth as auth_service
+    from deeptutor.services.workspace.activity import WorkspaceActivityMiddleware
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    monkeypatch.setattr(auth_service, "AUTH_SECRET", "synthetic-test-signing-secret")
+    identity.USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    identity.USERS_FILE.write_text(
+        json.dumps(
+            {
+                uid: {
+                    "id": uid,
+                    "role": "user",
+                    "hash": "fixture-only",
+                    "disabled": False,
+                    "preset": "standard",
+                }
+                for uid in ("alice", "bob")
+            }
+        ),
+        encoding="utf-8",
+    )
+    app = FastAPI()
+    app.add_middleware(WorkspaceActivityMiddleware)
+    for router, prefix in ((settings_router.router, "/api/settings"), (voice.router, "/api/voice")):
+        app.include_router(
+            router, prefix=prefix, dependencies=[Depends(auth.require_learning_surface)]
+        )
+    path = get_admin_path_service().get_settings_file("model_catalog")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(_companion_catalog()), encoding="utf-8")
+    return TestClient(app), path
+
+
+def _account_headers(uid):
+    from deeptutor.services.auth import create_token
+
+    return {"Authorization": f"Bearer {create_token(uid, user_id=uid)}"}
+
+
+def _grant_chat(uid, policy=None):
+    from deeptutor.multi_user.grants import learner_grant, save_grant
+
+    save_grant(
+        uid,
+        {
+            "models": {"llm": [{"profile_id": "chosen", "model_ids": ["m"]}]},
+            "learning_policy": {
+                **learner_grant(uid)["learning_policy"],
+                "default_capability": "chat",
+                **policy,
+            }
+            if policy
+            else None,
+        },
+    )
+
+
+_OPTIONS = "/api/settings/llm-options"
+
+
+def test_inspection_never_ensures_files_and_retains_learner_preset(
+    companion_http,
+    as_user,
+    monkeypatch,
+):
+    import os
+    from pathlib import Path
+    from unittest.mock import patch
+
+    from deeptutor.multi_user import identity
+    from deeptutor.services.voice.selection import companion_chat_access
+
+    _grant_chat("alice")
+    accounts = json.loads(identity.USERS_FILE.read_text(encoding="utf-8"))
+    accounts["alice"]["preset"] = "learner"
+    identity.USERS_FILE.write_text(json.dumps(accounts), encoding="utf-8")
+    with as_user("alice"), patch.object(os, "chmod", wraps=os.chmod) as chmod:
+        mkdir_calls = []
+        mkdir = Path.mkdir
+
+        def count_mkdir(self, *args, **kwargs):
+            mkdir_calls.append(self)
+            return mkdir(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "mkdir", count_mkdir)
+        access = companion_chat_access(_companion_catalog(), auth_enabled=True)
+    assert chmod.call_count == 0 and mkdir_calls == []
+    assert access.chat_allowed and access.learning_restricted
+
+
+def test_inspection_uses_one_grant_revision_for_options_and_voice(
+    companion_http,
+    as_user,
+    monkeypatch,
+):
+    from pathlib import Path
+
+    from deeptutor.multi_user import grants
+    from deeptutor.services.voice.selection import companion_chat_access
+
+    _grant_chat("alice", {"allowed_capabilities": ["chat"], "allowed_surfaces": ["chat"]})
+    path = grants.grant_path("alice")
+    restricted_with_model = path.read_bytes()
+    grants.save_grant("alice", {})
+    read_text = Path.read_text
+    reads = []
+
+    def publish_after_read(self, *args, **kwargs):
+        value = read_text(self, *args, **kwargs)
+        if self == path:
+            reads.append(self)
+            if len(reads) == 1:
+                path.write_bytes(restricted_with_model)
+        return value
+
+    monkeypatch.setattr(Path, "read_text", publish_after_read)
+    with as_user("alice"):
+        first = companion_chat_access(_companion_catalog(), auth_enabled=True)
+        assert first.options["options"] == [] and not first.chat_allowed
+        assert reads == [path]
+        second = companion_chat_access(_companion_catalog(), auth_enabled=True)
+        assert second.chat_allowed and second.learning_restricted
+        assert reads == [path, path]
+
+
+@pytest.mark.parametrize("mismatch", ["cached-location", "reparse-ancestor"])
+def test_inspection_reads_only_the_verified_personal_catalog(
+    companion_http,
+    as_user,
+    tmp_path,
+    monkeypatch,
+    mismatch,
+):
+    from pathlib import Path
+    import stat
+
+    from deeptutor.multi_user import paths, personal_models
+    from deeptutor.multi_user.context import get_current_user
+
+    with as_user("alice"):
+        service = paths.get_path_service_for_scope(get_current_user().scope)
+        if mismatch == "cached-location":
+            monkeypatch.setattr(service, "_user_data_dir", tmp_path / "prior-user-directory")
+        catalog = service.get_settings_file("model_catalog")
+        catalog.parent.mkdir(parents=True, exist_ok=True)
+        profile = {
+            "id": "personal",
+            "binding": "codebuddy",
+            "models": [{"id": "m", "model": "private"}],
+        }
+        catalog.write_text(
+            json.dumps({"services": {"llm": {"profiles": [profile]}}}), encoding="utf-8"
+        )
+        if mismatch == "reparse-ancestor":
+            original = Path.lstat
+
+            def with_reparse_flag(path):
+                info = original(path)
+                if path == catalog.parent:
+                    return SimpleNamespace(
+                        st_mode=info.st_mode, st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT
+                    )
+                return info
+
+            monkeypatch.setattr(Path, "lstat", with_reparse_flag)
+        assert personal_models.personal_llm_rows(read_only=True) == []
+
+
+@pytest.mark.parametrize(
+    "state", ["missing", "disabled", "role-change", "bad-identity", "bad-grant", "unsafe-grant"]
+)
+def test_inspection_withholds_granted_models_when_policy_sample_is_unavailable(
+    companion_http,
+    as_user,
+    state,
+    monkeypatch,
+):
+    from pathlib import Path
+    import stat
+
+    from deeptutor.multi_user import grants, identity
+    from deeptutor.services.voice.selection import companion_chat_access
+
+    _grant_chat("alice", {"allowed_capabilities": ["chat"], "allowed_surfaces": ["chat"]})
+    accounts = json.loads(identity.USERS_FILE.read_text(encoding="utf-8"))
+    if state == "missing":
+        del accounts["alice"]
+    elif state == "disabled":
+        accounts["alice"]["disabled"] = True
+    elif state == "role-change":
+        accounts["alice"]["role"] = "teacher"
+    elif state == "bad-identity":
+        del accounts["alice"]["role"]
+    identity.USERS_FILE.write_text(json.dumps(accounts), encoding="utf-8")
+    grant_file = grants.grant_path("alice")
+    if state == "bad-grant":
+        grant_file.write_text("{broken", encoding="utf-8")
+    elif state == "unsafe-grant":
+        original = Path.lstat
+
+        def unsafe(path):
+            info = original(path)
+            if path == grant_file:
+                return SimpleNamespace(
+                    st_mode=info.st_mode, st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT
+                )
+            return info
+
+        monkeypatch.setattr(Path, "lstat", unsafe)
+    with as_user("alice"):
+        access = companion_chat_access(_companion_catalog(), auth_enabled=True)
+    assert not access.chat_allowed and access.options == {"active": None, "options": []}
+
+
+def test_inspection_withholds_access_while_native_grant_writer_holds_control(
+    companion_http, as_user
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from deeptutor.services.responsibility.arbitration import CONTROL
+    from deeptutor.services.voice.selection import companion_chat_access
+
+    _grant_chat("alice")
+    entered, release = Event(), Event()
+
+    def hold_writer():
+        with CONTROL.source_update():
+            entered.set()
+            return release.wait(5)
+
+    with ThreadPoolExecutor(max_workers=1) as pool, as_user("alice"):
+        writer = pool.submit(hold_writer)
+        try:
+            assert entered.wait(3)
+            access = companion_chat_access(_companion_catalog(), auth_enabled=True)
+            assert not access.chat_allowed and access.options["options"] == []
+            assert not writer.done()
+        finally:
+            release.set()
+        assert writer.result()
+
+
+def test_inspection_preserves_personal_model_for_learner_without_shared_grant(
+    companion_http, as_user
+):
+    from deeptutor.multi_user import identity
+    from deeptutor.multi_user.personal_models import owner_catalog_service
+    from deeptutor.services.voice.selection import companion_chat_access
+
+    accounts = json.loads(identity.USERS_FILE.read_text(encoding="utf-8"))
+    accounts["alice"]["preset"] = "learner"
+    identity.USERS_FILE.write_text(json.dumps(accounts), encoding="utf-8")
+    with as_user("alice"):
+        path = owner_catalog_service().path
+        profile = {
+            "id": "mine",
+            "binding": "codebuddy",
+            "models": [{"id": "m", "model": "my-model"}],
+        }
+        path.write_text(
+            json.dumps({"services": {"llm": {"profiles": [profile]}}}), encoding="utf-8"
+        )
+        access = companion_chat_access(_companion_catalog(), auth_enabled=True)
+        assert [row["model"] for row in access.options["options"]] == ["my-model"]
+        assert access.chat_allowed and access.learning_restricted
+
+
+def test_inspection_unavailable_native_account_withholds_http_proof_and_dispatch(
+    companion_http, monkeypatch
+):
+    from deeptutor.api.routers import voice
+    from deeptutor.multi_user import identity
+
+    client, _ = companion_http
+    _grant_chat("alice")
+    headers = _account_headers("alice")
+    proof = client.get(_OPTIONS, params={"companion_workspace": ""}, headers=headers).json()[
+        "companion"
+    ]
+    accounts = json.loads(identity.USERS_FILE.read_text(encoding="utf-8"))
+    accounts["alice"]["disabled"] = True
+    identity.USERS_FILE.write_text(json.dumps(accounts), encoding="utf-8")
+    options = client.get(_OPTIONS, params={"companion_workspace": ""}, headers=headers)
+    assert options.status_code == 503 and "options" not in options.json()
+
+    async def forbidden(*args, **kwargs):
+        pytest.fail("Unavailable native identity reached the speech facade")
+
+    monkeypatch.setattr(voice, "synthesize_speech", forbidden)
+    response = client.post(
+        "/api/voice/tts",
+        headers={**headers, "X-DeepTutor-Voice-Selection": proof["tts"]},
+        json={"text": "review"},
+    )
+    assert response.status_code == 409
+
+
+def test_companion_options_use_native_grants_personal_rows_and_workspaces(companion_http, as_user):
+    from deeptutor.multi_user.personal_models import owner_catalog_service
+    from deeptutor.services.workspace import get_content_workspace_service
+
+    client, catalog_path = companion_http
+    original = catalog_path.read_bytes()
+    _grant_chat("alice")
+    alice, bob = _account_headers("alice"), _account_headers("bob")
+    with as_user("alice"):
+        workspaces = get_content_workspace_service()
+        workspace = workspaces.create_workspace("Algebra")["workspace_id"]
+        archived = workspaces.create_workspace("Old notes")["workspace_id"]
+        workspaces.update_workspace(archived, archived=True)
+        system = workspaces.system_binding().workspace_id
+        general = workspaces.general_binding().workspace_id
+        personal = owner_catalog_service().path
+        personal.parent.mkdir(parents=True, exist_ok=True)
+        personal_bytes = json.dumps(
+            {
+                "services": {
+                    "llm": {
+                        "profiles": [
+                            {
+                                "id": "personal",
+                                "binding": "codebuddy",
+                                "models": [{"id": "my-model", "model": "my-model"}],
+                            }
+                        ]
+                    }
+                }
+            }
+        ).encode()
+        personal.write_bytes(personal_bytes)
+
+    def get(raw, headers):
+        return client.get(_OPTIONS, params={"companion_workspace": raw}, headers=headers)
+
+    response = get(workspace, alice)
+    assert response.status_code == 200
+    assert response.headers.get("cache-control") == "no-store"
+    payload = response.json()
+    assert set(payload) == {"active", "options", "companion"}
+    assert {row["model"] for row in payload["options"]} == {"llm-chosen", "my-model"}
+    projection = payload["companion"]
+    assert projection == {
+        "principal": "user:alice",
+        "requestedWorkspace": workspace,
+        "workspace": workspace,
+        "writable": True,
+        "chatAllowed": True,
+        "learningRestricted": False,
+        "stt": projection["stt"],
+        "tts": projection["tts"],
+    }
+    assert all(len(bytes.fromhex(projection[kind])) == 32 for kind in ("stt", "tts"))
+    assert projection["stt"] != projection["tts"]
+    for forbidden in ("127.0.0.1", "decoy", "base_url", "api_key", "extra_headers", str(personal)):
+        assert forbidden not in response.text
+    assert get(general, alice).json()["companion"]["workspace"] == ""
+    assert get("", alice).json()["companion"]["tts"] != projection["tts"]
+    retired = get(archived, alice).json()["companion"]
+    assert not retired["writable"] and retired["stt"] is retired["tts"] is None
+    for invalid in (system, "missing"):
+        denied = get(invalid, alice)
+        assert denied.status_code == 404 and "options" not in denied.json()
+    assert get(workspace, bob).status_code == 404
+    no_grant = get("", bob).json()
+    assert no_grant["options"] == []
+    assert no_grant["companion"]["chatAllowed"] is False
+    assert no_grant["companion"]["tts"] is None
+    assert client.get(_OPTIONS, params={"companion_workspace": ""}).status_code == 401
+    _grant_chat("alice", {"allowed_capabilities": ["chat"], "allowed_surfaces": ["chat"]})
+    learner = get(workspace, alice).json()["companion"]
+    assert learner["learningRestricted"] and learner["chatAllowed"]
+    assert learner["stt"] is learner["tts"] is None
+    _grant_chat("alice", {"allowed_capabilities": ["chat"], "allowed_surfaces": ["reading"]})
+    assert get(workspace, alice).status_code == 403
+    assert catalog_path.read_bytes() == original
+    assert personal.read_bytes() == personal_bytes
+
+
+def test_scoped_options_withhold_granted_shared_owner_bound_profiles(companion_http):
+    from deeptutor.multi_user.grants import save_grant
+
+    client, path = companion_http
+    catalog = _companion_catalog()
+    llm = catalog["services"]["llm"]
+    llm["profiles"][0]["binding"] = "openai_codex"
+    llm["profiles"][1]["models"][0]["provider_ref"] = {"service": "llm", "profile_id": "decoy"}
+    path.write_text(json.dumps(catalog), encoding="utf-8")
+    save_grant(
+        "alice",
+        {
+            "models": {
+                "llm": [
+                    {"profile_id": profile["id"], "model_ids": ["m"]} for profile in llm["profiles"]
+                ]
+            }
+        },
+    )
+    data = client.get(
+        _OPTIONS, params={"companion_workspace": ""}, headers=_account_headers("alice")
+    ).json()
+    assert data["options"] == []
+    assert not data["companion"]["chatAllowed"]
+    assert data["companion"]["stt"] is data["companion"]["tts"] is None
+
+
+@pytest.mark.parametrize("active", ["", "missing"])
+def test_companion_read_never_repairs_or_uses_first_voice_option(
+    companion_http, monkeypatch, active
+):
+    from deeptutor.api.routers import auth
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    client, path = companion_http
+    catalog = _companion_catalog()
+    catalog["services"]["stt"]["active_profile_id"] = active
+    catalog["services"]["tts"]["active_model_id"] = active
+    original = json.dumps(catalog).encode()
+    path.write_bytes(original)
+    response = client.get(_OPTIONS, params={"companion_workspace": ""})
+    assert path.read_bytes() == original
+    proof = response.json()["companion"]
+    assert proof["principal"] == "single-user"
+    assert proof["chatAllowed"] and proof["writable"]
+    assert proof["stt"] is proof["tts"] is None
+
+
+@pytest.mark.parametrize("content", [None, b"", b"{bad-json"])
+def test_companion_without_a_catalog_does_not_create_one(companion_http, monkeypatch, content):
+    from deeptutor.api.routers import auth
+
+    client, path = companion_http
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    if content is None:
+        path.unlink()
+    else:
+        path.write_bytes(content)
+    response = client.get(_OPTIONS, params={"companion_workspace": ""})
+    assert (path.read_bytes() if path.exists() else None) == content
+    proof = response.json()["companion"]
+    assert proof["chatAllowed"] is False and proof["stt"] is proof["tts"] is None
+
+
+@pytest.mark.parametrize(
+    "profile_update",
+    [
+        {"binding": "unknown", "api_key": "synthetic"},
+        {"enabled": False},
+        {"provider_only": True},
+        {"binding": "gemini"},  # Only TTS has a Gemini adapter.
+        {
+            "base_url": "http://example.invalid/v1"
+        },  # A local alias cannot bless keyless remote calls.
+        {"binding": "openai", "base_url": ""},
+        {"binding": "openai", "api_key": "***"},
+        {"binding": "custom", "base_url": ""},
+        {"base_url": "file:///voice"},
+        {"base_url": "http://user:pass@localhost/v1"},
+        {"base_url": "http://localhost/?token=x"},
+        {"base_url": "http://localhost/v1#x"},
+        {"connection_id": "missing"},
+        {"provider_ref": {"connection_id": "missing"}},
+        {"models": [{"id": "m", "model": "one"}, {"id": "m", "model": "two"}]},
+    ],
+)
+def test_invalid_companion_stt_preserves_independent_tts(
+    companion_http, monkeypatch, profile_update
+):
+    from deeptutor.api.routers import auth
+
+    client, path = companion_http
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    catalog = _companion_catalog()
+    catalog["services"]["stt"]["profiles"][1].update(profile_update)
+    original = json.dumps(catalog).encode()
+    path.write_bytes(original)
+    response = client.get(_OPTIONS, params={"companion_workspace": ""})
+    assert response.status_code == 200
+    proof = response.json()["companion"]
+    assert proof["stt"] is None and proof["tts"]
+    assert path.read_bytes() == original
+
+
+def test_voice_marker_tracks_configured_connection_identity_and_endpoint(
+    companion_http, monkeypatch
+):
+    from deeptutor.api.routers import auth
+
+    client, path = companion_http
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    catalog = _companion_catalog()
+    del catalog["services"]["tts"]
+    link = {
+        "id": "chosen-link",
+        "provider": "custom",
+        "base_url": "https://example.invalid/v1",
+        "api_key": "synthetic-one",
+    }
+    catalog["connections"] = [link]
+    profile = catalog["services"]["stt"]["profiles"][1]
+    profile["models"][0]["provider_ref"] = {"connection_id": link["id"]}
+
+    def projection():
+        path.write_text(json.dumps(catalog), encoding="utf-8")
+        response = client.get(_OPTIONS, params={"companion_workspace": ""})
+        assert response.status_code == 200
+        assert all(
+            value not in response.text for value in ("synthetic-", "example.invalid", "chosen-link")
+        )
+        return response.json()["companion"]
+
+    initial = projection()
+    assert initial["stt"] and initial["tts"] is None
+    link.update(api_key="synthetic-two", extra_headers={"X-Test": "synthetic-three"})
+    assert projection()["stt"] == initial["stt"]
+    link["base_url"] = "https://example.invalid/v2"
+    assert projection()["stt"] != initial["stt"]
+    link["base_url"] = "https://example.invalid/v1"
+    link["id"] = "other-link"
+    profile["models"][0]["provider_ref"]["connection_id"] = link["id"]
+    assert projection()["stt"] != initial["stt"]
+    catalog["connections"].append(dict(link))
+    assert projection()["stt"] is None
+    profile["models"][0]["provider_ref"] = {"service": "llm", "profile_id": "chosen"}
+    copied_source = deepcopy(catalog["services"]["llm"]["profiles"][1])
+    catalog["services"]["llm"]["profiles"].append(copied_source)
+    assert projection()["stt"] is None
+    del profile["models"][0]["provider_ref"]
+    profile["connection_id"] = link["id"]
+    assert projection()["stt"] is None
+    catalog["connections"] = [{**link, "enabled": False}]
+    assert projection()["stt"] is None
+
+
+def test_unknown_voice_kind_or_unregistered_adapter_is_unavailable(monkeypatch):
+    from deeptutor.services.voice.adapters import STT_ADAPTERS
+    from deeptutor.services.voice.selection import configured_voice_selection
+
+    catalog = _companion_catalog()
+    assert configured_voice_selection(catalog, "other", "user:alice", "") is None
+    monkeypatch.delitem(STT_ADAPTERS, "openai_compat")
+    assert configured_voice_selection(catalog, "stt", "user:alice", "") is None
+
+
+def test_companion_catalog_read_error_is_unavailable_without_repair(companion_http, monkeypatch):
+    from deeptutor.api.routers import auth
+    from deeptutor.services.config.model_catalog import ModelCatalogService
+
+    client, path = companion_http
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    original = path.read_bytes()
+
+    def unreadable(_service):
+        raise PermissionError("fixture-only sentinel")
+
+    monkeypatch.setattr(ModelCatalogService, "_read_existing_catalog", unreadable)
+    response = client.get(_OPTIONS, params={"companion_workspace": ""})
+    assert response.status_code == 200
+    proof = response.json()["companion"]
+    assert not proof["chatAllowed"] and proof["stt"] is proof["tts"] is None
+    assert path.read_bytes() == original and "sentinel" not in response.text
+
+
+@pytest.mark.parametrize("stt", [{"profiles": None}, {"profiles": [{"connection_id": {}}]}])
+def test_malformed_voice_service_leaves_chat_and_other_voice_available(
+    companion_http,
+    monkeypatch,
+    stt,
+):
+    from deeptutor.api.routers import auth
+
+    client, path = companion_http
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    catalog = _companion_catalog()
+    catalog["services"]["stt"] = stt
+    path.write_text(json.dumps(catalog), encoding="utf-8")
+    proof = client.get(_OPTIONS, params={"companion_workspace": ""}).json()["companion"]
+    assert proof["chatAllowed"] and proof["tts"] and proof["stt"] is None
+
+
+@pytest.mark.parametrize(
+    ("location", "eligible"),
+    [
+        ("secure", True),
+        ("legacy", True),
+        ("legacy-settled", False),
+        ("legacy-settles-during-read", False),
+        ("legacy-install-during-read", False),
+        ("secure-mismatch", False),
+        ("empty-secure-with-legacy", False),
+        ("unsafe-protected-with-legacy", False),
+        ("no-store", False),
+    ],
+)
+def test_companion_managed_personal_option_uses_only_current_owner_without_store_writes(
+    companion_http,
+    as_user,
+    location,
+    eligible,
+    monkeypatch,
+):
+    import hashlib
+
+    from deeptutor.multi_user import paths
+    from deeptutor.multi_user.personal_models import owner_catalog_service
+    from deeptutor.services.codex_auth import service as codex
+    from deeptutor.services.codex_auth.storage import CodexCredentialStore
+
+    client, catalog_path = companion_http
+    alice = _account_headers("alice")
+    with as_user("alice"):
+        personal = owner_catalog_service().path
+        legacy = CodexCredentialStore(paths.get_owner_path_service().get_user_root())
+    secure_owner = paths.SYSTEM_ROOT / paths.USER_SECRETS_DIRNAME / "alice"
+    secure = CodexCredentialStore(secure_owner)
+    personal.parent.mkdir(parents=True, exist_ok=True)
+    profile = {
+        "id": "personal",
+        "binding": "openai_codex",
+        "managed_by": "openai_codex_oauth",
+        "codex_account_binding": hashlib.sha256(b"fixture-account").hexdigest(),
+        "models": [{"id": "my-model", "model": "my-model"}],
+    }
+    personal.write_text(
+        json.dumps({"services": {"llm": {"profiles": [profile]}}}), encoding="utf-8"
+    )
+    credentials = {
+        "generation": 1,
+        "schema_version": 1,
+        "expires_at": 2_000_000_000,
+        "account_id": "fixture-account",
+        "access_token": "synthetic",
+        "refresh_token": "synthetic",
+        "id_token": "synthetic",
+    }
+    if location == "secure-mismatch":
+        credentials["account_id"] = "wrong-account"
+    if location != "no-store":
+        store = secure if location.startswith("secure") else legacy
+        store.root.mkdir(parents=True)
+        store.credentials_path.write_text(json.dumps(credentials), encoding="utf-8")
+        store.state_path.write_text('{"generation": 1}', encoding="utf-8")
+    if location == "empty-secure-with-legacy":
+        secure.root.mkdir(parents=True)
+    if location == "unsafe-protected-with-legacy":
+        from deeptutor.services.codex_auth import storage
+
+        monkeypatch.setattr(storage, "_is_reparse_point", lambda path: path == secure_owner)
+    settled = {str(secure_owner.resolve())} if location == "legacy-settled" else set()
+    monkeypatch.setattr(codex, "_RELOCATED_SECRET_ROOTS", settled)
+
+    def storage_contents():
+        roots = (secure_owner, legacy.root.parent)
+        return [
+            (str(path), path.stat().st_mode, path.read_bytes() if path.is_file() else None)
+            for root in roots
+            if root.exists()
+            for path in [root, *sorted(root.rglob("*"))]
+        ]
+
+    def no_factory():
+        pytest.fail("The read-only projection constructed an OAuth client")
+
+    from deeptutor.services import codex_auth
+
+    monkeypatch.setattr(codex_auth, "get_codex_oauth_service", no_factory)
+    monkeypatch.setattr(codex, "get_codex_oauth_service", no_factory)
+    before = (catalog_path.read_bytes(), personal.read_bytes(), storage_contents())
+    if location in ("legacy-settles-during-read", "legacy-install-during-read"):
+        read = CodexCredentialStore.inspect_current_account_id
+
+        def changing_store(store):
+            nonlocal before
+            account = read(store)
+            assert store.root == legacy.root
+            if location == "legacy-install-during-read":
+                secure.root.mkdir(parents=True)
+                before = (before[0], before[1], storage_contents())
+            else:
+                settled.add(str(secure_owner.resolve()))
+            return account
+
+        monkeypatch.setattr(CodexCredentialStore, "inspect_current_account_id", changing_store)
+    proof = client.get(_OPTIONS, params={"companion_workspace": ""}, headers=alice).json()
+    assert proof["companion"]["chatAllowed"] is eligible
+    assert [item["model"] for item in proof["options"]] == (["my-model"] if eligible else [])
+    assert "synthetic" not in json.dumps(proof)
+    if location in ("secure", "legacy", "no-store"):
+        refusal = client.post(
+            "/api/voice/tts",
+            json={"text": "review"},
+            headers={**alice, "X-DeepTutor-Voice-Selection": "forged"},
+        )
+        assert refusal.status_code == 409
+    assert (
+        client.get(
+            _OPTIONS, params={"companion_workspace": ""}, headers=_account_headers("bob")
+        ).json()["options"]
+        == []
+    )
+    assert (catalog_path.read_bytes(), personal.read_bytes(), storage_contents()) == before
 
 
 def test_load_ui_settings_migrates_legacy_language_to_response_language(

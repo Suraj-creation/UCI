@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 from collections import Counter
 from concurrent.futures import Future
 from contextlib import contextmanager
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import queue
@@ -91,6 +93,7 @@ class _Request:
     deadline: float
     future: Future
     write: bool
+    reviewed_context: str | None = None
     write_may_have_applied: bool = False
 
 
@@ -288,8 +291,6 @@ class ResponsibilityOwner:
             raise AccessError("access_denied")
         with self._access.current(proof, write=job.write) as scope:
             readonly = current.read_only(self.mode)
-            if job.write and readonly:
-                raise OwnerError("read_only")
             actor = CheckedActor(
                 principal_id=proof.principal_id,
                 workspace_id=proof.workspace_id,
@@ -298,6 +299,17 @@ class ResponsibilityOwner:
                 trusted_scope=scope,
                 owner_incarnation=self._incarnation,
             )
+            if job.reviewed_context is not None:
+                # Exact comparison to the canonical encoding of strictly validated native
+                # fields rejects every other encoding and never parses untrusted JSON.
+                fields = [
+                    1, actor.principal_id, actor.workspace_id, actor.instance_id,
+                    self._ledger.store_epoch,
+                ]
+                canonical = json.dumps(fields, ensure_ascii=False, separators=(",", ":")).encode()
+                expected = base64.urlsafe_b64encode(canonical).rstrip(b"=").decode("ascii")
+                if job.reviewed_context != expected:
+                    raise AccessError("scope_denied")
             if job.action == "availability":
                 return Availability(
                     mode=self.mode,
@@ -313,6 +325,8 @@ class ResponsibilityOwner:
                     inspection_until=profile.inspection_until,
                     tracking_supported=True,
                 )
+            if job.write and readonly:
+                raise OwnerError("read_only")
             with self._ledger_context():
                 try:
                     result = getattr(self._ledger, job.action)(actor, *job.args)
@@ -333,7 +347,9 @@ class ResponsibilityOwner:
                         with self._mutex:
                             self._reason = "owner_closed"
 
-    async def _submit(self, action, proof, *args, write=False, reserved=False):
+    async def _submit(
+        self, action, proof, *args, write=False, reserved=False, reviewed_context=None
+    ):
         if not isinstance(proof, ActorProof):
             raise AccessError("authentication_required")
         with self._mutex:
@@ -347,7 +363,8 @@ class ResponsibilityOwner:
             self._counts[proof.principal_id] += 1
             wait = limits["queue_wait_ms"] / 1000
             future = Future()
-            self._queue.put(_Request(action, proof, args, time.monotonic() + wait, future, write))
+            job = _Request(action, proof, args, time.monotonic() + wait, future, write, reviewed_context)
+            self._queue.put(job)
         wrapped = asyncio.wrap_future(future)
         # The asyncio waiter may disappear. Always observe detached exceptions;
         # capacity follows the concurrent future through actual worker completion.
@@ -377,25 +394,30 @@ class ResponsibilityOwner:
             tracking_supported=False,
         )
 
-    async def command_with_metadata(self, proof, envelope):
+    async def command_with_metadata(self, proof, envelope, reviewed_context=None):
         return await self._submit(
-            "execute", proof, envelope, write=True, reserved=envelope.command.operation != "admit"
+            "execute", proof, envelope, write=True, reserved=envelope.command.operation != "admit",
+            reviewed_context=reviewed_context,
         )
 
     async def command(self, proof, envelope):
         return (await self.command_with_metadata(proof, envelope)).result
 
-    async def get_command(self, proof, command_id):
+    async def get_command(self, proof, command_id, reviewed_context=None):
         try:
-            return await self._submit("command_result", proof, command_id, reserved=True)
+            return await self._submit(
+                "command_result", proof, command_id, reserved=True, reviewed_context=reviewed_context
+            )
         except (AccessError, OwnerError, LedgerError, ProfileError) as exc:
             raise OwnerError(exc.code, outcome="unknown") from None
 
-    async def snapshot(self, proof):
-        return await self._submit("snapshot", proof)
+    async def snapshot(self, proof, reviewed_context=None):
+        return await self._submit("snapshot", proof, reviewed_context=reviewed_context)
 
-    async def detail(self, proof, responsibility_id, before=None, limit=None):
-        return await self._submit("detail", proof, responsibility_id, before, limit)
+    async def detail(self, proof, responsibility_id, before=None, limit=None, reviewed_context=None):
+        return await self._submit(
+            "detail", proof, responsibility_id, before, limit, reviewed_context=reviewed_context
+        )
 
     async def changes(self, proof, cursor, limit=None):
         return await self._submit("changes_after", proof, cursor, limit)

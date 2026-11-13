@@ -31,3 +31,10 @@ Evidence, durable turns, and workspace execution. These are package contracts; e
 ## Verification
 
 All linked contracts exist. Owned Python file inventory and selectors are validated statically; application imports, providers and test suites were not executed. Test commands in individual contracts are proposed checks, not passing results.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Register [responsibility.md](responsibility.md) for `deeptutor/services/responsibility/` (nine modules): inert package, models/lifecycle, ledger, config, arbitration/access, owner and stream. It is container-owned independently of turns, default off, tracking-only, with one qualified local owner/store; no executor/provider or shared Task Board replacement.

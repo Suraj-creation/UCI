@@ -58,3 +58,15 @@ Observed direct importers: `web/app/layout.tsx`, `web/components/settings/ModelC
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+All six existing locale catalogs en/zh/de/pl/fr/uk receive 69 responsibility keys with identical placeholders (including {{version}}/{{title}}); EN/ZH match frozen supplied values, DE/PL/FR/UK are translated, German uses established informal address. Existing expiry/inspection labels and locale-aware absolute times are reused. No loader/fallback policy changed. Six-locale rendered accessible review names, history/control/recovery strings and parity/audit pass; broader fallback output remains disclosed rather than implying full unrelated catalog translation. [Tests](tests.md).
+
+
+## November 12, 2026 correction to the initial Slice 1 evidence
+
+The four new lifecycle keys are `criteriaGroup`, `criterion`, `addCriterion` and `removeCriterion`, all under `responsibilities.`. The latter numbered criterion and removal labels interpolate `{{number}}`. Each of the six catalogs now exposes 73 lifecycle entries. The original 69-entry contract and every preexisting catalog value are preserved.
