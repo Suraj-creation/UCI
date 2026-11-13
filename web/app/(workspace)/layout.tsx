@@ -27,11 +27,9 @@ export default function WorkspaceLayout({
               <ReadingProvider>
                 <AppShell
                   sidebar={<WorkspaceSidebar />}
-                  floating={
-                    <CompanionHost mode="workspace">
-                      <CompanionConversation />
-                    </CompanionHost>
-                  }
+                  floating={<CompanionHost mode="workspace">
+                    <CompanionConversation />
+                  </CompanionHost>}
                 >
                   <CapabilityGate>{children}</CapabilityGate>
                 </AppShell>
