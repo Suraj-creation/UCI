@@ -388,7 +388,7 @@ function EligibleHost({
             closeLabel={t("companion.close")}
             onClose={minimize}
             size="sm"
-            className="max-h-[calc(100dvh-2rem)] pb-[env(safe-area-inset-bottom)]"
+            className="max-h-[calc(100dvh-2rem)] pb-[env(safe-area-inset-bottom)] [&>header_button]:min-h-11 [&>header_button]:min-w-11"
           >
             <p className="text-sm leading-6 text-muted-foreground">
               {t("companion.handoffDescription")}

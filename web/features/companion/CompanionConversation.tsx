@@ -472,14 +472,14 @@ function Panel({
           ? "Sending message"
           : editor.cancel === "requested"
             ? "Cancel requested"
-            : speech.state === "loading"
-              ? "Preparing audio"
-              : speech.state === "playing"
-                ? "Speaking"
-                : state.isStreaming
-                  ? "Conversation is responding"
-                  : editor.cancel === "acknowledged"
-                    ? "Cancel acknowledged"
+            : editor.cancel === "acknowledged"
+              ? "Cancel acknowledged"
+              : speech.state === "loading"
+                ? "Preparing audio"
+                : speech.state === "playing"
+                  ? "Speaking"
+                  : state.isStreaming
+                    ? "Conversation is responding"
                     : editor.draft.trim()
                       ? "Draft ready"
                       : "Ready";
@@ -500,7 +500,7 @@ function Panel({
         closeLabel={t("companion.close")}
         onClose={minimize}
         size="md"
-        className="max-h-[calc(100dvh-2rem)] self-end pb-[env(safe-area-inset-bottom)] sm:ml-auto motion-reduce:transition-none"
+        className="max-h-[calc(100dvh-2rem)] self-end pb-[env(safe-area-inset-bottom)] sm:ml-auto motion-reduce:transition-none [&>header_button]:min-h-11 [&>header_button]:min-w-11"
       >
         {!ready ? (
           <div className="flex flex-col gap-4">
@@ -663,7 +663,11 @@ function Panel({
                     <Button
                       variant="secondary"
                       className="min-h-11"
-                      disabled={busy !== null || editor.cancel === "requested"}
+                      disabled={
+                        busy !== null ||
+                        editor.cancel === "requested" ||
+                        editor.cancel === "acknowledged"
+                      }
                       onClick={() => void cancel()}
                     >
                       {t("Cancel response")}
