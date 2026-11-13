@@ -290,6 +290,8 @@ export default function ChatWorkspace() {
     newSession,
     loadSession,
     showCachedSession,
+    selectedSessionKey,
+    registerCompanionRouteReady,
     loadMessageTrace,
     releaseMessageTrace,
     renameSessionTitle,
@@ -602,6 +604,8 @@ export default function ChatWorkspace() {
   // arriving" apart from "never arrived".
   const [sessionLoadFailed, setSessionLoadFailed] = useState(false);
   const loadAbortRef = useRef<AbortController | null>(null);
+  /** The session this page selected for its current route (null route = /chat). */
+  const [routeSelection, setRouteSelection] = useState<{ route: string | null; key: string } | null>(null);
   // Bridge ref: ``ChatComposer`` writes a prefill function into this on
   // mount; ``ChatMessageList`` reads it via ``handlePrefillComposer`` so an
   // ``AskUserOptions`` chip click can drop text into the composer textarea.
@@ -1101,6 +1105,9 @@ export default function ChatWorkspace() {
       const ctrl = new AbortController();
       loadAbortRef.current = ctrl;
       const cached = showCachedSession(sid);
+      // A cached selection is this route's session already; a cold load owns
+      // nothing until its own fetch settles as the current load.
+      setRouteSelection(cached ? { route: sid, key: sid } : null);
       setSessionLoading(!cached);
       setSessionLoadFailed(false);
 
@@ -1119,6 +1126,7 @@ export default function ChatWorkspace() {
           if (!ctrl.signal.aborted) {
             loadAbortRef.current = null;
             setSessionLoading(false);
+            setRouteSelection({ route: sid, key: sid });
             // Settle at the bottom once the transcript is really laid out.
             // The layout-effect pin runs as the messages first render, when
             // lazily-loaded images (ChatMessages `loading="lazy"`) and the
@@ -1175,7 +1183,7 @@ export default function ChatWorkspace() {
     if (sessionIdParam) {
       startSessionLoad(sessionIdParam);
     } else {
-      newSession({ workspaceId: requestedWorkspaceId });
+      setRouteSelection({ route: null, key: newSession({ workspaceId: requestedWorkspaceId }) });
     }
     return () => {
       initialLoadRef.current = false;
@@ -1188,7 +1196,7 @@ export default function ChatWorkspace() {
     if (prevWorkspaceParam.current === requestedWorkspaceId) return;
     prevWorkspaceParam.current = requestedWorkspaceId;
     if (!sessionIdParam && state.workspaceId !== requestedWorkspaceId) {
-      newSession({ workspaceId: requestedWorkspaceId });
+      setRouteSelection({ route: null, key: newSession({ workspaceId: requestedWorkspaceId }) });
     }
   }, [requestedWorkspaceId, sessionIdParam, newSession, state.workspaceId]);
 
@@ -1201,17 +1209,51 @@ export default function ChatWorkspace() {
     loadAbortRef.current = null;
     if (sessionIdParam) {
       if (sessionIdParam === state.sessionId) {
+        setRouteSelection({ route: sessionIdParam, key: sessionIdParam });
         setSessionLoading(false);
         setSessionLoadFailed(false);
         return;
       }
       startSessionLoad(sessionIdParam);
     } else {
-      newSession({ workspaceId: requestedWorkspaceId });
+      setRouteSelection({ route: null, key: newSession({ workspaceId: requestedWorkspaceId }) });
       setSessionLoading(false);
       setSessionLoadFailed(false);
     }
   }, [sessionIdParam, startSessionLoad, newSession, state.sessionId, requestedWorkspaceId]);
+
+  // Companion route readiness (C5). Published only for the session this page
+  // itself selected: the exact local key native newSession returned on /chat,
+  // or the cached/loaded session of the current /chat/<id> load. The adapter's
+  // synthesized unselected draft never qualifies, and only this publication's
+  // own disposer may withdraw it.
+  const routeReadyKey =
+    routeSelection &&
+    routeSelection.route === sessionIdParam &&
+    routeSelection.key === selectedSessionKey &&
+    (sessionIdParam === null
+      ? state.sessionId === null
+      : state.sessionId === sessionIdParam && !sessionLoadFailed)
+      ? routeSelection.key
+      : null;
+  useLayoutEffect(() => {
+    if (!routeReadyKey) return;
+    const pathname = window.location.pathname;
+    const routed = /^\/chat(?:\/([^/]+))?\/?$/.exec(pathname);
+    if (!routed) return;
+    let routedId: string | null = null;
+    try {
+      routedId = routed[1] === undefined ? null : decodeURIComponent(routed[1]);
+    } catch {
+      return;
+    }
+    if (routedId !== sessionIdParam) return;
+    return registerCompanionRouteReady({
+      pathname,
+      rawWorkspace: requestedWorkspaceId ?? "",
+      sessionKey: routeReadyKey,
+    });
+  }, [routeReadyKey, sessionIdParam, requestedWorkspaceId, registerCompanionRouteReady]);
 
   // When a new session_id is assigned by the server, update the URL
   useEffect(() => {

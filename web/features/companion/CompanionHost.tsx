@@ -10,17 +10,69 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import PartnerAvatar from "@/components/partners/PartnerAvatar";
 import type { AuthStatusState } from "@/hooks/useAuthStatus";
-import { recoveryPrincipal } from "@/lib/recovery-principal";
+import {
+  recoveryPrincipal,
+  RECOVERY_PRINCIPAL_CHANGED,
+} from "@/lib/recovery-principal";
 import { activeWorkspaceId, scopedUrl } from "@/lib/workspace-scope";
 import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
 import { useCompanionAccess, type CompanionOptions } from "./access";
+
+/**
+ * Editor state carried once across the native own-BIND move /chat → /chat/<id>.
+ * The path change retires this host, so the workspace child stages the exact
+ * original key, submission and its own editor here while it is still open.
+ */
+export type CompanionCarry = {
+  originalKey: string;
+  submissionId: string;
+  sessionId: string;
+  draft: string;
+  status: string;
+};
+type Handoff = {
+  owner: string;
+  to: string;
+  carry: CompanionCarry;
+  claimedBy: string | null;
+};
+/** One transient record per mounted host; never persisted or shared at root. */
+function createHandoffStore() {
+  let record: Handoff | null = null;
+  const listeners = new Set<() => void>();
+  const set = (next: Handoff | null) => {
+    if (record === next) return;
+    record = next;
+    listeners.forEach((listener) => listener());
+  };
+  return {
+    get: () => record,
+    set,
+    clear: () => set(null),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+type HandoffStore = ReturnType<typeof createHandoffStore>;
+const ownerSignature = (access: CompanionOptions) =>
+  JSON.stringify([
+    access.companion.principal,
+    access.companion.requestedWorkspace,
+    access.companion.workspace,
+    access.companion.learningRestricted,
+  ]);
 
 type HostValue = {
   auth: AuthStatusState;
@@ -30,6 +82,14 @@ type HostValue = {
   minimize: () => void;
   /** Mark exactly one owned Dialog root (or its wrapper), including in a portal. */
   dialogOwner: string;
+  /** Verify current access, then open without a click (route hint or handoff). */
+  requestOpen: () => Promise<boolean>;
+  /** Stage the single own-BIND handoff while open; null withdraws it. */
+  stageHandoff: (carry: CompanionCarry | null) => void;
+  /** The handoff this host instance was mounted to receive, if any. */
+  handoff: CompanionCarry | null;
+  /** Retire the received handoff once it is adopted or refused. */
+  settleHandoff: () => void;
 };
 const MODAL_SELECTOR =
   '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]';
@@ -58,16 +118,19 @@ function EligibleHost({
   auth,
   access,
   verify,
+  store,
 }: {
   mode: "workspace" | "handoff";
   children?: ReactNode;
   auth: AuthStatusState;
   access: CompanionOptions;
   verify: () => Promise<CompanionOptions | null>;
+  store: HandoffStore;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
   const dialogOwner = useId();
+  const staged = useSyncExternalStore(store.subscribe, store.get, () => null);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [obscured, setObscured] = useState(false);
@@ -94,6 +157,30 @@ function EligibleHost({
   }, [access]);
   const pathname =
     typeof window === "undefined" ? "" : window.location.pathname;
+  const owner = ownerSignature(access);
+  const receives = (record: Handoff | null) =>
+    !!record &&
+    mode === "workspace" &&
+    record.owner === owner &&
+    record.to === pathname &&
+    (record.claimedBy === null || record.claimedBy === dialogOwner);
+  const handoff = receives(staged) ? staged!.carry : null;
+  useLayoutEffect(() => {
+    // The first host mounted after staging either claims the record at its
+    // exact destination or retires it. A later host can never adopt it.
+    const record = store.get();
+    if (!record || record.claimedBy === dialogOwner) return;
+    if (
+      record.claimedBy === null &&
+      mode === "workspace" &&
+      record.owner === ownerSignature(access) &&
+      record.to === window.location.pathname
+    )
+      store.set({ ...record, claimedBy: dialogOwner });
+    else store.clear();
+    // Mount-only: a record staged later belongs to this host's successor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const mounted = useRef(true);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -102,6 +189,7 @@ function EligibleHost({
     };
   }, []);
   const retireForForeign = useCallback((dialogs: HTMLElement[]) => {
+    store.clear();
     const active = document.activeElement;
     if (
       active instanceof HTMLElement &&
@@ -117,7 +205,7 @@ function EligibleHost({
       obscuredRef.current = true;
       setObscured(true);
     }
-  }, []);
+  }, [store]);
   useLayoutEffect(() => {
     const check = () => {
       const blockers = foreignModals(dialogOwner);
@@ -157,17 +245,18 @@ function EligibleHost({
       retireForForeign(blockers);
       return;
     }
+    store.clear();
     restoreFocus.current = true;
     operation.current++;
     busy.current = false;
     setPending(false);
     setOpen(false);
-  }, [dialogOwner, retireForForeign]);
-  const act = async (handoff: boolean) => {
+  }, [dialogOwner, retireForForeign, store]);
+  const act = async (navigate: boolean): Promise<boolean> => {
     const blockers = foreignModals(dialogOwner);
     if (blockers.length) {
       retireForForeign(blockers);
-      return;
+      return false;
     }
     if (
       busy.current ||
@@ -176,17 +265,17 @@ function EligibleHost({
       activeWorkspaceId() !== access.companion.requestedWorkspace ||
       window.location.pathname !== pathname
     )
-      return;
+      return false;
     busy.current = true;
     setPending(true);
     const ticket = ++operation.current;
     try {
       const checked = await verify();
-      if (!mounted.current) return;
+      if (!mounted.current) return false;
       const blockers = foreignModals(dialogOwner);
       if (blockers.length) {
         retireForForeign(blockers);
-        return;
+        return false;
       }
       if (
         ticket !== operation.current ||
@@ -197,8 +286,8 @@ function EligibleHost({
         activeWorkspaceId() !== checked.companion.requestedWorkspace ||
         window.location.pathname !== pathname
       )
-        return;
-      if (handoff)
+        return false;
+      if (navigate)
         router.push(
           scopedUrl(
             "/chat?companion=open",
@@ -206,6 +295,7 @@ function EligibleHost({
           ),
         );
       else setOpen(true);
+      return true;
     } finally {
       if (mounted.current && ticket === operation.current) {
         busy.current = false;
@@ -213,15 +303,60 @@ function EligibleHost({
       }
     }
   };
+  const latestAct = useRef(act);
+  useLayoutEffect(() => {
+    latestAct.current = act;
+  });
+  const requestOpen = useCallback(() => latestAct.current(false), []);
+  const visible = open && !obscured;
+  const stageHandoff = useCallback(
+    (carry: CompanionCarry | null) => {
+      const record = store.get();
+      if (!carry) {
+        if (record?.claimedBy === null) store.clear();
+        return;
+      }
+      // Only an open panel on the fresh-draft route can promote, and a record
+      // this host is receiving is never replaced by its own child.
+      if (
+        !visible ||
+        mode !== "workspace" ||
+        pathname !== "/chat" ||
+        window.location.pathname !== pathname ||
+        record?.claimedBy
+      )
+        return;
+      const to = "/chat/" + encodeURIComponent(carry.sessionId);
+      if (
+        record &&
+        record.owner === owner &&
+        record.to === to &&
+        record.carry.draft === carry.draft &&
+        record.carry.status === carry.status &&
+        record.carry.originalKey === carry.originalKey &&
+        record.carry.submissionId === carry.submissionId
+      )
+        return;
+      store.set({ owner, to, carry: { ...carry }, claimedBy: null });
+    },
+    [mode, owner, pathname, store, visible],
+  );
+  const settleHandoff = useCallback(() => {
+    if (store.get()?.claimedBy === dialogOwner) store.clear();
+  }, [dialogOwner, store]);
   return (
     <HostContext.Provider
       value={{
         auth,
         access,
         verify,
-        open: open && !obscured,
+        open: visible,
         minimize,
         dialogOwner,
+        requestOpen,
+        stageHandoff,
+        handoff,
+        settleHandoff,
       }}
     >
       {!open && !obscured ? (
@@ -286,6 +421,23 @@ function HostAccess({
   children?: ReactNode;
 }) {
   const { auth, current, verify } = useCompanionAccess();
+  const [store] = useState(createHandoffStore);
+  useEffect(() => {
+    // Any access refresh other than the one the promotion's own navigation
+    // causes (account boundary, refocus, return to the tab) retires the intent.
+    const retire = () => store.clear();
+    const visible = () => {
+      if (document.visibilityState === "visible") retire();
+    };
+    window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, retire);
+    window.addEventListener("focus", retire);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, retire);
+      window.removeEventListener("focus", retire);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [store]);
   if (!auth || !current) return null;
   return (
     <EligibleHost
@@ -299,6 +451,7 @@ function HostAccess({
       auth={auth}
       access={current}
       verify={verify}
+      store={store}
     >
       {children}
     </EligibleHost>

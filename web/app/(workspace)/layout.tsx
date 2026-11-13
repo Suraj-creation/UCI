@@ -8,6 +8,7 @@ import { ReadingProvider } from "@/context/ReadingContext";
 import { Suspense } from "react";
 import { WorkspaceRuntimeBoundary } from "@/components/workspaces/WorkspaceRuntimeBoundary";
 import { CompanionHost } from "@/features/companion/CompanionHost";
+import { CompanionConversation } from "@/features/companion/CompanionConversation";
 
 export default function WorkspaceLayout({
   children,
@@ -26,7 +27,11 @@ export default function WorkspaceLayout({
               <ReadingProvider>
                 <AppShell
                   sidebar={<WorkspaceSidebar />}
-                  floating={<CompanionHost mode="workspace" />}
+                  floating={
+                    <CompanionHost mode="workspace">
+                      <CompanionConversation />
+                    </CompanionHost>
+                  }
                 >
                   <CapabilityGate>{children}</CapabilityGate>
                 </AppShell>

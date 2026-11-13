@@ -234,3 +234,12 @@ ChatMessageList. Other chat side effects remain with their existing owners.
 The companion suppression predicate and all native/recovered-row identity,
 display and cursor semantics above remain unchanged. This ownership correction
 does not qualify physical hardware, remote speech quality or provider stop.
+
+
+### Companion selected-route readiness, November 13, 2026 (C5, A10)
+
+The adapter context adds `selectedSessionKey` (the reducer's real selected key, `null` while only the synthesized unselected draft exists), `companionRouteReady` and `registerCompanionRouteReady(route: { pathname; rawWorkspace; sessionKey }): () => void`. A registration replaces the previous tuple. Its returned disposer withdraws only that registration's own tuple, so an older page can never clear a newer publication.
+
+`ChatWorkspace` is the only publisher. It records which session it selected for its current route: the exact local key returned by `newSession(configuration)` on `/chat`, or the route ID after a cached selection or a successfully settled current load on `/chat/<id>`. A cold load publishes nothing until its own fetch settles as the current load. It registers in a layout effect only while that recorded key equals `selectedSessionKey`, the route parameter equals the decoded live pathname ID, the selected server ID matches the route (none on `/chat`), and no load failure is shown. After the first message binds on `/chat`, the publication is withdrawn until the `/chat/<id>` page publishes its own.
+
+The companion panel compares the tuple with the live pathname, raw workspace and selected key before showing current `/chat` content. Shell placement, hint consumption, draft lifetime and the own-BIND handoff are owned by the [app contract](app.md). All submission, binding, recovery, cursor and playback semantics above are unchanged.

@@ -381,3 +381,25 @@ Observed direct importers: `web/features/co-writer/components/CoWriterWorkspace.
 The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
 
 Add `web/app/(workspace)/responsibilities/page.tsx` → ResponsibilitiesPage. `/responsibilities?dt_workspace=<workspace>&responsibility=<optional UUID>` retains authorized workspace and selected parent through list/detail navigation. Feature availability is resolved before lifecycle data/feed; direct unavailable routes display honest state and no command/data leakage. It uses the existing workspace shell; [feature contract](features-responsibilities.md).
+
+
+## Companion hosts and workspace panel — 2026-11-13 (C5)
+
+The preceding snapshot is unchanged. This dated addition describes the companion continuation's route ownership; controlled browser qualification belongs to C6.
+
+`web/app/(workspace)/layout.tsx` passes `CompanionConversation` as the only child of `CompanionHost mode="workspace"` in the AppShell floating slot, inside the existing `ChatRuntimeProvider`, `WorkspaceRuntimeBoundary` and `ReadingProvider`. The utility and settings layouts keep the same host in handoff mode with no adapter or runtime. Root, authentication, admin and public handoff trees mount no host. There is one launcher and one dialog per eligible shell.
+
+| Surface | Behavior |
+| --- | --- |
+| `/chat` and `/chat/<id>` | The panel shows the editor only for the session the chat page itself published as route-ready, with matching pathname, raw workspace and selected key. Before that it offers an "Open conversation" link and no private text. |
+| Other workspace pages | The already selected ordinary conversation may be used under its displayed title. The current page's content is never attached, and Send does not navigate. |
+| Reading, mastery, a non-chat capability, a failed or unknown submission | The panel names the destination and links to the native conversation. It takes over no native control and does not start a second turn. |
+| Utility and Settings | Handoff dialog only. "Open conversation" navigates to `scopedUrl("/chat?companion=open", rawWorkspace)`. |
+
+The `companion=open` hint carries no session, draft, model or voice data. The workspace child consumes it once, only on `/chat` and only after the page's own route-ready publication, by replacing the URL without that parameter and asking the host to verify access and open. A foreign modal or failed verification spends the hint without opening.
+
+The editor is in memory only, one per principal, raw and normalized workspace and selected conversation. Minimize keeps a typed draft in the same host and scope, and unmounts the recorder, speaker and availability subviews. A changed account, workspace, pathname or selected conversation drops the draft, model choice, errors and tracked reply. Nothing is written to browser storage.
+
+Own-BIND promotion is the single exception to retirement on a path change. When the panel is open on `/chat` and the adapter binds this editor's own submission (same original local key and submission ID) to a server session, the child stages one transient record in the host instance: owner tuple, destination `/chat/<id>`, original key, submission ID and the current draft. The first host mounted afterwards adopts it only at that exact destination with the same owner tuple, after the page publishes readiness, the adapter still shows the same bound submission, and a fresh access verification succeeds. Explicit close, a foreign modal, an account boundary, window refocus or tab return, an owner or policy change and any other navigation retire the record. A later host cannot adopt it and a late BIND cannot recreate it.
+
+"View tracked responsibilities" appears only inside the open workspace panel for a native account without a learning policy while the existing availability owner reports the same principal and workspace as qualified. It opens no stream, sends no command and shows no count.

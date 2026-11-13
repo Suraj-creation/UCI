@@ -106,12 +106,18 @@ vi.mock("@/components/workspaces/WorkspaceRuntimeBoundary", () => ({
 vi.mock("@/context/ReadingContext", () => ({
   ReadingProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/features/chat", () => ({
-  ChatRuntimeProvider: ({ children }: { children: React.ReactNode }) => {
-    controls.providers++;
-    return children;
-  },
-}));
+vi.mock("@/features/chat", async () => {
+  // The real adapter context, so the workspace child reads an actual runtime;
+  // the provider count still proves there is exactly one.
+  const { ChatStateAdapterProvider } =
+    await import("@/features/chat/ChatStateAdapter");
+  return {
+    ChatRuntimeProvider: ({ children }: { children: React.ReactNode }) => {
+      controls.providers++;
+      return <ChatStateAdapterProvider>{children}</ChatStateAdapterProvider>;
+    },
+  };
+});
 
 let status: AuthStatus | null;
 const native = (): AuthStatus => ({
