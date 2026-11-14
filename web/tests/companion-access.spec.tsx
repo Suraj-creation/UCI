@@ -1039,3 +1039,68 @@ it("opens one workspace dialog with an explicit conversation fallback before the
   expect(screen.getByRole("link", { name: "Open conversation" })).toBeVisible();
   expect(screen.queryByRole("textbox")).toBeNull();
 });
+
+it("repeats the access read while the server answers busy and shows the launcher once it answers", async () => {
+  vi.mocked(apiFetch)
+    .mockReset()
+    .mockResolvedValueOnce(reply({}, 503))
+    .mockResolvedValue(reply());
+  render(shell());
+  expect(launcher()).toBeNull();
+  await waitFor(() => expect(launcher()).toBeVisible(), { timeout: 3000 });
+  expect(vi.mocked(apiFetch)).toHaveBeenCalledTimes(2);
+});
+it("stops after two repeats of a busy answer and fails closed", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(apiFetch).mockReset().mockResolvedValue(reply({}, 503));
+    const read = readCompanionAccess("ws_a", new AbortController().signal);
+    const settled = expect(read).rejects.toThrow(
+      "Companion access unavailable",
+    );
+    await vi.advanceTimersByTimeAsync(299);
+    expect(vi.mocked(apiFetch)).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(vi.mocked(apiFetch)).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(vi.mocked(apiFetch)).toHaveBeenCalledTimes(3);
+    await settled;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(vi.mocked(apiFetch)).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it.each([401, 403, 404, 500, 502])(
+  "does not repeat a %s answer",
+  async (code) => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(apiFetch).mockReset().mockResolvedValue(reply({}, code));
+      await expect(
+        readCompanionAccess("ws_a", new AbortController().signal),
+      ).rejects.toThrow("Companion access unavailable");
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(vi.mocked(apiFetch)).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+it("abandons the busy wait as soon as the read is aborted", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(apiFetch).mockReset().mockResolvedValue(reply({}, 503));
+    const controller = new AbortController();
+    const settled = expect(
+      readCompanionAccess("ws_a", controller.signal),
+    ).rejects.toThrow("Companion access aborted");
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    await settled;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(vi.mocked(apiFetch)).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
