@@ -276,6 +276,10 @@ export function useCompanionAccess(): {
   auth: AuthStatusState | null;
   current: CompanionOptions | null;
   verify: () => Promise<CompanionOptions | null>;
+  /** True while a refocus recheck is pending: keep the view mounted, show nothing. */
+  hidden: boolean;
+  /** Changes whenever the accepted view must be rebuilt from scratch. */
+  lifetime: number | null;
 } {
   const pathname = usePathname() ?? "";
   const query = useSearchParams();
@@ -314,7 +318,9 @@ export function useCompanionAccess(): {
     live.current = { locationKey, capable };
   }, [locationKey, capable]);
   const [accepted, setAccepted] = useState<Accepted | null>(null);
+  const [suspended, setSuspended] = useState<Accepted | null>(null);
   const answer = useRef<Accepted | null>(null);
+  const held = useRef<Accepted | null>(null);
   const proof = useRef<{ signature: string; access: CompanionOptions } | null>(
     null,
   );
@@ -325,7 +331,9 @@ export function useCompanionAccess(): {
   const abort = useRef<AbortController | null>(null);
 
   const refresh = useCallback(
-    async (passive: boolean): Promise<CompanionOptions | null> => {
+    async (
+      mode: "passive" | "recheck" | "verify",
+    ): Promise<CompanionOptions | null> => {
       const attempt = ++request.current;
       abort.current?.abort();
       const controller = new AbortController();
@@ -333,7 +341,25 @@ export function useCompanionAccess(): {
       const owner = recoveryPrincipal();
       const capturedEffectOwner = effectOwner.current;
       const prior = answer.current;
-      if (passive) {
+      const passive = mode !== "verify";
+      // A refocus must not destroy an accepted view and what the user typed in
+      // it. The view stays mounted but hidden, and no captured action can use
+      // it, until the same proof returns; anything else rebuilds it.
+      const keep = mode === "recheck" ? (answer.current ?? held.current) : null;
+      const release = () => {
+        if (held.current) {
+          held.current = null;
+          lifetime.current++;
+        }
+        setSuspended(null);
+      };
+      if (keep) {
+        held.current = keep;
+        answer.current = null;
+        setSuspended(keep);
+      } else if (passive) {
+        held.current = null;
+        setSuspended(null);
         lifetime.current++;
         answer.current = null;
         setAccepted(null);
@@ -349,6 +375,7 @@ export function useCompanionAccess(): {
         activeWorkspaceId() === workspace;
       const deny = () => {
         if (attempt !== request.current) return;
+        release();
         if (proof.current) {
           accessEpoch.current++;
           proof.current = null;
@@ -405,6 +432,20 @@ export function useCompanionAccess(): {
           auth,
           access,
         ]);
+        const restored = held.current;
+        if (
+          restored &&
+          restored.key === key &&
+          restored.epoch === accessEpoch.current &&
+          restored.effectOwner === capturedEffectOwner &&
+          proof.current?.signature === signature
+        ) {
+          held.current = null;
+          answer.current = restored;
+          setSuspended(null);
+          return restored.access;
+        }
+        release();
         if (proof.current?.signature !== signature) {
           accessEpoch.current++;
           proof.current = { signature, access };
@@ -435,16 +476,17 @@ export function useCompanionAccess(): {
     const token = Symbol("companion-access-effect");
     effectOwner.current = token;
     answer.current = null;
+    held.current = null;
     let disposed = false;
     const boundary = () => {
       answer.current = null;
       setAccepted(null);
       accessEpoch.current++;
       proof.current = null;
-      void refresh(true);
+      void refresh("passive");
     };
     const focus = () => {
-      void refresh(true);
+      void refresh("recheck");
     };
     const visible = () => {
       if (document.visibilityState === "visible") focus();
@@ -455,7 +497,7 @@ export function useCompanionAccess(): {
     // Render keys and the layout invalidation already withhold the old view.
     // Begin the external read after this commit without a cascading sync render.
     queueMicrotask(() => {
-      if (!disposed) void refresh(true);
+      if (!disposed) void refresh("passive");
     });
     return () => {
       disposed = true;
@@ -499,7 +541,7 @@ export function useCompanionAccess(): {
       live.current.capable;
     // A retired child's callback must not even read a successor's authority.
     if (!current()) return null;
-    const result = await refresh(false);
+    const result = await refresh("verify");
     return current() && result === capturedAccess ? result : null;
   }, [
     capturedAccess,
@@ -515,5 +557,7 @@ export function useCompanionAccess(): {
     auth: visible?.auth ?? null,
     current: visible?.access ?? null,
     verify,
+    hidden: !!visible && suspended === visible,
+    lifetime: visible?.lifetime ?? null,
   };
 }

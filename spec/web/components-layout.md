@@ -72,3 +72,19 @@ Foreign modal arrival retires pending open/navigation operation tickets and mini
 The preceding snapshot is unchanged. `readCompanionAccess` in `web/features/companion/access.ts` repeats its `GET /api/settings/llm-options?companion_workspace=` read when, and only when, the answer is HTTP 503, at most twice, after 300 ms and then 1 s. The wait ends immediately when the caller's signal aborts. Any other failed answer, an invalid body, and a third 503 fail closed exactly as before. The server keeps its non-blocking account-policy read; nothing is cached, and no command or other request is repeated.
 
 Without this, a busy answer during page load left the launcher hidden until the window was refocused and could leave a `companion=open` hint unconsumed. A pre-action verification can now take up to about 1.3 s longer while the server is busy; the staleness checks that follow the read are unchanged.
+
+## A refocus hides the companion instead of rebuilding it — 2026-11-14 (whole-review fix)
+
+The preceding snapshot is unchanged except where this section says so. The approved design asks the host to revalidate on focus or return to the tab and to hide private state during a pending refresh. Until now that recheck unmounted the eligible host, so an open panel, its typed draft and an active recording were destroyed every time the window regained focus, even when access was unchanged (and a microphone permission prompt closing is itself a refocus).
+
+`useCompanionAccess` now distinguishes three reads. A boundary read (mount, path or workspace change, principal change) behaves as before: the view is withdrawn and rebuilt. A pre-action `verify` behaves as before. A refocus recheck of an already accepted view keeps that view mounted: `hidden` is true while the read is pending, the accepted answer is withdrawn so every captured `verify` refuses before any request, and the outcome decides:
+
+| Recheck outcome | Effect |
+| --- | --- |
+| Same proof signature for the same key | The same accepted object is restored; nothing remounts; captured verifiers are valid again. |
+| A different proof for the same owner | The presentation lifetime advances and the host is rebuilt from scratch (the lifetime is part of its key). |
+| Denial, invalid answer, exhausted busy retries, account change | The view and its draft are retired as before. |
+
+`HostAccess` renders the eligible host inside a wrapper that is `hidden` and `inert` while the recheck is pending and `display: contents` otherwise, and returns keyboard focus to the element that had it when the same view comes back. The sentence above that lists "passive child remount" among the events that retire a verifier now applies to boundary reads and to rechecks that return a different proof; a recheck that returns the same proof no longer remounts the child or retires its verifier. The handoff record is still cleared on refocus.
+
+The two buttons of the handoff dialog are 44 px high like the panel's controls.

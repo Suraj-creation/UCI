@@ -391,10 +391,15 @@ function EligibleHost({
               {t("companion.handoffDescription")}
             </p>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" onClick={minimize}>
+              <Button
+                variant="secondary"
+                className="min-h-11"
+                onClick={minimize}
+              >
                 {t("companion.close")}
               </Button>
               <Button
+                className="min-h-11"
                 disabled={pending}
                 aria-busy={pending || undefined}
                 onClick={() => {
@@ -417,8 +422,23 @@ function HostAccess({
   mode: "workspace" | "handoff";
   children?: ReactNode;
 }) {
-  const { auth, current, verify } = useCompanionAccess();
+  const { auth, current, verify, hidden, lifetime } = useCompanionAccess();
   const [store] = useState(createHandoffStore);
+  const frame = useRef<HTMLDivElement>(null);
+  const focused = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    // Hiding drops keyboard focus; give it back when the same view returns.
+    const active = document.activeElement;
+    if (hidden) {
+      focused.current =
+        active instanceof HTMLElement && frame.current?.contains(active)
+          ? active
+          : null;
+    } else {
+      if (focused.current?.isConnected) focused.current.focus();
+      focused.current = null;
+    }
+  }, [hidden]);
   const livePath = usePathname();
   useEffect(() => {
     // Leaving for anywhere but the exact destination retires the record,
@@ -444,21 +464,31 @@ function HostAccess({
   }, [store]);
   if (!auth || !current) return null;
   return (
-    <EligibleHost
-      key={JSON.stringify([
-        current.companion.principal,
-        current.companion.requestedWorkspace,
-        current.companion.workspace,
-        window.location.pathname,
-      ])}
-      mode={mode}
-      auth={auth}
-      access={current}
-      verify={verify}
-      store={store}
+    // While a refocus recheck is pending nothing private is shown or reachable,
+    // but the host, its open panel and the typed draft stay mounted.
+    <div
+      ref={frame}
+      hidden={hidden}
+      inert={hidden}
+      className={hidden ? undefined : "contents"}
     >
-      {children}
-    </EligibleHost>
+      <EligibleHost
+        key={JSON.stringify([
+          current.companion.principal,
+          current.companion.requestedWorkspace,
+          current.companion.workspace,
+          window.location.pathname,
+          lifetime,
+        ])}
+        mode={mode}
+        auth={auth}
+        access={current}
+        verify={verify}
+        store={store}
+      >
+        {children}
+      </EligibleHost>
+    </div>
   );
 }
 /** Only the access consumer suspends; page content keeps its own boundary. */

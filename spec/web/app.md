@@ -411,3 +411,7 @@ The preceding snapshot is unchanged. The three layouts that mount a companion ho
 Reason and effect: the companion draws nothing until its client-side access proof succeeds, so none of its code is needed for the first paint. Imported statically it added about 115 KB of script to every workspace page and failed the route budgets. Loaded this way it is absent from each page's initial scripts and is fetched once after hydration; later navigations reuse the loaded module. Route budgets in `web/scripts/route_budgets.mjs` are unchanged.
 
 Measured on a Linux production build with offline fonts (not the Windows qualification): `/chat` 1000 KB (budget 1020), `/co-writer` 317 KB (320), `/co-writer/[docId]` 420 KB (515), mastery session 970 KB (980). The reading session route measures 1199 KB against 1160 KB; it measured 1172 KB at the commit before the companion and is not brought under budget by this change.
+
+## Companion load failure — 2026-11-14 (whole-review fix)
+
+`web/features/companion/lazy.tsx` resolves a failed import of the host or the conversation to a component that renders nothing (`orAbsent`). A chunk that cannot be fetched after hydration therefore leaves the page without a companion and never reaches the page's error boundary. A click on the launcher during the short interval before the conversation module has arrived shows the panel when it arrives.

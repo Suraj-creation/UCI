@@ -22,6 +22,7 @@ import {
   useCompanionHost,
 } from "@/features/companion/CompanionHost";
 import { readCompanionAccess } from "@/features/companion/access";
+import { orAbsent } from "@/features/companion/lazy";
 import { Dialog } from "@/shared/ui/Dialog";
 import { useSettingsAccess } from "@/features/settings/navigation/SettingsAccessProvider";
 import { visibleSettingsPages } from "@/features/settings/navigation/settings-pages";
@@ -791,7 +792,10 @@ function CaptureVerifier() {
   }, [host.verify]);
   return <p>editor {host.auth.userId}</p>;
 }
-it.each(["replacement", "denial-regrant", "equal-passive-remount"])(
+// A refocus that returns the same proof keeps the view and its verifier (see
+// the refocus tests at the end of this file); one that returns a different
+// proof rebuilds the view and retires the old verifier.
+it.each(["replacement", "denial-regrant", "changed-proof-recheck"])(
   "rejects a retired verifier before any request after %s",
   async (boundary) => {
     location("/chat?dt_workspace=ws_a");
@@ -818,9 +822,15 @@ it.each(["replacement", "denial-regrant", "equal-passive-remount"])(
         );
         await act(async () => {});
         vi.mocked(apiFetch).mockResolvedValue(reply());
+      } else {
+        vi.mocked(apiFetch).mockResolvedValue(
+          reply({ ...grant(), active: { profile_id: "p", model_id: "m" } }),
+        );
       }
+      const before = capturedVerifier;
       fireEvent.focus(window);
       await screen.findByText("editor alice");
+      await waitFor(() => expect(capturedVerifier).not.toBe(before));
     }
     const authReads = vi.mocked(fetchAuthStatus).mock.calls.length;
     const grantReads = vi.mocked(apiFetch).mock.calls.length;
@@ -1103,4 +1113,113 @@ it("abandons the busy wait as soon as the read is aborted", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+function openProbe() {
+  location("/chat?dt_workspace=ws_a");
+  return render(
+    <CompanionHost mode="workspace">
+      <EditorProbe />
+    </CompanionHost>,
+  );
+}
+async function typeAndOpen() {
+  await screen.findByRole("textbox", { name: "draft" });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "typed" } });
+  fireEvent.click(launcher()!);
+  await waitFor(() => expect(screen.getByText("expanded")).toBeVisible());
+}
+it("keeps the open view and its typed draft through a refocus recheck that returns the same proof, hidden meanwhile", async () => {
+  openProbe();
+  await typeAndOpen();
+  const input = screen.getByRole("textbox");
+  const pending = deferred<Response>();
+  vi.mocked(apiFetch).mockReturnValue(pending.promise);
+  fireEvent.focus(window);
+  // Nothing private is shown or reachable while the recheck is pending...
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "minimize" })).toBeNull();
+  expect(input.closest("[hidden]")).not.toBeNull();
+  expect(input.closest("[inert]")).not.toBeNull();
+  // ...but the same view is still mounted with what was typed.
+  expect(input.isConnected).toBe(true);
+  await act(async () => pending.resolve(reply()));
+  expect(screen.getByRole("textbox")).toBe(input);
+  expect(input).toHaveValue("typed");
+  expect(screen.getByText("expanded")).toBeVisible();
+  expect(input.closest("[hidden]")).toBeNull();
+});
+it("keeps the view through a return to the tab as well", async () => {
+  openProbe();
+  await typeAndOpen();
+  const input = screen.getByRole("textbox");
+  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => expect(screen.getByRole("textbox")).toBe(input));
+  expect(input).toHaveValue("typed");
+  expect(screen.getByText("expanded")).toBeVisible();
+});
+it("refuses a captured action while the recheck is pending and allows it again afterwards", async () => {
+  openProbe();
+  await typeAndOpen();
+  const verifyButton = screen.getByRole("button", { name: "verify" });
+  const pending = deferred<Response>();
+  vi.mocked(apiFetch).mockReturnValue(pending.promise);
+  fireEvent.focus(window);
+  await waitFor(() => expect(verifyButton.closest("[hidden]")).not.toBeNull());
+  await act(async () => {});
+  const during = vi.mocked(apiFetch).mock.calls.length;
+  fireEvent.click(verifyButton);
+  await act(async () => {});
+  expect(vi.mocked(apiFetch)).toHaveBeenCalledTimes(during);
+  vi.mocked(apiFetch).mockResolvedValue(reply());
+  await act(async () => pending.resolve(reply()));
+  fireEvent.click(screen.getByRole("button", { name: "verify" }));
+  await waitFor(() =>
+    expect(vi.mocked(apiFetch)).toHaveBeenCalledTimes(during + 1),
+  );
+  expect(screen.getByRole("textbox")).toHaveValue("typed");
+});
+it("rebuilds the view from scratch when the recheck returns a different proof for the same owner", async () => {
+  openProbe();
+  await typeAndOpen();
+  const input = screen.getByRole("textbox");
+  vi.mocked(apiFetch).mockResolvedValue(
+    reply({ ...grant(), active: { profile_id: "p", model_id: "m" } }),
+  );
+  fireEvent.focus(window);
+  await waitFor(() => expect(input.isConnected).toBe(false));
+  expect(await screen.findByRole("textbox")).toHaveValue("");
+  expect(screen.getByText("minimized")).toBeVisible();
+});
+it("retires the view and its draft when the recheck is denied", async () => {
+  openProbe();
+  await typeAndOpen();
+  const input = screen.getByRole("textbox");
+  vi.mocked(apiFetch).mockResolvedValue(reply(grant({ writable: false })));
+  fireEvent.focus(window);
+  await waitFor(() => expect(input.isConnected).toBe(false));
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(launcher()).toBeNull();
+});
+it("retires the view when the account changes during a pending recheck", async () => {
+  openProbe();
+  await typeAndOpen();
+  const input = screen.getByRole("textbox");
+  const pending = deferred<Response>();
+  vi.mocked(apiFetch).mockReturnValue(pending.promise);
+  fireEvent.focus(window);
+  status = { ...native(), user_id: "bob", username: "bob" };
+  act(() => updateRecoveryPrincipal(status));
+  await waitFor(() => expect(input.isConnected).toBe(false));
+  await act(async () => pending.resolve(reply()));
+  expect(screen.queryByDisplayValue("typed")).toBeNull();
+});
+it("a companion whose code fails to load is simply absent", async () => {
+  const Loaded = () => <p>loaded</p>;
+  await expect(orAbsent(Promise.resolve(Loaded))).resolves.toBe(Loaded);
+  const Fallback = await orAbsent<React.ComponentType>(
+    Promise.reject(new Error("chunk load failed")),
+  );
+  const { container } = render(<Fallback />);
+  expect(container).toBeEmptyDOMElement();
 });

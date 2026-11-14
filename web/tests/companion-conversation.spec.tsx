@@ -747,6 +747,38 @@ describe("draft lifetime", () => {
     expect(editor()).toHaveValue("Draft I am still writing");
   });
 
+  it("keeps the open panel and its draft when the window regains focus with unchanged access", async () => {
+    await mountApp();
+    await openPanel();
+    type("Draft I am still writing");
+    const field = editor();
+
+    await act(async () => { fireEvent.focus(window); });
+    await settle(20);
+
+    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(editor()).toBe(field);
+    expect(editor()).toHaveValue("Draft I am still writing");
+    expect(starts()).toHaveLength(0);
+  });
+
+  it("keeps an active recording through a refocus, as after a microphone permission prompt", async () => {
+    await mountApp();
+    await openPanel();
+    type("kept text");
+    await click(panel().getByRole("button", { name: "Record a message" }));
+    act(() => Recorder.instances[0].chunk());
+    expect(statusText()).toContain("Listening");
+
+    await act(async () => { fireEvent.focus(window); });
+    await settle(20);
+
+    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(statusText()).toContain("Listening");
+    expect(Recorder.instances).toHaveLength(1);
+    expect(editor()).toHaveValue("kept text");
+  });
+
   it("releases an active recording on minimise without transcribing it", async () => {
     await mountApp();
     await openPanel();
