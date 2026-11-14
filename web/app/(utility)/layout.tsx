@@ -2,7 +2,7 @@ import UtilitySidebar from "@/components/sidebar/UtilitySidebar";
 import AppShell from "@/components/layout/AppShell";
 import { CapabilityAccessProvider } from "@/components/access/CapabilityAccessContext";
 import CapabilityGate from "@/components/access/CapabilityGate";
-import { CompanionHost } from "@/features/companion/CompanionHost";
+import { CompanionHost } from "@/features/companion/lazy";
 
 export default function UtilityLayout({
   children,

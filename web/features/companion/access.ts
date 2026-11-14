@@ -47,19 +47,42 @@ const text = (v: unknown): v is string =>
 const validator = (v: unknown): v is string | null =>
   v === null || (typeof v === "string" && /^[0-9a-f]{64}$/.test(v));
 
+const BUSY_RETRY_DELAYS_MS = [300, 1000];
+
 /** Decode the uncached projection; optimistic shell access is never a grant. */
 export async function readCompanionAccess(
   rawWorkspace: string,
   signal: AbortSignal,
 ): Promise<CompanionOptions> {
-  const response = await apiFetch(
-    scopedUrl(
-      "/api/settings/llm-options?companion_workspace=" +
-        encodeURIComponent(rawWorkspace),
-      rawWorkspace,
-    ),
-    { signal, cache: "no-store", skipAuthRedirect: true },
-  );
+  const read = () =>
+    apiFetch(
+      scopedUrl(
+        "/api/settings/llm-options?companion_workspace=" +
+          encodeURIComponent(rawWorkspace),
+        rawWorkspace,
+      ),
+      { signal, cache: "no-store", skipAuthRedirect: true },
+    );
+  let response = await read();
+  // The server answers 503 instead of waiting when its account-policy lock is
+  // momentarily held. That is transient, so this idempotent read is repeated a
+  // bounded number of times; any other failure still fails closed at once.
+  for (const delay of BUSY_RETRY_DELAYS_MS) {
+    if (response.status !== 503) break;
+    await new Promise<void>((resolve, reject) => {
+      const abort = () => {
+        clearTimeout(timer);
+        reject(new Error("Companion access aborted"));
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", abort);
+        resolve();
+      }, delay);
+      signal.addEventListener("abort", abort, { once: true });
+      if (signal.aborted) abort();
+    });
+    response = await read();
+  }
   if (!response.ok) throw new Error("Companion access unavailable");
   const data: unknown = await response.json();
   if (!record(data) || !record(data.companion) || !Array.isArray(data.options))

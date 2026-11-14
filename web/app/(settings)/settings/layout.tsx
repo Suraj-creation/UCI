@@ -7,7 +7,7 @@ import {
 } from "@/features/settings/store";
 import { SettingsAccessProvider } from "@/features/settings/navigation/SettingsAccessProvider";
 import { SettingsTourOverlay } from "@/components/settings/SettingsTourOverlay";
-import { CompanionHost } from "@/features/companion/CompanionHost";
+import { CompanionHost } from "@/features/companion/lazy";
 
 export default function SettingsLayout({
   children,

@@ -7,8 +7,10 @@ import { ChatRuntimeProvider } from "@/features/chat";
 import { ReadingProvider } from "@/context/ReadingContext";
 import { Suspense } from "react";
 import { WorkspaceRuntimeBoundary } from "@/components/workspaces/WorkspaceRuntimeBoundary";
-import { CompanionHost } from "@/features/companion/CompanionHost";
-import { CompanionConversation } from "@/features/companion/CompanionConversation";
+import {
+  CompanionConversation,
+  CompanionHost,
+} from "@/features/companion/lazy";
 
 export default function WorkspaceLayout({
   children,
