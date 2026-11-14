@@ -100,3 +100,7 @@ The preceding text and the Slice 1 delta remain unchanged; the default responsib
 Linux execution on this host used the virtual-environment interpreter without dereferencing its link; backend regression groups: see the dated companion results.
 
 Observed: the default fixture's HTTP/SSE/integration group passes 38 tests and the storage group 171 with the changed fixture; a companion run recorded engine turns 8, outbound attempts 0 and the scoped patches restored. The default `serve` path still builds the app exactly as before (`make_app(home)`), because an existing integration test replaces that factory.
+
+### C6 fix round 1 — 2026-11-14
+
+Corrects nothing above; adds one guarantee. In `companion` mode the fixture's lifespan teardown restores the scoped patches, writes `companion-fixture-summary.json` and clears the process container in a nested `finally`, so they happen even when closing the registry or its coordinator raises; `CompanionPatches.__exit__` is safe when it was never entered. The default mode's teardown order and its `make_app(home)` call are unchanged (storage 171 and HTTP 38 passed again after the change).

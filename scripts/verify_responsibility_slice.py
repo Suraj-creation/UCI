@@ -734,6 +734,20 @@ def browser(python, env, home, companion=False):
         report = json.loads(result.read_text(encoding="utf-8"))
         stats = report["stats"]
         print("Playwright", stats, "ready marker SHA256", ready, flush=True)
+        if companion:
+            # Per-project counters the audit prints (never hidden): reloads, projection 503s, console errors.
+            def counters(suite):
+                for spec in suite.get("specs", []):
+                    for case in spec["tests"]:
+                        for outcome in case["results"]:
+                            for line in outcome.get("stdout", []):
+                                if line.get("text", "").startswith("COMPANION_COUNTS "):
+                                    yield case["projectName"], json.loads(line["text"][len("COMPANION_COUNTS "):])
+                for child in suite.get("suites", []):
+                    yield from counters(child)
+            for top in report["suites"]:
+                for name, values in counters(top):
+                    print("Companion counters", name, json.dumps(values), flush=True)
         if playwright.returncode or stats["expected"] != 2 or any(stats[k] for k in ("flaky", "skipped", "unexpected")):
             raise RuntimeError(f"Browser acceptance failed. Inspect {result}")
     if companion:

@@ -1,10 +1,10 @@
 # Companion interaction: C6 controlled verification results
 
-Date: 2026-11-14. Branch `work`. Written only from commands executed in this session; every number below is in a retained log. No production status is claimed, no change is made to the signed Slice 1 results or its default browser acceptance, and the delivery gate is left for owner review.
+Date: 2026-11-14. Branch `work`. This file is the C6 evidence after **fix round 1** against HEAD 9f00a33e (the independent review `task-6-review.md` returned NEEDS FIXES: 0 Critical, 2 Important, 7 Minor). It is written only from commands executed in this session; every number is in a retained log. No production status is claimed, the signed Slice 1 results and its default browser acceptance are unchanged, and the delivery gate is left for owner review. The earlier run (commit e77efc41) is kept below as history.
 
 ## Deviation statement (read first)
 
-This is **not the Windows qualification**. Everything ran in a Linux container (4 cores, 15 GiB; Python 3.13.18 with stdlib SQLite 3.53.1; Node 24.22.1, npm 11.19.1) with Playwright 1.57.0, which pins Chromium 143 build 1200. That build is not installed and was not downloaded. The browser was **Chrome for Testing 153.0.8010.12** supplied through the optional `PW_CHROMIUM_PATH` pass-through as `launchOptions.executablePath`. The results qualify that configuration only. Pixel 7 is Chromium device emulation, not a physical device. No physical keyboard or microphone, speech provider, billing, remote cancellation or production deployment is part of this evidence.
+This is **not the Windows qualification**. Everything ran in a Linux container (4 cores, 15 GiB; Python 3.13.18 with stdlib SQLite 3.53.1; Node 24.22.1, npm 11.19.1) with Playwright 1.57.0, which pins Chromium 143 build 1200. That build is not installed and was not downloaded. The browser was **Chrome for Testing 153.0.8010.12** supplied through the optional `PW_CHROMIUM_PATH` pass-through as `launchOptions.executablePath`. The production build and the companion-phase development server use `next/font`'s offline hook because there is no network, so **layout evidence is on fallback fonts**. Pixel 7 is Chromium device emulation, not a physical device. No physical keyboard or microphone, speech provider, billing, remote cancellation or production deployment is part of this evidence.
 
 ## What ran against what
 
@@ -13,65 +13,66 @@ This is **not the Windows qualification**. Everything ran in a Linux container (
 - **Native receipt versus synthetic leaf:** the persisted evidence is native (authenticated `GET /api/sessions/<id>` shows exactly one user row with the typed text and one assistant row, `preferences.llm_selection` equal to the granted pair, status completed; the same text is in the ordinary chat transcript). The reply content is the leaf's sentence.
 - **Fixture mode:** `--mode companion` is passed explicitly by the runner to `bootstrap` and `serve` and only by `--phase companion-browser`. The default responsibility fixture is unchanged and its 38 HTTP/SSE/integration tests and two-project browser acceptance pass.
 - **Speech:** speech-to-text and text-to-speech are unset. The panel shows "Recording is unavailable for this account" and "Speech playback is unavailable for this account". Voice requests: 0. Microphone calls (a call-through counter on `getUserMedia`): 0.
-- **No network:** session proxy variables stay out of every child. The fixture process refuses and counts non-loopback `connect`, `sendto` and name resolution (counted 0). The browser blocks and counts requests to other origins (0, with a local canary listener that received 0 connections). The Next development worker is started with `NEXT_FONT_GOOGLE_MOCKED_RESPONSES` set to an empty table so `next/font` makes no network request in the companion phase.
+- **No network:** session proxy variables stay out of every child. The fixture process refuses and counts non-loopback `connect`, `sendto` and name resolution (counted 0). The browser blocks and counts requests to other origins (0, with a local canary listener that received 0 connections). The Next development worker is started with `NEXT_FONT_GOOGLE_MOCKED_RESPONSES` set to an empty table so `next/font` makes no network request in the companion phase. **Consequence: every layout, control-size, overlap, long-label and screenshot claim below was measured with the fallback font, not Geist or Lora.**
 
-## Commands and results
+
+## Commands and results (fix round 1, HEAD 9f00a33e plus the audit/fixture/runner corrections)
 
 Heavy commands were serialized. Every child had a fresh existing isolated home and the allowlisted environment (`PATH`, `TMPDIR`, `PW_CHROMIUM_PATH`, locale keys; no `HOME`, proxies or tokens).
 
-| Check | Command | Log (SHA-256 in the list below) | Result |
+| Check | Command | Log | Result |
 | --- | --- | --- | --- |
-| Interpreter symlink RED (before runner fix) | `--phase storage --qualified-python /home/user/venv-uci/bin/python` | `task-6-red-runner-symlink-01.log` | exit 1: `No module named pytest` (the venv link was dereferenced to the base interpreter) |
-| Interpreter symlink GREEN | same | `task-6-green-runner-storage-01.log` | exit 0, 171 passed |
-| Storage group (final code) | `--phase storage` | `task-6-storage-01.log` | exit 0, 171 passed |
-| HTTP group, first run | `--phase http` | `task-6-http-01.log` | exit 1, 1 failed / 37 passed: `test_evaluation_lifespan_shutdown_failure_rejects_generation` replaces `make_app` with a one-argument lambda and the changed `serve` always passed three arguments (a regression caused by this task) |
-| HTTP group after the fix (default mode calls `make_app(home)` exactly as before) | `--phase http` | `task-6-http-02.log` | exit 0, 38 passed |
-| Model group | `--phase model` | `task-6-model-01.log` | exit 0, 125 passed (2 deselected by the runner) + 27 architecture passed |
-| HTTP contract drift | `--phase contracts --check` | `task-6-contracts-check-01.log` | exit 0 (runner verifies both raw turn-protocol hashes before and after) |
-| Companion phase RED: audit file temporarily moved aside, then restored byte-identical (`cmp`) | `--phase companion-browser` | `task-6-companion-browser-red-01.log` | exit 1: Playwright `expected 0` -> `Browser acceptance failed` |
-| Companion phase, first complete run | `--phase companion-browser` | `task-6-companion-browser-green-01.log` | exit 0: expected 2, unexpected 0, skipped 0, flaky 0, 401.7 s; fixture summary outbound 0, engine turns 8, patches restored |
-| Companion phase, run with the final fixture code | `--phase companion-browser` | `task-6-companion-browser-green-02-final.log` | exit 1: expected 1, unexpected 1. companion-mobile passed. companion-desktop passed every step and failed the final isolation assertion on two `GET /api/settings/workspace/resources 400` (a real WorkspaceError of a legacy workspace-settings route while the workspace was busy). The audit was corrected to count such 400s separately. Kept as a real failure. |
-| Companion phase, final | `--phase companion-browser` | `task-6-companion-browser-green-03-final.log` | exit 0: expected 2, unexpected 0, skipped 0, flaky 0, retries 0, one worker, 383.2 s; fixture summary outbound 0, engine turns 8 (4 per project), patches restored true; backend exit confirmed; 1,036 projected inputs verified unchanged; home removed |
-| Original responsibility browser regression (first) | `--phase browser` | `task-6-browser-regression-01.log` | exit 0: expected 2, unexpected 0, skipped 0, flaky 0, 92.1 s |
-| Original responsibility browser regression (final code) | `--phase browser` | `task-6-browser-regression-02-final.log` | exit 0: expected 2, unexpected 0, skipped 0, flaky 0, 93.3 s |
-| Typecheck | `npx tsc --noEmit -p tsconfig.json` in `web/` | `task-6-tsc-02.log` | exit 0 (task-6-tsc-01.log was the earlier equal result) |
-| Lint of the new/changed TypeScript | `npx eslint tests/e2e/companion.audit.ts playwright.config.ts` | `task-6-eslint-02.log` | exit 0, no findings (task-6-eslint-01.log: one unused-directive warning, since removed) |
-| Architecture | `python scripts/check_architecture.py` | `task-6-architecture-01.log` | exit 0, `Architecture boundaries: OK` |
-| Exact `npm run check`, projection, no accommodation | private driver `task-6-check-driver.py` (SHA-256 `2bca622eee052932c1fb45f163dca93dd92a1ef3a63b2620d9204f97bfd63e96` without the later `--offline-fonts` option) calling `next_inputs(env, evidence, full=True)` then `npm --prefix <private project> run check` | `task-6-full-check-01.log` | exit 1. check:fast passed (below). `npm run build` failed: `next/font` could not fetch Geist and Lora from Google Fonts (no network) -> `Build failed because of webpack errors`. |
-| Exact `npm run check`, projection, offline font hook | same driver with `--offline-fonts` (`NEXT_FONT_GOOGLE_MOCKED_RESPONSES` set to a private file with two placeholder CSS entries; no source, budget or script change) | `task-6-full-check-02-offline-fonts.log` | exit 1. check:fast passed; `npm run build` passed; `npm run perf:check` FAILED six budgets (below). |
-| Pre-companion baseline for the same build and budgets (`git archive` of 2328e546, private script `task-6-baseline-perf.py`) | build + `perf:check`, offline font hook | `task-6-baseline-perf-2328e546-01.log` | exit 1: only the reading route fails (1172 KB / 1160 KB) |
+| Model group | `--phase model` | `task-6-fix1-model.log` | exit 0: 125 passed (2 deselected) + 27 architecture passed |
+| Storage group (fixture touched) | `--phase storage` | `task-6-fix1-storage.log` | exit 0: 171 passed |
+| HTTP group (fixture touched) | `--phase http` | `task-6-fix1-http.log` | exit 0: 38 passed |
+| Companion phase, final | `--phase companion-browser` | `task-6-fix1-companion-browser.log` | exit 0: Playwright expected 2, unexpected 0, skipped 0, flaky 0, one worker, zero retries, 270.4 s; fixture summary outbound 0, engine turns 8, patches restored true; 1,037 projected inputs verified unchanged; home removed |
+| Original responsibility browser regression | `--phase browser` | `task-6-fix1-browser-regression.log` | exit 0: expected 2, unexpected 0, skipped 0, flaky 0, 89.3 s |
+| Exact `npm run check` through the full projection, offline font hook | private driver `task-6-check-driver.py --offline-fonts` (SHA-256 of the driver with that option: see the report) | `task-6-fix1-full-check-offline-fonts.log` | **exit 1.** check:fast passed; `npm run build` passed; `npm run perf:check` failed one row only: the reading session route, 1199 KB / budget 1160 KB |
+| Typecheck | `npx tsc --noEmit -p tsconfig.json` in `web/` | `task-6-fix1-tsc.log` | exit 0 |
+| Lint of the audit and the Playwright config | `npx eslint tests/e2e/companion.audit.ts playwright.config.ts` | `task-6-fix1-eslint.log` | exit 0, no findings |
 
-### The exact `npm run check`
+### The exact `npm run check`: exit 1
 
-Run only through the runner's projection (whole tracked tree plus approved creates, private `git init`, symlinked installed dependencies, ordinary `.next`, home removed afterwards; 4,646 projected inputs verified unchanged at teardown). Inside it, `check:fast` passed in both attempts: contracts check, architecture (928 modules, 2,972 dependencies, no violations), typecheck, Node tests 1,329 passed / 0 failed / 0 skipped, Vitest 176 files / 1,228 tests passed, lint 0 errors / 51 warnings (the count recorded at the C4/C5 baselines), i18n parity and audit OK. The check as a whole did **not** pass:
+Run only through the runner's projection (whole tracked tree plus approved creates, 4,649 inputs verified unchanged at teardown, private `git init`, ordinary `.next`, home removed). `check:fast` passed: contracts check; architecture (929 modules, 2,973 dependencies, no violations); typecheck; Node tests 1,329 passed / 0 failed / 0 skipped; Vitest 176 files / 1,236 tests passed (1,228 before the eight retry regressions); lint 0 errors / 51 warnings (same count as the C4/C5 baselines); i18n parity and audit OK. `npm run build` passed only with Next's offline font hook (without it `next/font` cannot fetch Geist and Lora and the build fails; see the earlier run). `npm run perf:check` then failed **one** row, with budgets, build and perf sources unchanged:
 
-1. `npm run build` cannot run offline: `next/font` fetches Geist and Lora (log 1). With Next's own offline hook the build passes (log 2).
-2. `npm run perf:check` fails six budgets, unchanged budgets and unchanged build/perf sources:
+| Route | Budget KB | Now (HEAD + lazy panel) | 2328e546 (after Slice 1, before companion) | 410c8290 (before Slice 1; controller log) |
+| --- | ---: | ---: | ---: | ---: |
+| /chat and /chat/[sessionId] | 1020 | 1000 OK | 970 | 957 |
+| /settings | 840 | 127 OK | 120 | 120 |
+| /knowledge-bases | 550 | 374 OK | 357 | 344 |
+| /co-writer | 320 | 317 OK | 296 | 283 |
+| /co-writer/[docId] | 515 | 420 OK | 399 | 386 |
+| **reading session** | **1160** | **1199 FAIL** | **1172 (FAIL)** | 1159 (OK) |
+| mastery session | 980 | 970 OK | 943 | 930 |
+| root app shell | 390 | 295 OK | 293 | 288 |
 
-| Route | Budget KB | Companion HEAD KB | Pre-companion 2328e546 KB |
-| --- | ---: | ---: | ---: |
-| /chat and /chat/[sessionId] | 1020 | 1088 | 970 |
-| /co-writer | 320 | 412 | 296 |
-| /co-writer/[docId] | 515 | 516 | 399 |
-| reading session | 1160 | 1287 | 1172 (already over) |
-| mastery session | 980 | 1058 | 943 |
-| /settings | 840 | 172 (OK) | 120 |
-| /knowledge-bases | 550 | 475 (OK) | 357 |
-| root app shell | 390 | 295 (OK) | 293 |
+Attribution, stated plainly: the reading route had 1 KB of headroom (1159 of 1160) before any AVEN work; Slice 1 added about 13 KB (already over budget at 2328e546); the companion's layout-level chat adapter adds about 27 KB after lazy loading of the panel (1172 to 1199). The other five rows that failed in the earlier run now pass because the panel is loaded after hydration (controller commit f62ad903). **The reading-route budget is an open owner decision: it is not fixed or re-budgeted here, and `npm run check` does not exit 0 on this machine because of it.** The pre-Slice-1 column is from the controller's `final-baseline-perf-410c8290-01.log`; the 2328e546 column is from this task's `task-6-baseline-perf-2328e546-01.log`; both use the same build, budgets and offline fonts.
 
-The companion work adds roughly 115 to 118 KB of raw production JavaScript to each workspace-layout route. This is a finding about C1-C5 source and is not resolved here: no budget or source was changed. It is open for a controller ruling (for example lazy-loading the panel body or an explicit budget amendment).
+## Companion scenario evidence (final run `task-6-fix1-companion-browser.log`)
 
-The check ran on a tree whose `companion.audit.ts` differed from the final file by a later small edit (counting a legacy 400 separately); typecheck and lint were rerun on the final file (logs above).
+Exactly two Playwright projects, `companion-desktop` (Desktop Chrome, 1280x720) and `companion-mobile` (Pixel 7, 412x839), one worker, zero retries, one scenario each as `test.step` blocks.
 
-## Companion scenario evidence (final run, `task-6-companion-browser-green-03-final.log`)
+| Counter (per project) | desktop | mobile |
+| --- | ---: | ---: |
+| engine turns (1 panel Send + 3 ordinary-composer Sends for the IndexedDB steps) | 4 | 4 |
+| outbound attempts / external requests / voice requests / canonical commands | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| **reload recoveries** (the audit has no reload recovery any more) | **0** | **0** |
+| HTTP 503 on the companion projection (retried by the page itself, see below) | 1 | 3 |
+| `workspace/resources` 400 (cap 4) | 0 | 0 |
+| legacy unrouted 404 reads | 475 | 456 |
+| console errors | 487 | 466 |
 
-Exactly two Playwright projects, `companion-desktop` (Desktop Chrome, 1280x720) and `companion-mobile` (Pixel 7, 412x839), one worker, zero retries, one scenario each as `test.step` blocks. Per project: 4 engine turns (one panel Send and three ordinary-composer Sends used by the IndexedDB steps), outbound attempts 0, external requests 0, voice requests 0, canonical commands 0, one canonical events stream (opened only by the route the tracking link leads to), writes limited to login, logout and the Settings draft/ui calls. Failed reads: about 500 `404` from legacy shell routes the fixture does not mount (not stubbed), 1 `403` (Bob's denied read), and `503` on the companion projection (below). No `pageerror`.
+Every non-2xx answer is recorded with phase, method, path, status and detail and itemised in `observations.json` (`non-2xx responses itemised`). The audit fails on anything outside four explained classes: (a) a GET of a path no mounted router serves, **proven per distinct path after the scenario by probing it: all 13 return exactly `404 {"detail":"Not Found"}`** (`/api/capabilities/registered`, `/api/courses`, `/api/dashboard/suggestions`, `/api/knowledge-bases/list`, `/api/mastery-paths/topics/index`, `/api/partner-groups`, `/api/partners`, `/api/reading/workspaces/index`, `/api/subagents/connections`, `/api/subagents/settings`, `/api/system/status`, `/api/system/update`, `/api/tools`); (b) the projection 503; (c) the capped `workspace/resources` 400; (d) Bob's exact denials in the account-switch step: `GET /api/sessions` 404 twice with the native reason "The workspace is no longer registered for this user." (asserted verbatim) and `GET /api/responsibilities/v1/availability` 403 once. A 401, 403 or 404 on any mounted route during Alice's flow now fails the run.
+
+Console errors: 487 (desktop) and 466 (mobile). The browser logs "Failed to load resource ... 404 (Not Found)" for each unrouted legacy read above; the eight most frequent kinds, all of that form, account for 378 (desktop) and 362 (mobile) of them (`/api/courses` 67/64, `/api/mastery-paths/topics/index` 63/61, `/api/reading/workspaces/index` 61/60, `/api/partners` and `/api/partner-groups` 53/51 each, then `/api/capabilities/registered`, `/api/knowledge-bases/list`, `/api/tools` or `/api/system/update` at 25 to 27). The itemised non-2xx API answers total 479 (desktop) and 462 (mobile); 8 and 4 console errors are not attributed to a listed kind because only the top eight kinds were retained. `pageerror` count 0. The fixture mounts only the five real routers, so the page's other shell reads 404; they are not stubbed.
+
+HTTP 503 on `GET /api/settings/llm-options?companion_workspace=`: the server's non-blocking account-policy lock answers 503 when busy (deliberate, Slice 1 ruling 6). With controller commit f62ad903 the page repeats a 503 at most twice (300 ms, 1 s). In the final run the answer was seen 1 time (desktop) and 3 times (mobile) and **no wait needed a reload**; in the dev loop with the same code, 3 per project and again no reload. Mobile's 3 answers are not attributed to individual retry cycles by the audit; they are reported, not hidden.
 
 Steps and what they establish:
 
 - Probe of the loopback instance and the profile marker; foreign HTTP/WebSocket canaries refused; logged-out private route redirects to login with no launcher; unauthenticated options request is 401.
 - Native login; Settings and one utility route (`/profile`) each show exactly one launcher and the explicit handoff dialog with no composer, no socket and no sessions write; the handoff opens the workspace dialog ready once (the `companion=open` hint is consumed) with the query `companion_workspace=<requested workspace>`.
-- Model choice visible ("Deterministic model · Evaluation profile"), missing speech reasons, no Record or Play control, tracking link with the scoped href and zero extra canonical stream or command on open.
+- Model choice: the picker is natively preselected to the granted pair; the audit then chooses "Choose a model" (empty) with text typed and asserts Send is disabled, chooses the pair and asserts Send is enabled (`model choice required` observation). Model choice visible ("Deterministic model · Evaluation profile"), missing speech reasons, no Record or Play control, tracking link with the scoped href and zero extra canonical stream or command on open.
 - Focus: autofocus on the draft, trapped Tab cycle, Escape closes; after a launcher click focus returns to the launcher, after a hint-opened panel it returns to the page composer (never to the document body).
 - Type, edit and Send: exactly one real `start_turn` frame (content, workspace, `llm_selection`, submission id, no attachments), DONE received, one engine turn; own-BIND promotion to `/chat/<id>` reopens the panel with the reply and an empty editor.
 - Responsibility link, workspace switch and return (panel draft dropped, never revived, not in any browser storage), account switch and back (Bob has the native "Feature locked" screen, no launcher, 403/404 on Alice's session and projection; Alice's saved draft untouched; Alice back sees a closed panel and the native reply).
@@ -80,50 +81,50 @@ Steps and what they establish:
 - Send, then minimise at once, then leave the page before a deliberately gated physical write: no `start_turn` frame, no engine turn, no session row; the text stays in the native conversation as "Not sent / Retry / Discard unsent draft" and the user discards it.
 - Real-Chromium IndexedDB (A7), draft store `deeptutor-workspace-drafts` v1: no write on a known-absent record; a real workspace switch produces one revisioned CAS put, one transfer put and one delete (revision is a UUID v4, source key absent); a later lifetime restores without patching; the round trip creates a new revision and one copy; a legacy unversioned record is restored unpatched and cleared by exactly one delete at admission; a second document's same-text rewrite (new revision) and a delete-and-recreate each leave the newer record untouched (0 deletes). Not exercised: failed or unknown IndexedDB restore, and a deferred replacement principal or path (these need timing control a real browser does not offer).
 
-Screenshots (masked login inputs, synthetic data, scoped output paths, the Next development badge hidden) and observation files are retained privately under the plan workspace directory `task-6-evidence-companion-final/results/*`; hashes:
+Screenshots (login inputs masked, synthetic data, scoped output paths, Next development badge hidden, **fallback font**) and observation files are retained privately in `task-6-evidence-companion-fix1/results/*`. Every capture now first requires a visible landmark of the real content (login form, loaded settings heading and selector, dialog, transcript text, lock message). All 54 pictures were checked programmatically for blank or near-uniform content (none) and the login-denied and saved-settings pictures were viewed. Hashes:
 
 - `companion-desktop/bob-locked.png`: `59a76860987b142416dcbe006be31409a74e3eb811aadc851e2dbb9400fe545b`
 - `companion-desktop/denied-private-route.png`: `35bd6962e01e35dacd7155a7b1c7b9d813bb3992f25fef5707b14152cf686f8c`
 - `companion-desktop/draft.png`: `7b07cfe77171f85361193c15da654f5887cfc215ff30620a021022cd93b110e4`
-- `companion-desktop/layout-project.png`: `b772efa4f75078ce4a7d8cf05dd3db6b7b00cf6451b186ab4bbb016f476fef9d`
-- `companion-desktop/layout-safe-area.png`: `ca638f610512547a85d4f26dcc2c08cc65c23899eb651ba1653bfefef02b0aac`
-- `companion-desktop/layout-visual-viewport.png`: `f0fbf791b5984ee56a517dd653276de605c6b8e402aa49153cc52b4c8823a960`
+- `companion-desktop/layout-project.png`: `e5be15e4f94464395e01f3f714c02464e60aa9de4659c2858fe558cc0d63fe03`
+- `companion-desktop/layout-safe-area.png`: `fe2afdaaa7971353e6a5ccff7370bedf8098b902fe28b4eb224da0636fcdce52`
+- `companion-desktop/layout-visual-viewport.png`: `0f3a348ea97e28820bbca05e5ffd3ae9d3087562e40e3d0d558cebdc08e60e00`
 - `companion-desktop/layout-zoom200.png`: `cd5679637ffed15438cb5e5915195372ee4408f2bfb900daa02a663a5bd5852b`
-- `companion-desktop/login-denied.png`: `3878570f4a62a0d65f57cf1754e0269e56ec797f4e36e26b44c172eb6e800401`
-- `companion-desktop/ordinary-chat.png`: `9dae030ceae7f0db2d2a8159e487c1e281e73ef26daa9093ab6daa0abbe7676e`
-- `companion-desktop/reply-promoted.png`: `621118aa104eddde4cd2ddfe54ba0a77f5963998cbe5624e295a701cb35b379d`
+- `companion-desktop/login-denied.png`: `d43f534fa6ae00c790e97cee377c49966ddb9716689695525054bea5658b7882`
+- `companion-desktop/ordinary-chat.png`: `e81314a9028a2cea2ef3d3d1f8e8a93f3d3d7ac2936848be7b4f376cb5700c41`
+- `companion-desktop/reply-promoted.png`: `a2883cf303e1e5ba1237b5fa0052d41f27b62eabd7b4b8f07d7f80fa6cba516d`
 - `companion-desktop/settings-handoff.png`: `667ece37b9b0245c2a38c46047ae1a553061a43ae310d154e4c0c07fddd1e1ea`
-- `companion-desktop/settings-saved-de.png`: `f5fc0f5b4fc193a1acd8e489e054a49c25bd998519060090a5db700e9c7d1b80`
+- `companion-desktop/settings-saved-de.png`: `06c3298130ed2c7d1cfc3b8f59da7be12c7b45fa7c398ac563ab65ba12174e4a`
 - `companion-desktop/settings-saved-en.png`: `c84bc874601f4a85dbb5c0201b08669d655b9317d3af59925015c4e74e4a4e5a`
-- `companion-desktop/settings-saved-pl.png`: `726dce99345f26960ebccb49e22b7ba64b005d3b7baf2f16452185994091ea81`
-- `companion-desktop/settings-saved-uk.png`: `3878570f4a62a0d65f57cf1754e0269e56ec797f4e36e26b44c172eb6e800401`
+- `companion-desktop/settings-saved-pl.png`: `da21ae13ba89a7df9ac97246105c83ad39b54a947dae1ef996d2d0dd37ec46ec`
+- `companion-desktop/settings-saved-uk.png`: `bb948c2694cc0d3436f484037bc6130d1858457fdf5d477d48b8b51519eb9617`
 - `companion-desktop/settings-unsaved-de.png`: `d45f719c3f03380c1bed35e6702b617e6617885f949eb6dcb77c414ee73de34a`
 - `companion-desktop/settings-unsaved-en.png`: `52ea533e7883f87efdd58aa447bb6b58601d6d15fc101274b17c8e85a977a535`
 - `companion-desktop/settings-unsaved-pl.png`: `c73130c5fe0ae30ddf0fa4b0121bba8838d13e36ba532fccddc06d2038786438`
 - `companion-desktop/settings-unsaved-uk.png`: `3594a4af368d400c41db176345718d5e741ff6f7ead0bccefdb2c84cae355c6c`
-- `companion-desktop/translated-de-1280.png`: `1f690d401385e5e48ac522034784fbea09ee76d8889f9096904786ac2ffe9a5b`
-- `companion-desktop/translated-de-640.png`: `e4c17c06bee545da8bf12666ac64d4635d86cd612bac73529bca8ac59d9a58c1`
-- `companion-desktop/translated-pl-1280.png`: `350278ed77dcad3f2c1d5d05c05084abae51ae44c1dcbb8f4c7d767c660df72c`
-- `companion-desktop/translated-pl-640.png`: `35ee6d2824ffa145adf7d3ae3628c71d3000c2eee51627b7097ed132ae034fee`
-- `companion-desktop/translated-uk-1280.png`: `7d61654c612914315614e5e32dc3efa807399bad92b4187683f2cb08a1dd9b8c`
-- `companion-desktop/translated-uk-640.png`: `1759087d621c8941ca3c5f5f16dc59d5811c52e29b6ab29872770321acb7d7ef`
-- `companion-desktop/unsent-native-row.png`: `be4faefa2bd4051566d6c4de4db186b7138754200953912c84638d8c2d24ba39`
+- `companion-desktop/translated-de-1280.png`: `2c9bea8808b9f1fe479d8c3de33f175f47ddcbf97cf1a5d1935785b66f153b42`
+- `companion-desktop/translated-de-640.png`: `9f3d3b2743b2eecfb43a784b0e83f4c186453758dab7285868da2a2f7763d11e`
+- `companion-desktop/translated-pl-1280.png`: `9bf20ff80bc6ecf1eacfe7d51f44b24bc7a115cc679a5c18a4ee47888b41c6f4`
+- `companion-desktop/translated-pl-640.png`: `5016b914f9c46409e914dd8ac06166f343647af51517149104c017fabc0ca6c8`
+- `companion-desktop/translated-uk-1280.png`: `7c517400bc80defd78c010eb9bd5bb60de5b99334b818f8459b0536d75196ced`
+- `companion-desktop/translated-uk-640.png`: `21e90a1ef9f0d3eea63e0e0499561ccdfe8796945614deac27c317f14f413145`
+- `companion-desktop/unsent-native-row.png`: `a04c3db595b7dbbef2b52b54406015c135e1801e6d5e2a9150337865ca25fe51`
 - `companion-desktop/utility-handoff.png`: `83d0cee39147c13d97d9e86d2526c55799a57d8e3f871e19f5a10e920fc701d5`
 - `companion-mobile/bob-locked.png`: `f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a`
 - `companion-mobile/denied-private-route.png`: `f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a`
-- `companion-mobile/draft.png`: `21fbcb95c85d61f611c70aa3845e368733e0645b0a8bed772acef8e0babc5851`
-- `companion-mobile/layout-project.png`: `3076ec88e04c38da279426cf4826a6bb1a7fc8755749b35e95c5b9ea14543cbb`
+- `companion-mobile/draft.png`: `8452d9dd2a46e8cab0c94651bf9f035b5211302af4b794c3bdf0cc266573abde`
+- `companion-mobile/layout-project.png`: `899e3430acf087a0b59c1226648512e6d65a4b1046c0bc6e7df9d3a0783a3d59`
 - `companion-mobile/layout-safe-area.png`: `5203988f8835dbafc0fcc697e928669161013b93f48d38273aff053649c3198f`
 - `companion-mobile/layout-visual-viewport.png`: `6cc74d7ae8e7ab14fc22ac56e05f84f642ab76e3035a81bc970fafe5fa7890a7`
 - `companion-mobile/layout-zoom200.png`: `d14c13fc6c75fb9976b39fdd825103ca73a587961103e00f3795cd5a5631e48a`
-- `companion-mobile/login-denied.png`: `92ccfe145c33302fd0dfdea8b1e9e27bb5a0ec5feba046073b27c17fa2e6c231`
-- `companion-mobile/ordinary-chat.png`: `43248982e8139777fd620f9fa5f052dcf981737f5e9deb927682c5b1cd9ab0b3`
+- `companion-mobile/login-denied.png`: `a2dc37603801116c869bc54175388a9b15d6e9e782394fe460cb60b944e80177`
+- `companion-mobile/ordinary-chat.png`: `ea171545f387a822da46f405af5b20d53d172cc2d871f61d18a426f481ba874c`
 - `companion-mobile/reply-promoted.png`: `0d4d5ea6380a613fce73110856b0ae235fab901f4f66e25706418c2af159aa3f`
-- `companion-mobile/settings-handoff.png`: `c6cc2784ebe9393ef9402b11a09034adade0c18c9eb375b787d7be0de59734a7`
-- `companion-mobile/settings-saved-de.png`: `e97ea27b98c7a4f52f8d3bd5e7f171e02ecbab73365d03a4733c42caefffd0b4`
-- `companion-mobile/settings-saved-en.png`: `e9c2494149db1194a017a13b19390c76a2b7bf129cd982ebf3dc4a287baf5909`
-- `companion-mobile/settings-saved-pl.png`: `cfa06d1251d8b924ae4751e66043e3eb137ec2ccd186ebd2fa22ca1dd0ec1b3f`
-- `companion-mobile/settings-saved-uk.png`: `8f00c2808ef6944ca51251153c27aabf9e9575d88fa6cef3d8b8dc3082b08378`
+- `companion-mobile/settings-handoff.png`: `46202ed8ccd80f4bfa4bdd34515f144e4868f029a47f9791133faff86228fcca`
+- `companion-mobile/settings-saved-de.png`: `957942a50e53d2fa77c8a75a87f122b34c51ac5f86f86b093139dd999dd9700e`
+- `companion-mobile/settings-saved-en.png`: `c586d00ac0870c3b4511c14e0b3b8888cea96c4f5a90ae3015189284199f1aff`
+- `companion-mobile/settings-saved-pl.png`: `696e4cc65dd6ea9cfbd7b335a968391fe68c6fc1158016c267d486e32a47d15d`
+- `companion-mobile/settings-saved-uk.png`: `091a7657ea77ee2d691179660d6672acac811424e96e3d22770938be6f497e9d`
 - `companion-mobile/settings-unsaved-de.png`: `e119d7ff21091e134d98bf05d4341d8506fbeebc7762fe8cd8d0ecde90f61bf4`
 - `companion-mobile/settings-unsaved-en.png`: `31edd3fbea6e96192dd9e02e2cc7e7224a51175c346ec3abe7605e8ef5cae168`
 - `companion-mobile/settings-unsaved-pl.png`: `c738acf399c7e9f30d777d4412d272ea4891ee0c9b68184ee40725c1bc17567b`
@@ -137,26 +138,47 @@ Screenshots (masked login inputs, synthetic data, scoped output paths, the Next 
 - `companion-mobile/unsent-native-row.png`: `04bf46f69afa65dcefb5ec5c121ff11283a341e68f1a25dd11c340b2e662a727`
 - `companion-mobile/utility-handoff.png`: `37d004c474cd28ca993643d433ee8b4ae1a69b1f7538d5efab84001f0a82218f`
 
-Other retained evidence hashes: `task-6-evidence-companion-final-hashes.txt` in the same directory (observations, `playwright.json`, `companion-fixture-summary.json`, `next.log`, `backend-1.log`).
+Other retained evidence hashes: `task-6-evidence-companion-fix1-hashes.txt` (observations, `playwright.json`, `companion-fixture-summary.json`, `next.log`, `backend-1.log`).
 
-## Observations and defects found (none fixed here; C1-C5 source is untouched)
+## RED and GREEN honesty
 
-1. **Projection 503 (C1/C2).** `GET /api/settings/llm-options?companion_workspace=` returns 503 ("Account policy unavailable") intermittently when the native control bus is busy: `inspect_learning_access` uses `CONTROL.source_update(blocking=False)` (`deeptutor/multi_user/learning_access.py`, the route in `deeptutor/api/routers/settings.py`). The page issues many concurrent requests on load, so it happened 2 or 3 times per project in the final run (and in about one in four hand-offs earlier). The companion then fails closed (no launcher) and the page has no retry until a focus or visibility event; on `/chat?companion=open` the hint stays in the URL and the panel never opens. The audit recovers with a user-equivalent reload (at most 3, counted: `reloadRecoveries` 2 desktop, 1 mobile) and reports the counts instead of hiding them.
-2. **Perf budgets** above.
-3. **Development-mode overlap.** Next's development badge is configured bottom-right and sits on the fixed launcher, intercepting its pointer events in development mode. It is hidden in the audit; production builds have no badge.
-4. **Legacy 400.** `GET /api/settings/workspace/resources` answered 400 twice in one run while the workspace was busy (log `task-6-companion-browser-green-02-final.log`).
-5. **Focus after a hint-opened panel** returns to the page composer, not to a launcher (the launcher was never clicked); not a defect, recorded.
-6. Not practical in one scenario without bending the fixture rules: the denied-intermediate-route variant that needs a staged own-BIND record (the window before the page's own navigation is a few milliseconds and cannot be gated), a Record 44 px measurement (control absent), Cancel (the leaf completes immediately).
+The recorded RED for the new phase was structural: with `companion.audit.ts` temporarily absent the phase exits 1 with Playwright `expected 0` (`task-6-companion-browser-red-01.log`). That demonstrates "a missing project or fixture is a failing run" as the brief requires; it is **not** a behavioural RED of a product assertion. Behavioural failures met while building the audit (a transient 503, hint-opened focus, strict-mode locators, a disabled-button hit test, scrolled-content overlap, Bob's lock screen, the final isolation assertion) were scratch-loop failures and, for the last, the retained log `task-6-companion-browser-green-02-final.log`. In fix round 1 the first runs of the strengthened audit failed at the new itemisation (unclassified 404 reads, Bob's real denials) before the exact rules were written; those scratch runs are not separate logs.
+
+## Observations and open items (none fixed here; C1-C5 source is the controller's)
+
+1. **Reading-session budget** above: open owner decision.
+2. **Projection 503** retried by the page; still visible 1 to 3 times per project under ordinary load (above).
+3. **Development-mode overlap.** Next's development badge is configured bottom-right and sits on the fixed launcher, intercepting pointer events in development mode only; the audit hides it. Production builds have no badge.
+4. **`workspace/resources` 400.** It answered 400 twice in one earlier run (`task-6-companion-browser-green-02-final.log`) and was 0 in the later runs. The route turns any `WorkspaceError` into 400 (`deeptutor/api/routers/workspace.py`, `resource_catalog`); the cause was never captured then, so "workspace busy" was an inference, not evidence. The audit now records the response detail, caps the count at 4 and lists it separately; the cause remains unknown.
+5. **Focus after a hint-opened panel** returns to the page composer, not to a launcher (none was clicked); after a launcher click it returns to the launcher.
+6. Not verified (not practical without bending the fixture rules): the denied-intermediate-route variant that needs a staged own-BIND record (the window before the page's own navigation is a few milliseconds and cannot be gated); Record's 44 px target (the control is absent without speech-to-text); Cancel (the deterministic leaf completes immediately). Close 44x44, Send 66x44 and the launcher 46x46 CSS px are measured on both projects. Also not exercised: failed or unknown IndexedDB restore, a deferred replacement principal or path, the Windows behaviour of the runner edits, and the pinned Chromium 143 build.
 
 ## Runner and fixture changes made for Linux and for the companion phase
 
-`qualified_interpreter` keeps the existence check but does not dereference the virtual-environment link on POSIX; `TMPDIR` joins the allowlist (the fixture requires its home to sit in the process temporary directory) except for the Playwright child, which runs without it because Chromium's profile socket path is limited to 107 bytes; `PW_CHROMIUM_PATH` is the only added pass-through variable; `project_files(env, full=False)` adds the approved untracked `create` rows of the public inventory (no untracked-tree scan); `next_inputs(env, evidence, full=True)` projects the whole tracked tree for the exact check; the companion phase uses a 3,072 MiB Next worker heap (1,536 MiB restarted the worker while compiling /chat and /settings) and the empty font mock. Windows behaviour of the existing code paths is unchanged by construction but was not executed here.
+`qualified_interpreter` keeps the existence check but does not dereference the virtual-environment link on POSIX; `TMPDIR` joins the allowlist (the fixture requires its home to sit in the process temporary directory) except for the Playwright child of **both** browser phases (original and companion), which runs without it because Chromium's profile socket path is limited to 107 bytes; `PW_CHROMIUM_PATH` is the only added pass-through variable; `project_files(env, full=False)` adds the approved untracked `create` rows of the public inventory (no untracked-tree scan); `next_inputs(env, evidence, full=True)` projects the whole tracked tree for the exact check; the companion phase uses a 3,072 MiB Next worker heap (1,536 MiB restarted the worker while compiling /chat and /settings) and the empty font mock. Windows behaviour of the existing code paths is unchanged by construction but was not executed here.
+
 
 ## Isolation and cleanup
 
 Each run created a new owned home that was verified, torn down and removed (`Removed owned evaluation home` in every log); process groups for backend, Next and Playwright were confirmed stopped with no forced backend cleanup. Working-tree frontend inputs were hashed before and after (1,036 for the browser phases, 4,646 for the full check) and were unchanged. No real `.env`, `data/`, `multi-user/` or credential was read; no dependency, `package.json` or lockfile change; no install or download. Chromium's temporary profile used the operating system's default temporary directory and was removed by Playwright. Installed `node_modules` caches may have been written through the symlink (ignored directories).
 
-## Logs (SHA-256)
+
+## Earlier run (commit e77efc41), kept as history
+
+The first complete result: companion phase `task-6-companion-browser-green-03-final.log` exit 0 (expected 2, 383.2 s), after `task-6-companion-browser-green-02-final.log` failed on two `workspace/resources` 400s; the full check then failed `perf:check` on six rows (/chat 1088, /co-writer 412, /co-writer/[docId] 516, reading 1287, mastery 1058 and the shared layout growth of about +115 KB), which the lazy loading corrected except the reading row. Those logs are retained and are not superseded as evidence of what happened then.
+
+## Logs (SHA-256), fix round 1
+
+- `task-6-fix1-browser-regression.log`: `4cec1588523224f49b7c98fdaabf8ff90d39ee6584aa294fc084a326535ab8ed`
+- `task-6-fix1-companion-browser.log`: `8cafbadf07b4609f7ecbc431ba451871686192958aca593604926f4359d5ebec`
+- `task-6-fix1-eslint.log`: `719156f9282f8a4b64e25a919dfd99f8f299509d3901061d9ab626e709f64f94`
+- `task-6-fix1-full-check-offline-fonts.log`: `8e01b32ecb8ab573fa3fb11150632460201548919d3574f6a86fc93a21c3ca73`
+- `task-6-fix1-http.log`: `f1aeb50415fcfb32aee251fb596888e8247731192b88cffe684509a6ae3ecb2c`
+- `task-6-fix1-model.log`: `e6f629b888f03f8926d4df1c8c069351723bf81f4eb3d12ba85d26cc33f27e75`
+- `task-6-fix1-storage.log`: `0af17b2a2a365c1228dfbac40d157f511417cfe19d5e3553045282a290822eae`
+- `task-6-fix1-tsc.log`: `2496a64ff30a1238e50fab402fdd3aca350ee65441ab3016dfc009122dcee613`
+
+## Logs (SHA-256), earlier run
 
 - `task-6-architecture-01.log`: `f17fa245e47a915008e4e3fc49ea6c4afc33639d0e49c5ed59cc8aaa5f2944d9`
 - `task-6-baseline-perf-2328e546-01.log`: `4f75424ba9a06d77a191b0dec5e952b6285ee536930e3863152c90f4157395f1`
@@ -182,7 +204,7 @@ Each run created a new owned home that was verified, torn down and removed (`Rem
 
 ## Rulings
 
-Every `progress.md` line containing `Ruling:`, in order, verbatim. Where a line states a cost it is part of the line; no cost was added or removed here.
+Every `progress.md` line containing `Ruling:`, in order, verbatim (22 lines). Where a line states a cost it is part of the line; no cost was added or removed here.
 
 1. Ruling: adapt the skill Task-N extraction privately because approved immutable plan headings are C1-C6; retain exact prose/globalconstraints/inventory/verification and attach the C3 physical-transport supplement to C3. Original approved artifact bytes remain exact. Cost: custom extraction must be checked against source task boundaries and paths before dispatch.
 2. Ruling: reviewed A1 adds deny-only optional expected_principal/expected_workspace plus explicit raw dt_workspace upgrade binding, bounded256/multiplicity/current native equality before accept, and guarded explicit workspace check before reservation. Pin matching guarded runner/socket generation or safely replace idle unbound runner; no extra runtime or v2frame/schema change. Independent transport-scope-preflight-report.md approves from source; public companion_interaction_amendment_01_2026-11-12.md records rationale and3extraC3modifications. Effective50=11C37M2regenerate; frozen47/design/plan/approval exact. Cost: coordinatedbackend/webqualificationonly, stale/unboundconnection recovery, no mixed-version assurance. No code until Slice1gatecloses.
@@ -202,16 +224,15 @@ Every `progress.md` line containing `Ruling:`, in order, verbatim. Where a line 
 16. Ruling: copy keys for new C5 strings are literal English keys (brief and the RED test's "Open conversation" link name require it); C2's existing dotted companion.* keys are reused where they already carry the copy. Cost: "Open conversation" exists under both a dotted and a literal key.
 17. Ruling: owner instruction "commit to work and continue" supersedes the earlier no-commit ruling for this cloud session — commits and pushes go to `work` only, controller-authored; cost: the public branch carries intermediate C5 states (3be43456…b11c10f1) rather than one reviewed snapshot.
 18. Ruling: implementation, test and review work is delegated to Sonnet-high subagents with this session as orchestrator, per owner instruction; reviewer independence preserved (fresh context, never forked) — cost: none to the evidence chain.
+19. Ruling: A12 (controller, under the owner's standing liberty to go beyond the specification where it fixes the product) adds ONE new path, web/features/companion/lazy.tsx, a client-only next/dynamic wrapper for CompanionHost and CompanionConversation, and changes the import line in the three already-approved layouts — the companion renders nothing before its client-side access proof, so deferring its code changes no visible behaviour and removes it from every page's initial scripts. Effective inventory 77 = 12 create, 63 modify, 2 regenerate. Cost: one path beyond the owner-approved 76 that the owner has not individually approved; flagged for the delivery review. Route budgets are NOT changed.
+20. Ruling: the companion access read (GET llm-options?companion_workspace=) retries only HTTP 503 at most twice (300 ms, 1 s), abort-aware, in web/features/companion/access.ts — the server's non-blocking account-policy lock (Slice 1 ruling 6) stays as designed; every other failure still fails closed at once. Cost: a pre-action verify can take up to about 1.3 s longer when the server is busy; no POST is ever retried.
+21. Ruling: the reading-session route's budget overage that pre-dates the companion (1172 KB vs 1160 KB at 2328e546 on this Linux build) is reported to the owner and not fixed or re-budgeted here. Cost: exact `npm run check` may still exit 1 on that one row on this machine after the companion fix.
+22. Ruling: browser evidence on this machine uses Chrome for Testing 153.0.8010.12 under Playwright 1.57.0 via optional PW_CHROMIUM_PATH, and the production build uses next/font's offline mock because there is no network. Cost: not the pinned Chromium 143 build 1200, not the Windows qualification, and layout evidence is on fallback fonts.
 
-Controller rulings in `task-6-cloud-supplement.md` for this resume (verbatim summaries):
+Controller rulings in `task-6-cloud-supplement.md` for this resume (summaries): browser evidence is on Chrome for Testing 153.0.8010.12 under Playwright 1.57.0, not the pinned Chromium 143 build 1200 (cost: a newer engine than the recorded qualification); no network, with the fixture and browser counting refusals (required count zero); commits are made by the controller only; real-Chromium IndexedDB (A7) runs inside the same single companion scenario per project, itemised with `test.step`.
 
-- Browser evidence on this machine is on Chrome for Testing 153.0.8010.12 driven by Playwright 1.57.0, not the pinned Chromium 143 build 1200. Cost: a newer engine than the recorded qualification; results must state it prominently and must not be described as the pinned-browser or Windows qualification.
-- No network. The session proxy variables stay out of the allowlist; the fixture must deny and count non-loopback connections and the browser must block and count external requests; required count zero.
-- Commits are made by the controller only.
-- Real Chromium IndexedDB qualification (A7) runs inside the same single companion scenario per project, itemised with `test.step`.
-
-Proposed for `progress.md` (not written there; for the controller): (a) the Playwright child runs without `TMPDIR` and the Next companion worker uses a 3,072 MiB heap and an empty font mock, cost: the companion phase differs from the original phase in those three test-only settings; (b) `npm run check` was run only through the projection and its offline-font build uses a private font hook, cost: the build is not byte-identical to one with network fonts, though no budget or source differs; (c) the 503 and 400 transients are counted and recovered by reload in the audit, cost: a reload-recovered 503 hides nothing but does mean the audit tolerates up to three of them per wait.
+Proposed for `progress.md` (not written there; for the controller): (a) the Playwright child of both browser phases runs without `TMPDIR`; the companion phase additionally uses a 3,072 MiB Next worker heap and an empty font mock (cost: the companion phase differs from the original phase in those settings; the original phase differs only by `TMPDIR`); (b) the audit has no reload recovery and fails on any unexplained non-2xx answer (cost: a persistent projection 503 now fails the run instead of being masked); (c) `npm run check` is reported only as run, exit 1.
 
 ## Review dispositions and what remains
 
-C1 to C5 have independent reviews recorded by the controller. The only review text read for this file is `task-5-fix1-review.md` (C5 round 1: approved, 0 Critical, 0 Important, 3 Minor). This C6 slice has had no independent review yet. Remaining AVEN execution, Step 5 and qualification gates, speech hardware, provider quality, billing and remote cancellation are outside this evidence. Stop for owner review at the delivery gate.
+C1 to C5 have independent reviews recorded by the controller; the only review text read for this file besides the C6 review is `task-5-fix1-review.md` (C5 round 1: approved, 0 Critical, 0 Important, 3 Minor). The C6 review (`task-6-review.md`, e77efc41) findings are dispositioned in `task-6-report.md` (fix round 1). This fix round has not had an independent re-review yet. Remaining AVEN execution, Step 5 and qualification gates, speech hardware, provider quality, billing and remote cancellation are outside this evidence. Stop for owner review at the delivery gate.

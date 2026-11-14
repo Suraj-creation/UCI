@@ -33,8 +33,23 @@ const EXPECTED_MUTATIONS = new Set([
   'POST /api/auth/login', 'POST /api/auth/logout',
   'PUT /api/settings/draft', 'PUT /api/settings/ui', 'DELETE /api/settings/draft',
 ])
-// Legacy shell reads the five mounted real routers do not serve (fixture returns 404).
+// Paths served by routers the fixture really mounts. Anything else under /api is a legacy shell
+// read the fixture does not serve: FastAPI answers it with exactly {"detail":"Not Found"}.
 const MOUNTED = /^\/api\/(auth|settings|sessions|voice|responsibilities|task-board|evaluation-)/
+type Failure = { phase: string; method: string; path: string; status: number; detail: string }
+const key = (f: Failure) => `${f.phase}: ${f.method} ${f.path} ${f.status}${f.detail ? ' ' + f.detail : ''}`
+// Candidate only: it is proven unrouted below by probing the path (FastAPI's exact unrouted body).
+const isLegacyUnrouted = (f: Failure) => f.method === 'GET' && !MOUNTED.test(f.path) && f.status === 404
+const isProjection503 = (f: Failure) => f.method === 'GET' && f.path === '/api/settings/llm-options' && f.status === 503
+const isResources400 = (f: Failure) => f.method === 'GET' && f.path === '/api/settings/workspace/resources' && f.status === 400
+// Denials the scenario itself provokes (account switch step), by exact path and status only.
+// Bob visits Alice's workspace: the real routes deny it. Exact phase, method, path and status;
+// the 404 additionally carries the native reason.
+const EXPECTED_DENIALS = new Set<string>([
+  'bob: GET /api/responsibilities/v1/availability 403',
+  'bob: GET /api/sessions 404',
+])
+const MAX_RESOURCES_400 = 4
 
 async function read<T = Json>(api: APIRequestContext, url: string): Promise<T> {
   const response = await api.get(url, { maxRedirects: 0 })
@@ -87,17 +102,23 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
     trace.push({ label, ...data })
     writeFileSync(info.outputPath('observations.json'), JSON.stringify(trace, null, 2))
   }
-  const capture = (name: string, target: Page = page, masks: Locator[] = []) =>
-    target.screenshot({
+  // A picture is evidence only of what is on screen: a visible landmark of the real content is
+  // required first, so a blank or loading page cannot be recorded silently.
+  const capture = async (name: string, landmark: Locator | null, target: Page = page, masks: Locator[] = []) => {
+    if (landmark) await expect(landmark, `capture ${name}: landmark`).toBeVisible({ timeout: 60_000 })
+    await target.screenshot({
       path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled', mask: masks,
       // The Next development overlay is not product UI. It is hidden for every picture.
       style: 'nextjs-portal { display: none !important }',
     })
+  }
 
   // ---- Isolation observers: foreign network, mutations, voice, canonical feed, console.
   const external: string[] = []
   const mutations: string[] = []
-  const failures: string[] = []
+  const failures: Failure[] = []
+  let phase = 'alice'
+  const consoleKinds: Record<string, number> = {}
   const voice: string[] = []
   const canonical: { events: number; commands: number; availability: number } = { events: 0, commands: 0, availability: 0 }
   const ledger: { method: string; path: string; query: Record<string, string> }[] = []
@@ -117,31 +138,33 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       if (url.pathname === '/api/responsibilities/v1/commands') canonical.commands++
       if (url.pathname === '/api/responsibilities/v1/availability') canonical.availability++
     })
-    target.on('response', response => {
+    target.on('response', async response => {
       const url = new URL(response.url())
-      if (url.pathname.startsWith('/api/') && response.status() >= 400)
-        failures.push(`${response.request().method()} ${url.pathname} ${response.status()}`)
+      if (!url.pathname.startsWith('/api/') || response.status() < 400) return
+      let detail = ''
+      try {
+        const body = await response.json()
+        detail = String(body?.detail ?? body?.error?.code ?? '').slice(0, 80)
+      } catch { /* not JSON */ }
+      failures.push({ phase, method: response.request().method(), path: url.pathname, status: response.status(), detail })
     })
     target.on('pageerror', error => pageErrors.push(error.message.slice(0, 200)))
-    target.on('console', message => { if (message.type() === 'error') consoleErrors++ })
+    target.on('console', message => {
+      if (message.type() !== 'error') return
+      consoleErrors++
+      // A failed resource names its URL; group those by path so the dominant cause is visible.
+      const source = message.location().url
+      const kind = /Failed to load resource/.test(message.text()) && source
+        ? 'resource ' + new URL(source).pathname + ' ' + message.text().replace(/^.*status of /, '').slice(0, 24)
+        : message.text().slice(0, 100)
+      consoleKinds[kind] = (consoleKinds[kind] ?? 0) + 1
+    })
   }
   observe(page)
-  // The companion projection fails closed with 503 when the native control bus is busy
-  // (non-blocking by design). The page has no retry until refocus, so a real user reloads.
-  // Each such recovery is counted and reported; it is never silent.
-  let recoveries = 0
-  const projection503 = () => failures.filter(f => f === 'GET /api/settings/llm-options 503').length
-  const recover = async <T,>(target: Page, attempt: () => Promise<T>): Promise<T> => {
-    for (let tries = 0; ; tries++) {
-      const seen = projection503()
-      try { return await attempt() } catch (error) {
-        if (tries >= 3 || projection503() === seen) throw error
-        recoveries++
-        log('reload after transient projection 503', { tries, total: recoveries })
-        await target.reload({ waitUntil: 'domcontentloaded' })
-      }
-    }
-  }
+  // The page retries a busy (503) projection itself. The audit adds no reload recovery: a wait that
+  // still fails fails the run. The 503 answers are counted and reported per project.
+  const projection503 = () => failures.filter(isProjection503).length
+  const recover = <T,>(_target: Page, attempt: () => Promise<T>): Promise<T> => attempt()
   const hmr = new URL('/_next/webpack-hmr', owned)
   hmr.protocol = 'ws:'
   const turnSocket = new URL('/ws', owned)
@@ -269,6 +292,14 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   })
 
   const sockets = watchSockets(page)
+  // The conditional draft write starts with a forced account check. Wait for that positive signal,
+  // queue a read behind any write transaction on the same store, then a short bounded settle.
+  const authReads = () => ledger.filter(r => r.path === '/api/auth/status').length
+  const settledAfterWrite = async (authBefore: number) => {
+    await expect.poll(authReads, { timeout: 30_000 }).toBeGreaterThan(authBefore)
+    await savedDrafts()
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)))
+  }
   const chatUrl = (id = '') => `/chat${id ? '/' + encodeURIComponent(id) : ''}?dt_workspace=${encodeURIComponent(ws)}`
   const draftKey = (account: Account, workspace: string, route = '/chat') => `${account.uid}:${workspace}:${route}`
   const baseline = { turns: 0 }
@@ -325,8 +356,12 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       } finally { await anonymous.dispose() }
       await page.goto(chatUrl(), { waitUntil: 'domcontentloaded' })
       await expect(page).toHaveURL(/\/login/)
+      // The sign-in form is the positive readiness signal; only then is "no launcher" meaningful.
+      const form = page.getByLabel('Email or username')
+      await expect(form).toBeVisible({ timeout: 90_000 })
+      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
       await expect(launcher()).toHaveCount(0)
-      await capture('login-denied', page, [page.getByLabel('Email or username'), page.getByLabel('Password', { exact: true })])
+      await capture('login-denied', form, page, [form, page.getByLabel('Password', { exact: true })])
     })
 
     await test.step('native login with a temporary account; settings shows one launcher and an explicit handoff', async () => {
@@ -346,7 +381,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(sockets).toHaveLength(0)
       expect(ledger.some(r => r.path === '/api/settings/llm-options' && r.query.companion_workspace === ws && r.query.dt_workspace === ws)).toBe(true)
       expect(mutations.filter(m => m.includes('/api/sessions'))).toEqual([])
-      await capture('settings-handoff')
+      await capture('settings-handoff', panel())
       await closeButton().click()
       await expect(panel()).toHaveCount(0)
       await expect(launcher()).toBeFocused()
@@ -360,7 +395,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await launcher().click()
       await expect(panel().getByRole('button', { name: 'Open conversation', exact: true })).toBeVisible()
       await expect(panel().getByRole('textbox')).toHaveCount(0)
-      await capture('utility-handoff')
+      await capture('utility-handoff', panel())
       await closeButton().click()
       expect(sockets).toHaveLength(0)
     })
@@ -387,8 +422,18 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
 
     await test.step('model choice, missing speech reasons and the scoped tracking link', async () => {
       const select = model()
-      if ((await select.inputValue()) === '') await select.selectOption(JSON.stringify([pair.profile_id, pair.model_id]))
-      await expect(select).toHaveValue(JSON.stringify([pair.profile_id, pair.model_id]))
+      const pairValue = JSON.stringify([pair.profile_id, pair.model_id])
+      const preselected = (await select.inputValue()) === pairValue
+      // A model choice is required: with text but no model Send stays disabled.
+      await draftBox().fill('Model choice probe')
+      await select.selectOption('')
+      await expect(select).toHaveValue('')
+      await expect(sendButton()).toBeDisabled()
+      await select.selectOption(pairValue)
+      await expect(sendButton()).toBeEnabled()
+      await draftBox().fill('')
+      await expect(select).toHaveValue(pairValue)
+      log('model choice required', { nativelyPreselected: preselected, sendDisabledWithoutModel: true })
       await expect(select.locator('option:checked')).toHaveText(`${fixture.companion.model_name} · ${fixture.companion.profile_name}`)
       await expect(panel().getByText('Recording is unavailable for this account')).toBeVisible()
       await expect(panel().getByRole('button', { name: 'Record a message' })).toHaveCount(0)
@@ -447,7 +492,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await expect(panel().getByRole('status')).toContainText('Draft ready')
       expect(starts(sockets)).toHaveLength(0)
       const before = await counters()
-      await capture('draft')
+      await capture('draft', panel())
       await sendButton().click()
       await expect.poll(() => starts(sockets).length).toBe(1)
       const start = starts(sockets)[0].json
@@ -473,7 +518,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await expect(panel().getByRole('status')).toContainText('Ready')
       await expect(panel().getByText('Recording is unavailable for this account')).toBeVisible()
       await expect(panel().getByText('Speech playback is unavailable for this account')).toBeVisible()
-      await capture('reply-promoted')
+      await capture('reply-promoted', panel().getByText(fixture.companion.reply, { exact: true }))
       expect(starts(sockets)).toHaveLength(1)
     })
 
@@ -494,7 +539,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await expect(main.getByText(fixture.companion.reply, { exact: true }).first()).toBeVisible()
       expect(voice).toEqual([])
       expect(await page.evaluate(() => (window as unknown as { __mic: number }).__mic)).toBe(0)
-      await capture('ordinary-chat')
+      await capture('ordinary-chat', main.getByText(text + edit, { exact: true }).last())
       log('native rows', { user: 1, assistant: 1, sessionStatus: detail.status })
     })
 
@@ -586,7 +631,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
           for (const [i, first] of names.entries()) for (const second of names.slice(i + 1))
             expect(intersects(boxes[first], boxes[second]), `${label}: ${first} overlaps ${second}`).toBe(false)
         }
-        await capture('layout-' + label)
+        await capture('layout-' + label, panel())
         rows.push({ label, size, dialog, close: boxes.close, send: boxes.send, launcher: launcherBox })
         await draftBox().fill('')
         await closeButton().click()
@@ -601,7 +646,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         const padding = await panel().evaluate(el => parseFloat(getComputedStyle(el).paddingBottom))
         expect(padding).toBeGreaterThanOrEqual(34)
         insetOutcome = `bottom 34px inset applied; dialog padding-bottom ${padding}px`
-        await capture('layout-safe-area')
+        await capture('layout-safe-area', panel())
         await closeButton().click()
         await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top: 0, left: 0, right: 0, bottom: 0 } } as never)
       } catch (error) {
@@ -631,7 +676,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(send.y + send.height).toBeLessThanOrEqual(shrunk.height + 0.5)
       await draftBox().fill('')
       await expect(draftBox()).toBeFocused()
-      await capture('layout-visual-viewport')
+      await capture('layout-visual-viewport', panel())
       await page.setViewportSize(project)
       await closeButton().click()
       await cdp.detach().catch(() => {})
@@ -658,10 +703,13 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         for (const button of toolbar) expect(intersects(button, rail), 'unsaved toolbar versus launcher').toBe(false)
         const viewport = page.viewportSize()!
         for (const button of toolbar) expect(button.x + button.width).toBeLessThanOrEqual(viewport.width + 0.5)
-        await capture(`settings-unsaved-${code}`)
+        await capture(`settings-unsaved-${code}`, bar)
         await bar.locator('button').last().click()
         await expect(bar).toHaveCount(0, { timeout: 60_000 })
-        await capture(`settings-saved-${code}`)
+        // Applying reloads the settings; capture only the loaded page (its selector is back).
+        await expect(select).toBeVisible({ timeout: 60_000 })
+        await expect(select).toHaveValue(code)
+        await capture(`settings-saved-${code}`, page.getByRole('heading', { level: 1 }))
         const label = (await page.locator('[data-companion-rail] button').getAttribute('aria-label')) ?? ''
         return { toolbar: toolbar.length, rail, label }
       }
@@ -691,7 +739,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
             expect(b.x).toBeGreaterThanOrEqual(0)
             expect(b.x + b.width).toBeLessThanOrEqual(size.width + 0.5)
           }
-          await capture(`translated-${code}-${size.width}`)
+          await capture(`translated-${code}-${size.width}`, panel())
           results.push({ code, size, fit, settings })
           await panel().getByRole('button').first().click()
           await expect(panel()).toHaveCount(0)
@@ -727,7 +775,9 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         await sidebar('Responsibilities', raced)
         await expect(raced).toHaveURL(/\/responsibilities/)
         release()
-        await raced.waitForTimeout(2500)
+        // Positive condition: the gated socket really opens; the adapter then still writes nothing.
+        await expect.poll(() => racedSockets.length, { timeout: 30_000 }).toBe(1)
+        await raced.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)))
         expect(starts(racedSockets)).toHaveLength(0)
         expect((await counters()).engine_turns).toBe(turnsBefore)
         const list = await read<{ sessions: Json[] }>(api, `/api/sessions?dt_workspace=${ws}`)
@@ -743,7 +793,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await expect(main.getByText('Race probe message').first()).toBeVisible({ timeout: 90_000 })
       await expect(main.getByText('Not sent')).toBeVisible()
       await expect(main.getByRole('button', { name: 'Retry' })).toBeVisible()
-      await capture('unsent-native-row')
+      await capture('unsent-native-row', main.getByText('Not sent'))
       await main.getByRole('button', { name: 'Discard unsent draft' }).click()
       await expect(main.getByText('Race probe message')).toHaveCount(0)
       log('unsent native row', { retained: true, discardedByUser: true })
@@ -758,7 +808,8 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await clearOps()
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(pageComposer()).toBeVisible({ timeout: 90_000 })
-      await page.waitForTimeout(1500)
+      // No positive completion signal exists for "nothing happened": a short bounded settle.
+      await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1000)))
       expect(await draftOps()).toEqual([])
       const first = await savedDrafts()
       expect(first.version).toBe(1)
@@ -824,9 +875,10 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await rawDraftWrite(key, rewrite)
       await clearOps()
       const turnsBeforeAbort = (await counters()).engine_turns
+      const authBeforeAbort = authReads()
       await pageSend().click()
       await expect.poll(async () => (await counters()).engine_turns, { timeout: 60_000 }).toBe(turnsBeforeAbort + 1)
-      await page.waitForTimeout(1500)
+      await settledAfterWrite(authBeforeAbort)
       expect(await draftOps()).toEqual([])
       expect((await savedDrafts()).rows).toEqual([[key, rewrite]])
       log('A7 stale revision abort', { deletes: 0, survivingRevision: 'newer rewrite' })
@@ -840,9 +892,10 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await rawDraftWrite(key, rewrite)
       await clearOps()
       const turnsBeforeRecreate = (await counters()).engine_turns
+      const authBeforeRecreate = authReads()
       await pageSend().click()
       await expect.poll(async () => (await counters()).engine_turns, { timeout: 60_000 }).toBe(turnsBeforeRecreate + 1)
-      await page.waitForTimeout(1500)
+      await settledAfterWrite(authBeforeRecreate)
       expect(await draftOps()).toEqual([])
       expect((await savedDrafts()).rows).toEqual([[key, rewrite]])
       log('A7 delete and recreate abort', { deletes: 0 })
@@ -861,6 +914,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const before = (await savedDrafts()).rows
       expect(before.map(([k]) => k)).toEqual([draftKey(fixture.alice, other)])
       await signOut()
+      phase = 'bob'
       // Bob: no assignment, so no launcher on his own workspace, and nothing of Alice's content.
       await login(fixture.bob, '/chat')
       await page.goto('/chat', { waitUntil: 'domcontentloaded' })
@@ -871,7 +925,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await expect(page.getByText("Your account doesn't have an LLM model assigned yet.")).toBeVisible({ timeout: 90_000 })
       await expect(pageComposer()).toHaveCount(0)
       await expect(launcher()).toHaveCount(0)
-      await capture('bob-locked')
+      await capture('bob-locked', page.getByText("Your account doesn't have an LLM model assigned yet."))
       expect((await savedDrafts()).rows).toEqual(before)
       for (const route of [`/api/sessions/${sessionId}?dt_workspace=${ws}`, `/api/sessions?dt_workspace=${ws}`,
         `/api/settings/llm-options?companion_workspace=${ws}`]) {
@@ -880,11 +934,12 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         expect(await denial.text()).not.toContain(text)
       }
       await page.goto(chatUrl(sessionId), { waitUntil: 'domcontentloaded' })
-      await page.waitForTimeout(3000)
+      await expect(page.getByText("Your account doesn't have an LLM model assigned yet.")).toBeVisible({ timeout: 90_000 })
       await expect(launcher()).toHaveCount(0)
       expect(await page.locator('body').innerText()).not.toContain(text + edit)
-      await capture('denied-private-route')
+      await capture('denied-private-route', page.getByText("Your account doesn't have an LLM model assigned yet."))
       await signOut()
+      phase = 'alice'
       await login(fixture.alice, chatUrl(sessionId))
       await ensureLauncher()
       await expect(panel()).toHaveCount(0)
@@ -910,28 +965,47 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(canonical.commands).toBe(0)
       expect(pageErrors).toEqual([])
       expect([...new Set(mutations)].filter(m => !EXPECTED_MUTATIONS.has(m))).toEqual([])
-      // Legacy shell read that answers 400 while the workspace is busy (a real WorkspaceError);
-      // counted and reported, like the projection 503, never silent.
-      const shellBusy = failures.filter(f => f === 'GET /api/settings/workspace/resources 400').length
-      const unexpected = failures.filter(f => f !== 'GET /api/settings/llm-options 503'
-        && f !== 'GET /api/settings/workspace/resources 400').filter(f => {
-        const [method, route, status] = f.split(' ')
-        return !(method === 'GET' && !MOUNTED.test(route) && status === '404')
-          && !(status === '404' || status === '403' || status === '401')
-      })
-      expect(unexpected).toEqual([])
+      // Every non-2xx answer is itemised by phase, method, path, status and detail. Allowed: (a) GETs of
+      // paths no mounted router serves, which FastAPI answers with exactly {"detail":"Not Found"};
+      // (b) the projection 503, which the page retries and which is counted; (c) a capped legacy 400;
+      // (d) the exact denials listed in EXPECTED_DENIALS. Everything else fails the run.
+      await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 300))) // let in-flight response bodies be read
+      const shellBusy = failures.filter(isResources400).length
+      const explained = (f: Failure) => isLegacyUnrouted(f) || isProjection503(f) || isResources400(f)
+        || EXPECTED_DENIALS.has(`${f.phase}: ${f.method} ${f.path} ${f.status}`)
+      // Prove, per distinct path, that the legacy candidates are really unrouted: the exact FastAPI body.
+      const legacyPaths = [...new Set(failures.filter(isLegacyUnrouted).map(f => f.path))].sort()
+      const unrouted: Record<string, string> = {}
+      for (const legacy of legacyPaths) {
+        const probe = await api.get(legacy + '?dt_workspace=' + ws, { maxRedirects: 0 })
+        unrouted[legacy] = probe.status() + ' ' + (await probe.text())
+        expect(unrouted[legacy], legacy).toBe('404 {"detail":"Not Found"}')
+      }
+      const bobSessions = failures.filter(f => f.phase === 'bob' && f.path === '/api/sessions' && f.status === 404)
+      for (const f of bobSessions) expect(f.detail).toBe('The workspace is no longer registered for this user.')
+      const unexplained = failures.filter(f => !explained(f)).map(key)
+      const itemised: Record<string, number> = {}
+      for (const f of failures) itemised[key(f)] = (itemised[key(f)] ?? 0) + 1
+      log('non-2xx responses itemised', { itemised, legacyUnroutedProbe: unrouted })
+      expect(unexplained).toEqual([])
+      expect(shellBusy).toBeLessThanOrEqual(MAX_RESOURCES_400)
+      const counts = {
+        project, engineTurns: finalState.engine_turns - baseline.turns, outbound: finalState.outbound_attempts,
+        external: external.length, voice: voice.length, commands: canonical.commands, consoleErrors,
+        transientProjection503: projection503(), resources400: shellBusy, reloadRecoveries: 0,
+        legacyUnrouted404: failures.filter(isLegacyUnrouted).length, otherNon2xx: failures.filter(f => !isLegacyUnrouted(f)).map(key),
+      }
+      // The runner prints this line per project from the JSON report.
+      console.log('COMPANION_COUNTS ' + JSON.stringify(counts))
       log('qualification', {
         project, browser: browser.version(), viewport: page.viewportSize(), engineTurns: finalState.engine_turns - baseline.turns,
         outbound: finalState.outbound_attempts, external, voice, canonical, mutations: [...new Set(mutations)].sort(),
-        consoleErrors, transientProjection503: projection503(), transientWorkspaceResources400: shellBusy, reloadRecoveries: recoveries, failedReadsByStatus: failures.reduce<Record<string, number>>((acc, f) => {
-          const status = f.split(' ')[2]
-          acc[status] = (acc[status] ?? 0) + 1
-          return acc
-        }, {}),
+        consoleErrors, consoleKinds: Object.entries(consoleKinds).sort((x, y) => y[1] - x[1]).slice(0, 8),
+        transientProjection503: projection503(), transientWorkspaceResources400: shellBusy, reloadRecoveries: 0,
       })
     })
   } catch (error) {
-    await capture('failure').catch(() => {})
+    await capture('failure', null).catch(() => {})
     log('failure', { location: page.url().split('?')[0], external, mutations, voice, pageErrors })
     throw error
   }

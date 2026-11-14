@@ -183,7 +183,13 @@ class CompanionPatches:
         context_builder.ContextBuilder = Builder
         return self
 
+    saved = None
+    restored = None
+
     def __exit__(self, *exc):
+        if self.saved is None:  # never entered: nothing was patched
+            self.restored = True
+            return
         title_service, title, module, builder = self.saved
         title_service._maybe_generate_session_title = title
         module.ContextBuilder = builder
@@ -271,18 +277,23 @@ def make_app(home, mode="responsibility", observations=None):
             yield
         finally:
             streams.close()
-            await owner.close()
-            SQLiteLedger.command_result = lookup
-            if registry:
-                # Every owned turn runtime drains before the process may report shutdown.
-                await registry.close(drain_timeout_seconds=5.0)
-                await container.coordinator.close()
-                set_application_container(None)
-                patches.__exit__(None, None, None)
-                observations.patches_restored = patches.restored
-                summary = home / "companion-fixture-summary.json"
-                summary.write_text(json.dumps(observations.snapshot()), encoding="utf-8")
-            print("Streams and retained-store owner closed", os.getpid())
+            try:
+                await owner.close()
+            finally:
+                SQLiteLedger.command_result = lookup
+                if registry:
+                    # Restore the patches and write the summary even if a close below raises.
+                    try:
+                        # Every owned turn runtime drains before the process may report shutdown.
+                        await registry.close(drain_timeout_seconds=5.0)
+                        await container.coordinator.close()
+                    finally:
+                        set_application_container(None)
+                        patches.__exit__(None, None, None)
+                        observations.patches_restored = patches.restored
+                        summary = home / "companion-fixture-summary.json"
+                        summary.write_text(json.dumps(observations.snapshot()), encoding="utf-8")
+                print("Streams and retained-store owner closed", os.getpid())
 
     app = FastAPI(lifespan=lifespan)
     app.state.application_container = container
