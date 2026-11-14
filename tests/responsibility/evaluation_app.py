@@ -277,8 +277,10 @@ def make_app(home, mode="responsibility", observations=None):
             yield
         finally:
             streams.close()
+            closed = False
             try:
                 await owner.close()
+                closed = True
             finally:
                 SQLiteLedger.command_result = lookup
                 if registry:
@@ -293,7 +295,8 @@ def make_app(home, mode="responsibility", observations=None):
                         observations.patches_restored = patches.restored
                         summary = home / "companion-fixture-summary.json"
                         summary.write_text(json.dumps(observations.snapshot()), encoding="utf-8")
-                print("Streams and retained-store owner closed", os.getpid())
+                if closed:  # as before: reported only when the owner really closed
+                    print("Streams and retained-store owner closed", os.getpid())
 
     app = FastAPI(lifespan=lifespan)
     app.state.application_container = container

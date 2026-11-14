@@ -27,7 +27,7 @@ Heavy commands were serialized. Every child had a fresh existing isolated home a
 | HTTP group (fixture touched) | `--phase http` | `task-6-fix1-http.log` | exit 0: 38 passed |
 | Companion phase, final | `--phase companion-browser` | `task-6-fix1-companion-browser.log` | exit 0: Playwright expected 2, unexpected 0, skipped 0, flaky 0, one worker, zero retries, 270.4 s; fixture summary outbound 0, engine turns 8, patches restored true; 1,037 projected inputs verified unchanged; home removed |
 | Original responsibility browser regression | `--phase browser` | `task-6-fix1-browser-regression.log` | exit 0: expected 2, unexpected 0, skipped 0, flaky 0, 89.3 s |
-| Exact `npm run check` through the full projection, offline font hook | private driver `task-6-check-driver.py --offline-fonts` (SHA-256 of the driver with that option: see the report) | `task-6-fix1-full-check-offline-fonts.log` | **exit 1.** check:fast passed; `npm run build` passed; `npm run perf:check` failed one row only: the reading session route, 1199 KB / budget 1160 KB |
+| Exact `npm run check` through the full projection, offline font hook | private driver `task-6-check-driver.py --offline-fonts` (SHA-256 `2bca622eee052932c1fb45f163dca93dd92a1ef3a63b2620d9204f97bfd63e96`) | `task-6-fix1-full-check-offline-fonts.log` | **exit 1.** check:fast passed; `npm run build` passed; `npm run perf:check` failed one row only: the reading session route, 1199 KB / budget 1160 KB |
 | Typecheck | `npx tsc --noEmit -p tsconfig.json` in `web/` | `task-6-fix1-tsc.log` | exit 0 |
 | Lint of the audit and the Playwright config | `npx eslint tests/e2e/companion.audit.ts playwright.config.ts` | `task-6-fix1-eslint.log` | exit 0, no findings |
 
@@ -48,7 +48,43 @@ Run only through the runner's projection (whole tracked tree plus approved creat
 
 Attribution, stated plainly: the reading route had 1 KB of headroom (1159 of 1160) before any AVEN work; Slice 1 added about 13 KB (already over budget at 2328e546); the companion's layout-level chat adapter adds about 27 KB after lazy loading of the panel (1172 to 1199). The other five rows that failed in the earlier run now pass because the panel is loaded after hydration (controller commit f62ad903). **The reading-route budget is an open owner decision: it is not fixed or re-budgeted here, and `npm run check` does not exit 0 on this machine because of it.** The pre-Slice-1 column is from the controller's `final-baseline-perf-410c8290-01.log`; the 2328e546 column is from this task's `task-6-baseline-perf-2328e546-01.log`; both use the same build, budgets and offline fonts.
 
-## Companion scenario evidence (final run `task-6-fix1-companion-browser.log`)
+## Fix round 2 (re-review `task-6-fix1-review.md`, HEAD e1de430d)
+
+Only the audit (`companion.audit.ts`) and the fixture teardown changed; no product or web source outside the audit changed, so **the full `npm run check` was not rerun** and `task-6-fix1-full-check-offline-fonts.log` remains its evidence (exit 1, the reading-session row only). The audit lives under `tests/e2e`, outside Vitest, the build and the performance budgets, and its type check and lint were rerun.
+
+### Three consecutive final `--phase companion-browser` runs
+
+| Run | Log | Playwright | Fixture summary | desktop: 503 / Bob denials (unreadable detail) / console errors | mobile: 503 / Bob denials (unreadable) / console errors |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `task-6-fix2-companion-final-run1.log` | exit 0, expected 2, unexpected/skipped/flaky 0, 210.4 s | outbound 0, engine turns 8, patches restored | 6 / 3 (1) / 479 | 3 / 3 (1) / 493 |
+| 2 | `task-6-fix2-companion-final-run2.log` | exit 0, expected 2, 0/0/0, 203.7 s | same | 1 / 3 (1) / 486 | 2 / 3 (1) / 482 |
+| 3 | `task-6-fix2-companion-final-run3.log` | exit 0, expected 2, 0/0/0, 203.0 s | same | 1 / 3 (1) / 481 | 2 / 3 (1) / 501 |
+
+In every project of every run: engine turns 4, outbound 0, external requests 0, voice requests 0, canonical commands 0, `workspace/resources` 400 count 0, reload recoveries 0. Legacy unrouted 404 reads per project 464 to 491 (all 13 pinned paths).
+
+Earlier attempts in this round, all kept and none counted as part of the series: `task-6-fix2-companion-run1.log` (both projects failed at a new storage assertion: Alice's session id remains in browser storage after the account switch, see N1), `task-6-fix2-companion-series2-run1.log` (both projects failed: the page-side detail of Bob's availability 403 was unreadable and was compared against a live probe), `task-6-fix2-companion-series2-run2.log` (aborted by me mid-run because I edited the audit; not a result). The series was restarted from run 1 on the final code.
+
+Other phases this round (fixture touched): `--phase browser` `task-6-fix2-browser-regression.log` exit 0, expected 2, unexpected/skipped/flaky 0, 80.8 s; `--phase http` `task-6-fix2-http.log` 38 passed; `--phase storage` `task-6-fix2-storage.log` 171 passed; tsc `task-6-fix2-tsc-final.log` and eslint `task-6-fix2-eslint-final.log` exit 0, no findings. (An intermediate tsc/eslint pair for an earlier audit state was superseded and deleted by mistake; the final pair above covers the final file.)
+
+### N1: why Bob's page asked for Alice's session, and the persisted state found on the way
+
+Cause, from the request trace (CDP `Network.requestWillBeSent` with document URL and initiator, recorded as `bob request trace` in every run): every Bob-phase request to `/api/sessions` or `/api/responsibilities/v1/availability` is issued by `apiFetch` (`shared/api/client.ts`) from a script on the page's own document, and **all requests that name Alice's session come from the document `/chat/<alice session>` after the audit itself navigated Bob there** (`page.goto(chatUrl(sessionId))` in the account-switch step); the requests made earlier by Bob's own `/chat` pages (before that navigation) named none (asserted, so a state-driven request would fail the run). Whether the session-detail request (`GET /api/sessions/<id>`) fires before the lock screen replaces the page is timing: it fired in the re-reviewer's run and in none of the six traced project runs here. The server's 404 "The workspace is no longer registered for this user." is the correct denial (the live probe of Bob against the session list and detail routes returns that reason, asserted).
+
+Persisted client state does cross principals in the same browser profile, but it did not cause the requests: after the account switch `localStorage` still contains `dt:chat:capability-config:<alice session id>` (a default form configuration, no message text, asserted) written by the legacy chat page (`web/features/chat/components/ChatWorkspace.tsx`, `capabilityConfigStorageKey`), which is not scoped by principal; Alice's failed-submission markers are namespaced by her principal. **Defect outside the C6 paths (not product-fixed here):** an opaque session id (and that session's form configuration) of one account remains readable under an unscoped key by the next account that signs in on the same profile. Reproduction: sign in as account A, open a conversation (`/chat/<id>`), sign out, sign in as B, read `localStorage`. Severity: low (no message content), pre-existing, not part of the companion.
+
+The audit allows exactly `bob: GET /api/sessions/<alice session> 404`, `bob: GET /api/sessions 404` (verbatim reason) and `bob: GET /api/responsibilities/v1/availability 403`, at most 4 together; page-side details that the browser could no longer read (the page navigated away; 1 per project per run) are counted and not compared, readable ones must equal the oracle.
+
+### N2 to N8
+
+- N2: the 13 expected unrouted legacy paths are pinned in the audit; a 14th unmounted call fails the run (it would be unexplained).
+- N3: Bob's availability 403 is bounded (the four-denial cap) and its detail must equal what the real route answers Bob in a live probe (`access_denied`), when readable.
+- N4: the remaining timers are four, all bounded and commented: three negative-proof settles ("nothing happened" has no completion signal: 1,000 ms for the known-absent draft write, 500 ms in each of two conditional-write proofs after a positive wait on the forced account check and a read barrier on the store, 500 ms after the gated socket opens) and one 300 ms plumbing wait before the final accounting. The gated-socket step now asserts that **no socket exists on the page while gated** and that exactly one appears after release; what that proves is that the gate held the connection until released and that the adapter then wrote no start frame, no engine turn and no session row. The native "Not sent" row remains the evidence that the text was kept.
+- N5: the stale isolation numbers, the driver hash and the two controller logs are corrected in this file (hashes below).
+- N6: the default teardown prints "owner closed" only after `owner.close()` succeeded, as before; storage 171 and HTTP 38 pass.
+- N7: the identity wrapper `recover` is removed.
+- N8: the projection 503 count per project is capped at 6 (one access cycle can answer three times; two exhausted cycles); observed per project across runs: 1, 3, 4 (earlier) and 6, 3, 1, 2, 1, 2 (this series; the first desktop run reached the cap exactly). The count is reported each run (table above).
+
+## Companion scenario evidence (fix round 1 run `task-6-fix1-companion-browser.log`)
 
 Exactly two Playwright projects, `companion-desktop` (Desktop Chrome, 1280x720) and `companion-mobile` (Pixel 7, 412x839), one worker, zero retries, one scenario each as `test.step` blocks.
 
@@ -81,18 +117,18 @@ Steps and what they establish:
 - Send, then minimise at once, then leave the page before a deliberately gated physical write: no `start_turn` frame, no engine turn, no session row; the text stays in the native conversation as "Not sent / Retry / Discard unsent draft" and the user discards it.
 - Real-Chromium IndexedDB (A7), draft store `deeptutor-workspace-drafts` v1: no write on a known-absent record; a real workspace switch produces one revisioned CAS put, one transfer put and one delete (revision is a UUID v4, source key absent); a later lifetime restores without patching; the round trip creates a new revision and one copy; a legacy unversioned record is restored unpatched and cleared by exactly one delete at admission; a second document's same-text rewrite (new revision) and a delete-and-recreate each leave the newer record untouched (0 deletes). Not exercised: failed or unknown IndexedDB restore, and a deferred replacement principal or path (these need timing control a real browser does not offer).
 
-Screenshots (login inputs masked, synthetic data, scoped output paths, Next development badge hidden, **fallback font**) and observation files are retained privately in `task-6-evidence-companion-fix1/results/*`. Every capture now first requires a visible landmark of the real content (login form, loaded settings heading and selector, dialog, transcript text, lock message). All 54 pictures were checked programmatically for blank or near-uniform content (none) and the login-denied and saved-settings pictures were viewed. Hashes:
+Screenshots (login inputs masked, synthetic data, scoped output paths, Next development badge hidden, **fallback font**) and observation files of the last of the three final runs are retained privately in `task-6-evidence-companion-fix2/results/*`. Every capture first requires a visible landmark of the real content. All 54 pictures were checked programmatically for blank or near-uniform content (none). Hashes (fix round 2, run 3):
 
 - `companion-desktop/bob-locked.png`: `59a76860987b142416dcbe006be31409a74e3eb811aadc851e2dbb9400fe545b`
 - `companion-desktop/denied-private-route.png`: `35bd6962e01e35dacd7155a7b1c7b9d813bb3992f25fef5707b14152cf686f8c`
 - `companion-desktop/draft.png`: `7b07cfe77171f85361193c15da654f5887cfc215ff30620a021022cd93b110e4`
-- `companion-desktop/layout-project.png`: `e5be15e4f94464395e01f3f714c02464e60aa9de4659c2858fe558cc0d63fe03`
-- `companion-desktop/layout-safe-area.png`: `fe2afdaaa7971353e6a5ccff7370bedf8098b902fe28b4eb224da0636fcdce52`
-- `companion-desktop/layout-visual-viewport.png`: `0f3a348ea97e28820bbca05e5ffd3ae9d3087562e40e3d0d558cebdc08e60e00`
+- `companion-desktop/layout-project.png`: `26afc3e0f3d639fd6bc65dc67e3e9ea54f06e06f4ef177c1ba30d7e4c21cd85c`
+- `companion-desktop/layout-safe-area.png`: `019c45b906ba85951478df4f4e27a628d741d8320daaa95e74eab0c93a76a548`
+- `companion-desktop/layout-visual-viewport.png`: `553d3d73a393f757a904991b9260a5a0a6e36d492ea8c42f5b2c10d323d71b48`
 - `companion-desktop/layout-zoom200.png`: `cd5679637ffed15438cb5e5915195372ee4408f2bfb900daa02a663a5bd5852b`
 - `companion-desktop/login-denied.png`: `d43f534fa6ae00c790e97cee377c49966ddb9716689695525054bea5658b7882`
-- `companion-desktop/ordinary-chat.png`: `e81314a9028a2cea2ef3d3d1f8e8a93f3d3d7ac2936848be7b4f376cb5700c41`
-- `companion-desktop/reply-promoted.png`: `a2883cf303e1e5ba1237b5fa0052d41f27b62eabd7b4b8f07d7f80fa6cba516d`
+- `companion-desktop/ordinary-chat.png`: `b4b8a3a15a8a5ce05215442d4f718375df2a19787f374a7ad2a344c81dfce963`
+- `companion-desktop/reply-promoted.png`: `91352880245ee30c79532e00a3e995c15a7c3c780991739a5b827388aaaa1e64`
 - `companion-desktop/settings-handoff.png`: `667ece37b9b0245c2a38c46047ae1a553061a43ae310d154e4c0c07fddd1e1ea`
 - `companion-desktop/settings-saved-de.png`: `06c3298130ed2c7d1cfc3b8f59da7be12c7b45fa7c398ac563ab65ba12174e4a`
 - `companion-desktop/settings-saved-en.png`: `c84bc874601f4a85dbb5c0201b08669d655b9317d3af59925015c4e74e4a4e5a`
@@ -102,25 +138,25 @@ Screenshots (login inputs masked, synthetic data, scoped output paths, Next deve
 - `companion-desktop/settings-unsaved-en.png`: `52ea533e7883f87efdd58aa447bb6b58601d6d15fc101274b17c8e85a977a535`
 - `companion-desktop/settings-unsaved-pl.png`: `c73130c5fe0ae30ddf0fa4b0121bba8838d13e36ba532fccddc06d2038786438`
 - `companion-desktop/settings-unsaved-uk.png`: `3594a4af368d400c41db176345718d5e741ff6f7ead0bccefdb2c84cae355c6c`
-- `companion-desktop/translated-de-1280.png`: `2c9bea8808b9f1fe479d8c3de33f175f47ddcbf97cf1a5d1935785b66f153b42`
-- `companion-desktop/translated-de-640.png`: `9f3d3b2743b2eecfb43a784b0e83f4c186453758dab7285868da2a2f7763d11e`
-- `companion-desktop/translated-pl-1280.png`: `9bf20ff80bc6ecf1eacfe7d51f44b24bc7a115cc679a5c18a4ee47888b41c6f4`
-- `companion-desktop/translated-pl-640.png`: `5016b914f9c46409e914dd8ac06166f343647af51517149104c017fabc0ca6c8`
-- `companion-desktop/translated-uk-1280.png`: `7c517400bc80defd78c010eb9bd5bb60de5b99334b818f8459b0536d75196ced`
-- `companion-desktop/translated-uk-640.png`: `21e90a1ef9f0d3eea63e0e0499561ccdfe8796945614deac27c317f14f413145`
-- `companion-desktop/unsent-native-row.png`: `a04c3db595b7dbbef2b52b54406015c135e1801e6d5e2a9150337865ca25fe51`
+- `companion-desktop/translated-de-1280.png`: `1bbc9a86415678ced3133ff327b51c108e9a19998d374ea21238e2121efb6f96`
+- `companion-desktop/translated-de-640.png`: `e4c17c06bee545da8bf12666ac64d4635d86cd612bac73529bca8ac59d9a58c1`
+- `companion-desktop/translated-pl-1280.png`: `6d9c5adf3cd409877a46038657f974d318bf237dda871e490d537a8ed41f328b`
+- `companion-desktop/translated-pl-640.png`: `35ee6d2824ffa145adf7d3ae3628c71d3000c2eee51627b7097ed132ae034fee`
+- `companion-desktop/translated-uk-1280.png`: `d63b2dc8e2f82b24b765784600e20d5b18ac845e77534fed155faca10e8495bd`
+- `companion-desktop/translated-uk-640.png`: `1759087d621c8941ca3c5f5f16dc59d5811c52e29b6ab29872770321acb7d7ef`
+- `companion-desktop/unsent-native-row.png`: `f1ff5628a6e20987482e3e253e7d2fec16160548cdfa397fdd149145cf2c8083`
 - `companion-desktop/utility-handoff.png`: `83d0cee39147c13d97d9e86d2526c55799a57d8e3f871e19f5a10e920fc701d5`
 - `companion-mobile/bob-locked.png`: `f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a`
 - `companion-mobile/denied-private-route.png`: `f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a`
-- `companion-mobile/draft.png`: `8452d9dd2a46e8cab0c94651bf9f035b5211302af4b794c3bdf0cc266573abde`
-- `companion-mobile/layout-project.png`: `899e3430acf087a0b59c1226648512e6d65a4b1046c0bc6e7df9d3a0783a3d59`
+- `companion-mobile/draft.png`: `8a395e43c7c0ecc9a7189002045008398e82d493d2fa98718c0f7d108fc50fe0`
+- `companion-mobile/layout-project.png`: `3076ec88e04c38da279426cf4826a6bb1a7fc8755749b35e95c5b9ea14543cbb`
 - `companion-mobile/layout-safe-area.png`: `5203988f8835dbafc0fcc697e928669161013b93f48d38273aff053649c3198f`
 - `companion-mobile/layout-visual-viewport.png`: `6cc74d7ae8e7ab14fc22ac56e05f84f642ab76e3035a81bc970fafe5fa7890a7`
 - `companion-mobile/layout-zoom200.png`: `d14c13fc6c75fb9976b39fdd825103ca73a587961103e00f3795cd5a5631e48a`
 - `companion-mobile/login-denied.png`: `a2dc37603801116c869bc54175388a9b15d6e9e782394fe460cb60b944e80177`
-- `companion-mobile/ordinary-chat.png`: `ea171545f387a822da46f405af5b20d53d172cc2d871f61d18a426f481ba874c`
-- `companion-mobile/reply-promoted.png`: `0d4d5ea6380a613fce73110856b0ae235fab901f4f66e25706418c2af159aa3f`
-- `companion-mobile/settings-handoff.png`: `46202ed8ccd80f4bfa4bdd34515f144e4868f029a47f9791133faff86228fcca`
+- `companion-mobile/ordinary-chat.png`: `3a35cf639930fd79cc30cbddf26ce20153a42a275b6bde3a25f3a92b9b3ebc59`
+- `companion-mobile/reply-promoted.png`: `e3fb02c6eb1982309f4679bfd4a64a6d1dd264229a23c30d3e915d8cc288d8fb`
+- `companion-mobile/settings-handoff.png`: `32f762d2ef8a5000ccc861d6594ce492f49cb3e4f1d479b055f000143a725d93`
 - `companion-mobile/settings-saved-de.png`: `957942a50e53d2fa77c8a75a87f122b34c51ac5f86f86b093139dd999dd9700e`
 - `companion-mobile/settings-saved-en.png`: `c586d00ac0870c3b4511c14e0b3b8888cea96c4f5a90ae3015189284199f1aff`
 - `companion-mobile/settings-saved-pl.png`: `696e4cc65dd6ea9cfbd7b335a968391fe68c6fc1158016c267d486e32a47d15d`
@@ -135,10 +171,10 @@ Screenshots (login inputs masked, synthetic data, scoped output paths, Next deve
 - `companion-mobile/translated-pl-412.png`: `73724c017f9020cb9782f329b047b67893432855200ab40c04718ed5a62b5d2f`
 - `companion-mobile/translated-uk-206.png`: `ef406ed23552e62b3433d2774c5ed2535ed16d07ff4695bba358c251e0771700`
 - `companion-mobile/translated-uk-412.png`: `a08584e301bfbdb1649969a0c1cf9ce0651962695aa944acb3d3fd48b5cb238f`
-- `companion-mobile/unsent-native-row.png`: `04bf46f69afa65dcefb5ec5c121ff11283a341e68f1a25dd11c340b2e662a727`
+- `companion-mobile/unsent-native-row.png`: `615869fafba4252b3a7cbc55d074f71831d6a2c96dfc81aebbb9782f47719180`
 - `companion-mobile/utility-handoff.png`: `37d004c474cd28ca993643d433ee8b4ae1a69b1f7538d5efab84001f0a82218f`
 
-Other retained evidence hashes: `task-6-evidence-companion-fix1-hashes.txt` (observations, `playwright.json`, `companion-fixture-summary.json`, `next.log`, `backend-1.log`).
+Other retained evidence hashes: `task-6-evidence-companion-fix2-hashes.txt` (fix round 1 pictures: `task-6-evidence-companion-fix1-hashes.txt`) (observations, `playwright.json`, `companion-fixture-summary.json`, `next.log`, `backend-1.log`).
 
 ## RED and GREEN honesty
 
@@ -160,12 +196,32 @@ The recorded RED for the new phase was structural: with `companion.audit.ts` tem
 
 ## Isolation and cleanup
 
-Each run created a new owned home that was verified, torn down and removed (`Removed owned evaluation home` in every log); process groups for backend, Next and Playwright were confirmed stopped with no forced backend cleanup. Working-tree frontend inputs were hashed before and after (1,036 for the browser phases, 4,646 for the full check) and were unchanged. No real `.env`, `data/`, `multi-user/` or credential was read; no dependency, `package.json` or lockfile change; no install or download. Chromium's temporary profile used the operating system's default temporary directory and was removed by Playwright. Installed `node_modules` caches may have been written through the symlink (ignored directories).
+Each run created a new owned home that was verified, torn down and removed (`Removed owned evaluation home` in every log); process groups for backend, Next and Playwright were confirmed stopped with no forced backend cleanup. Working-tree frontend inputs were hashed before and after (1,037 for the browser phases, 4,649 for the full check) and were unchanged. No real `.env`, `data/`, `multi-user/` or credential was read; no dependency, `package.json` or lockfile change; no install or download. Chromium's temporary profile used the operating system's default temporary directory and was removed by Playwright. Installed `node_modules` caches may have been written through the symlink (ignored directories).
 
 
 ## Earlier run (commit e77efc41), kept as history
 
 The first complete result: companion phase `task-6-companion-browser-green-03-final.log` exit 0 (expected 2, 383.2 s), after `task-6-companion-browser-green-02-final.log` failed on two `workspace/resources` 400s; the full check then failed `perf:check` on six rows (/chat 1088, /co-writer 412, /co-writer/[docId] 516, reading 1287, mastery 1058 and the shared layout growth of about +115 KB), which the lazy loading corrected except the reading row. Those logs are retained and are not superseded as evidence of what happened then.
+
+## Logs (SHA-256), fix round 2
+
+- `task-6-fix2-browser-regression.log`: `c311f8fe52a9ed3cd6bfda7f48fc8630727eef07b26b93f5bbf33e30e35933e8`
+- `task-6-fix2-companion-final-run1.log`: `295d8549f81c51d453df6a0d38fe022706426d68dae956da8a4ac96ac2795d6d`
+- `task-6-fix2-companion-final-run2.log`: `6904066197fc83d7d1bb67daa0be17b8145ff48d06242953bbc5c32a0280854f`
+- `task-6-fix2-companion-final-run3.log`: `9d3ba918302e4b40af030fd4edce8d4c0309189b5cfb15a89f7932a5df5af425`
+- `task-6-fix2-companion-run1.log`: `0f3c4f37cf597c0df7f8e9bccb2b76ce787265ba6f3688ad00a8bef6d3ad2dfb`
+- `task-6-fix2-companion-series2-run1.log`: `85d80ae6709042183189a0ad94744b9c106f7edac2fa9c7e005427b8f93ef454`
+- `task-6-fix2-companion-series2-run2.log`: `99ed6a94772a778f7204a5310d15c0021266b8cae379f59205fdf58ee81f51df`
+- `task-6-fix2-eslint-final.log`: `6abfb8ff300592e06cd8a55e4ccea0c9deca24d0b6429af6745d9c4b6941a522`
+- `task-6-fix2-http.log`: `cdefb1e403f59f812fa4eabfeb9b5ac5f64d9b12e7a62b7eb82aa2c4babc93a9`
+- `task-6-fix2-storage.log`: `94c22837b6e31d7eeff10742283b18d413a29207fb67c672bb132295e54f4fae`
+- `task-6-fix2-tsc-final.log`: `0d8a1f85d55dcdaeaa977e9bbbba6b5072f4b8638887d0430df48234a0eac5d8`
+
+Controller logs cited and the private scripts:
+
+- `final-baseline-perf-410c8290-01.log` (controller): `c8edffed57ec36350886ce87636c4532445464c1279b39665c62ddbb923ef1c9`
+- `final-fixA-buildperf-01.log` (controller): `37b0f19acfb7c4ddd4463a650a641734f64a1ebfc07e3f404b4f97171faff1ad`
+- `task-6-check-driver.py` (with `--offline-fonts`): `2bca622eee052932c1fb45f163dca93dd92a1ef3a63b2620d9204f97bfd63e96`; `task-6-baseline-perf.py`: `e61b27fb9f05001fcf2cb8e136f6d974967fd5403fe0c661687577a8ce8b930f`
 
 ## Logs (SHA-256), fix round 1
 
@@ -235,4 +291,4 @@ Proposed for `progress.md` (not written there; for the controller): (a) the Play
 
 ## Review dispositions and what remains
 
-C1 to C5 have independent reviews recorded by the controller; the only review text read for this file besides the C6 review is `task-5-fix1-review.md` (C5 round 1: approved, 0 Critical, 0 Important, 3 Minor). The C6 review (`task-6-review.md`, e77efc41) findings are dispositioned in `task-6-report.md` (fix round 1). This fix round has not had an independent re-review yet. Remaining AVEN execution, Step 5 and qualification gates, speech hardware, provider quality, billing and remote cancellation are outside this evidence. Stop for owner review at the delivery gate.
+C1 to C5 have independent reviews recorded by the controller; the only review text read for this file besides the C6 review is `task-5-fix1-review.md` (C5 round 1: approved, 0 Critical, 0 Important, 3 Minor). The C6 review (`task-6-review.md`, e77efc41) findings and the re-review (`task-6-fix1-review.md`) findings are dispositioned in `task-6-report.md` (fix rounds 1 and 2). Fix round 2 has not had an independent re-review yet. Remaining AVEN execution, Step 5 and qualification gates, speech hardware, provider quality, billing and remote cancellation are outside this evidence. Stop for owner review at the delivery gate.
