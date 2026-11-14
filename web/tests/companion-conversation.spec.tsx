@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useReducer, type ComponentProps } from "react";
+import { Fragment, StrictMode, useLayoutEffect, useReducer, type ComponentProps } from "react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -12,7 +12,7 @@ import { CompanionConversation } from "@/features/companion/CompanionConversatio
 import { CompanionHost } from "@/features/companion/CompanionHost";
 import { initI18n } from "@/i18n/init";
 import { type AuthStatus } from "@/lib/auth";
-import { updateRecoveryPrincipal } from "@/lib/recovery-principal";
+import { RECOVERY_PRINCIPAL_CHANGED, updateRecoveryPrincipal } from "@/lib/recovery-principal";
 import { activeWorkspaceId } from "@/lib/workspace-scope";
 import { availability as availabilityFixture } from "./fixtures/responsibilities";
 
@@ -227,6 +227,7 @@ const net = {
   voice: { stt: STT_VALIDATOR as string | null, tts: TTS_VALIDATOR as string | null },
   companion: {} as Record<string, unknown>,
   grantStatus: 200,
+  grantGate: null as Promise<void> | null,
   stt: (async () => json({ text: "transcribed words" })) as (init: RequestInit) => Promise<Response>,
   tts: (async () => audioResponse()) as (init: RequestInit) => Promise<Response>,
   availability: (async () => json({ ...availabilityFixture, workspace_id: "ws_a" })) as () => Promise<Response>,
@@ -258,8 +259,11 @@ function grantBody() {
 async function route(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const url = new URL(String(input), window.location.origin);
   net.calls.push({ method: (init.method ?? "GET").toUpperCase(), url, init });
-  if (url.pathname === "/api/settings/llm-options")
+  if (url.pathname === "/api/settings/llm-options") {
+    // A held grant read keeps a verify() pending at a precise point.
+    if (net.grantGate) await net.grantGate;
     return net.grantStatus === 200 ? json(grantBody()) : json({}, net.grantStatus);
+  }
   if (url.pathname === "/api/voice/stt") return net.stt(init);
   if (url.pathname === "/api/voice/tts") return net.tts(init);
   if (url.pathname === "/api/responsibilities/v1/availability") return net.availability();
@@ -316,12 +320,22 @@ async function settle(ms = 0) {
     for (let i = 0; i < 4; i++) await vi.advanceTimersByTimeAsync(0);
   });
 }
-async function mountApp(url = CHAT, page = true) {
+async function mountApp(url = CHAT, page = true, strict = false) {
   window.history.replaceState(null, "", url);
   harness.page = page;
-  const view = render(<App />);
+  const view = render(strict ? <StrictMode><App /></StrictMode> : <App />);
   await settle(20);
   return view;
+}
+/** Hold every grant read so a verify() stays pending; the returned call releases it. */
+function holdGrant() {
+  const gate = deferred<void>();
+  net.grantGate = gate.promise;
+  return async () => {
+    net.grantGate = null;
+    await act(async () => { gate.resolve(); });
+    await settle();
+  };
 }
 async function navigate(url: string) {
   await act(async () => {
@@ -429,7 +443,7 @@ beforeEach(() => {
   Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
   useMedia();
   Object.assign(net, {
-    calls: [], options: MODELS, voice: { stt: STT_VALIDATOR, tts: TTS_VALIDATOR }, companion: {}, grantStatus: 200,
+    calls: [], options: MODELS, voice: { stt: STT_VALIDATOR, tts: TTS_VALIDATOR }, companion: {}, grantStatus: 200, grantGate: null,
     stt: async () => json({ text: "transcribed words" }),
     tts: async () => audioResponse(),
     availability: async () => json({ ...availabilityFixture, workspace_id: "ws_a" }),
@@ -1081,6 +1095,8 @@ describe("refusals", () => {
     expect(panel().getByText("Open the conversation to check this message")).toBeVisible();
     expect(panel().getByRole("link", { name: "Open conversation" })).toBeVisible();
     expect(sendButton()).toBeDisabled();
+    // The native row holds the text of an unknown write; the editor does not.
+    expect(editor()).toHaveValue("");
 
     await click(sendButton());
     act(() => socket.close());
@@ -1118,21 +1134,52 @@ describe("edits after dispatch", () => {
     expect(editor()).toHaveValue("");
   });
 
-  it("keeps text typed after Send while the local queue is still resolving", async () => {
+  it("takes the sent text out of the editor at dispatch and keeps only text typed afterwards", async () => {
     await mountApp();
     await openPanel();
     type("Sent revision");
     pickModel("Model Two");
     await click(sendButton());
     const socket = Socket.instances.at(-1)!;
+    // Dispatched but not yet written: the sent revision is already gone.
     expect(starts()).toHaveLength(0);
+    expect(editor()).toHaveValue("");
 
-    type("Sent revision and a late thought");
+    type("a late thought");
     await open(socket);
 
     expect(starts()).toHaveLength(1);
     expect(starts()[0]).toMatchObject({ content: "Sent revision" });
-    expect(editor()).toHaveValue("Sent revision and a late thought");
+    expect(editor()).toHaveValue("a late thought");
+  });
+
+  it("gives the sent text back ahead of newer text when it never reached the transport", async () => {
+    await mountApp();
+    await openPanel();
+    type("Sent revision");
+    pickModel("Model Two");
+    await click(sendButton());
+    type("typed meanwhile");
+    await settle(60_000);
+
+    expect(starts()).toHaveLength(0);
+    expect(editor()).toHaveValue("Sent revision\ntyped meanwhile");
+  });
+
+  it("gives the sent text back with a hand-over notice when a native send took the conversation first", async () => {
+    await mountApp();
+    await openPanel();
+    type("Raced text");
+    pickModel("Model Two");
+    const release = holdGrant();
+    await click(sendButton());
+    act(() => { chat.sendMessage("racing native"); });
+    await release();
+    await open();
+
+    expect(starts().map((frame) => frame.content)).toEqual(["racing native"]);
+    expect(editor()).toHaveValue("Raced text");
+    expect(panel().getByText("Use the conversation to continue this step")).toBeVisible();
   });
 });
 
@@ -1498,6 +1545,348 @@ describe("missing voice", () => {
     await click(panel().getByRole("button", { name: "Record a message" }));
     expect(shown()).toEqual(["Microphone permission denied"]);
     expect(sttCalls()).toHaveLength(0);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Review round 1: settlement, displayed-state rechecks, retirement           */
+/* -------------------------------------------------------------------------- */
+
+describe("a Send that outlives the panel", () => {
+  it("is written exactly once after a minimise and leaves the editor settled, not stuck sending", async () => {
+    await mountApp();
+    await openPanel();
+    type("Close me early");
+    pickModel("Model Two");
+    await click(sendButton());
+    const socket = Socket.instances.at(-1)!;
+    expect(starts()).toHaveLength(0);
+
+    await closePanel();
+    await open(socket);
+    expect(starts()).toHaveLength(1);
+    expect(starts()[0]).toMatchObject({ content: "Close me early" });
+
+    await openPanel();
+    expect(statusText()).not.toContain("Sending message");
+    expect(editor()).toHaveValue("");
+    expect(panel().queryByText("Open the conversation to check this message")).toBeNull();
+    expect(chat.state.messages.filter((row) => row.failedSubmission)).toEqual([]);
+
+    // Not stuck: once the turn ends the person can send again.
+    bind(socket);
+    finish(socket);
+    await settle();
+    type("Second message");
+    // Binding to the server conversation starts the picker unset again.
+    pickModel("Model Two");
+    expect(sendButton()).toBeEnabled();
+    await click(sendButton());
+    await open();
+    expect(starts().map((frame) => frame.content)).toEqual(["Close me early", "Second message"]);
+  });
+
+  it("sends nothing and keeps the text when the panel is minimised while the access check is pending", async () => {
+    await mountApp();
+    await openPanel();
+    type("Not yet dispatched");
+    pickModel("Model Two");
+    const release = holdGrant();
+    await click(sendButton());
+    await closePanel();
+    await release();
+
+    expect(Socket.instances).toHaveLength(0);
+    expect(starts()).toHaveLength(0);
+    await openPanel();
+    expect(editor()).toHaveValue("Not yet dispatched");
+    expect(statusText()).not.toContain("Sending message");
+    expect(sendButton()).toBeEnabled();
+  });
+});
+
+describe("what is displayed is what is sent", () => {
+  it("sends nothing when the text and model changed while the access check was pending", async () => {
+    await mountApp();
+    await openPanel();
+    type("A");
+    pickModel("Model One");
+    const release = holdGrant();
+    await click(sendButton());
+    type("AB");
+    pickModel("Model Two");
+    await release();
+
+    expect(Socket.instances).toHaveLength(0);
+    expect(starts()).toHaveLength(0);
+    expect(editor()).toHaveValue("AB");
+    const select = panel().getByRole("combobox", { name: /Conversation model/ }) as HTMLSelectElement;
+    expect(select.selectedOptions[0]).toHaveTextContent("Model Two");
+    expect(statusText()).toContain("Draft ready");
+
+    // The next explicit click sends exactly what is shown now.
+    await click(sendButton());
+    await open();
+    expect(starts()).toHaveLength(1);
+    expect(starts()[0]).toMatchObject({
+      content: "AB",
+      llm_selection: { profile_id: "profile-2", model_id: "model-2" },
+    });
+  });
+});
+
+describe("Send while a capture is active", () => {
+  it("stays disabled while requesting permission, listening and transcribing", async () => {
+    const permission = deferred<MediaStream>();
+    const upload = deferred<Response>();
+    useMedia(() => permission.promise);
+    net.stt = () => upload.promise;
+    await mountApp();
+    await openPanel();
+    type("Typed before recording");
+    pickModel("Model Two");
+    expect(sendButton()).toBeEnabled();
+
+    await click(panel().getByRole("button", { name: "Record a message" }));
+    expect(statusText()).toContain("Waiting for microphone permission");
+    expect(sendButton()).toBeDisabled();
+
+    await act(async () => {
+      permission.resolve({ getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream);
+    });
+    await settle();
+    expect(statusText()).toContain("Listening");
+    expect(sendButton()).toBeDisabled();
+
+    act(() => Recorder.instances.at(-1)!.chunk());
+    await click(panel().getByRole("button", { name: "Finish and transcribe" }));
+    expect(statusText()).toContain("Transcribing");
+    expect(sendButton()).toBeDisabled();
+    expect(Socket.instances).toHaveLength(0);
+
+    await act(async () => { upload.resolve(json({ text: "and dictated" })); });
+    await settle();
+    expect(editor()).toHaveValue("Typed before recording and dictated");
+    expect(sendButton()).toBeEnabled();
+    expect(starts()).toHaveLength(0);
+  });
+});
+
+describe("cancel feedback lifetime", () => {
+  async function cancelled(accepted: boolean) {
+    await mountApp();
+    await openPanel();
+    const socket = await sendTyped("Do the long thing");
+    bind(socket);
+    await settle();
+    await click(cancelButton()!);
+    const command = socket.sent.find((frame) => frame.type === "cancel_turn")!;
+    act(() => socket.receive({
+      type: "command_ack", command_id: command.command_id, command_type: "cancel_turn",
+      accepted, turn_id: "native-turn", error_code: "", message: "",
+    }));
+    await settle();
+    return socket;
+  }
+
+  it("drops 'Cancel acknowledged' once the bound turn is no longer running", async () => {
+    const socket = await cancelled(true);
+    expect(statusText()).toContain("Cancel acknowledged");
+    finish(socket);
+    type("The next thing");
+    await settle();
+    expect(statusText()).toContain("Draft ready");
+    expect(statusText()).not.toContain("Cancel acknowledged");
+  });
+
+  it("drops 'Cancellation could not be confirmed' once the bound turn is no longer running", async () => {
+    const socket = await cancelled(false);
+    expect(panel().getByText("Cancellation could not be confirmed")).toBeVisible();
+    finish(socket);
+    await settle();
+    expect(panel().queryByText("Cancellation could not be confirmed")).toBeNull();
+  });
+});
+
+describe("fallback to the conversation", () => {
+  it.each([
+    ["no page published readiness", false],
+    ["the conversation failed to load", true],
+  ])("keeps the conversation id in the link when %s on /chat/<id>", async (_name, page) => {
+    await mountApp("/chat/missing-session?dt_workspace=builtinGeneral", page);
+    await openPanel();
+    expect(panel().getByText("Continue in the workspace conversation")).toBeVisible();
+    expect(panel().getByRole("link", { name: "Open conversation" })).toHaveAttribute(
+      "href", "/chat/missing-session?dt_workspace=builtinGeneral",
+    );
+    expect(screen.queryByRole("textbox", { name: "Message draft" })).toBeNull();
+  });
+
+  it("removes the temporary tabindex from main once focus moves on", async () => {
+    await mountApp();
+    await openPanel();
+    await settle(20);
+    net.grantStatus = 403;
+    await act(async () => { fireEvent.focus(window); });
+    await settle(20);
+    const main = document.querySelector("main")!;
+    expect(document.activeElement).toBe(main);
+    expect(main).toHaveAttribute("tabindex", "-1");
+
+    const other = document.createElement("button");
+    document.body.appendChild(other);
+    await act(async () => { other.focus(); });
+    expect(main).not.toHaveAttribute("tabindex");
+    other.remove();
+  });
+});
+
+describe("handoff retirement", () => {
+  const BOUND = "/chat/native-session?dt_workspace=builtinGeneral";
+  async function stagedHandoff() {
+    await mountApp();
+    await openPanel();
+    const socket = await sendTyped("Start a long job");
+    bind(socket);
+    type("late thought");
+    await settle();
+    return socket;
+  }
+
+  it("is not revived after a denied intermediate route (learning-policy account)", async () => {
+    const learner = native("alice", {
+      learning_policy: {
+        age_band: "13-15", locked_persona: "", allowed_capabilities: ["chat"],
+        default_capability: "chat", allowed_surfaces: ["chat"],
+      },
+    });
+    world.status = learner;
+    updateRecoveryPrincipal(learner);
+    net.companion = { learningRestricted: true, stt: null, tts: null };
+    await stagedHandoff();
+
+    await navigate("/partners?dt_workspace=builtinGeneral");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(launcher()).toBeNull();
+
+    await navigate(BOUND);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(launcher()).toBeVisible();
+    expect(document.body.textContent).not.toContain("late thought");
+    await openPanel();
+    expect(editor()).toHaveValue("");
+    expect(cancelButton()).toBeNull();
+  });
+
+  it("is retired by a recovery-principal event", async () => {
+    await stagedHandoff();
+    await act(async () => { window.dispatchEvent(new Event(RECOVERY_PRINCIPAL_CHANGED)); });
+    await settle(20);
+    await navigate(BOUND);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(launcher()).toBeVisible();
+    expect(document.body.textContent).not.toContain("late thought");
+  });
+
+  it("is retired by the window regaining focus", async () => {
+    await stagedHandoff();
+    await act(async () => { fireEvent.focus(window); });
+    await settle(20);
+    await navigate(BOUND);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(launcher()).toBeVisible();
+    expect(document.body.textContent).not.toContain("late thought");
+  });
+
+  it("is retired when access is denied at the destination and later regained", async () => {
+    await stagedHandoff();
+    net.grantStatus = 403;
+    await navigate(BOUND);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(launcher()).toBeNull();
+
+    net.grantStatus = 200;
+    await act(async () => { fireEvent.focus(window); });
+    await settle(20);
+    expect(launcher()).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.body.textContent).not.toContain("late thought");
+  });
+});
+
+describe("route-ready publication", () => {
+  const route = (sessionKey: string) => ({ pathname: "/chat", rawWorkspace: "builtinGeneral", sessionKey });
+
+  it("lets a stale disposer run last without clearing a newer publication", async () => {
+    await mountApp(CHAT, false);
+    let first!: () => void;
+    let second!: () => void;
+    act(() => {
+      first = chat.registerCompanionRouteReady(route("first"));
+      second = chat.registerCompanionRouteReady(route("second"));
+    });
+    expect(chat.companionRouteReady).toEqual(route("second"));
+
+    act(() => first());
+    expect(chat.companionRouteReady).toEqual(route("second"));
+    act(() => first());
+    expect(chat.companionRouteReady).toEqual(route("second"));
+
+    act(() => second());
+    expect(chat.companionRouteReady).toBeNull();
+    // A retired publication cannot be resurrected by an older disposer.
+    act(() => first());
+    expect(chat.companionRouteReady).toBeNull();
+  });
+});
+
+describe("StrictMode", () => {
+  const BOUND = "/chat/native-session?dt_workspace=builtinGeneral";
+
+  it("opens one dialog and consumes the hint once", async () => {
+    await mountApp("/chat?companion=open&dt_workspace=builtinGeneral&keep=1", true, true);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(editor()).toBeVisible();
+    expect(ui.router.replace).toHaveBeenCalledExactlyOnceWith(
+      "/chat?dt_workspace=builtinGeneral&keep=1", { scroll: false },
+    );
+    await closePanel();
+    await settle(1_000);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("adopts the own-BIND handoff once and does not reopen after the user closes it", async () => {
+    await mountApp(CHAT, true, true);
+    await openPanel();
+    const socket = await sendTyped("Start a long job");
+    bind(socket);
+    type("a thought after sending");
+    await settle();
+
+    await navigate(BOUND);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(editor()).toHaveValue("a thought after sending");
+    expect(cancelButton()).not.toBeNull();
+    expect(starts()).toHaveLength(1);
+
+    await closePanel();
+    await settle(1_000);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(launcher()).toBeVisible();
+  });
+});
+
+describe("tracking link on a raw general-workspace alias", () => {
+  it("is suppressed when the native availability owner does not match the raw alias", async () => {
+    world.status = native();
+    updateRecoveryPrincipal(native());
+    // The server answers for the normalised general workspace; the page's raw
+    // alias is not that owner, so no link may be built for it.
+    net.availability = async () => json({ ...availabilityFixture, workspace_id: "" });
+    await mountApp(CHAT);
+    await openPanel();
+    expect(availabilityCalls()).toHaveLength(1);
+    expect(panel().queryByRole("link", { name: "View tracked responsibilities" })).toBeNull();
   });
 });
 
