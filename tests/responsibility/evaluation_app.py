@@ -8,8 +8,15 @@ import os
 from pathlib import Path
 import secrets
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
+
+MODES = ("responsibility", "companion")
+# Test-only companion fixture identity. The reply is produced by a deterministic
+# engine leaf, never by a model; no provider is configured or reachable.
+COMPANION_PAIR = dict(profile_id="companion-eval", model_id="deterministic-v1")
+COMPANION_REPLY = "Deterministic evaluation reply. A test-only engine produced this text, not a model."
 
 
 def owned_home():
@@ -21,7 +28,7 @@ def owned_home():
     return home
 
 
-def bootstrap(home):
+def bootstrap(home, mode="responsibility"):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
     from deeptutor.services import auth
@@ -47,13 +54,144 @@ def bootstrap(home):
     path = home / "data/system/aven/evaluation.json"
     path.parent.mkdir(parents=True, exist_ok=False)
     path.write_text(json.dumps(marker), encoding="utf-8")
+    fixture = dict(alice=accounts[1], bob=accounts[2], workspaces=workspaces,
+                   instance=marker["instance_id"])
+    if mode == "companion":
+        fixture["companion"] = seed_companion(accounts[1]["uid"])
     with (home / "browser-fixture.json").open("x", encoding="utf-8") as output:
-        json.dump(dict(alice=accounts[1], bob=accounts[2], workspaces=workspaces,
-                       instance=marker["instance_id"]), output)
+        json.dump(fixture, output)
     print("Synthetic native accounts and workspaces", marker["synthetic_uids"], workspaces)
 
 
-def make_app(home):
+def seed_companion(alice_uid):
+    """One local LLM pair and its exact grant for Alice, through the native services.
+
+    STT and TTS stay unset. Bob and the bootstrap admin receive no assignment.
+    """
+    from deeptutor.multi_user.grants import save_grant
+    from deeptutor.multi_user.paths import get_admin_path_service
+    from deeptutor.services.config.model_catalog import ModelCatalogService
+
+    service = ModelCatalogService.get_instance(get_admin_path_service().get_settings_file("model_catalog"))
+    saved = service.save({"services": {"llm": {
+        "active_profile_id": COMPANION_PAIR["profile_id"],
+        "active_model_id": COMPANION_PAIR["model_id"],
+        "profiles": [{
+            "id": COMPANION_PAIR["profile_id"], "name": "Evaluation profile", "binding": "lmstudio",
+            "base_url": "http://127.0.0.1:9/v1",
+            "models": [{"id": COMPANION_PAIR["model_id"], "name": "Deterministic model",
+                        "model": "deterministic-evaluation-model"}],
+        }],
+    }}})
+    for kind in ("stt", "tts"):
+        if saved["services"][kind]["profiles"]:
+            raise RuntimeError("Speech services must stay unset in the companion fixture")
+    save_grant(alice_uid, {"models": {"llm": [dict(
+        profile_id=COMPANION_PAIR["profile_id"], model_ids=[COMPANION_PAIR["model_id"]])]}})
+    print("Seeded the local companion model pair and Alice's exact grant")
+    return dict(COMPANION_PAIR, reply=COMPANION_REPLY, model_name="Deterministic model",
+                profile_name="Evaluation profile")
+
+
+class CompanionObservations:
+    """Counts only. Never retains message text, credentials or request bodies."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.outbound = []
+        self.engine_turns = 0
+        self.patches_restored = None
+
+    def snapshot(self):
+        with self.lock:
+            return dict(outbound_attempts=len(self.outbound), outbound=list(self.outbound[:20]),
+                        engine_turns=self.engine_turns, patches_restored=self.patches_restored)
+
+
+def deny_outbound(observations):
+    """Refuse and count every non-loopback connection attempt of this process."""
+    import ipaddress
+    import sys
+
+    local_names = {None, "", "localhost", "localhost.localdomain"}
+
+    def loopback(host):
+        if isinstance(host, bytes):
+            host = host.decode("ascii", "replace")
+        if host in local_names:
+            return True
+        try:
+            return ipaddress.ip_address(str(host).split("%", 1)[0]).is_loopback
+        except ValueError:
+            return False
+
+    def hook(event, args):
+        if event in ("socket.connect", "socket.sendto"):
+            address = args[1]
+            host = address[0] if isinstance(address, tuple) and address else None
+            unix = not isinstance(address, tuple)
+        elif event in ("socket.getaddrinfo", "socket.gethostbyname"):
+            host, unix = args[0], False
+        else:
+            return
+        if unix or loopback(host):
+            return
+        with observations.lock:
+            observations.outbound.append(f"{event} {str(host)[:80]}")
+        raise PermissionError("Outbound connection denied by the evaluation fixture")
+
+    sys.addaudithook(hook)
+
+
+class CompanionEngine:
+    """Test-only TurnEngine leaf: one deterministic CONTENT, then DONE."""
+
+    def __init__(self, observations):
+        self.observations = observations
+
+    async def execute(self, context):
+        from deeptutor.core.stream import StreamEvent, StreamEventType
+
+        with self.observations.lock:
+            self.observations.engine_turns += 1
+        yield StreamEvent(type=StreamEventType.CONTENT, content=COMPANION_REPLY, source="chat",
+                          metadata={"call_kind": "llm_final_response"})
+        yield StreamEvent(type=StreamEventType.DONE, source="chat")
+
+
+class CompanionPatches:
+    """Scoped test-only patches disabling auxiliary title and history-model work."""
+
+    def __enter__(self):
+        from deeptutor.services.session import context_builder
+        from deeptutor.services.session.turns.title_service import SessionTitleService
+
+        class Builder:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def build(self, **kwargs):
+                return SimpleNamespace(conversation_history=[], conversation_summary="",
+                                       context_text="", token_count=0, budget=0)
+
+        async def no_title(self, **kwargs):
+            return None
+
+        self.saved = (SessionTitleService, SessionTitleService.__dict__["_maybe_generate_session_title"],
+                      context_builder, context_builder.ContextBuilder)
+        SessionTitleService._maybe_generate_session_title = no_title
+        context_builder.ContextBuilder = Builder
+        return self
+
+    def __exit__(self, *exc):
+        title_service, title, module, builder = self.saved
+        title_service._maybe_generate_session_title = title
+        module.ContextBuilder = builder
+        self.restored = (title_service.__dict__["_maybe_generate_session_title"] is title
+                         and module.ContextBuilder is builder)
+
+
+def make_app(home, mode="responsibility", observations=None):
     import sqlite3
     from fastapi import Depends, FastAPI
     from deeptutor.api.routers import auth, responsibilities, task_board
@@ -108,29 +246,68 @@ def make_app(home):
         finally:
             ledger._connection.set_authorizer(None)
 
+    container = SimpleNamespace(responsibility_owner=owner, responsibility_access=access)
+    registry = None
+    if mode == "companion":
+        from deeptutor.app.container import RuntimeRegistry, StoreProvider, set_application_container
+        from deeptutor.app.service import TurnApplicationService
+        from deeptutor.runtime.coordination import MemoryCoordinator
+
+        coordinator = MemoryCoordinator()
+        registry = RuntimeRegistry(coordinator, "companion-eval", turn_engine=CompanionEngine(observations))
+        container.turns = TurnApplicationService(StoreProvider(), registry, coordinator)
+        container.coordinator = coordinator
+
     @asynccontextmanager
     async def lifespan(_app):
+        patches = CompanionPatches() if mode == "companion" else None
         try:
             owner.command_with_metadata = submit_with_cut
             SQLiteLedger.command_result = lookup_with_cut
+            if patches:
+                patches.__enter__()
+                set_application_container(container)
             await owner.start()
             yield
         finally:
             streams.close()
             await owner.close()
             SQLiteLedger.command_result = lookup
+            if registry:
+                # Every owned turn runtime drains before the process may report shutdown.
+                await registry.close(drain_timeout_seconds=5.0)
+                await container.coordinator.close()
+                set_application_container(None)
+                patches.__exit__(None, None, None)
+                observations.patches_restored = patches.restored
+                summary = home / "companion-fixture-summary.json"
+                summary.write_text(json.dumps(observations.snapshot()), encoding="utf-8")
             print("Streams and retained-store owner closed", os.getpid())
 
     app = FastAPI(lifespan=lifespan)
-    app.state.application_container = SimpleNamespace(
-        responsibility_owner=owner, responsibility_access=access,
-    )
+    app.state.application_container = container
     app.state.responsibility_streams = streams
     app.add_middleware(WorkspaceActivityMiddleware)
     app.include_router(auth.router, prefix="/api/auth")
     app.include_router(responsibilities.router)
     app.include_router(task_board.router, prefix="/api/task-board",
                        dependencies=[Depends(auth.require_learning_surface)])
+
+    if mode == "companion":
+        from deeptutor.api.routers import sessions, settings, unified_ws, voice, workspace
+
+        # The real routers on their native prefixes and learning-surface dependency.
+        guarded = [Depends(auth.require_learning_surface)]
+        app.include_router(settings.public_router, prefix="/api/settings")
+        app.include_router(settings.router, prefix="/api/settings", dependencies=guarded)
+        app.include_router(workspace.settings_router, prefix="/api/settings/workspace", dependencies=guarded)
+        app.include_router(sessions.router, prefix="/api/sessions", dependencies=guarded)
+        app.include_router(voice.router, prefix="/api/voice", dependencies=guarded)
+        app.include_router(unified_ws.router)
+
+        @app.get("/api/evaluation-companion")
+        def companion_state():
+            return observations.snapshot()
 
     @app.get("/api/evaluation-instance")
     def instance():
@@ -169,12 +346,16 @@ def make_app(home):
     return observed
 
 
-async def serve(home, port):
+async def serve(home, port, mode="responsibility"):
     import uvicorn
 
     (home / "server.pid").write_text(str(os.getpid()))
     shutdown_complete = False
-    app = make_app(home)
+    observations = None
+    if mode == "companion":
+        observations = CompanionObservations()
+        deny_outbound(observations)
+    app = make_app(home, mode, observations)
 
     async def confirm_lifespan(scope, receive, send):
         if scope["type"] != "lifespan":
@@ -213,10 +394,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["bootstrap", "serve"])
     parser.add_argument("--port", type=int)
+    parser.add_argument("--mode", choices=MODES, default="responsibility")
     args = parser.parse_args()
     home = owned_home()
     if args.action == "bootstrap":
-        bootstrap(home)
+        bootstrap(home, args.mode)
     else:
-        asyncio.run(serve(home, args.port))
+        asyncio.run(serve(home, args.port, args.mode))
 

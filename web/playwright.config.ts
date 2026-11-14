@@ -5,6 +5,12 @@ const BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE ||
   "http://localhost:3000";
 const SERIAL_MODE = process.env.PW_SERIAL === "1";
+// Optional explicit browser for hosts without the pinned Playwright build.
+// Unset (the qualified host), launch behavior is unchanged.
+const CHROMIUM_PATH = process.env.PW_CHROMIUM_PATH;
+const browserLaunch = CHROMIUM_PATH
+  ? { launchOptions: { executablePath: CHROMIUM_PATH } }
+  : {};
 
 export default defineConfig({
   testDir: "./tests",
@@ -26,18 +32,37 @@ export default defineConfig({
         "**/e2e/turn-lifecycle.audit.ts",
         "**/e2e/multi-worker-turns.audit.ts",
         "**/e2e/responsibility-lifecycle.audit.ts",
+        "**/e2e/companion.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "responsibilities-desktop",
       testMatch: "**/e2e/responsibility-lifecycle.audit.ts",
-      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce" },
+      use: {
+        ...devices["Desktop Chrome"],
+        reducedMotion: "reduce",
+        ...browserLaunch,
+      },
     },
     {
       name: "responsibilities-mobile",
       testMatch: "**/e2e/responsibility-lifecycle.audit.ts",
-      use: { ...devices["Pixel 7"], reducedMotion: "reduce" },
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "companion-desktop",
+      testMatch: "**/e2e/companion.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        reducedMotion: "reduce",
+        ...browserLaunch,
+      },
+    },
+    {
+      name: "companion-mobile",
+      testMatch: "**/e2e/companion.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
     },
     {
       name: "critical-turns",

@@ -22,7 +22,10 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 APP = ROOT / "tests/responsibility/evaluation_app.py"
-OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
+INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/companion_interaction_file_inventory_2026-11-12.json"
+OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
+# Optional explicit browser location for hosts without the pinned Playwright build.
+BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
 TURN_HASHES = {
     "schema/turn-protocol.json": "ec6e85e64bb1c8d95da033b842c03ef370639433f3fec845d7c589f246b77e02",
     "generated/turn-protocol.ts": "b88e141e6d56681679ec56364e311039f67e8844b907b59280b5d7f285267a45",
@@ -51,7 +54,7 @@ def fresh_home():
 
 
 def environment(home):
-    env = {k: os.environ[k] for k in OS_KEYS if k in os.environ}
+    env = {k: os.environ[k] for k in OS_KEYS + BROWSER_KEYS if k in os.environ}
     env.update(DEEPTUTOR_HOME=str(home), PYTHONPATH=str(ROOT), PYTHONUNBUFFERED="1",
                PYTHONDONTWRITEBYTECODE="1", NEXT_TELEMETRY_DISABLED="1")
     return env
@@ -172,38 +175,67 @@ def project_bytes(root, relative):
     return data
 
 
-def project_files(env):
+def approved_creates():
+    # The approved inventory names every new frontend file explicitly. Those that
+    # exist reach the projection even while untracked. No untracked-tree scan.
+    rows = json.loads(INVENTORY.read_text(encoding="utf-8"))["files"]
+    return [Path(row["path"]) for row in rows
+            if row["action"] == "create" and row["path"].startswith("web/")
+            and os.path.lexists(ROOT / row["path"])]
+
+
+def project_files(env, full=False):
     # Only the actual tracked frontend sources used by Next. No Git content
     # export: read working-tree bytes, including current edits, without EOL conversion.
+    # full=True selects the whole tracked tree, for the exact `npm run check`
+    # whose tests also read repository files outside web/.
     directories = {"app", "components", "context", "contracts", "features", "hooks",
                    "i18n", "lib", "locales", "public", "shared", "types", "vendor"}
     files = {"next-env.d.ts", "next.config.js", "package.json", "package-lock.json",
              "postcss.config.js", "proxy.ts", "tailwind.config.js", "tsconfig.json",
              "scripts/dev.mjs", "scripts/compact-locale-loader.cjs", "scripts/next-type-includes.mjs"}
-    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "web"], cwd=ROOT, env=env)
+    tracked = subprocess.check_output(["git", "ls-files", "-z", *(() if full else ("--", "web"))],
+                                      cwd=ROOT, env=env)
+    candidates = [Path(os.fsdecode(entry)) for entry in tracked.split(b"\0") if entry]
+    candidates += [path for path in approved_creates() if path not in candidates]
     selected = []
-    for entry in tracked.split(b"\0"):
-        if entry:
-            relative = Path(os.fsdecode(entry)).relative_to("web")
-            if relative.parts[0] in directories or relative.as_posix() in files:
-                if any(part.startswith(".env") for part in relative.parts):
-                    raise RuntimeError("Unexpected dotenv candidate in frontend source")
-                selected.append(relative)
+    for repository_path in candidates:
+        if full:
+            relative = repository_path
+            if relative.parts[0] in ("data", "multi-user", ".git"):
+                raise RuntimeError(f"Unexpected runtime state in tracked source: {relative}")
+            dotenv = [part for part in relative.parts if part.startswith(".env")]
+            if dotenv and dotenv != [".env.example"]:
+                raise RuntimeError("Unexpected dotenv candidate in source")
+        else:
+            if repository_path.parts[0] != "web":
+                continue
+            relative = repository_path.relative_to("web")
+            if not (relative.parts[0] in directories or relative.as_posix() in files):
+                continue
+            if any(part.startswith(".env") for part in relative.parts):
+                raise RuntimeError("Unexpected dotenv candidate in frontend source")
+        selected.append(relative)
     return selected
 
 
 @contextmanager
-def next_inputs(env, evidence=None):
+def next_inputs(env, evidence=None, full=False):
     # Next mutates declarations. Give each instance its own project, so it
     # never writes a shared declaration and never needs to restore user bytes.
+    # full=True projects the whole tracked tree (plus approved creates) with its
+    # own private Git index, for the exact `npm run check` in the private copy.
     ordinary_directory(WEB)
     dependencies = ordinary_directory(WEB / "node_modules")
     home = Path(env["DEEPTUTOR_HOME"])
     project = home / "source" / "web"
     project.mkdir(parents=True)
-    selected = [(WEB, rel, project / rel) for rel in project_files(env)]
-    version = Path("deeptutor/__version__.py")
-    selected.append((ROOT, version, project.parent / version))
+    if full:
+        selected = [(ROOT, rel, project.parent / rel) for rel in project_files(env, True)]
+    else:
+        selected = [(WEB, rel, project / rel) for rel in project_files(env)]
+        version = Path("deeptutor/__version__.py")
+        selected.append((ROOT, version, project.parent / version))
     manifest = {}
     for root, rel, output in selected:
         data = project_bytes(root, rel)
@@ -216,9 +248,13 @@ def next_inputs(env, evidence=None):
             raise RuntimeError(f"Private frontend copy mismatch: {key}")
     if evidence:
         (evidence / "frontend-source.json").write_text(json.dumps(manifest, indent=2))
+    if full:
+        # Tests that list tracked files need a repository: a private one, never the working tree's.
+        for git in (["init", "-q"], ["add", "-f", "-A", "--", "."]):
+            run(["git", "-c", "core.autocrlf=false", *git], env, project.parent)
     tag = uuid4().hex
-    overrides = dict(DEEPTUTOR_NEXT_DIST_DIR=".next-aven-" + tag,
-                     DEEPTUTOR_NEXT_TSCONFIG="tsconfig.aven-" + tag + ".json")
+    overrides = {} if full else dict(DEEPTUTOR_NEXT_DIST_DIR=".next-aven-" + tag,
+                                     DEEPTUTOR_NEXT_TSCONFIG="tsconfig.aven-" + tag + ".json")
     link = project / "node_modules"
     if os.name == "nt":
         import _winapi
@@ -228,7 +264,8 @@ def next_inputs(env, evidence=None):
     try:
         if link.resolve(strict=True) != dependencies:
             raise RuntimeError("Unexpected installed dependency location")
-        run([node_binary(), "--input-type=module", "-e", """
+        if not full:
+            run([node_binary(), "--input-type=module", "-e", """
 import {readFileSync,writeFileSync} from 'node:fs';
 import {configureTypeIncludes} from './scripts/next-type-includes.mjs';
 writeFileSync(process.argv[1], configureTypeIncludes(readFileSync('tsconfig.json','utf8'), process.argv[2]), {flag:'wx'});
@@ -515,14 +552,14 @@ def wait_backend_exit(launcher, asgi):
 
 
 @contextmanager
-def backend_generation(python, env, home, port_number, base, instance, log):
+def backend_generation(python, env, home, port_number, base, instance, log, fixture_args=()):
     pid_file = home / "server.pid"
     complete = home / "shutdown-complete"
     stop = home / "stop-server"
     if any(os.path.lexists(p) for p in (pid_file, complete, stop)):
         raise RuntimeError("Unexpected generation control files")
     with ExitStack() as handles:
-        with process_tree([python, APP, "serve", "--port", port_number], env, log, "backend", ROOT) as (root, job):
+        with process_tree([python, APP, "serve", "--port", port_number, *fixture_args], env, log, "backend", ROOT) as (root, job):
             # Even failed startup/probe/OpenProcess is inside the owned job/group.
             pid = wait_instance(base, instance, root, home)
             if job is not None:
@@ -574,8 +611,8 @@ def wait_instance(base, instance, backend, home, frontend=None):
     raise RuntimeError("Timed out probing owned instance: " + last)
 
 
-def warm_pages(base, fixture):
-    # Compile both cold dev routes before measuring interactive hydration. Use
+def warm_pages(base, fixture, routes=None):
+    # Compile the cold dev routes before measuring interactive hydration. Use
     # a disposable native cookie jar; Playwright still signs in from scratch.
     web = build_opener(ProxyHandler({}), NoRedirect(), HTTPCookieProcessor(CookieJar()))
     def get(route):
@@ -591,12 +628,21 @@ def warm_pages(base, fixture):
     with web.open(request, timeout=15) as response:
         if response.status != 200:
             raise RuntimeError("Native login for dev route compilation failed")
-    get("/responsibilities?dt_workspace=" + fixture["workspaces"][0])
-    print("Compiled owned login and responsibilities routes", flush=True)
+    for route in routes or ["/responsibilities?dt_workspace=" + fixture["workspaces"][0]]:
+        get(route)
+    print("Compiled owned login and routes", flush=True)
 
 
-def browser(python, env, home):
+COMPANION_PROJECTS = ("companion-desktop", "companion-mobile")
+
+
+def browser(python, env, home, companion=False):
     reject_dotenv()
+    if env.get("PW_CHROMIUM_PATH") and not os.path.isfile(env["PW_CHROMIUM_PATH"]):
+        raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
+    # Only the explicit opt-in phase starts the separate companion fixture mode.
+    fixture_args = ["--mode", "companion"] if companion else []
+    projects = COMPANION_PROJECTS if companion else ("responsibilities-desktop", "responsibilities-mobile")
     evidence = Path(tempfile.mkdtemp(prefix="aven-browser-evidence-")).resolve()
     print("Retained browser evidence", evidence, flush=True)
     backend_port, frontend_port = port(), port()
@@ -612,7 +658,7 @@ def browser(python, env, home):
         frontend_port=frontend_port, next_public_api_base=backend_base,
     )))
     (settings / "auth.json").write_text(json.dumps({"enabled": True, "cookie_secure": False}))
-    run([python, APP, "bootstrap"], env)
+    run([python, APP, "bootstrap", *fixture_args], env)
     fixture = json.loads((home / "browser-fixture.json").read_text())
     marker = home / "data/system/aven/evaluation.json"
     original = json.loads(marker.read_text())
@@ -628,7 +674,7 @@ def browser(python, env, home):
         generation += 1
         return backend_scope.enter_context(backend_generation(
             python, env, home, backend_port, backend_base, fixture["instance"],
-            evidence / f"backend-{generation}.log",
+            evidence / f"backend-{generation}.log", fixture_args,
         ))
 
     with ExitStack() as stack:
@@ -640,22 +686,35 @@ def browser(python, env, home):
         (evidence / "profile-ready.json").write_bytes(marker.read_bytes())
         ready = digest(marker)
         # The cold webpack worker competes with Chromium on an 8 GiB test
-        # host. Limit only its V8 heap; never inherit caller Node flags.
-        print("Next dev worker heap cap: 1536 MiB", flush=True)
-        next_env = dict(env, **overrides, NODE_OPTIONS="--max-old-space-size=1536",
+        # host. Limit only its V8 heap; never inherit caller Node flags. The
+        # companion routes (/chat, /settings, /memory) exceed 1536 MiB in one worker.
+        heap = 3072 if companion else 1536
+        print(f"Next dev worker heap cap: {heap} MiB", flush=True)
+        next_env = dict(env, **overrides, NODE_OPTIONS=f"--max-old-space-size={heap}",
                         DEEPTUTOR_API_BASE_URL=backend_base,
                         NEXT_PUBLIC_API_BASE=backend_base, BACKEND_PORT=str(backend_port))
+        if companion:
+            # No network at all: an empty mock table makes next/font skip its Google
+            # Fonts download and use the fallback font.
+            offline_fonts = home / "offline-fonts.cjs"
+            offline_fonts.write_text("module.exports = {};\n", encoding="utf-8")
+            next_env["NEXT_FONT_GOOGLE_MOCKED_RESPONSES"] = str(offline_fonts)
         frontend, _ = stack.enter_context(process_tree([node_binary(), "scripts/dev.mjs", "--webpack", "--hostname", "127.0.0.1",
                           "--port", frontend_port], next_env, evidence / "next.log", "next", project))
 
         wait_instance(frontend_base, fixture["instance"], backend, home, frontend)
-        warm_pages(frontend_base, fixture)
+        warm_pages(frontend_base, fixture, [
+            "/chat?dt_workspace=" + fixture["workspaces"][0], "/settings", "/memory",
+            "/responsibilities?dt_workspace=" + fixture["workspaces"][0]] if companion else None)
         result = evidence / "playwright.json"
         # Invoke the installed Playwright CLI directly: npx must never fetch a package.
         playwright, _ = stack.enter_context(process_tree([node_binary(), "node_modules/@playwright/test/cli.js", "test",
-                            "--project=responsibilities-desktop", "--project=responsibilities-mobile",
+                            *(f"--project={name}" for name in projects),
                             "--workers=1", "--retries=0", "--reporter=json", "--output", evidence / "results"],
-                           dict(env, WEB_BASE_URL=frontend_base), result, "playwright", WEB))
+                           # Chromium's profile socket path is limited to 107 bytes, so the browser
+                           # child uses the operating system's default temporary directory.
+                           dict({k: v for k, v in env.items() if k != "TMPDIR"}, WEB_BASE_URL=frontend_base),
+                           result, "playwright", WEB))
 
         while playwright.poll() is None:
             if restart.exists():
@@ -675,20 +734,42 @@ def browser(python, env, home):
         print("Playwright", stats, "ready marker SHA256", ready, flush=True)
         if playwright.returncode or stats["expected"] != 2 or any(stats[k] for k in ("flaky", "skipped", "unexpected")):
             raise RuntimeError(f"Browser acceptance failed. Inspect {result}")
+    if companion:
+        # The fixture process has exited: its own summary is the final word on
+        # outbound attempts, the restored scoped patches and the engine leaf.
+        summary = json.loads((home / "companion-fixture-summary.json").read_text())
+        shutil.copyfile(home / "companion-fixture-summary.json", evidence / "companion-fixture-summary.json")
+        print("Companion fixture summary", summary, flush=True)
+        if (summary["outbound_attempts"] or summary["patches_restored"] is not True
+                or summary["engine_turns"] != len(projects)):
+            raise RuntimeError(f"Companion fixture summary rejected. Inspect {evidence}")
+
+
+def qualified_interpreter(path):
+    if os.name == "nt":
+        return path.resolve(strict=True)
+    # A virtual environment's bin/python is a symlink to its base interpreter.
+    # Following it would lose the environment's site-packages: keep the
+    # existence check but never dereference the link.
+    interpreter = Path(os.path.abspath(path))
+    if not interpreter.is_file():
+        raise FileNotFoundError(interpreter)
+    return interpreter
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser"], required=True)
+    p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser"],
+                   required=True)
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
     if a.check and a.phase != "contracts":
         p.error("--check applies to the contracts phase")
-    python = a.qualified_python.resolve(strict=True)
+    python = qualified_interpreter(a.qualified_python)
     with fresh_home() as home:
         env = environment(home)
-        if a.phase in ("storage", "http", "browser"):
+        if a.phase in ("storage", "http", "browser", "companion-browser"):
             preflight(python, env)
         base = "tests/responsibility/"
         if a.phase == "model":
@@ -703,7 +784,7 @@ def main():
         elif a.phase == "contracts":
             contracts(python, env, a.check)
         else:
-            browser(python, env, home)
+            browser(python, env, home, a.phase == "companion-browser")
 
 
 if __name__ == "__main__":
