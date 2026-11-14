@@ -48,6 +48,31 @@ Run only through the runner's projection (whole tracked tree plus approved creat
 
 Attribution, stated plainly: the reading route had 1 KB of headroom (1159 of 1160) before any AVEN work; Slice 1 added about 13 KB (already over budget at 2328e546); the companion's layout-level chat adapter adds about 27 KB after lazy loading of the panel (1172 to 1199). The other five rows that failed in the earlier run now pass because the panel is loaded after hydration (controller commit f62ad903). **The reading-route budget is an open owner decision: it is not fixed or re-budgeted here, and `npm run check` does not exit 0 on this machine because of it.** The pre-Slice-1 column is from the controller's `final-baseline-perf-410c8290-01.log`; the 2328e546 column is from this task's `task-6-baseline-perf-2328e546-01.log`; both use the same build, budgets and offline fonts.
 
+## Fix round 3 (re-review `task-6-fix2-review.md`, HEAD e5c15f7e)
+
+Only the audit changed (fixture and runner untouched, so nothing else was rerun). It supersedes the "Fix round 2" statements about caps and about Bob's request cause below, which remain as the record of the previous audit state; the three fix-round-2 runs are evidence for that previous state, not for this audit.
+
+- **N9 (caps).** `MAX_PROJECTION_503` and `MAX_BOB_DENIALS` are removed as pass/fail thresholds. The gate is functional: every wait for the launcher or panel must succeed without a reload (the audit has no reload recovery), so a projection read that exhausts the page's own two retries fails the scenario by itself. Reported per project: the raw 503 count and the longest streak of consecutive 503 answers to the companion projection read. The only numeric guard left is `RUNAWAY_GUARD = 50` on each, whose purpose is to detect a loop and not quality. Bob's denials keep their exact phase, method, path, status and reason allowlist; a second completed session-detail answer no longer fails the run.
+- **M8/M9 (cause assertions).** They can now fail: Bob's pages must have made traced requests before the audit's navigation (so the trace is live), none of them may name Alice's session, any request that does name it must carry the `/chat/<alice id>` document and come after the audit's navigation, and a session-detail denial in the response ledger requires such a traced request. What was and was not observed: in all traced runs (six project runs of fix round 2, four of fix round 3) the session-detail request **did not fire** (`sessionDetailRequestsTraced` 0); the allowance for `bob: GET /api/sessions/<alice id> 404` is therefore verified by reading the code and by the re-reviewer's one failing run, not by observation of the new audit.
+- **M10.** The live probe of Bob's availability read asserts status 403 and the detail `access_denied`.
+- **M11.** Corrected description of the persisted entry below.
+
+### Two consecutive `--phase companion-browser` runs on the final audit
+
+| Run | Log | Playwright | Fixture summary | desktop: 503 / longest streak / projection answers / Bob denials / console | mobile: 503 / longest streak / projection answers / Bob denials / console |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `task-6-fix3-companion-run1.log` | exit 0, expected 2, unexpected/skipped/flaky 0, 201.3 s | outbound 0, engine turns 8, patches restored | 1 / 1 / 62 / 3 (1 unreadable) / 484 | 7 / 1 / 68 / 3 (1 unreadable) / 502 |
+| 2 | `task-6-fix3-companion-run2.log` | exit 0, expected 2, 0/0/0, 215.5 s | same | 3 / 1 / 65 / 3 (1 unreadable) / 484 | 2 / 1 / 63 / 3 (1 unreadable) / 481 |
+
+Every project: engine turns 4, outbound 0, external 0, voice 0, canonical commands 0, reloads 0, `workspace/resources` 400 count 0. The longest 503 streak was 1 in all four project runs: every 503 was followed by a successful answer. Mobile run 1 had 7 raw 503 answers (above the former cap of 6, which would have failed it). Typecheck and lint of the final audit: `task-6-fix3-tsc.log`, `task-6-fix3-eslint.log`, exit 0, no findings. Retained evidence of run 2: `task-6-evidence-companion-fix3/` (hashes in `task-6-evidence-companion-fix3-hashes.txt`; the capture code is unchanged, the picture list above is from fix round 2).
+
+Hashes (fix round 3):
+
+- `task-6-fix3-companion-run1.log`: `91c68f70c2c87e5f70d62e6c785ac47eff9cf7ededb6ac185e49dd0677369db1`
+- `task-6-fix3-companion-run2.log`: `29eb110c545d57357a81cf3ab18d4acc21e91c8f43ca2537716d58db67722026`
+- `task-6-fix3-eslint.log`: `22c395a18fb0433978257a8eae580de0ea5c049fa333b936beae7e64b12ec147`
+- `task-6-fix3-tsc.log`: `2527f3df008b87a308416ba1cba8185241e7cf386c47a411d675ed360bba38a4`
+
 ## Fix round 2 (re-review `task-6-fix1-review.md`, HEAD e1de430d)
 
 Only the audit (`companion.audit.ts`) and the fixture teardown changed; no product or web source outside the audit changed, so **the full `npm run check` was not rerun** and `task-6-fix1-full-check-offline-fonts.log` remains its evidence (exit 1, the reading-session row only). The audit lives under `tests/e2e`, outside Vitest, the build and the performance budgets, and its type check and lint were rerun.
@@ -70,9 +95,9 @@ Other phases this round (fixture touched): `--phase browser` `task-6-fix2-browse
 
 Cause, from the request trace (CDP `Network.requestWillBeSent` with document URL and initiator, recorded as `bob request trace` in every run): every Bob-phase request to `/api/sessions` or `/api/responsibilities/v1/availability` is issued by `apiFetch` (`shared/api/client.ts`) from a script on the page's own document, and **all requests that name Alice's session come from the document `/chat/<alice session>` after the audit itself navigated Bob there** (`page.goto(chatUrl(sessionId))` in the account-switch step); the requests made earlier by Bob's own `/chat` pages (before that navigation) named none (asserted, so a state-driven request would fail the run). Whether the session-detail request (`GET /api/sessions/<id>`) fires before the lock screen replaces the page is timing: it fired in the re-reviewer's run and in none of the six traced project runs here. The server's 404 "The workspace is no longer registered for this user." is the correct denial (the live probe of Bob against the session list and detail routes returns that reason, asserted).
 
-Persisted client state does cross principals in the same browser profile, but it did not cause the requests: after the account switch `localStorage` still contains `dt:chat:capability-config:<alice session id>` (a default form configuration, no message text, asserted) written by the legacy chat page (`web/features/chat/components/ChatWorkspace.tsx`, `capabilityConfigStorageKey`), which is not scoped by principal; Alice's failed-submission markers are namespaced by her principal. **Defect outside the C6 paths (not product-fixed here):** an opaque session id (and that session's form configuration) of one account remains readable under an unscoped key by the next account that signs in on the same profile. Reproduction: sign in as account A, open a conversation (`/chat/<id>`), sign out, sign in as B, read `localStorage`. Severity: low (no message content), pre-existing, not part of the companion.
+Persisted client state does cross principals, but it did not cause the requests. After the account switch `localStorage` still contains `dt:chat:capability-config:<alice session id>`, written by the legacy chat page (`web/features/chat/components/ChatWorkspace.tsx`, `capabilityConfigStorageKey`). It stores the Quiz, Visualize and Research form configuration and a confirmed flag; in general use that can include free-text fields such as `topic` and `paper_path` (`web/lib/quiz-types.ts`); in the audit run it held defaults (the audit only asserts that the sent message text is absent from storage, not that the value is default). The key is client-local, not scoped by principal and not cleared on logout; Alice's failed-submission markers, by contrast, are namespaced by her principal. It is pre-existing: introduced by commit 4910fcd0 (2026-09-01) and untouched by C1 to C5. **Defect outside the C6 paths, Low severity, recorded for the owner and not fixed here:** the next account on the same profile can read the key (naming an opaque session id) and, by opening that id, would be shown the earlier account's form selections, while the server still answers 404 for the session itself. Reproduction: sign in as account A, open a conversation (`/chat/<id>`), sign out, sign in as B, read `localStorage`. Suggested fix for the owner: namespace the key by principal and ignore the legacy key.
 
-The audit allows exactly `bob: GET /api/sessions/<alice session> 404`, `bob: GET /api/sessions 404` (verbatim reason) and `bob: GET /api/responsibilities/v1/availability 403`, at most 4 together; page-side details that the browser could no longer read (the page navigated away; 1 per project per run) are counted and not compared, readable ones must equal the oracle.
+The audit allows exactly `bob: GET /api/sessions/<alice session> 404`, `bob: GET /api/sessions 404` (verbatim reason) and `bob: GET /api/responsibilities/v1/availability 403` (fix round 2 bounded them to 4 together; fix round 3 replaced that bound by a runaway guard of 50); page-side details that the browser could no longer read (the page navigated away; 1 per project per run) are counted and not compared, readable ones must equal the oracle.
 
 ### N2 to N8
 
@@ -82,7 +107,7 @@ The audit allows exactly `bob: GET /api/sessions/<alice session> 404`, `bob: GET
 - N5: the stale isolation numbers, the driver hash and the two controller logs are corrected in this file (hashes below).
 - N6: the default teardown prints "owner closed" only after `owner.close()` succeeded, as before; storage 171 and HTTP 38 pass.
 - N7: the identity wrapper `recover` is removed.
-- N8: the projection 503 count per project is capped at 6 (one access cycle can answer three times; two exhausted cycles); observed per project across runs: 1, 3, 4 (earlier) and 6, 3, 1, 2, 1, 2 (this series; the first desktop run reached the cap exactly). The count is reported each run (table above).
+- N8 (superseded by fix round 3 above): the projection 503 count per project was capped at 6 (one access cycle can answer three times; two exhausted cycles); observed per project across runs: 1, 3, 4 (earlier) and 6, 3, 1, 2, 1, 2 (this series; the first desktop run reached the cap exactly). The count is reported each run (table above).
 
 ## Companion scenario evidence (fix round 1 run `task-6-fix1-companion-browser.log`)
 
@@ -203,6 +228,13 @@ Each run created a new owned home that was verified, torn down and removed (`Rem
 
 The first complete result: companion phase `task-6-companion-browser-green-03-final.log` exit 0 (expected 2, 383.2 s), after `task-6-companion-browser-green-02-final.log` failed on two `workspace/resources` 400s; the full check then failed `perf:check` on six rows (/chat 1088, /co-writer 412, /co-writer/[docId] 516, reading 1287, mastery 1058 and the shared layout growth of about +115 KB), which the lazy loading corrected except the reading row. Those logs are retained and are not superseded as evidence of what happened then.
 
+## Logs (SHA-256), fix round 3
+
+- `task-6-fix3-companion-run1.log`: `91c68f70c2c87e5f70d62e6c785ac47eff9cf7ededb6ac185e49dd0677369db1`
+- `task-6-fix3-companion-run2.log`: `29eb110c545d57357a81cf3ab18d4acc21e91c8f43ca2537716d58db67722026`
+- `task-6-fix3-eslint.log`: `22c395a18fb0433978257a8eae580de0ea5c049fa333b936beae7e64b12ec147`
+- `task-6-fix3-tsc.log`: `2527f3df008b87a308416ba1cba8185241e7cf386c47a411d675ed360bba38a4`
+
 ## Logs (SHA-256), fix round 2
 
 - `task-6-fix2-browser-regression.log`: `c311f8fe52a9ed3cd6bfda7f48fc8630727eef07b26b93f5bbf33e30e35933e8`
@@ -291,4 +323,4 @@ Proposed for `progress.md` (not written there; for the controller): (a) the Play
 
 ## Review dispositions and what remains
 
-C1 to C5 have independent reviews recorded by the controller; the only review text read for this file besides the C6 review is `task-5-fix1-review.md` (C5 round 1: approved, 0 Critical, 0 Important, 3 Minor). The C6 review (`task-6-review.md`, e77efc41) findings and the re-review (`task-6-fix1-review.md`) findings are dispositioned in `task-6-report.md` (fix rounds 1 and 2). Fix round 2 has not had an independent re-review yet. Remaining AVEN execution, Step 5 and qualification gates, speech hardware, provider quality, billing and remote cancellation are outside this evidence. Stop for owner review at the delivery gate.
+C1 to C5 have independent reviews recorded by the controller; the only review text read for this file besides the C6 review is `task-5-fix1-review.md` (C5 round 1: approved, 0 Critical, 0 Important, 3 Minor). The C6 review (`task-6-review.md`, e77efc41) findings and the re-review (`task-6-fix1-review.md`) findings are dispositioned in `task-6-report.md` (fix rounds 1 and 2). Fix rounds 2 and 3 have not had an independent re-review yet. Remaining AVEN execution, Step 5 and qualification gates, speech hardware, provider quality, billing and remote cancellation are outside this evidence. Stop for owner review at the delivery gate.

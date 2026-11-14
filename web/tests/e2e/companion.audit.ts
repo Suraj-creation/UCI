@@ -53,10 +53,11 @@ const EXPECTED_LEGACY = new Set([
   '/api/mastery-paths/topics/index', '/api/partner-groups', '/api/partners', '/api/reading/workspaces/index',
   '/api/subagents/connections', '/api/subagents/settings', '/api/system/status', '/api/system/update', '/api/tools',
 ])
-// The page retries a busy projection twice, so one access cycle can answer 503 up to three times.
-// Observed per project across runs: 1, 3, 4. Two exhausted cycles (6) is the stated bound.
-const MAX_PROJECTION_503 = 6
-const MAX_BOB_DENIALS = 4
+// The projection 503 and Bob's denials are not quality thresholds. The gate is functional: every wait for
+// the launcher or panel must succeed without a reload, so a read that exhausts the page's own retries
+// (two retries, so up to three answers per access cycle) fails the scenario by itself. The raw count and
+// the longest streak of consecutive 503 answers are reported per project. This guard only detects a loop.
+const RUNAWAY_GUARD = 50
 const BOB_SESSION_DETAIL = /^\/api\/sessions\/[^/]+$/
 const BOB_REASON = 'The workspace is no longer registered for this user.'
 
@@ -126,6 +127,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   const external: string[] = []
   const mutations: string[] = []
   const failures: Failure[] = []
+  const projectionAnswers: number[] = [] // status of every companion-projection answer, in arrival order
   let phase = 'alice'
   const consoleKinds: Record<string, number> = {}
   const voice: string[] = []
@@ -149,6 +151,8 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
     })
     target.on('response', async response => {
       const url = new URL(response.url())
+      if (url.pathname === '/api/settings/llm-options' && url.searchParams.has('companion_workspace'))
+        projectionAnswers.push(response.status())
       if (!url.pathname.startsWith('/api/') || response.status() < 400) return
       let detail = ''
       try {
@@ -173,6 +177,12 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   // The page retries a busy (503) projection itself. The audit adds no reload recovery: a wait that
   // still fails fails the run. The 503 answers are counted, reported and capped per project.
   const projection503 = () => failures.filter(isProjection503).length
+  const longest503Streak = () => {
+    let best = 0
+    let run = 0
+    for (const status of projectionAnswers) { run = status === 503 ? run + 1 : 0; best = Math.max(best, run) }
+    return best
+  }
   const hmr = new URL('/_next/webpack-hmr', owned)
   hmr.protocol = 'ws:'
   const turnSocket = new URL('/ws', owned)
@@ -977,6 +987,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(availabilityProbe.status()).toBe(403)
       const availabilityBody = await availabilityProbe.json().catch(() => ({}))
       bobAvailabilityDetail = String(availabilityBody?.detail ?? availabilityBody?.error?.code ?? '').slice(0, 80)
+      expect(bobAvailabilityDetail).toBe('access_denied')
       // The audit itself now navigates Bob to Alice's conversation URL; that page requests that session.
       bobNavigated = true
       await page.goto(chatUrl(sessionId), { waitUntil: 'domcontentloaded' })
@@ -1039,22 +1050,32 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const unreadable = bobDenials.filter(f => f.detail === '').length
       for (const f of bobDenials.filter(f => f.status === 404 && f.detail !== '')) expect(f.detail, key(f)).toBe(BOB_REASON)
       for (const f of bobDenials.filter(f => f.status === 403 && f.detail !== '')) expect(f.detail, key(f)).toBe(bobAvailabilityDetail)
-      expect(bobDenials.length).toBeLessThanOrEqual(MAX_BOB_DENIALS)
+      expect(bobDenials.length, 'runaway guard').toBeLessThanOrEqual(RUNAWAY_GUARD)
       // Cause of Bob's requests, from the CDP initiator trace: only the audit's own navigation.
+      // Observable before the navigation: Bob's pages made requests (so the trace works) and none named
+      // Alice's session. After it, a request naming her session, when one fires, must come from her route's
+      // document; a detail denial in `failures` therefore requires such a traced request. Whether that
+      // request fires at all is timing: it did not fire in any traced run, so its allowance is verified by
+      // reading the code, not by observation (reported below as `sessionDetailRequestsTraced`).
+      expect(bobTrace.some(t => !t.afterAuditNavigation), 'Bob pages made traced requests before navigation').toBe(true)
       const bobRequests = bobTrace.filter(t => t.path.includes(sessionId))
-      expect(bobRequests.every(t => t.afterAuditNavigation && t.document === `/chat/${sessionId}`)).toBe(true)
-      log('bob request trace', { requests: bobTrace, availabilityDetail: bobAvailabilityDetail, bobDenials: bobDenials.map(key), unreadableDetails: unreadable })
+      for (const t of bobRequests) {
+        expect(t.afterAuditNavigation, 'session request before the audit navigation').toBe(true)
+        expect(t.document).toBe(`/chat/${sessionId}`)
+      }
+      if (failures.some(bobDetail)) expect(bobRequests.length, 'detail denial has a traced request').toBeGreaterThan(0)
+      log('bob request trace', { sessionDetailRequestsTraced: bobRequests.length, requests: bobTrace, availabilityDetail: bobAvailabilityDetail, bobDenials: bobDenials.map(key), unreadableDetails: unreadable })
       const unexplained = failures.filter(f => !explained(f)).map(key)
       const itemised: Record<string, number> = {}
       for (const f of failures) itemised[key(f)] = (itemised[key(f)] ?? 0) + 1
       log('non-2xx responses itemised', { itemised, legacyUnroutedProbe: unrouted })
       expect(unexplained).toEqual([])
       expect(shellBusy).toBeLessThanOrEqual(MAX_RESOURCES_400)
-      expect(projection503(), 'projection 503 cap').toBeLessThanOrEqual(MAX_PROJECTION_503)
+      expect(projection503(), 'runaway guard').toBeLessThanOrEqual(RUNAWAY_GUARD)
       const counts = {
         project, engineTurns: finalState.engine_turns - baseline.turns, outbound: finalState.outbound_attempts,
         external: external.length, voice: voice.length, commands: canonical.commands, consoleErrors,
-        transientProjection503: projection503(), resources400: shellBusy, reloadRecoveries: 0,
+        transientProjection503: projection503(), longestProjection503Streak: longest503Streak(), projectionAnswers: projectionAnswers.length, resources400: shellBusy, reloadRecoveries: 0,
         legacyUnrouted404: failures.filter(isLegacyUnrouted).length, bobDenials: bobDenials.length, bobDenialDetailUnreadable: unreadable, otherNon2xx: failures.filter(f => !isLegacyUnrouted(f)).map(key),
       }
       // The runner prints this line per project from the JSON report.
@@ -1063,7 +1084,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         project, browser: browser.version(), viewport: page.viewportSize(), engineTurns: finalState.engine_turns - baseline.turns,
         outbound: finalState.outbound_attempts, external, voice, canonical, mutations: [...new Set(mutations)].sort(),
         consoleErrors, consoleKinds: Object.entries(consoleKinds).sort((x, y) => y[1] - x[1]).slice(0, 8),
-        transientProjection503: projection503(), transientWorkspaceResources400: shellBusy, reloadRecoveries: 0,
+        transientProjection503: projection503(), longestProjection503Streak: longest503Streak(), transientWorkspaceResources400: shellBusy, reloadRecoveries: 0,
       })
     })
   } catch (error) {
