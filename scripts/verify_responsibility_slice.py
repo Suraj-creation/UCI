@@ -634,6 +634,8 @@ def warm_pages(base, fixture, routes=None):
 
 
 COMPANION_PROJECTS = ("companion-desktop", "companion-mobile")
+# Each scenario starts one panel turn and three ordinary-composer turns (IndexedDB commit and two stale aborts).
+COMPANION_TURNS_PER_PROJECT = 4
 
 
 def browser(python, env, home, companion=False):
@@ -741,7 +743,7 @@ def browser(python, env, home, companion=False):
         shutil.copyfile(home / "companion-fixture-summary.json", evidence / "companion-fixture-summary.json")
         print("Companion fixture summary", summary, flush=True)
         if (summary["outbound_attempts"] or summary["patches_restored"] is not True
-                or summary["engine_turns"] != len(projects)):
+                or summary["engine_turns"] != COMPANION_TURNS_PER_PROJECT * len(projects)):
             raise RuntimeError(f"Companion fixture summary rejected. Inspect {evidence}")
 
 

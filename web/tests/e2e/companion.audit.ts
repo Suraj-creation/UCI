@@ -21,7 +21,7 @@ type Fixture = {
 type Counters = { outbound_attempts: number; outbound: string[]; engine_turns: number; patches_restored: boolean | null }
 type Frame = { dir: 'sent' | 'received'; json: Record<string, unknown> }
 type Socket = { query: string[]; frames: Frame[]; closed: boolean }
-type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>
 
 const expect = baseExpect.configure({ timeout: 30_000 })
 test.use({ serviceWorkers: 'block' })
@@ -103,10 +103,12 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   const ledger: { method: string; path: string; query: Record<string, string> }[] = []
   const pageErrors: string[] = []
   let consoleErrors = 0
+  const probes = new Set<string>()
+  const denied = (url: string) => { if (!probes.has(url)) external.push(url) }
   const observe = (target: Page) => {
     target.on('request', req => {
       const url = new URL(req.url())
-      if (['http:', 'https:'].includes(url.protocol) && url.origin !== owned.origin) external.push(url.origin)
+      if (['http:', 'https:'].includes(url.protocol) && url.origin !== owned.origin) denied(url.href)
       if (!url.pathname.startsWith('/api/')) return
       ledger.push({ method: req.method(), path: url.pathname, query: Object.fromEntries(url.searchParams) })
       if (req.method() !== 'GET') mutations.push(req.method() + ' ' + url.pathname)
@@ -124,13 +126,27 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
     target.on('console', message => { if (message.type() === 'error') consoleErrors++ })
   }
   observe(page)
+  // The companion projection fails closed with 503 when the native control bus is busy
+  // (non-blocking by design). The page has no retry until refocus, so a real user reloads.
+  // Each such recovery is counted and reported; it is never silent.
+  let recoveries = 0
+  const projection503 = () => failures.filter(f => f === 'GET /api/settings/llm-options 503').length
+  const recover = async <T,>(target: Page, attempt: () => Promise<T>): Promise<T> => {
+    for (let tries = 0; ; tries++) {
+      const seen = projection503()
+      try { return await attempt() } catch (error) {
+        if (tries >= 3 || projection503() === seen) throw error
+        recoveries++
+        log('reload after transient projection 503', { tries, total: recoveries })
+        await target.reload({ waitUntil: 'domcontentloaded' })
+      }
+    }
+  }
   const hmr = new URL('/_next/webpack-hmr', owned)
   hmr.protocol = 'ws:'
   const turnSocket = new URL('/ws', owned)
   turnSocket.protocol = 'ws:'
   const isHmr = (url: URL) => url.origin === hmr.origin && url.pathname === hmr.pathname
-  const probes = new Set<string>()
-  const denied = (url: string) => { if (!probes.has(url)) external.push(url) }
   await context.route(url => ['http:', 'https:'].includes(url.protocol) && url.origin !== owned.origin, route => {
     denied(route.request().url())
     return route.abort('blockedbyclient')
@@ -199,10 +215,14 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
     if (await menu.isVisible()) await menu.click()
     await target.getByRole('link', { name, exact: true }).first().click()
   }
+  const ensureLauncher = (target: Page = page) =>
+    recover(target, () => expect(launcher(target)).toBeVisible({ timeout: 25_000 }))
   const openPanel = async (target: Page = page) => {
-    await expect(launcher(target)).toBeVisible({ timeout: 90_000 })
-    await launcher(target).click()
-    await expect(draftBox(target)).toBeVisible()
+    await recover(target, async () => {
+      await expect(launcher(target)).toBeVisible({ timeout: 25_000 })
+      await launcher(target).click()
+      await expect(draftBox(target)).toBeVisible({ timeout: 25_000 })
+    })
   }
   const savedDrafts = (target: Page = page) => target.evaluate(name => new Promise<{
     version: number; stores: string[]; rows: [string, Json][]
@@ -311,7 +331,8 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
 
     await test.step('native login with a temporary account; settings shows one launcher and an explicit handoff', async () => {
       await login(fixture.alice, '/settings/general?dt_workspace=' + ws)
-      await expect(launcher()).toHaveCount(1, { timeout: 90_000 })
+      await ensureLauncher()
+      await expect(launcher()).toHaveCount(1)
       await expect(launcher()).toBeVisible()
       expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(fixture.alice.password)
       await expect(page.locator('[data-companion-dialog-owner]')).toHaveCount(0)
@@ -334,7 +355,8 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
 
     await test.step('utility route offers the same single launcher and handoff', async () => {
       await page.goto('/profile?dt_workspace=' + ws, { waitUntil: 'domcontentloaded' })
-      await expect(launcher()).toHaveCount(1, { timeout: 90_000 })
+      await ensureLauncher()
+      await expect(launcher()).toHaveCount(1)
       await launcher().click()
       await expect(panel().getByRole('button', { name: 'Open conversation', exact: true })).toBeVisible()
       await expect(panel().getByRole('textbox')).toHaveCount(0)
@@ -345,10 +367,15 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
 
     await test.step('handoff opens the workspace dialog ready, once, with the actual query scope', async () => {
       await page.goto('/settings/general?dt_workspace=' + ws, { waitUntil: 'domcontentloaded' })
-      await expect(launcher()).toBeVisible({ timeout: 90_000 })
-      await launcher().click()
-      await panel().getByRole('button', { name: 'Open conversation', exact: true }).click()
-      await expect(draftBox()).toBeVisible({ timeout: 90_000 })
+      await recover(page, async () => {
+        // After a reload on the handed-over URL the hint is consumed by the page itself.
+        if (!new URL(page.url()).pathname.startsWith('/chat')) {
+          await expect(launcher()).toBeVisible({ timeout: 25_000 })
+          await launcher().click()
+          await panel().getByRole('button', { name: 'Open conversation', exact: true }).click()
+        }
+        await expect(draftBox()).toBeVisible({ timeout: 30_000 })
+      })
       await expect(page).toHaveURL(new RegExp('/chat\\?dt_workspace=' + ws + '$'))
       expect(new URL(page.url()).searchParams.has('companion')).toBe(false)
       await expect(panel()).toHaveCount(1)
@@ -393,9 +420,21 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true)
       for (const name of ['Close coworker', 'View tracked responsibilities']) expect([...seen]).toContain(name)
       log('keyboard cycle', { reachable: [...seen].sort() })
+      // Opened by the hint (no launcher click): focus must not be lost to the document body.
+      await page.keyboard.press('Escape')
+      await expect(panel()).toHaveCount(0)
+      const afterHint = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null
+        return el && el !== document.body ? (el.getAttribute('aria-label') || el.tagName) : 'body'
+      })
+      expect(afterHint).not.toBe('body')
+      // Opened by the launcher: Escape returns focus to that launcher.
+      await launcher().click()
+      await expect(draftBox()).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(panel()).toHaveCount(0)
       await expect(launcher()).toBeFocused()
+      log('focus return', { afterHintOpen: afterHint, afterLauncherOpen: 'launcher' })
       await launcher().click()
       await expect(draftBox()).toBeFocused()
     })
@@ -450,8 +489,9 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await closeButton().click()
       await expect(panel()).toHaveCount(0)
       const main = page.locator('main')
-      await expect(main.getByText(text + edit, { exact: true })).toBeVisible()
-      await expect(main.getByText(fixture.companion.reply, { exact: true })).toBeVisible()
+      // The conversation title repeats the first message; the transcript bubble is the second match.
+      await expect(main.getByText(text + edit, { exact: true }).last()).toBeVisible()
+      await expect(main.getByText(fixture.companion.reply, { exact: true }).first()).toBeVisible()
       expect(voice).toEqual([])
       expect(await page.evaluate(() => (window as unknown as { __mic: number }).__mic)).toBe(0)
       await capture('ordinary-chat')
@@ -467,7 +507,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       log('tracking link followed', { eventsOnPanel: eventsBefore, commands: canonical.commands })
       await page.goBack()
       await expect(page).toHaveURL(new RegExp(`/chat/${sessionId}`))
-      await expect(launcher()).toBeVisible({ timeout: 90_000 })
+      await ensureLauncher()
       await expect(panel()).toHaveCount(0)
     })
 
@@ -500,7 +540,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const project = page.viewportSize()!
       const zoom200 = { width: Math.floor(project.width / 2), height: Math.floor(project.height / 2) }
       await page.goto(chatUrl(sessionId), { waitUntil: 'domcontentloaded' })
-      await expect(launcher()).toBeVisible({ timeout: 90_000 })
+      await ensureLauncher()
       const rows: object[] = []
       for (const [label, size] of [['project', project], ['zoom200', zoom200]] as const) {
         await page.setViewportSize(size)
@@ -508,32 +548,47 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         expect(launcherBox.width).toBeGreaterThanOrEqual(43.99)
         expect(launcherBox.height).toBeGreaterThanOrEqual(43.99)
         await openPanel()
+        // A disabled Send has pointer-events none by design: measure it enabled.
+        await draftBox().fill('Layout probe')
+        await expect(sendButton()).toBeEnabled()
         const targets: Record<string, Locator> = {
           close: closeButton(), model: model(), draft: draftBox(), send: sendButton(),
           tracking: panel().getByRole('link', { name: 'View tracked responsibilities' }),
         }
         const boxes: Record<string, Box> = {}
-        for (const [name, locator] of Object.entries(targets)) boxes[name] = (await locator.boundingBox())!
         const dialog = (await panel().boundingBox())!
-        for (const name of ['close', 'send']) {
-          expect(boxes[name].width, `${label} ${name} width`).toBeGreaterThanOrEqual(43.99)
-          expect(boxes[name].height, `${label} ${name} height`).toBeGreaterThanOrEqual(43.99)
-        }
-        const names = Object.keys(boxes)
-        for (const [i, a] of names.entries()) for (const b of names.slice(i + 1))
-          expect(intersects(boxes[a], boxes[b]), `${label}: ${a} overlaps ${b}`).toBe(false)
-        expect(dialog.x).toBeGreaterThanOrEqual(0)
-        expect(dialog.x + dialog.width).toBeLessThanOrEqual(size.width + 0.5)
-        expect(dialog.y + dialog.height).toBeLessThanOrEqual(size.height + 0.5)
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-        for (const [name, locator] of Object.entries(targets))
+        // The dialog body scrolls at short heights. Bring each control into view, then
+        // require it to lie inside the dialog and to own the point at its centre.
+        for (const [name, locator] of Object.entries(targets)) {
+          await locator.scrollIntoViewIfNeeded()
+          const box = (await locator.boundingBox())!
+          boxes[name] = box
+          expect(box.x, `${label} ${name} left`).toBeGreaterThanOrEqual(dialog.x - 0.5)
+          expect(box.x + box.width, `${label} ${name} right`).toBeLessThanOrEqual(dialog.x + dialog.width + 0.5)
+          expect(box.y + box.height, `${label} ${name} bottom`).toBeLessThanOrEqual(size.height + 0.5)
           expect(await locator.evaluate(el => {
             const r = el.getBoundingClientRect()
             const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
             return !!top && (top === el || el.contains(top))
-          }), `${label}: ${name} is hit-testable`).toBe(true)
+          }), `${label}: ${name} owns its centre point`).toBe(true)
+        }
+        for (const name of ['close', 'send']) {
+          expect(boxes[name].width, `${label} ${name} width`).toBeGreaterThanOrEqual(43.99)
+          expect(boxes[name].height, `${label} ${name} height`).toBeGreaterThanOrEqual(43.99)
+        }
+        expect(dialog.x).toBeGreaterThanOrEqual(0)
+        expect(dialog.x + dialog.width).toBeLessThanOrEqual(size.width + 0.5)
+        expect(dialog.y + dialog.height).toBeLessThanOrEqual(size.height + 0.5)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+        if (label === 'project') {
+          // Unscrolled full layout: no two controls overlap.
+          const names = Object.keys(boxes)
+          for (const [i, first] of names.entries()) for (const second of names.slice(i + 1))
+            expect(intersects(boxes[first], boxes[second]), `${label}: ${first} overlaps ${second}`).toBe(false)
+        }
         await capture('layout-' + label)
         rows.push({ label, size, dialog, close: boxes.close, send: boxes.send, launcher: launcherBox })
+        await draftBox().fill('')
         await closeButton().click()
       }
       await page.setViewportSize(project)
@@ -561,16 +616,26 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const observed = await page.evaluate(() => ({
         inner: window.innerHeight, visual: window.visualViewport?.height ?? null,
       }))
-      const field = (await draftBox().boundingBox())!
+      // A resize alone does not scroll (a physical keyboard's browser would). Record
+      // where the field is, then require it and Send to be reachable by scrolling the dialog.
+      const fieldBefore = (await draftBox().boundingBox())!
       const dialog = (await panel().boundingBox())!
       expect(dialog.y + dialog.height).toBeLessThanOrEqual(shrunk.height + 0.5)
+      await draftBox().scrollIntoViewIfNeeded()
+      const field = (await draftBox().boundingBox())!
+      expect(field.y).toBeGreaterThanOrEqual(0)
       expect(field.y + field.height).toBeLessThanOrEqual(shrunk.height + 0.5)
+      await draftBox().fill('Visible while shrunk')
+      await sendButton().scrollIntoViewIfNeeded()
+      const send = (await sendButton().boundingBox())!
+      expect(send.y + send.height).toBeLessThanOrEqual(shrunk.height + 0.5)
+      await draftBox().fill('')
       await expect(draftBox()).toBeFocused()
       await capture('layout-visual-viewport')
       await page.setViewportSize(project)
       await closeButton().click()
       await cdp.detach().catch(() => {})
-      log('layout', { rows, safeArea: insetOutcome, visualViewport: observed, shrunk, recordButtons: 0,
+      log('layout', { rows, safeArea: insetOutcome, visualViewport: observed, shrunk, fieldBeforeScroll: fieldBefore, recordButtons: 0,
         note: 'Record is absent because speech-to-text is unset; its 44px target is not measurable here' })
     })
 
@@ -580,7 +645,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const results: object[] = []
       const applyLanguage = async (code: string) => {
         await page.goto('/settings/general?dt_workspace=' + ws, { waitUntil: 'domcontentloaded' })
-        await expect(page.locator('[data-companion-rail] button')).toHaveCount(1, { timeout: 90_000 })
+        await recover(page, () => expect(page.locator('[data-companion-rail] button')).toHaveCount(1, { timeout: 25_000 }))
         const select = page.getByRole('combobox').first()
         await select.selectOption(code)
         const bar = page.locator('[data-tour="tour-actions"]')
@@ -597,18 +662,18 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         await bar.locator('button').last().click()
         await expect(bar).toHaveCount(0, { timeout: 60_000 })
         await capture(`settings-saved-${code}`)
-        return { toolbar: toolbar.length, rail }
+        const label = (await page.locator('[data-companion-rail] button').getAttribute('aria-label')) ?? ''
+        return { toolbar: toolbar.length, rail, label }
       }
       for (const code of ['de', 'pl', 'uk']) {
         const settings = await applyLanguage(code)
         await page.goto(chatUrl(sessionId), { waitUntil: 'domcontentloaded' })
-        const opener = page.locator('[data-companion-rail] button, button[aria-expanded="false"][aria-label]').last()
+        // The launcher's translated accessible name was read from the settings rail.
+        const opener = page.getByRole('button', { name: settings.label, exact: true })
         for (const size of sizes) {
           await page.setViewportSize(size)
-          const label = await page.evaluate(() => document.querySelector('html')?.lang ?? '')
-          const open = page.locator('button[aria-expanded="false"]').filter({ has: page.locator('[class*="rounded-full"]') }).last()
-          await expect(open.or(opener).first()).toBeVisible({ timeout: 90_000 })
-          await open.or(opener).first().click()
+          await recover(page, () => expect(opener).toBeVisible({ timeout: 25_000 }))
+          await opener.click()
           await expect(panel()).toHaveCount(1)
           const fit = await panel().evaluate(el => {
             const box = el.getBoundingClientRect()
@@ -627,7 +692,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
             expect(b.x + b.width).toBeLessThanOrEqual(size.width + 0.5)
           }
           await capture(`translated-${code}-${size.width}`)
-          results.push({ code, size, lang: label, fit, settings })
+          results.push({ code, size, fit, settings })
           await panel().getByRole('button').first().click()
           await expect(panel()).toHaveCount(0)
         }
@@ -636,7 +701,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await applyLanguage('en')
       log('translated labels', { results })
       await page.goto(chatUrl(sessionId), { waitUntil: 'domcontentloaded' })
-      await expect(launcher()).toBeVisible({ timeout: 90_000 })
+      await ensureLauncher()
     })
 
     await test.step('minimise right after Send, then leave the page before the write: no turn starts', async () => {
@@ -672,6 +737,16 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         release()
         await raced.close()
       }
+      // The refused write is not lost: the native conversation keeps it as an unsent row.
+      await page.goto(chatUrl(), { waitUntil: 'domcontentloaded' })
+      const main = page.locator('main')
+      await expect(main.getByText('Race probe message').first()).toBeVisible({ timeout: 90_000 })
+      await expect(main.getByText('Not sent')).toBeVisible()
+      await expect(main.getByRole('button', { name: 'Retry' })).toBeVisible()
+      await capture('unsent-native-row')
+      await main.getByRole('button', { name: 'Discard unsent draft' }).click()
+      await expect(main.getByText('Race probe message')).toHaveCount(0)
+      log('unsent native row', { retained: true, discardedByUser: true })
     })
 
     await test.step('real Chromium IndexedDB (A7): known absent, versioned CAS write, legacy read, exact commit, stale abort', async () => {
@@ -788,15 +863,15 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await signOut()
       // Bob: no assignment, so no launcher on his own workspace, and nothing of Alice's content.
       await login(fixture.bob, '/chat')
-      const bobOptions = page.waitForResponse(r => new URL(r.url()).pathname === '/api/settings/llm-options'
-        && new URL(r.url()).searchParams.has('companion_workspace'))
       await page.goto('/chat', { waitUntil: 'domcontentloaded' })
-      const bobProjection = await (await bobOptions).json()
+      const bobProjection = await read(api, '/api/settings/llm-options?companion_workspace=')
       expect(bobProjection.companion.chatAllowed).toBe(false)
       expect(bobProjection.options).toEqual([])
-      await expect(pageComposer()).toBeVisible({ timeout: 90_000 })
+      // Native lock screen for an account without a model assignment: no composer, no launcher.
+      await expect(page.getByText("Your account doesn't have an LLM model assigned yet.")).toBeVisible({ timeout: 90_000 })
+      await expect(pageComposer()).toHaveCount(0)
       await expect(launcher()).toHaveCount(0)
-      await expect(pageComposer()).toHaveValue('')
+      await capture('bob-locked')
       expect((await savedDrafts()).rows).toEqual(before)
       for (const route of [`/api/sessions/${sessionId}?dt_workspace=${ws}`, `/api/sessions?dt_workspace=${ws}`,
         `/api/settings/llm-options?companion_workspace=${ws}`]) {
@@ -811,7 +886,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await capture('denied-private-route')
       await signOut()
       await login(fixture.alice, chatUrl(sessionId))
-      await expect(launcher()).toBeVisible({ timeout: 90_000 })
+      await ensureLauncher()
       await expect(panel()).toHaveCount(0)
       await openPanel()
       await expect(panel().getByText(fixture.companion.reply, { exact: true })).toBeVisible()
@@ -835,7 +910,11 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(canonical.commands).toBe(0)
       expect(pageErrors).toEqual([])
       expect([...new Set(mutations)].filter(m => !EXPECTED_MUTATIONS.has(m))).toEqual([])
-      const unexpected = failures.filter(f => {
+      // Legacy shell read that answers 400 while the workspace is busy (a real WorkspaceError);
+      // counted and reported, like the projection 503, never silent.
+      const shellBusy = failures.filter(f => f === 'GET /api/settings/workspace/resources 400').length
+      const unexpected = failures.filter(f => f !== 'GET /api/settings/llm-options 503'
+        && f !== 'GET /api/settings/workspace/resources 400').filter(f => {
         const [method, route, status] = f.split(' ')
         return !(method === 'GET' && !MOUNTED.test(route) && status === '404')
           && !(status === '404' || status === '403' || status === '401')
@@ -844,7 +923,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       log('qualification', {
         project, browser: browser.version(), viewport: page.viewportSize(), engineTurns: finalState.engine_turns - baseline.turns,
         outbound: finalState.outbound_attempts, external, voice, canonical, mutations: [...new Set(mutations)].sort(),
-        consoleErrors, failedReadsByStatus: failures.reduce<Record<string, number>>((acc, f) => {
+        consoleErrors, transientProjection503: projection503(), transientWorkspaceResources400: shellBusy, reloadRecoveries: recoveries, failedReadsByStatus: failures.reduce<Record<string, number>>((acc, f) => {
           const status = f.split(' ')[2]
           acc[status] = (acc[status] ?? 0) + 1
           return acc

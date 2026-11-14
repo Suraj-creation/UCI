@@ -355,7 +355,8 @@ async def serve(home, port, mode="responsibility"):
     if mode == "companion":
         observations = CompanionObservations()
         deny_outbound(observations)
-    app = make_app(home, mode, observations)
+    # The default fixture is built exactly as before.
+    app = make_app(home, mode, observations) if mode == "companion" else make_app(home)
 
     async def confirm_lifespan(scope, receive, send):
         if scope["type"] != "lifespan":
