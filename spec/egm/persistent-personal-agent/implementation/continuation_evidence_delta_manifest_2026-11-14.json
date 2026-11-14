@@ -1,0 +1,3630 @@
+{
+  "scope": "Delta of private SDD evidence (.superpowers/sdd) since continuation_evidence_2026-11-13.zip: files added or changed in the Linux cloud resume (C5, C6, final fixes, whole-companion review). Restore the 2026-11-13 archive first, then this one over it.",
+  "base_archive": "continuation_evidence_2026-11-13.zip",
+  "base_archive_sha256": "3d560b4d4ef49605a0ce941eac2de99e282b3e2595a511035bd870ced37a4cf2",
+  "archive": "continuation_evidence_delta_2026-11-14.zip",
+  "archive_sha256": "c648e543a9933fcae33698120c9240d2c62bc53832e875b5fe42fedf475bbca9",
+  "archive_bytes": 16481575,
+  "added": 601,
+  "changed": 2,
+  "files": [
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/C5-completion-gate.json",
+      "bytes": 3178,
+      "sha256": "47b78ebe302559636f2d675deee2b78545bd4cc26252bba9596842c0840a39da",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/C5-fix1-review-package.md",
+      "bytes": 45781,
+      "sha256": "f7f03302fa0de36d20b6cb7d925667aaa6aa8cbb66aeeacbf47beb23577c7324",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/C5-resume1-review-manifest.json",
+      "bytes": 4194,
+      "sha256": "b41a5fa3250e81904dedd9a87597a6adfc71010c1ca9008c7d3239f2ac9353ed",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/C5-resume1-review-package.md",
+      "bytes": 147002,
+      "sha256": "be20f206ddb764c845ba43e3e4cc371543020de61531e409055bc978b3652c8e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/C6-completion-gate.json",
+      "bytes": 3200,
+      "sha256": "efb44624d83bd4b5119671068d3839304772bb163136ea7eb9d0576b8da836a2",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/__pycache__/linux_tools.cpython-313.pyc",
+      "bytes": 10503,
+      "sha256": "391360eed4028be671b1e3a886922a6fdeb738964a9ebfbfd1ebf396e4c49d7e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/api/routers/settings.py",
+      "bytes": 93741,
+      "sha256": "3e031b083969b31e0d589c3a16719ed71e2f394e936f3b95c16ba52edbf8991e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/api/routers/unified_ws.py",
+      "bytes": 14521,
+      "sha256": "a6b7942358aebbf1b7314edb596c6fab9160545a1a701d9ccb50556fcd3ce557",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/api/routers/voice.py",
+      "bytes": 3484,
+      "sha256": "2f2afafeea6b2f3c6915258086cc842b943fedca4c8a8916a81fca7c17228aff",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/multi_user/grants.py",
+      "bytes": 15873,
+      "sha256": "9e3c5afad9f2aaa529f9bc2428440d2055fda818eff3f7457fd29575ad006994",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/multi_user/learning_access.py",
+      "bytes": 5078,
+      "sha256": "f067bf6a22113547ca9746f85528a5dd4dac9c3dd43f7beea9c5fa591a88d783",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/multi_user/model_access.py",
+      "bytes": 8911,
+      "sha256": "0e01483f05daf9aed87ab5be0376a6bc212fe651369ad271eb34c55a56fcac86",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/multi_user/paths.py",
+      "bytes": 10935,
+      "sha256": "c32d6bb6262192a325966c2e789ce6055cf1c7db8dbf7918e330097201f57f49",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/multi_user/personal_models.py",
+      "bytes": 6908,
+      "sha256": "d7b3aca0580acc94e57924a80d5d8fbb282944d987f4a1a3382c1b5bacef6a99",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/services/codex_auth/service.py",
+      "bytes": 54650,
+      "sha256": "d831910e04610dff93a6f93b46fe090032ae7913b2407fb39027daae1e7d6a5d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/services/codex_auth/storage.py",
+      "bytes": 12958,
+      "sha256": "951e5d67d40f349e5faf7bdd8e55b4635f518e785f3b06a25831748898c07458",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/services/config/model_catalog.py",
+      "bytes": 28713,
+      "sha256": "1f06500e096918d547b69daf74a6eca7fb03609cc55ae60f9034cbefae5df3bd",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/deeptutor/services/voice/__init__.py",
+      "bytes": 3950,
+      "sha256": "520b6b7c17447109d4648d76f989a9f077e67774730c6b8979c44945f5b7181e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/manifest.json",
+      "bytes": 12575,
+      "sha256": "4638a1d3393a03a4b5953a383c297cf23995269d03d010412fe752e20733c77b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/scripts/verify_responsibility_slice.py",
+      "bytes": 31350,
+      "sha256": "76e09b586d07fbc45b6eed5a5c8f50f6ef694069a141a7b40642ba72177f43c3",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/backend/api-settings.md",
+      "bytes": 51744,
+      "sha256": "b39a670d394f7b81327a6613dee2ec9d072a436769400ee4c8c64045cfe733b1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/backend/api-unified_ws.md",
+      "bytes": 4222,
+      "sha256": "52d8e5962f8bb747f7f06a81eb5fb0451e3249154ad19dffcc7434b43eb3a9a7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/backend/api-voice.md",
+      "bytes": 3829,
+      "sha256": "b84d699f5a49a50ce73b8b19abbbfe62ecb60a79c01c3810cf9d6aa4945ef2f6",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/backend/multi-user.md",
+      "bytes": 32452,
+      "sha256": "1e8671d59d34bc1a36311cae927d3cb74194aa3b502101fad159b5a836c3bf5a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/backend/services/codex_auth.md",
+      "bytes": 13262,
+      "sha256": "8aa0900781c43dd0cd5620b30e39ff8b6a3d0188b31997fea1b73afa2245f269",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/backend/services/config.md",
+      "bytes": 45379,
+      "sha256": "c8de4b783baa274817535be6d6a905bf5da8e582a874655bd1d9d4c27df0b366",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/backend/services/voice.md",
+      "bytes": 19542,
+      "sha256": "dee1d58154cabc441390131a0ee4d3d752969cc90e95b9a50796c89c2545a767",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/tests/backend-tests.md",
+      "bytes": 8138,
+      "sha256": "169c4c1ca835f12c87b7e8aea7e8d4305320e6ab2702d0ed60698b4108f175ca",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/web/app.md",
+      "bytes": 58303,
+      "sha256": "ecb8891b10fa99568cc86e43f674c65dcc004948fa8ef6ce4e1bf4dd47177a9b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/web/components-chat-home.md",
+      "bytes": 25522,
+      "sha256": "1b319a4e203ea6ff778d40892d64003300ec70ab6fcc50b4bab88107e0dad16d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/web/components-layout.md",
+      "bytes": 4241,
+      "sha256": "e681fa160c6751b1783cae785ff8f94d21fef502ccf3de633f3cb886b8cd2e44",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/web/components-settings.md",
+      "bytes": 30600,
+      "sha256": "8dd35b57e74a98ace7565f2a0f6d38d56776210b27d6bbf4189bc3678cfd85f1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/web/features-chat.md",
+      "bytes": 41138,
+      "sha256": "a4194ca4edef82e6141a5d8d00f3f66b5ea9a2ffde7fd1094dba0a3c36f3aeef",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/web/hooks.md",
+      "bytes": 23472,
+      "sha256": "9c1a841387c3dba6e9b62ce5c7ad839e2ec36bc46b30069dda309228bebdb97a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/web/lib-chat-session.md",
+      "bytes": 58616,
+      "sha256": "cf52b3ba3a8fb8d55e672316b3b3ba9af18ffe88cc968dce43984e8601e378bc",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/web/lib-transport-auth.md",
+      "bytes": 29100,
+      "sha256": "b7b81ca8c0515a8a1df589e03616de95eaa4e57c95fc29bd47870c115b4f6cd8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/web/tests.md",
+      "bytes": 23137,
+      "sha256": "fde817d4b588027e3ef6f3b230b8ceaab2db3ac77bcfb41a77d5c05a80a59cb3",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/spec/web/tooling.md",
+      "bytes": 21447,
+      "sha256": "67e9af3df3dce27b07bbc66e1343006cfe76c93c1d7dde51788707c6fa69b28c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/tests/api/test_settings_router.py",
+      "bytes": 77107,
+      "sha256": "98ea3ae0871298e3311954dd7a63bcb813c0d3e9fbdbaa9428f7936429d371ba",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/tests/api/test_unified_ws_workspace_binding.py",
+      "bytes": 2393,
+      "sha256": "77124056aaee0995898dd507e8e389770aee55001da91d1a1f323f7c47bd6eae",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/tests/api/test_voice_routes.py",
+      "bytes": 5417,
+      "sha256": "7b00fffd37cb94ff6919b266b0580573d70c83067c6233951b40a4b3cd45ae2f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/tests/responsibility/evaluation_app.py",
+      "bytes": 9427,
+      "sha256": "c1a2aa99f1e0e3316c11c5125d052a18bc85b030cdf0a850a26b5b16705b7d97",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/tests/services/codex_auth/test_storage.py",
+      "bytes": 11364,
+      "sha256": "27a18c77cd3e465bc8ac5d349c8deea2b7f615ed8b6a2c8f96bc82f804494677",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/tests/services/test_voice.py",
+      "bytes": 34209,
+      "sha256": "5d379ebad994bc1ec91f1831d550e2da21d72c7519ae2ef3ee7dddb2d03bd973",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/app/(settings)/layout.tsx",
+      "bytes": 477,
+      "sha256": "f2d41578154e780068abf333794fff3207e9d9e28a991892544fd3bb9730398c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/app/(settings)/settings/layout.tsx",
+      "bytes": 1089,
+      "sha256": "292a4bb4ead0a33ea3c75da6855fda1d94a19532627147b9d82292c4401bcc42",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/app/(utility)/layout.tsx",
+      "bytes": 589,
+      "sha256": "45b7835a5eb7effe436eee1a0b635bb2b274ae89ca00ac45040767ac397aa275",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/app/(workspace)/layout.tsx",
+      "bytes": 1456,
+      "sha256": "75d122f27bc5753a075eba78a449413f25e7fd9182eec8d7777c3e87d2420cda",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/components/chat/home/ChatComposer.tsx",
+      "bytes": 61478,
+      "sha256": "1bb811e7e8dba3448458be21fec17021d3d76404baca9241992791b33a8c740b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/components/chat/home/ComposerInput.tsx",
+      "bytes": 30972,
+      "sha256": "1ea9d197939da3bb92a106ff8ca279399ea704a9088ab3e4fdbaa57cd544f5df",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/components/layout/AppShell.tsx",
+      "bytes": 5256,
+      "sha256": "271b42dcf120e0ac3c1330e28cff242542ed98bcec7517380e6eacfeae544fe9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/components/settings/SettingsMain.tsx",
+      "bytes": 6017,
+      "sha256": "33218c20079e0ab4f39ae5f8fe3d7b7e7855df20586b08a8de186b94e76ac18b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/contracts/generated/api.ts",
+      "bytes": 1249982,
+      "sha256": "3d09e9d0cbe5fc1b69f61aff26e42834231e277901d8f036a8fb81ca028a11c9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/contracts/schema/openapi.json",
+      "bytes": 1789590,
+      "sha256": "98572dd9fe068d0dcf0a1db68f0847988f26346e40136947717b5657cf21ff4a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/features/chat/ChatStateAdapter.tsx",
+      "bytes": 161480,
+      "sha256": "a3fbe8ca702975583ad4bf407e42b7e38d835a8b9a45320de2f9b8245a89cec4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/features/chat/components/ChatWorkspace.tsx",
+      "bytes": 125396,
+      "sha256": "db1ff70cb11173bf258460511979840c72cc5a5d8b74d274e9ff60439a202043",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/features/chat/messages/ChatMessageList.tsx",
+      "bytes": 101979,
+      "sha256": "956e38714de1add3fb1a48975867c16983b5328f8df571409fef7844449ba2a5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/features/chat/transport/TurnRuntimeClient.ts",
+      "bytes": 15534,
+      "sha256": "a6617c729c250339b999e2c5cc3ffd51f184a8ea91e910158f6d3fa7a9bea8f9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/features/chat/transport/UnifiedTurnClient.ts",
+      "bytes": 4354,
+      "sha256": "5c5e1d346592a1888c3704f507e91afdb87fa816e254d28fd9df604dc03ad5ed",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/hooks/useVoiceRecorder.ts",
+      "bytes": 4070,
+      "sha256": "b2942be8b28ee729d1459221519b0bb278afafd3709584fbc9e3e1440c535b6b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/lib/auth.ts",
+      "bytes": 7494,
+      "sha256": "e3de66c29a5240598e82c7fd976cb090a45ba992f2163d4f241389e8334d1561",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/lib/workspace-drafts.ts",
+      "bytes": 2941,
+      "sha256": "06e594c7ac1fbb3b2412b37bdc98b2325cd3409137b700656ee5fb4b56758e4f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/locales/de/app.json",
+      "bytes": 449844,
+      "sha256": "5d82d1a0890f5e4c0b40d10b8e798b7e04390724a7d0cfc23d8af07999193f8e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/locales/en/app.json",
+      "bytes": 410023,
+      "sha256": "3d2eee54d00869ebec25bb9a37ad3986a8cb63af7abfee831e54e8de0c2f354c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/locales/fr/app.json",
+      "bytes": 493376,
+      "sha256": "38a4484009e2049622042a68f19ea031309934a3157a0b00bb6704565804f360",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/locales/pl/app.json",
+      "bytes": 453394,
+      "sha256": "62a37af085cc5209e4e96afdc31b2903788b43ef9fdf8cc565745e3d8b0ae593",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/locales/uk/app.json",
+      "bytes": 600522,
+      "sha256": "f28296e85283b1f11567c44cf5f1031c8990619bb9b954a003d9782b2a64454b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/locales/zh/app.json",
+      "bytes": 402811,
+      "sha256": "4d77bbe0e705e455e62d144b8aa150a1d7471b92f62b1090c4b351ad01c3a33e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/playwright.config.ts",
+      "bytes": 1997,
+      "sha256": "8c7274e1acdad0d854cfc42455e515fc517b9e3ed190fee134b99617900fe595",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/tests/auth-status-singleflight.spec.ts",
+      "bytes": 1497,
+      "sha256": "4211b60a645671b1e527ccb77d95c1a3d731a07401f722edf10a560489d0eb06",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/tests/chat-provider-topology.test.ts",
+      "bytes": 1092,
+      "sha256": "21924794daba6a72a27eb0c8e5220712d2bf1d33aa8ed7a3b4a5245dbc2b1ceb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-base/web/tests/turn-runtime-client.test.ts",
+      "bytes": 12405,
+      "sha256": "9018dec190c293b35ab576487046939c507aba0fc576835f5a600e6bff6bf9a1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-review-manifest.json",
+      "bytes": 21732,
+      "sha256": "930a03a6c47c45529bd7d5ca5f008c8dcad7cf59ee2e43e0007120834853c9e9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/all-final-review-package.md",
+      "bytes": 877316,
+      "sha256": "222261feff2a38fbbf172896ba98c087e686866d4fd892ab8fd356753508fff2",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/c6-preflight-linux-http-01.log",
+      "bytes": 3619,
+      "sha256": "ea136a30fc95f8eafa6ca6591bfd3b98acc58f23389e077ecd5e432d4827643c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/c6-preflight-linux-http-02.log",
+      "bytes": 702,
+      "sha256": "1448a5086933a5e49a07c0cd81e194b57899a30540a2ba3727fa9ac9d0291724",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/c6-preflight-linux-model-01.log",
+      "bytes": 2553,
+      "sha256": "6c33db5f9d2a7761ebf89ff37b0d2c222421846993ea372e53e8acf81d1c7797",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/c6-preflight-linux-storage-01.log",
+      "bytes": 3707,
+      "sha256": "aafb1057055e3b0c6c22d8566ea857971c81aa7d426a0e88350bde3061ef97e2",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/c6-preflight-linux-storage-02.log",
+      "bytes": 906,
+      "sha256": "672a8745f7a8dce89edcdc6192665394af52e1cfc9250a4eb7d5af0fa81a9fb3",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-baseline-perf-410c8290-01.log",
+      "bytes": 4379,
+      "sha256": "c8edffed57ec36350886ce87636c4532445464c1279b39665c62ddbb923ef1c9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-baseline-perf-410c8290.py",
+      "bytes": 1753,
+      "sha256": "e9de109a86ae6de26d8cc9953dc7b176a577f6ec19687471ecb403e987182887",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-buildperf-driver.py",
+      "bytes": 1849,
+      "sha256": "49b7f1def062d907097bec3b56aac98108ec6c1c6e0315b046ab231538c3b5c5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixA-access-01.log",
+      "bytes": 1124,
+      "sha256": "d0e9c44669959a6a392e15f082420f49bfa4c40789dce862e6b465223de2a009",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixA-arch-01.log",
+      "bytes": 623,
+      "sha256": "1cb4f1d395a8fc1184c2f004cc8b2779295ce0721342331b555508670c9a4439",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixA-arch-02.log",
+      "bytes": 622,
+      "sha256": "f51d8eb377d7cf7f95d8abac1c4101ba5b00fa39ac9116d2d3ed6c3e595dc8c4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixA-buildperf-01.log",
+      "bytes": 6456,
+      "sha256": "37b0f19acfb7c4ddd4463a650a641734f64a1ebfc07e3f404b4f97171faff1ad",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixA-lint-01.log",
+      "bytes": 496,
+      "sha256": "9192eb57eb82eac0447d197da2520fb91ea78ea12f98b08b3f36ab4c4254d395",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixA-node-01.log",
+      "bytes": 102240,
+      "sha256": "c8a4021b75378e3c2373103c085910c0e3ba81db477178d79ff1a8b97ca8ea5a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixA-type-01.log",
+      "bytes": 387,
+      "sha256": "8e98c6ad1bb81ea95027ce45cf708434a16fbc4a419ed14900ae2778760699ce",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixA-unit-01.log",
+      "bytes": 3069,
+      "sha256": "1236c2c7bd5fbe9d420f7669e98c5d4b348528494f710674ae8c44af5912a684",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixB-access-01.log",
+      "bytes": 13408,
+      "sha256": "ec8486c699bbbbf4ca34d5b8555260b011e2c534b45d39c87a9642aa4b56417c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixB-conv-01.log",
+      "bytes": 1001,
+      "sha256": "e016f7df79d06ec4f02bf2bc93d83eceaf2434bf0f397a88f580240f9d69f51e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixB-lint-01.log",
+      "bytes": 476,
+      "sha256": "31317bf1f0d9e5e55944ea06d7e229fb76b0ee4941b7a88b5839043579d6753b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixB-red-01.log",
+      "bytes": 48362,
+      "sha256": "6c7fdeaca7016573fbbf3226b3c6c34208b64fc8d05329a48adb24f6b1cd9bdb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixB-type-01.log",
+      "bytes": 387,
+      "sha256": "f4ee61cb914eb2874394d4f8249fe7c3a597ebb677af25234809e97b6bb274c5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-fixB-unit-01.log",
+      "bytes": 2580,
+      "sha256": "024d6ec18d61f557fa12554581da5f60eb83869106d15597eeb62ba1013a9383",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-layout-attribution-01.log",
+      "bytes": 891,
+      "sha256": "7145c0be35572998310e421b9f948eca5c0d1bb9bb4ffad0082089e05cdaaf6f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/final-layout-attribution.mjs",
+      "bytes": 2318,
+      "sha256": "3c494a6eda73297e62e212e8c01692acf4005ade67102c3328acd4b205179878",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/inventory_amendments.json",
+      "bytes": 19121,
+      "sha256": "7fd314e2ea2a4bc6a1c351af1dc9a79b6a18d1ba1073fc469d4a70082cb8b51e",
+      "status": "changed"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/inventory_amendments.pre-A12.json",
+      "bytes": 17734,
+      "sha256": "2bcd40806e9c64e5a6516c6fbb451750d83ccffa9d69708c5d10a071637d19c8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/linux_tools.py",
+      "bytes": 6428,
+      "sha256": "da7ab89e52a807adb9b0ba5b96f0b23b16b52b1a38ea0efc732364a97b2ea37f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/prepare_whole_review_base_linux.py",
+      "bytes": 4074,
+      "sha256": "3c5e91849b038770b9ecc9da42062e714769ed3d7774a5f07cfe43e74e1c6163",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/progress.md",
+      "bytes": 44433,
+      "sha256": "fb278b8a9b45fa1b06cd47d3c4a4cd4b361ae1694c31258496d5aca8bbb21ad4",
+      "status": "changed"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-conv-01.log",
+      "bytes": 70159,
+      "sha256": "d96e6b308d0b08a7d73ed6e87e98e9e52993d21803dbf9bfac2d584efb59c395",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-conv-02.log",
+      "bytes": 11988,
+      "sha256": "335d01f30d352d03320dd22ff3f4a7d74fe8fd8e30d52ea44985f287e16ad198",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-conv-03.log",
+      "bytes": 13272,
+      "sha256": "7ca5e94f6cce13579dc78de601b0602888687a7a8d6573b31ce835cdb0059f8c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-conv-04.log",
+      "bytes": 13310,
+      "sha256": "e7d044b8bc64738ae4a55359aa8429f91ea2c87de7b3f441f6ae54149bf5ffc2",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-conv-lint-01.log",
+      "bytes": 2266,
+      "sha256": "7ec35b483fa076c5d109b7dcf251af675a83fe85d0941bec6dad1cd94ff6a8e5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-conv-lint-02.log",
+      "bytes": 419,
+      "sha256": "f9d1602c0fdf3a2f8763f9ed9fd6fc51db0cb3bd5d5a9a668a51da5a26357fbb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-conv-type-01.log",
+      "bytes": 453,
+      "sha256": "3b2b41ecdad9ef916973c8438f24959f0c7683580f6dcc03bc53015e9ae38755",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-conv-01.log",
+      "bytes": 998,
+      "sha256": "b8c0ed50d69c12bbd8579f89afa81d3eb1b3796982d2df7ae59baa3fcbabaa63",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-conv-02.log",
+      "bytes": 14507,
+      "sha256": "e5c7602a8bb0197525f5e5addf8231492830f418ca2291713753f54ace327872",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-conv-03.log",
+      "bytes": 1000,
+      "sha256": "896a18676dc88f28651747d696c0d9b04144f8f93efe2e4569ea58249c98f12e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-conv-lint-01.log",
+      "bytes": 419,
+      "sha256": "1bca3478371b3714ece2795c95c37651f2472bd67fa9224cbd2b3a09dcc1c968",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-conv-type-01.log",
+      "bytes": 453,
+      "sha256": "de935798eceffb1847756b2740fb0ec6b2f300aab265f9737eae83879dac4422",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-first-01.log",
+      "bytes": 1178,
+      "sha256": "3b6005a65ac5b53e74753874214b0e79f6e857783977b153f21007b64a56fecb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-lint-01.log",
+      "bytes": 10350,
+      "sha256": "14cade3344de2662396ede1c4e32a76fc675a1f038d27fdc1e6dae36f6750fe4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-node-01.log",
+      "bytes": 102213,
+      "sha256": "3757181d130bbfaab2ba18f23f81ede6e185a2d2d2bb9b75a1fe4d9ce99191fb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-review-01.log",
+      "bytes": 3200,
+      "sha256": "a511eaf7dd4923cb9e87f580b3399654cae2114d0c194bfa258feb6b8cc440d0",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-review.md",
+      "bytes": 9278,
+      "sha256": "20941bdfddecf3c5d6af73ef0c046c6c8f51e060f6d6f142679b3fb17ef7c433",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-fix1-row-01.log",
+      "bytes": 4864,
+      "sha256": "f3ecad8ce76c7008bacef8d42226e5f71f334433df85c174e0ee42f773221b7e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-report.md",
+      "bytes": 11380,
+      "sha256": "e76ef72354e34348181d071ae2a3e39f96a2aabdd0571c7d2e103ce0844084bc",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-resume-c5row-01.log",
+      "bytes": 4767,
+      "sha256": "c91039c6a663ddeb8c82eaf1ebe9b6ba58f8484ec72e5bbf5873714d3b40f9f7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-resume-conv-green-01.log",
+      "bytes": 1872,
+      "sha256": "957354be58e997958a6e70c8d92edf5bc71fd53a3eda5bbe9cd316473de113e9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-resume-green-access-01.log",
+      "bytes": 979,
+      "sha256": "85698dff9084947df83ab92b6deaa6e80fec9a663aeb39134f4dcd92bd26ef14",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-resume-i18n-01.log",
+      "bytes": 2961,
+      "sha256": "acb69afa13bd6da59f583bdfbbef3a5d35f6e9aa67d5f40c1cf2e95e91292f56",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-resume-lint-full-01.log",
+      "bytes": 10350,
+      "sha256": "2df1af8cbd9ea02e31cb49a1e9896b328d7978f41832c0f463147a533d80cd5c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-resume-linux-red-baseline-01.log",
+      "bytes": 17223,
+      "sha256": "db51951d2440b8ac50e094b0ce07db0499b180789859ad42dd3d8b50f0bf8f32",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-resume-node-01.log",
+      "bytes": 107345,
+      "sha256": "bc7ae2ee69d75b90535f8fd046d8e295bd93dae66ab3196e3de01985305d17b7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-resume-node-02.log",
+      "bytes": 102254,
+      "sha256": "2f9246c3ba041b9d3f647e780cef0cd919d5761b2d9aced9f76dd2f0ea1241a9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-resume-regress-c3row-01.log",
+      "bytes": 2819,
+      "sha256": "e507a818aa9611f45b8c4e0485dcd4ec99de2c112c6335e9b230fd7925ec5e68",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-resume-typecheck-01.log",
+      "bytes": 453,
+      "sha256": "6c906c45834650cc902fe52a230218510f570ae40034244b0c009cea84d761a4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-review-01.log",
+      "bytes": 1743,
+      "sha256": "fd3018162acecf1ad0d831ffe3cca085a2bb9b78b5476282c25efdedeeec3c9f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-review-02.log",
+      "bytes": 2422,
+      "sha256": "eb5a12d4b59c1a4d6b3bf23309e2549d5d1f8927f0bc59de49f76d0d7a38a92d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-review-03.log",
+      "bytes": 2215,
+      "sha256": "c18ecbb6b76ac5d9aadd526ff9b436a7d71f73a6def7900c38c339217e2b3736",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-review-04.log",
+      "bytes": 1653,
+      "sha256": "de3de94a0f46818adb2635d0fc8e762999ffd99b328fc1239ebb6855fe7656d5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-review-05.log",
+      "bytes": 1656,
+      "sha256": "0b15530a7019c79650385d572fba566966124c645658f3b1326839b406a59e08",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-review-06.log",
+      "bytes": 2042,
+      "sha256": "371d228d5f2ced4cae2e7b503a3a62da44c905072ba7444554f09c24e6038523",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-5-review.md",
+      "bytes": 20840,
+      "sha256": "434686784fe708401c7bad7d803638e23d9d2700fc55fac52107e431e8d9cecf",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-architecture-01.log",
+      "bytes": 452,
+      "sha256": "f17fa245e47a915008e4e3fc49ea6c4afc33639d0e49c5ed59cc8aaa5f2944d9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-baseline-perf-2328e546-01.log",
+      "bytes": 5309,
+      "sha256": "4f75424ba9a06d77a191b0dec5e952b6285ee536930e3863152c90f4157395f1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-baseline-perf.py",
+      "bytes": 1753,
+      "sha256": "e61b27fb9f05001fcf2cb8e136f6d974967fd5403fe0c661687577a8ce8b930f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-browser-regression-01.log",
+      "bytes": 8077,
+      "sha256": "5c6dffe81102b6ec6c0631afbccf6f658fcf95c0e63690671367a96ff6eda177",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-browser-regression-02-final.log",
+      "bytes": 8069,
+      "sha256": "34c45cba03fceeb19ed8d7e89cac1e822fa248295bca095baad5f6bce92ccebc",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-check-driver.py",
+      "bytes": 1705,
+      "sha256": "2bca622eee052932c1fb45f163dca93dd92a1ef3a63b2620d9204f97bfd63e96",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-cloud-supplement.md",
+      "bytes": 4838,
+      "sha256": "c9d10b10535ae89dd8628c603c1c14d0af6f238b68e5a232f46089e8be148b9e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-companion-browser-green-01.log",
+      "bytes": 5516,
+      "sha256": "af6fd008d917caed04a8a9720cb8cbd193ff717d96bb45ae16401537d4956641",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-companion-browser-green-02-final.log",
+      "bytes": 6088,
+      "sha256": "34f94de29b9533de183869cc01cde7a51d6f3a8099509c885da10c69f6bc5fc0",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-companion-browser-green-03-final.log",
+      "bytes": 5516,
+      "sha256": "c33f3d3acc801dc931dc8dc6a00a7107f1952b86776059a4157048d95b62cb60",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-companion-browser-red-01.log",
+      "bytes": 6096,
+      "sha256": "a0f91d87a4d3c26f38bec9b646cb1b5c9bbfe0f040ec7f8cf829365c230d9bed",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-contracts-check-01.log",
+      "bytes": 1599,
+      "sha256": "ab89bf17750c8ed32ff0626a44bef1e9eed44e69278f16f6ceb5ce445e66f50b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-eslint-01.log",
+      "bytes": 711,
+      "sha256": "15e9beee3c70a93a1a23ab26437e50d2f70ce371fbd052b5bb09334a2e46fbcb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-eslint-02.log",
+      "bytes": 434,
+      "sha256": "51b908c8d4197885feec38cf32c08b0ed43d2159b624ffe49d4a8535bf705db5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/backend-1.log",
+      "bytes": 334920,
+      "sha256": "05a5048609764569311a96a0cf6b1f73a2a0c964478e9458da74417de87271e7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/companion-fixture-summary.json",
+      "bytes": 85,
+      "sha256": "4fcf4917e36ed3907383fcd156a1cec763a974400cddcb3989197f90e9f77ba0",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/frontend-source.json",
+      "bytes": 157200,
+      "sha256": "510832f4ee48c522f62bf30f5bf1355af7b2304ae1e7d7ee1ff065af4eb19155",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/next.log",
+      "bytes": 18839,
+      "sha256": "71c455d4dc69a3d2ecbfb4163ff5bc855d3cd38df8cb785c1f5cfd6213627b1d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/playwright.json",
+      "bytes": 16136,
+      "sha256": "3a501e59519ac4797ca2e7375a07d288e9ada646dc428082efd7c201d9c2330a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/profile-fresh.json",
+      "bytes": 1156,
+      "sha256": "683b5ab52a1eb94dd7b221f49a8bf8f42fee1eabc976052abd8229f07ae4f2eb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/profile-ready.json",
+      "bytes": 1156,
+      "sha256": "4898cabd28ea2bf3f8751f20c94aa305a35ccdc74a2230b59e2fda246baa9aa1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/.last-run.json",
+      "bytes": 45,
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/bob-locked.png",
+      "bytes": 34605,
+      "sha256": "59a76860987b142416dcbe006be31409a74e3eb811aadc851e2dbb9400fe545b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/denied-private-route.png",
+      "bytes": 32618,
+      "sha256": "35bd6962e01e35dacd7155a7b1c7b9d813bb3992f25fef5707b14152cf686f8c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/draft.png",
+      "bytes": 71052,
+      "sha256": "105634d212745389d95fa5fd7ab258940237b5ebb1a5a328835b2e77db96bd64",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-project.png",
+      "bytes": 80789,
+      "sha256": "6680aea87225c416a5963584fe0311e4f396ea2ccd69cb98dcc12daa784cd5d4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-safe-area.png",
+      "bytes": 78375,
+      "sha256": "6657b08d90566fa8490fb5d534ba73aa3a28f8ba4c01416f464b720bfc4a9051",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-visual-viewport.png",
+      "bytes": 46765,
+      "sha256": "2672799d14a76a9d17039f04f7d370ca7e7f85d10fadf9dd292d7e6e87664d5d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-zoom200.png",
+      "bytes": 23668,
+      "sha256": "cd5679637ffed15438cb5e5915195372ee4408f2bfb900daa02a663a5bd5852b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/login-denied.png",
+      "bytes": 4254,
+      "sha256": "3878570f4a62a0d65f57cf1754e0269e56ec797f4e36e26b44c172eb6e800401",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/observations.json",
+      "bytes": 7500,
+      "sha256": "98d5c6670a274ecb05db913b3c706eaee46e544f3fcac95f106ee69b8d0367f8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/ordinary-chat.png",
+      "bytes": 54213,
+      "sha256": "696c8767abffa1bab29a11057820b31d560726c89ad2a1e9732b1c07e2258927",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/reply-promoted.png",
+      "bytes": 81268,
+      "sha256": "b2aa5201b21fdc4e3b59ee74258b0a093afc25e0b9bcddb168e7e9a595fa7638",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-handoff.png",
+      "bytes": 67215,
+      "sha256": "667ece37b9b0245c2a38c46047ae1a553061a43ae310d154e4c0c07fddd1e1ea",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-de.png",
+      "bytes": 38717,
+      "sha256": "f5fc0f5b4fc193a1acd8e489e054a49c25bd998519060090a5db700e9c7d1b80",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-en.png",
+      "bytes": 38130,
+      "sha256": "05a72cee71acab8a65ef8aea670a71e353cd5613b24640def0ce0926033b8cde",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-pl.png",
+      "bytes": 58726,
+      "sha256": "726dce99345f26960ebccb49e22b7ba64b005d3b7baf2f16452185994091ea81",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-uk.png",
+      "bytes": 4254,
+      "sha256": "3878570f4a62a0d65f57cf1754e0269e56ec797f4e36e26b44c172eb6e800401",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-de.png",
+      "bytes": 67480,
+      "sha256": "d45f719c3f03380c1bed35e6702b617e6617885f949eb6dcb77c414ee73de34a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-en.png",
+      "bytes": 69512,
+      "sha256": "52ea533e7883f87efdd58aa447bb6b58601d6d15fc101274b17c8e85a977a535",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-pl.png",
+      "bytes": 68246,
+      "sha256": "c73130c5fe0ae30ddf0fa4b0121bba8838d13e36ba532fccddc06d2038786438",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-uk.png",
+      "bytes": 70467,
+      "sha256": "3594a4af368d400c41db176345718d5e741ff6f7ead0bccefdb2c84cae355c6c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-1280.png",
+      "bytes": 83173,
+      "sha256": "6af01c9fc18461edcc96484694628821dfa34775bd326c700ccfdb68f0bf0727",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-640.png",
+      "bytes": 25803,
+      "sha256": "e4c17c06bee545da8bf12666ac64d4635d86cd612bac73529bca8ac59d9a58c1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-1280.png",
+      "bytes": 83648,
+      "sha256": "f6b62676fcf022a485b0dbd5012c9e50a4f5bd49100bcf622fe805521d4b27fd",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-640.png",
+      "bytes": 25952,
+      "sha256": "35ee6d2824ffa145adf7d3ae3628c71d3000c2eee51627b7097ed132ae034fee",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-1280.png",
+      "bytes": 82221,
+      "sha256": "685e0772ef4107be473c1b51e34b3f28910ca713bcc42fc99fbfb6e6e17322c5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-640.png",
+      "bytes": 24950,
+      "sha256": "1759087d621c8941ca3c5f5f16dc59d5811c52e29b6ab29872770321acb7d7ef",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/unsent-native-row.png",
+      "bytes": 42453,
+      "sha256": "c1683b9997f2905d2d8744271b5b77a74a1073bede9b154ebf8668fe4be226aa",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/utility-handoff.png",
+      "bytes": 93231,
+      "sha256": "2e50f4f317aa97be89ccaf51511ef7d8bdee018ed37bb4d4e44feb9fbc2b66ae",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/bob-locked.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/denied-private-route.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/draft.png",
+      "bytes": 50325,
+      "sha256": "d315dcfe9f2b2751ca9cf48806f893d58277b3265146f3f80d0a1ef74963db02",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-project.png",
+      "bytes": 46642,
+      "sha256": "3076ec88e04c38da279426cf4826a6bb1a7fc8755749b35e95c5b9ea14543cbb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-safe-area.png",
+      "bytes": 43152,
+      "sha256": "5203988f8835dbafc0fcc697e928669161013b93f48d38273aff053649c3198f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-visual-viewport.png",
+      "bytes": 18364,
+      "sha256": "6cc74d7ae8e7ab14fc22ac56e05f84f642ab76e3035a81bc970fafe5fa7890a7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-zoom200.png",
+      "bytes": 15942,
+      "sha256": "d14c13fc6c75fb9976b39fdd825103ca73a587961103e00f3795cd5a5631e48a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/login-denied.png",
+      "bytes": 2723,
+      "sha256": "92ccfe145c33302fd0dfdea8b1e9e27bb5a0ec5feba046073b27c17fa2e6c231",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/observations.json",
+      "bytes": 7478,
+      "sha256": "d76522072191fc17134e6d8b74bd705761b7b950c5fcc1df9b030b1a6ff07333",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/ordinary-chat.png",
+      "bytes": 33097,
+      "sha256": "cf1f262e857edaff22e14b36522d202aa48123423153c019401d36301507c34b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/reply-promoted.png",
+      "bytes": 45555,
+      "sha256": "0d4d5ea6380a613fce73110856b0ae235fab901f4f66e25706418c2af159aa3f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-handoff.png",
+      "bytes": 20241,
+      "sha256": "46202ed8ccd80f4bfa4bdd34515f144e4868f029a47f9791133faff86228fcca",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-de.png",
+      "bytes": 7498,
+      "sha256": "e97ea27b98c7a4f52f8d3bd5e7f171e02ecbab73365d03a4733c42caefffd0b4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-en.png",
+      "bytes": 25429,
+      "sha256": "e9c2494149db1194a017a13b19390c76a2b7bf129cd982ebf3dc4a287baf5909",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-pl.png",
+      "bytes": 26770,
+      "sha256": "b94785922c5642fea7c91aa0240218387fa3a337d55aa6f7e0c10ac63031437b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-uk.png",
+      "bytes": 7884,
+      "sha256": "552a1a7a29abf9ec97116381f8d1b227935729851fddea10b7d9790af7a410a7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-de.png",
+      "bytes": 35201,
+      "sha256": "e119d7ff21091e134d98bf05d4341d8506fbeebc7762fe8cd8d0ecde90f61bf4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-en.png",
+      "bytes": 37863,
+      "sha256": "31edd3fbea6e96192dd9e02e2cc7e7224a51175c346ec3abe7605e8ef5cae168",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-pl.png",
+      "bytes": 36570,
+      "sha256": "c738acf399c7e9f30d777d4412d272ea4891ee0c9b68184ee40725c1bc17567b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-uk.png",
+      "bytes": 38159,
+      "sha256": "893a22d0731fb134fd3e619d2d10a4f7657610ef17934a561ff20ad99dca7d9a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-206.png",
+      "bytes": 16161,
+      "sha256": "2c5f25187239a26c8d68be69d2655776563e15b14744ece36a77867efdcab027",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-412.png",
+      "bytes": 47059,
+      "sha256": "140d3a7f9ad7087ebc77218c21fcaea395593af6f1031408aea4600529df035f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-206.png",
+      "bytes": 16448,
+      "sha256": "c9bbeeb8f4a00a799bfd7be4b820df362210fd70ba93705f0867b3dd9c2bfa0a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-412.png",
+      "bytes": 46720,
+      "sha256": "73724c017f9020cb9782f329b047b67893432855200ab40c04718ed5a62b5d2f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-206.png",
+      "bytes": 15339,
+      "sha256": "ef406ed23552e62b3433d2774c5ed2535ed16d07ff4695bba358c251e0771700",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-412.png",
+      "bytes": 46371,
+      "sha256": "a08584e301bfbdb1649969a0c1cf9ce0651962695aa944acb3d3fd48b5cb238f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/unsent-native-row.png",
+      "bytes": 27021,
+      "sha256": "05e42518d260db0e5f8dea661ed23d47bf029325fc6da0085bef2abfa2b6372f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/utility-handoff.png",
+      "bytes": 65824,
+      "sha256": "37d004c474cd28ca993643d433ee8b4ae1a69b1f7538d5efab84001f0a82218f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/backend-1.log",
+      "bytes": 332790,
+      "sha256": "836904555aae5a9cfc99cedb05b39a14f0e6eb96a0bdf0cc153c8f5a505a04e2",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/companion-fixture-summary.json",
+      "bytes": 85,
+      "sha256": "4fcf4917e36ed3907383fcd156a1cec763a974400cddcb3989197f90e9f77ba0",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/frontend-source.json",
+      "bytes": 157342,
+      "sha256": "fcf11fdd2db7e027679e33f7c803704271372506d8d164f871a52b630dc9072f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/next.log",
+      "bytes": 18303,
+      "sha256": "17c1fec89c18ab67de6f656c9b99e7ba6a855b7093420c9c3241bd9dda11ca27",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/playwright.json",
+      "bytes": 18444,
+      "sha256": "bf2c52c4f2b8c8e1123d0e48e73d7a0d885f0c46d7ce2529e03565677286a365",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/profile-fresh.json",
+      "bytes": 1156,
+      "sha256": "a494005d8f7a154ed3450da18756e9e4bb2627f286133ce1868ef12ae4c2f547",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/profile-ready.json",
+      "bytes": 1156,
+      "sha256": "0cf74b1bfd1451bb6178e92a10bddf4d7b42fbe44311a59eec01f8fafbad0381",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/.last-run.json",
+      "bytes": 45,
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/bob-locked.png",
+      "bytes": 34605,
+      "sha256": "59a76860987b142416dcbe006be31409a74e3eb811aadc851e2dbb9400fe545b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/denied-private-route.png",
+      "bytes": 32618,
+      "sha256": "35bd6962e01e35dacd7155a7b1c7b9d813bb3992f25fef5707b14152cf686f8c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/draft.png",
+      "bytes": 74663,
+      "sha256": "df5bd9fe64e36469917479e41dfe386134344e784362b718bd3ce41b8e8b4529",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-project.png",
+      "bytes": 80774,
+      "sha256": "ac2fc22a6ca241de46dba0cb5d247119e1440f0f16953810a5f8ae06acbbe7f6",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-safe-area.png",
+      "bytes": 78354,
+      "sha256": "2c8bd80103e7acb208296b95fc814e033e156c270d8a2e917a0954d75dfa03df",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-visual-viewport.png",
+      "bytes": 46758,
+      "sha256": "45c0e7ad2c8fe879abb77d509125984906dd9e5efb7976af2bccf790bfe40058",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-zoom200.png",
+      "bytes": 23668,
+      "sha256": "cd5679637ffed15438cb5e5915195372ee4408f2bfb900daa02a663a5bd5852b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/login-denied.png",
+      "bytes": 20025,
+      "sha256": "d43f534fa6ae00c790e97cee377c49966ddb9716689695525054bea5658b7882",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/observations.json",
+      "bytes": 14833,
+      "sha256": "cc860f797a520b0bf64206507323595690bd5aa874440fe295dafb70881e0747",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/ordinary-chat.png",
+      "bytes": 54227,
+      "sha256": "8af122d1ffbc727b5dbca0a7d0858adf7ac679e9c7176fe6895ff33fec64416e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/reply-promoted.png",
+      "bytes": 81278,
+      "sha256": "721c045e5fd4712b972b390febdb2b6bbb332d315c14c0944c16867007747db4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-handoff.png",
+      "bytes": 67109,
+      "sha256": "44b444228859aa9cd03ae27ddbe68032456e6d9087ce0a90dae6860519270e87",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-de.png",
+      "bytes": 58885,
+      "sha256": "06c3298130ed2c7d1cfc3b8f59da7be12c7b45fa7c398ac563ab65ba12174e4a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-en.png",
+      "bytes": 58781,
+      "sha256": "b32bef06be2651162662af30504b6b9e9518ea5bb41d8c973e8b51edaf03fe24",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-pl.png",
+      "bytes": 60589,
+      "sha256": "da21ae13ba89a7df9ac97246105c83ad39b54a947dae1ef996d2d0dd37ec46ec",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-uk.png",
+      "bytes": 60736,
+      "sha256": "bb948c2694cc0d3436f484037bc6130d1858457fdf5d477d48b8b51519eb9617",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-de.png",
+      "bytes": 67480,
+      "sha256": "d45f719c3f03380c1bed35e6702b617e6617885f949eb6dcb77c414ee73de34a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-en.png",
+      "bytes": 69512,
+      "sha256": "52ea533e7883f87efdd58aa447bb6b58601d6d15fc101274b17c8e85a977a535",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-pl.png",
+      "bytes": 68246,
+      "sha256": "c73130c5fe0ae30ddf0fa4b0121bba8838d13e36ba532fccddc06d2038786438",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-uk.png",
+      "bytes": 70467,
+      "sha256": "3594a4af368d400c41db176345718d5e741ff6f7ead0bccefdb2c84cae355c6c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-1280.png",
+      "bytes": 83180,
+      "sha256": "57b6aecfeafb2d1951fe4e7183a51ed8cca51390f5395ed31de8b219416bbb02",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-640.png",
+      "bytes": 25818,
+      "sha256": "9f3d3b2743b2eecfb43a784b0e83f4c186453758dab7285868da2a2f7763d11e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-1280.png",
+      "bytes": 83636,
+      "sha256": "55171c832054881c037c44351e2e1d40434771b0f85693d1b0d20c755ae5534c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-640.png",
+      "bytes": 25956,
+      "sha256": "d4fbd15858dcd8bcc248a8b29b5855342932fa04190d7d5a00c48158ce3a2d46",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-1280.png",
+      "bytes": 82249,
+      "sha256": "cf1e2717e040372dce8680ffdadc34e68915e9232470437229870ece034e3d62",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-640.png",
+      "bytes": 24950,
+      "sha256": "1759087d621c8941ca3c5f5f16dc59d5811c52e29b6ab29872770321acb7d7ef",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/unsent-native-row.png",
+      "bytes": 51446,
+      "sha256": "f1ff5628a6e20987482e3e253e7d2fec16160548cdfa397fdd149145cf2c8083",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/utility-handoff.png",
+      "bytes": 93176,
+      "sha256": "355a105b215ce75bde38c3fde23fc18546e9f92f47afac937ba0be842942c60f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/bob-locked.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/denied-private-route.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/draft.png",
+      "bytes": 51064,
+      "sha256": "60a18303c9f620dcf5f0997e47b53b3f423396e266338881200e44b8b4a4a6b0",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-project.png",
+      "bytes": 46628,
+      "sha256": "899e3430acf087a0b59c1226648512e6d65a4b1046c0bc6e7df9d3a0783a3d59",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-safe-area.png",
+      "bytes": 43152,
+      "sha256": "5203988f8835dbafc0fcc697e928669161013b93f48d38273aff053649c3198f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-visual-viewport.png",
+      "bytes": 18364,
+      "sha256": "6cc74d7ae8e7ab14fc22ac56e05f84f642ab76e3035a81bc970fafe5fa7890a7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-zoom200.png",
+      "bytes": 15942,
+      "sha256": "d14c13fc6c75fb9976b39fdd825103ca73a587961103e00f3795cd5a5631e48a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/login-denied.png",
+      "bytes": 17395,
+      "sha256": "a2dc37603801116c869bc54175388a9b15d6e9e782394fe460cb60b944e80177",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/observations.json",
+      "bytes": 14959,
+      "sha256": "815f1da7716aedc755a6500a161a79e28c5866abffd70921f9793837e8206d91",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/ordinary-chat.png",
+      "bytes": 33119,
+      "sha256": "e046279bd9e6d62cab6703a7e135987779f7c2525f11e564c1d26f9c9148249a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/reply-promoted.png",
+      "bytes": 45555,
+      "sha256": "0d4d5ea6380a613fce73110856b0ae235fab901f4f66e25706418c2af159aa3f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-handoff.png",
+      "bytes": 32617,
+      "sha256": "14ea0b78ea0d4f43747742b4edf91f74db161ef5b4da8318d5468452c747f5fd",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-de.png",
+      "bytes": 27374,
+      "sha256": "957942a50e53d2fa77c8a75a87f122b34c51ac5f86f86b093139dd999dd9700e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-en.png",
+      "bytes": 25429,
+      "sha256": "e9c2494149db1194a017a13b19390c76a2b7bf129cd982ebf3dc4a287baf5909",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-pl.png",
+      "bytes": 26770,
+      "sha256": "b94785922c5642fea7c91aa0240218387fa3a337d55aa6f7e0c10ac63031437b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-uk.png",
+      "bytes": 29277,
+      "sha256": "091a7657ea77ee2d691179660d6672acac811424e96e3d22770938be6f497e9d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-de.png",
+      "bytes": 35201,
+      "sha256": "e119d7ff21091e134d98bf05d4341d8506fbeebc7762fe8cd8d0ecde90f61bf4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-en.png",
+      "bytes": 37863,
+      "sha256": "31edd3fbea6e96192dd9e02e2cc7e7224a51175c346ec3abe7605e8ef5cae168",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-pl.png",
+      "bytes": 36570,
+      "sha256": "c738acf399c7e9f30d777d4412d272ea4891ee0c9b68184ee40725c1bc17567b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-uk.png",
+      "bytes": 38159,
+      "sha256": "893a22d0731fb134fd3e619d2d10a4f7657610ef17934a561ff20ad99dca7d9a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-206.png",
+      "bytes": 16161,
+      "sha256": "2c5f25187239a26c8d68be69d2655776563e15b14744ece36a77867efdcab027",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-412.png",
+      "bytes": 47059,
+      "sha256": "140d3a7f9ad7087ebc77218c21fcaea395593af6f1031408aea4600529df035f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-206.png",
+      "bytes": 16448,
+      "sha256": "c9bbeeb8f4a00a799bfd7be4b820df362210fd70ba93705f0867b3dd9c2bfa0a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-412.png",
+      "bytes": 46720,
+      "sha256": "73724c017f9020cb9782f329b047b67893432855200ab40c04718ed5a62b5d2f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-206.png",
+      "bytes": 15339,
+      "sha256": "ef406ed23552e62b3433d2774c5ed2535ed16d07ff4695bba358c251e0771700",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-412.png",
+      "bytes": 46371,
+      "sha256": "a08584e301bfbdb1649969a0c1cf9ce0651962695aa944acb3d3fd48b5cb238f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/unsent-native-row.png",
+      "bytes": 28482,
+      "sha256": "511e735e7da895be0ae73dda5ad7cc82bff482115fe61850b73da7de143326a6",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/utility-handoff.png",
+      "bytes": 65690,
+      "sha256": "0c97fb1d736acef51e7d5eeced05969f71a702d711237febe4c80070630eb776",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-final-hashes.txt",
+      "bytes": 6187,
+      "sha256": "952c5d1d82efb4104b83d52dae104e92e21715a3baee0f3bc413ea721daa7e9c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/backend-1.log",
+      "bytes": 319836,
+      "sha256": "ba2711010d841980c42d6dde14d55a81a2fe64ae255833237871f54455d1ceae",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/companion-fixture-summary.json",
+      "bytes": 85,
+      "sha256": "4fcf4917e36ed3907383fcd156a1cec763a974400cddcb3989197f90e9f77ba0",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/frontend-source.json",
+      "bytes": 157342,
+      "sha256": "c05dd8faf6e4442ff20df4866724876852a6d8684c5033d90ce88fee8bd89ffc",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/next.log",
+      "bytes": 18325,
+      "sha256": "1210a613852d370176bf99f4648adcc53bb9c142f80541276ea799f289fbddaf",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/playwright.json",
+      "bytes": 17597,
+      "sha256": "a2b71c11ac24840e376b635eeeeb85615914273fc4944bf5737dba1c1a43fed9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/profile-fresh.json",
+      "bytes": 1156,
+      "sha256": "c5e71d4c656e6de9a3630d0dcf088633e354fec799c2c95e8a77373a467b15d8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/profile-ready.json",
+      "bytes": 1156,
+      "sha256": "c25564dd900e13a581657d04a6a6b0bfc0838d6018ce7ec83525084dda0f1464",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/.last-run.json",
+      "bytes": 45,
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/bob-locked.png",
+      "bytes": 34605,
+      "sha256": "59a76860987b142416dcbe006be31409a74e3eb811aadc851e2dbb9400fe545b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/denied-private-route.png",
+      "bytes": 32618,
+      "sha256": "35bd6962e01e35dacd7155a7b1c7b9d813bb3992f25fef5707b14152cf686f8c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/draft.png",
+      "bytes": 74667,
+      "sha256": "7b07cfe77171f85361193c15da654f5887cfc215ff30620a021022cd93b110e4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-project.png",
+      "bytes": 80817,
+      "sha256": "e5be15e4f94464395e01f3f714c02464e60aa9de4659c2858fe558cc0d63fe03",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-safe-area.png",
+      "bytes": 78369,
+      "sha256": "fe2afdaaa7971353e6a5ccff7370bedf8098b902fe28b4eb224da0636fcdce52",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-visual-viewport.png",
+      "bytes": 46743,
+      "sha256": "0f3a348ea97e28820bbca05e5ffd3ae9d3087562e40e3d0d558cebdc08e60e00",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-zoom200.png",
+      "bytes": 23668,
+      "sha256": "cd5679637ffed15438cb5e5915195372ee4408f2bfb900daa02a663a5bd5852b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/login-denied.png",
+      "bytes": 20025,
+      "sha256": "d43f534fa6ae00c790e97cee377c49966ddb9716689695525054bea5658b7882",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/observations.json",
+      "bytes": 10941,
+      "sha256": "f7740f67adfda00d600b8227d69b6beff5e31bf5379c36f3d5a7eedc14fa32e0",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/ordinary-chat.png",
+      "bytes": 54207,
+      "sha256": "e81314a9028a2cea2ef3d3d1f8e8a93f3d3d7ac2936848be7b4f376cb5700c41",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/reply-promoted.png",
+      "bytes": 81270,
+      "sha256": "a2883cf303e1e5ba1237b5fa0052d41f27b62eabd7b4b8f07d7f80fa6cba516d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-handoff.png",
+      "bytes": 67215,
+      "sha256": "667ece37b9b0245c2a38c46047ae1a553061a43ae310d154e4c0c07fddd1e1ea",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-de.png",
+      "bytes": 58885,
+      "sha256": "06c3298130ed2c7d1cfc3b8f59da7be12c7b45fa7c398ac563ab65ba12174e4a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-en.png",
+      "bytes": 56972,
+      "sha256": "c84bc874601f4a85dbb5c0201b08669d655b9317d3af59925015c4e74e4a4e5a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-pl.png",
+      "bytes": 60589,
+      "sha256": "da21ae13ba89a7df9ac97246105c83ad39b54a947dae1ef996d2d0dd37ec46ec",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-uk.png",
+      "bytes": 60736,
+      "sha256": "bb948c2694cc0d3436f484037bc6130d1858457fdf5d477d48b8b51519eb9617",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-de.png",
+      "bytes": 67480,
+      "sha256": "d45f719c3f03380c1bed35e6702b617e6617885f949eb6dcb77c414ee73de34a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-en.png",
+      "bytes": 69512,
+      "sha256": "52ea533e7883f87efdd58aa447bb6b58601d6d15fc101274b17c8e85a977a535",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-pl.png",
+      "bytes": 68246,
+      "sha256": "c73130c5fe0ae30ddf0fa4b0121bba8838d13e36ba532fccddc06d2038786438",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-uk.png",
+      "bytes": 70467,
+      "sha256": "3594a4af368d400c41db176345718d5e741ff6f7ead0bccefdb2c84cae355c6c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-1280.png",
+      "bytes": 83205,
+      "sha256": "2c9bea8808b9f1fe479d8c3de33f175f47ddcbf97cf1a5d1935785b66f153b42",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-640.png",
+      "bytes": 25818,
+      "sha256": "9f3d3b2743b2eecfb43a784b0e83f4c186453758dab7285868da2a2f7763d11e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-1280.png",
+      "bytes": 83635,
+      "sha256": "9bf20ff80bc6ecf1eacfe7d51f44b24bc7a115cc679a5c18a4ee47888b41c6f4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-640.png",
+      "bytes": 25967,
+      "sha256": "5016b914f9c46409e914dd8ac06166f343647af51517149104c017fabc0ca6c8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-1280.png",
+      "bytes": 82258,
+      "sha256": "7c517400bc80defd78c010eb9bd5bb60de5b99334b818f8459b0536d75196ced",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-640.png",
+      "bytes": 24961,
+      "sha256": "21e90a1ef9f0d3eea63e0e0499561ccdfe8796945614deac27c317f14f413145",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/unsent-native-row.png",
+      "bytes": 47654,
+      "sha256": "a04c3db595b7dbbef2b52b54406015c135e1801e6d5e2a9150337865ca25fe51",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/utility-handoff.png",
+      "bytes": 93205,
+      "sha256": "83d0cee39147c13d97d9e86d2526c55799a57d8e3f871e19f5a10e920fc701d5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/bob-locked.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/denied-private-route.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/draft.png",
+      "bytes": 50331,
+      "sha256": "8452d9dd2a46e8cab0c94651bf9f035b5211302af4b794c3bdf0cc266573abde",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-project.png",
+      "bytes": 46628,
+      "sha256": "899e3430acf087a0b59c1226648512e6d65a4b1046c0bc6e7df9d3a0783a3d59",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-safe-area.png",
+      "bytes": 43152,
+      "sha256": "5203988f8835dbafc0fcc697e928669161013b93f48d38273aff053649c3198f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-visual-viewport.png",
+      "bytes": 18364,
+      "sha256": "6cc74d7ae8e7ab14fc22ac56e05f84f642ab76e3035a81bc970fafe5fa7890a7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-zoom200.png",
+      "bytes": 15942,
+      "sha256": "d14c13fc6c75fb9976b39fdd825103ca73a587961103e00f3795cd5a5631e48a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/login-denied.png",
+      "bytes": 17395,
+      "sha256": "a2dc37603801116c869bc54175388a9b15d6e9e782394fe460cb60b944e80177",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/observations.json",
+      "bytes": 10797,
+      "sha256": "a7a9e10b781d391eeca827007bc2994b286b4a4a26caf16bb9fbdb16e1113af5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/ordinary-chat.png",
+      "bytes": 33120,
+      "sha256": "ea171545f387a822da46f405af5b20d53d172cc2d871f61d18a426f481ba874c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/reply-promoted.png",
+      "bytes": 45555,
+      "sha256": "0d4d5ea6380a613fce73110856b0ae235fab901f4f66e25706418c2af159aa3f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-handoff.png",
+      "bytes": 20241,
+      "sha256": "46202ed8ccd80f4bfa4bdd34515f144e4868f029a47f9791133faff86228fcca",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-de.png",
+      "bytes": 27374,
+      "sha256": "957942a50e53d2fa77c8a75a87f122b34c51ac5f86f86b093139dd999dd9700e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-en.png",
+      "bytes": 27137,
+      "sha256": "c586d00ac0870c3b4511c14e0b3b8888cea96c4f5a90ae3015189284199f1aff",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-pl.png",
+      "bytes": 28535,
+      "sha256": "696e4cc65dd6ea9cfbd7b335a968391fe68c6fc1158016c267d486e32a47d15d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-uk.png",
+      "bytes": 29277,
+      "sha256": "091a7657ea77ee2d691179660d6672acac811424e96e3d22770938be6f497e9d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-de.png",
+      "bytes": 35201,
+      "sha256": "e119d7ff21091e134d98bf05d4341d8506fbeebc7762fe8cd8d0ecde90f61bf4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-en.png",
+      "bytes": 37863,
+      "sha256": "31edd3fbea6e96192dd9e02e2cc7e7224a51175c346ec3abe7605e8ef5cae168",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-pl.png",
+      "bytes": 36570,
+      "sha256": "c738acf399c7e9f30d777d4412d272ea4891ee0c9b68184ee40725c1bc17567b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-uk.png",
+      "bytes": 38159,
+      "sha256": "893a22d0731fb134fd3e619d2d10a4f7657610ef17934a561ff20ad99dca7d9a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-206.png",
+      "bytes": 16161,
+      "sha256": "2c5f25187239a26c8d68be69d2655776563e15b14744ece36a77867efdcab027",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-412.png",
+      "bytes": 47059,
+      "sha256": "140d3a7f9ad7087ebc77218c21fcaea395593af6f1031408aea4600529df035f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-206.png",
+      "bytes": 16448,
+      "sha256": "c9bbeeb8f4a00a799bfd7be4b820df362210fd70ba93705f0867b3dd9c2bfa0a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-412.png",
+      "bytes": 46720,
+      "sha256": "73724c017f9020cb9782f329b047b67893432855200ab40c04718ed5a62b5d2f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-206.png",
+      "bytes": 15339,
+      "sha256": "ef406ed23552e62b3433d2774c5ed2535ed16d07ff4695bba358c251e0771700",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-412.png",
+      "bytes": 46371,
+      "sha256": "a08584e301bfbdb1649969a0c1cf9ce0651962695aa944acb3d3fd48b5cb238f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/unsent-native-row.png",
+      "bytes": 30203,
+      "sha256": "04bf46f69afa65dcefb5ec5c121ff11283a341e68f1a25dd11c340b2e662a727",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/utility-handoff.png",
+      "bytes": 65824,
+      "sha256": "37d004c474cd28ca993643d433ee8b4ae1a69b1f7538d5efab84001f0a82218f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix1-hashes.txt",
+      "bytes": 6187,
+      "sha256": "8a1ee51daa7dba722ed1044661522b2ec0545883d439dd53f05efde539dfe398",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/backend-1.log",
+      "bytes": 326652,
+      "sha256": "aea133249c51fa23882379a54c6327417338204fee6fe077118314a715015282",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/companion-fixture-summary.json",
+      "bytes": 85,
+      "sha256": "4fcf4917e36ed3907383fcd156a1cec763a974400cddcb3989197f90e9f77ba0",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/frontend-source.json",
+      "bytes": 157342,
+      "sha256": "c05dd8faf6e4442ff20df4866724876852a6d8684c5033d90ce88fee8bd89ffc",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/next.log",
+      "bytes": 18377,
+      "sha256": "0e6b7c24837fad76ba6c93bc6d93a4c626f892210dd62c065c05075453b7ca6c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/playwright.json",
+      "bytes": 17615,
+      "sha256": "ea77eb462c98fbd4263b60c8bb7f45ca607526b191032e87a95d83a5e87dcdd4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/profile-fresh.json",
+      "bytes": 1156,
+      "sha256": "b091a2641312cb1b5bcbafaf1081d8cb5ba7d5ea8a4c2a6afb6122f2d35bdf24",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/profile-ready.json",
+      "bytes": 1156,
+      "sha256": "9a42a0ec8def7ddcf3f24563eace370c868cfab22d4a0cd42584834449dfc135",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/.last-run.json",
+      "bytes": 45,
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/bob-locked.png",
+      "bytes": 34605,
+      "sha256": "59a76860987b142416dcbe006be31409a74e3eb811aadc851e2dbb9400fe545b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/denied-private-route.png",
+      "bytes": 32618,
+      "sha256": "35bd6962e01e35dacd7155a7b1c7b9d813bb3992f25fef5707b14152cf686f8c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/draft.png",
+      "bytes": 74667,
+      "sha256": "7b07cfe77171f85361193c15da654f5887cfc215ff30620a021022cd93b110e4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-project.png",
+      "bytes": 80760,
+      "sha256": "26afc3e0f3d639fd6bc65dc67e3e9ea54f06e06f4ef177c1ba30d7e4c21cd85c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-safe-area.png",
+      "bytes": 78333,
+      "sha256": "019c45b906ba85951478df4f4e27a628d741d8320daaa95e74eab0c93a76a548",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-visual-viewport.png",
+      "bytes": 46757,
+      "sha256": "553d3d73a393f757a904991b9260a5a0a6e36d492ea8c42f5b2c10d323d71b48",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-zoom200.png",
+      "bytes": 23668,
+      "sha256": "cd5679637ffed15438cb5e5915195372ee4408f2bfb900daa02a663a5bd5852b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/login-denied.png",
+      "bytes": 20025,
+      "sha256": "d43f534fa6ae00c790e97cee377c49966ddb9716689695525054bea5658b7882",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/observations.json",
+      "bytes": 14413,
+      "sha256": "4acc6ad34d602491d8c2d3f449ded1a867f08ce856c03b780285333db3d91470",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/ordinary-chat.png",
+      "bytes": 54192,
+      "sha256": "b4b8a3a15a8a5ce05215442d4f718375df2a19787f374a7ad2a344c81dfce963",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/reply-promoted.png",
+      "bytes": 81247,
+      "sha256": "91352880245ee30c79532e00a3e995c15a7c3c780991739a5b827388aaaa1e64",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-handoff.png",
+      "bytes": 67215,
+      "sha256": "667ece37b9b0245c2a38c46047ae1a553061a43ae310d154e4c0c07fddd1e1ea",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-de.png",
+      "bytes": 58885,
+      "sha256": "06c3298130ed2c7d1cfc3b8f59da7be12c7b45fa7c398ac563ab65ba12174e4a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-en.png",
+      "bytes": 56972,
+      "sha256": "c84bc874601f4a85dbb5c0201b08669d655b9317d3af59925015c4e74e4a4e5a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-pl.png",
+      "bytes": 60589,
+      "sha256": "da21ae13ba89a7df9ac97246105c83ad39b54a947dae1ef996d2d0dd37ec46ec",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-uk.png",
+      "bytes": 60736,
+      "sha256": "bb948c2694cc0d3436f484037bc6130d1858457fdf5d477d48b8b51519eb9617",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-de.png",
+      "bytes": 67480,
+      "sha256": "d45f719c3f03380c1bed35e6702b617e6617885f949eb6dcb77c414ee73de34a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-en.png",
+      "bytes": 69512,
+      "sha256": "52ea533e7883f87efdd58aa447bb6b58601d6d15fc101274b17c8e85a977a535",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-pl.png",
+      "bytes": 68246,
+      "sha256": "c73130c5fe0ae30ddf0fa4b0121bba8838d13e36ba532fccddc06d2038786438",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-uk.png",
+      "bytes": 70467,
+      "sha256": "3594a4af368d400c41db176345718d5e741ff6f7ead0bccefdb2c84cae355c6c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-1280.png",
+      "bytes": 83198,
+      "sha256": "1bbc9a86415678ced3133ff327b51c108e9a19998d374ea21238e2121efb6f96",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-640.png",
+      "bytes": 25803,
+      "sha256": "e4c17c06bee545da8bf12666ac64d4635d86cd612bac73529bca8ac59d9a58c1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-1280.png",
+      "bytes": 83638,
+      "sha256": "6d9c5adf3cd409877a46038657f974d318bf237dda871e490d537a8ed41f328b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-640.png",
+      "bytes": 25952,
+      "sha256": "35ee6d2824ffa145adf7d3ae3628c71d3000c2eee51627b7097ed132ae034fee",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-1280.png",
+      "bytes": 82269,
+      "sha256": "d63b2dc8e2f82b24b765784600e20d5b18ac845e77534fed155faca10e8495bd",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-640.png",
+      "bytes": 24950,
+      "sha256": "1759087d621c8941ca3c5f5f16dc59d5811c52e29b6ab29872770321acb7d7ef",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/unsent-native-row.png",
+      "bytes": 51446,
+      "sha256": "f1ff5628a6e20987482e3e253e7d2fec16160548cdfa397fdd149145cf2c8083",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/utility-handoff.png",
+      "bytes": 93205,
+      "sha256": "83d0cee39147c13d97d9e86d2526c55799a57d8e3f871e19f5a10e920fc701d5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/bob-locked.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/denied-private-route.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/draft.png",
+      "bytes": 50328,
+      "sha256": "8a395e43c7c0ecc9a7189002045008398e82d493d2fa98718c0f7d108fc50fe0",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-project.png",
+      "bytes": 46642,
+      "sha256": "3076ec88e04c38da279426cf4826a6bb1a7fc8755749b35e95c5b9ea14543cbb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-safe-area.png",
+      "bytes": 43152,
+      "sha256": "5203988f8835dbafc0fcc697e928669161013b93f48d38273aff053649c3198f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-visual-viewport.png",
+      "bytes": 18364,
+      "sha256": "6cc74d7ae8e7ab14fc22ac56e05f84f642ab76e3035a81bc970fafe5fa7890a7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-zoom200.png",
+      "bytes": 15942,
+      "sha256": "d14c13fc6c75fb9976b39fdd825103ca73a587961103e00f3795cd5a5631e48a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/login-denied.png",
+      "bytes": 17395,
+      "sha256": "a2dc37603801116c869bc54175388a9b15d6e9e782394fe460cb60b944e80177",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/observations.json",
+      "bytes": 14680,
+      "sha256": "b6f379e3566e9cab4d1b48e4dc31c9f12679b0957284a3672d5ca31db5b8f73c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/ordinary-chat.png",
+      "bytes": 33110,
+      "sha256": "3a35cf639930fd79cc30cbddf26ce20153a42a275b6bde3a25f3a92b9b3ebc59",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/reply-promoted.png",
+      "bytes": 44623,
+      "sha256": "e3fb02c6eb1982309f4679bfd4a64a6d1dd264229a23c30d3e915d8cc288d8fb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-handoff.png",
+      "bytes": 32632,
+      "sha256": "32f762d2ef8a5000ccc861d6594ce492f49cb3e4f1d479b055f000143a725d93",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-de.png",
+      "bytes": 27374,
+      "sha256": "957942a50e53d2fa77c8a75a87f122b34c51ac5f86f86b093139dd999dd9700e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-en.png",
+      "bytes": 27137,
+      "sha256": "c586d00ac0870c3b4511c14e0b3b8888cea96c4f5a90ae3015189284199f1aff",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-pl.png",
+      "bytes": 28535,
+      "sha256": "696e4cc65dd6ea9cfbd7b335a968391fe68c6fc1158016c267d486e32a47d15d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-uk.png",
+      "bytes": 29277,
+      "sha256": "091a7657ea77ee2d691179660d6672acac811424e96e3d22770938be6f497e9d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-de.png",
+      "bytes": 35201,
+      "sha256": "e119d7ff21091e134d98bf05d4341d8506fbeebc7762fe8cd8d0ecde90f61bf4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-en.png",
+      "bytes": 37863,
+      "sha256": "31edd3fbea6e96192dd9e02e2cc7e7224a51175c346ec3abe7605e8ef5cae168",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-pl.png",
+      "bytes": 36570,
+      "sha256": "c738acf399c7e9f30d777d4412d272ea4891ee0c9b68184ee40725c1bc17567b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-uk.png",
+      "bytes": 38159,
+      "sha256": "893a22d0731fb134fd3e619d2d10a4f7657610ef17934a561ff20ad99dca7d9a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-206.png",
+      "bytes": 16161,
+      "sha256": "2c5f25187239a26c8d68be69d2655776563e15b14744ece36a77867efdcab027",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-412.png",
+      "bytes": 47059,
+      "sha256": "140d3a7f9ad7087ebc77218c21fcaea395593af6f1031408aea4600529df035f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-206.png",
+      "bytes": 16448,
+      "sha256": "c9bbeeb8f4a00a799bfd7be4b820df362210fd70ba93705f0867b3dd9c2bfa0a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-412.png",
+      "bytes": 46720,
+      "sha256": "73724c017f9020cb9782f329b047b67893432855200ab40c04718ed5a62b5d2f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-206.png",
+      "bytes": 15339,
+      "sha256": "ef406ed23552e62b3433d2774c5ed2535ed16d07ff4695bba358c251e0771700",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-412.png",
+      "bytes": 46371,
+      "sha256": "a08584e301bfbdb1649969a0c1cf9ce0651962695aa944acb3d3fd48b5cb238f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/unsent-native-row.png",
+      "bytes": 30205,
+      "sha256": "615869fafba4252b3a7cbc55d074f71831d6a2c96dfc81aebbb9782f47719180",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/utility-handoff.png",
+      "bytes": 65824,
+      "sha256": "37d004c474cd28ca993643d433ee8b4ae1a69b1f7538d5efab84001f0a82218f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix2-hashes.txt",
+      "bytes": 6187,
+      "sha256": "cbb150b29b7a2a23c8b3404464299513b071d03d46d689954e78bf3a67216458",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/backend-1.log",
+      "bytes": 321408,
+      "sha256": "74ac45ab378a81d0238a220b45097d6c7c2163940241e852370b1eb28c9d5e35",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/companion-fixture-summary.json",
+      "bytes": 85,
+      "sha256": "4fcf4917e36ed3907383fcd156a1cec763a974400cddcb3989197f90e9f77ba0",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/frontend-source.json",
+      "bytes": 157342,
+      "sha256": "c05dd8faf6e4442ff20df4866724876852a6d8684c5033d90ce88fee8bd89ffc",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/next.log",
+      "bytes": 18396,
+      "sha256": "5385ad232bda70830dace6f6fe4542511d0ae3eec4a3c5e5ccc95d448c07bcd2",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/playwright.json",
+      "bytes": 17887,
+      "sha256": "86ab03e139a50f32089314f23f64f129af6b1b6ebadbbbd2bf30a40187f646af",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/profile-fresh.json",
+      "bytes": 1156,
+      "sha256": "bcc405de7b02af516f456a6090d4d17d257a0a09f9b999510823dd472d394aa3",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/profile-ready.json",
+      "bytes": 1156,
+      "sha256": "62d5b453e4b03673ca34544a0ab97c3eb081ddce6a2c7ad5a0b9f328bd92fe28",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/.last-run.json",
+      "bytes": 45,
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/bob-locked.png",
+      "bytes": 34605,
+      "sha256": "59a76860987b142416dcbe006be31409a74e3eb811aadc851e2dbb9400fe545b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/denied-private-route.png",
+      "bytes": 32618,
+      "sha256": "35bd6962e01e35dacd7155a7b1c7b9d813bb3992f25fef5707b14152cf686f8c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/draft.png",
+      "bytes": 71265,
+      "sha256": "f68828bf1070d3b324596e96f32b013080a4630a96b42a43b00bb723225daac5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-project.png",
+      "bytes": 80806,
+      "sha256": "63e88f317c72de7adfc6ff50cfc9e0fb7d703c423ca4002b4f2d31c12ade8128",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-safe-area.png",
+      "bytes": 78367,
+      "sha256": "f1d59fcb47068a1d337d56d3df9b3dd6b41f466cbd6445bfbd0fc6b2e5684b38",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-visual-viewport.png",
+      "bytes": 46753,
+      "sha256": "c8ae590902ba4503e83c4352330a917a02e46df9e20454360109f7859af1995c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-zoom200.png",
+      "bytes": 23668,
+      "sha256": "cd5679637ffed15438cb5e5915195372ee4408f2bfb900daa02a663a5bd5852b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/login-denied.png",
+      "bytes": 20025,
+      "sha256": "d43f534fa6ae00c790e97cee377c49966ddb9716689695525054bea5658b7882",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/observations.json",
+      "bytes": 14496,
+      "sha256": "4850cf6030fea48bc60ade009e9669503b4646ef22dcc152fdd7b9de45a26643",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/ordinary-chat.png",
+      "bytes": 54183,
+      "sha256": "86b15b12cf14bba1b489231657586e1e45ca05b7aefe2661e9d283af03bd8b96",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/reply-promoted.png",
+      "bytes": 81271,
+      "sha256": "982df8f490c563c795d0be94d927380c9b0e27d168a26c5132f32a593be970d2",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-handoff.png",
+      "bytes": 67215,
+      "sha256": "667ece37b9b0245c2a38c46047ae1a553061a43ae310d154e4c0c07fddd1e1ea",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-de.png",
+      "bytes": 57338,
+      "sha256": "c094794265b5369e6aa7f7a849f700c9399ba7bdf0fbcab090d6f34e449633c9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-en.png",
+      "bytes": 58781,
+      "sha256": "b32bef06be2651162662af30504b6b9e9518ea5bb41d8c973e8b51edaf03fe24",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-pl.png",
+      "bytes": 60589,
+      "sha256": "da21ae13ba89a7df9ac97246105c83ad39b54a947dae1ef996d2d0dd37ec46ec",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-uk.png",
+      "bytes": 60736,
+      "sha256": "bb948c2694cc0d3436f484037bc6130d1858457fdf5d477d48b8b51519eb9617",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-de.png",
+      "bytes": 67480,
+      "sha256": "d45f719c3f03380c1bed35e6702b617e6617885f949eb6dcb77c414ee73de34a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-en.png",
+      "bytes": 69512,
+      "sha256": "52ea533e7883f87efdd58aa447bb6b58601d6d15fc101274b17c8e85a977a535",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-pl.png",
+      "bytes": 68246,
+      "sha256": "c73130c5fe0ae30ddf0fa4b0121bba8838d13e36ba532fccddc06d2038786438",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-uk.png",
+      "bytes": 70467,
+      "sha256": "3594a4af368d400c41db176345718d5e741ff6f7ead0bccefdb2c84cae355c6c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-1280.png",
+      "bytes": 83186,
+      "sha256": "ee77af1a02ea1c8c061c7449a7370aa1a12d86b4fb0c9371f620322b66531752",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-640.png",
+      "bytes": 25803,
+      "sha256": "e4c17c06bee545da8bf12666ac64d4635d86cd612bac73529bca8ac59d9a58c1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-1280.png",
+      "bytes": 83650,
+      "sha256": "8a2d5b067654c43fe2ea8d0ce7fe9254ba827a416aa9cc08f529e2564fdd3284",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-640.png",
+      "bytes": 25967,
+      "sha256": "5016b914f9c46409e914dd8ac06166f343647af51517149104c017fabc0ca6c8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-1280.png",
+      "bytes": 82260,
+      "sha256": "b3d5af3e962bf1584602f6f1e94946f84c642d46d27eb9b0aaa87c6c7b37b944",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-640.png",
+      "bytes": 24950,
+      "sha256": "1759087d621c8941ca3c5f5f16dc59d5811c52e29b6ab29872770321acb7d7ef",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/unsent-native-row.png",
+      "bytes": 47657,
+      "sha256": "a26d422b4b70d5967cd60e97244cf9327fa5db119b8d50e6ad40a4899b8efc08",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/utility-handoff.png",
+      "bytes": 93205,
+      "sha256": "83d0cee39147c13d97d9e86d2526c55799a57d8e3f871e19f5a10e920fc701d5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/bob-locked.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/denied-private-route.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/draft.png",
+      "bytes": 44932,
+      "sha256": "a24b160d82d5238dc0e7e9d472a0628ed385f41f444ddbe0d06351dc738ca679",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-project.png",
+      "bytes": 46628,
+      "sha256": "899e3430acf087a0b59c1226648512e6d65a4b1046c0bc6e7df9d3a0783a3d59",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-safe-area.png",
+      "bytes": 43152,
+      "sha256": "5203988f8835dbafc0fcc697e928669161013b93f48d38273aff053649c3198f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-visual-viewport.png",
+      "bytes": 18364,
+      "sha256": "6cc74d7ae8e7ab14fc22ac56e05f84f642ab76e3035a81bc970fafe5fa7890a7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-zoom200.png",
+      "bytes": 15942,
+      "sha256": "d14c13fc6c75fb9976b39fdd825103ca73a587961103e00f3795cd5a5631e48a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/login-denied.png",
+      "bytes": 17395,
+      "sha256": "a2dc37603801116c869bc54175388a9b15d6e9e782394fe460cb60b944e80177",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/observations.json",
+      "bytes": 14142,
+      "sha256": "f5298235bd8194ec761770edcfe8b247a9e1c14bb1d1841116ce5a315c1e994e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/ordinary-chat.png",
+      "bytes": 33125,
+      "sha256": "cf1744229e89f0dc34b39f8c94802566904cc368948f3c37e2616c33d94774a6",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/reply-promoted.png",
+      "bytes": 45555,
+      "sha256": "0d4d5ea6380a613fce73110856b0ae235fab901f4f66e25706418c2af159aa3f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-handoff.png",
+      "bytes": 20241,
+      "sha256": "46202ed8ccd80f4bfa4bdd34515f144e4868f029a47f9791133faff86228fcca",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-de.png",
+      "bytes": 25914,
+      "sha256": "a0935a4d2453dc225dae7af41fd3f46c1124cad56afd8b1995d3a069fdda2a3c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-en.png",
+      "bytes": 27137,
+      "sha256": "c586d00ac0870c3b4511c14e0b3b8888cea96c4f5a90ae3015189284199f1aff",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-pl.png",
+      "bytes": 28535,
+      "sha256": "696e4cc65dd6ea9cfbd7b335a968391fe68c6fc1158016c267d486e32a47d15d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-uk.png",
+      "bytes": 29277,
+      "sha256": "091a7657ea77ee2d691179660d6672acac811424e96e3d22770938be6f497e9d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-de.png",
+      "bytes": 35201,
+      "sha256": "e119d7ff21091e134d98bf05d4341d8506fbeebc7762fe8cd8d0ecde90f61bf4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-en.png",
+      "bytes": 37863,
+      "sha256": "31edd3fbea6e96192dd9e02e2cc7e7224a51175c346ec3abe7605e8ef5cae168",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-pl.png",
+      "bytes": 36570,
+      "sha256": "c738acf399c7e9f30d777d4412d272ea4891ee0c9b68184ee40725c1bc17567b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-uk.png",
+      "bytes": 38159,
+      "sha256": "893a22d0731fb134fd3e619d2d10a4f7657610ef17934a561ff20ad99dca7d9a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-206.png",
+      "bytes": 16161,
+      "sha256": "2c5f25187239a26c8d68be69d2655776563e15b14744ece36a77867efdcab027",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-412.png",
+      "bytes": 47059,
+      "sha256": "140d3a7f9ad7087ebc77218c21fcaea395593af6f1031408aea4600529df035f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-206.png",
+      "bytes": 16448,
+      "sha256": "c9bbeeb8f4a00a799bfd7be4b820df362210fd70ba93705f0867b3dd9c2bfa0a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-412.png",
+      "bytes": 46720,
+      "sha256": "73724c017f9020cb9782f329b047b67893432855200ab40c04718ed5a62b5d2f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-206.png",
+      "bytes": 15339,
+      "sha256": "ef406ed23552e62b3433d2774c5ed2535ed16d07ff4695bba358c251e0771700",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-412.png",
+      "bytes": 46371,
+      "sha256": "a08584e301bfbdb1649969a0c1cf9ce0651962695aa944acb3d3fd48b5cb238f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/unsent-native-row.png",
+      "bytes": 28482,
+      "sha256": "511e735e7da895be0ae73dda5ad7cc82bff482115fe61850b73da7de143326a6",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/utility-handoff.png",
+      "bytes": 65824,
+      "sha256": "37d004c474cd28ca993643d433ee8b4ae1a69b1f7538d5efab84001f0a82218f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-evidence-companion-fix3-hashes.txt",
+      "bytes": 6187,
+      "sha256": "1d78b47c1a43600e3e49c51326c8377474e844340cb8d9e724918caaf3b91282",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-final-browser-regression.log",
+      "bytes": 8069,
+      "sha256": "eedee6d6fe5be0411edfd892877b1b5be18838fd054475a7e058d68c302a5bd2",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-final-companion-run1.log",
+      "bytes": 7376,
+      "sha256": "fbc6d87c4d850f3f62c423c2c0f3d5d4b9dc821bb2d35230cb894ebbdd62a1fd",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-final-companion-run2.log",
+      "bytes": 7234,
+      "sha256": "80b327cacbda140a6b44c8c81d121358b051578ddeb3099e6f578fabab6a6830",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-final-eslint.log",
+      "bytes": 434,
+      "sha256": "c758901865ab5dc2634aa97f8c7b4e0f24429421dda1d52605ecfa991d70df96",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-final-full-check-offline-fonts.log",
+      "bytes": 160408,
+      "sha256": "ec38b1082be79521a99ea375c024ed88fb05e3e096b97256796362637348db0f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-final-tsc.log",
+      "bytes": 410,
+      "sha256": "29c11de0b5611c590a7869f3a6577793f3e60fe1d7a9f4b0bc5ae9ef565b93fe",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-browser-regression.log",
+      "bytes": 8069,
+      "sha256": "4cec1588523224f49b7c98fdaabf8ff90d39ee6584aa294fc084a326535ab8ed",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-companion-browser.log",
+      "bytes": 6804,
+      "sha256": "8cafbadf07b4609f7ecbc431ba451871686192958aca593604926f4359d5ebec",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-eslint.log",
+      "bytes": 434,
+      "sha256": "719156f9282f8a4b64e25a919dfd99f8f299509d3901061d9ab626e709f64f94",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-full-check-offline-fonts.log",
+      "bytes": 161892,
+      "sha256": "8e01b32ecb8ab573fa3fb11150632460201548919d3574f6a86fc93a21c3ca73",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-http.log",
+      "bytes": 2112,
+      "sha256": "f1aeb50415fcfb32aee251fb596888e8247731192b88cffe684509a6ae3ecb2c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-model.log",
+      "bytes": 1490,
+      "sha256": "e6f629b888f03f8926d4df1c8c069351723bf81f4eb3d12ba85d26cc33f27e75",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-companion-01.log",
+      "bytes": 6872,
+      "sha256": "c565bbddfede79c7260de12f5d5f021ff648f9b08b4018d9bd60ae98bf476456",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/backend-1.log",
+      "bytes": 325913,
+      "sha256": "322e605872981ba31b8205646cf768df54138eb45c61d3c6f9811617e214e032",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/frontend-source.json",
+      "bytes": 157342,
+      "sha256": "c05dd8faf6e4442ff20df4866724876852a6d8684c5033d90ce88fee8bd89ffc",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/next.log",
+      "bytes": 18354,
+      "sha256": "1183a86cc793bdb11037a355224053999f718a5dc9ff8c68d9ce5cbf4d407895",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/playwright.json",
+      "bytes": 22965,
+      "sha256": "eaf0a9189cff37b45bfeb24d3362860525be0daa09ec5d5690b8354400e71695",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/profile-fresh.json",
+      "bytes": 1156,
+      "sha256": "6a52ca40ffc8e54969512b0c7ae674534857d351171d48f4f5487dfa008d9092",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/profile-ready.json",
+      "bytes": 1156,
+      "sha256": "53cbdd4a8849d4d062a4ee25a1b4a461e61e86b507f3d6cdd76b563ee7b600af",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/.last-run.json",
+      "bytes": 96,
+      "sha256": "9576bbbd08d490edc3b78bd8ceeac0fbce291e4a380d62bb8974e754976f82f6",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/bob-locked.png",
+      "bytes": 34605,
+      "sha256": "59a76860987b142416dcbe006be31409a74e3eb811aadc851e2dbb9400fe545b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/denied-private-route.png",
+      "bytes": 32616,
+      "sha256": "f836f5da92ca55f933d30abe07d3272895cd17b96df22bd3c1b7a860de569e09",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/draft.png",
+      "bytes": 71054,
+      "sha256": "014ed946a99af88a5d1d739f579241c5988fa2bde97a1f055c281f2698b3b119",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/error-context.md",
+      "bytes": 10414,
+      "sha256": "21f23db5b8b5fac5028e51526a7d72d6ee9b24f3e4a3ed20ab8d180fbb77a463",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/failure.png",
+      "bytes": 52537,
+      "sha256": "3dc3bc0f7249ae7f80abdd8efc075f4e820fab3760cf51b874724dcbed266207",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-project.png",
+      "bytes": 80806,
+      "sha256": "e4fb751b553149e2a13861b1cb74220fd30966c85410fea1941138089c92fa74",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-safe-area.png",
+      "bytes": 78361,
+      "sha256": "939a2021df4b8410ce3d0abf3b65518aba9f301f8a85d0efd7849f4f14e188a9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-visual-viewport.png",
+      "bytes": 46741,
+      "sha256": "28f047e9632b0a178ad7fe64bd80f676353b46385c4424d572e4dee5aad9dc3b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/layout-zoom200.png",
+      "bytes": 23668,
+      "sha256": "cd5679637ffed15438cb5e5915195372ee4408f2bfb900daa02a663a5bd5852b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/login-denied.png",
+      "bytes": 20025,
+      "sha256": "d43f534fa6ae00c790e97cee377c49966ddb9716689695525054bea5658b7882",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/observations.json",
+      "bytes": 10715,
+      "sha256": "5091f44c1f6a899627702a1db63ea0fcb998d120bac935c29d36368c8bc2157d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/ordinary-chat.png",
+      "bytes": 54203,
+      "sha256": "cc23d1f7fbd6abe077a6f20d69003447a2bde1e58bfa78f587fbcb21fc2f7b09",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/reply-promoted.png",
+      "bytes": 81302,
+      "sha256": "d1dc282adeaee77b6b5f18dd728829735e080597bbedc8a8b06bf855b6200fba",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-handoff.png",
+      "bytes": 67215,
+      "sha256": "667ece37b9b0245c2a38c46047ae1a553061a43ae310d154e4c0c07fddd1e1ea",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-de.png",
+      "bytes": 58885,
+      "sha256": "06c3298130ed2c7d1cfc3b8f59da7be12c7b45fa7c398ac563ab65ba12174e4a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-en.png",
+      "bytes": 58781,
+      "sha256": "b32bef06be2651162662af30504b6b9e9518ea5bb41d8c973e8b51edaf03fe24",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-pl.png",
+      "bytes": 60589,
+      "sha256": "da21ae13ba89a7df9ac97246105c83ad39b54a947dae1ef996d2d0dd37ec46ec",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-saved-uk.png",
+      "bytes": 60736,
+      "sha256": "bb948c2694cc0d3436f484037bc6130d1858457fdf5d477d48b8b51519eb9617",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-de.png",
+      "bytes": 67480,
+      "sha256": "d45f719c3f03380c1bed35e6702b617e6617885f949eb6dcb77c414ee73de34a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-en.png",
+      "bytes": 69512,
+      "sha256": "52ea533e7883f87efdd58aa447bb6b58601d6d15fc101274b17c8e85a977a535",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-pl.png",
+      "bytes": 68246,
+      "sha256": "c73130c5fe0ae30ddf0fa4b0121bba8838d13e36ba532fccddc06d2038786438",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/settings-unsaved-uk.png",
+      "bytes": 70467,
+      "sha256": "3594a4af368d400c41db176345718d5e741ff6f7ead0bccefdb2c84cae355c6c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-1280.png",
+      "bytes": 83208,
+      "sha256": "90bf28d8fa17322f9cf5b182acf49db72a8819731598c7764f9db2398a21e473",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-de-640.png",
+      "bytes": 25803,
+      "sha256": "e4c17c06bee545da8bf12666ac64d4635d86cd612bac73529bca8ac59d9a58c1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-1280.png",
+      "bytes": 83632,
+      "sha256": "64bbd6249cf4c3c72c978e665ee44ac846d231bee90b9cb77d1ba16ffe9c0cf5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-pl-640.png",
+      "bytes": 25967,
+      "sha256": "5016b914f9c46409e914dd8ac06166f343647af51517149104c017fabc0ca6c8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-1280.png",
+      "bytes": 82278,
+      "sha256": "b34589b1c8368b58cc09a5cb141344ba937c1e928b9a6b3fd8fb87b2a34e3435",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/translated-uk-640.png",
+      "bytes": 24950,
+      "sha256": "1759087d621c8941ca3c5f5f16dc59d5811c52e29b6ab29872770321acb7d7ef",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/unsent-native-row.png",
+      "bytes": 49607,
+      "sha256": "5ddb79ac4d2393464dd913a5dce353ee48e4db041d90a7a73324a69e0fcd438f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-desktop/utility-handoff.png",
+      "bytes": 93205,
+      "sha256": "83d0cee39147c13d97d9e86d2526c55799a57d8e3f871e19f5a10e920fc701d5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/bob-locked.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/denied-private-route.png",
+      "bytes": 14977,
+      "sha256": "f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/draft.png",
+      "bytes": 50325,
+      "sha256": "d315dcfe9f2b2751ca9cf48806f893d58277b3265146f3f80d0a1ef74963db02",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-project.png",
+      "bytes": 46642,
+      "sha256": "3076ec88e04c38da279426cf4826a6bb1a7fc8755749b35e95c5b9ea14543cbb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-safe-area.png",
+      "bytes": 43152,
+      "sha256": "5203988f8835dbafc0fcc697e928669161013b93f48d38273aff053649c3198f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-visual-viewport.png",
+      "bytes": 18364,
+      "sha256": "6cc74d7ae8e7ab14fc22ac56e05f84f642ab76e3035a81bc970fafe5fa7890a7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/layout-zoom200.png",
+      "bytes": 15942,
+      "sha256": "d14c13fc6c75fb9976b39fdd825103ca73a587961103e00f3795cd5a5631e48a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/login-denied.png",
+      "bytes": 17395,
+      "sha256": "a2dc37603801116c869bc54175388a9b15d6e9e782394fe460cb60b944e80177",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/observations.json",
+      "bytes": 10789,
+      "sha256": "c5dcb89d478defd0930d99cb15ad44b394d7ed5262313577633bdf8337398cdb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/ordinary-chat.png",
+      "bytes": 33111,
+      "sha256": "f666b1290a1575b004b517c840c680c971a8557fba2529ae9d6b5f92cc45a822",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/reply-promoted.png",
+      "bytes": 45555,
+      "sha256": "0d4d5ea6380a613fce73110856b0ae235fab901f4f66e25706418c2af159aa3f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-handoff.png",
+      "bytes": 20241,
+      "sha256": "46202ed8ccd80f4bfa4bdd34515f144e4868f029a47f9791133faff86228fcca",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-de.png",
+      "bytes": 27374,
+      "sha256": "957942a50e53d2fa77c8a75a87f122b34c51ac5f86f86b093139dd999dd9700e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-en.png",
+      "bytes": 27137,
+      "sha256": "c586d00ac0870c3b4511c14e0b3b8888cea96c4f5a90ae3015189284199f1aff",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-pl.png",
+      "bytes": 28535,
+      "sha256": "696e4cc65dd6ea9cfbd7b335a968391fe68c6fc1158016c267d486e32a47d15d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-saved-uk.png",
+      "bytes": 29277,
+      "sha256": "091a7657ea77ee2d691179660d6672acac811424e96e3d22770938be6f497e9d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-de.png",
+      "bytes": 35201,
+      "sha256": "e119d7ff21091e134d98bf05d4341d8506fbeebc7762fe8cd8d0ecde90f61bf4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-en.png",
+      "bytes": 37863,
+      "sha256": "31edd3fbea6e96192dd9e02e2cc7e7224a51175c346ec3abe7605e8ef5cae168",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-pl.png",
+      "bytes": 36570,
+      "sha256": "c738acf399c7e9f30d777d4412d272ea4891ee0c9b68184ee40725c1bc17567b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/settings-unsaved-uk.png",
+      "bytes": 38159,
+      "sha256": "893a22d0731fb134fd3e619d2d10a4f7657610ef17934a561ff20ad99dca7d9a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-206.png",
+      "bytes": 16161,
+      "sha256": "2c5f25187239a26c8d68be69d2655776563e15b14744ece36a77867efdcab027",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-de-412.png",
+      "bytes": 47059,
+      "sha256": "140d3a7f9ad7087ebc77218c21fcaea395593af6f1031408aea4600529df035f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-206.png",
+      "bytes": 16448,
+      "sha256": "c9bbeeb8f4a00a799bfd7be4b820df362210fd70ba93705f0867b3dd9c2bfa0a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-pl-412.png",
+      "bytes": 46720,
+      "sha256": "73724c017f9020cb9782f329b047b67893432855200ab40c04718ed5a62b5d2f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-206.png",
+      "bytes": 15339,
+      "sha256": "ef406ed23552e62b3433d2774c5ed2535ed16d07ff4695bba358c251e0771700",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/translated-uk-412.png",
+      "bytes": 46371,
+      "sha256": "a08584e301bfbdb1649969a0c1cf9ce0651962695aa944acb3d3fd48b5cb238f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/unsent-native-row.png",
+      "bytes": 26520,
+      "sha256": "315ae29bb77f8400fd1fce0a013dcb036ed826b5d85f087cb3942c662693ede4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review-evidence-companion-01/results/e2e-companion.audit.ts-com-f6c83-ebSocket-storage-and-layout-companion-mobile/utility-handoff.png",
+      "bytes": 65824,
+      "sha256": "37d004c474cd28ca993643d433ee8b4ae1a69b1f7538d5efab84001f0a82218f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-review.md",
+      "bytes": 12999,
+      "sha256": "7013047bb53d8ab04c4493f0e57d8ba71c66ab8cb7e1ae663c7fd456ba8defe4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-storage.log",
+      "bytes": 2316,
+      "sha256": "0af17b2a2a365c1228dfbac40d157f511417cfe19d5e3553045282a290822eae",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix1-tsc.log",
+      "bytes": 410,
+      "sha256": "2496a64ff30a1238e50fab402fdd3aca350ee65441ab3016dfc009122dcee613",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-browser-regression.log",
+      "bytes": 8057,
+      "sha256": "c311f8fe52a9ed3cd6bfda7f48fc8630727eef07b26b93f5bbf33e30e35933e8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-companion-final-run1.log",
+      "bytes": 7258,
+      "sha256": "295d8549f81c51d453df6a0d38fe022706426d68dae956da8a4ac96ac2795d6d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-companion-final-run2.log",
+      "bytes": 6826,
+      "sha256": "6904066197fc83d7d1bb67daa0be17b8145ff48d06242953bbc5c32a0280854f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-companion-final-run3.log",
+      "bytes": 6825,
+      "sha256": "9d3ba918302e4b40af030fd4edce8d4c0309189b5cfb15a89f7932a5df5af425",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-companion-run1.log",
+      "bytes": 6080,
+      "sha256": "0f3c4f37cf597c0df7f8e9bccb2b76ce787265ba6f3688ad00a8bef6d3ad2dfb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-companion-series2-run1.log",
+      "bytes": 6092,
+      "sha256": "85d80ae6709042183189a0ad94744b9c106f7edac2fa9c7e005427b8f93ef454",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-companion-series2-run2.log",
+      "bytes": 4079,
+      "sha256": "99ed6a94772a778f7204a5310d15c0021266b8cae379f59205fdf58ee81f51df",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-eslint-final.log",
+      "bytes": 434,
+      "sha256": "6abfb8ff300592e06cd8a55e4ccea0c9deca24d0b6429af6745d9c4b6941a522",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-http.log",
+      "bytes": 2112,
+      "sha256": "cdefb1e403f59f812fa4eabfeb9b5ac5f64d9b12e7a62b7eb82aa2c4babc93a9",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-review-companion-01.log",
+      "bytes": 7043,
+      "sha256": "24788a4bb6ea46b9dd357d7f92f137d928725c0953ebc38bb2026f73061ac53b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-review.md",
+      "bytes": 14438,
+      "sha256": "f7f1219f4ecd39e784bfb332ac0644412c09bb88cfdadbde6ef52d504f51341e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-storage.log",
+      "bytes": 2316,
+      "sha256": "94c22837b6e31d7eeff10742283b18d413a29207fb67c672bb132295e54f4fae",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix2-tsc-final.log",
+      "bytes": 410,
+      "sha256": "0d8a1f85d55dcdaeaa977e9bbbba6b5072f4b8638887d0430df48234a0eac5d8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix3-companion-run1.log",
+      "bytes": 7302,
+      "sha256": "91c68f70c2c87e5f70d62e6c785ac47eff9cf7ededb6ac185e49dd0677369db1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix3-companion-run2.log",
+      "bytes": 7094,
+      "sha256": "29eb110c545d57357a81cf3ab18d4acc21e91c8f43ca2537716d58db67722026",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix3-eslint.log",
+      "bytes": 434,
+      "sha256": "22c395a18fb0433978257a8eae580de0ea5c049fa333b936beae7e64b12ec147",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix3-review.md",
+      "bytes": 6114,
+      "sha256": "a59bce72138d2adfea3d6707f8466e96cb04b4d4bb32ab79bcd9bbc8d21fb120",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-fix3-tsc.log",
+      "bytes": 410,
+      "sha256": "2527f3df008b87a308416ba1cba8185241e7cf386c47a411d675ed360bba38a4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-full-check-01.log",
+      "bytes": 160698,
+      "sha256": "ef02e6d8e27ca7f0ccbd5065ba4900e7ab96a373c4e5834554bab809bfb090be",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-full-check-02-offline-fonts.log",
+      "bytes": 163172,
+      "sha256": "10edbb231a3e90c8615d824c764621da4de5184b7dc105a4f12150a957563d80",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-green-runner-storage-01.log",
+      "bytes": 2316,
+      "sha256": "659652bcc322c90fbfc620079c1ee3e6da165bd2c5310bd162d566a78331330b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-http-01.log",
+      "bytes": 4635,
+      "sha256": "c4e8cc9e67714736136811f7283d131f2a808a4102dfabec99e7a3c2c3e7cb88",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-http-02.log",
+      "bytes": 2112,
+      "sha256": "8688b3bb46c0ae8a1cb9a100ed79d181b82a4e118221f825f5cdb1022b262e23",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-model-01.log",
+      "bytes": 1490,
+      "sha256": "295e567b2c59a15ef8440f50959009012bf63d23690916b315be2dfd3c8ee581",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-red-runner-symlink-01.log",
+      "bytes": 3714,
+      "sha256": "2d44cfabbb18a7c78eca22e074abd15e8174e17d93c2735eb4a5214820d20007",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-report.md",
+      "bytes": 24232,
+      "sha256": "e14b0d968a3926df8831ab593be4f692c72e19e736029e1e464b711b98715a85",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-review-companion-01.log",
+      "bytes": 5509,
+      "sha256": "f588d58ca1fca35503ea72dcac500f83c7e831cda508d0a9f95d40d881ddaa9d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-review.md",
+      "bytes": 20479,
+      "sha256": "7d5d6055c7290ea27366dc1050bff2dbf1b1daa7c0958d2733ab970e4ab127e1",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-storage-01.log",
+      "bytes": 2316,
+      "sha256": "90039250ed71d3f83e0533a03647a2aedb79b16ff96b6969fd83ce0ca04df9bb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-tsc-01.log",
+      "bytes": 410,
+      "sha256": "aa3e5a6f027e0dc6b2cad8b3a14f3ec93945d331531f1b6b65659f5ad58c5d0c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/task-6-tsc-02.log",
+      "bytes": 410,
+      "sha256": "eddd05d9ab3e31d266083c513befcbb4b1e773996286693ad5ae9f37a6ae4af4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-A-fix1-probe-01.log",
+      "bytes": 4400,
+      "sha256": "f2d69995b93343fb1037c4a87885a8c42865737695fac986d96ff823f362c786",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-A-fix1-probe-02.log",
+      "bytes": 1611,
+      "sha256": "7404590410a33e3c93d81f564425826ac80e2e738ffdbe0be67613cdf624f6ca",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-A-fix1.md",
+      "bytes": 10913,
+      "sha256": "63ce1f96adfcf030124f282393b6dc5d373545ea453e87ad2ed8d58ef92035cb",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-A-probe-01.log",
+      "bytes": 3436,
+      "sha256": "b8bc31b33b1f4e29248014521f6de6acc06b6b5bbd20f1a02669fcca677ef9c3",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-A-probe-02.log",
+      "bytes": 1402,
+      "sha256": "931cf44cb763e984be247ef1b8b62ede53eba8ca720524b1660d537c7315f30d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-A-probe-03.log",
+      "bytes": 1270,
+      "sha256": "66fc8c1c7610afdec1168d4f68f3140a0f6c997d092f0172fbe3eac2d85916e4",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-A-probe-04.log",
+      "bytes": 40825,
+      "sha256": "66f714db2ca545f418a51f37b35485022ee98637fb6721051704d315b6ce6fd8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-A-probe-05.log",
+      "bytes": 40826,
+      "sha256": "090d40ac0ae5686b72bcc9baf2f07224a09c27baf4aa07fe66fe1c023b2bb28a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-A-probe-06.log",
+      "bytes": 1584,
+      "sha256": "d536b89f35c17598c4a1a1b033ecd8c5e0f0e363c04273d5433118d36eae0f8f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-A.md",
+      "bytes": 21679,
+      "sha256": "35d932486c8801abb1d8c911d54931dae0730218977198ca49326b72eeea656e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-B-fix1.md",
+      "bytes": 14312,
+      "sha256": "0ec4561b106117905e240fd6a760b572eef7b856336cb3df0609cead2a839c3f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-B.md",
+      "bytes": 27880,
+      "sha256": "45073b45627d5ef5ccf8fcbd87387fcd0d9985c7e4aad733c9a96e64f4eac368",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-base-receipt.json",
+      "bytes": 384,
+      "sha256": "f559a878a5060ced5b49b4e905e373a417df7223e3445ed51babfc432b91404d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/whole-review-instructions.md",
+      "bytes": 6365,
+      "sha256": "13884ae54ddd908f6ccfb60fd39e3d6a81a1a0d15239a4c76ef3a1c07ee2f884",
+      "status": "added"
+    }
+  ]
+}
