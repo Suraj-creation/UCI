@@ -1,10 +1,23 @@
 # Companion interaction: C6 controlled verification results
 
-Date: 2026-11-14. Branch `work`. This file is the C6 evidence after **fix round 1** against HEAD 9f00a33e (the independent review `task-6-review.md` returned NEEDS FIXES: 0 Critical, 2 Important, 7 Minor). It is written only from commands executed in this session; every number is in a retained log. No production status is claimed, the signed Slice 1 results and its default browser acceptance are unchanged, and the delivery gate is left for owner review. The earlier run (commit e77efc41) is kept below as history.
+Date: 2026-11-14. Branch `work`, evidence round against HEAD 4c9fe88b (final evidence round after the whole-companion review; earlier rounds are kept below as evidence for earlier states: fix rounds 1 to 3 against 9f00a33e, e1de430d, e5c15f7e and ece7e893, and the first run at e77efc41). It is written only from commands executed in this session or cited from the named records; every number is in a retained log. No production status is claimed, the signed Slice 1 results and its default browser acceptance are unchanged, and the delivery gate is left for owner review. **At the time of writing the whole-review fixes (commit 4c9fe88b) have not yet had their scoped re-review.**
 
 ## Deviation statement (read first)
 
 This is **not the Windows qualification**. Everything ran in a Linux container (4 cores, 15 GiB; Python 3.13.18 with stdlib SQLite 3.53.1; Node 24.22.1, npm 11.19.1) with Playwright 1.57.0, which pins Chromium 143 build 1200. That build is not installed and was not downloaded. The browser was **Chrome for Testing 153.0.8010.12** supplied through the optional `PW_CHROMIUM_PATH` pass-through as `launchOptions.executablePath`. The production build and the companion-phase development server use `next/font`'s offline hook because there is no network, so **layout evidence is on fallback fonts**. Pixel 7 is Chromium device emulation, not a physical device. No physical keyboard or microphone, speech provider, billing, remote cancellation or production deployment is part of this evidence.
+
+## Evidence provenance (which evidence ran where)
+
+| Work | Where and with what | Cited from | Re-run on Linux in this file? |
+| --- | --- | --- | --- |
+| Slice 1 (responsibility lifecycle) | Earlier sessions, owner's Windows machine, pinned toolchain (CPython 3.13.15, SQLite 3.53.1, Node 24.14.1, Chromium 143 build 1200) | `slice_01_results.md` | Backend groups storage 171, HTTP 38, model 125 + 27 and the original two-project browser phase were re-run here on Linux (logs below); not the Windows qualification |
+| C1 (settings projection, voice guards), C2 (access), C3 (turn, WebSocket binding), C4 (media) | Earlier sessions on the owner's Windows machine with the pinned toolchain | the per-task reports and completion gates in the private plan workspace | Their web code is covered again by the full Vitest suite (176 files, 1,245 tests) and Node suite (1,329) inside the exact `npm run check`, and by the browser phases. Their backend suites (settings router, voice routes, learning-surface map, unified WebSocket, voice service) were **not** re-run in any log of this file |
+| C5 (workspace conversation panel) | Linux cloud container | `task-5-*` reports and gate | Yes: same unit suites, browser phases |
+| C6, the fix rounds, the final fix stage and both whole-review lenses | Linux cloud container: CPython 3.13.18 (stdlib SQLite 3.53.1), Node 24.22.1, npm 11.19.1, Chrome for Testing 153.0.8010.12 under Playwright 1.57.0, offline fonts | this file | This file |
+
+No single environment ran C1 to C6 end to end, no Windows run of C5, C6, the runner edits or the whole tree exists, and Chromium 143 was never run on any companion code.
+
+**Slice 1 preservation anchor.** The anchor for this delivery is the pushed checkpoint **9e441321**, which carries Slice 1's reviewed final-correction wave (including the optional `X-Responsibility-Context` header on four of the six responsibility paths: `commands`, `commands/{command_id}`, `snapshot`, `responsibilities/{id}`), and not commit 2328e546. Nothing in the responsibility paths, their schemas or the serialized turn contracts changed between the checkpoint and HEAD (verified by whole-review lens B; the runner additionally checks both raw turn-contract files by hash before and after each contracts run). In the responsibility area, commit 2328e546 differs from the checkpoint by that Slice 1 final-correction wave (owner and router changes, the four optional headers and their web and test counterparts).
 
 ## What ran against what
 
@@ -46,7 +59,122 @@ Run only through the runner's projection (whole tracked tree plus approved creat
 | mastery session | 980 | 970 OK | 943 | 930 |
 | root app shell | 390 | 295 OK | 293 | 288 |
 
-Attribution, stated plainly: the reading route had 1 KB of headroom (1159 of 1160) before any AVEN work; Slice 1 added about 13 KB (already over budget at 2328e546); the companion's layout-level chat adapter adds about 27 KB after lazy loading of the panel (1172 to 1199). The other five rows that failed in the earlier run now pass because the panel is loaded after hydration (controller commit f62ad903). **The reading-route budget is an open owner decision: it is not fixed or re-budgeted here, and `npm run check` does not exit 0 on this machine because of it.** The pre-Slice-1 column is from the controller's `final-baseline-perf-410c8290-01.log`; the 2328e546 column is from this task's `task-6-baseline-perf-2328e546-01.log`; both use the same build, budgets and offline fonts.
+Attribution, stated with its limits: only three route totals were measured on production builds for the reading route: 1,159 KB at 410c8290 (1 KB of headroom before any AVEN work), 1,172 KB at 2328e546 (already over budget) and 1,199 KB after lazy loading of the panel. Any split of the growth between Slice 1, the companion's shared adapter and other components is an **estimate**, not a measurement: it is read off whole-build differentials, and the C2 to C5 shared components and a Slice 1 correction wave are all inside them. `final-layout-attribution-01.log` (script `final-layout-attribution.mjs`; hashes below) is an approximate rolldown bundle of the workspace layout's imports, not the production build; it lists `features/chat/ChatStateAdapter.tsx` and the Slice 1 responsibilities reader (`model.ts`, `useAvailability.ts`, `pending.ts`, `api.ts`) as the largest contributors, with indicative sizes only. Whether part of either could be deferred was not probed. The other five rows that failed in the earlier run now pass because the panel is loaded after hydration (controller commit f62ad903). **The reading-route budget is an open owner decision: it is not fixed or re-budgeted here, and `npm run check` does not exit 0 on this machine because of it.** The pre-Slice-1 column is from the controller's `final-baseline-perf-410c8290-01.log`; the 2328e546 column is from this task's `task-6-baseline-perf-2328e546-01.log`; both use the same build, budgets and offline fonts.
+
+## Final evidence round (HEAD 4c9fe88b)
+
+Product changes by the controller since the last audit state (not modified here): a refocus (window `focus`, or the tab becoming visible) no longer unmounts the companion: while the access recheck is pending the host is wrapped in an element that is `hidden` and `inert`, the same proof brings the same view back with its open panel, draft and any recording, a different proof rebuilds it, a denial retires it; `lazy.tsx` resolves a failed import to an empty component; the handoff dialog buttons are 44 px high. Audit changes this round: the longest streak of consecutive projection 503 answers must be below 3 (three would mean the page's retries were exhausted); stale comments and an unused constant removed; a new `test.step` (one scenario per project kept) that, with the workspace panel open and text typed, dispatches a real `window` `focus` event and then a `visibilitychange` with the document visible, waits for a new projection answer (the recheck really ran), and asserts the dialog is visible again, the draft text is unchanged and no start frame, socket or engine turn appeared; the two footer buttons of the handoff dialog are measured.
+
+| Check | Log | Result |
+| --- | --- | --- |
+| Typecheck of the final audit | `task-6-final-tsc.log` | exit 0 |
+| Lint of audit and config | `task-6-final-eslint.log` | exit 0, no findings |
+| `--phase companion-browser`, run 1 | `task-6-final-companion-run1.log` | exit 0; Playwright expected 2, unexpected/skipped/flaky 0, 209.9 s; fixture summary outbound 0, engine turns 8, patches restored |
+| `--phase companion-browser`, run 2 (consecutive) | `task-6-final-companion-run2.log` | exit 0; expected 2, 0/0/0, 226.4 s; same summary; 1,037 inputs unchanged, home removed |
+| `--phase browser` (original regression) | `task-6-final-browser-regression.log` | exit 0; expected 2, 0/0/0, 82.2 s |
+| Exact `npm run check` through the full projection, offline font hook | `task-6-final-full-check-offline-fonts.log` | **exit 1** (below) |
+
+Per project, both runs: engine turns 4, outbound 0, external 0, voice 0, canonical commands 0, reload recoveries 0, `workspace/resources` 400 count 0, Bob denials 3 (1 unreadable body).
+
+| Run | desktop: 503 / longest streak / projection answers / console errors | mobile: 503 / longest streak / projection answers / console errors |
+| --- | --- | --- |
+| 1 | 2 / 2 / 66 / 495 | 7 / 1 / 72 / 508 |
+| 2 | 3 / 1 / 66 / 504 | 4 / 1 / 68 / 501 |
+
+The longest streak was 2 once (desktop run 1): the page's retry absorbed it, a third consecutive 503 would have failed the run. Console errors are the browser's logs of the unrouted legacy 404 reads, as before.
+
+**Refocus step outcome (both projects, both runs):** after the synthetic `window` focus and after the `visibilitychange` with the document visible, a new projection answer arrived, the dialog came back visible, the draft text was unchanged and there was no start frame, no new socket and no engine turn. This is real-browser evidence for the 4c9fe88b behaviour in the dev-server build under Chrome for Testing 153; a genuine OS-level alt-tab, a permission bubble stealing focus and a recording in progress were not exercised (events are dispatched, not produced by the window manager). **Handoff buttons:** "Open conversation" and the footer "Close coworker" measure 44 px high on both projects (the Pixel 7 emulation included).
+
+### Exact `npm run check` at 4c9fe88b: exit 1
+
+`check:fast` passed: contracts; architecture (929 modules, 2,973 dependencies); typecheck; Node tests 1,329 passed / 0 failed / 0 skipped; Vitest **176 files / 1,245 tests passed** (1,236 before the controller's new tests); lint 0 errors / 51 warnings; i18n parity and audit OK. `npm run build` passed (offline font hook). `npm run perf:check` failed one row only, budgets unchanged, 4,649 inputs verified unchanged:
+
+| Route | Budget KB | 4c9fe88b | 2328e546 | 410c8290 (controller log) |
+| --- | ---: | ---: | ---: | ---: |
+| /chat and /chat/[sessionId] | 1020 | 1000 OK | 970 | 957 |
+| /settings | 840 | 127 OK | 120 | 120 |
+| /knowledge-bases | 550 | 374 OK | 357 | 344 |
+| /co-writer | 320 | 317 OK | 296 | 283 |
+| /co-writer/[docId] | 515 | 420 OK | 399 | 386 |
+| **reading session** | **1160** | **1199 FAIL** | **1172 (FAIL)** | 1159 (OK) |
+| mastery session | 980 | 971 OK | 943 | 930 |
+| root app shell | 390 | 295 OK | 293 | 288 |
+
+Exact `npm run check` therefore exits non-zero on this build, and it has never exited 0 on any AVEN state on this machine: Slice 1's own record shows `check:fast` only. The reading-route budget is an open owner decision.
+
+Evidence-picture hashes of run 2 (the capture code is unchanged since fix round 2; all 54 pictures checked programmatically for blank content, none):
+
+- `companion-desktop/bob-locked.png`: `59a76860987b142416dcbe006be31409a74e3eb811aadc851e2dbb9400fe545b`
+- `companion-desktop/denied-private-route.png`: `35bd6962e01e35dacd7155a7b1c7b9d813bb3992f25fef5707b14152cf686f8c`
+- `companion-desktop/draft.png`: `df5bd9fe64e36469917479e41dfe386134344e784362b718bd3ce41b8e8b4529`
+- `companion-desktop/layout-project.png`: `ac2fc22a6ca241de46dba0cb5d247119e1440f0f16953810a5f8ae06acbbe7f6`
+- `companion-desktop/layout-safe-area.png`: `2c8bd80103e7acb208296b95fc814e033e156c270d8a2e917a0954d75dfa03df`
+- `companion-desktop/layout-visual-viewport.png`: `45c0e7ad2c8fe879abb77d509125984906dd9e5efb7976af2bccf790bfe40058`
+- `companion-desktop/layout-zoom200.png`: `cd5679637ffed15438cb5e5915195372ee4408f2bfb900daa02a663a5bd5852b`
+- `companion-desktop/login-denied.png`: `d43f534fa6ae00c790e97cee377c49966ddb9716689695525054bea5658b7882`
+- `companion-desktop/ordinary-chat.png`: `8af122d1ffbc727b5dbca0a7d0858adf7ac679e9c7176fe6895ff33fec64416e`
+- `companion-desktop/reply-promoted.png`: `721c045e5fd4712b972b390febdb2b6bbb332d315c14c0944c16867007747db4`
+- `companion-desktop/settings-handoff.png`: `44b444228859aa9cd03ae27ddbe68032456e6d9087ce0a90dae6860519270e87`
+- `companion-desktop/settings-saved-de.png`: `06c3298130ed2c7d1cfc3b8f59da7be12c7b45fa7c398ac563ab65ba12174e4a`
+- `companion-desktop/settings-saved-en.png`: `b32bef06be2651162662af30504b6b9e9518ea5bb41d8c973e8b51edaf03fe24`
+- `companion-desktop/settings-saved-pl.png`: `da21ae13ba89a7df9ac97246105c83ad39b54a947dae1ef996d2d0dd37ec46ec`
+- `companion-desktop/settings-saved-uk.png`: `bb948c2694cc0d3436f484037bc6130d1858457fdf5d477d48b8b51519eb9617`
+- `companion-desktop/settings-unsaved-de.png`: `d45f719c3f03380c1bed35e6702b617e6617885f949eb6dcb77c414ee73de34a`
+- `companion-desktop/settings-unsaved-en.png`: `52ea533e7883f87efdd58aa447bb6b58601d6d15fc101274b17c8e85a977a535`
+- `companion-desktop/settings-unsaved-pl.png`: `c73130c5fe0ae30ddf0fa4b0121bba8838d13e36ba532fccddc06d2038786438`
+- `companion-desktop/settings-unsaved-uk.png`: `3594a4af368d400c41db176345718d5e741ff6f7ead0bccefdb2c84cae355c6c`
+- `companion-desktop/translated-de-1280.png`: `57b6aecfeafb2d1951fe4e7183a51ed8cca51390f5395ed31de8b219416bbb02`
+- `companion-desktop/translated-de-640.png`: `9f3d3b2743b2eecfb43a784b0e83f4c186453758dab7285868da2a2f7763d11e`
+- `companion-desktop/translated-pl-1280.png`: `55171c832054881c037c44351e2e1d40434771b0f85693d1b0d20c755ae5534c`
+- `companion-desktop/translated-pl-640.png`: `d4fbd15858dcd8bcc248a8b29b5855342932fa04190d7d5a00c48158ce3a2d46`
+- `companion-desktop/translated-uk-1280.png`: `cf1e2717e040372dce8680ffdadc34e68915e9232470437229870ece034e3d62`
+- `companion-desktop/translated-uk-640.png`: `1759087d621c8941ca3c5f5f16dc59d5811c52e29b6ab29872770321acb7d7ef`
+- `companion-desktop/unsent-native-row.png`: `f1ff5628a6e20987482e3e253e7d2fec16160548cdfa397fdd149145cf2c8083`
+- `companion-desktop/utility-handoff.png`: `355a105b215ce75bde38c3fde23fc18546e9f92f47afac937ba0be842942c60f`
+- `companion-mobile/bob-locked.png`: `f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a`
+- `companion-mobile/denied-private-route.png`: `f13ad211ed5d54d1f4da51a78d04dd57a76804ea4887dd42ee57690a9c164b2a`
+- `companion-mobile/draft.png`: `60a18303c9f620dcf5f0997e47b53b3f423396e266338881200e44b8b4a4a6b0`
+- `companion-mobile/layout-project.png`: `899e3430acf087a0b59c1226648512e6d65a4b1046c0bc6e7df9d3a0783a3d59`
+- `companion-mobile/layout-safe-area.png`: `5203988f8835dbafc0fcc697e928669161013b93f48d38273aff053649c3198f`
+- `companion-mobile/layout-visual-viewport.png`: `6cc74d7ae8e7ab14fc22ac56e05f84f642ab76e3035a81bc970fafe5fa7890a7`
+- `companion-mobile/layout-zoom200.png`: `d14c13fc6c75fb9976b39fdd825103ca73a587961103e00f3795cd5a5631e48a`
+- `companion-mobile/login-denied.png`: `a2dc37603801116c869bc54175388a9b15d6e9e782394fe460cb60b944e80177`
+- `companion-mobile/ordinary-chat.png`: `e046279bd9e6d62cab6703a7e135987779f7c2525f11e564c1d26f9c9148249a`
+- `companion-mobile/reply-promoted.png`: `0d4d5ea6380a613fce73110856b0ae235fab901f4f66e25706418c2af159aa3f`
+- `companion-mobile/settings-handoff.png`: `14ea0b78ea0d4f43747742b4edf91f74db161ef5b4da8318d5468452c747f5fd`
+- `companion-mobile/settings-saved-de.png`: `957942a50e53d2fa77c8a75a87f122b34c51ac5f86f86b093139dd999dd9700e`
+- `companion-mobile/settings-saved-en.png`: `e9c2494149db1194a017a13b19390c76a2b7bf129cd982ebf3dc4a287baf5909`
+- `companion-mobile/settings-saved-pl.png`: `b94785922c5642fea7c91aa0240218387fa3a337d55aa6f7e0c10ac63031437b`
+- `companion-mobile/settings-saved-uk.png`: `091a7657ea77ee2d691179660d6672acac811424e96e3d22770938be6f497e9d`
+- `companion-mobile/settings-unsaved-de.png`: `e119d7ff21091e134d98bf05d4341d8506fbeebc7762fe8cd8d0ecde90f61bf4`
+- `companion-mobile/settings-unsaved-en.png`: `31edd3fbea6e96192dd9e02e2cc7e7224a51175c346ec3abe7605e8ef5cae168`
+- `companion-mobile/settings-unsaved-pl.png`: `c738acf399c7e9f30d777d4412d272ea4891ee0c9b68184ee40725c1bc17567b`
+- `companion-mobile/settings-unsaved-uk.png`: `893a22d0731fb134fd3e619d2d10a4f7657610ef17934a561ff20ad99dca7d9a`
+- `companion-mobile/translated-de-206.png`: `2c5f25187239a26c8d68be69d2655776563e15b14744ece36a77867efdcab027`
+- `companion-mobile/translated-de-412.png`: `140d3a7f9ad7087ebc77218c21fcaea395593af6f1031408aea4600529df035f`
+- `companion-mobile/translated-pl-206.png`: `c9bbeeb8f4a00a799bfd7be4b820df362210fd70ba93705f0867b3dd9c2bfa0a`
+- `companion-mobile/translated-pl-412.png`: `73724c017f9020cb9782f329b047b67893432855200ab40c04718ed5a62b5d2f`
+- `companion-mobile/translated-uk-206.png`: `ef406ed23552e62b3433d2774c5ed2535ed16d07ff4695bba358c251e0771700`
+- `companion-mobile/translated-uk-412.png`: `a08584e301bfbdb1649969a0c1cf9ce0651962695aa944acb3d3fd48b5cb238f`
+- `companion-mobile/unsent-native-row.png`: `511e735e7da895be0ae73dda5ad7cc82bff482115fe61850b73da7de143326a6`
+- `companion-mobile/utility-handoff.png`: `0c97fb1d736acef51e7d5eeced05969f71a702d711237febe4c80070630eb776`
+
+Hashes (final evidence round), and the two files cited by the attribution:
+
+- `final-layout-attribution-01.log`: `7145c0be35572998310e421b9f948eca5c0d1bb9bb4ffad0082089e05cdaaf6f`
+- `final-layout-attribution.mjs`: `3c494a6eda73297e62e212e8c01692acf4005ade67102c3328acd4b205179878`
+- `task-6-final-browser-regression.log`: `eedee6d6fe5be0411edfd892877b1b5be18838fd054475a7e058d68c302a5bd2`
+- `task-6-final-companion-run1.log`: `fbc6d87c4d850f3f62c423c2c0f3d5d4b9dc821bb2d35230cb894ebbdd62a1fd`
+- `task-6-final-companion-run2.log`: `80b327cacbda140a6b44c8c81d121358b051578ddeb3099e6f578fabab6a6830`
+- `task-6-final-eslint.log`: `c758901865ab5dc2634aa97f8c7b4e0f24429421dda1d52605ecfa991d70df96`
+- `task-6-final-full-check-offline-fonts.log`: `ec38b1082be79521a99ea375c024ed88fb05e3e096b97256796362637348db0f`
+- `task-6-final-tsc.log`: `29c11de0b5611c590a7869f3a6577793f3e60fe1d7a9f4b0bc5ae9ef565b93fe`
+
+Retained evidence of run 2: `task-6-evidence-companion-final/` with `task-6-evidence-companion-final-hashes.txt`.
+
+## Whole-companion review summary
+
+Two independent reviewers by lens. **Lens A** (product, authority, seams; `whole-review-A.md`): NEEDS FIXES, 0 Critical, 1 Important, 7 Minor. The Important was that a window refocus or tab return unmounted the host and destroyed the open panel, the draft and any recording even when the proof was unchanged; it is fixed at 4c9fe88b (hidden-and-inert instead of unmounting) and exercised by the new refocus step above. Authority model, no automatic microphone, send or speech, the single provider and the A12 changes were found sound. **Lens B** (preservation, contracts, evidence, inventory, performance; `whole-review-B.md`): APPROVED WITH RESIDUALS, 0 Critical, 5 Important, 9 Minor. Its five Important: (I1) the lazy module had no failure path, fixed at 4c9fe88b (a failed import resolves to an empty component); (I2) no evidence-provenance table, fixed by this file's provenance section; (I3) the closing section was stale, fixed below; (I4) the budget attribution was stated as fact while only route totals were measured, reworded here and corrected in `spec/web/tooling.md` by a dated paragraph; (I5) the preservation anchor is checkpoint 9e441321 and not 2328e546, stated above. **The fixes have not yet had their scoped re-review at the time of writing.** Parked residuals (controller ruling): a pre-action verify that exhausts its busy retries withdraws the companion until the next focus, route or account change; voice routes answer a momentary lock with the same 409 as a real change, so the copy can mislead; the unscoped `dt:chat:capability-config:<session id>` key; C5 N1 to N3 and C6 M15; four contracts from C1 and C4 edited in place rather than appended.
 
 ## Fix round 3 (re-review `task-6-fix2-review.md`, HEAD e5c15f7e)
 
@@ -292,7 +420,7 @@ Controller logs cited and the private scripts:
 
 ## Rulings
 
-Every `progress.md` line containing `Ruling:`, in order, verbatim (22 lines). Where a line states a cost it is part of the line; no cost was added or removed here.
+Every `progress.md` line containing `Ruling:`, in order, verbatim (24 lines). Where a line states a cost it is part of the line; no cost was added or removed here.
 
 1. Ruling: adapt the skill Task-N extraction privately because approved immutable plan headings are C1-C6; retain exact prose/globalconstraints/inventory/verification and attach the C3 physical-transport supplement to C3. Original approved artifact bytes remain exact. Cost: custom extraction must be checked against source task boundaries and paths before dispatch.
 2. Ruling: reviewed A1 adds deny-only optional expected_principal/expected_workspace plus explicit raw dt_workspace upgrade binding, bounded256/multiplicity/current native equality before accept, and guarded explicit workspace check before reservation. Pin matching guarded runner/socket generation or safely replace idle unbound runner; no extra runtime or v2frame/schema change. Independent transport-scope-preflight-report.md approves from source; public companion_interaction_amendment_01_2026-11-12.md records rationale and3extraC3modifications. Effective50=11C37M2regenerate; frozen47/design/plan/approval exact. Cost: coordinatedbackend/webqualificationonly, stale/unboundconnection recovery, no mixed-version assurance. No code until Slice1gatecloses.
@@ -316,6 +444,8 @@ Every `progress.md` line containing `Ruling:`, in order, verbatim (22 lines). Wh
 20. Ruling: the companion access read (GET llm-options?companion_workspace=) retries only HTTP 503 at most twice (300 ms, 1 s), abort-aware, in web/features/companion/access.ts — the server's non-blocking account-policy lock (Slice 1 ruling 6) stays as designed; every other failure still fails closed at once. Cost: a pre-action verify can take up to about 1.3 s longer when the server is busy; no POST is ever retried.
 21. Ruling: the reading-session route's budget overage that pre-dates the companion (1172 KB vs 1160 KB at 2328e546 on this Linux build) is reported to the owner and not fixed or re-budgeted here. Cost: exact `npm run check` may still exit 1 on that one row on this machine after the companion fix.
 22. Ruling: browser evidence on this machine uses Chrome for Testing 153.0.8010.12 under Playwright 1.57.0 via optional PW_CHROMIUM_PATH, and the production build uses next/font's offline mock because there is no network. Cost: not the pinned Chromium 143 build 1200, not the Windows qualification, and layout evidence is on fallback fonts.
+23. Ruling: a refocus recheck keeps an accepted companion mounted but hidden and inert, restores it on the same proof, rebuilds it on a different proof and retires it on denial or account change — the approved design says to hide private state during a pending refresh, and the draft may only be dropped on route close, authorization loss, another conversation or a workspace move; the C2 implementation unmounted instead. Cost: one C2 test case that pinned "an equal refocus retires the captured verifier" is replaced by "a changed-proof refocus retires it"; a verifier captured before an equal-proof refocus is valid again afterwards (it still performs a fresh read on every use).
+24. Ruling: parked for the owner, not fixed in this delivery — (a) a pre-action verify that exhausts its busy retries withdraws the companion until the next focus, route or account change (lens A M1); (b) voice routes answer a momentary lock with the same 409 voice_selection_changed as a real change, so the copy can mislead (lens A M5); (c) the pre-existing unscoped localStorage key dt:chat:capability-config:<session id>; (d) C5 N1–N3 and C6 M15; (e) four contracts from C1/C4 were edited in place rather than appended (lens B Minor). Cost: each is a known, documented limitation at delivery; none crosses an account or starts media, a send or speech.
 
 Controller rulings in `task-6-cloud-supplement.md` for this resume (summaries): browser evidence is on Chrome for Testing 153.0.8010.12 under Playwright 1.57.0, not the pinned Chromium 143 build 1200 (cost: a newer engine than the recorded qualification); no network, with the fixture and browser counting refusals (required count zero); commits are made by the controller only; real-Chromium IndexedDB (A7) runs inside the same single companion scenario per project, itemised with `test.step`.
 
@@ -323,4 +453,10 @@ Proposed for `progress.md` (not written there; for the controller): (a) the Play
 
 ## Review dispositions and what remains
 
-C1 to C5 have independent reviews recorded by the controller; the only review text read for this file besides the C6 review is `task-5-fix1-review.md` (C5 round 1: approved, 0 Critical, 0 Important, 3 Minor). The C6 review (`task-6-review.md`, e77efc41) findings and the re-review (`task-6-fix1-review.md`) findings are dispositioned in `task-6-report.md` (fix rounds 1 and 2). Fix rounds 2 and 3 have not had an independent re-review yet. Remaining AVEN execution, Step 5 and qualification gates, speech hardware, provider quality, billing and remote cancellation are outside this evidence. Stop for owner review at the delivery gate.
+Current HEAD: 4c9fe88b. The C6 review sequence was: `task-6-review.md` NEEDS FIXES (2 Important, 7 Minor) then fix round 1 (e1de430d); `task-6-fix1-review.md` NEEDS FIXES (1 Important, 7 Minor) then fix round 2 (e5c15f7e); `task-6-fix2-review.md` NEEDS FIXES (1 Important, 4 Minor) then fix round 3 (ece7e893); `task-6-fix3-review.md` **APPROVED** (0 Critical, 0 Important, 4 Minor). **C6 was therefore independently approved at task level**; each fix round was independently re-reviewed by the same reviewer. The whole-companion review followed (summary above); its fixes at 4c9fe88b and this evidence round have not yet had their scoped re-review.
+
+Carried findings:
+- C5 N1 to N3 (non-blocking notes from `task-5-fix1-review.md`): silent abort after a post-verify change (N1), a restored draft after a refused Send with a native unsent row can duplicate on a later explicit Send (N2), text after admission lives only in the native transcript or failed row across an account, workspace or path change by design (N3). Carried to the owner.
+- C6 M12 to M15: M12 (assert the 503 streak) fixed this round (streak below 3 asserted); M13 (stale "capped" comment) fixed; M14 (unused `BOB_SESSION_DETAIL`) fixed; M15 (the session-detail allowance `bob: GET /api/sessions/<alice id> 404` was never observed live in any traced run, so it rests on reading the code and one failing run of the re-reviewer) remains open and carried to the owner.
+- Parked for the owner (last `Ruling:` line of `progress.md`): the busy-retry withdrawal, the voice 409 copy, the unscoped localStorage key, C5 N1 to N3 with C6 M15, and four contracts from C1 and C4 edited in place.
+- Open owner decision: the reading-session route budget (1,199 KB against 1,160 KB). Also not done: any Windows run, the pinned Chromium 143 build, a physical keyboard or microphone, speech providers, billing and remote cancellation; remaining AVEN execution and Step 5 gates are outside this evidence. Stop for owner review at the delivery gate.

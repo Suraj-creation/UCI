@@ -58,7 +58,6 @@ const EXPECTED_LEGACY = new Set([
 // (two retries, so up to three answers per access cycle) fails the scenario by itself. The raw count and
 // the longest streak of consecutive 503 answers are reported per project. This guard only detects a loop.
 const RUNAWAY_GUARD = 50
-const BOB_SESSION_DETAIL = /^\/api\/sessions\/[^/]+$/
 const BOB_REASON = 'The workspace is no longer registered for this user.'
 
 async function read<T = Json>(api: APIRequestContext, url: string): Promise<T> {
@@ -175,7 +174,8 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   }
   observe(page)
   // The page retries a busy (503) projection itself. The audit adds no reload recovery: a wait that
-  // still fails fails the run. The 503 answers are counted, reported and capped per project.
+  // still fails fails the run. The 503 answers and their longest streak are reported per project; a streak
+  // of three would mean the page's retries were exhausted and is asserted against below.
   const projection503 = () => failures.filter(isProjection503).length
   const longest503Streak = () => {
     let best = 0
@@ -412,6 +412,17 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(sockets).toHaveLength(0)
       expect(ledger.some(r => r.path === '/api/settings/llm-options' && r.query.companion_workspace === ws && r.query.dt_workspace === ws)).toBe(true)
       expect(mutations.filter(m => m.includes('/api/sessions'))).toEqual([])
+      // The two footer buttons of the handoff dialog are 44 px targets (measured on both projects).
+      const handoffButtons: Record<string, number> = {}
+      for (const [name, button] of [
+        ['Open conversation', handoff.getByRole('button', { name: 'Open conversation', exact: true })],
+        ['Close coworker (footer)', handoff.getByRole('button', { name: 'Close coworker' }).last()],
+      ] as const) {
+        const box = (await button.boundingBox())!
+        expect(box.height, `handoff ${name} height`).toBeGreaterThanOrEqual(43.99)
+        handoffButtons[name] = box.height
+      }
+      log('handoff button heights', handoffButtons)
       await capture('settings-handoff', panel())
       await closeButton().click()
       await expect(panel()).toHaveCount(0)
@@ -508,6 +519,34 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       log('focus return', { afterHintOpen: afterHint, afterLauncherOpen: 'launcher' })
       await launcher().click()
       await expect(draftBox()).toBeFocused()
+    })
+
+    await test.step('refocus keeps the open panel and its draft: focus and visibilitychange, same proof, no turn', async () => {
+      const kept = 'Draft that must survive a refocus'
+      await draftBox().fill(kept)
+      const turns = (await counters()).engine_turns
+      const startFrames = starts(sockets).length
+      const socketCount = sockets.length
+      for (const [label, dispatch] of [
+        ['window focus', () => page.evaluate(() => window.dispatchEvent(new Event('focus')))],
+        ['visibilitychange (document visible)', () => page.evaluate(() => {
+          if (document.visibilityState !== 'visible') throw Error('document is not visible')
+          document.dispatchEvent(new Event('visibilitychange'))
+        })],
+      ] as const) {
+        const answers = projectionAnswers.length
+        await dispatch()
+        // The recheck really ran (a new projection answer), then the same view returns: panel, draft, focus target.
+        await expect.poll(() => projectionAnswers.length, { timeout: 30_000 }).toBeGreaterThan(answers)
+        await expect(panel()).toBeVisible({ timeout: 30_000 })
+        await expect(draftBox()).toHaveValue(kept)
+        await expect(panel()).toHaveCount(1)
+        log('refocus', { event: label, panelVisible: true, draftKept: true })
+      }
+      expect(starts(sockets).length).toBe(startFrames)
+      expect(sockets.length).toBe(socketCount)
+      expect((await counters()).engine_turns).toBe(turns)
+      await draftBox().fill('')
     })
 
     await test.step('type, edit and send: exactly one real WebSocket start, provider-free leaf', async () => {
@@ -1024,7 +1063,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect([...new Set(mutations)].filter(m => !EXPECTED_MUTATIONS.has(m))).toEqual([])
       // Every non-2xx answer is itemised by phase, method, path, status and detail. Allowed: (a) GETs of
       // the 13 pinned legacy paths no mounted router serves (each probed to answer exactly the unrouted
-      // body); (b) the projection 503, retried by the page and capped; (c) a capped legacy 400;
+      // body); (b) the projection 503, retried by the page and gated by its longest streak (below 3); (c) a capped legacy 400;
       // (d) Bob's denials when the audit navigates him to Alice's conversation: GET /api/sessions 404,
       // GET /api/sessions/<alice's id> 404 (both with the verbatim native reason) and the availability
       // 403 (detail equal to what the real route answers him), each bounded. Everything else fails the run.
@@ -1072,6 +1111,8 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(unexplained).toEqual([])
       expect(shellBusy).toBeLessThanOrEqual(MAX_RESOURCES_400)
       expect(projection503(), 'runaway guard').toBeLessThanOrEqual(RUNAWAY_GUARD)
+      // Three consecutive 503 answers would mean one access cycle exhausted the page's own two retries.
+      expect(longest503Streak(), 'consecutive projection 503 answers').toBeLessThan(3)
       const counts = {
         project, engineTurns: finalState.engine_turns - baseline.turns, outbound: finalState.outbound_attempts,
         external: external.length, voice: voice.length, commands: canonical.commands, consoleErrors,
