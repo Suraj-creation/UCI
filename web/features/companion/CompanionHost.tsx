@@ -13,7 +13,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import PartnerAvatar from "@/components/partners/PartnerAvatar";
 import type { AuthStatusState } from "@/hooks/useAuthStatus";
@@ -31,12 +31,13 @@ import { useCompanionAccess, type CompanionOptions } from "./access";
  * The path change retires this host, so the workspace child stages the exact
  * original key, submission and its own editor here while it is still open.
  */
+export type CompanionSubmissionStatus = "sending" | "queued" | "unknown";
 export type CompanionCarry = {
   originalKey: string;
   submissionId: string;
   sessionId: string;
   draft: string;
-  status: string;
+  status: CompanionSubmissionStatus;
 };
 type Handoff = {
   owner: string;
@@ -84,8 +85,8 @@ type HostValue = {
   dialogOwner: string;
   /** Verify current access, then open without a click (route hint or handoff). */
   requestOpen: () => Promise<boolean>;
-  /** Stage the single own-BIND handoff while open; null withdraws it. */
-  stageHandoff: (carry: CompanionCarry | null) => void;
+  /** Stage the single own-BIND handoff; accepted only while open on /chat. */
+  stageHandoff: (carry: CompanionCarry) => void;
   /** The handoff this host instance was mounted to receive, if any. */
   handoff: CompanionCarry | null;
   /** Retire the received handoff once it is adopted or refused. */
@@ -310,12 +311,8 @@ function EligibleHost({
   const requestOpen = useCallback(() => latestAct.current(false), []);
   const visible = open && !obscured;
   const stageHandoff = useCallback(
-    (carry: CompanionCarry | null) => {
+    (carry: CompanionCarry) => {
       const record = store.get();
-      if (!carry) {
-        if (record?.claimedBy === null) store.clear();
-        return;
-      }
       // Only an open panel on the fresh-draft route can promote, and a record
       // this host is receiving is never replaced by its own child.
       if (
@@ -422,6 +419,13 @@ function HostAccess({
 }) {
   const { auth, current, verify } = useCompanionAccess();
   const [store] = useState(createHandoffStore);
+  const livePath = usePathname();
+  useEffect(() => {
+    // Leaving for anywhere but the exact destination retires the record,
+    // including routes where access is denied and no host ever mounts.
+    const record = store.get();
+    if (record && record.to !== livePath) store.clear();
+  }, [livePath, store]);
   useEffect(() => {
     // Any access refresh other than the one the promotion's own navigation
     // causes (account boundary, refocus, return to the tab) retires the intent.

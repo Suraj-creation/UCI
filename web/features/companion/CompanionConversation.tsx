@@ -31,12 +31,16 @@ import { activeWorkspaceId, scopedUrl } from "@/lib/workspace-scope";
 import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
 import { InlineAlert } from "@/shared/ui/InlineAlert";
-import { useCompanionHost, type CompanionCarry } from "./CompanionHost";
+import {
+  useCompanionHost,
+  type CompanionCarry,
+  type CompanionSubmissionStatus,
+} from "./CompanionHost";
 
 type Tracked = {
   submissionId: string;
   originalKey: string;
-  status: "sending" | "queued" | "not_sent" | "unknown";
+  status: CompanionSubmissionStatus;
 };
 type CancelState = "requested" | "acknowledged" | "unconfirmed" | null;
 /** One in-memory editor per principal, workspace and selected conversation. */
@@ -56,7 +60,6 @@ type Host = ReturnType<typeof useCompanionHost>;
 
 const pairId = (row: { profile_id: string; model_id: string }) =>
   JSON.stringify([row.profile_id, row.model_id]);
-const TRACKED_STATUS = ["sending", "queued", "not_sent", "unknown"];
 
 function freshEditor(
   generation: number,
@@ -83,9 +86,7 @@ function carriedEditor(carry: CompanionCarry): Editor {
     tracked: {
       submissionId: carry.submissionId,
       originalKey: carry.originalKey,
-      status: TRACKED_STATUS.includes(carry.status)
-        ? (carry.status as Tracked["status"])
-        : "queued",
+      status: carry.status,
     },
   };
 }
@@ -185,7 +186,8 @@ function Panel({
   setEditor,
   ready,
   ordinary,
-  offRoute,
+  chatPath,
+  editorLive,
 }: {
   host: Host;
   chat: Chat;
@@ -193,7 +195,10 @@ function Panel({
   setEditor: Dispatch<SetStateAction<Editor>>;
   ready: boolean;
   ordinary: boolean;
-  offRoute: boolean;
+  /** The live pathname when it is a chat route, otherwise null. */
+  chatPath: string | null;
+  /** Host mounted, same editor generation, same principal and workspace. */
+  editorLive: (generation: number) => boolean;
 }) {
   const { t } = useTranslation();
   const { access, auth, verify, minimize, dialogOwner } = host;
@@ -247,11 +252,7 @@ function Panel({
             return { profile_id: row.profile_id, model_id: row.model_id };
           })();
 
-  const generation = useRef(editor.generation);
   const alive = useRef(true);
-  useLayoutEffect(() => {
-    generation.current = editor.generation;
-  }, [editor.generation]);
   useLayoutEffect(() => {
     alive.current = true;
     return () => {
@@ -264,19 +265,28 @@ function Panel({
         if (document.querySelector('[aria-modal="true"]')) return;
         const main = document.querySelector<HTMLElement>("main");
         if (!main) return;
-        if (!main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+        if (!main.hasAttribute("tabindex")) {
+          main.setAttribute("tabindex", "-1");
+          main.addEventListener(
+            "blur",
+            () => main.removeAttribute("tabindex"),
+            { once: true },
+          );
+        }
         main.focus({ preventScroll: true });
       });
     };
   }, []);
+  /** Media and pre-dispatch checks also need this open panel instance. */
   const scopeLive = useCallback(
-    (captured: number) =>
-      alive.current &&
-      generation.current === captured &&
-      recoveryPrincipal() === principal &&
-      activeWorkspaceId() === rawWorkspace,
-    [principal, rawWorkspace],
+    (captured: number) => alive.current && editorLive(captured),
+    [editorLive],
   );
+  // What the person sees right now, for rechecks after an await.
+  const shown = useRef({ draft: editor.draft, revision: editor.revision, choice });
+  useLayoutEffect(() => {
+    shown.current = { draft: editor.draft, revision: editor.revision, choice };
+  });
 
   const [mediaError, setMediaError] = useState<string | null>(null);
   const recorderLease = useRef<MediaLease | null>(null);
@@ -312,6 +322,9 @@ function Panel({
       "Transcription failed. Your draft is still here")
     : null;
 
+  const capturing = recorder.requesting || recorder.state !== "idle";
+  // A cancel outcome describes the running bound turn only.
+  const cancelState = binding?.phase === "running" ? editor.cancel : null;
   const latch = useRef(false);
   const [busy, setBusy] = useState<"send" | "media" | "cancel" | null>(null);
   /** One explicit click → one verified effect; rapid clicks share the latch. */
@@ -366,8 +379,9 @@ function Panel({
         checked && scopeLive(captured)
           ? await chat.cancelCompanionTurn(bound)
           : "unknown";
-      if (!scopeLive(captured)) return;
+      // The editor outlives a minimized panel: always settle "requested".
       setEditor((prev) =>
+        prev.generation === captured &&
         prev.tracked?.submissionId === bound.submissionId
           ? {
               ...prev,
@@ -381,6 +395,7 @@ function Panel({
       const text = editor.draft;
       const revision = editor.revision;
       const picked = selection;
+      const pickedChoice = choice;
       const sessionKey = chat.selectedSessionKey;
       if (
         !text.trim() ||
@@ -389,6 +404,7 @@ function Panel({
         !ready ||
         !ordinary ||
         needsNative ||
+        capturing ||
         state.isStreaming
       )
         return;
@@ -401,56 +417,71 @@ function Panel({
       };
       const submissionId = randomUuid();
       const checked = await verify();
-      // The reviewed model must still be granted by the proof verify returned.
+      // Dispatch only what is still displayed: same open panel, same draft
+      // revision and same model as at the click. Otherwise nothing is sent
+      // and the editor keeps whatever the person now sees.
       if (
         !checked ||
         !scopeLive(captured) ||
-        !checked.options.some((row) => pairId(row) === pairId(picked))
+        shown.current.revision !== revision ||
+        shown.current.draft !== text ||
+        shown.current.choice !== pickedChoice ||
+        !checked.options.some((row) => pairId(row) === pickedChoice)
       )
         return;
-      setEditor((prev) => ({
-        ...prev,
-        notice: null,
-        cancel: null,
-        tracked: { submissionId, originalKey: sessionKey, status: "sending" },
-      }));
+      // Admission: the sent revision leaves the editor now, so anything typed
+      // from here on is unambiguously new text.
+      setEditor((prev) =>
+        prev.generation === captured
+          ? {
+              ...prev,
+              draft: "",
+              revision: prev.revision + 1,
+              notice: null,
+              cancel: null,
+              tracked: { submissionId, originalKey: sessionKey, status: "sending" },
+            }
+          : prev,
+      );
       const disposition = await chat.submitCompanionText({
         target,
         submissionId,
         text,
         selection: picked,
-        current: () => scopeLive(captured),
+        // An admitted Send survives minimize; it does not survive a changed
+        // account, workspace, conversation or a retired host.
+        current: () => editorLive(captured),
       });
-      if (!scopeLive(captured)) return;
       setEditor((prev) => {
-        if (prev.tracked?.submissionId !== submissionId) return prev;
+        if (
+          prev.generation !== captured ||
+          prev.tracked?.submissionId !== submissionId
+        )
+          return prev;
         if (disposition === "locally_queued")
-          return {
-            ...prev,
-            tracked: { ...prev.tracked, status: "queued" },
-            // Clear only the sent revision; newer edits stay in the editor.
-            ...(prev.revision === revision
-              ? { draft: "", revision: prev.revision + 1 }
-              : {}),
-          };
-        if (disposition === "blocked")
-          return {
-            ...prev,
-            tracked: null,
-            notice: "Use the conversation to continue this step",
-          };
-        // A write that may have happened stays tracked as unknown. One that
-        // never left keeps the text; any native unsent row is the adapter's.
-        return disposition === "unknown"
-          ? { ...prev, tracked: { ...prev.tracked, status: "unknown" } }
-          : { ...prev, tracked: null };
+          return { ...prev, tracked: { ...prev.tracked, status: "queued" } };
+        // A write that may have happened stays tracked; its text is in the
+        // native transcript. One that never left gives the text back, ahead
+        // of anything typed meanwhile.
+        if (disposition === "unknown")
+          return { ...prev, tracked: { ...prev.tracked, status: "unknown" } };
+        return {
+          ...prev,
+          tracked: null,
+          draft: prev.draft.trim() ? text + "\n" + prev.draft : text,
+          revision: prev.revision + 1,
+          notice:
+            disposition === "blocked"
+              ? "Use the conversation to continue this step"
+              : null,
+        };
       });
     });
 
   const conversationHref = scopedUrl(
     state.sessionId && ready
       ? "/chat/" + encodeURIComponent(state.sessionId)
-      : "/chat",
+      : (chatPath ?? "/chat"),
     rawWorkspace,
   );
   const openConversation = (
@@ -470,9 +501,9 @@ function Panel({
         ? "Transcribing"
         : busy === "send" || editor.tracked?.status === "sending"
           ? "Sending message"
-          : editor.cancel === "requested"
+          : cancelState === "requested"
             ? "Cancel requested"
-            : editor.cancel === "acknowledged"
+            : cancelState === "acknowledged"
               ? "Cancel acknowledged"
               : speech.state === "loading"
                 ? "Preparing audio"
@@ -483,12 +514,11 @@ function Panel({
                     : editor.draft.trim()
                       ? "Draft ready"
                       : "Ready";
-  const capturing = recorder.requesting || recorder.state !== "idle";
   const model = access.options.find((row) => pairId(row) === choice);
   const error =
     recorderError ??
     mediaError ??
-    (editor.cancel === "unconfirmed"
+    (cancelState === "unconfirmed"
       ? "Cancellation could not be confirmed"
       : null);
 
@@ -523,7 +553,7 @@ function Panel({
                 <p className="break-words text-sm font-semibold leading-5">
                   {state.sessionTitle || t("New conversation")}
                 </p>
-                {offRoute ? (
+                {chatPath === null ? (
                   <p className="break-words text-xs leading-5 text-muted-foreground">
                     {t("Continue in the workspace conversation")}
                   </p>
@@ -665,8 +695,8 @@ function Panel({
                       className="min-h-11"
                       disabled={
                         busy !== null ||
-                        editor.cancel === "requested" ||
-                        editor.cancel === "acknowledged"
+                        cancelState === "requested" ||
+                        cancelState === "acknowledged"
                       }
                       onClick={() => void cancel()}
                     >
@@ -680,6 +710,7 @@ function Panel({
                       !editor.draft.trim() ||
                       !selection ||
                       needsNative ||
+                      capturing ||
                       state.isStreaming ||
                       editor.tracked?.status === "sending"
                     }
@@ -736,18 +767,18 @@ export function CompanionConversation(): ReactElement | null {
       ? carriedEditor(host.handoff)
       : freshEditor(0, selectedKey, sessionId),
   );
-  let current = editor;
-  if (editor.sessionKey !== selectedKey || editor.sessionId !== sessionId) {
-    // Only the adapter's own matching BIND moves this editor to its server
-    // session. Every other selection change drops the private projection now.
-    const own = ownBinding(editor, chat.companionBinding);
-    current =
-      own &&
-      editor.sessionId === null &&
-      editor.sessionKey === own.originalKey &&
-      own.sessionKey === selectedKey &&
-      own.sessionId === sessionId &&
-      sessionId !== null
+  // Only the adapter's own matching BIND moves this editor to its server
+  // session. Every other selection change drops the private projection now.
+  const bound = ownBinding(editor, chat.companionBinding);
+  const current: Editor =
+    editor.sessionKey === selectedKey && editor.sessionId === sessionId
+      ? editor
+      : bound &&
+          editor.sessionId === null &&
+          editor.sessionKey === bound.originalKey &&
+          bound.sessionKey === selectedKey &&
+          bound.sessionId === sessionId &&
+          sessionId !== null
         ? {
             ...editor,
             sessionKey: selectedKey,
@@ -756,8 +787,7 @@ export function CompanionConversation(): ReactElement | null {
             notice: null,
           }
         : freshEditor(editor.generation + 1, selectedKey, sessionId);
-    setEditor(current);
-  }
+  if (current !== editor) setEditor(current);
   const own = ownBinding(current, chat.companionBinding);
   const promoted =
     !!own &&
@@ -788,6 +818,26 @@ export function CompanionConversation(): ReactElement | null {
     (!state.activeCapability || state.activeCapability === "chat");
 
   const { open, requestOpen, stageHandoff, settleHandoff, handoff } = host;
+  const principal = host.access.companion.principal;
+  const liveGeneration = useRef(current.generation);
+  const mounted = useRef(true);
+  useLayoutEffect(() => {
+    liveGeneration.current = current.generation;
+  });
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const editorLive = useCallback(
+    (captured: number) =>
+      mounted.current &&
+      liveGeneration.current === captured &&
+      recoveryPrincipal() === principal &&
+      activeWorkspaceId() === rawWorkspace,
+    [principal, rawWorkspace],
+  );
   // Utility/settings hand over with a presentation hint. It is consumed once,
   // and only after this page selected its own fresh draft.
   const hinted = pathname === "/chat" && search.get("companion") === "open";
@@ -805,7 +855,7 @@ export function CompanionConversation(): ReactElement | null {
   // Own-BIND promotion: stage the exact original key, submission and editor
   // for the host that /chat/<id> will mount; adopt it there after reverifying.
   const carriedDraft = current.draft;
-  const carriedStatus = current.tracked?.status ?? "";
+  const carriedStatus = current.tracked?.status ?? "queued";
   const carriedKey = current.tracked?.originalKey ?? "";
   const carriedSubmission = current.tracked?.submissionId ?? "";
   useEffect(() => {
@@ -844,8 +894,7 @@ export function CompanionConversation(): ReactElement | null {
       (routeReady && !matchesHandoff))
   ) {
     setCarried(false);
-    current = freshEditor(current.generation + 1, selectedKey, sessionId);
-    setEditor(current);
+    setEditor(freshEditor(current.generation + 1, selectedKey, sessionId));
   }
   const adopting = useRef(false);
   const adoptable = carried && !!handoff && routeReady && destination;
@@ -875,7 +924,8 @@ export function CompanionConversation(): ReactElement | null {
       setEditor={setEditor}
       ready={ready}
       ordinary={ordinary}
-      offRoute={!routed}
+      chatPath={routed ? pathname : null}
+      editorLive={editorLive}
     />
   );
 }
