@@ -61,3 +61,36 @@ forbidden_modules =
     deeptutor.services.cron
     deeptutor.services.videogen
     deeptutor.services.voice
+
+[importlinter:contract:worker-isolation]
+name = Separately run workers import no other deeptutor package
+type = forbidden
+source_modules =
+    deeptutor.workers
+forbidden_modules =
+    deeptutor.__main__
+    deeptutor.__version__
+    deeptutor.agents
+    deeptutor.api
+    deeptutor.app
+    deeptutor.book
+    deeptutor.capabilities
+    deeptutor.co_writer
+    deeptutor.config
+    deeptutor.core
+    deeptutor.events
+    deeptutor.i18n
+    deeptutor.knowledge
+    deeptutor.learning
+    deeptutor.logging
+    deeptutor.multi_user
+    deeptutor.partners
+    deeptutor.plugins
+    deeptutor.reading
+    deeptutor.response_languages
+    deeptutor.runtime
+    deeptutor.services
+    deeptutor.textbook_struct
+    deeptutor.tools
+    deeptutor.video_learning
+    deeptutor.visualizers

@@ -101,6 +101,19 @@ RESPONSIBILITY_EFFECT_IMPORTS = (
 )
 
 
+WORKER_PACKAGE = "deeptutor.workers"
+WORKER_WIRE = WORKER_PACKAGE + ".handoff_wire"
+WORKER_PLANNER = WORKER_PACKAGE + ".synthetic_planner"
+WORKER_WIRE_IMPORTERS = ("deeptutor.api.responsibility_worker_listener",)
+# Separately run workers reach the owner only through the standard HTTP client.
+WORKER_STDLIB_ALLOWLIST = (
+    "__future__", "argparse", "base64", "collections", "contextlib", "dataclasses",
+    "enum", "errno", "functools", "hashlib", "hmac", "http.client", "io", "json",
+    "math", "os", "pathlib", "re", "secrets", "signal", "struct", "sys", "time",
+    "typing", "uuid",
+)
+
+
 def _within(module: str, prefix: str) -> bool:
     return module == prefix or module.startswith(prefix + ".")
 
@@ -185,6 +198,24 @@ def architecture_violations(project_root: Path) -> list[str]:
             reject(edge, "responsibility sqlite3 ownership belongs only to private ledger.py")
         if not in_responsibility and _within(edge.imported, RESPONSIBILITY_PACKAGE + ".ledger"):
             reject(edge, "canonical ledger is private; adapters must use the owner port")
+        if in_responsibility and _within(edge.imported, WORKER_PACKAGE):
+            reject(edge, "responsibility tracking must not import separately run workers")
+        in_worker = _within(edge.importer, WORKER_PACKAGE)
+        if in_worker and not (
+            _within(edge.imported, WORKER_PACKAGE)
+            or any(_within(edge.imported, allowed) for allowed in WORKER_STDLIB_ALLOWLIST)
+        ):
+            reject(edge, "worker package may import only allowlisted stdlib and deeptutor.workers")
+        if edge.importer == WORKER_WIRE and _within(edge.imported, "deeptutor"):
+            reject(edge, "worker handoff wire imports only stdlib")
+        if _within(edge.imported, WORKER_PLANNER) and not _within(edge.importer, WORKER_PLANNER):
+            reject(edge, "synthetic planner worker is importable only from inside itself")
+        if (
+            _within(edge.imported, WORKER_WIRE)
+            and not in_worker
+            and edge.importer not in WORKER_WIRE_IMPORTERS
+        ):
+            reject(edge, "worker handoff wire is shared only by workers and the worker listener")
 
     # A syntactic backdoor through owner._ledger is still a storage dependency,
     # even when no explicit ledger import appears in the adapter source.
