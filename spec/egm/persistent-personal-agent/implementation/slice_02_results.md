@@ -29,7 +29,7 @@ All runs are on a Linux cloud container (CPython 3.13.18, SQLite 3.53.1, Node 24
 | `npm run check` (full) | `92e6f69` | **exit 1**: `/co-writer` 321 KB against 320 KB |
 | `npm run check` (full) | `c14d7ce` working tree before commit | exit 0; `/co-writer` 317 KB, root shell 295 KB |
 
-The full `npm run check` at `c14d7ce` was run by the implementing agent; the controller re-ran the affected unit tests and the locale checks, not the whole command.
+Final-tree gates, run by the controller at `ae42ff2` with nothing else running (the two later commits change only this record and one code comment): full `npm run check` exit 0 with every route budget passing; `--phase browser` exit 0; `--phase companion-browser` exit 0; `--phase handoff-browser` exit 0.
 
 Real-process observations, measured in the first T7 run before the fix round (the load fixture was changed afterwards and the figures were not re-measured): two worker processes yielded one owner; a worker killed with `SIGKILL` after a checkpoint left it in place, reads showed `expired` without changing any version, the owner closed the attempt about 34 s after the kill, and the second worker continued from the checkpoint; 89 user controls under maximum worker load completed in at most 0.231 s.
 
