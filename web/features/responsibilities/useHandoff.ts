@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { readPlanningHandoff } from './api'
+import { readPlanningHandoff } from './handoffApi'
 import { acceptView, type PlanningHandoff } from './handoffModel'
 import type { Summary } from './model'
 import type { Qualified } from './useAvailability'

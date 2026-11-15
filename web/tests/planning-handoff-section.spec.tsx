@@ -3,6 +3,7 @@ import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { ensureHandoffStrings } from '@/features/responsibilities/handoffStrings'
 import { PlanningHandoffSection } from '@/features/responsibilities/PlanningHandoffSection'
 import type { Qualified } from '@/features/responsibilities/useAvailability'
 import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
@@ -18,8 +19,7 @@ import {
 } from './fixtures/planning-handoff'
 
 const P = 'responsibilitiesHandoff.'
-const word = (key: string, options?: Record<string, unknown>) =>
-  language.t((P + key) as keyof typeof en, options)
+const word = (key: string, options?: Record<string, unknown>) => language.t(P + key, options)
 let language = createInstance()
 let fetch: ReturnType<typeof vi.fn>
 let live = true
@@ -41,12 +41,6 @@ function mount(record = summary(1), g = gate()) {
   return { ...out, update: (r: typeof record, gt = g) => out.rerender(tree(r, gt)) }
 }
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-  vi.setSystemTime(new Date('2026-11-15T10:00:00Z'))
-  live = true
-  updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: 'alice' })
-  fetch = vi.fn(async () => view())
-  vi.stubGlobal('fetch', fetch)
   language = createInstance()
   await language.init({
     lng: 'en',
@@ -54,9 +48,18 @@ beforeEach(async () => {
     ns: ['app'],
     defaultNS: 'app',
     keySeparator: false,
-    resources: { en: { app: en } },
+    // A copy: i18next merges added bundles into the object it was given.
+    resources: { en: { app: { ...en } } },
     interpolation: { escapeValue: false },
   })
+  // The handoff strings are not in app.json: load them through the production loader.
+  await ensureHandoffStrings(language, 'en')
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  vi.setSystemTime(new Date('2026-11-15T10:00:00Z'))
+  live = true
+  updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: 'alice' })
+  fetch = vi.fn(async () => view())
+  vi.stubGlobal('fetch', fetch)
 })
 afterEach(() => {
   cleanup()
@@ -256,4 +259,19 @@ it('renders no control and leaves the parent state label unchanged', async () =>
   expect(screen.queryAllByRole('textbox')).toHaveLength(0)
   expect(screen.getByTestId('parent').textContent).toBe('waiting')
   expect(parentId).toBeTruthy()
+})
+it('renders nothing until its language bundle loads and keeps the strings out of app.json', async () => {
+  expect(Object.keys(en).filter(key => key.startsWith(P))).toEqual([])
+  vi.useRealTimers()
+  await language.changeLanguage('de')
+  mount()
+  // German is not loaded yet: no section and no raw key, even though the read is under way.
+  expect(screen.queryByRole('heading')).toBeNull()
+  expect(screen.queryByText(/responsibilitiesHandoff\./)).toBeNull()
+  expect(await screen.findByRole('heading', { name: 'Synthetische Planungsübung' })).toBeTruthy()
+  // A later language change loads that language's bundle in turn.
+  await act(() => language.changeLanguage('fr'))
+  expect(
+    await screen.findByRole('heading', { name: 'Exercice de planification synthétique' })
+  ).toBeTruthy()
 })

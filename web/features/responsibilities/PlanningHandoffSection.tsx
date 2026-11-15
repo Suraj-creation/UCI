@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
 import type { HandoffAssignment, HandoffAttempt, HandoffPlan } from './handoffModel'
+import { useHandoffStrings } from './handoffStrings'
 import type { Summary } from './model'
 import { useHandoff } from './useHandoff'
 import type { Qualified } from './useAvailability'
@@ -160,8 +161,9 @@ function Assignment({ a }: { a: HandoffAssignment }) {
 }
 export function PlanningHandoffSection({ gate, record }: { gate: Qualified; record: Summary }) {
   const { t, i18n } = useTranslation()
+  const stringsReady = useHandoffStrings()
   const { status, view, stale, parentAhead } = useHandoff(gate, record.responsibility_id, record)
-  if (status === 'hidden') return null
+  if (!stringsReady || status === 'hidden') return null
   const observed = view && new Date(view.observed_at).toLocaleString(i18n.language)
   return (
     <section className="space-y-3" aria-label={t(P + 'handoffTitle')}>

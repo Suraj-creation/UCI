@@ -84,5 +84,41 @@ for (const rel of enFiles) {
   }
 }
 
+// Bundles loaded on demand into the `app` namespace (not part of app.json) must
+// exist in every language, with exactly the English keys.
+const LAZY_BUNDLES = ["handoff.json"];
+const REQUIRED_LOCALES = ["en", "zh", "fr", "de", "uk", "pl"];
+const locales = new Set(REQUIRED_LOCALES);
+for (const ent of fs.readdirSync(localesRoot, { withFileTypes: true })) {
+  if (ent.isDirectory()) locales.add(ent.name);
+}
+for (const file of LAZY_BUNDLES) {
+  const enFile = path.join(enRoot, file);
+  if (!fs.existsSync(enFile)) {
+    ok = false;
+    console.error(`[i18n:parity] Missing en/${file}`);
+    continue;
+  }
+  const enKeys = new Set(flattenKeys(loadJson(enFile)));
+  for (const locale of locales) {
+    if (locale === "en") continue;
+    const localized = path.join(localesRoot, locale, file);
+    if (!fs.existsSync(localized)) {
+      ok = false;
+      console.error(`[i18n:parity] Missing ${locale}/${file}`);
+      continue;
+    }
+    const keys = new Set(flattenKeys(loadJson(localized)));
+    const missingKeys = [...enKeys].filter((k) => !keys.has(k)).sort();
+    const extraKeys = [...keys].filter((k) => !enKeys.has(k)).sort();
+    if (missingKeys.length || extraKeys.length) {
+      ok = false;
+      console.error(`[i18n:parity] Key mismatch in ${locale}/${file}`);
+      for (const k of missingKeys) console.error(`  - missing: ${k}`);
+      for (const k of extraKeys) console.error(`  - extra: ${k}`);
+    }
+  }
+}
+
 if (!ok) process.exit(1);
 console.log("[i18n:parity] OK");

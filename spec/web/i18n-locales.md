@@ -6,7 +6,7 @@ Language normalization, lazy locale loading and React i18next bridge, with shipp
 
 ## Key files
 
-This contract owns 15 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
+This contract owns 21 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
 
 | Source file | Declared boundary |
 | --- | --- |
@@ -17,14 +17,20 @@ This contract owns 15 eligible files, including nested modules/assets listed bel
 | `web/i18n/languages.ts` | `APP_LANGUAGES`, `AppLanguage`, `isAppLanguage`, `normalizeLanguage` |
 | `web/locales/de/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
 | `web/locales/de/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/de/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 | `web/locales/en/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
 | `web/locales/en/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/en/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 | `web/locales/fr/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
 | `web/locales/fr/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/fr/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 | `web/locales/pl/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/pl/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 | `web/locales/uk/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/uk/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 | `web/locales/zh/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
 | `web/locales/zh/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/zh/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 
 ## Interface
 
@@ -77,3 +83,8 @@ The four new lifecycle keys are `criteriaGroup`, `criterion`, `addCriterion` and
 The preceding text and corrections remain unchanged. This dated addition describes the handoff keys; the independent implementation review and results record are still being completed.
 
 All six catalogs (en/zh/de/pl/fr/uk) gain 50 identical-key entries for the planning-handoff section. The keys are flat strings in each `app.json` under the prefix `responsibilitiesHandoff.` (for example `responsibilitiesHandoff.handoffTitle`), not under `responsibilities.`: a recorded deviation from the plan, which had named the existing `responsibilities` object. The 73 lifecycle entries and every earlier value are unchanged. Placeholders (`{{version}}`, `{{number}}`, `{{count}}`, `{{limit}}`, `{{time}}`, `{{worker}}` and the like) are identical across catalogs. No loader or fallback policy changed. [Feature](features-responsibilities.md).
+
+
+## Slice 2 correction: lazy handoff bundle — 2026-11-15
+
+The 50 `responsibilitiesHandoff.*` keys no longer live in `app.json` (the English catalog is statically imported into the root app shell that every route ships; measured +4 KB there). Each language keeps them, with identical keys and values, in `web/locales/<lang>/handoff.json`. [web/features/responsibilities/handoffStrings.ts](features-responsibilities.md) loads the active language's file and the English one on demand with `addResourceBundle(lng, 'app', bundle, true, false)` (deep merge, no overwrite, idempotent) into the same single `app` namespace, so `defaultNS`, `keySeparator: false`, the key names and every `t()` call are unchanged and `initI18n`/`ensureLanguage` are untouched. `i18n_parity.mjs` requires `handoff.json` with the English key set in every locale directory; `i18n_audit.mjs` merges it into each catalog for coverage/placeholder checks and resolves `t(PREFIX + "key")` through file-level string constants, so the section's static keys are audited.

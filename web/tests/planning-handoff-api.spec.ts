@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { ReadFailure, readPlanningHandoff } from '@/features/responsibilities/api'
+import { ReadFailure } from '@/features/responsibilities/api'
+import { readPlanningHandoff } from '@/features/responsibilities/handoffApi'
 import { owner, parentId } from './fixtures/responsibilities'
 import { handoffView } from './fixtures/planning-handoff'
 

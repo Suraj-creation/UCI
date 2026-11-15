@@ -553,6 +553,62 @@
    "path": "spec/egm/persistent-personal-agent/implementation/slice_02_results.md",
    "task": "T9",
    "rationale": "Actual commands, host, results, not-run cases and unclaimed scope"
+  },
+  {
+   "id": "G080",
+   "action": "create",
+   "path": "web/features/responsibilities/handoffStrings.ts",
+   "task": "T6",
+   "rationale": "Lazy loader and hook for the handoff strings: imports the active and English handoff.json into the app namespace on demand"
+  },
+  {
+   "id": "G081",
+   "action": "create",
+   "path": "web/locales/en/handoff.json",
+   "task": "T6",
+   "rationale": "The 50 responsibilitiesHandoff.* keys moved out of app.json so they stay out of every route bundle (en)"
+  },
+  {
+   "id": "G082",
+   "action": "create",
+   "path": "web/locales/zh/handoff.json",
+   "task": "T6",
+   "rationale": "The 50 responsibilitiesHandoff.* keys moved out of app.json so they stay out of every route bundle (zh)"
+  },
+  {
+   "id": "G083",
+   "action": "create",
+   "path": "web/locales/de/handoff.json",
+   "task": "T6",
+   "rationale": "The 50 responsibilitiesHandoff.* keys moved out of app.json so they stay out of every route bundle (de)"
+  },
+  {
+   "id": "G084",
+   "action": "create",
+   "path": "web/locales/pl/handoff.json",
+   "task": "T6",
+   "rationale": "The 50 responsibilitiesHandoff.* keys moved out of app.json so they stay out of every route bundle (pl)"
+  },
+  {
+   "id": "G085",
+   "action": "create",
+   "path": "web/locales/fr/handoff.json",
+   "task": "T6",
+   "rationale": "The 50 responsibilitiesHandoff.* keys moved out of app.json so they stay out of every route bundle (fr)"
+  },
+  {
+   "id": "G086",
+   "action": "create",
+   "path": "web/locales/uk/handoff.json",
+   "task": "T6",
+   "rationale": "The 50 responsibilitiesHandoff.* keys moved out of app.json so they stay out of every route bundle (uk)"
+  },
+  {
+   "id": "G087",
+   "action": "create",
+   "path": "web/features/responsibilities/handoffApi.ts",
+   "task": "T6",
+   "rationale": "readPlanningHandoff moved out of api.ts so the sidebar (via useAvailability) does not import the handoff validators"
   }
  ],
  "delete": [],
