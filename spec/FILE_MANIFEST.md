@@ -253,3 +253,19 @@ The opening228-document count is the historical package snapshot. Register these
 Existing service/API/app/auth/multi-user/config/generated-contract/web route/sidebar/locale/test/tooling owners receive dated deltas; original snapshot bodies are retained. [A1 book contract](backend/api-book.md) owns its reviewed additional route integration. Effective implementation inventory is99 paths (44 creates/55 modifications): original 95 plus book.py/api-book.md A1 and generator/existing generator test A2; the frozen inventory is unchanged. November 12 Next declaration restoration and exact generated-config deletion are owned-output recovery, not another app capability. Research and approved next companion planning are separate outputs outside these 99. [Results](egm/persistent-personal-agent/implementation/slice_01_results.md) records exact source accounting and review limits.
 
 A3 replaces only the guide CREATE path with `docs-for-user/responsibility-lifecycle-evaluation.md` to respect the existing public-guide/ignore convention. Effective inventory remains 99 (44C55M); original frozen inventory and old source-snapshot prefixes are unchanged. The byte-identical moved guide is visible in ordinary Git status; no ignore-rule/staging change. [Results](egm/persistent-personal-agent/implementation/slice_01_results.md) records the reviewed correction and cost.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding source snapshot, the Slice 1 delta and every historical count remain unchanged. This dated addition registers the planner-handoff documents; the independent implementation review and results record are still being completed.
+
+| Document | Slice 2 role |
+| --- | --- |
+| [backend/core-workers.md](backend/core-workers.md) | Created: owning contract for `deeptutor/workers/` (wire, synthetic planner, guard, import boundary, launch and exit codes). |
+| [backend/services/responsibility.md](backend/services/responsibility.md) | Appended: three new modules, schema version 2, registration, S2-D3 kind rule and S2-D4 clarification. |
+| [backend/api-responsibilities.md](backend/api-responsibilities.md) | Appended: planning-handoff read and private listener contract. |
+| [web/features-responsibilities.md](web/features-responsibilities.md) | Appended: handoff section, model, hook and polling rule. |
+| [Evaluation guide](../docs-for-user/responsibility-lifecycle-evaluation.md) | Appended: enabling the handoff for an evaluation. |
+| `slice_02_results.md` in `egm/persistent-personal-agent/implementation/` | Evidence record, written by the slice's results step; not yet present. |
+
+Dated Slice 2 deltas are appended to [core-platform-index](backend/core-platform-index.md) (registration only), [api-main](backend/api-main.md), [core-app](backend/core-app.md), [api-contracts](backend/api-contracts.md), [api-index](backend/api-index.md), [services/index-c](backend/services/index-c.md), [web/contracts](web/contracts.md), [web/i18n-locales](web/i18n-locales.md), [web/tests](web/tests.md), [web/tooling](web/tooling.md), [tests/backend-tests](tests/backend-tests.md) and [README](README.md). The Slice 2 inventory is 79 paths (34 creates, 45 modifications, see `slice_02_file_inventory.json`) plus one amendment, `tests/responsibility/test_integration.py` (operation-id set). The 99-path Slice 1 inventory and the opening 228-document count are not revised.

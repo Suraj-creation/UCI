@@ -155,3 +155,10 @@ The Python API schema exporter is intentionally absent from the executed checks:
 The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
 
 Slice 1 now has owning [lifecycle service](backend/services/responsibility.md), [v1 HTTP/SSE](backend/api-responsibilities.md) and [browser feature](web/features-responsibilities.md) contracts. [Evaluation instructions](../docs-for-user/responsibility-lifecycle-evaluation.md) and [implementation evidence](egm/persistent-personal-agent/implementation/slice_01_results.md) name actual commands, runtime, failure cuts and remaining scope. T1–T7 have scoped specification/quality approval; T8 documentation is ready for independent review and final whole-slice review remains pending. This addition does not revise the October source-snapshot counts or close full AVEN/U2/A–G/GF gates.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding source snapshot and the Slice 1 delta remain unchanged. This dated addition describes the synthetic planner handoff; the independent implementation review and results record are still being completed. It does not revise the October source-snapshot counts or close any full AVEN, U2, A–G or GF gate.
+
+A separately run synthetic planner worker now takes a planning unit of a tracking-only responsibility through the ledger owner over a private signed loopback listener and returns a synthetic plan proposal that is not adopted; the parent stays `waiting` with blocker `execution_unavailable`. Navigation: [lifecycle service](backend/services/responsibility.md) (schema version 2, registration, S2-D3 kind rule, S2-D4 clarification), [HTTP and listener](backend/api-responsibilities.md), [worker processes](backend/core-workers.md), [browser section](web/features-responsibilities.md) and [evaluation instructions](../docs-for-user/responsibility-lifecycle-evaluation.md). Registered in the [file manifest](FILE_MANIFEST.md). Fence-and-re-offer after lease expiry is valid only for owner-mediated assignment kinds; stop evidence for an unmediated kind does not exist.

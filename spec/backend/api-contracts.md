@@ -78,3 +78,10 @@ The preceding source snapshot and historical claims remain unchanged. This dated
 ## November 12, 2026 correction to the initial Slice 1 evidence
 
 The four command/original/snapshot/detail HTTP operations declare the optional bounded reviewed-context precondition. Availability and SSE retain their existing parameters. Scope fields, error envelope shapes and canonical v1/turn-v2 models are unchanged. [Responsibility API](api-responsibilities.md).
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding text and corrections remain unchanged. This dated addition describes the handoff schema export; the independent implementation review and results record are still being completed.
+
+The new planning-handoff route adds one OpenAPI path and 11 component schemas (`AttemptUsage`, `CheckpointSummary`, `HandoffAssignment`, `HandoffAttempt`, `HandoffParentCut`, `HandoffProposal`, `PlanFixtureLimits`, `PlanningHandoffView`, `SyntheticPlan`, `SyntheticTrack`, `TrackFixtureLimits`), taking the generated totals from 566 paths/377 schemas to 567/388. Only `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` change, by generation. `responsibility_protocol.py`, `export.py`, `scripts/export_frontend_contracts.py`, the protocol document, every existing path and schema, and both turn-v2 artefacts are unchanged. Worker wire models are not exported. [HTTP owner](api-responsibilities.md), [web DTO owner](../web/contracts.md).

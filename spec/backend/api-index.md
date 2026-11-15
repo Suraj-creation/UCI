@@ -766,3 +766,10 @@ The inventory was extracted without app imports: 54 application router mounts, r
 The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
 
 Register [api-responsibilities.md](api-responsibilities.md), owning `deeptutor/api/routers/responsibilities.py` and `deeptutor/api/contracts/responsibility_protocol.py`. Add GET availability, POST commands, GET commands/{command_id}, GET snapshot, GET responsibilities/{id}, GET events under `/api/responsibilities/v1`. These six OpenAPI paths/21 schemas are additive to the historical 560/356; turn routes and protocol remain compatible. Authentication, original dispositions and stream limits are defined by the new owner.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding text and the Slice 1 delta remain unchanged. This dated addition registers the planner-handoff additions; the independent implementation review and results record are still being completed.
+
+[api-responsibilities.md](api-responsibilities.md) now also owns `deeptutor/api/responsibility_worker_listener.py` (the private 127.0.0.1 worker listener, not a public route) and the additive `GET /api/responsibilities/v1/responsibilities/{id}/planning-handoff`. The public OpenAPI gains one path and 11 schemas (567 paths/388 schemas); the listener's `/aven-handoff/v1/*` paths are not registered on the public application. Lifespan placement is in [api-main.md](api-main.md); the worker side is [core-workers.md](core-workers.md).

@@ -110,3 +110,20 @@ Full retained scope remains: actual planning/execution and separately operated w
 ## November 12, 2026 correction to the initial Slice 1 evidence
 
 A4 corrects D08 original recovery finality, native reviewed-context equality and lossless accepted-scope revision. An absent original can remain unknown indefinitely. The matched browser binds four private HTTP operations to the verified context. Revision retains each accepted criterion and its position. The 81 readiness rows retain their prior status. See the [dated evidence](implementation/slice_01_results.md).
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The earlier text, the Slice 1 delta and the 81 readiness rows remain unchanged. This dated addition records partial, subordinate-record coverage from the synthetic planner handoff; the slice's independent implementation review and its results record (`implementation/slice_02_results.md`) are still being completed, so nothing here is claimed as passed and no scenario is closed. Source: [Slice 2 design §5](implementation/slice_02_planner_handoff_design_2026-11-15.md#5-evidence-the-slice-must-produce).
+
+Requirement coverage if the evidence is produced, all partial and for subordinate records only: D03 access, D05, D07; CAP-01 and CAP-04; LOCAL-W06, W07, W08, W09 (checkpoint reuse only) and the canonical-write half of W11; B-LR01 and B-LR03's display rule; GF-07 and GF-11; scenario F for the two new surfaces only. Not covered: LOCAL-W04, W05, W10, W12; CAP-02; GF-04; B-LR02's new-effect half and B-LR04 (need the dispatcher); every A, C, D, E scenario. Under S2-D3 C, fixtures FX-AGE-01, FX-AGE-02 and FX-AGE-04 are not satisfied by this slice.
+
+| Requirement group | Slice 2 subordinate evidence (tests exist; results pending) | Still needed |
+| --- | --- | --- |
+| D03 access, D05, D07 | Token-free account recheck, registered and signed worker commands, one canonical writer, original-command receipts per worker. | Unmediated workers, grants, other-channel approval parity. |
+| CAP-01, CAP-04, LOCAL-W06/W07/W08 | Durable claim, fenced attempts, checkpoints and a recorded proposal through the owner; replacement after a killed worker. | Useful planning and execution, delivered artifacts. |
+| LOCAL-W09 (checkpoint reuse only), W11 (canonical-write half) | Verified checkpoints reused by the next attempt; worker writes only through the owner. | Memory and artifact publication, correction, deletion, restore. |
+| B-LR01, B-LR03 display rule | Ownership shown as `active`, `expired`, `absent` or `unknown` with fence and observation time, apart from the unchanged parent state. | B-LR02 new-effect half and B-LR04 with a dispatcher; stop evidence for unmediated work. |
+| GF-07, GF-11, scenario F (two new surfaces) | Cross-user denial of the handoff view, credential separation on the listener and user routes. | Complete F, G and GF closure; a real desktop and Pixel 7 browser run of the handoff section. |
+
+The synthetic plan is not adopted and the parent stays `waiting / execution_unavailable`. The registration secret is evaluation-grade, and fence-on-expiry is for owner-mediated work only. Every row of the earlier matrix keeps its prior status.

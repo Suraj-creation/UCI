@@ -128,3 +128,10 @@ For a later configured application verification run, use the repository runner `
 The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
 
 `deeptutor/app/container.py` owns NativeResponsibilityAccess and one ResponsibilityOwner using runtime lifecycle mode/profile, worker/reload/native-auth inputs. This facade is separate from TurnApplicationService/TurnEngine; it does not turn accepted tracking into a chat/SDK/execution job. Container start awaits owner start and closes on failure; close awaits actual owner termination. Native current token/workspace/policy reads occur under G, then existing source locks/activity; no user-supplied authority/admin fallback. [Service owner](services/responsibility.md), [API](api-responsibilities.md).
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding text and the Slice 1 delta remain unchanged. This dated addition describes the token-free access method; the independent implementation review and results record are still being completed.
+
+`NativeResponsibilityAccess` in `deeptutor/app/container.py` gains `current_account(account_id, workspace_id, *, write)`, the planner handoff's recheck. It applies every Slice 1 native predicate except the browser token: native auth enabled, the current native record exists and is neither disabled, a learner preset, nor under a learning policy, the workspace and data-activity gates and pending-recovery check, all under G. No JWT is read, so an expired browser session does not stop planning while a disabled or removed account does. A definite denial raises `AccessError("access_denied")`; unavailable sources raise `native_source_unavailable` or `workspace_unavailable`, which the owner treats as a transient refusal. It adds no execution path and does not change `current()`. [Service owner](services/responsibility.md).

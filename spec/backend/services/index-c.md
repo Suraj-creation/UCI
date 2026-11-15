@@ -38,3 +38,10 @@ All linked contracts exist. Owned Python file inventory and selectors are valida
 The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
 
 Register [responsibility.md](responsibility.md) for `deeptutor/services/responsibility/` (nine modules): inert package, models/lifecycle, ledger, config, arbitration/access, owner and stream. It is container-owned independently of turns, default off, tracking-only, with one qualified local owner/store; no executor/provider or shared Task Board replacement.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding text and the Slice 1 delta remain unchanged. This dated addition registers three further modules; the independent implementation review and results record are still being completed.
+
+[responsibility.md](responsibility.md) now owns twelve modules of `deeptutor/services/responsibility/`: the nine of Slice 1 plus `handoff_models.py`, `handoff.py` and `leases.py` (handoff values, pure decisions, in-memory leases). `ledger.py`, `config.py`, `owner.py` and `access.py` gain schema version 2, the operator registration, worker jobs and the token-free recheck. The separately run worker is owned by [core-workers.md](../core-workers.md). Still tracking-only: a synthetic plan is not adopted and no executor or provider is added.

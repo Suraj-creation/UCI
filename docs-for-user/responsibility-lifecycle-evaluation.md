@@ -87,3 +87,73 @@ Each submitted form and private read carries the account, workspace, instance an
 Enter each completion criterion in its own numbered field. Use **Add criterion** for a new item. A newline stays within the current item. Review or remove individual items before submitting. Title-only revisions retain the accepted criteria, including all 20 entries.
 
 The final review returned three findings. The A4 correction and its dated test record are in the [evaluation results](../spec/egm/persistent-personal-agent/implementation/slice_01_results.md). The original evidence above describes the earlier implementation.
+
+
+## Slice 2 (2026-11-15): enable the synthetic planner handoff for an evaluation
+
+This section is additive; the instructions above are unchanged. The handoff lets a separately run synthetic planner worker take one planning unit of an admitted responsibility and propose a plan. The plan is a synthetic exercise: it is never adopted, nothing is executed, and the responsibility stays `waiting` with blocker `execution_unavailable`. The independent implementation review and the results record (`slice_02_results.md`) are still being completed. See the [worker contract](../spec/backend/core-workers.md), [service](../spec/backend/services/responsibility.md) and [HTTP contract](../spec/backend/api-responsibilities.md).
+
+**Decide before the store exists.** The handoff exists only for a store that was created together with its registration file. A store created without one stays a plain tracking store for life, and adding a file to it later is refused at start; so is removing or changing the file of a handoff store (any change, including a secret, is refused). To change workers, issue a new evaluation store. The application never creates or edits this file; you do.
+
+**Registration file.** Create it before the first start of the evaluation, in a directory beside the evaluation marker's (`data/system/aven`):
+
+```
+<DEEPTUTOR_HOME>/data/system/aven-handoff/registration.json
+```
+
+The directory must be mode `0700` and the file mode `0600`, both owned by the user running the backend, regular and not symbolic links; otherwise start is refused (`unsupported_storage_path`). On Windows no permission check is made. The file is at most 64 KiB, has exactly these keys, and no duplicate keys:
+
+```json
+{
+  "profile": "evaluation-v1-handoff",
+  "store_id": "<store_id from evaluation.json>",
+  "instance_id": "<instance_id from evaluation.json>",
+  "listener_port": 48731,
+  "workers": [{"worker_id": "w_planner-1", "secret": "<64 lowercase hex characters>"}],
+  "limits": {
+    "attempts_per_assignment": 3, "checkpoints_per_attempt": 16, "checkpoint_bytes": 16384,
+    "proposal_bytes": 32768, "lease_ms": 30000, "registered_workers_max": 2,
+    "worker_commands_in_flight": 1, "worker_transaction_ms": 250, "discovery_rows": 8,
+    "discovery_interval_ms": 500, "handoff_bytes": 8388608, "sweep_interval_ms": 5000,
+    "handoff_read_interval_ms": 2000
+  }
+}
+```
+
+`store_id` and `instance_id` must equal the marker's. `listener_port` is 1024–65535 and must be free on `127.0.0.1`. One or two workers; each `worker_id` matches `w_` followed by 1–32 of `a-z`, `0-9` or `-`; each secret is 64 lowercase hex characters (for example from `python -c "import secrets; print(secrets.token_hex(32))"`), and ids and secrets must be unique. The `limits` object must equal the values shown exactly; other values are refused. Never commit this file.
+
+**Start the backend.** Start it as for Slice 1 (one worker, no reload, evaluation or inspection mode). For a handoff store it also opens a private listener on `127.0.0.1:<listener_port>`, after the owner is ready and for the life of the process (also in inspection mode, where no new work is accepted). If the port is taken the backend does not start (`handoff_listener_port_unavailable`). A missing, changed or unreadable registration also stops the start. The listener serves only signed worker requests; user tokens are refused there and worker signatures are refused on the user API.
+
+**Start a worker.** Run it as its own process from an empty directory outside `data/`, with `PYTHONPATH` set to the repository root, an environment containing only the OS basics plus the three worker variables, and no `DEEPTUTOR_HOME`:
+
+```sh
+cd "$(mktemp -d)"   # an empty directory outside the data home
+env -i PATH="$PATH" PYTHONPATH=/path/to/repository PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+  AVEN_WORKER_ID=w_planner-1 AVEN_WORKER_SECRET=<the 64-hex secret> AVEN_LISTENER_PORT=48731 \
+  python -m deeptutor.workers.synthetic_planner
+```
+
+Add `--once` for a single discovery pass. The worker prints only `aven-worker:` lines to standard error. It refuses to run without all three variables and exits with: 0 normal, 64 bad environment, 70 its own guard stopped it, 71 the owner is read-only or the window ended, 72 the listener failed authentication, 73 the listener was unavailable. Stop it with SIGTERM to release its work cleanly; SIGKILL leaves its attempt to lapse.
+
+**What happens.** When a responsibility is accepted its planning unit is queued. The worker discovers it, claims it (an attempt with a fence number), writes up to three progress checkpoints and proposes a four-track plan (two research, one synthesis, one challenge). If a worker dies, its attempt lapses after the 30 s lease and the owner closes it; the next claim gets attempt 2, receives the verified checkpoints and continues. At most 3 attempts are made per scope; then the assignment shows blocked. Pause, cancel or a revision close the open attempt and stop new work; resume requeues work, reusing checkpoints, and a recorded proposal is never planned again. If the account is disabled or removed, the attempt is closed and no new claim is made. Owner restart closes every earlier attempt before any worker command is accepted. At most one worker command runs at a time, so a worker cannot starve a pause or cancel.
+
+**What the page shows.** In a selected responsibility's detail, a section titled as a synthetic planning exercise says the plan is not adopted or executed and the state above is unchanged. It lists, per scope version: assignment status, ownership (`active`, `expired`, `absent` or `unknown`), the fence number, the holder, last contact, last checkpoint, attempts with status, closing basis and usage, and any proposal marked "not adopted" with its four tracks and the U2 fixture limits labelled as author-proposed values. It shows when it was observed, re-reads about every 2 seconds while open (never faster), and marks a failed refresh as stale. `expired` means the lease lapsed and the owner has not yet recorded the closure; `unknown` is shown for an attempt still open after the evaluation window closed. With a plain tracking store the section is simply absent. The page offers no control for the handoff.
+
+**Run the handoff checks (Linux).** After Slice 1's prerequisites, from the repository root with the same qualified interpreter:
+
+```sh
+python scripts/verify_responsibility_slice.py --phase handoff-model --qualified-python "$(command -v python)"
+python scripts/verify_responsibility_slice.py --phase handoff-storage --qualified-python "$(command -v python)"
+python scripts/verify_responsibility_slice.py --phase handoff-http --qualified-python "$(command -v python)"
+python scripts/verify_responsibility_slice.py --phase handoff-process --qualified-python "$(command -v python)"
+```
+
+`--phase handoff` runs all four in order. `handoff-process` kills real processes and runs only on Linux; elsewhere it prints NOT RUN and exits non-zero, never a pass. It also tries an unprivileged-user probe and reports `run: passed`, `run: failed` or `not run: <reason>`, depending on whether the host allows it. No handoff browser audit is part of these instructions.
+
+**Limits of this evidence.**
+
+- The synthetic plan is not adopted. It proves a fenced, attributable handoff and recovery, not useful planning or any execution.
+- The shared secret is evaluation-grade: plain text in a file and in the worker's environment, readable by anyone who can read them as the same host user, with no revocation short of a new store. Connections are local only and are not encrypted; a local process that is not registered cannot sign, but this is not an operating-system isolation boundary.
+- The worker's import rules and audit hook show that it does not and is given no means to open the store or another host. Only the optional unprivileged probe shows it cannot open the store, and only where it ran.
+- Fencing and re-offering work after a lease expires is valid for owner-mediated work only, which is all this worker does. Work that can act outside the owner will need real stop evidence, and none exists yet.
+- Single host, one backend process, the Slice 1 qualified runtime. Not covered: unmediated workers, provider effects, plan adoption, other-channel parity, backup and restore, production availability.

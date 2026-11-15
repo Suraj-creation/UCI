@@ -70,3 +70,10 @@ All six existing locale catalogs en/zh/de/pl/fr/uk receive 69 responsibility key
 ## November 12, 2026 correction to the initial Slice 1 evidence
 
 The four new lifecycle keys are `criteriaGroup`, `criterion`, `addCriterion` and `removeCriterion`, all under `responsibilities.`. The latter numbered criterion and removal labels interpolate `{{number}}`. Each of the six catalogs now exposes 73 lifecycle entries. The original 69-entry contract and every preexisting catalog value are preserved.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding text and corrections remain unchanged. This dated addition describes the handoff keys; the independent implementation review and results record are still being completed.
+
+All six catalogs (en/zh/de/pl/fr/uk) gain 50 identical-key entries for the planning-handoff section. The keys are flat strings in each `app.json` under the prefix `responsibilitiesHandoff.` (for example `responsibilitiesHandoff.handoffTitle`), not under `responsibilities.`: a recorded deviation from the plan, which had named the existing `responsibilities` object. The 73 lifecycle entries and every earlier value are unchanged. Placeholders (`{{version}}`, `{{number}}`, `{{count}}`, `{{limit}}`, `{{time}}`, `{{worker}}` and the like) are identical across catalogs. No loader or fallback policy changed. [Feature](features-responsibilities.md).
