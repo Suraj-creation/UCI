@@ -20,6 +20,13 @@ export function useHandoff(gate: Qualified, selected: string, known: Summary) {
   const key = JSON.stringify([gate.owner, selected])
   const knownRef = useRef(known)
   const kick = useRef<(() => void) | null>(null)
+  // A fresh availability read hands in a new `gate` object for the same principal;
+  // that must not restart the reader, or the read floor would not hold.
+  const gateRef = useRef(gate)
+  const lastStart = useRef<{ key: string; at: number } | null>(null)
+  useEffect(() => {
+    gateRef.current = gate
+  }, [gate])
   useEffect(() => {
     knownRef.current = known
     kick.current?.()
@@ -27,11 +34,11 @@ export function useHandoff(gate: Qualified, selected: string, known: Summary) {
   useEffect(() => {
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
-    let startedAt = -Infinity
+    let startedAt = lastStart.current?.key === key ? lastStart.current.at : -Infinity
     let interval = HANDOFF_FLOOR_MS
     let shown: PlanningHandoff | null = null
     let reading = false
-    const live = () => !abort.signal.aborted && gate.current()
+    const live = () => !abort.signal.aborted && gateRef.current.current()
     const publish = (value: HandoffState) => live() && setState({ key, value })
     function schedule(delay: number) {
       clearTimeout(timer)
@@ -42,8 +49,9 @@ export function useHandoff(gate: Qualified, selected: string, known: Summary) {
       if (!live() || reading) return
       reading = true
       startedAt = Date.now()
+      lastStart.current = { key, at: startedAt }
       try {
-        const reply = await readPlanningHandoff(gate.owner, selected, abort.signal)
+        const reply = await readPlanningHandoff(gateRef.current.owner, selected, abort.signal)
         if (!live()) return
         if (reply.kind !== 'view') {
           publish({ status: 'hidden', view: null, stale: false, parentAhead: false })
@@ -76,12 +84,14 @@ export function useHandoff(gate: Qualified, selected: string, known: Summary) {
       // The feed advanced the parent: read at the earliest moment the floor allows.
       if (live() && !reading && shown) schedule(due())
     }
-    void read()
+    if (due() > 0) schedule(due())
+    else void read()
     return () => {
       abort.abort()
       clearTimeout(timer)
       kick.current = null
     }
-  }, [gate, selected, key])
+    // `key` covers the principal and the selection; `gate` is read through its ref.
+  }, [selected, key])
   return state?.key === key ? state.value : initial
 }

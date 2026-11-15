@@ -82,6 +82,19 @@ it('never reads more often than every 2 s', async () => {
   await flush(1)
   expect(fetch).toHaveBeenCalledTimes(4)
 })
+it('keeps the floor when a fresh availability read replaces the gate object', async () => {
+  const { update } = mount()
+  await flush()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  // Same principal, new object identity: as after each availability read or command.
+  update(summary(1), gate())
+  await flush(1)
+  update(summary(1), gate())
+  await flush(1998)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  await flush(1)
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
 it('re-reads after the feed advances the parent at the floor', async () => {
   fetch.mockImplementation(async () => view({ min_read_interval_ms: 3000 }))
   const { update } = mount(summary(1))
