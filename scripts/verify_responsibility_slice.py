@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 APP = ROOT / "tests/responsibility/evaluation_app.py"
 INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/companion_interaction_file_inventory_2026-11-12.json"
+# Slice 2 (planner handoff) inventory: its approved web creates also reach the private Next project.
+HANDOFF_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_02_file_inventory.json"
 OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
 # Optional explicit browser location for hosts without the pinned Playwright build.
 BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
@@ -178,10 +180,15 @@ def project_bytes(root, relative):
 def approved_creates():
     # The approved inventory names every new frontend file explicitly. Those that
     # exist reach the projection even while untracked. No untracked-tree scan.
-    rows = json.loads(INVENTORY.read_text(encoding="utf-8"))["files"]
-    return [Path(row["path"]) for row in rows
-            if row["action"] == "create" and row["path"].startswith("web/")
-            and os.path.lexists(ROOT / row["path"])]
+    rows = [row for inventory in (INVENTORY, HANDOFF_INVENTORY)
+            for row in json.loads(inventory.read_text(encoding="utf-8"))["files"]]
+    found = []
+    for row in rows:
+        path = Path(row["path"])
+        if (row["action"] == "create" and row["path"].startswith("web/")
+                and os.path.lexists(ROOT / row["path"]) and path not in found):
+            found.append(path)
+    return found
 
 
 def project_files(env, full=False):
@@ -636,20 +643,153 @@ def warm_pages(base, fixture, routes=None):
 COMPANION_PROJECTS = ("companion-desktop", "companion-mobile")
 # Each scenario starts one panel turn and three ordinary-composer turns (IndexedDB commit and two stale aborts).
 COMPANION_TURNS_PER_PROJECT = 4
+HANDOFF_PROJECTS = ("handoff-desktop", "handoff-mobile")
 
 
-def browser(python, env, home, companion=False):
+class WorkerGroup(PosixGroup):
+    """A synthetic planner worker in its own session; its output is an evidence log.
+
+    Reuses PosixGroup's reap-last group handling: the session leader is never
+    reaped before its process group is empty, so a group id cannot be reused.
+    """
+
+    def __init__(self, argv, env, log, cwd, hold):
+        with log.open("wb") as out:
+            self.process = subprocess.Popen(
+                list(map(str, argv)), cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT,
+                stdin=subprocess.PIPE if hold else subprocess.DEVNULL, start_new_session=True)
+        self.pid = self.process.pid
+        self.returncode = None
+        self.log = log
+        self.closed = False
+
+    def events(self, name):
+        found = []
+        for line in self.log.read_text(errors="replace").splitlines():
+            if line.startswith("FIXTURE "):
+                try:
+                    event = json.loads(line[len("FIXTURE "):])
+                except ValueError:
+                    continue
+                if event.get("event") == name:
+                    found.append(event)
+        return found
+
+    def kill(self, label):
+        """SIGKILL the whole group, then reap the leader. Idempotent."""
+        if not self.closed:
+            self.closed = True
+            self.close(label)
+            self.returncode = self.process.returncode
+        return self.returncode
+
+
+class HandoffControls:
+    """File-armed worker controls for the handoff browser scenario (signals from the page).
+
+    `handoff-start-a`: worker w_alpha (test fixture launcher: the real guard and loop) holding
+    after checkpoint 1; acknowledged once it holds. `handoff-kill-a`: SIGKILL its whole group.
+    `handoff-start-b`: the real `python -m deeptutor.workers.synthetic_planner --once` as w_beta.
+    `handoff-start-c`: the real worker as w_alpha again (nothing should be offered).
+    Each signal file is removed only after its action: that is the acknowledgement.
+    """
+
+    ACK_TIMEOUT = 90
+
+    def __init__(self, python, home, evidence):
+        self.python, self.home, self.evidence = python, home, evidence
+        fixture = json.loads((home / "handoff-fixture.json").read_text())
+        self.port, self.secrets = fixture["listener_port"], fixture["workers"]
+        self.workers, self.pending, self.runs = [], {}, 0
+
+    def launch(self, label, worker_id, real, *args):
+        # An empty working directory outside data/; no storage path, no DEEPTUTOR_HOME.
+        cwd = self.home / ("worker-cwd-" + label)
+        cwd.mkdir()
+        env = {k: os.environ[k] for k in OS_KEYS if k in os.environ}
+        env.update(PYTHONPATH=str(ROOT), PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1",
+                   AVEN_WORKER_ID=worker_id, AVEN_WORKER_SECRET=self.secrets[worker_id],
+                   AVEN_LISTENER_PORT=str(self.port))
+        argv = ([self.python, "-m", "deeptutor.workers.synthetic_planner"] if real
+                else [self.python, ROOT / "tests/responsibility/handoff_worker_fixture.py"]) + list(args)
+        print(json.dumps(dict(worker=label, argv=list(map(str, argv)), cwd=str(cwd))), flush=True)
+        worker = WorkerGroup(argv, env, self.evidence / f"worker-{label}.log", cwd, hold=not real)
+        worker.label, worker.real, worker.worker_id = label, real, worker_id
+        self.workers.append(worker)
+        return worker
+
+    def poll(self):
+        armed = lambda name: (self.home / name).exists()
+        if armed("handoff-start-a") and "start-a" not in self.pending:
+            self.runs += 1
+            started = self.launch(f"a{self.runs}", "w_alpha", False, "--once", "--hold-after-checkpoint", "1")
+            self.pending["start-a"] = (time.monotonic(), started, lambda w=started: bool(w.events("held")))
+        if armed("handoff-kill-a"):
+            victim = next(w for w in reversed(self.workers) if w.label.startswith("a"))
+            print("SIGKILL of worker", victim.label, "group", victim.pid, flush=True)
+            if victim.kill(victim.label) != -signal.SIGKILL:
+                raise RuntimeError(f"Worker {victim.label} was not SIGKILLed: {victim.returncode}")
+            (self.home / "handoff-kill-a").unlink()
+        for key, label, worker_id in (("start-b", "b", "w_beta"), ("start-c", "c", "w_alpha")):
+            if armed("handoff-" + key) and key not in self.pending:
+                started = self.launch(f"{label}{self.runs}", worker_id, True, "--once")
+                # A real worker is acknowledged only when it has exited cleanly (`--once`).
+                self.pending[key] = (time.monotonic(), started, lambda w=started: w.poll() == 0)
+        for key, (since, waiting, ready) in list(self.pending.items()):
+            if ready():
+                (self.home / ("handoff-" + key)).unlink()
+                del self.pending[key]
+            elif waiting.poll() is not None or time.monotonic() - since > self.ACK_TIMEOUT:
+                raise RuntimeError(f"Worker {waiting.label} did not reach its acknowledged state ({key}); "
+                                   f"exit {waiting.returncode}, inspect {waiting.log}")
+
+    def verify(self):
+        """Every real worker exited 0 with no guard denial; every killed worker died by SIGKILL."""
+        for worker in self.workers:
+            if worker.real:
+                code = worker.wait(60)
+                text = worker.log.read_text(errors="replace")
+                print("Worker", worker.label, worker.worker_id, "exit", code, "guard denials",
+                      text.count("aven-worker-guard: denied"), flush=True)
+                if code != 0 or "aven-worker-guard: denied" in text:
+                    raise RuntimeError(f"Worker {worker.label} failed ({code}); inspect {worker.log}")
+            elif worker.kill(worker.label) != -signal.SIGKILL:
+                raise RuntimeError(f"Fixture worker {worker.label} was not killed by SIGKILL")
+        if self.pending or any((self.home / f"handoff-{k}").exists() for k in ("start-a", "kill-a", "start-b", "start-c")):
+            raise RuntimeError("Unacknowledged handoff signal")
+
+    def close(self):
+        failures = []
+        for worker in reversed(self.workers):
+            try:
+                worker.kill(worker.label)
+            except BaseException as error:  # reap every group even if one cannot be stopped
+                failures.append(f"{worker.label}: {error}")
+        if failures:
+            raise RuntimeError("Worker groups did not stop: " + "; ".join(failures))
+
+
+def browser(python, env, home, companion=False, handoff=False):
     reject_dotenv()
     if env.get("PW_CHROMIUM_PATH") and not os.path.isfile(env["PW_CHROMIUM_PATH"]):
         raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
     # Only the explicit opt-in phase starts the separate companion fixture mode.
     fixture_args = ["--mode", "companion"] if companion else []
-    projects = COMPANION_PROJECTS if companion else ("responsibilities-desktop", "responsibilities-mobile")
+    projects = (COMPANION_PROJECTS if companion else
+                HANDOFF_PROJECTS if handoff else ("responsibilities-desktop", "responsibilities-mobile"))
     evidence = Path(tempfile.mkdtemp(prefix="aven-browser-evidence-")).resolve()
     print("Retained browser evidence", evidence, flush=True)
     backend_port, frontend_port = port(), port()
     while frontend_port == backend_port:
         frontend_port = port()
+    bootstrap_args, serve_args = fixture_args, fixture_args
+    if handoff:
+        # A version 2 store: the registration is the operator act before the first start.
+        listener_port = port()
+        while listener_port in (backend_port, frontend_port):
+            listener_port = port()
+        bootstrap_args = ["--handoff", "--listener-port", str(listener_port)]
+        serve_args = ["--handoff"]
     backend_base = f"http://127.0.0.1:{backend_port}"
     frontend_base = f"http://127.0.0.1:{frontend_port}"
     settings = home / "data/user/settings"
@@ -660,7 +800,7 @@ def browser(python, env, home, companion=False):
         frontend_port=frontend_port, next_public_api_base=backend_base,
     )))
     (settings / "auth.json").write_text(json.dumps({"enabled": True, "cookie_secure": False}))
-    run([python, APP, "bootstrap", *fixture_args], env)
+    run([python, APP, "bootstrap", *bootstrap_args], env)
     fixture = json.loads((home / "browser-fixture.json").read_text())
     marker = home / "data/system/aven/evaluation.json"
     original = json.loads(marker.read_text())
@@ -676,13 +816,18 @@ def browser(python, env, home, companion=False):
         generation += 1
         return backend_scope.enter_context(backend_generation(
             python, env, home, backend_port, backend_base, fixture["instance"],
-            evidence / f"backend-{generation}.log", fixture_args,
+            evidence / f"backend-{generation}.log", serve_args,
         ))
 
     with ExitStack() as stack:
         project, overrides = stack.enter_context(next_inputs(env, evidence))
         stack.callback(backend_scope.close)
         backend = start()
+        controls = None
+        if handoff:
+            # Registered before the web processes so workers are always reaped first.
+            controls = HandoffControls(python, home, evidence)
+            stack.callback(controls.close)
         if json.loads(marker.read_text()) != {**original, "initialization": "ready"}:
             raise RuntimeError("Owner changed the declared profile or failed to initialize")
         (evidence / "profile-ready.json").write_bytes(marker.read_bytes())
@@ -728,6 +873,8 @@ def browser(python, env, home, companion=False):
                 if digest(marker) != ready:
                     raise RuntimeError("Restart altered evaluation epoch/expiry/limits")
                 restart.unlink()
+            if controls:
+                controls.poll()
             if backend.poll() is not None or frontend.poll() is not None:
                 raise RuntimeError("Owned browser service exited unexpectedly")
             time.sleep(.15)
@@ -750,6 +897,18 @@ def browser(python, env, home, companion=False):
                     print("Companion counters", name, json.dumps(values), flush=True)
         if playwright.returncode or stats["expected"] != 2 or any(stats[k] for k in ("flaky", "skipped", "unexpected")):
             raise RuntimeError(f"Browser acceptance failed. Inspect {result}")
+        if controls:
+            controls.verify()
+    if handoff:
+        # The owner has exited: its summary is the final word on outbound sockets,
+        # owner-side process creation and the listener/owner shutdown order.
+        summary = json.loads((home / "handoff-fixture-summary.json").read_text())
+        shutil.copyfile(home / "handoff-fixture-summary.json", evidence / "handoff-fixture-summary.json")
+        print("Handoff fixture summary", summary, flush=True)
+        if (summary["outbound_attempts"] or summary["process_actions"]
+                or summary["listener"] != ["127.0.0.1", listener_port]
+                or summary["lifecycle"] != ["listener_started", "listener_closed", "owner_closed"]):
+            raise RuntimeError(f"Handoff fixture summary rejected. Inspect {evidence}")
     if companion:
         # The fixture process has exited: its own summary is the final word on
         # outbound attempts, the restored scoped patches and the engine leaf.
@@ -759,6 +918,60 @@ def browser(python, env, home, companion=False):
         if (summary["outbound_attempts"] or summary["patches_restored"] is not True
                 or summary["engine_turns"] != COMPANION_TURNS_PER_PROJECT * len(projects)):
             raise RuntimeError(f"Companion fixture summary rejected. Inspect {evidence}")
+
+
+HANDOFF_PHASES = ("handoff-model", "handoff-storage", "handoff-http", "handoff-process")
+
+
+def unprivileged_probe(python, env):
+    """Optional harness step (never a pytest case, since any skip fails the run).
+
+    Records `run: passed`, `run: failed` (the phase fails) or `not run: <reason>`.
+    """
+    output = subprocess.run([python, "tests/responsibility/test_handoff_process.py", "unprivileged-probe"],
+                            cwd=ROOT, env=env, capture_output=True, text=True, timeout=600)
+    lines = [line for line in output.stdout.splitlines() if line.startswith("UNPRIVILEGED_PROBE ")]
+    if output.returncode or len(lines) != 1:
+        print(output.stdout[-4000:], output.stderr[-4000:], flush=True)
+        print("Unprivileged probe: run: failed (harness error)", flush=True)
+        raise RuntimeError("Unprivileged probe failed to run")
+    result = json.loads(lines[0][len("UNPRIVILEGED_PROBE "):])
+    detail = json.dumps({k: v for k, v in result.items() if k != "status"})
+    if result["status"] == "not run":
+        print(f"Unprivileged probe: not run: {result['reason']}", flush=True)
+    elif result["status"] == "passed":
+        print(f"Unprivileged probe: run: passed {detail}", flush=True)
+    else:
+        print(f"Unprivileged probe: run: failed {detail}", flush=True)
+        raise RuntimeError("Unprivileged probe failed")
+    return result
+
+
+def handoff(phase, python, env):
+    """Slice 2 groups (plan section 9): junit and fail-on-skip as every other phase."""
+    base = "tests/responsibility/"
+    if phase == "handoff-model":
+        tests(python, env, base + "test_handoff_domain.py", base + "test_handoff_wire.py",
+              base + "test_planner_worker.py", "--confcutdir=" + base)
+        tests(python, env, "tests/architecture/test_import_boundaries.py", "--confcutdir=tests/architecture")
+        return
+    if phase == "handoff-process" and not sys.platform.startswith("linux"):
+        # Kill evidence (SIGKILL, process groups) is Linux evidence only; never a pass elsewhere.
+        print(f"handoff-process: NOT RUN: kill evidence requires Linux (host {sys.platform})", flush=True)
+        raise SystemExit(2)
+    preflight(python, env)
+    if phase == "handoff-storage":
+        names = ["ledger", "registration", "owner", "access"]
+    elif phase == "handoff-http":
+        names = ["listener", "http", "compat"]
+    else:
+        names = ["process"]
+    tests(python, env, *(base + "test_handoff_" + n + ".py" for n in names),
+          "--confcutdir=" + base, "--require-qualified-storage")
+    if phase == "handoff-http":
+        tests(python, env, "tests/api/test_canonical_route_surface.py", "--confcutdir=tests/api")
+    if phase == "handoff-process":
+        unprivileged_probe(python, env)
 
 
 def qualified_interpreter(path):
@@ -775,7 +988,8 @@ def qualified_interpreter(path):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser"],
+    p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser",
+                                       "handoff-browser", *HANDOFF_PHASES, "handoff"],
                    required=True)
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
@@ -783,9 +997,16 @@ def main():
     if a.check and a.phase != "contracts":
         p.error("--check applies to the contracts phase")
     python = qualified_interpreter(a.qualified_python)
+    if a.phase == "handoff" or a.phase in HANDOFF_PHASES:
+        # `handoff` runs every Slice 2 group in order, each in its own fresh home.
+        for phase in (HANDOFF_PHASES if a.phase == "handoff" else (a.phase,)):
+            with fresh_home() as home:
+                print("Phase", phase, flush=True)
+                handoff(phase, python, environment(home))
+        return
     with fresh_home() as home:
         env = environment(home)
-        if a.phase in ("storage", "http", "browser", "companion-browser"):
+        if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser"):
             preflight(python, env)
         base = "tests/responsibility/"
         if a.phase == "model":
@@ -799,6 +1020,12 @@ def main():
                   "--confcutdir=" + base, "--require-qualified-storage")
         elif a.phase == "contracts":
             contracts(python, env, a.check)
+        elif a.phase == "handoff-browser":
+            if not sys.platform.startswith("linux"):
+                # SIGKILL of a process group is Linux evidence; never a pass elsewhere.
+                print(f"handoff-browser: NOT RUN: kill evidence requires Linux (host {sys.platform})", flush=True)
+                raise SystemExit(2)
+            browser(python, env, home, handoff=True)
         else:
             browser(python, env, home, a.phase == "companion-browser")
 

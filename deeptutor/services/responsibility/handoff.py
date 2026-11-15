@@ -79,15 +79,22 @@ def worker_command_fingerprint(worker_id: str, envelope: WorkerCommandEnvelope) 
 
     Excludes the command id (the key), the worker instance, owner incarnation,
     wire sequence and signature, so a retry under a new instance after an owner
-    restart still finds its original. Payloads enter only through their digest.
+    restart still finds its original. Payloads enter through their digest as
+    computed here, beside the claimed one: a changed payload under the original
+    claimed digest is a conflict, never a duplicate.
     """
     command = WorkerCommandEnvelope.model_validate(envelope.model_dump(mode="json")).command
-    return payload_digest({
+    value = {
         "v": 1, "worker_id": worker_id, "operation": command.operation,
         "assignment_id": command.assignment_id,
         "attempt_no": getattr(command, "attempt_no", None), "fence": getattr(command, "fence", None),
         "seq": getattr(command, "seq", None), "digest": getattr(command, "digest", None),
-    })
+    }
+    if command.operation == "checkpoint":
+        value["payload_digest"] = payload_digest(command.payload)
+    elif command.operation == "propose_plan":
+        value["payload_digest"] = payload_digest(command.plan.model_dump(mode="json"))
+    return payload_digest(value)
 
 
 def close(basis: str | None) -> str:

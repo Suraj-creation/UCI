@@ -757,3 +757,105 @@ async def test_controls_meet_queue_deadline_under_max_rate_worker_load(
     finally:
         stop.set()
         await owner.close()
+
+
+@pytest.mark.asyncio
+async def test_hello_rate_limited_per_worker_at_discovery_interval(tmp_path, v2):
+    """Review I1: a registered worker cannot register instances back to back."""
+    from deeptutor.services.responsibility.owner import OwnerError
+
+    v2()
+    clock = Clock()
+    owner = owner_v(tmp_path, clock=clock)
+    await owner.start()
+    try:
+        first = await owner.worker_hello("w_alpha")
+        with pytest.raises(OwnerError, match="discovery_rate_limited") as limited:
+            await owner.worker_hello("w_alpha")
+        assert limited.value.outcome == "not_applied"
+        assert owner._instances == {first.instance_id: "w_alpha"}
+        await owner.worker_hello("w_beta")  # per worker
+        clock.offset += 0.5
+        assert (await owner.worker_hello("w_alpha")).instance_id != first.instance_id
+    finally:
+        await owner.close()
+
+
+@pytest.mark.asyncio
+async def test_sweep_closes_open_attempt_left_without_lease(tmp_path, v2, monkeypatch):
+    """Review M4: commit succeeded, the reply was unknown and no lease was granted."""
+    from deeptutor.services.responsibility.ledger import LedgerError, SQLiteLedger
+
+    v2()
+    clock = Clock()
+    owner = owner_v(tmp_path, clock=clock)
+    original = SQLiteLedger.worker_execute
+
+    def committed_then_unknown(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        raise LedgerError("storage_outcome_unknown", outcome="unknown")
+
+    await owner.start()
+    try:
+        record, aid = await admitted(owner)
+        proof = await hello(owner)
+        monkeypatch.setattr(SQLiteLedger, "worker_execute", committed_then_unknown)
+        with pytest.raises(Exception, match="storage_outcome_unknown"):
+            await owner.worker_command(proof, claim(aid))
+        monkeypatch.setattr(SQLiteLedger, "worker_execute", original)
+        assert (aid, 1) not in owner._leases.snapshot(clock())
+        assert (await view_of(owner, record)).attempts[0].status == "open"
+        clock.offset += 6  # one sweep interval; the lease would not even have lapsed
+        deadline = time.monotonic() + 10
+        while (current := await view_of(owner, record)).attempts[0].status == "open":
+            assert time.monotonic() < deadline, "stranded attempt never swept"
+            await asyncio.sleep(0.05)
+        assert (current.status, current.ownership) == ("queued", "absent")
+        assert [(a.status, a.close_basis) for a in current.attempts] == [
+            ("interrupted", "lease_expired_fenced")
+        ]
+    finally:
+        await owner.close()
+
+
+@pytest.mark.asyncio
+async def test_discovery_checks_and_worker_reads_use_the_worker_budget(tmp_path, v2, monkeypatch):
+    """Review M5: account checks stop when the 250 ms worker budget is spent,
+    and every worker-path read runs under the worker transaction budget."""
+    from deeptutor.services.responsibility.ledger import SQLiteLedger
+
+    v2(uids=("u_one", "u_two", "u_three"))
+    clock = Clock()
+    access = FakeAccess()
+    owner = owner_v(tmp_path, access=access, clock=clock)
+    handles = [str(uuid4()) for _ in range(3)]
+    monkeypatch.setattr(SQLiteLedger, "discover_candidates", lambda self, limit: tuple(
+        (h, uid, "") for h, uid in zip(handles, ("u_one", "u_two", "u_three"))))
+    slow = access.current_account
+
+    @contextmanager
+    def current_account(account_id, workspace_id, *, write):
+        clock.offset += 0.3  # each native check spends more than the whole budget
+        with slow(account_id, workspace_id, write=write):
+            yield
+
+    access.current_account = current_account
+    budgets = []
+    transaction = SQLiteLedger._transaction
+
+    def recorded(self, *, write, budget_ms=None):
+        budgets.append((write, budget_ms))
+        return transaction(self, write=write, budget_ms=budget_ms)
+
+    await owner.start()
+    try:
+        proof = await hello(owner)
+        monkeypatch.setattr(SQLiteLedger, "_transaction", recorded)
+        assert (await owner.worker_discover(proof)).handles == (handles[0],)
+        assert [call[0] for call in access.calls] == ["u_one"]
+        await owner.worker_command(proof, claim(str(uuid4())))
+        with pytest.raises(Exception, match="original_unresolved"):
+            await owner.worker_result(proof, str(uuid4()))
+    finally:
+        await owner.close()
+    assert budgets and all(budget == 250 for _, budget in budgets), budgets

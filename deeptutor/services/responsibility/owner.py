@@ -180,6 +180,7 @@ class ResponsibilityOwner:
         self._renewals = Counter()
         self._instances = {}
         self._discovery = {}
+        self._hellos = {}  # worker_id -> monotonic time of its last registered hello
         self._next_sweep = None
 
     @property
@@ -568,11 +569,18 @@ class ResponsibilityOwner:
                 self._check_registration(current)
                 if current.read_only(self.mode):
                     return
-                expired = self._leases.expired(self._monotonic())
-                if not expired:
-                    return
+                now = self._monotonic()
+                expired, leased = self._leases.expired(now), self._leases.snapshot(now)
                 with self._ledger_context():
                     try:
+                        # An open attempt of this incarnation without a lease
+                        # (its grant was lost after the commit) is swept too.
+                        stranded = frozenset(
+                            key for key in self._ledger.open_attempt_keys() if key not in leased
+                        )
+                        expired = expired | stranded
+                        if not expired:
+                            return
                         closed = self._ledger.sweep_expired(expired, dict(self._renewals))
                         self._drop(closed)
                         self._ledger.checkpoint()
@@ -697,6 +705,10 @@ class ResponsibilityOwner:
         def run(job):
             if worker_id not in self._registration.worker_ids:
                 raise OwnerError("worker_credential_required")
+            last, now = self._hellos.get(worker_id), self._monotonic()
+            interval = self._registration.limits.discovery_interval_ms / 1000
+            if last is not None and now - last < interval:
+                raise OwnerError("discovery_rate_limited")
             instance_id = str(uuid4())
             try:
                 result = self._ledger.register_instance(self._worker(worker_id, instance_id), worker_id)
@@ -706,6 +718,7 @@ class ResponsibilityOwner:
                 job.write_may_have_applied = True
                 raise
             job.write_may_have_applied = True
+            self._hellos[worker_id] = now
             for instance, owner in list(self._instances.items()):
                 if owner == worker_id:
                     del self._instances[instance]
@@ -728,12 +741,17 @@ class ResponsibilityOwner:
             if state[0] is not None and now - state[0] < limits.discovery_interval_ms / 1000:
                 raise OwnerError("discovery_rate_limited")
             state[0], state[1] = now, state[1] + 1
+            # Account checks share the worker transaction budget: once it is
+            # spent, return the handles checked so far (at least one check).
+            deadline = now + limits.worker_transaction_ms / 1000
             handles, verdicts = [], {}
             for assignment_id, account_id, workspace_id in self._ledger.discover_candidates(
                 self.profile.limits["history_max"]
             ):
                 scope = (account_id, workspace_id)
                 if scope not in verdicts:
+                    if verdicts and self._monotonic() >= deadline:
+                        break
                     try:
                         with self._recheck(account_id, workspace_id, write=True):
                             verdicts[scope] = True

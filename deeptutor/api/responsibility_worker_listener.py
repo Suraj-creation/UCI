@@ -4,7 +4,10 @@ A separate ASGI application on its own 127.0.0.1 socket, never mounted on the
 public application. Before anything reaches the owner worker port, a request
 must name a registered worker, carry no user credential, fit the body cap and
 carry a valid HMAC signature with a sequence strictly greater than the last one
-accepted for its instance. Every response to a registered worker is signed,
+accepted for its instance. Sequences are kept only for instances this
+listener said hello to (at most one live instance per registered worker); a
+challenge is single-use, one per worker, and expires after `queue_wait_ms`.
+Every response to a registered worker is signed,
 errors included; unknown workers and malformed headers get an unsigned 401.
 """
 
@@ -16,6 +19,7 @@ import os
 import re
 import secrets
 import socket
+import time
 
 from pydantic import ValidationError
 import uvicorn
@@ -57,6 +61,7 @@ _STATUS = {
     "invalid_request": 422,
     "discovery_rate_limited": 429,
 }
+_clock = time.monotonic
 _COMMANDS = {"claim": "claim", "checkpoint": "checkpoint", "propose-plan": "propose_plan", "release": "release"}
 
 
@@ -133,7 +138,9 @@ class WorkerListenerApp:
     def __init__(self, owner, binding, body_limit: int):
         self._owner, self._secrets = owner, dict(binding.secrets)
         self._body_limit = body_limit
-        self._challenges: dict[str, str] = {}
+        self._challenge_s = owner.profile.limits["queue_wait_ms"] / 1000
+        # worker_id -> (challenge, monotonic expiry); one outstanding per worker.
+        self._challenges: dict[str, tuple[str, float]] = {}
         # instance_id -> [worker_id, last accepted sequence]
         self._sequences: dict[str, list] = {}
 
@@ -191,9 +198,10 @@ class WorkerListenerApp:
         if operation == "hello":
             return await self._hello(exchange, body)
         entry = self._sequences.get(exchange.instance_id)
-        if entry is not None and entry[0] != worker_id:
+        if entry is None or entry[0] != worker_id:
+            # Never helloed here (or retired by a later hello): not recorded.
             return exchange.error("stale_instance")
-        if entry is not None and exchange.sequence <= entry[1]:
+        if exchange.sequence <= entry[1]:
             return exchange.error("sequence_replayed")
         # Recorded before dispatch: a retry of the same command needs a new sequence.
         self._sequences[exchange.instance_id] = [worker_id, exchange.sequence]
@@ -228,12 +236,16 @@ class WorkerListenerApp:
         if request is None or request.worker_id != exchange.worker_id:
             return exchange.error("invalid_request")
         challenge = secrets.token_hex(32)
-        self._challenges[exchange.worker_id] = challenge  # replaces an earlier one
+        # Replaces an earlier one, so at most one per registered worker.
+        self._challenges[exchange.worker_id] = (challenge, _clock() + self._challenge_s)
         return exchange.reply(200, _json(ChallengeResult(challenge=challenge).model_dump(mode="json")))
 
     async def _hello(self, exchange, body):
         outstanding = self._challenges.get(exchange.worker_id)
-        if outstanding is None or not hmac.compare_digest(outstanding, exchange.challenge):
+        if outstanding is not None and _clock() >= outstanding[1]:
+            del self._challenges[exchange.worker_id]  # expired
+            outstanding = None
+        if outstanding is None or not hmac.compare_digest(outstanding[0], exchange.challenge):
             return exchange.error("challenge_invalid")
         del self._challenges[exchange.worker_id]  # single use
         if self._parse(HelloRequest, body) is None:

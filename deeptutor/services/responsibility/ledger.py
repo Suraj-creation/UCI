@@ -279,6 +279,9 @@ _ATTEMPT_COLUMNS = (
     "discovery_calls", "checkpoint_count", "checkpoint_bytes", "opened_at", "last_contact_at",
     "closed_at",
 )
+# Fixed budget charge per handoff record row (above its stored row and index
+# size), so rows without payload still spend the handoff budget (review I1).
+_HANDOFF_ROW_BYTES = 256
 _HANDOFF_RECORDS = (
     "worker_instances", "planning_assignments", "planning_attempts", "planning_checkpoints",
     "worker_receipts",
@@ -1377,8 +1380,24 @@ class SQLiteLedger:
         )
 
     def _handoff_capacity(self):
-        # Worker writes only; owner-originated writes are counted, never refused.
-        if self._run("SELECT payload_bytes FROM handoff_usage")[0][0] > self.handoff.limits.handoff_bytes:
+        """Worker writes only; owner-originated writes are counted, never refused.
+
+        Budget charge = payload bytes + a fixed cost per handoff row.
+        """
+        payload, rows = self._run("SELECT payload_bytes,row_count FROM handoff_usage")[0]
+        if payload + rows * _HANDOFF_ROW_BYTES > self.handoff.limits.handoff_bytes:
+            raise LedgerError("handoff_capacity_exhausted")
+
+    def _worker_share(self, worker_id):
+        """A worker's own instances and receipts stay within its equal share of
+        the handoff budget, so one misbehaving worker cannot spend another's."""
+        receipts, nbytes = self._run(
+            "SELECT count(*),coalesce(sum(length(CAST(result_json AS BLOB))),0) FROM worker_receipts WHERE worker_id=?",
+            (worker_id,),
+        )[0]
+        instances = self._run("SELECT count(*) FROM worker_instances WHERE worker_id=?", (worker_id,))[0][0]
+        share = self.handoff.limits.handoff_bytes // len(self.handoff.worker_ids)
+        if nbytes + (receipts + instances) * _HANDOFF_ROW_BYTES > share:
             raise LedgerError("handoff_capacity_exhausted")
 
     def _set_assignment(self, assignment_id, status, reason, stamp, *, fence=0, attempts=0):
@@ -1562,6 +1581,7 @@ class SQLiteLedger:
                 "worker_instances", (worker.instance_id, worker_id, self.owner_incarnation, self._now(), 0)
             )
             self._handoff_capacity()
+            self._worker_share(worker_id)
             return HelloResult(
                 worker_id=worker_id,
                 instance_id=worker.instance_id,
@@ -1612,13 +1632,26 @@ class SQLiteLedger:
                     self._close_attempt(attempt, "lease_expired_fenced", stamp, renewals)
             return keys
 
+    def open_attempt_keys(self) -> frozenset:
+        """(assignment_id, attempt_no) of this incarnation's open attempts; the
+        sweep closes any of them that holds no in-memory lease."""
+        self._handoff_check()
+        with self._transaction(write=False, budget_ms=self.handoff.limits.worker_transaction_ms):
+            return frozenset(
+                (row[0], row[1])
+                for row in self._run(
+                    "SELECT assignment_id,attempt_no FROM planning_attempts WHERE status='open' AND owner_incarnation=?",
+                    (self.owner_incarnation,),
+                )
+            )
+
     def discover_candidates(self, limit: int) -> tuple:
         """(assignment_id, account_id, workspace_id) of queued assignments on
         eligible parents; the owner filters accounts and releases handles only."""
         self._handoff_check()
         if type(limit) is not int or not 1 <= limit <= MAX_INTEGER:
             raise LedgerError("invalid_discovery_bounds")
-        with self._transaction(write=False):
+        with self._transaction(write=False, budget_ms=self.handoff.limits.worker_transaction_ms):
             return tuple(
                 tuple(row)
                 for row in self._run(
@@ -1630,7 +1663,7 @@ class SQLiteLedger:
     def assignment_identity(self, assignment_id: str) -> tuple | None:
         """Immutable (account_id, workspace_id, responsibility_id, scope_version)."""
         self._handoff_check()
-        with self._transaction(write=False):
+        with self._transaction(write=False, budget_ms=self.handoff.limits.worker_transaction_ms):
             rows = self._run(
                 "SELECT account_id,workspace_id,responsibility_id,scope_version FROM planning_assignments WHERE assignment_id=?",
                 (assignment_id,),
@@ -1665,7 +1698,7 @@ class SQLiteLedger:
         """Original disposition; a missing receipt is unknown, never not-applied."""
         self._handoff_check()
         try:
-            with self._transaction(write=False):
+            with self._transaction(write=False, budget_ms=self.handoff.limits.worker_transaction_ms):
                 receipt = self._worker_receipt(worker_id, command_id)
                 if receipt is None:
                     raise LedgerError("original_unresolved", outcome="unknown")
@@ -1764,6 +1797,7 @@ class SQLiteLedger:
                 text,
             )
             self._handoff_capacity()
+            self._worker_share(worker.worker_id)
             return WorkerOutcome(self._materialise(result, False), False, frozenset(closed), granted)
 
     def _worker_apply(

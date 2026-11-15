@@ -1,4 +1,12 @@
-"""Audit-hook guard: deny by allowlist, exit 70 on any storage, network or process effect.
+"""Audit-hook guard: deny by allowlist, exit 70 after a one-line stderr reason.
+
+Denied: opening any file for writing, or for reading outside the allowed
+roots; deleting, renaming, linking, truncating, changing the mode, owner or
+times of, or creating or removing a directory at any path (the `os.*` and
+`shutil.*` audit events below); listing a directory outside the allowed roots;
+`sqlite3.connect`; any socket other than 127.0.0.1:<listener port>, binding
+and name lookups; process creation, exec, fork and `ctypes`. Effects that
+raise no audit event (for example on an already-open descriptor) are not seen.
 
 Installed by `__main__` before any other import. The hook cannot be removed
 for the life of the process.
@@ -26,6 +34,14 @@ _DENIED_EVENTS = {
     "socket.gethostbyaddr": "name lookup",
     "socket.getnameinfo": "name lookup",
 }
+# Filesystem mutations: denied at any path, as write opens are.
+_MUTATIONS = frozenset({
+    "os.remove", "os.rename", "os.link", "os.symlink", "os.truncate", "os.chmod", "os.chown",
+    "os.chflags", "os.lchflags", "os.utime", "os.mkdir", "os.rmdir", "os.setxattr", "os.removexattr",
+    "shutil.rmtree", "shutil.move", "shutil.copyfile", "shutil.copymode", "shutil.copystat",
+    "shutil.copytree", "shutil.chown", "shutil.make_archive", "shutil.unpack_archive",
+})
+_LISTINGS = frozenset({"os.listdir", "os.scandir"})
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
 _LOOPBACK = "127.0.0.1"
 
@@ -51,6 +67,12 @@ def install(listener_port: int, allowed_roots) -> None:
     def check(event: str, args: tuple) -> None:
         if event in _DENIED_EVENTS:
             deny(_DENIED_EVENTS[event])
+        if event in _MUTATIONS:
+            deny(event)
+        if event in _LISTINGS:
+            path = args[0] if args and args[0] is not None else "."
+            if not isinstance(path, int) and not within(path):
+                deny(event + " " + os.fsdecode(path))
         if event == "open":
             path, mode, flags = args[0], args[1], args[2]
             if isinstance(path, int):

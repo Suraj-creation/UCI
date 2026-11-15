@@ -7,12 +7,15 @@ contract with the shared wire module; the real listener is tested elsewhere.
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import import_module
 from pathlib import Path
+import contextlib
 import json
 import os
+import shutil
 import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import uuid
 
@@ -660,7 +663,11 @@ def test_guard_terminates_on_open_outside_allowlist(tmp_path):
 
 
 def test_guard_terminates_on_socket_to_other_address(tmp_path):
-    with socket.socket() as listener, socket.socket() as other:
+    # AF_UNIX paths are limited to 107 bytes; a long TMPDIR must not turn the
+    # unix-socket case into an address error raised before the audit event.
+    short = Path(tempfile.mkdtemp(prefix="ag", dir="/tmp"))
+    with socket.socket() as listener, socket.socket() as other, contextlib.ExitStack() as cleanup:
+        cleanup.callback(shutil.rmtree, short, True)
         listener.bind(("127.0.0.1", 0))
         other.bind(("127.0.0.1", 0))
         listener.listen(1)
@@ -671,11 +678,36 @@ def test_guard_terminates_on_socket_to_other_address(tmp_path):
             f"import socket\ns = socket.socket()\ns.connect(('127.0.0.1', {other_port}))",
             "import socket\nsocket.create_connection(('203.0.113.9', 80))",
             "import socket\nsocket.getaddrinfo('example.com', 80)",
-            f"import socket\ns = socket.socket(socket.AF_UNIX)\ns.connect('{tmp_path}/x.sock')",
+            f"import socket\ns = socket.socket(socket.AF_UNIX)\ns.connect('{short}/x.sock')",
         ]
         for code in cases:
             result = run_guarded(code + "\nprint('survived')", tmp_path, port=port)
             assert result.returncode == 70 and "survived" not in result.stdout, code
+
+
+def test_guard_terminates_on_storage_effects_other_than_open(tmp_path):
+    """Delete, rename, truncate, chmod/chown, mkdir/rmdir and listing of the
+    data directory are denied without opening anything; nothing changes."""
+    home = tmp_path / "home"
+    data = home / "data"
+    (data / "empty").mkdir(parents=True)
+    store = data / "canonical.sqlite"
+    store.write_bytes(b"ledger")
+    before = sorted(str(p.relative_to(home)) for p in home.rglob("*"))
+    modes = (data.stat().st_mode, store.stat().st_mode)
+    for code in (
+        "os.listdir(DATA)", "list(os.scandir(DATA))", "os.remove(STORE)", "os.rename(STORE, STORE + '.x')",
+        "os.truncate(STORE, 0)", "os.chmod(DATA, 0o777)", "os.chown(STORE, -1, -1)",
+        "os.mkdir(DATA + '/new')", "os.rmdir(DATA + '/empty')", "import shutil\nshutil.rmtree(DATA)",
+    ):
+        prelude = f"DATA, STORE = {str(data)!r}, {str(store)!r}\n"
+        result = run_guarded(prelude + code + "\nprint('survived')", tmp_path, home=home)
+        assert result.returncode == 70 and "survived" not in result.stdout, (code, result.stderr)
+    assert sorted(str(p.relative_to(home)) for p in home.rglob("*")) == before
+    assert store.read_bytes() == b"ledger" and (data.stat().st_mode, store.stat().st_mode) == modes
+    # Listing inside the allowed roots (imports need it) still works.
+    listed = run_guarded("print(sorted(os.listdir('.')))", tmp_path)
+    assert listed.returncode == 0 and listed.stdout.strip() == "[]", listed.stderr
 
 
 @pytest.mark.parametrize("code", [

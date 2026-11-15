@@ -5,6 +5,7 @@ import { summary } from './fixtures/responsibilities'
 import {
   assignment,
   attempt,
+  attemptStamp,
   handoffView,
   plan,
   proposal,
@@ -113,4 +114,17 @@ test('accepts and flags a newer parent cut', () => {
   assert.ok(next)
   assert.equal(next.parentAhead, true)
   assert.equal(next.view.parent.last_seq, 2)
+})
+test('requires a checkpoint of at least one byte, as the backend schema does', () => {
+  const step = (bytes: number) =>
+    attempt({
+      checkpoints: [
+        { seq: 1, kind: 'progress', digest: 'a'.repeat(64), bytes, committed_at: attemptStamp },
+      ],
+    })
+  assert.equal(
+    parsed(handoffView({ assignments: [assignment({ attempts: [step(1)] })] })).assignments.length,
+    1
+  )
+  assert.throws(() => parsed(handoffView({ assignments: [assignment({ attempts: [step(0)] })] })))
 })

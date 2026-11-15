@@ -225,7 +225,7 @@ const attempt = object<HandoffAttempt>({
       seq: positive,
       kind: one('progress', 'plan_proposal'),
       digest,
-      bytes: nonnegative,
+      bytes: positive,
       committed_at: utc,
     }),
     0,

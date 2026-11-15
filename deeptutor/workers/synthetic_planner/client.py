@@ -87,11 +87,15 @@ class Client:
             response = connection.getresponse()
             payload = response.read(_MAX_RESPONSE + 1)
             status, signature = response.status, response.getheader("X-Aven-Signature")
+            declared = response.getheader("Content-Length")
         except (OSError, http.client.HTTPException) as error:
             raise _Lost() from error
         finally:
             connection.close()
         if len(payload) > _MAX_RESPONSE:
+            raise _Lost()
+        if declared is not None and (not declared.isdigit() or int(declared) != len(payload)):
+            # Cut short after the headers: a lost reply, never an impostor.
             raise _Lost()
         response_instance = self.instance_id if op not in ("hello", "challenge") else None
         parsed = None

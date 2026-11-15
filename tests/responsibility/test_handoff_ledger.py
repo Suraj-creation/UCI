@@ -1066,3 +1066,55 @@ def test_fault_before_and_after_each_handoff_bundle_component_rolls_back_or_keep
             ledger.worker_result("w_one", command.command_id)
         assert ledger.worker_execute(worker, command).result.outcome == "applied"
     assert claimed.fence == 1
+
+
+def test_hello_and_garbage_receipts_are_charged_and_bounded_per_worker(env):
+    """Review I1/M6: every handoff row is charged against the handoff budget and
+    each worker's instances and receipts are bounded by its share, so neither
+    repeated hello nor garbage commands can reach the whole-file limits."""
+    env.registration = replace(env.registration, limits=replace(env.registration.limits, handoff_bytes=16384))
+    ledger = env.make()
+    actor = env.actor(ledger)
+    result, aid = env.admitted(ledger, actor)
+    refused = None
+    for count in range(1, 200):
+        try:
+            flooder = env.hello(ledger)
+        except env.m.LedgerError as error:
+            refused = (count, error.code, error.outcome)
+            break
+    assert refused is not None and refused[0] < 100, refused
+    assert refused[1:] == ("handoff_capacity_exhausted", "not_applied")
+    instances = sql(ledger, "SELECT count(*) FROM worker_instances")[0][0]
+    with pytest.raises(env.m.LedgerError, match="handoff_capacity_exhausted"):
+        ledger.worker_execute(flooder, envelope("claim", uid()))
+    assert sql(ledger, "SELECT count(*) FROM worker_receipts")[0][0] == 0
+    assert sql(ledger, "SELECT count(*) FROM worker_instances")[0][0] == instances
+    # The other worker's share is intact, and user commands still apply.
+    other = env.hello(ledger, "w_two")
+    assert claim(env, ledger, other, aid).result.outcome == "applied"
+    for _ in range(100):
+        try:
+            ledger.worker_execute(other, envelope("claim", uid()))
+        except env.m.LedgerError as error:
+            assert error.code == "handoff_capacity_exhausted"
+            break
+    else:
+        raise AssertionError("garbage receipts were never bounded")
+    assert ledger.execute(actor, admit()).result.outcome == "applied"
+    assert ledger.execute(actor, control(result.record, "pause")).result.outcome == "applied"
+
+
+def test_changed_payload_with_original_claimed_digest_is_a_conflict(env):
+    """Review M1: the fingerprint uses the server-computed payload digest."""
+    ledger = env.make()
+    result, aid = env.admitted(ledger, env.actor(ledger))
+    worker = env.hello(ledger)
+    fence = claim(env, ledger, worker, aid).result.fence
+    command_id = uid()
+    first = checkpoint_env(aid, 1, fence, 1, payload={"step": 1}, command_id=command_id)
+    assert ledger.worker_execute(worker, first).result.outcome == "applied"
+    changed = checkpoint_env(aid, 1, fence, 1, payload={"step": "changed"},
+                             digest=payload_digest({"step": 1}), command_id=command_id)
+    with pytest.raises(env.m.LedgerError, match="command_conflict"):
+        ledger.worker_execute(worker, changed)

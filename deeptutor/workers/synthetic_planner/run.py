@@ -45,7 +45,9 @@ def _work(client, planner, hooks, stop, handle):
     hooks.before_write("claim")
     claimed = client.claim(handle)
     hooks.after_claim(claimed)
-    if claimed["outcome"] != "applied":
+    if claimed["outcome"] != "applied" or claimed.get("released_scope") is None:
+        # Not held: rejected, or an applied claim whose attempt has since been
+        # closed (owner restart, pause, expiry) and so releases no scope.
         return
     assignment, attempt, fence = claimed["assignment_id"], claimed["attempt_no"], claimed["fence"]
     lease_s = (claimed.get("lease_ms") or 30000) / 1000

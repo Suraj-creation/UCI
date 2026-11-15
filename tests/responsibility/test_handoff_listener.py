@@ -685,8 +685,10 @@ async def test_real_planner_client_interoperates_with_listener(served):
 
     client_module = import_module("deeptutor.workers.synthetic_planner.client")
     record, aid = await admitted(served.owner)
+    # The retry sleep advances the owner's injected clock instead of real time.
     client = client_module.Client("w_alpha", served.reg.secrets["w_alpha"], served.reg.port,
-                                  sleep=lambda seconds: None, retries=5)
+                                  sleep=lambda seconds: setattr(served.clock, "offset", served.clock.offset + seconds),
+                                  retries=5)
     hello = await threaded(client.challenge_hello)
     assert hello["worker_id"] == "w_alpha" and client.instance_id == hello["instance_id"]
     assert await threaded(client.discover) == [aid]
@@ -713,3 +715,37 @@ async def test_real_planner_client_interoperates_with_listener(served):
     impostor = client_module.Client("w_alpha", "12" * 32, served.reg.port, sleep=lambda s: None, retries=1)
     with pytest.raises(client_module.ImpostorError):
         await threaded(impostor.challenge_hello)
+
+
+@pytest.mark.asyncio
+async def test_challenge_expires_and_sequences_exist_only_for_helloed_instances(served, monkeypatch):
+    """Review M2/M3: a challenge is short-lived; the sequence table records no
+    instance the owner never registered and drops retired ones."""
+    from deeptutor.api import responsibility_worker_listener as module
+    from deeptutor.services.responsibility.owner import OwnerError
+
+    now = [1000.0]
+    monkeypatch.setattr(module, "_clock", lambda: now[0])
+    app = served.listener._server.config.app
+    worker = Raw(served.reg)
+    _, _, payload = await threaded(worker.challenge)
+    now[0] += served.owner.profile.limits["queue_wait_ms"] / 1000
+    status, _, payload, _ = await threaded(worker.hello, json.loads(payload)["challenge"])
+    assert status == 401 and code_of(payload) == ("challenge_invalid", "not_applied")
+    assert app._challenges == {}
+    await threaded(worker.hello)
+    assert set(app._sequences) == {worker.instance}
+    # An unknown instance is refused before the owner and never recorded, even
+    # when the owner would have refused for another reason.
+    served.port.faults["worker_discover"] = {"before": OwnerError("worker_busy")}
+    served.port.calls.clear()
+    stranger = Raw(served.reg)
+    stranger.instance, stranger.incarnation = str(uuid.uuid4()), worker.incarnation
+    status, _, payload, _ = await threaded(stranger.send, "discover", {"protocol_version": PROTOCOL})
+    assert status == 409 and code_of(payload) == ("stale_instance", "not_applied")
+    assert served.port.calls == [] and set(app._sequences) == {worker.instance}
+    served.port.faults.clear()
+    old = worker.instance
+    served.clock.offset += 1  # past the hello rate limit
+    await threaded(worker.hello)
+    assert set(app._sequences) == {worker.instance} and old not in app._sequences

@@ -32,7 +32,7 @@ Launch, from an empty working directory outside the data home, as `python -m dee
 | 72 | The listener's response was unsigned or signed wrongly (impostor). |
 | 73 | Listener unavailable after bounded retries, or a definite non-retryable refusal. |
 
-Wire contract: [api-responsibilities.md](api-responsibilities.md). The worker retries a lost reply with the same `command_id` and a new sequence, re-says hello after `stale_instance`/`stale_incarnation` and then looks up the original with `result` before repeating anything.
+Wire contract: [api-responsibilities.md](api-responsibilities.md). The worker retries a lost reply with the same `command_id` and a new sequence, re-says hello after `stale_instance`/`stale_incarnation` and then looks up the original with `result` before repeating anything. A reply shorter than its `Content-Length` is a lost reply; only a complete reply with a missing or wrong signature is an impostor (72). An applied claim that releases no scope (its attempt closed meanwhile) is not held: the loop returns to discovery.
 
 ## Depends on / used by
 
@@ -40,7 +40,7 @@ A module under `deeptutor.workers` may import only `deeptutor.workers.*` and thi
 
 ## Invariants
 
-- The guard is installed before the loop and planner code run and cannot be removed. It exits 70 (via `os._exit`, fail closed on its own errors) on `sqlite3.connect`, any file open for writing, any open outside its read roots (`sys.base_prefix`, `sys.prefix`, `sys.base_exec_prefix`, `deeptutor/workers`, the working directory), any socket other than `127.0.0.1:<listener port>`, bind, name lookup, process creation, exec, fork and `ctypes`; its module docstring lists the full event set, including filesystem mutation events. Effects that raise no audit event are not seen.
+- The guard is installed before the loop and planner code run and cannot be removed. It exits 70 (via `os._exit`, fail closed on its own errors) on `sqlite3.connect`, any file open for writing, any open outside its read roots (`sys.base_prefix`, `sys.prefix`, `sys.base_exec_prefix`, `deeptutor/workers`, the working directory), any socket other than `127.0.0.1:<listener port>`, bind, name lookup, process creation, exec, fork and `ctypes`; at any path, delete, rename, link, truncate, chmod/chown/utime, mkdir/rmdir and the matching `shutil.*` events; and directory listing outside its read roots. Its module docstring lists exactly this set. Effects that raise no audit event are not seen.
 - Strength: the import rule and the guard show the worker does not and is given no means to open storage or reach another host. Only an unprivileged-user probe, where the harness has the privilege, shows it cannot open the store; where that probe cannot run it is recorded as not run.
 - Every mutating command carries a canonical UUIDv4 `command_id`; it holds one command in flight; leases are renewed before a third of their length has passed.
 - A response is accepted only if signed over the request signature; an unsigned or wrongly signed reply is never retried.

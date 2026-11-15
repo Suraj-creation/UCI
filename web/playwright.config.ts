@@ -33,6 +33,7 @@ export default defineConfig({
         "**/e2e/multi-worker-turns.audit.ts",
         "**/e2e/responsibility-lifecycle.audit.ts",
         "**/e2e/companion.audit.ts",
+        "**/e2e/planning-handoff.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -48,6 +49,20 @@ export default defineConfig({
     {
       name: "responsibilities-mobile",
       testMatch: "**/e2e/responsibility-lifecycle.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "handoff-desktop",
+      testMatch: "**/e2e/planning-handoff.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        reducedMotion: "reduce",
+        ...browserLaunch,
+      },
+    },
+    {
+      name: "handoff-mobile",
+      testMatch: "**/e2e/planning-handoff.audit.ts",
       use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
     },
     {
