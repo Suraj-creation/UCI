@@ -35,24 +35,33 @@ The final browser evidence ran at `0519b796` in a Linux cloud container, on Chro
 
 This is **not** the pinned Chromium 143 or the Windows qualification.
 
-**The exact `npm run check` does not pass.** Its fast checks and the production build pass. `perf:check` fails on one row: the reading-session route measures 1199 KB against an unchanged 1160 KB budget. That route measured 1159 KB before any AVEN work and 1172 KB after Slice 1.
+**Update 2026-11-15:** after this record was first written, the owner asked for the remaining work to be completed. Every route budget now passes and the exact `npm run check` exits 0. See the 2026-11-15 section below and the addendum in the results record.
 
-## Decisions for the owner
+## Completed after the first delivery stop (2026-11-15)
 
-1. **Reading-session route budget.** Raise that one budget, or commission a reduction of the route. The rest of the growth comes from approved layout-level code: the chat state adapter and the Slice 1 responsibilities reader. Whether part of it can be deferred was not probed.
-2. **Amendment 07.** Approve or revert `lazy.tsx` and the busy-read retry. Reverting the loading change re-fails five route budgets.
-3. **Parked residuals.** All are minor, and none crosses an account or starts media, a send or speech:
-   - While an access recheck is pending (after the window regains focus):
-     - the hidden panel still responds to Escape;
-     - focus is restored to the panel even if the user moved it;
-     - an active recording or playback continues, unreachable, until the recheck settles. Recording is capped at 60 s, and the recheck read has no timeout.
-   - A recheck or verify that exhausts its busy retries withdraws the companion, and with it the draft, until the next focus or navigation.
-   - If the conversation module fails to load, the launcher disappears on click and nothing replaces it.
-   - The voice routes answer a momentary lock with "configuration changed".
-   - A pre-existing `localStorage` key, `dt:chat:capability-config:<session id>`, is not scoped by account. It dates from 2026-09-01 and the companion does not use it.
-   - Four C1/C4 contracts were edited in place rather than appended.
-   - Smaller test and documentation gaps are listed in the results record and private reviews.
-4. **Environment.** Decide whether this Linux / Chrome 153 evidence suffices, or whether C5, C6 and the final fixes must also be qualified on the pinned Windows toolchain.
+| Former open decision | Outcome |
+| --- | --- |
+| Reading-session route budget | Fixed without changing any budget: the reading companion now loads its session viewer drawer lazily, as `/chat` and mastery already did. The route measures 1086 KB against 1160 KB. The exact `npm run check` passes (exit 0). |
+| Parked residuals | Fixed, with regression tests that fail on the old code: the refocus recheck has a deadline and retries transient faults while hidden; Escape and focus behave correctly while hidden; a failed conversation-module load offers the conversation; guarded voice reports an unreadable policy as unavailable (503), not as changed; the chat page's stored capability form is kept per account. An auth-status failure during a recheck still retires the view, because that is the app-wide fail-closed identity boundary. |
+| Review | Fresh independent review, one fix round, then **APPROVED**. |
+
+Re-verified at `2fca465b`:
+- the exact full check (exit 0);
+- the companion browser phase twice;
+- the original responsibility browser phase;
+- the HTTP and storage groups;
+- the API tests. Seven environmental failures remain in the partner channel-schema tests (optional `telegram` / `slack_sdk` not installed), unrelated to this delivery.
+
+## Still for the owner
+
+1. **Amendment 07** (`web/features/companion/lazy.tsx` and the busy-read retry) is still not individually approved. It remains necessary: without it, four other route budgets fail.
+2. **Environment.** All evidence for C5, C6 and the later fixes is from the Linux container on Chrome for Testing 153, not the pinned Windows toolchain. Decide whether that suffices.
+3. **Small accepted minors**, none of which crosses accounts or starts media, a send or speech:
+   - Escape edge cases bounded to the hidden window;
+   - the chat capability form is not reset on a direct account flip inside a mounted page;
+   - a few unit-test gaps;
+   - four C1/C4 contracts were edited in place rather than appended.
+4. **Merge and deployment.** Nothing has been merged or deployed; `work` is ready for your review.
 
 ## Private evidence
 

@@ -460,3 +460,31 @@ Carried findings:
 - C6 M12 to M15: M12 (assert the 503 streak) fixed this round (streak below 3 asserted); M13 (stale "capped" comment) fixed; M14 (unused `BOB_SESSION_DETAIL`) fixed; M15 (the session-detail allowance `bob: GET /api/sessions/<alice id> 404` was never observed live in any traced run, so it rests on reading the code and one failing run of the re-reviewer) remains open and carried to the owner.
 - Parked for the owner (last `Ruling:` line of `progress.md`): the busy-retry withdrawal, the voice 409 copy, the unscoped localStorage key, C5 N1 to N3 with C6 M15, and four contracts from C1 and C4 edited in place.
 - Open owner decision: the reading-session route budget (1,199 KB against 1,160 KB). Also not done: any Windows run, the pinned Chromium 143 build, a physical keyboard or microphone, speech providers, billing and remote cancellation; remaining AVEN execution and Step 5 gates are outside this evidence. Stop for owner review at the delivery gate.
+
+## Addendum — owner-requested completion, 2026-11-15 (HEAD 2fca465b)
+
+After the delivery record of 2026-11-14 the owner asked for the remaining work to be completed. The open decisions were closed in code rather than parked. Same environment as the rest of this record: a Linux cloud container, Chrome for Testing 153.0.8010.12 under Playwright 1.57.0 and offline fonts. This is not the pinned Chromium 143 build or the Windows qualification.
+
+| Change | Commit |
+| --- | --- |
+| Reading companion loads the session viewer drawer lazily, as `/chat` and mastery already did; the reading-session route drops from 1199 KB to 1086 KB (budget 1160 KB, unchanged) | 95171a82 |
+| Refocus recheck: 10 s deadline per attempt and retry of transient projection faults (after 2 s and 5 s) while the view stays hidden; worst case about 37 s. Escape is ignored while hidden, and focus is restored only if it was lost. The conversation chunk failure fallback offers the conversation. Guarded voice answers 503 `voice_access_unavailable` for an unreadable policy. The chat capability-config entry is keyed by account and unscoped entries are removed. | f25cd962, 7030bd03, 2fca465b |
+
+An auth-status failure during a recheck is **not** retried. It clears the identity app-wide and retires the view; this is the existing fail-closed boundary.
+
+| Evidence | Log (private, SHA-256) | Result |
+| --- | --- | --- |
+| Exact full `npm run check` in the private projection with offline fonts, at 7030bd03 | owner-fix-full-check-02.log `02583388ea28ab14bf0ed433324ceac8bd4b0e42c9d5d2e63d0ccb6dd360e6bc` | **exit 0**. Node 1,329 passed / 0 failed / 0 skipped; Vitest 1,254 passed; lint 0 errors / 51 warnings; build passed; **every route budget OK** (chat 1000/1020, co-writer 317/320, co-writer doc 420/515, reading 1086/1160, mastery 971/980, root 295/390) |
+| `--phase companion-browser`, run 1 | owner-fix-companion-run1.log `efad59ddc0eede5dad30b7641f8f84cc96a734f9ca3086e637d7d04d3c1d72c2` | exit 0; expected 2, unexpected/skipped/flaky 0; outbound 0; engine turns 8 |
+| `--phase companion-browser`, run 2 (consecutive) | owner-fix-companion-run2.log `93cccdae8939773dd0a40daa1ee9043e02d314dc88534fea504f604619027193` | exit 0; same; busy-503 longest streak 1 on both projects; no unscoped storage keys after the account switch |
+| `--phase browser` (original responsibility scenarios) | owner-fix-browser-regression.log `c7db38ab4625c54e65c3e63f16bbd64b5cd82c18e960a2e9c16cc0fb669d1c95` | exit 0; expected 2, 0/0/0 |
+| `--phase http` / `--phase storage` | owner-fix-http.log `13113fad5d9e67330697f961e2dcd1853c2290aa9413687afca06da8f84b9e84` / owner-fix-storage.log `6d499c3c2ff34bd5624d735f9995b5237a58a947793fff07cb9754c02648d10e` | 38 passed / 171 passed |
+| `pytest tests/api tests/services/test_voice.py` | owner-fix-api-01.log `42c94463785f478847fd20ea4ec0f74c7bad6251a5a414f6c08af7135a1664fc` | 1214 passed, 7 failed, all in `test_partners_channel_schema.py`. The failures are environmental (`telegram` and `slack_sdk` are not installed); `voice.py`, the only backend source changed since 9e441321, is not on that path. The run before the settings-router expectation update had 1 more failure, which is fixed in 2fca465b. |
+| RED on the previous code | owner-fix-red-01.log `98ade661e8700ffee33ed8b077869bf37887f09e8cd60e6ad0f9bd9fd3d8c99c`, owner-fix-voice-red-01.log `3725bcd64bc34b19e24addf3e3685280c454d9f140111ced1b0310ff9b49d26a` | the 5 new recheck/Escape/focus tests and the 2 voice tests fail without the fix |
+
+Independent review: owner-fix-review.md returned NEEDS FIXES with 1 Important finding (the auth-status failure path) and 6 Minor findings. After the follow-up commits, the scoped re-review owner-fix-review-2.md returned **APPROVED** with no new findings. Remaining accepted minors:
+- Escape edge cases bounded to the hidden window.
+- The chat capability form is not reset on a direct account flip within a mounted page; in practice an account change unmounts the page.
+- Some unit-test gaps (retry timer cleanup on unmount, the lazy fallback chain).
+
+The ruling ledger in the private evidence now has two more `Ruling:` lines, which record the decisions above.
