@@ -12,6 +12,9 @@ and Interactive in Home. Selecting a choice starts no work; Send and Enter use
 the selected path. Unavailable choices remain visible and disabled. The
 choices render as a compact, horizontally centered icon group inside the composer;
 each retains a localized accessible name and a tooltip with its mode description.
+The picker uses 14px icons, 28px desktop controls and tighter group/outer spacing
+to keep the composer compact; coarse pointers retain 32px controls. Native radio
+selection, disabled modes, keyboard navigation and tooltip descriptions are unchanged.
 The selected mode hint remains available to screen readers. Existing
 non-Home composer callers retain their prior controls. Interactive uses the same
 ordinary-recorder exclusion as Quiet, including before its first lesson starts.
