@@ -548,7 +548,14 @@ export function ConversationUnavailable() {
             className="min-h-11"
             onClick={() => {
               host.minimize();
-              router.push(scopedUrl("/chat", activeWorkspaceId()));
+              // Stay on the conversation already open; otherwise go to chat.
+              const path = window.location.pathname;
+              router.push(
+                scopedUrl(
+                  /^\/chat(?:\/[^/]+)?\/?$/.test(path) ? path : "/chat",
+                  activeWorkspaceId(),
+                ),
+              );
             }}
           >
             {t("companion.openConversation")}

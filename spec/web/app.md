@@ -419,3 +419,5 @@ Measured on a Linux production build with offline fonts (not the Windows qualifi
 ## Conversation panel load failure offers the conversation — 2026-11-15
 
 If the conversation module cannot be fetched, `lazy.tsx` falls back to `ConversationUnavailable` from the already loaded host module instead of to nothing. When the launcher is pressed it shows the host's small dialog with the handoff description and an "Open conversation" button that navigates to `scopedUrl("/chat", activeWorkspaceId())`, carrying no draft, session or page content. If the host module itself cannot be fetched, the page still simply has no companion.
+
+Addition (same day): on `/chat` or `/chat/<id>` the fallback's "Open conversation" stays on the current conversation path (scoped); elsewhere it goes to `/chat`.

@@ -468,8 +468,9 @@ export function useCompanionAccess(): {
       };
       try {
         const status = await bounded(fetchAuthStatus({ force: true }));
+        // A failed auth read clears the recovery principal app-wide, which is an
+        // identity boundary by design: the boundary handler retires the view.
         if (!current()) return null;
-        if (!status && transientRecheck()) return null;
         const resolved =
           status?.enabled === false
             ? "single-user"

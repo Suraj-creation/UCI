@@ -1242,3 +1242,30 @@ it("offers the conversation instead of vanishing when the panel's code could not
   expect(controls.push).toHaveBeenCalledWith("/chat?dt_workspace=ws_a");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
+it("retires the view when the refocus recheck cannot read auth status, which clears the identity app-wide", async () => {
+  openProbe();
+  await typeAndOpen();
+  const input = screen.getByRole("textbox");
+  vi.mocked(fetchAuthStatus).mockImplementation(async () => {
+    updateRecoveryPrincipal(null);
+    return null;
+  });
+  fireEvent.focus(window);
+  await waitFor(() => expect(input.isConnected).toBe(false));
+  expect(screen.queryByDisplayValue("typed")).toBeNull();
+});
+it("keeps the open conversation path in the fallback's Open conversation", async () => {
+  location("/chat/s-1?dt_workspace=ws_a");
+  render(
+    <CompanionHost mode="workspace">
+      <ConversationUnavailable />
+    </CompanionHost>,
+  );
+  await waitFor(() => expect(launcher()).toBeVisible());
+  fireEvent.click(launcher()!);
+  await screen.findByRole("dialog");
+  fireEvent.click(
+    screen.getByRole("button", { name: "companion.openConversation" }),
+  );
+  expect(controls.push).toHaveBeenCalledWith("/chat/s-1?dt_workspace=ws_a");
+});
