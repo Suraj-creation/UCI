@@ -144,3 +144,7 @@ Observed direct importers: `web/app/(workspace)/learning/reading/[workspaceId]/p
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
 
+
+## Reading companion uses the deferred session viewer — 2026-11-15
+
+`ReadingCompanion` now imports its right-hand drawer from `components/chat/home/LazySessionViewerPanel` (aliased as `SessionViewerPanel`, same props and imperative handle), as `/chat` and mastery already do. The viewer, its follow-up and consultation tab bodies and the partner chat they pull in load when the drawer first opens, when an event requests a tab, or on browser idle, instead of with the reading page. Behaviour is unchanged; queued handle calls run once the panel loads. On a Linux production build with offline fonts the reading-session route's initial raw JS went from 1199 KB to 1085 KB (budget 1160 KB, unchanged).
