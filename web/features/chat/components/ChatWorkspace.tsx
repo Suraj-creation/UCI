@@ -21,7 +21,12 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import {
+  RECOVERY_PRINCIPAL_CHANGED,
+  recoveryPrincipal,
+} from "@/lib/recovery-principal";
 import { useChatRouteSession } from "@/features/chat/controllers/useChatRouteSession";
 import { waitForReplyLanguageSave } from "@/features/chat/controllers/reply-language-save";
 
@@ -254,6 +259,11 @@ interface KnowledgeBase {
 /* ------------------------------------------------------------------ */
 /*  Chat page                                                         */
 /* ------------------------------------------------------------------ */
+
+function subscribeRecoveryPrincipal(listener: () => void) {
+  window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, listener);
+  return () => window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, listener);
+}
 
 export default function ChatWorkspace() {
   const { router, sessionId: sessionIdParam } = useChatRouteSession();
@@ -499,9 +509,23 @@ export default function ChatWorkspace() {
   // otherwise wipe a confirmed-and-already-sent setup back to defaults.
   // Storing the form by sessionId in localStorage keeps the selections —
   // and the Confirmed badge — stable for the rest of the session.
+  // The entry can hold free text (a quiz topic, a paper path), so it is kept
+  // per account: another account on the same browser never reads it.
+  const storagePrincipal = useSyncExternalStore(
+    subscribeRecoveryPrincipal,
+    recoveryPrincipal,
+    () => null,
+  );
   const capabilityConfigStorageKey = useMemo(() => {
     const sid = state.sessionId || sessionIdParam || "";
-    return sid ? `dt:chat:capability-config:${sid}` : null;
+    return sid && storagePrincipal
+      ? `dt:chat:capability-config:${encodeURIComponent(storagePrincipal)}:${sid}`
+      : null;
+  }, [state.sessionId, sessionIdParam, storagePrincipal]);
+  useEffect(() => {
+    // Entries written before they were scoped have no known owner: drop them.
+    const sid = state.sessionId || sessionIdParam || "";
+    if (sid) browserStorage.removeRaw("local", `dt:chat:capability-config:${sid}`);
   }, [state.sessionId, sessionIdParam]);
   const lastHydratedConfigKeyRef = useRef<string | null>(null);
   // Hydrate the form configs on first encounter of each session id, so

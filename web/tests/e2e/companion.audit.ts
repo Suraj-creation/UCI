@@ -992,17 +992,16 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await expect(page.getByText("Your account doesn't have an LLM model assigned yet.")).toBeVisible({ timeout: 90_000 })
       await expect(pageComposer()).toHaveCount(0)
       await expect(launcher()).toHaveCount(0)
-      // Which browser-storage keys still name Alice's session after the account switch? Alice-owned
-      // failed-submission markers are namespaced by her principal. The legacy chat page also keeps
-      // `dt:chat:capability-config:<session id>` unscoped by principal (a default form config, no
-      // message text): a pre-existing cross-principal residue recorded as a defect, not product-fixed here.
+      // Which browser-storage keys still name Alice's session after the account switch? Every one
+      // must be namespaced by her principal: the failed-submission markers and, since the
+      // 2026-11-15 fix, the chat page's capability-config entry. Nothing unscoped may remain.
       const aliceOwner = 'deeptutor.failedSubmissions.owner.' + encodeURIComponent('user:' + fixture.alice.uid) + '.'
+      const aliceConfig = 'dt:chat:capability-config:' + encodeURIComponent('user:' + fixture.alice.uid) + ':'
       const storage = await page.evaluate(() => [localStorage, sessionStorage].flatMap(store =>
         Object.keys(store).map(name => [name, store.getItem(name) ?? ''] as [string, string])))
       const naming = storage.filter(([name]) => name.includes(sessionId))
-      const crossing = naming.filter(([name]) => !name.startsWith(aliceOwner))
-      expect(crossing.map(([name]) => name.replace(sessionId, '<alice session>')).sort()).toEqual(
-        crossing.length ? ['dt:chat:capability-config:<alice session>'] : [])
+      const crossing = naming.filter(([name]) => !name.startsWith(aliceOwner) && !name.startsWith(aliceConfig))
+      expect(crossing.map(([name]) => name.replace(sessionId, '<alice session>'))).toEqual([])
       for (const [, value] of storage) expect(value).not.toContain(text)
       expect((await savedDrafts()).rows.map(([k]) => k).join('|')).not.toContain(sessionId)
       log('storage naming alice session after account switch', {

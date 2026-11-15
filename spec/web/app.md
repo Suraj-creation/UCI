@@ -415,3 +415,7 @@ Measured on a Linux production build with offline fonts (not the Windows qualifi
 ## Companion load failure — 2026-11-14 (whole-review fix)
 
 `web/features/companion/lazy.tsx` resolves a failed import of the host or the conversation to a component that renders nothing (`orAbsent`). A chunk that cannot be fetched after hydration therefore leaves the page without a companion and never reaches the page's error boundary. A click on the launcher during the short interval before the conversation module has arrived shows the panel when it arrives.
+
+## Conversation panel load failure offers the conversation — 2026-11-15
+
+If the conversation module cannot be fetched, `lazy.tsx` falls back to `ConversationUnavailable` from the already loaded host module instead of to nothing. When the launcher is pressed it shows the host's small dialog with the handoff description and an "Open conversation" button that navigates to `scopedUrl("/chat", activeWorkspaceId())`, carrying no draft, session or page content. If the host module itself cannot be fetched, the page still simply has no companion.

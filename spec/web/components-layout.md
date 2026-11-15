@@ -88,3 +88,12 @@ The preceding snapshot is unchanged except where this section says so. The appro
 `HostAccess` renders the eligible host inside a wrapper that is `hidden` and `inert` while the recheck is pending and `display: contents` otherwise, and returns keyboard focus to the element that had it when the same view comes back. The sentence above that lists "passive child remount" among the events that retire a verifier now applies to boundary reads and to rechecks that return a different proof; a recheck that returns the same proof no longer remounts the child or retires its verifier. The handoff record is still cleared on refocus.
 
 The two buttons of the handoff dialog are 44 px high like the panel's controls.
+
+## Refocus recheck: deadline, bounded retry, keys and focus — 2026-11-15
+
+The preceding snapshot is unchanged except where this section says so. Owner-requested completion of the parked residuals:
+
+- A refocus recheck has a 10 s deadline. A recheck that times out, meets a network fault or a 5xx answer (including a 503 that outlasted the read's own two repeats), or gets no auth status, is retried while the view stays hidden: after 2 s, then after 5 s. Only when those are exhausted is the view retired. A denial (401/403/404, a refused scope, a changed account) still retires it at once. `readCompanionAccess` now throws `CompanionAccessUnavailable` with a `transient` flag that separates the two. This supersedes "exhausted busy retries" in the outcome table of the 2026-11-14 section, which now applies only after these further retries.
+- While the view is hidden, an Escape key press that targets the page body or the hidden panel is consumed before the shared `Dialog` sees it, so the panel cannot be closed unseen. Escape aimed at any other dialog is untouched.
+- When the same view returns, keyboard focus goes back to its previous element only if focus was lost while hidden (it rests on the body). Focus the user moved elsewhere stays there.
+- A recording or playback that was running continues for at most the recheck's duration (deadline plus retries, about 17 s, within the recorder's 60 s cap); its controls return with the view.

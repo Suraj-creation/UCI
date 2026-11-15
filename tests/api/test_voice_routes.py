@@ -498,3 +498,34 @@ def test_stt_rejects_empty_upload(client: TestClient) -> None:
         files={"file": ("empty.webm", b"", "audio/webm")},
     )
     assert resp.status_code == 400
+
+
+@pytest.mark.parametrize("kind", ["tts", "stt"])
+def test_guarded_voice_reports_unreadable_policy_as_unavailable_not_changed(
+    companion_http, monkeypatch, kind
+):
+    """A busy or unreadable account policy is a 503, never the 409 that means the selection changed."""
+    http, _path = companion_http
+    alice = _account_headers("alice")
+    _grant_chat("alice")
+    calls = []
+
+    async def facade(*args, **kwargs):
+        calls.append(kwargs)
+        return (b"audio", "audio/mpeg") if kind == "tts" else "transcript"
+
+    monkeypatch.setattr(voice_router, "synthesize_speech", facade)
+    monkeypatch.setattr(voice_router, "transcribe_audio", facade, raising=False)
+    from deeptutor.services.voice import selection as selection_module
+
+    monkeypatch.setattr(selection_module, "inspect_learning_access", lambda user: None)
+    headers = {**alice, "X-DeepTutor-Voice-Selection": "0" * 64}
+    if kind == "tts":
+        response = http.post("/api/voice/tts", json={"text": "reply"}, headers=headers)
+    else:
+        response = http.post(
+            "/api/voice/stt", files={"file": ("a.webm", b"abc", "audio/webm")}, headers=headers
+        )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "voice_access_unavailable"
+    assert calls == []

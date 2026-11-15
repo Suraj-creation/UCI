@@ -57,3 +57,7 @@ provider categories retain their native guarded/unguarded branches. Unguarded
 TTS omits this option; STT never receives it. Request fields, selection header,
 success audio/content type, PCM wrapping, Cache-Control and OpenAPI request and
 success schemas are unchanged. No provider/account/selection mutation occurs.
+
+## Guarded voice: unreadable policy is 503 — 2026-11-15
+
+For a guarded call (one that sends `X-DeepTutor-Voice-Selection`), when the caller's account policy cannot be read — its non-blocking lock is momentarily held, or the native record cannot be sampled — the route answers `503` with detail `voice_access_unavailable` before any provider call, as the companion projection does. `409 voice_selection_changed` is now reserved for a selection that is actually absent, archived or different. The guarded client hooks already show their generic failure copy for a 503, so the companion no longer tells the user the voice configuration changed when it did not. The OpenAPI response map is unchanged (the 503 is undeclared, like other server-side unavailability).

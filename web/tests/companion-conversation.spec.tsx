@@ -762,6 +762,88 @@ describe("draft lifetime", () => {
     expect(starts()).toHaveLength(0);
   });
 
+  it("ignores Escape while a refocus recheck hides the panel", async () => {
+    await mountApp();
+    await openPanel();
+    type("still mine");
+    const release = holdGrant();
+    await act(async () => { fireEvent.focus(window); });
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(async () => { fireEvent.keyDown(document.body, { key: "Escape" }); });
+    await release();
+    expect(dialog()).toBeVisible();
+    expect(editor()).toHaveValue("still mine");
+  });
+
+  it("does not take focus back from an element the user moved to while the panel was hidden", async () => {
+    const other = document.createElement("button");
+    other.textContent = "elsewhere";
+    document.body.appendChild(other);
+    try {
+      await mountApp();
+      await openPanel();
+      await settle(20);
+      expect(editor()).toHaveFocus();
+      const release = holdGrant();
+      await act(async () => { fireEvent.focus(window); });
+      await settle();
+      act(() => other.focus());
+      await release();
+      expect(dialog()).toBeVisible();
+      expect(other).toHaveFocus();
+    } finally {
+      other.remove();
+    }
+  });
+
+  it("keeps the panel hidden and retries when a refocus recheck meets a server fault", async () => {
+    await mountApp();
+    await openPanel();
+    type("survives a hiccup");
+    net.grantStatus = 500;
+    await act(async () => { fireEvent.focus(window); });
+    await settle(20);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector('[data-companion-dialog-owner] [role="dialog"]')).not.toBeNull();
+    net.grantStatus = 200;
+    await settle(2_100);
+    expect(dialog()).toBeVisible();
+    expect(editor()).toHaveValue("survives a hiccup");
+    expect(starts()).toHaveLength(0);
+  });
+
+  it("retires the panel once the bounded recheck retries are exhausted", async () => {
+    await mountApp();
+    await openPanel();
+    type("gone after retries");
+    net.grantStatus = 500;
+    await act(async () => { fireEvent.focus(window); });
+    await settle(20);
+    await settle(2_100);
+    expect(document.querySelector('[data-companion-dialog-owner] [role="dialog"]')).not.toBeNull();
+    await settle(5_100);
+    expect(document.querySelector('[data-companion-dialog-owner] [role="dialog"]')).toBeNull();
+    expect(document.body.textContent).not.toContain("gone after retries");
+  });
+
+  it("does not stay hidden forever when a refocus recheck never answers", async () => {
+    await mountApp();
+    await openPanel();
+    type("waiting");
+    const release = holdGrant();
+    await act(async () => { fireEvent.focus(window); });
+    await settle(20);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The deadline treats the silent read as a transient fault and retries.
+    net.grantGate = null;
+    await settle(10_000);
+    await settle(2_100);
+    expect(dialog()).toBeVisible();
+    expect(editor()).toHaveValue("waiting");
+    await release();
+  });
+
   it("keeps an active recording through a refocus, as after a microphone permission prompt", async () => {
     await mountApp();
     await openPanel();
@@ -885,6 +967,18 @@ describe("draft lifetime", () => {
 /* -------------------------------------------------------------------------- */
 
 describe("authorisation of Play and Cancel", () => {
+  it("keeps the chat page's capability form per account and drops an unscoped entry", async () => {
+    window.localStorage.setItem("dt:chat:capability-config:native-session", '{"quizConfig":{"topic":"old"}}');
+    await mountApp("/chat/native-session?dt_workspace=builtinGeneral");
+    const { recoveryPrincipal } = await import("@/lib/recovery-principal");
+    const scoped = `dt:chat:capability-config:${encodeURIComponent(recoveryPrincipal()!)}:native-session`;
+    const names = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i) ?? "")
+      .filter((name) => name.startsWith("dt:chat:capability-config:"));
+    expect(names).toEqual([scoped]);
+    expect(window.localStorage.getItem(scoped)).not.toContain("old");
+    window.localStorage.clear();
+  });
+
   it("offers neither once the panel has forgotten its binding", async () => {
     await mountApp();
     await openPanel();

@@ -427,7 +427,8 @@ function HostAccess({
   const frame = useRef<HTMLDivElement>(null);
   const focused = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    // Hiding drops keyboard focus; give it back when the same view returns.
+    // Hiding drops keyboard focus; give it back when the same view returns,
+    // but only if nothing else took focus meanwhile.
     const active = document.activeElement;
     if (hidden) {
       focused.current =
@@ -435,9 +436,30 @@ function HostAccess({
           ? active
           : null;
     } else {
-      if (focused.current?.isConnected) focused.current.focus();
+      const lost =
+        !document.activeElement || document.activeElement === document.body;
+      if (lost && focused.current?.isConnected) focused.current.focus();
       focused.current = null;
     }
+  }, [hidden]);
+  useEffect(() => {
+    if (!hidden) return;
+    // A hidden panel must not react to keys it cannot show: Escape would
+    // otherwise close it unseen. Other dialogs keep their own Escape.
+    const swallow = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target !== document.body &&
+        !frame.current?.contains(target)
+      )
+        return;
+      if (!frame.current?.querySelector('[role="dialog"]')) return;
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", swallow, true);
+    return () => window.removeEventListener("keydown", swallow, true);
   }, [hidden]);
   const livePath = usePathname();
   useEffect(() => {
@@ -488,6 +510,51 @@ function HostAccess({
       >
         {children}
       </EligibleHost>
+    </div>
+  );
+}
+/**
+ * Stand-in for the workspace panel when its code could not be loaded: the
+ * opened companion offers the conversation itself instead of vanishing.
+ * It carries no draft, session or page content.
+ */
+export function ConversationUnavailable() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const host = useCompanionHost();
+  if (!host.open) return null;
+  return (
+    <div data-companion-dialog-owner={host.dialogOwner}>
+      <Dialog
+        open
+        title={t("companion.name")}
+        closeLabel={t("companion.close")}
+        onClose={host.minimize}
+        size="sm"
+        className="max-h-[calc(100dvh-2rem)] pb-[env(safe-area-inset-bottom)] [&>header_button]:min-h-11 [&>header_button]:min-w-11"
+      >
+        <p className="text-sm leading-6 text-muted-foreground">
+          {t("companion.handoffDescription")}
+        </p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <Button
+            variant="secondary"
+            className="min-h-11"
+            onClick={host.minimize}
+          >
+            {t("companion.close")}
+          </Button>
+          <Button
+            className="min-h-11"
+            onClick={() => {
+              host.minimize();
+              router.push(scopedUrl("/chat", activeWorkspaceId()));
+            }}
+          >
+            {t("companion.openConversation")}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

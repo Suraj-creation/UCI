@@ -56,6 +56,11 @@ def _checked_catalog(kind: Literal["tts", "stt"], selection: str | None) -> dict
     if selection and scope is not None and not scope.archived:
         snapshot = get_model_catalog_service().read_selection_snapshot()
         access = companion_chat_access(snapshot, auth_enabled=auth.AUTH_ENABLED)
+        if access.learning_restricted is None:
+            # The account policy could not be read (for example its lock is
+            # momentarily held). That is not a changed selection; say so,
+            # as the companion projection does.
+            raise HTTPException(status_code=503, detail="voice_access_unavailable")
         if selection == access.selection(snapshot, scope, kind):
             return {"catalog": snapshot}
     raise HTTPException(status_code=409, detail="voice_selection_changed")

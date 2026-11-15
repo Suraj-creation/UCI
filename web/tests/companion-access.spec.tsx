@@ -20,6 +20,7 @@ import { updateRecoveryPrincipal } from "@/lib/recovery-principal";
 import {
   CompanionHost,
   useCompanionHost,
+  ConversationUnavailable,
 } from "@/features/companion/CompanionHost";
 import { readCompanionAccess } from "@/features/companion/access";
 import { orAbsent } from "@/features/companion/lazy";
@@ -1222,4 +1223,22 @@ it("a companion whose code fails to load is simply absent", async () => {
   );
   const { container } = render(<Fallback />);
   expect(container).toBeEmptyDOMElement();
+});
+
+it("offers the conversation instead of vanishing when the panel's code could not load", async () => {
+  location("/memory?dt_workspace=ws_a");
+  render(
+    <CompanionHost mode="workspace">
+      <ConversationUnavailable />
+    </CompanionHost>,
+  );
+  await waitFor(() => expect(launcher()).toBeVisible());
+  fireEvent.click(launcher()!);
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.closest("[data-companion-dialog-owner]")).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "companion.openConversation" }),
+  );
+  expect(controls.push).toHaveBeenCalledWith("/chat?dt_workspace=ws_a");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });

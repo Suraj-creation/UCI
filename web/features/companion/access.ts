@@ -48,6 +48,17 @@ const validator = (v: unknown): v is string | null =>
   v === null || (typeof v === "string" && /^[0-9a-f]{64}$/.test(v));
 
 const BUSY_RETRY_DELAYS_MS = [300, 1000];
+/** A refocus recheck that cannot finish in time is treated as unavailable. */
+export const RECHECK_TIMEOUT_MS = 10_000;
+/** Further rechecks after a transient failure, while the view stays hidden. */
+export const RECHECK_RETRY_DELAYS_MS = [2_000, 5_000];
+
+/** The projection could not be read; `transient` marks a server or network fault, not a denial. */
+export class CompanionAccessUnavailable extends Error {
+  constructor(readonly transient: boolean) {
+    super("Companion access unavailable");
+  }
+}
 
 /** Decode the uncached projection; optimistic shell access is never a grant. */
 export async function readCompanionAccess(
@@ -63,7 +74,13 @@ export async function readCompanionAccess(
       ),
       { signal, cache: "no-store", skipAuthRedirect: true },
     );
-  let response = await read();
+  let response: Response;
+  try {
+    response = await read();
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw new CompanionAccessUnavailable(true);
+  }
   // The server answers 503 instead of waiting when its account-policy lock is
   // momentarily held. That is transient, so this idempotent read is repeated a
   // bounded number of times; any other failure still fails closed at once.
@@ -81,9 +98,15 @@ export async function readCompanionAccess(
       signal.addEventListener("abort", abort, { once: true });
       if (signal.aborted) abort();
     });
-    response = await read();
+    try {
+      response = await read();
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw new CompanionAccessUnavailable(true);
+    }
   }
-  if (!response.ok) throw new Error("Companion access unavailable");
+  if (!response.ok)
+    throw new CompanionAccessUnavailable(response.status >= 500);
   const data: unknown = await response.json();
   if (!record(data) || !record(data.companion) || !Array.isArray(data.options))
     throw new Error("Invalid companion access");
@@ -329,12 +352,20 @@ export function useCompanionAccess(): {
   const effectOwner = useRef<symbol | null>(null);
   const request = useRef(0);
   const abort = useRef<AbortController | null>(null);
+  const recheckRetries = useRef(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recheckRef = useRef<() => void>(() => {});
 
   const refresh = useCallback(
     async (
       mode: "passive" | "recheck" | "verify",
     ): Promise<CompanionOptions | null> => {
       const attempt = ++request.current;
+      if (retryTimer.current) {
+        clearTimeout(retryTimer.current);
+        retryTimer.current = null;
+      }
+      if (mode !== "recheck") recheckRetries.current = 0;
       abort.current?.abort();
       const controller = new AbortController();
       abort.current = controller;
@@ -347,6 +378,7 @@ export function useCompanionAccess(): {
       // it, until the same proof returns; anything else rebuilds it.
       const keep = mode === "recheck" ? (answer.current ?? held.current) : null;
       const release = () => {
+        recheckRetries.current = 0;
         if (held.current) {
           held.current = null;
           lifetime.current++;
@@ -364,6 +396,15 @@ export function useCompanionAccess(): {
         answer.current = null;
         setAccepted(null);
       }
+      // Still this attempt's scope, ignoring only its own deadline abort.
+      const ours = () =>
+        attempt === request.current &&
+        effectOwner.current === capturedEffectOwner &&
+        live.current.locationKey === locationKey &&
+        live.current.capable &&
+        recoveryPrincipal() === owner &&
+        window.location.pathname === pathname &&
+        activeWorkspaceId() === workspace;
       const current = () =>
         attempt === request.current &&
         !controller.signal.aborted &&
@@ -392,9 +433,43 @@ export function useCompanionAccess(): {
         deny();
         return null;
       }
+      // A hidden view must never stay hidden indefinitely: a recheck has a
+      // deadline, and a transient fault is retried a bounded number of times
+      // while the view stays hidden; only then is it retired.
+      let timedOut = false;
+      let deadline: ReturnType<typeof setTimeout> | null = null;
+      const expired =
+        mode === "recheck"
+          ? new Promise<never>((_, reject) => {
+              deadline = setTimeout(() => {
+                timedOut = true;
+                controller.abort();
+                reject(new CompanionAccessUnavailable(true));
+              }, RECHECK_TIMEOUT_MS);
+            })
+          : null;
+      expired?.catch(() => {});
+      const bounded = <T,>(work: Promise<T>): Promise<T> =>
+        expired ? Promise.race([work, expired]) : work;
+      const transientRecheck = () => {
+        if (
+          mode !== "recheck" ||
+          !held.current ||
+          !ours() ||
+          recheckRetries.current >= RECHECK_RETRY_DELAYS_MS.length
+        )
+          return false;
+        const delay = RECHECK_RETRY_DELAYS_MS[recheckRetries.current++];
+        retryTimer.current = setTimeout(() => {
+          retryTimer.current = null;
+          recheckRef.current();
+        }, delay);
+        return true;
+      };
       try {
-        const status = await fetchAuthStatus({ force: true });
+        const status = await bounded(fetchAuthStatus({ force: true }));
         if (!current()) return null;
+        if (!status && transientRecheck()) return null;
         const resolved =
           status?.enabled === false
             ? "single-user"
@@ -412,7 +487,9 @@ export function useCompanionAccess(): {
           deny();
           return null;
         }
-        const access = await readCompanionAccess(workspace, controller.signal);
+        const access = await bounded(
+          readCompanionAccess(workspace, controller.signal),
+        );
         if (!current()) return null;
         if (
           access.companion.principal !== resolved ||
@@ -441,6 +518,7 @@ export function useCompanionAccess(): {
           proof.current?.signature === signature
         ) {
           held.current = null;
+          recheckRetries.current = 0;
           answer.current = restored;
           setSuspended(null);
           return restored.access;
@@ -464,9 +542,15 @@ export function useCompanionAccess(): {
         return !passive && prior && prior.epoch !== next.epoch
           ? null
           : next.access;
-      } catch {
-        if (current()) deny();
+      } catch (error) {
+        const transient =
+          timedOut ||
+          (error instanceof CompanionAccessUnavailable && error.transient);
+        if (transient && transientRecheck()) return null;
+        if (current() || (timedOut && ours())) deny();
         return null;
+      } finally {
+        if (deadline) clearTimeout(deadline);
       }
     },
     [capable, locationKey, pathname, workspace],
@@ -488,6 +572,7 @@ export function useCompanionAccess(): {
     const focus = () => {
       void refresh("recheck");
     };
+    recheckRef.current = focus;
     const visible = () => {
       if (document.visibilityState === "visible") focus();
     };
@@ -504,6 +589,8 @@ export function useCompanionAccess(): {
       if (effectOwner.current !== token) return;
       effectOwner.current = null;
       abort.current?.abort();
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+      retryTimer.current = null;
       answer.current = null;
       window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary);
       window.removeEventListener("focus", focus);

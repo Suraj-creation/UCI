@@ -23,8 +23,12 @@ export const CompanionHost = dynamic(
 
 export const CompanionConversation = dynamic(
   () =>
-    orAbsent(
-      import("./CompanionConversation").then((m) => m.CompanionConversation),
-    ),
+    import("./CompanionConversation")
+      .then((m) => m.CompanionConversation)
+      // The panel renders inside the host, so the host's code is already
+      // loaded: offer the conversation itself rather than nothing.
+      .catch(() =>
+        orAbsent(import("./CompanionHost").then((m) => m.ConversationUnavailable)),
+      ),
   { ssr: false },
 );
