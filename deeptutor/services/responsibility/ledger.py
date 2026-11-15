@@ -1390,7 +1390,8 @@ class SQLiteLedger:
 
     def _worker_share(self, worker_id):
         """A worker's own instances and receipts stay within its equal share of
-        the handoff budget, so one misbehaving worker cannot spend another's."""
+        the handoff budget. Checkpoint payloads are charged to the whole budget
+        only, so one worker's checkpoints can still use space another needs."""
         receipts, nbytes = self._run(
             "SELECT count(*),coalesce(sum(length(CAST(result_json AS BLOB))),0) FROM worker_receipts WHERE worker_id=?",
             (worker_id,),

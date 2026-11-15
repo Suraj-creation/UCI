@@ -23,7 +23,7 @@ All runs are on a Linux cloud container (CPython 3.13.18, SQLite 3.53.1, Node 24
 | `scripts/check_architecture.py`, `lint-imports` | `e14c386` | OK; 5 contracts kept |
 | `verify_responsibility_slice.py --phase handoff` (model, storage, HTTP, real-process groups) | `92e6f69` | exit 0; 17 real-process tests |
 | Unprivileged-user probe inside that phase | `92e6f69` | run, passed: as `nobody`, opening the store failed (`PermissionError`, SQLite `OperationalError`); the worker still completed through the listener |
-| `--phase handoff-browser` (desktop and Pixel 7, one scenario each through a kill and replacement) | `c14d7ce` (by the fix agent), `92e6f69` (by the controller) | exit 0; 0 outbound requests |
+| `--phase handoff-browser` (desktop and Pixel 7, one scenario each through a kill and replacement) | `c14d7ce` working tree (by the bundle-fix agent), `92e6f69` (by the controller) | exit 0; 0 outbound requests |
 | `--phase browser` (Slice 1) and `--phase companion-browser` | `92e6f69` | exit 0, exit 0 |
 | `pytest tests/api` | `92e6f69` | 1137 passed, 23 skipped, 7 failed: the known `test_partners_channel_schema.py` cases (optional packages absent) |
 | `npm run check` (full) | `92e6f69` | **exit 1**: `/co-writer` 321 KB against 320 KB |
@@ -31,7 +31,7 @@ All runs are on a Linux cloud container (CPython 3.13.18, SQLite 3.53.1, Node 24
 
 The full `npm run check` at `c14d7ce` was run by the implementing agent; the controller re-ran the affected unit tests and the locale checks, not the whole command.
 
-Real-process observations: two worker processes yielded one owner; a worker killed with `SIGKILL` after a checkpoint left it in place, reads showed `expired` without changing any version, the owner closed the attempt about 34 s after the kill, and the second worker continued from the checkpoint; 89 user controls under maximum worker load completed in at most 0.231 s.
+Real-process observations, measured in the first T7 run before the fix round (the load fixture was changed afterwards and the figures were not re-measured): two worker processes yielded one owner; a worker killed with `SIGKILL` after a checkpoint left it in place, reads showed `expired` without changing any version, the owner closed the attempt about 34 s after the kill, and the second worker continued from the checkpoint; 89 user controls under maximum worker load completed in at most 0.231 s.
 
 ## Evidence items of design section 5
 
@@ -78,6 +78,7 @@ Real-process observations: two worker processes yielded one owner; a worker kill
 - If the first account's check took 250 ms or more, discovery could keep returning nothing. Measured checks take about 2.4 ms.
 - No rate limit on listener challenges; a local unauthenticated caller can replace the outstanding challenge. The 100-candidate scan cap is unchanged. A capacity refusal rolls back a closure in the same transaction; the sweep then completes it.
 - The shared secret is stored in plain text in an owner-only file. Evaluation-grade only.
+- **Windows is unqualified for the handoff.** Nothing in this slice was run on Windows. The registration file's owner-only permission check is enforced on POSIX only and is skipped on Windows, and the kill tests use `SIGKILL`. Without a registration file the Slice 1 code paths are unchanged on every platform.
 - No in-place upgrade of a version 1 store.
 - `npm run check` showed unrelated timing failures (Mermaid, partner chat) under parallel load in two runs; they pass alone and on rerun.
 
@@ -97,4 +98,4 @@ Not covered: LOCAL-W04, W05, W10, W12; CAP-02; GF-04; the new-effect half of B-L
 2. Decide whether Linux and Chrome 153 evidence suffices or a Windows run is required.
 3. Decide whether the plan and the web and harness code need the independent review they did not get.
 4. Confirm the S2-D5 limits as implemented.
-5. Choose the next slice. The roadmap's next candidate is N3, whole-parent accounting.
+5. The programme continues with N3, whole-parent accounting, under the owner's instruction of 2026-11-15 to complete the remaining work; its ceiling scope and fixture numbers will be put to the owner as one question round.
