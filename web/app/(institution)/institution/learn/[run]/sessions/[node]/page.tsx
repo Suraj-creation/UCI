@@ -16,7 +16,7 @@ import {
   tutorTurn,
 } from "@/lib/institution-api";
 import { cohortContext, forgetContext } from "@/lib/institution-context";
-import { Button, Card, Notice } from "../../../../_ui";
+import { Button, Card, LoadingState, Notice } from "../../../../_ui";
 import { Transcript, errorText, useInstitution } from "../../../../_shell";
 
 /** Messages for the refusal codes of the cohort tutor (F12). Keys are i18n keys. */
@@ -36,8 +36,14 @@ const REFUSALS: Record<string, string> = {
  * to `/api/inst` only, in this cohort's context.
  */
 export default function CohortTutorPage() {
-  const { t } = useTranslation();
   const { run, node } = useParams<{ run: string; node: string }>();
+  const { me } = useInstitution();
+  if (!me) return <LoadingState />;
+  return <CohortTutorSession key={`${me.person.id}:${run}:${node}`} run={run} node={node} />;
+}
+
+function CohortTutorSession({ run, node }: { run: string; node: string }) {
+  const { t } = useTranslation();
   const { me, can } = useInstitution();
   const [contextId, setContextId] = useState("");
   const [session, setSession] = useState<RunNode | null>(null);
@@ -47,10 +53,13 @@ export default function CohortTutorPage() {
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [error, setError] = useState("");
   const [submissions, setSubmissions] = useState<SubmissionRow[]>([]);
   const [work, setWork] = useState<Record<string, string>>({});
   const abort = useRef<AbortController | null>(null);
+  const generation = useRef(0);
 
   const entry = me?.contexts.find((c) => c.zone === "institutional" && c.run_key === run);
   const refusal = useCallback((err: unknown) => {
@@ -66,75 +75,98 @@ export default function CohortTutorPage() {
 
   useEffect(() => {
     if (!me || !entry || entry.zone !== "institutional") return;
-    cohortContext(me.person.id, entry.membership_id, run).then(setContextId, (err) => setError(refusal(err)));
-    institutionApi.runNodes(run).then((nodes) => setSession(nodes.find((n) => n.key === node) ?? null), () => undefined);
-    institutionApi.materials(run, node).then(setMaterials, (err) => setError(refusal(err)));
-    institutionApi.mySubmissions(run).then((rows) => setSubmissions(rows.filter((r) => r.node_key === node)), () => undefined);
+    const current = generation.current;
+    let live = true;
+    const valid = () => live && generation.current === current;
+    cohortContext(me.person.id, entry.membership_id, run).then((id) => { if (valid()) setContextId(id); }, (err) => { if (valid()) setError(refusal(err)); });
+    institutionApi.runNodes(run).then((nodes) => { if (valid()) setSession(nodes.find((n) => n.key === node) ?? null); }, () => undefined);
+    institutionApi.materials(run, node).then((rows) => { if (valid()) setMaterials(rows); }, (err) => { if (valid()) setError(refusal(err)); });
+    institutionApi.mySubmissions(run).then((rows) => { if (valid()) setSubmissions(rows.filter((r) => r.node_key === node)); }, () => undefined);
+    return () => { live = false; };
   }, [me, entry, run, node, refusal]);
 
   useEffect(() => {
     if (!contextId) return;
-    institutionApi.conversations(contextId).then(setHistory, () => setHistory([]));
+    const current = generation.current;
+    let live = true;
+    institutionApi.conversations(contextId).then((rows) => { if (live && generation.current === current) setHistory(rows); }, () => { if (live && generation.current === current) setHistory([]); });
+    return () => { live = false; };
   }, [contextId]);
 
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => () => { generation.current++; abort.current?.abort(); }, []);
 
   const openConversation = async (id: string) => {
-    const found = await institutionApi.conversation(contextId, id);
-    setSessionId(id);
-    setMessages(found.messages);
+    if (busy || opening || sharing || !contextId) return;
+    const current = generation.current;
+    setOpening(true); setError("");
+    try {
+      const found = await institutionApi.conversation(contextId, id);
+      if (generation.current !== current) return;
+      setSessionId(id); setMessages(found.messages);
+    } catch (err) { if (generation.current === current) setError(refusal(err)); }
+    finally { if (generation.current === current) setOpening(false); }
   };
 
   const send = async () => {
     const content = draft.trim();
-    if (!content || !contextId || busy) return;
+    if (!content || !contextId || busy || opening || sharing) return;
+    const current = generation.current;
     setBusy(true);
     setError("");
     setDraft("");
     const userMessage: ConversationMessage = { id: -Date.now(), role: "user", content, created_at: Date.now() };
     const reply: ConversationMessage = { id: -Date.now() - 1, role: "assistant", content: "", created_at: Date.now() };
     setMessages((prev) => [...prev, userMessage, reply]);
-    abort.current = new AbortController();
+    const controller = new AbortController();
+    abort.current = controller;
     try {
-      for await (const item of tutorTurn(contextId, { content, session_id: sessionId, node_key: node }, abort.current.signal)) {
+      for await (const item of tutorTurn(contextId, { content, session_id: sessionId, node_key: node }, controller.signal)) {
+        if (generation.current !== current) return;
         if (item.event === "session") setSessionId(item.data.session_id);
         if (item.event === "delta") {
           reply.content += item.data.text;
-          setMessages((prev) => [...prev.slice(0, -1), { ...reply }]);
+          setMessages((prev) => prev.map((message) => message.id === reply.id ? { ...reply } : message));
         }
         if (item.event === "error") setError(REFUSALS[item.data.code] ? t(REFUSALS[item.data.code]) : item.data.message);
       }
-      institutionApi.conversations(contextId).then(setHistory, () => undefined);
+      if (generation.current === current) institutionApi.conversations(contextId).then((rows) => { if (generation.current === current) setHistory(rows); }, () => undefined);
     } catch (err) {
-      setMessages((prev) => prev.slice(0, -2));
-      setDraft(content); // kept in memory only, never in browser storage (F6)
+      if (generation.current !== current) return;
+      setMessages((prev) => prev.filter((message) => message.id !== userMessage.id && message.id !== reply.id));
+      setDraft((value) => value || content); // kept in memory only, never in browser storage (F6)
       setError(refusal(err));
     } finally {
-      setBusy(false);
+      if (generation.current === current) setBusy(false);
+      if (abort.current === controller) abort.current = null;
     }
   };
 
   const share = async () => {
-    if (!sessionId) return;
+    if (!sessionId || busy || opening || sharing) return;
+    const current = generation.current;
+    setSharing(true);
     try {
       await institutionApi.share(contextId, sessionId);
+      if (generation.current !== current) return;
       setError("");
       window.alert(t("Your instructors can now see this conversation up to this point."));
     } catch (err) {
-      setError(refusal(err));
-    }
+      if (generation.current === current) setError(refusal(err));
+    } finally { if (generation.current === current) setSharing(false); }
   };
 
   const submitWork = async (slotKey: string) => {
     const text = (work[slotKey] ?? "").trim();
     if (!text) return;
+    const current = generation.current;
     try {
       const body = /^https:\/\/\S+$/.test(text) ? { link: text } : { text };
       await institutionApi.submit(contextId, run, node, slotKey, body);
+      if (generation.current !== current) return;
       setWork((prev) => ({ ...prev, [slotKey]: "" }));
-      institutionApi.mySubmissions(run).then((rows) => setSubmissions(rows.filter((r) => r.node_key === node)), () => undefined);
+      institutionApi.mySubmissions(run).then((rows) => { if (generation.current === current) setSubmissions(rows.filter((r) => r.node_key === node)); }, () => undefined);
     } catch (err) {
-      setError(refusal(err));
+      if (generation.current === current) setError(refusal(err));
     }
   };
 
@@ -163,8 +195,8 @@ export default function CohortTutorPage() {
             />
           </label>
           <div className="mt-2 flex gap-3">
-            <Button onClick={send} disabled={busy || !contextId || !draft.trim()}>{busy ? t("Thinking…") : t("Send")}</Button>
-            {sessionId && <Button tone="secondary" onClick={share}>{t("Share with my instructors")}</Button>}
+            <Button onClick={send} disabled={busy || opening || sharing || !contextId || !draft.trim()}>{busy ? t("Thinking…") : t("Send")}</Button>
+            {sessionId && <Button tone="secondary" onClick={share} disabled={busy || opening || sharing} loading={sharing}>{t("Share with my instructors")}</Button>}
           </div>
         </Card>
         {workSlots.length > 0 && can("evidence.submit.self") && (
@@ -209,7 +241,7 @@ export default function CohortTutorPage() {
         <Card title={t("Earlier conversations")}>
           <ul className="space-y-1 text-sm">
             {history.map((h) => (
-              <li key={h.id}><button type="button" className="text-left underline" onClick={() => void openConversation(h.id)}>{h.title}</button></li>
+              <li key={h.id}><button type="button" className="text-left underline disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || opening || sharing} onClick={() => void openConversation(h.id)}>{h.title}</button></li>
             ))}
           </ul>
         </Card>

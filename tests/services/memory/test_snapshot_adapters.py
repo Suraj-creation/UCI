@@ -9,6 +9,8 @@ any other surface, tagged with the originating partner.
 
 from __future__ import annotations
 
+from collections import Counter
+from contextvars import ContextVar
 import json
 import logging
 from pathlib import Path
@@ -159,6 +161,57 @@ def test_non_admin_sees_only_assigned_private_partner_sessions(
     assert "my chat" in entities[0].content
     assert "admin secret" not in entities[0].content
     assert "their chat" not in entities[0].content
+
+
+@pytest.mark.parametrize("reader", ["direct", "entities", "stamps"])
+def test_institutional_person_skips_unsupported_partner_snapshot_without_fallback(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    reader: str,
+) -> None:
+    from deeptutor.multi_user import missing_user
+    from deeptutor.multi_user.models import CurrentUser, UserScope
+    from deeptutor.multi_user.paths import user_context
+
+    monkeypatch.setattr(missing_user, "_fail_closed", True)
+    monkeypatch.setattr(missing_user, "_counts", Counter())
+    root = tmp_path / "person-workspace"
+    user = CurrentUser("person1", "learner", "user", UserScope("user", "person1", root))
+    with user_context(user), caplog.at_level(logging.WARNING):
+        if reader == "direct":
+            result = adapters.read_partner_entities()
+        elif reader == "entities":
+            result = adapters.read_entities("partner")
+        else:
+            result = adapters.read_stamps("partner")
+    assert result == []
+    assert missing_user.context_fallback_total() == 0
+    assert not any("snapshot adapter failed" in record.message for record in caplog.records)
+
+
+@pytest.mark.parametrize("dispatch", [False, True])
+def test_institutional_partner_snapshot_still_enforces_missing_person(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    dispatch: bool,
+) -> None:
+    from deeptutor.multi_user import context, missing_user
+
+    monkeypatch.setattr(context, "_current_user", ContextVar("anonymous-snapshot", default=None))
+    monkeypatch.setattr(missing_user, "_fail_closed", True)
+    monkeypatch.setattr(missing_user, "_counts", Counter())
+    if dispatch:
+        with caplog.at_level(logging.WARNING):
+            assert adapters.read_entities("partner") == []
+        assert any(
+            "snapshot adapter failed surface=partner" in record.message for record in caplog.records
+        )
+    else:
+        with pytest.raises(missing_user.MissingContextError) as error:
+            adapters.read_partner_entities()
+        assert error.value.point == "get_current_user"
+    assert missing_user.context_fallback_total() == 1
 
 
 def test_fingerprint_changes_when_conversation_grows(partner_tree: Path) -> None:

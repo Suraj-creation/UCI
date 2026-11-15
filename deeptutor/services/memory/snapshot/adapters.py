@@ -360,10 +360,16 @@ def read_partner_entities() -> list[Entity]:
     neither side scans another user's relationship-state directory.
     """
     from deeptutor.multi_user.context import get_current_user
+    from deeptutor.multi_user.missing_user import is_fail_closed
     from deeptutor.multi_user.partner_access import assigned_partner_ids
     from deeptutor.multi_user.paths import get_admin_path_service
 
     user = get_current_user()
+    if is_fail_closed():
+        # This deployment has no reachable legacy Partner store. Validate the
+        # Person above, then skip this unsupported surface without probing the
+        # forbidden admin workspace (I2).
+        return []
     admin_root = get_admin_path_service().workspace_root.resolve()
     # Read-only adapters are also called directly in maintenance/tests where no
     # CurrentUser ContextVar is installed. Preserve the older path-scope guard

@@ -6,8 +6,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type EvidenceRecord, type PersonRow, type RunSummary, institutionApi } from "@/lib/institution-api";
-import { Button, Card, Notice } from "../../_ui";
+import { ActionLink, Button, Card, Notice } from "../../_ui";
 import { Table, errorText, useInstitution } from "../../_shell";
+import { StudioLaunch } from "../../studio/_launch";
 
 type Tab = "people" | "evidence" | "shared";
 
@@ -50,11 +51,13 @@ export default function RunPage() {
     ["shared", t("Shared conversations"), can("conversation.read.shared")],
   ];
   return (
+    <div className="space-y-6">
+    {can("config.read") && <StudioLaunch key={key} cohortKey={key}>{can("people.import") && <ActionLink href={`/institution/runs/${encodeURIComponent(key)}/import`}>{t("Import a roster")}</ActionLink>}</StudioLaunch>}
     <Card title={summary?.label ?? key}>
       {summary && (
         <p className="mb-4 text-sm text-[var(--muted-foreground)]">
           {t("Learners")}: {summary.learners_active} · {t("Invited")}: {summary.learners_invited} · {t("Instructors")}: {summary.instructors}
-          {can("people.import") && (
+          {can("people.import") && !can("config.read") && summary.status === "active" && (
             <> · <Link className="underline" href={`/institution/runs/${encodeURIComponent(key)}/import`}>{t("Import a roster")}</Link></>
           )}
         </p>
@@ -101,5 +104,6 @@ export default function RunPage() {
         </ul>
       )}
     </Card>
+    </div>
   );
 }

@@ -44,7 +44,8 @@ print("RESULT " + json.dumps(out))
 """
 
 
-def test_real_app_boots_fail_closed(migrated_db, tmp_path: Path) -> None:
+@pytest.mark.parametrize("workers", [1, 2])
+def test_real_app_boots_fail_closed(migrated_db, tmp_path: Path, workers: int) -> None:
     urls, engine = migrated_db
     with unit_of_work(engine) as conn:
         create_organization(conn, OperatorPrincipal("op", "cli"), key="fintech-school",
@@ -60,6 +61,7 @@ def test_real_app_boots_fail_closed(migrated_db, tmp_path: Path) -> None:
         "mail": {"provider": "ses", "from_address": "no-reply@notify.aven.example"},
     }), encoding="utf-8")
     (settings_dir / "main.yaml").write_text("system:\n  language: en\nlogging:\n  level: WARNING\n", encoding="utf-8")
+    (settings_dir / "system.json").write_text(json.dumps({"backend_workers": workers}), encoding="utf-8")
     env = {
         **os.environ,
         "DEEPTUTOR_HOME": str(tmp_path),
@@ -72,6 +74,10 @@ def test_real_app_boots_fail_closed(migrated_db, tmp_path: Path) -> None:
         [sys.executable, "-c", SCRIPT, PUBLIC_URL], cwd=REPO, env=env,
         capture_output=True, text=True, timeout=600,
     )
+    if workers != 1:
+        assert result.returncode != 0
+        assert "single API worker" in result.stderr
+        return
     lines = [line for line in result.stdout.splitlines() if line.startswith("RESULT ")]
     assert result.returncode == 0 and lines, result.stderr[-4000:]
     out = json.loads(lines[-1].removeprefix("RESULT "))

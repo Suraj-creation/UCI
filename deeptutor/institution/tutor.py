@@ -34,7 +34,8 @@ from . import usage
 from .context import ContextRef, TenantContext
 from .db import tables as T
 from .errors import InstitutionError, TurnsDisabled
-from .llm_routes import ActiveRoute, LlmRoute, RouteUnapproved, route_for
+from .llm_client import ChatClient, StreamResult
+from .llm_routes import ActiveRoute, LlmRoute, route_for
 
 HISTORY_MESSAGES = 20
 MAX_CONTENT = 8_000
@@ -46,52 +47,6 @@ class CapabilityUnavailable(InstitutionError):
 
 
 # ----------------------------------------------------------------- seams
-
-
-@dataclass
-class StreamResult:
-    text: str
-    prompt_tokens: int
-    completion_tokens: int
-
-
-class ChatClient:
-    """OpenAI-compatible client for one approved route, deployment credential only (E9)."""
-
-    def __init__(self, route: LlmRoute) -> None:
-        from openai import OpenAI
-
-        from .settings import resolve_ref
-
-        self.route = route
-        self._client = OpenAI(api_key=str(resolve_ref(route.credential_ref, field="credential_ref")),
-                              base_url=route.base_url or None)
-
-    def stream(self, messages: list[dict[str, str]]) -> Iterator[str | StreamResult]:
-        text, prompt, completion = [], 0, 0
-        for chunk in self._client.chat.completions.create(
-                model=self.route.model, messages=messages, stream=True, stream_options={"include_usage": True}):
-            if getattr(chunk, "usage", None):
-                prompt, completion = chunk.usage.prompt_tokens or 0, chunk.usage.completion_tokens or 0
-            for choice in chunk.choices or []:
-                delta = getattr(choice.delta, "content", None)
-                if delta:
-                    text.append(delta)
-                    yield delta
-        full = "".join(text)
-        yield StreamResult(full, prompt or _estimate(messages), completion or max(1, len(full) // 4))
-
-    def complete_json(self, messages: list[dict[str, str]]) -> tuple[dict[str, Any], int, int]:
-        response = self._client.chat.completions.create(
-            model=self.route.model, messages=messages, response_format={"type": "json_object"})
-        content = response.choices[0].message.content or "{}"
-        used = response.usage
-        return (json.loads(content), getattr(used, "prompt_tokens", 0) or _estimate(messages),
-                getattr(used, "completion_tokens", 0) or max(1, len(content) // 4))
-
-
-def _estimate(messages: list[dict[str, str]]) -> int:
-    return max(1, sum(len(m.get("content") or "") for m in messages) // 4)
 
 
 #: route -> client. Tests install a stub.
@@ -167,12 +122,13 @@ def gate(engine: Engine, settings, ctx: TenantContext, purpose: str = "chat") ->
         raise TurnsDisabled("The tutor is not available yet here.")
     route = route_for(settings.llm_routes, purpose)
     with engine.connect() as conn:
-        approved = conn.execute(sa.select(T.readiness_fact.c.id).where(
+        approved = conn.execute(sa.select(T.readiness_fact.c.value).where(
             T.readiness_fact.c.tenant_id == ctx.tenant_id,
             T.readiness_fact.c.fact_key == "llm_routes_approved")).first()
         policy = _policy(conn, ctx)
-    if approved is None:
-        raise RouteUnapproved("The tutor is not configured yet. Your institution has been told.")
+    from .tutor_readiness import require_approval
+
+    require_approval(settings, approved[0] if approved is not None else None)
     usage.quotas(policy)  # raises quota.unconfigured
     return route, policy
 
@@ -205,9 +161,12 @@ def _system_prompt(org_name: str, material, retrieved: list[dict[str, str]], mem
 def prepare(engine: Engine, settings, ctx: TenantContext, ref: ContextRef, *, content: str,
             session_id: str | None, node_key: str | None, org_name: str, email: str) -> PreparedTurn:
     """Everything that can refuse runs here, before any byte is streamed."""
+    from deeptutor.services.session.protocol import ActiveTurnConflict
+
     from .content.assembly import assemble_turn
     from .conversations.service import personal_memory_enabled
     from .conversations.store import store_for
+    from .errors import StoreUnavailable
 
     content = (content or "").strip()
     if not content or len(content) > MAX_CONTENT:
@@ -226,24 +185,33 @@ def prepare(engine: Engine, settings, ctx: TenantContext, ref: ContextRef, *, co
     if session is None:
         session = store._create_session_sync(content[:60])
     history = store._context_sync(session["id"], None)[-HISTORY_MESSAGES:]
-    turn = store._begin_turn_sync(session["id"], "chat", None, "", 0)
-    store._add_message_sync(session["id"], "user", content, "chat", None, None,
-                            {"node_key": material.node["key"]}, store._AUTO)
     try:
+        turn = store._begin_turn_sync(session["id"], "chat", None, "", 0)
+    except ActiveTurnConflict:
+        # The existing turn belongs to another request. Do not finalize it or
+        # disclose its internal id/exception text to this caller.
+        raise InstitutionError("The tutor is still responding in this conversation. Try again when it finishes.",
+                               code="turn.active", status=409) from None
+    try:
+        store._add_message_sync(session["id"], "user", content, "chat", None, None,
+                                {"node_key": material.node["key"]}, store._AUTO)
         retrieved = _retrieve(engine, settings, ctx, ref, material, content, policy, session["id"], turn["id"])
         with engine.connect() as conn:
             memory_on = personal_memory_enabled(conn, ctx, ref.membership_id or "")
         memory = MEMORY_READER[0](ref.person_id, email) if memory_on else ""
-    except Exception:
-        store._transition_sync(turn["id"], "failed", None, None, "preparation failed", "prepare_failed", True)
+        messages = [{"role": "system", "content": _system_prompt(org_name, material, retrieved, memory)}]
+        messages += [{"role": m["role"], "content": m["content"]} for m in history if m["role"] in {"user", "assistant"}]
+        messages.append({"role": "user", "content": content})
+        with engine.connect() as conn:
+            role = conn.execute(sa.select(T.membership.c.role_key).where(
+                T.membership.c.tenant_id == ctx.tenant_id, T.membership.c.id == ref.membership_id)).scalar_one()
+        return PreparedTurn(ctx, ref, route, policy, session["id"], turn["id"], messages, role == "learner")
+    except InstitutionError:
+        _finish_turn(store, turn["id"], "failed", "prepare_failed")
         raise
-    messages = [{"role": "system", "content": _system_prompt(org_name, material, retrieved, memory)}]
-    messages += [{"role": m["role"], "content": m["content"]} for m in history if m["role"] in {"user", "assistant"}]
-    messages.append({"role": "user", "content": content})
-    with engine.connect() as conn:
-        role = conn.execute(sa.select(T.membership.c.role_key).where(
-            T.membership.c.tenant_id == ctx.tenant_id, T.membership.c.id == ref.membership_id)).scalar_one()
-    return PreparedTurn(ctx, ref, route, policy, session["id"], turn["id"], messages, role == "learner")
+    except Exception:
+        _finish_turn(store, turn["id"], "failed", "prepare_failed")
+        raise StoreUnavailable("The tutor could not prepare this response. Try again.") from None
 
 
 def _retrieve(engine: Engine, settings, ctx: TenantContext, ref: ContextRef, material, query: str,
@@ -269,46 +237,93 @@ def stream(engine: Engine, prepared: PreparedTurn) -> Iterator[str]:
 
     store = store_for(engine, prepared.ref)
     ctx, ref = prepared.ctx, prepared.ref
-    yield _sse("session", {"session_id": prepared.session_id, "turn_id": prepared.turn_id})
     # A local, not the ``active_route`` ContextVar: Starlette advances a sync
     # streaming generator in a fresh context copy for each step.
     active = ActiveRoute(prepared.route, "chat", prepared.session_id, prepared.turn_id)
+    finished = provider_boundary = provider_started = usage_attempted = False
+    provider = None
+    result: StreamResult | None = None
     try:
+        yield _sse("session", {"session_id": prepared.session_id, "turn_id": prepared.turn_id})
         with usage.turn_slot(ctx.tenant_id, prepared.policy, ref.person_id):
-            client = CLIENT_FACTORY[0](prepared.route)
-            result: StreamResult | None = None
-            for item in client.stream(prepared.messages):
-                if isinstance(item, StreamResult):
-                    result = item
-                else:
-                    yield _sse("delta", {"text": item})
-            if result is None:
-                raise InstitutionError("The model returned nothing.", code="llm.empty", status=502)
-            usage.record(engine, ctx.tenant_id, active, person_id=ref.person_id, context_ref_id=ref.id,
-                         run_id=ref.run_id, prompt_tokens=result.prompt_tokens,
-                         completion_tokens=result.completion_tokens)
-            message_id = store._add_message_sync(prepared.session_id, "assistant", result.text, "chat", None, None,
-                                                 {"route_id": prepared.route.route_id}, store._AUTO)
-            store._append_sync(prepared.turn_id, [{"type": "done", "source": "tutor", "content": "",
-                                                   "metadata": {"message_id": message_id}, "timestamp": time.time()}],
-                               None)
-            store._link_sync(prepared.turn_id, message_id)
-            store._transition_sync(prepared.turn_id, "completed", None, None, "", "", False)
-            yield _sse("done", {"message_id": message_id})
+            try:
+                provider_boundary = True
+                client = CLIENT_FACTORY[0](prepared.route)
+                provider_started = True
+                provider = iter(client.stream(prepared.messages))
+                for item in provider:
+                    if isinstance(item, StreamResult):
+                        result = item
+                    else:
+                        yield _sse("delta", {"text": item})
+                if result is None:
+                    raise InstitutionError("The model returned nothing.", code="llm.empty", status=502)
+                # record() advances counters before its sink write. Never retry
+                # with an estimate when that receipt's persistence fails.
+                usage_attempted = True
+                usage.record(engine, ctx.tenant_id, active, person_id=ref.person_id, context_ref_id=ref.id,
+                             run_id=ref.run_id, prompt_tokens=result.prompt_tokens,
+                             completion_tokens=result.completion_tokens)
+                message_id = store._add_message_sync(prepared.session_id, "assistant", result.text, "chat", None, None,
+                                                     {"route_id": prepared.route.route_id}, store._AUTO)
+                store._append_sync(prepared.turn_id, [{"type": "done", "source": "tutor", "content": "",
+                                                       "metadata": {"message_id": message_id}, "timestamp": time.time()}],
+                                   None)
+                store._link_sync(prepared.turn_id, message_id)
+                if not store._transition_sync(prepared.turn_id, "completed", None, None, "", "", False):
+                    raise InstitutionError("The turn could not be completed.", code="tutor.failed", status=503)
+                finished = True
+                yield _sse("done", {"message_id": message_id})
+            finally:
+                # Close the producer before charging a missing receipt, while
+                # the concurrency slot is still held. A disconnected reader
+                # must neither leave provider work alive nor admit a free retry.
+                try:
+                    close = getattr(provider, "close", None)
+                    if close:
+                        close()
+                except Exception:
+                    pass  # provider cleanup details can contain credentials
+                if provider_started and not usage_attempted:
+                    usage_attempted = True
+                    prompt_tokens = sum(len(m.get("content", "").encode("utf-8"))
+                                        + len(m.get("role", "")) + 16 for m in prepared.messages) + 32
+                    try:
+                        usage.record(engine, ctx.tenant_id, active, person_id=ref.person_id,
+                                     context_ref_id=ref.id, run_id=ref.run_id,
+                                     prompt_tokens=prompt_tokens,
+                                     completion_tokens=prepared.route.max_output_tokens)
+                    except Exception:
+                        # Admission must stay closed even if the failure was
+                        # before record() reached its own persistence handler.
+                        state = usage.ledger(ctx.tenant_id)
+                        with state.lock:
+                            state.unrecorded = True
     except InstitutionError as exc:
-        _fail(store, prepared.turn_id, exc.code)
-        yield _sse("error", {"code": exc.code, "message": exc.message})
+        code, message = exc.code, exc.message
+        if provider_boundary:
+            code = code if code in {"llm.timeout", "llm.incomplete", "llm.failed", "llm.empty",
+                                    "llm.configuration", "llm.invalid_response"} else "tutor.failed"
+            message = ("The model request timed out. Try again." if code == "llm.timeout"
+                       else "The tutor could not answer. Try again.")
+        _finish_turn(store, prepared.turn_id, "failed", code)
+        finished = True
+        yield _sse("error", {"code": code, "message": message})
     except Exception as exc:  # the model or network failed: no fallback, nothing claims success
-        _fail(store, prepared.turn_id, "tutor.failed")
+        _finish_turn(store, prepared.turn_id, "failed", "tutor.failed")
+        finished = True
         yield _sse("error", {"code": "tutor.failed", "message": "The tutor could not answer. Try again."})
         import logging
 
         logging.getLogger(__name__).warning("tutor turn %s failed: %s", prepared.turn_id, type(exc).__name__)
+    finally:
+        if not finished:
+            _finish_turn(store, prepared.turn_id, "cancelled", "client_disconnected")
 
 
-def _fail(store, turn_id: str, code: str) -> None:
+def _finish_turn(store, turn_id: str, status: str, code: str) -> None:
     try:
-        store._transition_sync(turn_id, "failed", None, None, code, code, True)
+        store._transition_sync(turn_id, status, None, None, code, code, True)
     except Exception:  # PostgreSQL itself may be down (CUJ 7): the turn is simply not completed
         pass
 

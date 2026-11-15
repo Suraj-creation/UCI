@@ -52,6 +52,16 @@ export interface PlanChange {
   action: string;
 }
 
+export interface ConfigurationSummary {
+  organization_name: string;
+  programme_title: string;
+  programme_key: string;
+  cohort_label: string;
+  starts_on: string;
+  ends_on: string;
+  sessions: { key: string; title: string; activity?: string | null }[];
+}
+
 export interface Release {
   id: string;
   status: string;
@@ -68,6 +78,18 @@ export interface Release {
   approval_comment: string | null;
   created_at: string;
   applied_at: string | null;
+  configuration_summary?: ConfigurationSummary | null;
+  configuration?: {
+    operations: {
+      op: string;
+      display_name?: string;
+      title?: string;
+      node_label?: string;
+      display_label?: string;
+      starts_on?: string;
+      ends_on?: string;
+    }[];
+  };
 }
 
 export interface InvitePreview {

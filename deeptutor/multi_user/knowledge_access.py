@@ -19,6 +19,7 @@ from deeptutor.knowledge.manifest import (
 
 from .context import get_current_user
 from .grants import load_grant
+from .missing_user import is_fail_closed
 from .models import KnowledgeResource
 from .paths import get_account_path_service, get_admin_path_service, get_current_path_service
 
@@ -306,13 +307,19 @@ def _list_visible_knowledge_bases() -> list[dict[str, Any]]:
             }
         )
 
-    if user.is_admin:
+    if user.is_admin or is_fail_closed():
+        # Institutional personal contexts have their own KB library, but no
+        # reachable legacy admin workspace. A personal grant never opens that
+        # store in this profile (I2).
         return items
 
+    assignments = load_grant(user.id).get("knowledge_bases", []) or []
+    if not assignments:
+        return items
     admin_manager = admin_kb_manager()
     admin_names = set(admin_manager.list_knowledge_bases())
     existing_ids = {item["id"] for item in items}
-    for item in load_grant(user.id).get("knowledge_bases", []) or []:
+    for item in assignments:
         name = str(item.get("name") or item.get("kb_name") or "").strip()
         resource_id = str(item.get("resource_id") or item.get("id") or "")
         if resource_id.startswith(ADMIN_PREFIX):

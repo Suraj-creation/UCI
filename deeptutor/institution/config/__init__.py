@@ -1,7 +1,7 @@
 """Configuration release flow (B4): plan -> submit -> approve -> apply -> resume.
 
 - ``plan`` runs the executor in a transaction that is rolled back.
-- ``submit`` stores the release with its plan and plan hash (operator).
+- ``submit`` stores the release with its plan and hash (authorized owner/admin or operator).
 - ``decide`` approves or rejects (owner/admin Person only; never an operator
   or AI actor — I8).
 - ``apply`` re-runs the executor for real; a different change-list hash means
@@ -63,6 +63,8 @@ class Plan:
     impact: dict[str, int]
     items: list[dict[str, Any]] = field(default_factory=list)
 
+    summary: dict[str, Any] = field(default_factory=dict)
+
     @property
     def plan_hash(self) -> str:
         body = json.dumps({"template": self.template.ref, "content": self.template.content_hash,
@@ -71,7 +73,7 @@ class Plan:
 
     def as_json(self) -> dict[str, Any]:
         return {"template": self.template.ref, "changes": self.changes, "impact": self.impact,
-                "provisioning_items": [i["item_key"] for i in self.items], "plan_hash": self.plan_hash}
+                "provisioning_items": [i["item_key"] for i in self.items], "plan_hash": self.plan_hash, "summary": self.summary}
 
     def text(self) -> str:
         symbol = {"create": "+", "update": "~", "publish": "!", "upgrade": "^"}
@@ -87,6 +89,12 @@ class Plan:
 def _require_operator(ctx: TenantContext) -> None:
     if not isinstance(ctx.principal, OperatorPrincipal):
         raise Denied("Only an operator can run this command.", audit_reason="operator command")
+
+
+def require_executor(engine: Engine, ctx: TenantContext, permission: str) -> None:
+    """CLI operators retain access; web authors must have an active owner/admin role."""
+    if not isinstance(ctx.principal, OperatorPrincipal):
+        authorize(engine, ctx, permission)
 
 
 def _validate_file(conn, ctx: TenantContext, raw: dict[str, Any]) -> tuple[ConfigFile, Template, list]:
@@ -144,22 +152,27 @@ def plan(engine: Engine, ctx: TenantContext, raw: dict[str, Any]) -> Plan:
 
 
 def submit(engine: Engine, ctx: TenantContext, raw: dict[str, Any]) -> tuple[str, Plan]:
-    _require_operator(ctx)
+    require_executor(engine, ctx, "config.write")
     result = plan(engine, ctx, raw)
     if not result.changes:
         raise Conflict("Nothing to change: the configuration is already applied.", code="release.empty")
     release_id = new_id()
     with unit_of_work(engine) as conn:
-        sync_catalog(conn, result.template)
-        conn.execute(T.release.insert().values(
-            id=release_id, tenant_id=ctx.tenant_id, config_payload=result.config,
-            template_id=result.template.template_id, template_version=result.template.version,
-            plan=result.as_json(), plan_hash=result.plan_hash, status="pending_approval",
-            submitted_by=f"{ctx.actor_type}:{ctx.actor_id}",
-        ))
-        AuditRepository(conn).record(ctx, "release.submit", target_type="release", target_id=release_id,
-                                     detail={"changes": len(result.changes)})
+        record_submission(conn, ctx, result, release_id)
     return release_id, result
+
+
+def record_submission(conn, ctx: TenantContext, result: Plan, release_id: str) -> None:
+    """Persist an already authorized plan in the caller's transaction."""
+    sync_catalog(conn, result.template)
+    conn.execute(T.release.insert().values(
+        id=release_id, tenant_id=ctx.tenant_id, config_payload=result.config,
+        template_id=result.template.template_id, template_version=result.template.version,
+        plan=result.as_json(), plan_hash=result.plan_hash, status="pending_approval",
+        submitted_by=f"{ctx.actor_type}:{ctx.actor_id}",
+    ))
+    AuditRepository(conn).record(ctx, "release.submit", target_type="release", target_id=release_id,
+                                 detail={"changes": len(result.changes)})
 
 
 def get_release(conn, ctx: TenantContext, release_id: str) -> dict[str, Any]:
@@ -206,8 +219,8 @@ def _set_status(engine: Engine, ctx: TenantContext, release_id: str, **values: A
 
 
 def apply(engine: Engine, ctx: TenantContext, release_id: str) -> str:
-    """Operator command. Returns the final release status."""
-    _require_operator(ctx)
+    """Authorized human/operator application of an explicitly approved release."""
+    require_executor(engine, ctx, "config.apply")
     with engine.connect() as conn:
         release = get_release(conn, ctx, release_id)
     if release["status"] in {"applied", "complete", "degraded"}:
@@ -281,7 +294,7 @@ def run_provisioning(engine: Engine, ctx: TenantContext, release_id: str) -> str
 
 
 def resume(engine: Engine, ctx: TenantContext, release_id: str) -> str:
-    _require_operator(ctx)
+    require_executor(engine, ctx, "config.apply")
     with engine.connect() as conn:
         release = get_release(conn, ctx, release_id)
     if release["status"] == "complete":

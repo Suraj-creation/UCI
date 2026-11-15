@@ -20,7 +20,7 @@ export default function VerifyPage() {
   }, [token]);
 
   return (
-    <Card title="Confirm email">
+    <Card level={1} title="Confirm email">
       <Notice kind="ok">{state.ok}</Notice>
       <Notice kind="error">{state.error ?? (ready && !token ? "This link is incomplete." : "")}</Notice>
     </Card>

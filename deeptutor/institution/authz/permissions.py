@@ -22,14 +22,14 @@ DASHBOARD_STAFF = ("dashboard.read", "run.summary.read", "programme.detail.read"
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "owner": frozenset(
         {
-            "config.read", "config.approve", "people.invite", "people.manage",
+            "config.read", "config.write", "config.apply", "config.approve", "people.invite", "people.manage",
             "programme.read", "content.read", "audit.read", "evidence.read.run",
             *PEOPLE_STAFF, *GOVERNANCE, *DASHBOARD_STAFF,
         }
     ),
     "admin": frozenset(
         {
-            "config.read", "config.approve", "people.invite", "people.manage",
+            "config.read", "config.write", "config.apply", "config.approve", "people.invite", "people.manage",
             "programme.read", "content.read", "audit.read", "evidence.read.run",
             *PEOPLE_STAFF, *GOVERNANCE, *DASHBOARD_STAFF,
         }

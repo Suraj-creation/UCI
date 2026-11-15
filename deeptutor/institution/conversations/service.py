@@ -43,10 +43,13 @@ def visibility(conn: Connection, ctx: TenantContext) -> dict[str, Any]:
     }
 
 
-def _own_session(conn: Connection, ctx: TenantContext, session_id: str, *, for_update: bool = False) -> dict:
+def _own_session(conn: Connection, ctx: TenantContext, session_id: str, *, for_update: bool = False,
+                 context_ref_id: str | None = None) -> dict:
     s = T.inst_session
     stmt = s.select().where(s.c.tenant_id == ctx.tenant_id, s.c.id == session_id,
                             s.c.person_id == ctx.principal.person_id)
+    if context_ref_id is not None:
+        stmt = stmt.where(s.c.context_ref_id == context_ref_id)
     if for_update:
         stmt = stmt.with_for_update()
     row = conn.execute(stmt).mappings().first()
@@ -68,10 +71,10 @@ def _transcript(conn: Connection, ctx: TenantContext, session_id: str, *, up_to:
 # ------------------------------------------------------------------ shares
 
 
-def share(engine: Engine, ctx: TenantContext, session_id: str) -> dict[str, Any]:
+def share(engine: Engine, ctx: TenantContext, session_id: str, *, context_ref_id: str | None = None) -> dict[str, Any]:
     """Snapshot share up to the latest message; sharing again moves the watermark."""
     with unit_of_work(engine) as conn:
-        session = _own_session(conn, ctx, session_id, for_update=True)
+        session = _own_session(conn, ctx, session_id, for_update=True, context_ref_id=context_ref_id)
         latest = conn.execute(sa.select(sa.func.max(T.inst_message.c.id)).where(
             T.inst_message.c.tenant_id == ctx.tenant_id, T.inst_message.c.session_id == session_id)).scalar_one()
         if latest is None:
@@ -86,9 +89,9 @@ def share(engine: Engine, ctx: TenantContext, session_id: str) -> dict[str, Any]
     return {"share_id": share_id, "up_to_message_id": latest}
 
 
-def unshare(engine: Engine, ctx: TenantContext, session_id: str) -> None:
+def unshare(engine: Engine, ctx: TenantContext, session_id: str, *, context_ref_id: str | None = None) -> None:
     with unit_of_work(engine) as conn:
-        _own_session(conn, ctx, session_id)
+        _own_session(conn, ctx, session_id, context_ref_id=context_ref_id)
         cs = T.conversation_share
         conn.execute(cs.update().where(cs.c.tenant_id == ctx.tenant_id, cs.c.session_id == session_id,
                                        cs.c.revoked_at.is_(None)).values(revoked_at=now()))

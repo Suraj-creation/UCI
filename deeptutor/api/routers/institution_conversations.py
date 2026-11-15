@@ -87,14 +87,14 @@ async def soft_delete(session_id: str, cohort=Depends(_cohort)) -> Response:
 
 @router.post("/conversations/{session_id}/share", status_code=201)
 async def share(session_id: str, cohort=Depends(_cohort)) -> dict:
-    auth, _ = cohort
-    return await asyncio.to_thread(conv.share, get_runtime().engine, _ctx(auth), session_id)
+    auth, ref = cohort
+    return await asyncio.to_thread(conv.share, get_runtime().engine, _ctx(auth), session_id, context_ref_id=ref.id)
 
 
 @router.delete("/conversations/{session_id}/share", status_code=204)
 async def unshare(session_id: str, cohort=Depends(_cohort)) -> Response:
-    auth, _ = cohort
-    await asyncio.to_thread(conv.unshare, get_runtime().engine, _ctx(auth), session_id)
+    auth, ref = cohort
+    await asyncio.to_thread(conv.unshare, get_runtime().engine, _ctx(auth), session_id, context_ref_id=ref.id)
     return Response(status_code=204)
 
 
@@ -360,5 +360,11 @@ async def tutor_turn(body: TutorTurnBody, cohort=Depends(_cohort)) -> StreamingR
                              email=auth.person["primary_email"])
 
     prepared = await asyncio.to_thread(_prepare)
-    return StreamingResponse(tutor.stream(runtime.engine, prepared), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+    from deeptutor.api.institution_streaming import InstitutionStreamingResponse
+
+    def _cancel_unfinished():
+        tutor._finish_turn(store_for(runtime.engine, ref), prepared.turn_id, "cancelled", "client_disconnected")
+
+    return InstitutionStreamingResponse(tutor.stream(runtime.engine, prepared), on_closed=_cancel_unfinished,
+                                        media_type="text/event-stream",
+                                        headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"})

@@ -273,6 +273,13 @@ The table records surrounding local branch/exception contexts, not a claim that 
 
 ## Side Effects
 
+The legacy `knowledge_base_config.DEFAULT_CONFIG_PATH` and
+`model_catalog.CATALOG_PATH` constants use runtime-home path arithmetic at import
+time. Computing them performs no workspace/identity resolution and no file read.
+The scoped KB and model catalog service getters retain their existing scope and
+deployment-setting authorization. Cold provider-factory imports are covered with
+fail-closed mode enabled and no personal identity installed.
+
 Reads/writes/migrates JSON/YAML settings and model catalog with atomic replacement; exports selected settings into process environment for SDK compatibility, invalidates runtime caches and performs explicit provider diagnostics. Readiness is value-free but probes may make network calls. Module constants/service caches retain process state; reading config modules can initialize scoped paths.
 
 ## Verification

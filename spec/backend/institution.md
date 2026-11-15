@@ -19,6 +19,7 @@ sub-drafts A, B, C and G. Execution state:
 | [deeptutor/multi_user/missing_user.py](../../deeptutor/multi_user/missing_user.py) | Fail-closed seam for the five local-admin fallback points; `context_fallback_total`. |
 | [deeptutor/institution/__init__.py](../../deeptutor/institution/__init__.py) | `startup()`: database reachable, schema at Alembic head, tenant exists, then fail closed. |
 | [deeptutor/institution/settings.py](../../deeptutor/institution/settings.py) | Validated settings; `env:` / `file:` secret references, never inline secrets. |
+| [deeptutor/institution/personal_models.py](../../deeptutor/institution/personal_models.py) | Explicit deployment defaults initialize missing personal chat grants for admitted Persons; never institutional routes or admin rights. |
 | [deeptutor/institution/context.py](../../deeptutor/institution/context.py) | Principals, `TenantContext`, `ContextRef`, ContextVars, `institution_context()`. |
 | [deeptutor/institution/errors.py](../../deeptutor/institution/errors.py) | Error codes and the JSON error envelope. |
 | [deeptutor/institution/db/ddl.py](../../deeptutor/institution/db/ddl.py) | Versioned table builders shared by migrations and `tables.py`. |
@@ -49,6 +50,10 @@ sub-drafts A, B, C and G. Execution state:
 | [deeptutor/institution/evidence.py](../../deeptutor/institution/evidence.py) | Submissions, evaluation job, append-only evidence, instructor judgements, evidence reads. |
 | [deeptutor/institution/dashboard.py](../../deeptutor/institution/dashboard.py) | Dashboard read models shaped by the caller's memberships; switcher contexts; materials (F). |
 | [deeptutor/institution/llm_routes.py](../../deeptutor/institution/llm_routes.py), [usage.py](../../deeptutor/institution/usage.py) | Approved routes (no default); usage sink and quotas. |
+| [deeptutor/institution/llm_client.py](../../deeptutor/institution/llm_client.py) | Isolated Azure/OpenAI provider adapter; bounded streaming/JSON, explicit terminal receipts and secret-safe failures. |
+| [deeptutor/institution/tutor_readiness.py](../../deeptutor/institution/tutor_readiness.py) | Route-bound human approval, safe status and explicit cohort activation. |
+| [deeptutor/api/institution_streaming.py](../../deeptutor/api/institution_streaming.py) | ASGI disconnect cleanup for started and never-started cohort streams. |
+| [deeptutor/institution/llm_client.py](../../deeptutor/institution/llm_client.py) | Isolated approved-route provider adapter for Azure/OpenAI-compatible chat streaming and evaluation JSON; no personal scope or model selection. |
 | [deeptutor/api/institution_deps.py](../../deeptutor/api/institution_deps.py) | Cookies, client ip, `current_person`, institutional HTTP/WS authenticators. |
 | `deeptutor/api/routers/institution_{auth,invites,people,org,mail_events}.py` | `/api/inst/*` routes (G §5.4). |
 | [deeptutor_cli/institution.py](../../deeptutor_cli/institution.py) | `deeptutor inst ...` operator CLI (imports the package lazily). |
@@ -62,6 +67,53 @@ sub-drafts A, B, C and G. Execution state:
   the tenant is missing. On success it enables fail-closed mode.
 - `unit_of_work(engine=None)` — one transaction. Connection failure raises
   `StoreUnavailable` (503). Never falls back.
+- **Owner studio (2026-11-14):** `/api/inst/studio` and author-owned
+  `/studio/drafts[/{id}]` persist bounded non-roster forms in migration `0009`.
+  Owners/admins have explicit `config.write` and `config.apply` permissions.
+  Preview uses the existing rollback executor; submission checks revision plus
+  a hash bound to all proposed values, then atomically links one pending release.
+  `/releases/{id}/apply` and `/resume` use the existing approved-state and stale
+  plan checks. Approval is still a separate human `config.approve` action;
+  operators/system/AI cannot approve. A human owner may author and approve their
+  own proposal, as explicitly requested for self-service institution setup.
+  Existing operator CLI operations remain supported. No tenant creation,
+  credential changes, student PII or cross-author draft access is exposed.
+- Studio forms compile institution name/category, new curriculum sessions or an
+  existing published programme, cohort dates, schedules and explicit apply facts.
+  Stable identifiers are allocated on save; existing identifiers are preserved.
+  Release responses contain a bounded read-only configuration and summary so
+  people review actual names/dates rather than only operation identifiers.
+  Empty legacy CLI summaries are returned as null so their operation-based
+  review remains usable. Studio metadata includes the configured roster column
+  mapping; direct student CSV entry preserves that mapping and bulk-import rules.
+- Student entry uses the existing roster source, preview/commit, per-row adult
+  confirmation, invitation and enrollment services after a release is `complete`.
+  Intermediate `applied` and failed `degraded` states still require provisioning.
+- **Cohort launch:** `/studio/tutor` exposes safe readiness only. Owner/admin
+  `/studio/tutor/approve-demo` (localhost deployment opt-in only) and `/approve`
+  require strict explicit confirmation and bounded quotas. Approval fingerprints
+  the entire configured route set. Legacy arbitrary readiness strings do not
+  authorize model calls; route changes require new approval.
+- `/runs/{key}/readiness` is relationship-scoped; `/runs/{key}/activate` requires
+  `config.apply`, completed publication/provisioning and all real template facts,
+  bound model approval and configured quotas. Production approval rejects
+  unverified/demo region or reference-pricing metadata. Demo limitations are
+  disclosed rather than treated as production compliance.
+- `tutor.prepare` maps an active conversation to safe `turn.active`409; failed
+  user-message/preparation work terminalizes the new turn. SSE producer closure
+  explicitly finalizes cancellation, even before the first event; in-progress
+  blocking provider advancement retains admission until deferred bounded cleanup.
+- Cohort SSE uses `Cache-Control: no-store, no-transform` and
+  `X-Accel-Buffering: no`. A real Next-proxy test reproduced gzip batching before
+  this header fix, then verified separate session/delta/done network chunks.
+- Quota admission is atomic in the supported one-API-process pilot. Interrupted
+  calls without receipts persist conservative prompt/output-cap estimates;
+  successful receipts count once. A missing receipt write leaves a sticky pause;
+  unrelated successful writes do not clear it. Durable cross-crash reconciliation
+  and budget reservation remain production blockers.
+- HTTP share/unshare validates the exact supplied ContextRef as well as Person
+  and tenant ownership. The learner UI aborts and generation-guards old
+  history/transcripts when switching context, and blocks history/share midstream.
 - Every tenant repository method takes `ctx: TenantContext` first and filters by
   `ctx.tenant_id` itself.
 - `AuditRepository.record(ctx, action, *, target_type, target_id, ...)` — must run in the
@@ -87,6 +139,23 @@ sub-drafts A, B, C and G. Execution state:
 - `invites.ensure_membership` / `issue_invite` — the split `create_invite` (role ceiling in both).
 - `tutor.prepare(...)` then `tutor.stream(...)`: every refusal happens before the first
   byte; the stream is `session`, `delta`*, then `done` or `error`. Chat never writes evidence.
+- `llm_client.ChatClient(route)` uses the application's isolated provider factory;
+  `tutor.ChatClient` and `tutor.StreamResult` remain re-exported for existing callers
+  and the `CLIENT_FACTORY` test seam. Credentials resolve only from the route's
+  `env:`/`file:` reference. Individual subscription providers and unknown providers
+  are refused. OpenAI-compatible routes default to `api_format="openai_chat"`;
+  Azure uses the shared provider's normalized `/openai/v1` Responses surface and
+  API-key headers. `api_version` is passed to that provider, which forwards only
+  `preview` on the modern surface. Evaluation uses Responses `text.format` for
+  Azure and Chat Completions `response_format` on legacy-compatible routes.
+  `request_timeout_seconds` defaults to 120 (positive, at most 600), and
+  `max_output_tokens` defaults to 2048 (1–8192). Streaming yields incrementally
+  through a bounded queue on a private event loop; cancellation closes its
+  isolated provider. Provider failures, timeouts, incomplete responses and invalid
+  evaluation JSON become safe institutional errors without raw provider details.
+  A success requires explicit provider terminal evidence (`reported_finish_reason`
+  equals `stop`); a stream that ends without that evidence is incomplete even if
+  the shared compatibility layer supplies a legacy default `stop` value.
 - `evidence.submit` → job `submission.evaluate` → advisory `evidence` and feedback;
   `evidence.judge` supersedes.
 - `services.session.register_store_resolver` and
@@ -120,6 +189,29 @@ sub-drafts A, B, C and G. Execution state:
   `Origin` (or `Referer`), except `mail/events`.
 - **Process-level config reads** in the institutional profile use
   `paths.deployment_settings_paths()`. Admin workspace data is refused.
+
+### Optional personal chat defaults
+
+`deployment.json` may explicitly declare `personal_chat_models` as a list of
+`{"profile_id": "...", "model_id": "..."}` selections from the deployment LLM
+catalog. Its default is empty. Unknown fields, secret/path material and duplicate
+selections are rejected without echoing their values. Provider credentials remain
+in the server-side catalog and never enter grants or model option responses.
+
+On the first authenticated personal HTTP request or WebSocket connection,
+`ensure_personal_chat_models(auth, runtime)` initializes an absent personal grant
+only for a verified, active Person with a currently active membership in the
+deployment tenant. The ContextRef and principal must belong to that Person and
+tenant. Existing grants, including explicit empty grants, remain authoritative;
+the initialization uses the normal grant writer's lock and atomic file write.
+Deleted/unavailable models and individual subscription providers are excluded.
+The installed account role stays `user` and missing identity still fails closed.
+
+`personal_chat_model_status(settings, catalog=None)` returns only configured and
+available booleans and model counts. It describes catalog resolution, not remote
+provider connectivity. Personal model defaults do not configure approved
+institutional `llm_routes`, enable institutional turns, assert region/ZDR, or
+replace institutional route approval and quota checks.
 
 ## Invariants enforced in code and tests
 

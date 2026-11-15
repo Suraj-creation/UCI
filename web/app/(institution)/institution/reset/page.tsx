@@ -25,7 +25,7 @@ export default function ResetPage() {
 
   if (token) {
     return (
-      <Card title="Choose a new password">
+      <Card level={1} title="Choose a new password">
         <Field label="New password (12 characters or more)" type="password" value={password}
           onChange={setPassword} autoComplete="new-password" />
         <Button disabled={password.length < 12}
@@ -41,7 +41,7 @@ export default function ResetPage() {
     );
   }
   return (
-    <Card title="Reset your password">
+    <Card level={1} title="Reset your password">
       <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="username" />
       <Button disabled={!email}
         onClick={() => run(() => institutionApi.requestReset(email),

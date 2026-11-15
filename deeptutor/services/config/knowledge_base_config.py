@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from deeptutor.runtime.home import get_runtime_data_root
 from deeptutor.services.path_service import get_path_service
 from deeptutor.services.rag.factory import (
     DEFAULT_PROVIDER,
@@ -15,10 +16,9 @@ from deeptutor.services.rag.factory import (
 
 logger = logging.getLogger(__name__)
 
-# Legacy fallback only — frozen at admin scope at import time. Production code
-# must enter through ``get_kb_config_service()`` (not used directly here, see
-# ``deeptutor/services/config/__init__.py``) which resolves the path lazily.
-DEFAULT_CONFIG_PATH = get_path_service().get_knowledge_bases_root() / "kb_config.json"
+# Legacy fallback path only: computing it never resolves an identity/workspace.
+# Runtime callers use get_kb_config_service(), which keeps its scoped checks.
+DEFAULT_CONFIG_PATH = get_runtime_data_root() / "knowledge_bases" / "kb_config.json"
 
 
 def _default_payload() -> dict[str, Any]:

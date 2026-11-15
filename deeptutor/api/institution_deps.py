@@ -128,9 +128,11 @@ async def person_and_context(request: Request):
 
 async def institutional_http_auth(request: Request):
     """Replaces ``require_auth`` for every existing route in this profile."""
+    from deeptutor.institution.personal_models import ensure_personal_chat_models
     from deeptutor.services.auth import TokenPayload
 
     auth, _ = await person_and_context(request)
+    await asyncio.to_thread(ensure_personal_chat_models, auth, get_runtime())
     _install_person_user(auth)
     return TokenPayload(username=auth.person["primary_email"], role="user", user_id=auth.principal.person_id)
 
@@ -140,6 +142,7 @@ async def institutional_ws_auth(ws):
     current-user reset token, or ``None`` after closing the socket."""
     from deeptutor.institution.context import current_context, current_principal
     from deeptutor.institution.errors import InstitutionError
+    from deeptutor.institution.personal_models import ensure_personal_chat_models
     from deeptutor.multi_user.missing_user import MissingContextError
 
     runtime = get_runtime()
@@ -155,6 +158,7 @@ async def institutional_ws_auth(ws):
         return None
     current_principal.set(auth.principal)
     current_context.set(ref)
+    await asyncio.to_thread(ensure_personal_chat_models, auth, runtime)
     return _install_person_user(auth)
 
 

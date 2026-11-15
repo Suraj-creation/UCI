@@ -71,3 +71,6 @@ submission_feedback = ddl.submission_feedback_v1(metadata)
 evidence = ddl.evidence_v1(metadata)
 llm_usage = ddl.llm_usage_v1(metadata)
 membership_preference = ddl.membership_preference_v1(metadata)
+
+# 0009 owner-authored studio drafts
+studio_draft = ddl.studio_draft_v1(metadata)

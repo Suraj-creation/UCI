@@ -75,8 +75,9 @@ def tutor_env(client, inst_runtime, monkeypatch):  # noqa: F811
         conn.execute(T.resource_binding.insert().values(id=new_id(), tenant_id=rt.tenant_id,
                                                         resource_version_id=version_id, target_type="run",
                                                         target_id=run, effective_from=past))
+        from deeptutor.institution.tutor_readiness import approval_value
         conn.execute(T.readiness_fact.insert().values(id=new_id(), tenant_id=rt.tenant_id,
-                                                      fact_key="llm_routes_approved", value="route chat-stub",
+                                                      fact_key="llm_routes_approved", value=approval_value(rt.settings, "person:owner"),
                                                       stated_by="person:owner", stated_at=past))
         set_policy(conn, rt.tenant_id, quotas=QUOTAS)
     return {"rt": rt, "learner": learner, "run": run}
@@ -115,6 +116,7 @@ def test_turn_streams_stores_in_postgres_and_records_usage(client, tutor_env, tm
     ctx_id = open_cohort(client, tutor_env)
     response = ask(client, ctx_id, llm_selection={"model": "learner-own"}, tools=["web_fetch"])
     assert response.status_code == 200, response.text
+    assert "no-transform" in response.headers["cache-control"]  # Prevent dev/proxy gzip buffering SSE.
     got = events(response)
     assert [e for e, _ in got] == ["session", "delta", "delta", "done"]
     session_id = got[0][1]["session_id"]

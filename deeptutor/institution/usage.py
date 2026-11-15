@@ -2,8 +2,9 @@
 
 Every institutional call is recorded synchronously in ``llm_usage`` with
 tenant, context, purpose, route and estimated cost. Quotas are checked before
-every call. If usage cannot be recorded, further calls are refused until a
-write succeeds, so usage never goes uncounted silently.
+every call. If usage cannot be recorded, further calls are refused until the
+missing receipt has been explicitly reconciled. Another successful receipt does not repair a
+missing one; restarting the worker is not evidence of reconciliation.
 
 Counters live in process and are seeded from PostgreSQL at startup: exact with
 one worker (IP-D37), and recorded as a multi-worker blocker (ADR-014).
@@ -93,16 +94,22 @@ def check(tenant_id: str, policy: dict[str, Any], person_id: str | None, *, star
     """Refuse before the call (I12). ``starting_turn`` also checks concurrency."""
     limits = quotas(policy)
     state = ledger(tenant_id)
-    at = datetime.now(UTC)
     with state.lock:
-        if state.unrecorded:
-            raise StoreUnavailable("Usage could not be recorded; the tutor is paused until it can be.")
-        if state.org_month.get(_month(at), 0.0) >= float(limits["org_monthly_cost"]):
-            raise QuotaExceeded("Your institution's monthly tutor limit is reached.")
-        if person_id and state.learner_day.get((person_id, _day(at)), 0) >= int(limits["learner_daily_tokens"]):
-            raise QuotaExceeded("You've reached today's tutor limit. It resets at 00:00 UTC.")
-        if starting_turn and state.running >= int(limits["concurrent_turns"]):
-            raise QuotaExceeded("The tutor is busy right now. Try again in a minute.")
+        _check_locked(state, limits, person_id, starting_turn=starting_turn)
+
+
+def _check_locked(state: UsageLedger, limits: dict[str, Any], person_id: str | None, *,
+                  starting_turn: bool = False) -> None:
+    """Check limits while the caller holds the ledger's admission lock."""
+    at = datetime.now(UTC)
+    if state.unrecorded:
+        raise StoreUnavailable("Usage could not be recorded; the tutor is paused until it can be.")
+    if state.org_month.get(_month(at), 0.0) >= float(limits["org_monthly_cost"]):
+        raise QuotaExceeded("Your institution's monthly tutor limit is reached.")
+    if person_id and state.learner_day.get((person_id, _day(at)), 0) >= int(limits["learner_daily_tokens"]):
+        raise QuotaExceeded("You've reached today's tutor limit. It resets at 00:00 UTC.")
+    if starting_turn and state.running >= int(limits["concurrent_turns"]):
+        raise QuotaExceeded("The tutor is busy right now. Try again in a minute.")
 
 
 class turn_slot:
@@ -112,9 +119,10 @@ class turn_slot:
         self.tenant_id, self.policy, self.person_id = tenant_id, policy, person_id
 
     def __enter__(self) -> turn_slot:
-        check(self.tenant_id, self.policy, self.person_id, starting_turn=True)
+        limits = quotas(self.policy)
         state = ledger(self.tenant_id)
         with state.lock:
+            _check_locked(state, limits, self.person_id, starting_turn=True)
             state.running += 1
         return self
 
@@ -126,11 +134,20 @@ class turn_slot:
 
 def record(engine: Engine, tenant_id: str, active: ActiveRoute, *, person_id: str | None, context_ref_id: str | None,
            run_id: str | None, prompt_tokens: int, completion_tokens: int, total_tokens: int | None = None) -> None:
-    """The usage sink. Counters always move; a failed write blocks further calls."""
+    """Record nonnegative usage; a failed/invalid receipt leaves admission paused.
+
+    Clearing a missing-receipt pause requires explicit safe reconciliation,
+    which this sink does not provide. A later successful write is unrelated.
+    """
+    state = ledger(tenant_id)
+    counts = (prompt_tokens, completion_tokens) + (() if total_tokens is None else (total_tokens,))
+    if any(type(count) is not int or count < 0 for count in counts):
+        with state.lock:
+            state.unrecorded = True
+        raise ValueError("Usage token counts must be nonnegative integers.")
     total = int(total_tokens if total_tokens is not None else prompt_tokens + completion_tokens)
     cost = active.route.cost(prompt_tokens, completion_tokens)
     at = datetime.now(UTC)
-    state = ledger(tenant_id)
     with state.lock:
         state.org_month[_month(at)] = state.org_month.get(_month(at), 0.0) + cost
         if person_id:
@@ -148,8 +165,6 @@ def record(engine: Engine, tenant_id: str, active: ActiveRoute, *, person_id: st
         with state.lock:
             state.unrecorded = True
         raise
-    with state.lock:
-        state.unrecorded = False
 
 
 def month_report(engine: Engine, tenant_id: str, month: str, policy: dict[str, Any]) -> dict[str, Any]:

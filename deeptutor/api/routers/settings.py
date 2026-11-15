@@ -2146,7 +2146,11 @@ async def get_ui_settings():
     chat_response_timeout, …) describes what the deployment has turned on, so
     it stays behind auth: read it from the ``ui`` key of GET /settings.
     """
-    settings = load_ui_settings()
+    from deeptutor.runtime.deployment_profile import is_institutional
+
+    # This public route has no Person/context. Institutional sign-in must not
+    # resolve a personal account (or attempt the forbidden local-admin fallback).
+    settings = INTERFACE_DEFAULTS if is_institutional() else load_ui_settings()
     return {field: settings.get(field) for field in PRESESSION_UI_FIELDS}
 
 

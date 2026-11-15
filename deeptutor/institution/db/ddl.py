@@ -1193,3 +1193,19 @@ def template_catalog_v1(md: sa.MetaData) -> sa.Table:
             "loaded_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
         ),
     )
+
+
+def studio_draft_v1(md: sa.MetaData) -> sa.Table:
+    """0009: private author-owned configuration drafts, never student rosters."""
+    return tenant_table(
+        md, "studio_draft",
+        sa.Column("author_id", ID, sa.ForeignKey("person.id"), nullable=False),
+        sa.Column("revision", sa.Integer, nullable=False, server_default="1"),
+        sa.Column("status", sa.Text, nullable=False, server_default="draft"),
+        _jsonb("body"), sa.Column("release_id", ID),
+        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        tenant_fk("release_id", "release"),
+        _check_in("status", ("draft", "submitted"), "status"),
+        sa.CheckConstraint("revision > 0", name="revision_positive"),
+        sa.Index("ix_studio_draft_tenant_author", "tenant_id", "author_id"),
+    )

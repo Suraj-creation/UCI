@@ -29,6 +29,7 @@ from fastapi import HTTPException
 
 from .context import get_current_user
 from .grants import load_grant
+from .missing_user import is_fail_closed
 from .models import CurrentUser
 
 
@@ -133,6 +134,11 @@ def visible_partners() -> list[dict[str, Any]]:
     so it doesn't have to re-derive ownership.
     """
     user = get_current_user()
+    if is_fail_closed():
+        # Partner configuration/runtime lives only in the legacy deployment
+        # admin tree. This profile has no reachable Partner catalog; ordinary
+        # personal resource discovery must not probe that forbidden store (I2).
+        return []
     out: list[dict[str, Any]] = []
     for partner in _manager().list_partners():
         pid = str(partner.get("partner_id") or "")

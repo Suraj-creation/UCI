@@ -98,7 +98,7 @@ class FactBody(BaseModel):
 def _release_view(row: dict) -> dict:
     return {
         "id": row["id"], "status": row["status"], "template": f"{row['template_id']}@{row['template_version']}",
-        "plan": row["plan"], "plan_hash": row["plan_hash"], "submitted_by": row["submitted_by"],
+        "plan": row["plan"], "configuration": row["config_payload"], "configuration_summary": row["plan"].get("summary") or None, "plan_hash": row["plan_hash"], "submitted_by": row["submitted_by"],
         "approved_by": row["approved_by"], "approval_comment": row["approval_comment"],
         "created_at": str(row["created_at"]), "applied_at": str(row["applied_at"]) if row["applied_at"] else None,
     }
@@ -138,6 +138,8 @@ def state_fact(body: FactBody, person: AuthenticatedPerson = Depends(current_per
     """An owner/admin states a readiness fact declared by the organisation's template (B5)."""
     runtime, ctx = get_runtime(), _ctx(person)
     authorize(runtime.engine, ctx, "config.approve")
+    if body.fact_key == "llm_routes_approved":
+        raise ConfigInvalid("Approve the configured tutor routes from the cohort launch controls.")
     with runtime.engine.connect() as conn:
         latest = conn.execute(sa.select(T.release.c.template_id, T.release.c.template_version)
                               .where(T.release.c.tenant_id == ctx.tenant_id)

@@ -104,9 +104,11 @@ class InstitutionalSettings:
     object_storage_ref: str | None = None
     mail: MailSettings = MailSettings(provider="recording")
     institutional_turns_enabled: bool = False
+    local_demo_tutor: bool = False  # explicit localhost-only approval mode; never production certification
     storage_root: str = ""  # tenant KB roots on the app volume (C4)
     local: bool = False
     llm_routes: tuple = ()  # approved routes (E9); empty means no institutional call runs
+    personal_chat_models: tuple = ()  # explicit logical defaults for absent personal grants only
     export_signing_key_ref: str = ""  # Ed25519 key for departure exports (E14, G §7.2)
 
     @classmethod
@@ -127,7 +129,10 @@ class InstitutionalSettings:
         local = (parsed.hostname or "") in _LOCAL_HOSTS
         if parsed.scheme == "http" and not local:
             raise InstitutionConfigError("public_base_url must use https outside localhost")
+        if raw.get("local_demo_tutor") and not local:
+            raise InstitutionConfigError("local_demo_tutor is allowed only on localhost")
         from .llm_routes import parse_routes
+        from .personal_models import parse_personal_chat_models
 
         routes = parse_routes(raw.get("llm_routes"))
         return cls(
@@ -141,7 +146,9 @@ class InstitutionalSettings:
             storage_root=str(raw.get("institution_storage_root") or ""),
             local=local,
             institutional_turns_enabled=bool(raw.get("institutional_turns_enabled")),
+            local_demo_tutor=bool(raw.get("local_demo_tutor")),
             llm_routes=routes,
+            personal_chat_models=parse_personal_chat_models(raw.get("personal_chat_models")),
             export_signing_key_ref=str(raw.get("export_signing_key_ref") or ""),
         )
 

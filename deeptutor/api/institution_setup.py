@@ -121,9 +121,11 @@ def configure_app(app: FastAPI) -> None:
         institution_dashboard,
         institution_health,
         institution_invites,
+        institution_launch,
         institution_mail_events,
         institution_org,
         institution_people,
+        institution_studio,
     )
     from deeptutor.api.routers.auth import install_external_authenticator
 
@@ -136,6 +138,6 @@ def configure_app(app: FastAPI) -> None:
     app.add_exception_handler(MissingContextError, _missing_context)
     for module in (
         institution_health, institution_auth, institution_invites,
-        institution_mail_events, institution_people, institution_org, institution_conversations, institution_dashboard,
+        institution_mail_events, institution_people, institution_org, institution_conversations, institution_dashboard, institution_studio, institution_launch,
     ):
         app.include_router(module.router, prefix="/api/inst", tags=["institution"])

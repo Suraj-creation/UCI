@@ -32,18 +32,30 @@ class Price(BaseModel):
 
 
 class LlmRoute(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
     route_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
     purpose: Literal["chat", "evaluation", "embedding"]
     provider: str = Field(min_length=1, max_length=60)
     model: str = Field(min_length=1, max_length=200)
     base_url: str = Field(default="", max_length=500)  # https, OpenAI-compatible; empty = provider default
+    api_version: str = Field(default="", max_length=60)
+    api_format: Literal["auto", "openai_chat", "openai_responses"] = "openai_chat"
+    request_timeout_seconds: float = Field(default=120, gt=0, le=600)
+    max_output_tokens: int = Field(default=2048, ge=1, le=8192)
     region: str = Field(min_length=1, max_length=60)
     data_classes: tuple[str, ...]
     zero_data_retention: bool
     price: Price
-    credential_ref: str = Field(min_length=4)
+    credential_ref: str = Field(min_length=4, repr=False)
+
+    @field_validator("credential_ref")
+    @classmethod
+    def _secret_reference(cls, value: str) -> str:
+        kind, _, target = value.partition(":")
+        if kind not in {"env", "file"} or not target:
+            raise ValueError("credential_ref must be an env: or file: reference")
+        return value
 
     @field_validator("base_url")
     @classmethod

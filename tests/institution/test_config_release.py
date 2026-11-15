@@ -270,10 +270,11 @@ def test_only_owner_or_admin_people_can_approve(inst_runtime, who) -> None:
         release.apply(inst_runtime.engine, op_ctx, release_id)
 
 
-def test_people_cannot_submit_or_apply(inst_runtime) -> None:
+def test_owner_can_submit_but_cannot_apply_without_human_approval(inst_runtime) -> None:
     approver = owner(inst_runtime)
-    with pytest.raises(Denied):
-        release.submit(inst_runtime.engine, approver, load("professional_programme_example.yaml"))
+    release_id, _ = release.submit(inst_runtime.engine, approver, load("professional_programme_example.yaml"))
+    with pytest.raises(release.ReleaseState):
+        release.apply(inst_runtime.engine, approver, release_id)
 
 
 # ------------------------------------------------------------ universality (G9)

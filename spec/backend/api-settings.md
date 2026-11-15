@@ -12,6 +12,11 @@ Transport boundary: 74 explicit mounted method/path registrations. The table bel
 
 ## Interface
 
+`GET /api/settings/ui` exposes only theme, interface language and response
+language. In the institutional profile it returns presentation defaults without
+resolving a personal account; anonymous sign-in bootstrap never attempts an
+admin-workspace fallback. Personal-profile persisted preferences are unchanged.
+
 | Method / protocol | Mounted path | Handler | Auth / authorization evidence |
 | --- | --- | --- | --- |
 | GET | `/api/settings` | `[deeptutor/api/routers/settings.py:get_settings]` | mount: `require_learning_surface` |

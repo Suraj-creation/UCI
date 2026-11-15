@@ -57,6 +57,7 @@ def test_owner_reviews_and_approves_then_operator_applies(client, inst_runtime) 
     assert [r["id"] for r in pending] == [release_id]
     detail = client.get(f"/api/inst/releases/{release_id}").json()
     assert detail["plan"]["changes"] and detail["plan"]["impact"]["runs_affected"] == 1
+    assert detail["configuration_summary"] is None  # CLI releases use the operations fallback.
     assert client.post(f"/api/inst/releases/{release_id}/approve", json={"comment": "Looks right"},
                        headers=ORIGIN).json() == {"status": "approved"}
     again = client.post(f"/api/inst/releases/{release_id}/approve", json={}, headers=ORIGIN)

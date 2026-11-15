@@ -128,7 +128,10 @@ async def lifespan(app: FastAPI):
     institutional = is_institutional()
     if institutional:
         from deeptutor.institution import startup as institution_startup
+        from deeptutor.institution.errors import InstitutionStartupError
 
+        if int(load_system_settings().get("backend_workers") or 1) != 1:
+            raise InstitutionStartupError("Institutional tutoring requires a single API worker; shared quota coordination is not implemented.")
         app.state.institution_settings = institution_startup()
 
     # Validate configuration consistency
