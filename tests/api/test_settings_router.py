@@ -350,7 +350,9 @@ def test_inspection_unavailable_native_account_withholds_http_proof_and_dispatch
         headers={**headers, "X-DeepTutor-Voice-Selection": proof["tts"]},
         json={"text": "review"},
     )
-    assert response.status_code == 409
+    # Same answer as the projection above: unavailable, not "selection changed".
+    assert response.status_code == 503
+    assert response.json()["detail"] == "voice_access_unavailable"
 
 
 def test_companion_options_use_native_grants_personal_rows_and_workspaces(companion_http, as_user):
