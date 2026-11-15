@@ -16,8 +16,20 @@ class AccessError(RuntimeError):
         super().__init__(code)
 
 
+# A definite token-free denial closes a worker's attempt; any other AccessError
+# (native_source_unavailable, workspace_unavailable) is an unavailable read that
+# refuses the worker command as not applied and leaves the attempt untouched.
+DEFINITE_DENIALS = frozenset({"access_denied"})
+
+
 class NativeAccess(Protocol):
     def current(self, proof: ActorProof, *, write: bool) -> AbstractContextManager: ...
+
+    def current_account(
+        self, account_id: str, workspace_id: str, *, write: bool
+    ) -> AbstractContextManager:
+        """Every Slice 1 native predicate except the browser token (planner handoff)."""
+        ...
 
 
 def capture_actor(*, principal_id: str, workspace_id: str, token: str, trusted_scope) -> ActorProof:

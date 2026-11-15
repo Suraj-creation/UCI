@@ -146,6 +146,56 @@ class NativeResponsibilityAccess:
             raise AccessError("workspace_unavailable") from None
 
 
+    @contextlib.contextmanager
+    def current_account(self, account_id, workspace_id, *, write):
+        """Token-free recheck for planner handoff: no JWT is read, so an expired
+        browser session does not stop planning; a disabled or removed account does."""
+        from deeptutor.multi_user import grants, identity
+        from deeptutor.multi_user.models import CurrentUser
+        from deeptutor.multi_user.paths import scope_for_user, user_context
+        from deeptutor.services.responsibility.access import AccessError
+        from deeptutor.services.workspace import get_content_workspace_service
+        from deeptutor.services.workspace.activity import data_activity
+        from deeptutor.services.workspace.context import workspace_context
+        from deeptutor.services.workspace.data_migration import assert_no_pending_recovery
+        from deeptutor.services.workspace.models import WorkspaceError
+
+        if not self.enabled():
+            raise AccessError("native_source_unavailable")
+        try:
+            existing = identity.read_current_native_record(account_id)
+            if (
+                not existing
+                or existing[1]["disabled"]
+                or existing[1]["preset"] == "learner"
+                or grants.load_grant(account_id)["learning_policy"] is not None
+            ):
+                raise AccessError("access_denied")
+            role = existing[1]["role"]
+            user = CurrentUser(
+                id=account_id,
+                username=existing[0],
+                role=role,
+                scope=scope_for_user(account_id, is_admin=role == "admin"),
+            )
+        except (identity.NativeIdentityStorageError, grants.GrantStorageError, OSError, ValueError):
+            raise AccessError("native_source_unavailable") from None
+        try:
+            with user_context(user), data_activity():
+                if workspace_id and not any(
+                    row["workspace_id"] == workspace_id and row.get("kind") == "workspace"
+                    for row in get_content_workspace_service()._catalog()
+                ):
+                    raise AccessError("access_denied")
+                with workspace_context(workspace_id) as current:
+                    assert_no_pending_recovery(reject_unreadable=True)
+                    if current.workspace_id != workspace_id or (write and current.archived):
+                        raise AccessError("access_denied")
+                    yield current
+        except (WorkspaceError, OSError):
+            raise AccessError("workspace_unavailable") from None
+
+
 class StoreProvider:
     def get(self) -> SessionStoreProtocol:
         return get_session_store()

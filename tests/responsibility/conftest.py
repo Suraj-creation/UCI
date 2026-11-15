@@ -73,3 +73,43 @@ def write_marker(tmp_path):
         return path
     return write
 
+
+# Slice 2 handoff registration helpers (beside the unchanged marker helper).
+
+import secrets as _secrets
+
+HANDOFF_LIMITS = {
+    "attempts_per_assignment": 3, "checkpoints_per_attempt": 16, "checkpoint_bytes": 16384,
+    "proposal_bytes": 32768, "lease_ms": 30000, "registered_workers_max": 2,
+    "worker_commands_in_flight": 1, "worker_transaction_ms": 250, "discovery_rows": 8,
+    "discovery_interval_ms": 500, "handoff_bytes": 8388608, "sweep_interval_ms": 5000,
+    "handoff_read_interval_ms": 2000,
+}
+
+
+def handoff_registration(marker, port=47001, workers=("w_alpha",)):
+    """Closed registration object bound to a marker dict's store and instance."""
+    return {
+        "profile": "evaluation-v1-handoff",
+        "store_id": marker["store_id"], "instance_id": marker["instance_id"],
+        "listener_port": port,
+        "workers": [{"worker_id": w, "secret": _secrets.token_hex(32)} for w in workers],
+        "limits": dict(HANDOFF_LIMITS),
+    }
+
+
+@pytest.fixture
+def write_registration(tmp_path):
+    """Write registration.json (0600 in a 0700 directory) for a written marker."""
+    def write(marker_path, data=None, **overrides):
+        marker = json.loads(Path(marker_path).read_text(encoding="utf-8"))
+        if not isinstance(data, str):
+            data = json.dumps({**(data or handoff_registration(marker)), **overrides})
+        directory = tmp_path / "data/system/aven-handoff"
+        directory.mkdir(parents=True, exist_ok=True)
+        os.chmod(directory, 0o700)
+        path = directory / "registration.json"
+        path.write_text(data, encoding="utf-8")
+        os.chmod(path, 0o600)
+        return path
+    return write

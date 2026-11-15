@@ -2,20 +2,23 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from collections.abc import Mapping
+from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime, timedelta
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import tempfile
 from types import MappingProxyType
 
 from pydantic import TypeAdapter
 
-from .ledger import LedgerLimits, SQLiteRuntime
+from .handoff_models import WorkerID
+from .ledger import HandoffLimits, LedgerLimits, SQLiteRuntime
 from .models import NativeUID, ScopeAuthority, UtcTimestamp, UUID4String
 
 # These are admission constraints, never generated defaults for a missing field.
@@ -62,6 +65,23 @@ _MARKER_FIELDS = {
     "initialization",
     "limits",
 }
+# S2-D5: required exactly in the operator's handoff registration file.
+_REQUIRED_HANDOFF_LIMITS = {
+    "attempts_per_assignment": 3,
+    "checkpoints_per_attempt": 16,
+    "checkpoint_bytes": 16384,
+    "proposal_bytes": 32768,
+    "lease_ms": 30000,
+    "registered_workers_max": 2,
+    "worker_commands_in_flight": 1,
+    "worker_transaction_ms": 250,
+    "discovery_rows": 8,
+    "discovery_interval_ms": 500,
+    "handoff_bytes": 8388608,
+    "sweep_interval_ms": 5000,
+    "handoff_read_interval_ms": 2000,
+}
+_REGISTRATION_FIELDS = {"profile", "store_id", "instance_id", "listener_port", "workers", "limits"}
 
 
 class ProfileError(RuntimeError):
@@ -262,3 +282,99 @@ def record_initialization(directory, data, state):
                 os.close(directory_fd)
     finally:
         Path(tmp).unlink(missing_ok=True)
+
+
+@dataclass(frozen=True)
+class HandoffRegistration:
+    """Validated operator registration; secrets never reach repr, equality or the ledger."""
+
+    digest: str
+    store_id: str
+    instance_id: str
+    listener_port: int
+    worker_ids: tuple[str, ...]
+    limits: HandoffLimits
+    secrets: Mapping[str, bytes] = field(repr=False, compare=False)
+
+
+def registration_path(home: Path) -> Path:
+    # A sibling of data/system/aven: beside the marker, outside the ledger directory.
+    return home / "data" / "system" / "aven-handoff" / "registration.json"
+
+
+def qualify_handoff_registration(home: Path) -> Path | None:
+    """The registration file path, or None when absent; refuses links and loose modes."""
+    path = registration_path(home)
+    directory = path.parent
+    if not os.path.lexists(directory) or (directory.is_dir() and not directory.is_symlink() and not os.path.lexists(path)):
+        return None
+    try:
+        for item in (directory, path):
+            info = item.lstat()
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                raise ProfileError("unsupported_storage_path")
+        if not stat.S_ISDIR(directory.lstat().st_mode) or not stat.S_ISREG(path.lstat().st_mode):
+            raise ProfileError("unsupported_storage_path")
+        if os.name != "nt":
+            # No ACL check is made on Windows (the operator guide says so).
+            for item, mode in ((directory, 0o700), (path, 0o600)):
+                info = item.lstat()
+                if stat.S_IMODE(info.st_mode) != mode or info.st_uid != os.geteuid():
+                    raise ProfileError("unsupported_storage_path")
+    except OSError:
+        raise ProfileError("unsupported_storage_path") from None
+    return path
+
+
+def _finite(value):
+    raise ValueError("non-finite registration value")
+
+
+def read_registration(home: Path, profile: EvaluationProfile) -> HandoffRegistration | None:
+    """Read and validate the closed registration bound to this evaluation instance."""
+    path = qualify_handoff_registration(home)
+    if path is None:
+        return None
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(65537)
+        if len(raw) > 65536:
+            raise ValueError("oversized registration")
+        data = json.loads(raw, object_pairs_hook=_unique, parse_constant=_finite)
+        if (
+            not isinstance(data, dict)
+            or set(data) != _REGISTRATION_FIELDS
+            or data["profile"] != "evaluation-v1-handoff"
+            or type(data["listener_port"]) is not int
+            or not 1024 <= data["listener_port"] <= 65535
+            or not isinstance(data["limits"], dict)
+            or _canonical(data["limits"]) != _canonical(_REQUIRED_HANDOFF_LIMITS)
+        ):
+            raise ValueError("invalid registration")
+        workers = data["workers"]
+        if not isinstance(workers, list) or not 1 <= len(workers) <= _REQUIRED_HANDOFF_LIMITS["registered_workers_max"]:
+            raise ValueError("invalid workers")
+        for worker in workers:
+            if (
+                not isinstance(worker, dict)
+                or set(worker) != {"worker_id", "secret"}
+                or not isinstance(worker["secret"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", worker["secret"])
+            ):
+                raise ValueError("invalid worker")
+            TypeAdapter(WorkerID).validate_python(worker["worker_id"])
+        ids = tuple(worker["worker_id"] for worker in workers)
+        secrets = {worker["worker_id"]: bytes.fromhex(worker["secret"]) for worker in workers}
+        if len(set(ids)) != len(ids) or len(set(secrets.values())) != len(ids):
+            raise ValueError("duplicate worker")
+        store_id = TypeAdapter(UUID4String).validate_python(data["store_id"])
+        instance_id = TypeAdapter(UUID4String).validate_python(data["instance_id"])
+        digest = hashlib.sha256(_canonical(data).encode()).hexdigest()
+        limits = HandoffLimits(**data["limits"])
+    except (ValueError, OSError, TypeError, KeyError, RecursionError):
+        raise ProfileError("invalid_handoff_registration") from None
+    if (store_id, instance_id) != (profile.store_id, profile.authority.instance_id):
+        raise ProfileError("handoff_registration_mismatch")
+    return HandoffRegistration(
+        digest, store_id, instance_id, data["listener_port"], ids, limits, MappingProxyType(secrets)
+    )

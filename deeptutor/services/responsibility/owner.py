@@ -8,6 +8,7 @@ from collections import Counter
 from concurrent.futures import Future
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 import json
 import os
 from pathlib import Path
@@ -16,9 +17,27 @@ import threading
 import time
 from uuid import uuid4
 
-from .access import AccessError, NativeAccess
+from .access import DEFINITE_DENIALS, AccessError, NativeAccess
 from .arbitration import CONTROL, ControlBusy
-from .config import ProfileError, preflight, qualify_storage, read_profile, record_initialization
+from .config import (
+    ProfileError,
+    preflight,
+    qualify_storage,
+    read_profile,
+    read_registration,
+    record_initialization,
+)
+from .handoff_models import (
+    CheckedWorker,
+    DiscoverResult,
+    HelloResult,
+    RenewRequest,
+    RenewResult,
+    WorkerCommandEnvelope,
+    WorkerCommandResult,
+    WorkerProof,
+)
+from .leases import LeaseRefused, LeaseTable
 from .ledger import LedgerError, LedgerOpenCleanupError, SQLiteLedger, inspect_sqlite_runtime
 from .models import ActorProof, Availability, CheckedActor
 
@@ -61,20 +80,30 @@ class _Lifetime:
                 raise OwnerError("owner_busy") from None
             raise
 
-    def bind(self, profile):
+    def bind(self, profile, registration=None):
         # Byte zero is the live kernel lock on Windows. The retained fingerprint
         # after it prevents a restarted profile from extending dates or membership.
+        # A version 2 store also retains the registration digest after it; a
+        # version 1 lock still ends right after the fingerprint.
         self.handle.seek(1)
         fingerprint = profile.authority.evaluation_profile_fingerprint.encode("ascii")
-        stored = self.handle.read(65)
-        if not stored and profile.initialization == "fresh":
+        digest = b"" if registration is None else registration.digest.encode("ascii")
+        stored = self.handle.read(64)
+        tail = self.handle.read(65)
+        if not stored and not tail and profile.initialization == "fresh":
             self.handle.seek(0, os.SEEK_END)
             if self.handle.tell() == 0:
                 self.handle.write(b"\0")
-            self.handle.write(fingerprint)
+            self.handle.write(fingerprint + digest)
             os.fsync(self.handle.fileno())
         elif profile.initialization == "fresh" or stored != fingerprint:
             raise OwnerError("profile_binding_mismatch")
+        elif tail != digest:
+            raise OwnerError(
+                "handoff_registration_mismatch"
+                if registration is not None or len(tail) == 64
+                else "profile_binding_mismatch"
+            )
 
     def release(self):
         if self.handle is not None:
@@ -95,6 +124,21 @@ class _Request:
     write: bool
     reviewed_context: str | None = None
     write_may_have_applied: bool = False
+
+
+@dataclass
+class _WorkerJob:
+    """A worker-budget job: its own counter, never a Slice 1 queue slot."""
+
+    run: object
+    deadline: float
+    future: Future
+    write: bool
+    write_may_have_applied: bool = False
+
+
+def _wall():
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 class ResponsibilityOwner:
@@ -127,6 +171,24 @@ class ResponsibilityOwner:
         self._authorized = False
         self._incarnation = str(uuid4())
         self.profile = None
+        # Planner handoff (version 2 store only); all state below is owner-thread.
+        self._monotonic = time.monotonic
+        self._registration = None
+        self._handoff_ready = False
+        self._worker_pending = 0
+        self._leases = None
+        self._renewals = Counter()
+        self._instances = {}
+        self._discovery = {}
+        self._next_sweep = None
+
+    @property
+    def handoff_enabled(self) -> bool:
+        return self._handoff_ready and self._reason is None and not self._closing
+
+    def handoff_binding(self):
+        """The validated registration (with secrets) for the private listener only."""
+        return self._registration if self.handoff_enabled else None
 
     async def start(self):
         with self._mutex:
@@ -194,7 +256,8 @@ class ResponsibilityOwner:
                 raise OwnerError("store_missing")
             if pending and readonly:
                 raise OwnerError("store_initialization_incomplete")
-            lifetime.bind(profile)
+            registration = read_registration(self._home, profile)
+            lifetime.bind(profile, registration)
             if fresh:
                 record_initialization(directory, data, "pending")
             with self._ledger_context():
@@ -207,9 +270,21 @@ class ResponsibilityOwner:
                     assert_owner_context=self._assert_context,
                     initialize=fresh or pending,
                     read_only=readonly,
+                    handoff=registration,
                 )
             if fresh or pending:
                 record_initialization(directory, data, "ready")
+            if registration is not None:
+                self._registration = registration
+                self._leases = LeaseTable(registration.limits.lease_ms)
+                if not readonly:
+                    # Worker commands are refused until every attempt of an
+                    # earlier incarnation is closed. Read-only keeps them open.
+                    with self._ledger_context():
+                        self._ledger.close_restart_attempts(self._incarnation)
+                        self._ledger.checkpoint()
+                    self._next_sweep = self._monotonic() + registration.limits.sweep_interval_ms / 1000
+                self._handoff_ready = True
 
     def _run(self):
         try:
@@ -219,10 +294,15 @@ class ResponsibilityOwner:
                     self._reason = None
             self._started.set_result(None)
             while True:
-                job = self._queue.get()
+                try:
+                    job = self._queue.get(timeout=self._sweep_wait())
+                except queue.Empty:
+                    job = False
                 if job is None:
                     break
-                self._perform(job)
+                if job is not False:
+                    self._perform(job)
+                self._maybe_sweep()
         except LedgerOpenCleanupError as exc:
             self._ledger = exc.ledger
             with self._mutex:
@@ -252,6 +332,8 @@ class ResponsibilityOwner:
                 self._started.set_result(None)
 
     def _perform(self, job):
+        if isinstance(job, _WorkerJob):
+            return self._perform_worker(job)
         try:
             if not job.future.set_running_or_notify_cancel():
                 return
@@ -279,6 +361,33 @@ class ResponsibilityOwner:
                 if not self._counts[uid]:
                     del self._counts[uid]
 
+    def _perform_worker(self, job):
+        # The worker slot is free before the reply resolves, so a worker's
+        # next command is never refused by its own finished one.
+        result = error = None
+        try:
+            if not job.future.set_running_or_notify_cancel():
+                return
+            remaining = job.deadline - time.monotonic()
+            if remaining <= 0:
+                raise OwnerError("queue_expired")
+            with CONTROL.operation(self, timeout=remaining):
+                result = self._worker_operation(job)
+        except ControlBusy:
+            outcome = "unknown" if job.write_may_have_applied else "not_applied"
+            error = OwnerError("control_busy", outcome=outcome)
+        except (AccessError, ProfileError, OwnerError, LedgerError) as exc:
+            error = OwnerError(exc.code, outcome="unknown") if job.write_may_have_applied else exc
+        except Exception:
+            error = OwnerError("operation_unavailable", outcome="unknown")
+        finally:
+            with self._mutex:
+                self._worker_pending -= 1
+        if error is not None:
+            job.future.set_exception(error)
+        else:
+            job.future.set_result(result)
+
     def _current_operation(self, job):
         if self._terminal:
             raise OwnerError("owner_closed", outcome="unknown")
@@ -287,6 +396,7 @@ class ResponsibilityOwner:
         current, _ = read_profile(qualify_storage(self._home))
         if current.authority != profile.authority or current.initialization != "ready":
             raise ProfileError("profile_binding_mismatch")
+        self._check_registration(current)
         if not self._native_enabled() or proof.principal_id not in profile.uids:
             raise AccessError("access_denied")
         with self._access.current(proof, write=job.write) as scope:
@@ -327,11 +437,17 @@ class ResponsibilityOwner:
                 )
             if job.write and readonly:
                 raise OwnerError("read_only")
+            args = job.args
+            if job.action == "planning_handoff":
+                leases = self._leases.snapshot(self._monotonic()) if self._leases else {}
+                args = (*args, leases, readonly)
             with self._ledger_context():
                 try:
-                    result = getattr(self._ledger, job.action)(actor, *job.args)
+                    result = getattr(self._ledger, job.action)(actor, *args)
                     if job.write:
                         job.write_may_have_applied = True
+                        # Leases of attempts this control closed end after commit.
+                        self._drop(getattr(result, "closed_attempts", ()))
                         self._ledger.checkpoint()
                     return result
                 except LedgerError as exc:
@@ -346,6 +462,149 @@ class ResponsibilityOwner:
                         self._terminal = True
                         with self._mutex:
                             self._reason = "owner_closed"
+
+    # Planner handoff (version 2). Worker jobs run on the owner thread under G,
+    # one at a time on their own counter, never using Slice 1 queue capacity.
+
+    def _check_registration(self, profile):
+        """Per-operation re-read: absent for version 1, the started digest for 2."""
+        try:
+            found = read_registration(self._home, profile)
+            digest = found and found.digest
+        except ProfileError:
+            digest = "invalid"
+        if digest != (self._registration and self._registration.digest):
+            raise ProfileError("handoff_registration_mismatch")
+
+    def _drop(self, keys):
+        if self._leases is not None and keys:
+            self._leases.drop(keys)
+            for key in keys:
+                self._renewals.pop(key, None)
+
+    @contextmanager
+    def _recheck(self, account_id, workspace_id, *, write):
+        """Token-free account check: allowlist, then every native predicate."""
+        if not self._native_enabled():
+            raise AccessError("native_source_unavailable")
+        if account_id not in self.profile.uids:
+            raise AccessError("access_denied")
+        with self._access.current_account(account_id, workspace_id, write=write):
+            yield
+
+    def _with_account(self, identity, run, *, write=True):
+        """Run under the account check; a definite denial runs with denied=True,
+        an unavailable read refuses before any canonical transaction."""
+        entered = False
+        try:
+            with self._recheck(identity[0], identity[1], write=write):
+                entered = True
+                return run(False)
+        except AccessError as exc:
+            if entered or exc.code not in DEFINITE_DENIALS:
+                raise
+        return run(True)
+
+    def _checked_worker(self, proof):
+        if not isinstance(proof, WorkerProof):
+            raise OwnerError("worker_credential_required")
+        if proof.owner_incarnation != self._incarnation:
+            raise OwnerError("stale_incarnation")
+        if self._instances.get(proof.instance_id) != proof.worker_id:
+            raise OwnerError("stale_instance")
+        return self._worker(proof.worker_id, proof.instance_id)
+
+    def _worker(self, worker_id, instance_id):
+        return CheckedWorker(
+            worker_id=worker_id,
+            instance_id=instance_id,
+            owner_incarnation=self._incarnation,
+            store_instance_id=self.profile.authority.instance_id,
+            evaluation_profile_fingerprint=self.profile.authority.evaluation_profile_fingerprint,
+            registration_digest=self._registration.digest,
+        )
+
+    def _worker_operation(self, job):
+        if self._terminal:
+            raise OwnerError("owner_closed", outcome="unknown")
+        current, _ = read_profile(qualify_storage(self._home))
+        if current.authority != self.profile.authority or current.initialization != "ready":
+            raise ProfileError("profile_binding_mismatch")
+        self._check_registration(current)
+        if job.write and current.read_only(self.mode):
+            raise OwnerError("read_only")
+        with self._ledger_context():
+            try:
+                return job.run(job)
+            except LedgerError as exc:
+                if job.write and exc.outcome == "unknown":
+                    job.write_may_have_applied = True
+                raise
+            finally:
+                if self._ledger.is_terminal():
+                    self._terminal = True
+                    with self._mutex:
+                        self._reason = "owner_closed"
+
+    def _sweep_wait(self):
+        if self._next_sweep is None:
+            return None
+        return max(0.0, self._next_sweep - self._monotonic())
+
+    def _maybe_sweep(self):
+        """Close lapsed leases as a worker-budget job, only while writable."""
+        if self._next_sweep is None or self._monotonic() < self._next_sweep:
+            return
+        with self._mutex:
+            limits = self._registration.limits
+            if self._closing or self._worker_pending >= limits.worker_commands_in_flight:
+                return  # the queued worker job runs first; the sweep follows it
+            self._worker_pending += 1
+        try:
+            with CONTROL.operation(self, timeout=self.profile.limits["queue_wait_ms"] / 1000):
+                current, _ = read_profile(qualify_storage(self._home))
+                if self._terminal or current.authority != self.profile.authority:
+                    return
+                self._check_registration(current)
+                if current.read_only(self.mode):
+                    return
+                expired = self._leases.expired(self._monotonic())
+                if not expired:
+                    return
+                with self._ledger_context():
+                    try:
+                        closed = self._ledger.sweep_expired(expired, dict(self._renewals))
+                        self._drop(closed)
+                        self._ledger.checkpoint()
+                    finally:
+                        if self._ledger.is_terminal():
+                            self._terminal = True
+                            with self._mutex:
+                                self._reason = "owner_closed"
+        except Exception:
+            pass  # best effort; the next sweep or worker write closes it
+        finally:
+            with self._mutex:
+                self._worker_pending -= 1
+            self._next_sweep = self._monotonic() + limits.sweep_interval_ms / 1000
+
+    async def _submit_worker(self, run, *, write):
+        with self._mutex:
+            if self._closing:
+                raise OwnerError("owner_closed")
+            if not self._started.done():
+                raise OwnerError("handoff_starting")
+            if self._reason:
+                raise OwnerError(self._reason)
+            if not self._handoff_ready:
+                raise OwnerError("handoff_unsupported")
+            if self._worker_pending >= self._registration.limits.worker_commands_in_flight:
+                raise OwnerError("worker_busy")
+            self._worker_pending += 1
+            wait = self.profile.limits["queue_wait_ms"] / 1000
+            future = Future()
+            self._queue.put(_WorkerJob(run, time.monotonic() + wait, future, write))
+        return await self._await_job(future, wait)
 
     async def _submit(
         self, action, proof, *args, write=False, reserved=False, reviewed_context=None
@@ -365,6 +624,10 @@ class ResponsibilityOwner:
             future = Future()
             job = _Request(action, proof, args, time.monotonic() + wait, future, write, reviewed_context)
             self._queue.put(job)
+        return await self._await_job(future, wait)
+
+    @staticmethod
+    async def _await_job(future, wait):
         wrapped = asyncio.wrap_future(future)
         # The asyncio waiter may disappear. Always observe detached exceptions;
         # capacity follows the concurrent future through actual worker completion.
@@ -421,3 +684,146 @@ class ResponsibilityOwner:
 
     async def changes(self, proof, cursor, limit=None):
         return await self._submit("changes_after", proof, cursor, limit)
+
+    async def planning_handoff(self, proof, responsibility_id, reviewed_context=None):
+        """PlanningHandoffView or None (unknown or cross-scope); never writes."""
+        return await self._submit(
+            "planning_handoff", proof, responsibility_id, reviewed_context=reviewed_context
+        )
+
+    async def worker_hello(self, worker_id) -> HelloResult:
+        """Mint and store a worker instance; earlier instances of that worker retire."""
+
+        def run(job):
+            if worker_id not in self._registration.worker_ids:
+                raise OwnerError("worker_credential_required")
+            instance_id = str(uuid4())
+            try:
+                result = self._ledger.register_instance(self._worker(worker_id, instance_id), worker_id)
+            except LedgerError:
+                raise
+            except BaseException:
+                job.write_may_have_applied = True
+                raise
+            job.write_may_have_applied = True
+            for instance, owner in list(self._instances.items()):
+                if owner == worker_id:
+                    del self._instances[instance]
+                    self._discovery.pop(instance, None)
+            self._instances[instance_id] = worker_id
+            self._discovery[instance_id] = [None, 0]
+            self._ledger.checkpoint()
+            return result
+
+        return await self._submit_worker(run, write=True)
+
+    async def worker_discover(self, proof) -> DiscoverResult:
+        """Opaque handles of claimable assignments on accounts that pass the recheck."""
+
+        def run(job):
+            worker = self._checked_worker(proof)
+            limits = self._registration.limits
+            state = self._discovery[worker.instance_id]
+            now = self._monotonic()
+            if state[0] is not None and now - state[0] < limits.discovery_interval_ms / 1000:
+                raise OwnerError("discovery_rate_limited")
+            state[0], state[1] = now, state[1] + 1
+            handles, verdicts = [], {}
+            for assignment_id, account_id, workspace_id in self._ledger.discover_candidates(
+                self.profile.limits["history_max"]
+            ):
+                scope = (account_id, workspace_id)
+                if scope not in verdicts:
+                    try:
+                        with self._recheck(account_id, workspace_id, write=True):
+                            verdicts[scope] = True
+                    except AccessError:
+                        verdicts[scope] = False
+                if verdicts[scope]:
+                    handles.append(assignment_id)
+                    if len(handles) == limits.discovery_rows:
+                        break
+            return DiscoverResult(handles=tuple(handles))
+
+        return await self._submit_worker(run, write=False)
+
+    async def worker_command(self, proof, envelope) -> WorkerCommandResult:
+        """claim, checkpoint, propose_plan or release; one decision transaction."""
+
+        def run(job):
+            worker = self._checked_worker(proof)
+            command = WorkerCommandEnvelope.model_validate(envelope.model_dump(mode="json"))
+            identity = self._ledger.assignment_identity(command.command.assignment_id)
+
+            def execute(denied):
+                now = self._monotonic()
+                calls = self._discovery[worker.instance_id][1]
+                try:
+                    outcome = self._ledger.worker_execute(
+                        worker, command, self._leases.expired(now), denied,
+                        self._leases.snapshot(now), discovery_calls=calls,
+                        renewals=dict(self._renewals),
+                    )
+                except LedgerError:
+                    raise
+                except BaseException:
+                    job.write_may_have_applied = True
+                    raise
+                job.write_may_have_applied = True
+                self._drop(outcome.closed)
+                if outcome.granted is not None:
+                    key, fence, holder = outcome.granted
+                    self._leases.grant(key, fence, holder, self._monotonic())
+                    self._discovery[worker.instance_id][1] = 0
+                self._ledger.checkpoint()
+                return outcome.result
+
+            if identity is None:
+                return execute(False)
+            return self._with_account(identity, execute)
+
+        return await self._submit_worker(run, write=True)
+
+    async def worker_renew(self, proof, request) -> RenewResult:
+        """Extend the in-memory lease after read-only checks; never writes."""
+
+        def run(job):
+            worker = self._checked_worker(proof)
+            checked = RenewRequest.model_validate(request.model_dump(mode="json"))
+            identity = self._ledger.assignment_identity(checked.assignment_id)
+            if identity is None:
+                raise OwnerError("stale_fence")
+
+            def renew(denied):
+                if denied:
+                    raise OwnerError("account_access_lost")  # the lease lapses; a write closes it
+                key = self._ledger.worker_renew_check(worker, checked)
+                try:
+                    remaining = self._leases.renew(
+                        key, checked.fence, self._monotonic(), contact_at=_wall()
+                    )
+                except LeaseRefused as refused:
+                    raise OwnerError(refused.reason) from None
+                self._renewals[key] += 1
+                return RenewResult(
+                    assignment_id=checked.assignment_id,
+                    attempt_no=checked.attempt_no,
+                    fence=checked.fence,
+                    lease_remaining_ms=remaining,
+                )
+
+            return self._with_account(identity, renew, write=False)
+
+        return await self._submit_worker(run, write=True)
+
+    async def worker_result(self, proof, command_id) -> WorkerCommandResult:
+        """Original receipt of an earlier command; every error is unknown."""
+
+        def run(job):
+            worker = self._checked_worker(proof)
+            return self._ledger.worker_result(worker.worker_id, command_id)
+
+        try:
+            return await self._submit_worker(run, write=False)
+        except (AccessError, OwnerError, LedgerError, ProfileError) as exc:
+            raise OwnerError(exc.code, outcome="unknown") from None
