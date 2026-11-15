@@ -21,6 +21,7 @@ def test_only_canonical_transport_and_resource_routes_are_registered() -> None:
         "/api/responsibilities/v1/commands/{command_id}",
         "/api/responsibilities/v1/snapshot",
         "/api/responsibilities/v1/responsibilities/{id}",
+        "/api/responsibilities/v1/responsibilities/{id}/planning-handoff",
         "/api/responsibilities/v1/events",
         "/api/sessions",
         "/api/system/runtime",
@@ -48,6 +49,8 @@ def test_only_canonical_transport_and_resource_routes_are_registered() -> None:
         if any(path == prefix or path.startswith(prefix + "/") for prefix in retired_prefixes)
     }
     assert "/api/system/runtime-topology" not in paths
+    # The planner-worker listener is a separate loopback app, never public.
+    assert not {path for path in paths if path.startswith("/aven-handoff")}
 
 
 class _Coordinator:

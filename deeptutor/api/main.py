@@ -128,24 +128,49 @@ async def lifespan(app: FastAPI):
     from deeptutor.services.responsibility.stream import StreamRegistry
 
     streams = app.state.responsibility_streams = StreamRegistry()
+    app.state.responsibility_worker_listener = None
     try:
         async with _running_application(app, application_container):
             try:
                 yield
             finally:
                 app.state.ready = False
+                await _close_worker_listener(app)
                 streams.close()
                 await application_container.responsibility_owner.close()
     except BaseException:
         # Includes startup failures after acquiring the native owner lock.
+        await _close_worker_listener(app)
         streams.close()
         await application_container.close()
         raise
 
 
+async def _start_worker_listener(app: FastAPI, application_container) -> None:
+    """Private 127.0.0.1 planner-worker listener, only for a version 2 store.
+
+    A port conflict raises, so the whole application fails closed.
+    """
+    owner = application_container.responsibility_owner
+    if not owner.handoff_enabled:
+        return
+    from deeptutor.api.responsibility_worker_listener import start_worker_listener
+
+    app.state.responsibility_worker_listener = await start_worker_listener(
+        owner, owner.handoff_binding()
+    )
+
+
+async def _close_worker_listener(app: FastAPI) -> None:
+    listener = getattr(app.state, "responsibility_worker_listener", None)
+    if listener is not None:
+        await listener.close()
+
+
 @asynccontextmanager
 async def _running_application(app: FastAPI, application_container):
     await application_container.start()
+    await _start_worker_listener(app, application_container)
     from deeptutor.api.utils.progress_broadcaster import ProgressBroadcaster
     from deeptutor.api.utils.task_log_stream import get_task_stream_manager
     from deeptutor.knowledge.progress_events import install_progress_ports

@@ -7517,6 +7517,23 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/responsibilities/v1/responsibilities/{id}/planning-handoff": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Planning Handoff */
+    readonly get: operations["responsibility_v1_planning_handoff_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/responsibilities/v1/snapshot": {
     readonly parameters: {
       readonly query?: never;
@@ -11526,6 +11543,19 @@ export interface components {
       /** Ref Id */
       readonly ref_id: string;
     };
+    /** AttemptUsage */
+    readonly AttemptUsage: {
+      /** Checkpoint Bytes */
+      readonly checkpoint_bytes: number;
+      /** Checkpoints */
+      readonly checkpoints: number;
+      /** Commands */
+      readonly commands: number;
+      /** Discovery Calls */
+      readonly discovery_calls: number;
+      /** Renewals */
+      readonly renewals: number;
+    };
     /** AuditRequest */
     readonly AuditRequest: {
       /** Budget */
@@ -12206,6 +12236,22 @@ export interface components {
     readonly ChatStarterSettingsUpdate: {
       /** Trace Count */
       readonly trace_count: number;
+    };
+    /** CheckpointSummary */
+    readonly CheckpointSummary: {
+      /** Bytes */
+      readonly bytes: number;
+      /** Committed At */
+      readonly committed_at: string;
+      /** Digest */
+      readonly digest: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      readonly kind: "progress" | "plan_proposal";
+      /** Seq */
+      readonly seq: number;
     };
     /** CodexOAuthCallbackPayload */
     readonly CodexOAuthCallbackPayload: {
@@ -13278,6 +13324,126 @@ export interface components {
       readonly allowed_surfaces: readonly string[];
       /** Extensions */
       readonly extensions: readonly string[];
+    };
+    /** HandoffAssignment */
+    readonly HandoffAssignment: {
+      /** Assignment Id */
+      readonly assignment_id: string;
+      /** Attempt Count */
+      readonly attempt_count: number;
+      /** Attempt Limit */
+      readonly attempt_limit: number;
+      /** Attempts */
+      readonly attempts: readonly components["schemas"]["HandoffAttempt"][];
+      /** Blocked Reason */
+      readonly blocked_reason:
+        ("parent_not_eligible" | "attempt_limit_reached") | null;
+      /** Fence Version */
+      readonly fence_version: number;
+      /** Handoff Version */
+      readonly handoff_version: number;
+      /** Holder Worker Id */
+      readonly holder_worker_id: string | null;
+      /**
+       * Kind
+       * @constant
+       */
+      readonly kind: "synthetic_plan";
+      /** Last Checkpoint At */
+      readonly last_checkpoint_at: string | null;
+      /** Last Checkpoint Attempt */
+      readonly last_checkpoint_attempt: number | null;
+      /** Last Checkpoint Seq */
+      readonly last_checkpoint_seq: number | null;
+      /** Last Contact At */
+      readonly last_contact_at: string | null;
+      /**
+       * Ownership
+       * @enum {string}
+       */
+      readonly ownership: "active" | "expired" | "absent" | "unknown";
+      readonly proposal: components["schemas"]["HandoffProposal"] | null;
+      /** Scope Version */
+      readonly scope_version: number;
+      /**
+       * Status
+       * @enum {string}
+       */
+      readonly status:
+        | "queued"
+        | "active"
+        | "awaiting_result_validation"
+        | "blocked"
+        | "cancelled";
+    };
+    /** HandoffAttempt */
+    readonly HandoffAttempt: {
+      /** Attempt No */
+      readonly attempt_no: number;
+      /** Checkpoints */
+      readonly checkpoints: readonly components["schemas"]["CheckpointSummary"][];
+      /** Close Basis */
+      readonly close_basis:
+        | (
+            | "worker_released"
+            | "lease_expired_fenced"
+            | "owner_restart"
+            | "owner_control"
+            | "proposal_rejected"
+            | "account_access_lost"
+          )
+        | null;
+      /** Closed At */
+      readonly closed_at: string | null;
+      /**
+       * Effect Certainty
+       * @constant
+       */
+      readonly effect_certainty: "not_dispatched";
+      /** Fence */
+      readonly fence: number;
+      /** Opened At */
+      readonly opened_at: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      readonly status:
+        "open" | "succeeded" | "failed" | "interrupted" | "cancelled";
+      readonly usage: components["schemas"]["AttemptUsage"];
+      /** Worker Id */
+      readonly worker_id: string;
+    };
+    /** HandoffParentCut */
+    readonly HandoffParentCut: {
+      /** Blocker */
+      readonly blocker: string | null;
+      /** Control Version */
+      readonly control_version: number;
+      /** Last Seq */
+      readonly last_seq: number;
+      /** Record Version */
+      readonly record_version: number;
+      /** Scope Version */
+      readonly scope_version: number;
+      readonly state: components["schemas"]["ResponsibilityState"];
+    };
+    /** HandoffProposal */
+    readonly HandoffProposal: {
+      /**
+       * Adopted
+       * @constant
+       */
+      readonly adopted: false;
+      /** Attempt No */
+      readonly attempt_no: number;
+      /** Digest */
+      readonly digest: string;
+      readonly plan: components["schemas"]["SyntheticPlan"];
+      /** Recorded At */
+      readonly recorded_at: string;
+      /** Seq */
+      readonly seq: number;
     };
     /** HistoryEntry */
     readonly HistoryEntry: {
@@ -14905,6 +15071,54 @@ export interface components {
       /** Expected Revision */
       readonly expected_revision?: number | null;
     };
+    /** PlanFixtureLimits */
+    readonly PlanFixtureLimits: {
+      /** Active Execution Minutes */
+      readonly active_execution_minutes: number;
+      /**
+       * Author Proposed Not Policy
+       * @constant
+       */
+      readonly author_proposed_not_policy: true;
+      /** Completion Notifications Per Audience And Version */
+      readonly completion_notifications_per_audience_and_version: number;
+      /** Retained Artifact Bytes */
+      readonly retained_artifact_bytes: number;
+      /** Tokens */
+      readonly tokens: number;
+      /** Total Invocations */
+      readonly total_invocations: number;
+    };
+    /** PlanningHandoffView */
+    readonly PlanningHandoffView: {
+      /** Assignments */
+      readonly assignments: readonly components["schemas"]["HandoffAssignment"][];
+      /** Handoff Version */
+      readonly handoff_version: number;
+      /** Min Read Interval Ms */
+      readonly min_read_interval_ms: number;
+      /** Observed At */
+      readonly observed_at: string;
+      readonly parent: components["schemas"]["HandoffParentCut"];
+      /**
+       * Plan Adopted
+       * @constant
+       */
+      readonly plan_adopted: false;
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /**
+       * Synthetic Exercise
+       * @constant
+       */
+      readonly synthetic_exercise: true;
+    };
     /** PositionInfo */
     readonly PositionInfo: {
       /** Locator */
@@ -16391,6 +16605,50 @@ export interface components {
       /** Updated */
       readonly updated: number;
     };
+    /** SyntheticPlan */
+    readonly SyntheticPlan: {
+      readonly fixture_limits: components["schemas"]["PlanFixtureLimits"];
+      /**
+       * Not Adopted
+       * @constant
+       */
+      readonly not_adopted: true;
+      /**
+       * Plan Version
+       * @constant
+       */
+      readonly plan_version: 1;
+      /**
+       * Planner
+       * @constant
+       */
+      readonly planner: "synthetic-deterministic-v1";
+      /** Scope Digest */
+      readonly scope_digest: string;
+      /** Scope Version */
+      readonly scope_version: number;
+      /** Tracks */
+      readonly tracks: readonly components["schemas"]["SyntheticTrack"][];
+    };
+    /** SyntheticTrack */
+    readonly SyntheticTrack: {
+      /** Expected Evidence */
+      readonly expected_evidence: readonly string[];
+      readonly fixture_limits: components["schemas"]["TrackFixtureLimits"];
+      /** Objective */
+      readonly objective: string;
+      /**
+       * Role
+       * @enum {string}
+       */
+      readonly role: "research" | "synthesis" | "challenge";
+      /**
+       * Track Id
+       * @enum {string}
+       */
+      readonly track_id:
+        "research-1" | "research-2" | "synthesis" | "challenge";
+    };
     /** TaskBoard */
     readonly TaskBoard: {
       /** Cards */
@@ -16657,6 +16915,20 @@ export interface components {
       readonly test_results?: {
         readonly [key: string]: string;
       } | null;
+    };
+    /** TrackFixtureLimits */
+    readonly TrackFixtureLimits: {
+      /**
+       * Author Proposed Not Policy
+       * @constant
+       */
+      readonly author_proposed_not_policy: true;
+      /** Delegation Depth Max */
+      readonly delegation_depth_max: number;
+      /** Invocations Per Attempt */
+      readonly invocations_per_attempt: number | null;
+      /** Replacements Max */
+      readonly replacements_max: number;
     };
     /**
      * TTSRequest
@@ -17784,6 +18056,7 @@ export type SchemaAssetAddRequest = components["schemas"]["AssetAddRequest"];
 export type SchemaAssetSpec = components["schemas"]["AssetSpec"];
 export type SchemaAttachCourseResourceRequest =
   components["schemas"]["AttachCourseResourceRequest"];
+export type SchemaAttemptUsage = components["schemas"]["AttemptUsage"];
 export type SchemaAuditRequest = components["schemas"]["AuditRequest"];
 export type SchemaAuthStatusResponse =
   components["schemas"]["AuthStatusResponse"];
@@ -17856,6 +18129,8 @@ export type SchemaChatResponseTimeoutUpdate =
   components["schemas"]["ChatResponseTimeoutUpdate"];
 export type SchemaChatStarterSettingsUpdate =
   components["schemas"]["ChatStarterSettingsUpdate"];
+export type SchemaCheckpointSummary =
+  components["schemas"]["CheckpointSummary"];
 export type SchemaCodexOAuthCallbackPayload =
   components["schemas"]["CodexOAuthCallbackPayload"];
 export type SchemaCodexReasoningEffortUpdate =
@@ -17990,6 +18265,11 @@ export type SchemaGuardianMaterialsPayload =
   components["schemas"]["GuardianMaterialsPayload"];
 export type SchemaGuardianRestrictionsPayload =
   components["schemas"]["GuardianRestrictionsPayload"];
+export type SchemaHandoffAssignment =
+  components["schemas"]["HandoffAssignment"];
+export type SchemaHandoffAttempt = components["schemas"]["HandoffAttempt"];
+export type SchemaHandoffParentCut = components["schemas"]["HandoffParentCut"];
+export type SchemaHandoffProposal = components["schemas"]["HandoffProposal"];
 export type SchemaHistoryEntry = components["schemas"]["HistoryEntry"];
 export type SchemaHttpValidationError =
   components["schemas"]["HTTPValidationError"];
@@ -18116,6 +18396,10 @@ export type SchemaPartnerSeatRetryRequest =
   components["schemas"]["PartnerSeatRetryRequest"];
 export type SchemaPause = components["schemas"]["Pause"];
 export type SchemaPauseBookRequest = components["schemas"]["PauseBookRequest"];
+export type SchemaPlanFixtureLimits =
+  components["schemas"]["PlanFixtureLimits"];
+export type SchemaPlanningHandoffView =
+  components["schemas"]["PlanningHandoffView"];
 export type SchemaPositionInfo = components["schemas"]["PositionInfo"];
 export type SchemaPositionPayload = components["schemas"]["PositionPayload"];
 export type SchemaPracticeAnalytics =
@@ -18275,6 +18559,8 @@ export type SchemaSyncFolderResponse =
 export type SchemaSyncObjectIn = components["schemas"]["SyncObjectIn"];
 export type SchemaSyncRequest = components["schemas"]["SyncRequest"];
 export type SchemaSyncResponse = components["schemas"]["SyncResponse"];
+export type SchemaSyntheticPlan = components["schemas"]["SyntheticPlan"];
+export type SchemaSyntheticTrack = components["schemas"]["SyntheticTrack"];
 export type SchemaTaskBoard = components["schemas"]["TaskBoard"];
 export type SchemaTaskCard = components["schemas"]["TaskCard"];
 export type SchemaTestResponse = components["schemas"]["TestResponse"];
@@ -18297,6 +18583,8 @@ export type SchemaTopicSourceRequest =
   components["schemas"]["TopicSourceRequest"];
 export type SchemaTourCompletePayload =
   components["schemas"]["TourCompletePayload"];
+export type SchemaTrackFixtureLimits =
+  components["schemas"]["TrackFixtureLimits"];
 export type SchemaTtsRequest = components["schemas"]["TTSRequest"];
 export type SchemaTurnFailureCode = components["schemas"]["TurnFailureCode"];
 export type SchemaTurnQueryState = components["schemas"]["TurnQueryState"];
@@ -35295,6 +35583,91 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["ResponsibilityDetail"];
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_planning_handoff_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly dt_workspace?: string;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+        /** @description Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context"?: string;
+      };
+      readonly path: {
+        readonly id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["PlanningHandoffView"];
         };
       };
       /** @description Unauthorized */

@@ -18,6 +18,7 @@ from deeptutor.api.contracts.responsibility_protocol import (
 )
 from deeptutor.api.routers.auth import AUTH_COOKIE_NAME, _extract_token, require_auth
 from deeptutor.services.responsibility.access import AccessError
+from deeptutor.services.responsibility.handoff_models import PlanningHandoffView
 from deeptutor.services.responsibility.models import (
     MAX_INTEGER,
     Availability,
@@ -35,6 +36,7 @@ _STATUS = {
     "access_denied": 403,
     "scope_denied": 403,
     "not_found": 404,
+    "handoff_unsupported": 404,
     "command_conflict": 409,
     "request_conflict": 409,
     "snapshot_required": 409,
@@ -54,6 +56,7 @@ _UNAVAILABLE = frozenset(
     transaction_deadline storage_outcome_unknown storage_unavailable storage_integrity_unavailable
     snapshot_capacity_exhausted cursor_capacity_exhausted change_capacity_exhausted checkpoint_unavailable
     unfinished_operation original_unresolved
+    handoff_registration_mismatch handoff_capacity_exhausted handoff_listener_port_unavailable
 """.split()
 )
 
@@ -105,6 +108,7 @@ class ResponsibilityRoute(APIRoute):
         if self.operation_id in {
             "responsibility_v1_commands_post", "responsibility_v1_command_get",
             "responsibility_v1_snapshot_get", "responsibility_v1_detail_get",
+            "responsibility_v1_planning_handoff_get",
         }:
             self.openapi_extra["parameters"].append({
                 "in": "header", "name": "X-Responsibility-Context",
@@ -317,6 +321,20 @@ async def detail(
 ):
     result = await _container(request).responsibility_owner.detail(
         actor, id, history_before, history_limit, _reviewed_context(request)
+    )
+    if result is None:
+        return _error("not_found", "not_applied")
+    return result
+
+
+@router.get(
+    "/responsibilities/{id}/planning-handoff",
+    operation_id="responsibility_v1_planning_handoff_get",
+    response_model=PlanningHandoffView,
+)
+async def planning_handoff(request: Request, id: UUID4String, actor=Depends(_actor)):
+    result = await _container(request).responsibility_owner.planning_handoff(
+        actor, id, _reviewed_context(request)
     )
     if result is None:
         return _error("not_found", "not_applied")

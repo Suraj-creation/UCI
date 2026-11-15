@@ -686,6 +686,50 @@
         "title": "AttachCourseResourceRequest",
         "type": "object"
       },
+      "AttemptUsage": {
+        "additionalProperties": false,
+        "properties": {
+          "checkpoint_bytes": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Checkpoint Bytes",
+            "type": "integer"
+          },
+          "checkpoints": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Checkpoints",
+            "type": "integer"
+          },
+          "commands": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Commands",
+            "type": "integer"
+          },
+          "discovery_calls": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Discovery Calls",
+            "type": "integer"
+          },
+          "renewals": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Renewals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "commands",
+          "renewals",
+          "discovery_calls",
+          "checkpoints",
+          "checkpoint_bytes"
+        ],
+        "title": "AttemptUsage",
+        "type": "object"
+      },
       "AuditRequest": {
         "properties": {
           "budget": {
@@ -2113,6 +2157,50 @@
           "trace_count"
         ],
         "title": "ChatStarterSettingsUpdate",
+        "type": "object"
+      },
+      "CheckpointSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "committed_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Committed At",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "progress",
+              "plan_proposal"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "seq": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "digest",
+          "bytes",
+          "committed_at"
+        ],
+        "title": "CheckpointSummary",
         "type": "object"
       },
       "CodexOAuthCallbackPayload": {
@@ -4624,6 +4712,385 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HandoffAssignment": {
+        "additionalProperties": false,
+        "properties": {
+          "assignment_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Assignment Id",
+            "type": "string"
+          },
+          "attempt_count": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Attempt Count",
+            "type": "integer"
+          },
+          "attempt_limit": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Attempt Limit",
+            "type": "integer"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/HandoffAttempt"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "parent_not_eligible",
+                  "attempt_limit_reached"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "fence_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Fence Version",
+            "type": "integer"
+          },
+          "handoff_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Handoff Version",
+            "type": "integer"
+          },
+          "holder_worker_id": {
+            "anyOf": [
+              {
+                "pattern": "^w_[a-z0-9-]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Worker Id"
+          },
+          "kind": {
+            "const": "synthetic_plan",
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_checkpoint_at": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checkpoint At"
+          },
+          "last_checkpoint_attempt": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checkpoint Attempt"
+          },
+          "last_checkpoint_seq": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checkpoint Seq"
+          },
+          "last_contact_at": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact At"
+          },
+          "ownership": {
+            "enum": [
+              "active",
+              "expired",
+              "absent",
+              "unknown"
+            ],
+            "title": "Ownership",
+            "type": "string"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandoffProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "active",
+              "awaiting_result_validation",
+              "blocked",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "scope_version",
+          "kind",
+          "status",
+          "blocked_reason",
+          "attempt_count",
+          "attempt_limit",
+          "fence_version",
+          "handoff_version",
+          "ownership",
+          "holder_worker_id",
+          "last_contact_at",
+          "last_checkpoint_at",
+          "last_checkpoint_seq",
+          "last_checkpoint_attempt",
+          "attempts",
+          "proposal"
+        ],
+        "title": "HandoffAssignment",
+        "type": "object"
+      },
+      "HandoffAttempt": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_no": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Attempt No",
+            "type": "integer"
+          },
+          "checkpoints": {
+            "items": {
+              "$ref": "#/components/schemas/CheckpointSummary"
+            },
+            "title": "Checkpoints",
+            "type": "array"
+          },
+          "close_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "worker_released",
+                  "lease_expired_fenced",
+                  "owner_restart",
+                  "owner_control",
+                  "proposal_rejected",
+                  "account_access_lost"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Basis"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "effect_certainty": {
+            "const": "not_dispatched",
+            "title": "Effect Certainty",
+            "type": "string"
+          },
+          "fence": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Fence",
+            "type": "integer"
+          },
+          "opened_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "succeeded",
+              "failed",
+              "interrupted",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/AttemptUsage"
+          },
+          "worker_id": {
+            "pattern": "^w_[a-z0-9-]{1,32}$",
+            "title": "Worker Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_no",
+          "worker_id",
+          "status",
+          "close_basis",
+          "effect_certainty",
+          "fence",
+          "opened_at",
+          "closed_at",
+          "usage",
+          "checkpoints"
+        ],
+        "title": "HandoffAttempt",
+        "type": "object"
+      },
+      "HandoffParentCut": {
+        "additionalProperties": false,
+        "properties": {
+          "blocker": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocker"
+          },
+          "control_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Control Version",
+            "type": "integer"
+          },
+          "last_seq": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Last Seq",
+            "type": "integer"
+          },
+          "record_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Record Version",
+            "type": "integer"
+          },
+          "scope_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ResponsibilityState"
+          }
+        },
+        "required": [
+          "state",
+          "blocker",
+          "record_version",
+          "scope_version",
+          "control_version",
+          "last_seq"
+        ],
+        "title": "HandoffParentCut",
+        "type": "object"
+      },
+      "HandoffProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "adopted": {
+            "const": false,
+            "title": "Adopted",
+            "type": "boolean"
+          },
+          "attempt_no": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Attempt No",
+            "type": "integer"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/SyntheticPlan"
+          },
+          "recorded_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "seq": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attempt_no",
+          "seq",
+          "digest",
+          "recorded_at",
+          "adopted",
+          "plan"
+        ],
+        "title": "HandoffProposal",
         "type": "object"
       },
       "HistoryEntry": {
@@ -7952,6 +8419,121 @@
           "book_id"
         ],
         "title": "PauseBookRequest",
+        "type": "object"
+      },
+      "PlanFixtureLimits": {
+        "additionalProperties": false,
+        "properties": {
+          "active_execution_minutes": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Active Execution Minutes",
+            "type": "integer"
+          },
+          "author_proposed_not_policy": {
+            "const": true,
+            "title": "Author Proposed Not Policy",
+            "type": "boolean"
+          },
+          "completion_notifications_per_audience_and_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Completion Notifications Per Audience And Version",
+            "type": "integer"
+          },
+          "retained_artifact_bytes": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Retained Artifact Bytes",
+            "type": "integer"
+          },
+          "tokens": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Tokens",
+            "type": "integer"
+          },
+          "total_invocations": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Total Invocations",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "author_proposed_not_policy",
+          "total_invocations",
+          "tokens",
+          "active_execution_minutes",
+          "retained_artifact_bytes",
+          "completion_notifications_per_audience_and_version"
+        ],
+        "title": "PlanFixtureLimits",
+        "type": "object"
+      },
+      "PlanningHandoffView": {
+        "additionalProperties": false,
+        "properties": {
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/HandoffAssignment"
+            },
+            "title": "Assignments",
+            "type": "array"
+          },
+          "handoff_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Handoff Version",
+            "type": "integer"
+          },
+          "min_read_interval_ms": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Min Read Interval Ms",
+            "type": "integer"
+          },
+          "observed_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/HandoffParentCut"
+          },
+          "plan_adopted": {
+            "const": false,
+            "title": "Plan Adopted",
+            "type": "boolean"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "synthetic_exercise": {
+            "const": true,
+            "title": "Synthetic Exercise",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "parent",
+          "handoff_version",
+          "observed_at",
+          "synthetic_exercise",
+          "plan_adopted",
+          "min_read_interval_ms",
+          "assignments"
+        ],
+        "title": "PlanningHandoffView",
         "type": "object"
       },
       "PositionInfo": {
@@ -11371,6 +11953,113 @@
         "title": "SyncResponse",
         "type": "object"
       },
+      "SyntheticPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "fixture_limits": {
+            "$ref": "#/components/schemas/PlanFixtureLimits"
+          },
+          "not_adopted": {
+            "const": true,
+            "title": "Not Adopted",
+            "type": "boolean"
+          },
+          "plan_version": {
+            "const": 1,
+            "title": "Plan Version",
+            "type": "integer"
+          },
+          "planner": {
+            "const": "synthetic-deterministic-v1",
+            "title": "Planner",
+            "type": "string"
+          },
+          "scope_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Scope Digest",
+            "type": "string"
+          },
+          "scope_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/SyntheticTrack"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Tracks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan_version",
+          "planner",
+          "scope_version",
+          "scope_digest",
+          "not_adopted",
+          "fixture_limits",
+          "tracks"
+        ],
+        "title": "SyntheticPlan",
+        "type": "object"
+      },
+      "SyntheticTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_evidence": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Expected Evidence",
+            "type": "array"
+          },
+          "fixture_limits": {
+            "$ref": "#/components/schemas/TrackFixtureLimits"
+          },
+          "objective": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Objective",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "research",
+              "synthesis",
+              "challenge"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "track_id": {
+            "enum": [
+              "research-1",
+              "research-2",
+              "synthesis",
+              "challenge"
+            ],
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track_id",
+          "role",
+          "objective",
+          "expected_evidence",
+          "fixture_limits"
+        ],
+        "title": "SyntheticTrack",
+        "type": "object"
+      },
       "TTSRequest": {
         "description": "Text-to-speech request body.",
         "properties": {
@@ -11900,6 +12589,49 @@
           }
         },
         "title": "TourCompletePayload",
+        "type": "object"
+      },
+      "TrackFixtureLimits": {
+        "additionalProperties": false,
+        "properties": {
+          "author_proposed_not_policy": {
+            "const": true,
+            "title": "Author Proposed Not Policy",
+            "type": "boolean"
+          },
+          "delegation_depth_max": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Delegation Depth Max",
+            "type": "integer"
+          },
+          "invocations_per_attempt": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invocations Per Attempt"
+          },
+          "replacements_max": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Replacements Max",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "author_proposed_not_policy",
+          "replacements_max",
+          "delegation_depth_max",
+          "invocations_per_attempt"
+        ],
+        "title": "TrackFixtureLimits",
         "type": "object"
       },
       "TurnFailureCode": {
@@ -49849,6 +50581,155 @@
           }
         },
         "summary": "Detail",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{id}/planning-handoff": {
+      "get": {
+        "operationId": "responsibility_v1_planning_handoff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningHandoffView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Planning Handoff",
         "tags": [
           "responsibilities"
         ]
