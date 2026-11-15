@@ -175,3 +175,15 @@ When invoked, scripts may format/write files, run Python/Node subprocesses, inst
 ## Verification
 
 Every listed script source was read by the offline parser/inventory, and Python definitions were extracted without imports; requirement includes and dependency manifests were read. Suggested safe-to-schedule application checks (not executed): `lint-imports`, `python scripts/check_architecture.py`, `ruff check .`, `ruff format --check .`, and package-specific pytest. The final documentation verification report records what actually ran.
+
+## Windows worktree setup
+
+`scripts/setup-worktree.ps1 [-DryRun]` prepares an Orca worktree using uv and
+Node.js 22 or newer. Configure Orca to run from the new worktree root:
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup-worktree.ps1`.
+It creates a local `.venv` with Python >=3.11,<3.15 when absent, installs
+`.[dev]` in editable mode, and runs `npm ci --legacy-peer-deps --include=dev`
+in `web/`. Existing usable virtual environments are reused. Failures exit
+nonzero; `-DryRun` checks prerequisites and prints commands without installing.
+No runtime settings are copied and no servers are started. See
+`scripts/setup-worktree.md` for setup and startup instructions.
