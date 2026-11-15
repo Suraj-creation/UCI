@@ -1,8 +1,8 @@
 # Slice 2 design: synthetic planner handoff and recovery
 
-Date: 2026-11-15. Branch `work`. Status: **design candidate, revision 2, not approved**. It authorises no code, schema, dependency, activation or deployment. It asks the owner for five decisions (S2-D1 to S2-D5). The file-level plan is written against the recommended options and is revised if the owner chooses differently.
+Date: 2026-11-15. Branch `work`. Status: **design candidate, revision 3, not approved**. It authorises no code, schema, dependency, activation or deployment. It asks the owner for five decisions (S2-D1 to S2-D5). The file-level plan is written against the recommended options and is revised if the owner chooses differently.
 
-Revision 1 was rejected by an independent fresh-context review on 2026-11-15 (4 critical, 10 important findings). Revision 2 resolves them; section 8 lists each finding and its disposition.
+Revision 1 was rejected by an independent fresh-context review on 2026-11-15 (4 critical, 10 important findings). Revision 2 resolved them. The same reviewer's re-review returned **approve with changes**: no critical finding, seven new important ones. Revision 3 makes those changes. Section 8 lists every finding and its disposition.
 
 This is candidate N2 of the [capability synthesis](../research/2026-11-13/capability-synthesis.md) and the "synthetic planner worker handoff and recovery" candidate of the [2026-11-12 backend delta](../research/2026-11-12/backend-reference-delta.md). It builds on the approved Slice 1 and changes none of its reviewed public contracts.
 
@@ -39,7 +39,7 @@ Recommendation: **A**.
 
 | Option | Mechanism | Trade-off |
 | --- | --- | --- |
-| **A. Operator-registered workers with signed requests (recommended)** | The operator creates a separate handoff registration file beside the evaluation marker. It lists each worker id with a random secret, and the S2-D5 limits. Each request and each response is signed with that secret (HMAC), so the secret is never sent and the worker can tell the real owner from an impostor on the port. At `hello` the owner mints a worker instance id and stores it in the ledger; every later command is bound to that instance, the owner incarnation and, for mutations, the current fence. | No new dependency. Registration is an explicit operator act. The file is **not** part of the marker fingerprint, so changing a worker does not invalidate the store; it may be replaced only while the owner is stopped. A shared secret on one host is adequate for a controlled evaluation and is not a production credential scheme. |
+| **A. Operator-registered workers with signed requests (recommended)** | The operator creates a separate handoff registration file beside the evaluation marker. It lists each worker id with a random secret, and the S2-D5 limits. Each request and each response is signed with that secret (HMAC), so the secret is never sent and the worker can tell the real owner from an impostor on the port. At `hello` the owner mints a worker instance id and stores it in the ledger; every later command is bound to that instance, the owner incarnation and, for mutations, the current fence. | No new dependency. Registration is an explicit operator act. The file is kept out of the Slice 1 marker so that the marker, its fingerprint and every stored parent stay exactly as reviewed. It is pinned in its own right: its hash is stored in the store at creation and checked at every start, and its limits must equal the values in code. So adding or removing a worker means ending the evaluation instance and creating a new store; there is no in-place revocation in this slice. The secret is stored in plain text in an owner-only file in a directory separate from the ledger. This is adequate for a controlled two-hour evaluation and is not a production credential scheme. |
 | B. Owner-minted token file | The owner writes a fresh token to a protected file at each start; workers read it. | Automatic rotation. Any process that can read the file is a worker, and the file's location must be kept away from the ledger. |
 | C. Reuse native device credentials | Issue a device credential to the worker. | Makes the worker a kind of user, which contradicts "a worker credential cannot grant owner control or vice versa". Slice 1 deliberately refuses device credentials. |
 
@@ -57,7 +57,12 @@ In this slice the owner is the only path to canonical state and the worker has n
 | B. Fence on lease expiry, for every kind | After expiry the owner closes the attempt, increments the fence and offers the work again. | Simple and live. Safe only while every worker action is owner-mediated; it would be wrong for later kinds and would have to be revisited. |
 | **C. By assignment kind (recommended)** | Each assignment kind declares whether everything it can do is owner-mediated. For such kinds (the only kind in this slice) the owner closes an expired attempt with basis `lease_expired_fenced`, increments the fence and requeues. A kind with any unmediated capability may be replaced only with stop evidence for that capability; no such kind exists yet, and the rule is recorded so one cannot be added without it. | Matches the governing wording. Keeps this slice small. Defers building stop evidence to the slice that has something to stop, where the evidence is real (a session torn down). The replaced worker is never *assumed* stopped: every attempt records why it was closed, and the old fence is refused forever. |
 
-Recommendation: **C**. Note for the owner: the programme mandate says "lease age alone cannot authorize takeover". Under C, what authorises replacement is the owner's fence, committed in a ledger transaction; lease expiry is only what prompts the owner to commit it. If you want replacement to wait for positive stop evidence even for a worker that cannot act, choose A and the plan grows by the supervisor role.
+Recommendation: **C**, and it is a real choice, not a technicality. Under C a lapsed lease does lead to replacement: the owner commits a fence and offers the work again, without knowing whether the old worker has stopped. That is acceptable here only because the old worker can do nothing that matters. Two things point the other way, and the owner should weigh them:
+
+- The owner's programme instruction of 2026-11-15 (given in conversation, not a repository record) lists "lease age alone cannot authorize takeover" among the checks for this slice. Read literally, that is option A.
+- The [N1 catalogue](../research/2026-11-15/failure-fixture-catalogue.md) fixtures FX-AGE-01, FX-AGE-02 and FX-AGE-04 assert that replacement is refused without stop evidence. Under C this slice does not satisfy them; they move to the first slice with an unmediated assignment kind, and the catalogue is updated to say so. Under A this slice satisfies them.
+
+If you want positive stop evidence even for a worker that cannot act, choose A; the plan then grows by the supervisor role, per-instance credentials and a reaped-exit record.
 
 An owner restart is handled the same way under every option: on startup, before any worker command is accepted, the owner closes every attempt opened under an earlier incarnation (`interrupted`, basis `owner_restart`) and increments its fence. The worker then claims a new attempt. No earlier authority is reused.
 
@@ -79,7 +84,6 @@ D10 forbids inventing numeric policy, and execution must block when a required l
 | Limit | Proposed value |
 | --- | --- |
 | Attempts per assignment, counting every closure including owner restart | 3 |
-| Assignments per parent (each resume or revision creates one) | 4 |
 | Checkpoints per attempt | 16 |
 | Bytes per checkpoint payload | 16 KiB |
 | Plan proposal size | 32 KiB |
@@ -89,34 +93,37 @@ D10 forbids inventing numeric policy, and execution must block when a required l
 | Worker transaction budget | 250 ms |
 | Discovery result rows | 8 |
 | Minimum interval between discovery calls per worker | 500 ms |
-| Handoff storage, separate from the Slice 1 ledger budget | 8 MiB |
+| Handoff rows' payload bytes, counted separately (the Slice 1 whole-file limits of 64 MiB still apply on top) | 8 MiB |
+| Interval of the owner's lease-expiry sweep | 5 s |
 | Minimum interval between browser reads of the handoff view | 2 s |
 
 ## 4. Design under the recommended options
 
 ### 4.1 Compatibility with Slice 1
 
-The evaluation profile id, the marker, its fingerprint, every existing response shape, the state set, the controls and the change feed are unchanged. The handoff is enabled only when the operator also provides the handoff registration file when the store is first created. Such a store has schema version 2, which is version 1 plus the handoff tables; a store created without the file stays version 1 and behaves exactly as reviewed. There is no in-place upgrade of an existing store in this slice. The ledger accepts exactly these two schema versions and refuses a mismatch between the file's presence and the store's version.
+The evaluation profile id, the marker, its fingerprint, every existing response shape, the state set, the controls and the change feed are unchanged. The handoff is enabled only when the operator also provides the handoff registration file when the store is first created. Such a store has schema version 2, which is version 1 plus the handoff tables; a store created without the file stays version 1 and behaves exactly as reviewed. There is no in-place upgrade of an existing store in this slice. The ledger accepts exactly these two schema versions. A version 2 store records the hash of the registration file; the owner refuses to start if the file is missing, changed, or present for a version 1 store, and re-checks it on every operation as it does the marker.
 
 ### 4.2 Records (schema version 2 adds; nothing in version 1 changes)
 
 | Record | Identity | Content | Mutability |
 | --- | --- | --- | --- |
 | Worker instance | instance id minted by the owner | Worker id, owner incarnation, registered time, retired flag | Retire only |
-| Planning assignment | parent key + scope version + assignment id | Kind `synthetic_plan` (owner-mediated only); status `queued`, `active`, `awaiting_result_validation`, `blocked`, `cancelled`; current fence; attempt count; handoff version | Status, fence, counts and handoff version change |
+| Planning assignment | parent key + scope version + assignment id | Kind `synthetic_plan` (owner-mediated only); status `queued`, `active`, `awaiting_result_validation`, `blocked` (with a reason), `cancelled`; current fence; attempt count; handoff version | Status, fence, counts and handoff version change |
 | Attempt | assignment + attempt number | Worker id and instance; owner incarnation; the parent scope, control and record versions fixed at claim; fence; status `open`, `succeeded`, `failed`, `interrupted`, `cancelled`; effect certainty, fixed to `not_dispatched`; close basis; usage counters; last contact time | Append-only except status, close basis, counters and last contact |
 | Checkpoint | attempt + sequence | Kind `progress` or `plan_proposal`; bounded JSON payload; SHA-256 digest | Append-only |
 | Worker command receipt | worker id + command id (UUIDv4) | Operation, payload fingerprint, disposition, result | Append-only |
 
 Close bases: `worker_released`, `lease_expired_fenced`, `owner_restart`, `owner_control`, `proposal_rejected`, `account_access_lost`.
 
-The owner creates the assignment in the same transaction that leaves a blocked planning intent for the current scope (admission, revision, or resume into `waiting`). A worker never creates one. Handoff rows do not touch the parent row, its versions or the change feed: they are non-parent changes with their own handoff version, as the formal draft allows for claims and other non-parent records. Worker receipts are keyed by worker because a worker command is not scoped to one account until it names an assignment.
+There is one assignment per scope version. The owner creates it in the transaction that accepts that scope (admission or revision). A worker never creates one. Handoff rows do not touch the parent row, its versions or the change feed: they are non-parent changes with their own handoff version, as the formal draft allows for claims and other non-parent records. Worker receipts are keyed by worker because a worker command is not scoped to one account until it names an assignment.
 
-Leases are held in the owner's memory against a monotonic clock. They need not survive a restart, because a restart closes every open attempt. Wall-clock times are stored for display only.
+Leases are held in the owner's memory against a monotonic clock. They need not survive a restart, because a restart closes every open attempt. Wall-clock times are stored for display only. No claim is made about how the clock behaves across host sleep; if a lease lapses for any reason, the expiry path applies.
+
+Handoff payload bytes and row counts are tracked in their own counter and checked against the handoff limit before each worker write, so a worker is refused long before the whole-file limits that would also stop user commands.
 
 ### 4.3 Worker commands
 
-All run on the owner thread, under `G`, in one ledger transaction each, in the existing order: verify the signature, look up the original command first, check current facts, commit, then reply. Worker commands are refused until the startup closure of old attempts has committed.
+All run on the owner thread, under `G`, in one ledger transaction each, in the existing order: verify the signature and sequence, look up the original command first, check current facts, commit, then reply. Worker commands are refused until the startup closure of old attempts has committed.
 
 | Command | Effect |
 | --- | --- |
@@ -129,21 +136,29 @@ All run on the owner thread, under `G`, in one ledger transaction each, in the e
 | `release` | Closes the caller's own open attempt as `interrupted` (`worker_released`) and requeues. |
 | `result` | Returns the original disposition of an earlier command. A missing receipt is `unknown`, never "not applied". |
 
-Expired leases are closed by the owner inside the next handoff transaction that touches that assignment, or the next discovery or handoff read: attempt `interrupted` (`lease_expired_fenced`), fence incremented, assignment requeued or `blocked` at the attempt limit. A write from a worker whose lease has expired is refused; an expired lease is never extended.
+Expired leases are closed only in write transactions: by the next worker command that touches that assignment, or by the owner's own periodic sweep, which runs on the owner thread as a worker-budget job while the store is writable. The closure sets the attempt `interrupted` (`lease_expired_fenced`), increments the fence, and requeues the assignment or sets it `blocked` at the attempt limit. Reads never write: between expiry and closure the handoff view reports ownership `expired`, computed from the lease at read time. A write from a worker whose lease has expired is refused; an expired lease is never extended.
 
-Current-fact checks at `claim`, `checkpoint` and `propose_plan`: the evaluation window is open; the parent's account is still allowlisted, enabled and a member of the workspace; the parent is `waiting` with the blocked intent for the same scope version; the control version is unchanged; fence, instance and incarnation are current. The account check is a new token-free native recheck. It deliberately differs from user commands: an expired browser session does not stop planning; a disabled or removed account or workspace does, and closes the attempt (`account_access_lost`).
+Signing. Each request carries the worker id, the instance id, the owner incarnation, a per-instance sequence number that must strictly increase, and an HMAC-SHA-256 over those fields plus the method, path and body hash. The response carries an HMAC over the same sequence number, the status and the response body hash. `hello` is signed over a one-time challenge the listener issues first. The owner keeps the last sequence per instance in memory; a repeated or lower sequence is refused, and a retry of the same command uses the same command id with a new sequence.
+
+Current-fact checks at `claim`, `checkpoint` and `propose_plan`: the evaluation window is open; the parent's account is still allowlisted, enabled and a member of the workspace; the parent is `waiting` with the blocked intent for the same scope version; the control version is unchanged; fence, instance and incarnation are current. The account check is a new token-free native recheck. It applies every check Slice 1 applies to a user command except the browser token: allowlist membership, the native account record (enabled, not a learner preset, no learning policy), workspace membership and state, and no pending recovery. It deliberately differs in one respect: an expired browser session does not stop planning. A definite denial closes the attempt (`account_access_lost`). A read that fails or is unavailable refuses the command as not applied and leaves the attempt untouched.
 
 ### 4.4 Controls and outstanding work
 
-Every applied user control already withdraws the parent's planning intents. In the same transaction it now also closes any open attempt (`cancelled`, basis `owner_control`), increments the fence and sets the assignment `cancelled`. Resume into `waiting` or a revision creates a new assignment for the then-current scope, up to the per-parent limit, after which the new assignment is created `blocked`. A restart never resumes paused or cancelled work.
+Every applied user control already withdraws the parent's planning intents. In the same transaction it now also closes any open attempt (`cancelled`, basis `owner_control`) and increments the fence. What happens to the assignment depends on the control:
 
-User controls keep priority: at most one worker command is queued or running, its transaction budget is a quarter of a user command's, and handoff rows have their own storage budget, so worker activity cannot exhaust the space or queue a control needs.
+- **Pause:** the assignment becomes `blocked` with reason `parent_not_eligible`, unless a proposal is already recorded, in which case it stays `awaiting_result_validation`.
+- **Resume into `waiting`:** a `blocked (parent_not_eligible)` assignment returns to `queued`. Its earlier verified checkpoints are reused by the next attempt. A recorded proposal is not planned again.
+- **Cancel, or a revision:** the assignment for the old scope becomes `cancelled`; its attempts, checkpoints and any proposal stay in history. A revision creates the new scope's assignment.
+
+A restart never resumes paused or cancelled work.
+
+User controls keep priority: at most one worker command is queued or running, its transaction budget is a quarter of a user command's, and handoff rows have their own byte limit, so worker activity cannot exhaust the space or queue a control needs.
 
 ### 4.5 What the user sees
 
 A new read, `GET /api/responsibilities/v1/responsibilities/{id}/planning-handoff`, under the same authentication and scope rules as detail. Under a version 1 store it returns the error code `handoff_unsupported`. Existing responses are not changed, so an older client is unaffected and simply never calls it.
 
-It returns, for the parent's assignments: status, attempt count and handoff version; for each attempt its number, worker id, status, close basis and usage; ownership as `active`, `expired`, `absent` or `unknown` with the fence version; last contact and last checkpoint time and sequence; the time the observation was made; and the proposal, read-only. After the evaluation window closes, any still-open attempt is reported with ownership `unknown`.
+It returns the parent's state and its record, scope and control versions as read in the same transaction, so the page can tell which parent state the view belongs to and discards a view older than the parent it already holds from the feed. For the parent's assignments it returns: status, attempt count and handoff version; for each attempt its number, worker id, status, close basis and usage; ownership as `active`, `expired`, `absent` or `unknown` with the fence version; last contact and last checkpoint time and sequence; the time the observation was made; and the proposal, read-only. After the evaluation window closes, any still-open attempt is reported with ownership `unknown`.
 
 The detail page shows this in a section labelled as a synthetic planning exercise whose plan is not adopted. While that page is open the browser re-reads the handoff view at a bounded interval and shows the observation time. A push event for handoff changes is left for the slice that introduces a protocol version.
 
@@ -169,13 +184,15 @@ The first three show that the worker *does not* and is given no means; only the 
 | Two workers claim | One attempt; the other is refused. |
 | Worker killed after a checkpoint | The checkpoint and attempt remain. After the lease lapses the owner closes the attempt (`lease_expired_fenced`); a second worker claims attempt 2, receives the verified checkpoint and continues from it. |
 | The killed worker's twin continues with the old fence | Refused; canonical state unchanged. |
-| Host sleeps longer than the lease | Leases use the monotonic clock, which does not advance during suspend on the supported hosts; if a lease does lapse, the case is the one above. |
+| Host sleeps longer than the lease | The lease may lapse; the attempt is then closed and replaced as in the killed-worker case. |
 | Owner restarts mid-attempt | Attempt closed at startup (`owner_restart`); the worker's old fence is refused; it claims a new attempt and continues from verified checkpoints. Queued work is rediscovered from committed records. |
 | Pause, cancel or revise mid-attempt | Attempt cancelled and fenced in the control's transaction; later worker commands refused. |
 | Account disabled or removed mid-attempt | Next worker write refused; attempt closed (`account_access_lost`); no new claim. |
-| Attempt or assignment limit reached | Assignment `blocked`, visibly. No further claim. |
+| Attempt limit reached | Assignment `blocked`, visibly. No further claim. |
 | Evaluation window closes mid-attempt | The store is read-only; the attempt stays open in the final record and is shown with ownership `unknown`. |
-| Registration file replaced while stopped | Removed workers are refused at `hello`; their earlier attempts were closed by the restart. |
+| Registration file changed or missing | The owner refuses to start. Changing workers means a new evaluation store. |
+| Pause then resume after a proposal is recorded | The proposal stands; no new attempt is offered. |
+| Account read fails transiently | The worker command is refused as not applied; the attempt stays open. |
 | Owner unavailable | The worker retries the same command ids; it has no other route. |
 
 ## 5. Evidence the slice must produce
@@ -187,17 +204,19 @@ With real processes and the real SQLite ledger, on the host named in the results
 3. Stale fence, attempt, scope, control, instance or incarnation is refused; a write after lease expiry is refused.
 4. Pause, cancel, revision and account removal during a handoff close the attempt and prevent new work.
 5. A worker killed with `SIGKILL` leaves a durable checkpoint; the replacement attempt is linked, receives the checkpoint with a matching digest and continues from it.
-6. An expired lease changes nothing until the owner commits the fence; after that the old holder is refused and the closure basis is recorded.
+6. An expired lease is shown as `expired` by reads, which never write; the owner's sweep or the next worker command commits the fence; after that the old holder is refused and the closure basis is recorded.
 7. Owner restart closes old attempts before accepting worker commands; committed queued work is rediscovered; a commit made just before a crash is discoverable after restart.
 8. The worker does not open canonical storage or any other socket (architecture check and audit hook), and, where run as an unprivileged user, cannot.
 9. Credential separation: a worker signature is refused on user routes, a user token on the listener, an unsigned or replayed request on the listener; the worker rejects a listener that cannot sign.
 10. A second ordinary user cannot read another user's handoff view; discovery reveals no scope content.
 11. User controls meet their existing deadline while a worker issues commands at its maximum rate.
-12. The listener starts only for a version 2 store, binds loopback only, reports a port conflict, and closes before the owner.
+12. The listener starts only for a version 2 store, binds loopback only, reports a port conflict, and closes before the owner. A changed or missing registration file stops the owner from starting.
+13. Pause and resume after a recorded proposal does not offer the work again; pause and resume mid-attempt reuses verified checkpoints.
+14. The handoff view names the parent version it was read with; a transient account-read failure does not close an attempt.
 
 Plus: the unchanged Slice 1 and companion suites; an older-client check that every existing response is byte-compatible; a browser run on desktop and Pixel 7 showing ownership, freshness and the proposal through a kill and replacement; and the exact `npm run check`.
 
-Requirement coverage if the evidence is produced, all partial and for subordinate records only: D03 access, D05, D07; CAP-01 and CAP-04; LOCAL-W06, W07, W08, W09 (checkpoint reuse only) and the canonical-write half of W11; B-LR01 and B-LR03's display rule; GF-07 and GF-11; scenario F for the two new surfaces only. Not covered: LOCAL-W04, W05, W10, W12; CAP-02; GF-04; B-LR02's new-effect half and B-LR04 (need the dispatcher); every A, C, D, E scenario. Fixture mapping: [N1 catalogue](../research/2026-11-15/failure-fixture-catalogue.md).
+Requirement coverage if the evidence is produced, all partial and for subordinate records only: D03 access, D05, D07; CAP-01 and CAP-04; LOCAL-W06, W07, W08, W09 (checkpoint reuse only) and the canonical-write half of W11; B-LR01 and B-LR03's display rule; GF-07 and GF-11; scenario F for the two new surfaces only. Not covered: LOCAL-W04, W05, W10, W12; CAP-02; GF-04; B-LR02's new-effect half and B-LR04 (need the dispatcher); every A, C, D, E scenario. Under S2-D3 C, fixtures FX-AGE-01, FX-AGE-02 and FX-AGE-04 are not satisfied by this slice. Fixture mapping: [N1 catalogue](../research/2026-11-15/failure-fixture-catalogue.md).
 
 ## 6. Risks
 
@@ -233,3 +252,16 @@ Requirement coverage if the evidence is produced, all partial and for subordinat
 | I9 token-free recheck is new code | Stated, with its deliberate difference from user commands (4.3). |
 | I10 port squatter | Signed requests and responses; proxy claim corrected (S2-D1, S2-D2). |
 | M1 to M7 | Proposal outcome defined; per-parent and storage bounds added; closed startup stated; expiry and race outcomes stated; evidence list extended and host named; listener placement and command id format stated. |
+
+Re-review of revision 2 (same reviewer, approve with changes):
+
+| Finding | Disposition in revision 3 |
+| --- | --- |
+| N1 registration file unpinned | Its hash is stored in the store and checked at start and on every operation; limits must equal code values; revocation is stated as ending the instance (S2-D2, 4.1). |
+| N2 option C drops fixtures and relabels lease expiry | S2-D3 now says plainly that expiry leads to replacement under C, names the three fixtures it does not satisfy and the source of the mandate wording. |
+| N3 resume re-runs completed planning | One assignment per scope version; resume requeues it with checkpoint reuse and never replans a recorded proposal; control effects on each status defined (4.2, 4.4). |
+| N4 reads that write | Closure happens only in worker commands and an owner sweep; reads compute `expired` (4.3). |
+| N5 view not tied to the parent | The view carries the parent's state and versions from the same read (4.5). |
+| N6 account recheck too narrow | Full Slice 1 predicate set minus the token; definite denial and transient failure separated (4.3). |
+| N7 signing and clock unspecified | Signed content, sequence rule and challenge stated; the sleep claim is withdrawn (4.2, 4.3, 4.7). |
+| M2 storage budget | Own byte counter, checked before worker writes (4.2). |
