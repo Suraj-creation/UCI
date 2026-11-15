@@ -32,7 +32,7 @@ Status values: **Done** (implemented, reviewed, evidence recorded), **Designed**
 | Responsibility admission, controls, receipts, history | CAP-01, LOCAL-W01/02, D01/D03/D08 | Done (tracking only) | Slice 1 |
 | Chat-and-voice interaction surface | CAP-08 (web only) | Done | Companion |
 | Failure-case fixture catalogue | feeds B, B-LR01–04, D, E | Research artefact written 2026-11-15 | N1 |
-| Planner handoff: worker claim, attempt, checkpoint, recovery (synthetic) | CAP-01/02/04, LOCAL-W04–W09/W11 (canonical half), B, B-LR01/03, D03/D05/D07 | Design drafted; **owner decisions pending** | Slice 2 (N2) |
+| Planner handoff: worker claim, attempt, checkpoint, recovery (synthetic) | CAP-01/02/04, LOCAL-W04–W09/W11 (canonical half), B, B-LR01/03, D03/D05/D07 | Design revision 3 reviewed (approve with changes, changes made); S2-D1 to D4 decided; **file-level plan in preparation** | Slice 2 (N2) |
 | Whole-parent accounting and reservations | D10, LOCAL-W12, GF-06 | Not started | N3 |
 | Effect intent, exact-action approval, unknown-outcome reconciliation | CAP-06, D, B-LR02/04, D06/D13 | Not started | N4 |
 | Research assignments, evidence, challenge, artifacts (U2) | CAP-03, A, LOCAL-W13–W18/W20 | Not started | N5 |
@@ -75,10 +75,12 @@ Detail: [research/2026-11-15](../research/2026-11-15/README.md). The 2026-11-13 
 
 | Gate | Where | State |
 | --- | --- | --- |
-| Slice 2 design decisions S2-D1 to S2-D5 | [Slice 2 design](../implementation/slice_02_planner_handoff_design_2026-11-15.md) | Awaiting owner |
+| Slice 2 design decisions S2-D1 to S2-D4 | [receipt](../implementation/slice_02_owner_decisions_2026-11-15.md) | **Decided 2026-11-15** (all four as recommended) |
+| S2-D5 fixture limits | [Slice 2 design](../implementation/slice_02_planner_handoff_design_2026-11-15.md) | Decided with the plan |
 | Slice 2 exact-plan approval and coding go-ahead | Slice 2 plan (to follow the decisions) | Not yet requested |
 | Companion amendment 07, environment sufficiency, merge | companion delivery record | Awaiting owner |
 
 ## 7. Log
 
 - 2026-11-15: ledger created. Private evidence restored locally. Upstream pins rechecked. N1 catalogue and Slice 2 design drafted. No product code changed.
+- 2026-11-15: Slice 2 design independently reviewed twice (reject, then approve with changes); revision 3 written. Owner selected S2-D1 to S2-D4 as recommended.

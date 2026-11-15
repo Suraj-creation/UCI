@@ -299,6 +299,8 @@ The synthesis states the N2 qualifying evidence ([section 7, N2](../2026-11-13/c
 | Pause, cancel or revision during handoff | FX-CPR-01, FX-CPR-03, FX-CPR-05, FX-CPO-02, FX-REV-01, FX-REV-03, FX-MNT-04 |
 | Killed worker leaves a durable checkpoint and an interrupted or unknown disposition | FX-SKL-01, FX-SKL-03, FX-SKL-04, FX-KIL-01, FX-KIL-03, FX-UNK-03 |
 | Lease age is not stop evidence | FX-AGE-01, FX-AGE-02, FX-AGE-03, FX-AGE-04, FX-LSE-01 |
+
+Note added after the [owner selection S2-D3](../../implementation/slice_02_owner_decisions_2026-11-15.md): for owner-mediated work the selected rule is fence-and-re-offer after lease expiry, so FX-AGE-01, FX-AGE-02 and FX-AGE-04 apply to the first slice whose assignment kind can act outside the owner's mediation, not to Slice 2.
 | Worker cannot open the ledger | FX-STO-01, FX-STO-02, FX-STO-03 |
 | No provider, socket or computer action is emitted by a stale, paused, cancelled or unfenced synthetic worker | FX-CPR-01, FX-SFX-01, FX-SFX-02, FX-SKL-03, FX-AGE-01, FX-UNK-04 |
 
