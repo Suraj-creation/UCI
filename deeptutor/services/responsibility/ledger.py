@@ -26,6 +26,15 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter
 
+from . import accounting as acc
+from .accounting_models import (
+    VIEW_UNITS,
+    AccountingAttempt,
+    AccountingAttemptUnit,
+    AccountingUnitView,
+    PayerResolution,
+    ResponsibilityAccountingView,
+)
 from .handoff import (
     ProposalRejected,
     assignment_after_control,
@@ -37,6 +46,7 @@ from .handoff import (
     worker_command_fingerprint,
 )
 from .handoff_models import (
+    MAX_EXACT_AMOUNT,
     AttemptClosure,
     AttemptUsage,
     CheckedWorker,
@@ -204,7 +214,8 @@ _META_SQL = """CREATE TABLE store_meta (
     created_at TEXT NOT NULL) STRICT"""
 
 
-def _schema_statements(version=1):
+def _tracking_statements():
+    """Level 1 (Slice 1 tracking), verbatim."""
     states = "'proposed','accepted','planning','running','waiting','paused','completed','partially_completed','failed','cancelled'"
     prefix = "account_id TEXT NOT NULL, workspace_id TEXT NOT NULL, responsibility_id TEXT NOT NULL"
     statements = [
@@ -263,7 +274,36 @@ def _schema_statements(version=1):
     statements.append(
         "CREATE TRIGGER parent_identity_immutable BEFORE UPDATE OF account_id,workspace_id,responsibility_id,request_id,request_fingerprint,created_at,profile_fingerprint ON responsibilities BEGIN SELECT RAISE(ABORT, 'immutable'); END"
     )
-    return statements if version == 1 else statements + _handoff_statements()
+    return statements
+
+
+def _levels():
+    """The ordered registry of additive schema steps: (step, anchor) per level.
+
+    A store is created at one level and never upgraded; each level extends the
+    previous one strictly by its own step, whose anchor (if any) is written in
+    the store's first transaction together with its pinned configuration.
+    """
+    return (
+        (_tracking_statements, None),  # 1: marker
+        (_handoff_statements, _registration_statements),  # 2: handoff registration
+        (_accounting_statements, _accounting_anchor_statements),  # 3: accounting file
+    )
+
+
+def _level_steps(level):
+    steps = _levels()
+    if type(level) is not int or not 1 <= level <= len(steps):
+        raise ValueError("unknown schema level")
+    return steps[:level]
+
+
+def _schema_statements(level=1):
+    return [statement for step, _ in _level_steps(level) for statement in step()]
+
+
+def _anchor_statements(level):
+    return [statement for _, anchor in _level_steps(level) if anchor for statement in anchor()]
 
 
 _IMMUTABLE = "BEGIN SELECT RAISE(ABORT, 'immutable'); END"
@@ -390,6 +430,159 @@ def _handoff_statements():
     ]
 
 
+# Level 3: whole-parent accounting (Slice 3 design §9). `A` is an attempt's identity.
+_EXACT = f"BETWEEN 1 AND {MAX_EXACT_AMOUNT}"
+_REPORTED = f"BETWEEN 0 AND {MAX_EXACT_AMOUNT}"
+_A = f"{_KEY},scope_version,assignment_id,attempt_no"
+_OWNER_CLOSED = "'lease_expired_fenced','account_access_lost','owner_control','owner_restart'"
+_ACCOUNTING_RECORDS = (
+    "parent_allowances", "accounting_reservations", "accounting_legs", "fixture_reports",
+    "accounting_settlements", "accounting_late_evidence", "accounting_overruns",
+)
+
+
+def _accounting_anchor_statements():
+    # Part of a level 3 store's identity anchor, beside the registration.
+    pins = ", ".join(
+        f"{name} INTEGER NOT NULL CHECK({name} {_EXACT})"
+        for name in ("parent_attempts", "parent_checkpoint_bytes", "parent_fixture_units",
+                     "parent_recovery_reserve")
+    )
+    return [
+        f"""CREATE TABLE accounting_binding (singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+        accounting_digest TEXT NOT NULL CHECK(length(accounting_digest)=64),
+        registration_digest TEXT NOT NULL CHECK(length(registration_digest)=64), {pins},
+        attempt_attempts INTEGER NOT NULL CHECK(attempt_attempts=1),
+        attempt_checkpoint_bytes INTEGER NOT NULL CHECK(attempt_checkpoint_bytes {_EXACT}),
+        attempt_fixture_units INTEGER NOT NULL CHECK(attempt_fixture_units {_EXACT}),
+        payers_json TEXT NOT NULL, recorded_at TEXT NOT NULL,
+        CHECK(parent_recovery_reserve<parent_fixture_units),
+        CHECK(attempt_attempts<=parent_attempts AND attempt_checkpoint_bytes<=parent_checkpoint_bytes
+        AND attempt_fixture_units<=parent_fixture_units-parent_recovery_reserve)) STRICT""",
+        *_no_change("accounting_binding"),
+    ]
+
+
+def _aggregate_rule(table, owner_observed, settled=()):
+    """Design §9 aggregate rule: worker-reported amounts fall only with evidence,
+    owner-observed ones only with a settlement; settled amounts and counters never fall."""
+    total = "fixture_units_settled+fixture_units_reserved+fixture_units_unknown"
+    counted = ("overrun_count", "settlements", "worker_closed_settlements", "late_evidence_count")
+    rule = " AND ".join([
+        *(f"NEW.{name}>=OLD.{name}" for name in ("fixture_units_settled", *settled)),
+        "(NEW.fixture_units_unknown>=OLD.fixture_units_unknown OR NEW.late_evidence_count=OLD.late_evidence_count+1)",
+        f"(NEW.{total.replace('+', '+NEW.')}>=OLD.{total.replace('+', '+OLD.')} OR NEW.worker_closed_settlements=OLD.worker_closed_settlements+1 OR NEW.late_evidence_count=OLD.late_evidence_count+1)",
+        *(f"NEW.{name}>=OLD.{name}" for name in counted),
+        "NEW.revision>OLD.revision",
+        *(f"({decrease} OR NEW.settlements=OLD.settlements+1)" for decrease in owner_observed),
+    ])
+    return f"CREATE TRIGGER {table}_aggregates BEFORE UPDATE ON {table} WHEN NOT ({rule}) {_IMMUTABLE}"
+
+
+def _accounting_statements():
+    prefix = "account_id TEXT NOT NULL, workspace_id TEXT NOT NULL, responsibility_id TEXT NOT NULL"
+    attempt = f"{prefix}, scope_version INTEGER NOT NULL CHECK(scope_version {_RANGE}), assignment_id TEXT NOT NULL, attempt_no INTEGER NOT NULL CHECK(attempt_no {_RANGE})"
+    reservation = f"FOREIGN KEY({_A}) REFERENCES accounting_reservations({_A})"
+
+    def nonnegative(*names):
+        return ", ".join(f"{name} INTEGER NOT NULL CHECK({name} {_NONNEGATIVE})" for name in names)
+
+    counts = ("overrun_count", "settlements", "worker_closed_settlements", "late_evidence_count")
+    fixture_total = "fixture_units_settled+fixture_units_reserved+fixture_units_unknown"
+    return [
+        *_accounting_anchor_statements(),
+        f"""CREATE TABLE accounting_payers (payer_id TEXT NOT NULL PRIMARY KEY,
+        open_attempts_ceiling INTEGER NOT NULL CHECK(open_attempts_ceiling {_EXACT}),
+        fixture_units_ceiling INTEGER NOT NULL CHECK(fixture_units_ceiling {_EXACT}),
+        {nonnegative("open_attempts_in_use", "fixture_units_settled", "fixture_units_reserved", "fixture_units_unknown", *counts)},
+        revision INTEGER NOT NULL CHECK(revision {_RANGE}),
+        CHECK(open_attempts_in_use<=open_attempts_ceiling),
+        CHECK(overrun_count>0 OR {fixture_total}<=fixture_units_ceiling)) STRICT""",
+        f"CREATE TRIGGER accounting_payers_pins_immutable BEFORE UPDATE OF payer_id,open_attempts_ceiling,fixture_units_ceiling ON accounting_payers {_IMMUTABLE}",
+        _aggregate_rule("accounting_payers", ("NEW.open_attempts_in_use>=OLD.open_attempts_in_use",)),
+        f"CREATE TRIGGER accounting_payers_no_delete BEFORE DELETE ON accounting_payers {_IMMUTABLE}",
+        """CREATE TABLE accounting_payer_members (payer_id TEXT NOT NULL, account_id TEXT NOT NULL,
+        PRIMARY KEY(payer_id,account_id), FOREIGN KEY(payer_id) REFERENCES accounting_payers(payer_id)) STRICT""",
+        *_no_change("accounting_payer_members"),
+        f"""CREATE TABLE parent_allowances ({prefix},
+        attempts_allowance INTEGER NOT NULL CHECK(attempts_allowance {_EXACT}),
+        checkpoint_bytes_allowance INTEGER NOT NULL CHECK(checkpoint_bytes_allowance {_EXACT}),
+        fixture_units_allowance INTEGER NOT NULL CHECK(fixture_units_allowance {_EXACT}),
+        fixture_units_recovery_reserve INTEGER NOT NULL CHECK(fixture_units_recovery_reserve {_EXACT}),
+        {nonnegative("attempts_settled", "attempts_reserved", "checkpoint_bytes_settled", "checkpoint_bytes_reserved", "fixture_units_settled", "fixture_units_reserved", "fixture_units_unknown", *counts)},
+        revision INTEGER NOT NULL CHECK(revision {_RANGE}),
+        created_command_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        CHECK(fixture_units_recovery_reserve<fixture_units_allowance),
+        CHECK(attempts_settled+attempts_reserved<=attempts_allowance),
+        CHECK(checkpoint_bytes_settled+checkpoint_bytes_reserved<=checkpoint_bytes_allowance),
+        CHECK(overrun_count>0 OR {fixture_total}<=fixture_units_allowance-fixture_units_recovery_reserve),
+        PRIMARY KEY({_KEY}), FOREIGN KEY({_KEY}) REFERENCES {_PARENT}) STRICT""",
+        f"CREATE TRIGGER parent_allowances_pins_immutable BEFORE UPDATE OF account_id,workspace_id,responsibility_id,attempts_allowance,checkpoint_bytes_allowance,fixture_units_allowance,fixture_units_recovery_reserve,created_command_id,created_at ON parent_allowances {_IMMUTABLE}",
+        _aggregate_rule("parent_allowances", (
+            "NEW.attempts_reserved>=OLD.attempts_reserved",
+            "NEW.checkpoint_bytes_settled+NEW.checkpoint_bytes_reserved>=OLD.checkpoint_bytes_settled+OLD.checkpoint_bytes_reserved",
+        ), ("attempts_settled", "checkpoint_bytes_settled")),
+        f"CREATE TRIGGER parent_allowances_no_delete BEFORE DELETE ON parent_allowances {_IMMUTABLE}",
+        f"""CREATE TABLE accounting_reservations ({attempt}, payer_id TEXT NOT NULL,
+        grant_leg TEXT NOT NULL CHECK(grant_leg='not_applicable'),
+        accounting_digest TEXT NOT NULL CHECK(length(accounting_digest)=64),
+        state TEXT NOT NULL CHECK(state IN ('open','settled')), opened_at TEXT NOT NULL, settled_at TEXT,
+        CHECK((state='open') = (settled_at IS NULL)),
+        PRIMARY KEY({_A}), FOREIGN KEY({_A}) REFERENCES planning_attempts({_A}),
+        FOREIGN KEY(payer_id) REFERENCES accounting_payers(payer_id)) STRICT""",
+        f"CREATE TRIGGER accounting_reservations_pins_immutable BEFORE UPDATE OF {_A},payer_id,grant_leg,accounting_digest,opened_at ON accounting_reservations {_IMMUTABLE}",
+        f"CREATE TRIGGER accounting_reservations_settled_final BEFORE UPDATE ON accounting_reservations WHEN OLD.state='settled' OR NEW.state<>'settled' {_IMMUTABLE}",
+        f"CREATE TRIGGER accounting_reservations_no_delete BEFORE DELETE ON accounting_reservations {_IMMUTABLE}",
+        f"""CREATE TABLE accounting_legs ({attempt},
+        unit TEXT NOT NULL CHECK(unit IN ('attempts','checkpoint_bytes','fixture_units','open_attempts')),
+        observation TEXT NOT NULL CHECK(observation IN ('owner_observed','worker_reported')),
+        charges_parent INTEGER NOT NULL CHECK(charges_parent IN (0,1)),
+        charges_payer INTEGER NOT NULL CHECK(charges_payer IN (0,1)),
+        reserved INTEGER NOT NULL CHECK(reserved {_RANGE}),
+        {nonnegative("consumed", "settled", "held_unknown", "released")},
+        late_evidenced INTEGER NOT NULL CHECK(late_evidenced IN (0,1)),
+        state TEXT NOT NULL CHECK(state IN ('reserved','settled')),
+        CHECK((unit='fixture_units') = (observation='worker_reported')),
+        CHECK(charges_parent=(unit<>'open_attempts') AND charges_payer=(unit IN ('fixture_units','open_attempts'))),
+        CHECK((state='reserved' AND settled=0 AND held_unknown=0 AND released=0 AND late_evidenced=0)
+        OR (state='settled' AND settled=consumed AND settled+held_unknown+released=max(reserved,consumed))),
+        CHECK(observation='worker_reported' OR (held_unknown=0 AND late_evidenced=0)),
+        CHECK(late_evidenced=0 OR held_unknown=0),
+        CHECK(unit<>'attempts' OR consumed=1), CHECK(unit<>'open_attempts' OR consumed=0),
+        PRIMARY KEY({_A},unit), {reservation}) STRICT""",
+        f"""CREATE TABLE fixture_reports ({attempt}, report_no INTEGER NOT NULL CHECK(report_no {_RANGE}),
+        reported INTEGER NOT NULL CHECK(reported {_REPORTED}),
+        operation TEXT NOT NULL CHECK(operation IN ('checkpoint','propose_plan','release')),
+        applied INTEGER NOT NULL CHECK(applied IN (0,1)), command_id TEXT NOT NULL, recorded_at TEXT NOT NULL,
+        PRIMARY KEY({_A},report_no), {reservation}) STRICT""",
+        *_no_change("fixture_reports"),
+        f"""CREATE TABLE accounting_settlements ({attempt}, close_basis TEXT CHECK(close_basis IN ({_BASES})),
+        evidence TEXT NOT NULL CHECK(evidence IN ('worker_closed','owner_closed')), settled_at TEXT NOT NULL,
+        CHECK((evidence='owner_closed') = coalesce(close_basis IN ({_OWNER_CLOSED}),0)),
+        PRIMARY KEY({_A}), {reservation}) STRICT""",
+        *_no_change("accounting_settlements"),
+        f"""CREATE TABLE accounting_late_evidence ({attempt}, worker_id TEXT NOT NULL, instance_id TEXT NOT NULL,
+        reported INTEGER NOT NULL CHECK(reported {_REPORTED}), kind TEXT NOT NULL CHECK(kind IN ('evidence','overrun')),
+        released INTEGER NOT NULL CHECK(released {_NONNEGATIVE}), command_id TEXT NOT NULL, recorded_at TEXT NOT NULL,
+        CHECK(kind='evidence' OR released=0), PRIMARY KEY({_A}), {reservation}) STRICT""",
+        *_no_change("accounting_late_evidence"),
+        f"""CREATE TABLE accounting_overruns ({attempt}, unit TEXT NOT NULL CHECK(unit='fixture_units'),
+        reserved INTEGER NOT NULL CHECK(reserved {_RANGE}), reported INTEGER NOT NULL CHECK(reported {_REPORTED}),
+        in_arithmetic INTEGER NOT NULL CHECK(in_arithmetic IN (0,1)), command_id TEXT NOT NULL, recorded_at TEXT NOT NULL,
+        CHECK(reported>reserved), PRIMARY KEY({_A},unit), {reservation}) STRICT""",
+        *_no_change("accounting_overruns"),
+        # Legs: identity and reservation fixed; consumed only rises; a settled leg
+        # changes once more only by late evidence whose row was inserted first.
+        f"CREATE TRIGGER accounting_legs_pins_immutable BEFORE UPDATE OF {_A},unit,observation,charges_parent,charges_payer,reserved ON accounting_legs {_IMMUTABLE}",
+        f"CREATE TRIGGER accounting_legs_consumed_monotonic BEFORE UPDATE ON accounting_legs WHEN NEW.consumed<OLD.consumed {_IMMUTABLE}",
+        f"""CREATE TRIGGER accounting_legs_settled_final BEFORE UPDATE ON accounting_legs WHEN OLD.state='settled'
+        AND NOT (NEW.state='settled' AND OLD.late_evidenced=0 AND NEW.late_evidenced=1 AND OLD.held_unknown>0
+        AND NEW.held_unknown=0 AND NEW.consumed>=OLD.consumed AND EXISTS (SELECT 1 FROM accounting_late_evidence e
+        WHERE e.assignment_id=OLD.assignment_id AND e.attempt_no=OLD.attempt_no)) {_IMMUTABLE}""",
+        f"CREATE TRIGGER accounting_legs_no_delete BEFORE DELETE ON accounting_legs {_IMMUTABLE}",
+    ]
+
+
 class SQLiteLedger:
     """Construct exclusively through open() on the dedicated owner thread."""
 
@@ -406,11 +599,16 @@ class SQLiteLedger:
         initialize: bool,
         read_only: bool = False,
         handoff=None,
+        accounting=None,
+        range_limit: int = MAX_INTEGER,
     ) -> SQLiteLedger:
-        """`handoff` (a validated HandoffRegistration) selects schema version 2.
+        """`handoff` (a validated HandoffRegistration) selects schema level 2;
+        `handoff` and `accounting` (a validated binding with `digest` and
+        `terms`, an AccountingTerms) select level 3.
 
-        The version is fixed in store_meta at creation; each version refuses
-        to open as the other. No secret is passed to or stored by the ledger.
+        The level is fixed in store_meta at creation; each level refuses to
+        open as another. No secret is passed to or stored by the ledger.
+        `range_limit` bounds every accounting aggregate; only tests lower it.
         """
         assert_owner_context()
         if not inspect_sqlite_runtime().version_admissible:
@@ -424,6 +622,20 @@ class SQLiteLedger:
                 raise ValueError("validated handoff registration required")
             if (handoff.store_id, handoff.instance_id) != (store_id, authority.instance_id):
                 raise LedgerError("handoff_registration_mismatch")
+        if accounting is not None:
+            if handoff is None:
+                raise LedgerError("accounting_requires_handoff")
+            terms = getattr(accounting, "terms", None)
+            if not isinstance(terms, acc.AccountingTerms) or not (
+                isinstance(accounting.digest, str) and re.fullmatch(r"[0-9a-f]{64}", accounting.digest)
+            ):
+                raise ValueError("validated accounting binding required")
+            if (terms.store_id, terms.instance_id, terms.registration_digest) != (
+                store_id, authority.instance_id, handoff.digest
+            ):
+                raise LedgerError("accounting_binding_mismatch")
+        if type(range_limit) is not int or not 1 <= range_limit <= MAX_INTEGER:
+            raise ValueError("range limit must be a finite positive integer")
         # Reuse strict UUID validation without accepting body-side authority.
         ScopeAuthority(
             instance_id=store_id,
@@ -456,8 +668,11 @@ class SQLiteLedger:
         self.path, self.authority = path, authority
         self.store_id, self.owner_incarnation = store_id, owner_incarnation
         self.limits, self.read_only = limits, read_only
-        self.handoff = handoff
-        self.schema_version = 1 if handoff is None else 2
+        self.handoff, self.accounting, self.range_limit = handoff, accounting, range_limit
+        self.terms = accounting.terms if accounting is not None else None
+        self.schema_version = 1 if handoff is None else 2 if accounting is None else 3
+        # Worker envelopes and hello answer at the store level's protocol.
+        self.worker_protocol = "1.1" if accounting is not None else "1.0"
         self._closed = False
         self._connection = None
         try:
@@ -490,12 +705,17 @@ class SQLiteLedger:
                             self._now(),
                         ),
                     )
+                    for statement in _anchor_statements(self.schema_version):
+                        self._run(statement)
                     if handoff is not None:
-                        for statement in _registration_statements():
-                            self._run(statement)
                         self._run(
                             "INSERT INTO handoff_registration VALUES (1,?,?,?,?,?)",
                             (*self._registration_binding(), self._now()),
+                        )
+                    if accounting is not None:
+                        self._run(
+                            "INSERT INTO accounting_binding VALUES (1,?,?,?,?,?,?,?,?,?,?,?)",
+                            (*self._accounting_binding(), self._now()),
                         )
             meta = self._read_meta(allow_uninitialized=initialize)
             if not meta[6]:
@@ -503,16 +723,26 @@ class SQLiteLedger:
                     raise LedgerError("store_initialization_incomplete")
                 with self._transaction(write=True):
                     self._verify_schema(anchor_only=True)
-                    anchored = []
                     if handoff is not None:
                         self._verify_registration()
-                        anchored = _registration_statements()
+                    if accounting is not None:
+                        self._verify_binding()
+                    anchored = _anchor_statements(self.schema_version)
                     for statement in _schema_statements(self.schema_version):
                         if statement not in anchored:
                             self._run(statement)
                     self._run(f"PRAGMA user_version={self.schema_version}")
                     if handoff is not None:
                         self._run("INSERT INTO handoff_usage VALUES (1,0,0)")
+                    if accounting is not None:
+                        # Pinned payers and members: creation rows, not charged to handoff_usage.
+                        for payer in self.terms.payers:
+                            self._run(
+                                "INSERT INTO accounting_payers VALUES (?,?,?,0,0,0,0,0,0,0,0,1)",
+                                (payer.payer_id, payer.open_attempts_ceiling, payer.fixture_units_ceiling),
+                            )
+                            for member in payer.member_account_ids:
+                                self._run("INSERT INTO accounting_payer_members VALUES (?,?)", (payer.payer_id, member))
                     self._run("UPDATE store_meta SET initialized=1 WHERE singleton=1")
                     self._verify_schema()
             self._verify_schema()
@@ -530,6 +760,9 @@ class SQLiteLedger:
                 if handoff is not None:
                     self._verify_registration()
                     self._verify_handoff()
+                if accounting is not None:
+                    self._verify_binding()
+                    self._verify_accounting()
             with self._transaction(write=True):
                 self._run(
                     "UPDATE store_meta SET owner_incarnation=? WHERE singleton=1",
@@ -653,7 +886,7 @@ class SQLiteLedger:
             raise LedgerError("incompatible_store_identity_or_schema") from None
 
     def _verify_schema(self, *, anchor_only=False):
-        anchor = [_META_SQL, *(_registration_statements() if self.schema_version == 2 else [])]
+        anchor = [_META_SQL, *_anchor_statements(self.schema_version)]
         expected = anchor if anchor_only else [_META_SQL, *_schema_statements(self.schema_version)]
         expected_objects = []
         for statement in expected:
@@ -1296,7 +1529,8 @@ class SQLiteLedger:
         attempts = "FROM planning_attempts t WHERE t.assignment_id=a.assignment_id"
         checkpoints = "FROM planning_checkpoints c WHERE c.assignment_id=t.assignment_id AND c.attempt_no=t.attempt_no"
         proposal = "EXISTS (SELECT 1 FROM planning_checkpoints c WHERE c.assignment_id=a.assignment_id AND c.kind='plan_proposal')"
-        recorded = " + ".join(f"(SELECT count(*) FROM {table})" for table in _HANDOFF_RECORDS)
+        tables = _HANDOFF_RECORDS + (_ACCOUNTING_RECORDS if self.accounting is not None else ())
+        recorded = " + ".join(f"(SELECT count(*) FROM {table})" for table in tables)
         checks = (
             "SELECT count(*) FROM scope_versions s LEFT JOIN planning_assignments a ON a.account_id=s.account_id AND a.workspace_id=s.workspace_id AND a.responsibility_id=s.responsibility_id AND a.scope_version=s.scope_version WHERE a.assignment_id IS NULL",
             "SELECT (SELECT count(*) FROM planning_assignments)-(SELECT count(*) FROM scope_versions)",
@@ -1310,6 +1544,362 @@ class SQLiteLedger:
         )
         if any(self._run(query)[0][0] != 0 for query in checks):
             raise LedgerError("incompatible_stored_context")
+
+    # Whole-parent accounting (schema level 3, Slice 3 design §5-§9).
+
+    def _accounting_binding(self):
+        terms = self.terms
+        payers = [
+            {"payer_id": payer.payer_id, "member_account_ids": list(payer.member_account_ids),
+             "ceilings": {"open_attempts": payer.open_attempts_ceiling,
+                          "fixture_units": payer.fixture_units_ceiling}}
+            for payer in terms.payers
+        ]
+        return (
+            self.accounting.digest, terms.registration_digest, terms.parent.attempts,
+            terms.parent.checkpoint_bytes, terms.parent.fixture_units,
+            terms.parent.fixture_units_recovery_reserve, terms.attempt.attempts,
+            terms.attempt.checkpoint_bytes, terms.attempt.fixture_units, canonical_json(payers).decode(),
+        )
+
+    def _verify_binding(self):
+        rows = self._run(
+            "SELECT accounting_digest,registration_digest,parent_attempts,parent_checkpoint_bytes,parent_fixture_units,parent_recovery_reserve,attempt_attempts,attempt_checkpoint_bytes,attempt_fixture_units,payers_json FROM accounting_binding"
+        )
+        if len(rows) != 1:
+            raise LedgerError("incompatible_stored_context")
+        if rows[0] != self._accounting_binding():
+            raise LedgerError("accounting_binding_mismatch")
+
+    def _reserved_by_unit(self):
+        attempt = self.terms.attempt
+        return {"attempts": attempt.attempts, "checkpoint_bytes": attempt.checkpoint_bytes,
+                "fixture_units": attempt.fixture_units, "open_attempts": 1}
+
+    def _verify_accounting(self):
+        """Recompute every accounting fact from the legs and rows (design §9).
+
+        Open reservations on open attempts are accepted: an earlier
+        incarnation's attempts settle at the restart closure, after open."""
+        terms = self.terms
+
+        def table(query, width):
+            return {tuple(row[:width]): row[width:] for row in self._run(query)}
+
+        members = {}
+        for payer_id, account in self._run("SELECT payer_id,account_id FROM accounting_payer_members"):
+            members.setdefault(account, []).append(payer_id)
+        payer_rows = self._run(
+            "SELECT payer_id,open_attempts_ceiling,fixture_units_ceiling FROM accounting_payers ORDER BY payer_id"
+        )
+        ok = [
+            payer_rows == sorted((p.payer_id, p.open_attempts_ceiling, p.fixture_units_ceiling) for p in terms.payers),
+            sorted((p, a) for a, ids in members.items() for p in ids)
+            == sorted((p.payer_id, m) for p in terms.payers for m in p.member_account_ids),
+        ]
+        attempts = table(
+            "SELECT assignment_id,attempt_no,account_id,workspace_id,responsibility_id,status,close_basis,checkpoint_bytes,worker_id,instance_id FROM planning_attempts", 2
+        )
+        reservations = table(
+            "SELECT assignment_id,attempt_no,payer_id,state,accounting_digest FROM accounting_reservations", 2
+        )
+        settlements = table("SELECT assignment_id,attempt_no,close_basis,evidence FROM accounting_settlements", 2)
+        late = table("SELECT assignment_id,attempt_no,worker_id,instance_id,reported,kind,released FROM accounting_late_evidence", 2)
+        overruns = table("SELECT assignment_id,attempt_no,in_arithmetic FROM accounting_overruns", 2)
+        legs = {}
+        for row in self._run(
+            "SELECT assignment_id,attempt_no,unit,reserved,consumed,settled,held_unknown,released,late_evidenced,state FROM accounting_legs"
+        ):
+            legs.setdefault(row[:2], {})[row[2]] = row[3:]
+        reports = {}
+        for aid, number, reported in self._run(
+            "SELECT assignment_id,attempt_no,reported FROM fixture_reports ORDER BY assignment_id,attempt_no,report_no"
+        ):
+            reports.setdefault((aid, number), []).append(reported)
+        numbers = {}
+        for aid, number, report_no in self._run("SELECT assignment_id,attempt_no,report_no FROM fixture_reports ORDER BY 1,2,3"):
+            numbers.setdefault((aid, number), []).append(report_no)
+        ok += [
+            set(reservations) == set(attempts),
+            set(legs) <= set(attempts) and set(settlements) <= set(attempts) and set(late) <= set(attempts),
+            set(overruns) <= set(attempts) and set(reports) <= set(attempts),
+            all(found == list(range(1, len(found) + 1)) for found in numbers.values()),
+            all(found == sorted(found) for found in reports.values()),
+        ]
+        pinned = self._reserved_by_unit()
+        zero = dict(settled=0, reserved=0, unknown=0)
+        parents, payers = {}, {}
+        for key, (account, workspace, parent_id, status, basis, nbytes, worker_id, instance_id) in attempts.items():
+            if key not in reservations:
+                continue
+            payer_id, state, digest = reservations[key]
+            settlement = settlements.get(key)
+            units = legs.get(key, {})
+            parent = parents.setdefault((account, workspace, parent_id), {})
+            payer = payers.setdefault(payer_id, {})
+            ok += [
+                digest == self.accounting.digest,
+                members.get(account) == [payer_id],
+                (state == "open") == (status == "open"),
+                (state == "settled") == (settlement is not None),
+                settlement is None or (settlement[0] == basis and settlement[1] == acc.evidence_for(basis)),
+                set(units) == set(pinned),
+            ]
+            if set(units) != set(pinned):
+                continue
+            evidence = settlement[1] if settlement else None
+            for unit, (reserved, consumed, settled, held, released, evidenced, leg_state) in units.items():
+                exposure = max(reserved, consumed)
+                ok += [reserved == pinned[unit], (leg_state == "reserved") == (state == "open")]
+                if leg_state == "settled" and evidence is not None and not evidenced:
+                    ok.append((settled, held, released) == acc.settle_leg(unit, reserved, consumed, evidence))
+                rows = [parent] if acc.UNITS[unit].charges_parent else []
+                rows += [payer] if acc.UNITS[unit].charges_payer else []
+                for target in rows:
+                    sums = target.setdefault(unit, dict(zero))
+                    sums["settled"] += settled
+                    sums["reserved"] += exposure if leg_state == "reserved" else 0
+                    sums["unknown"] += held
+            fixture = units["fixture_units"]
+            evidence_row = late.get(key)
+            ok += [
+                fixture[1] == max(max(reports.get(key, [0])), evidence_row[2] if evidence_row else 0),
+                units["checkpoint_bytes"][1] == nbytes,
+                bool(fixture[5]) == (evidence_row is not None),
+                (key in overruns and overruns[key][0] == 1) == (fixture[1] > fixture[0]),
+            ]
+            if evidence_row is not None:
+                ok += [
+                    evidence == "owner_closed" and basis != "owner_restart",
+                    evidence_row[:2] == (worker_id, instance_id),
+                    evidence_row[2] == fixture[1],
+                    evidence_row[3] == ("overrun" if fixture[1] > fixture[0] else "evidence"),
+                    evidence_row[4] == fixture[4],
+                ]
+            for target in (parent, payer):
+                target["overrun_count"] = target.get("overrun_count", 0) + int(key in overruns)
+                target["settlements"] = target.get("settlements", 0) + int(settlement is not None)
+                target["worker_closed_settlements"] = target.get("worker_closed_settlements", 0) + int(evidence == "worker_closed")
+                target["late_evidence_count"] = target.get("late_evidence_count", 0) + int(evidence_row is not None)
+        counts = ("overrun_count", "settlements", "worker_closed_settlements", "late_evidence_count")
+
+        def expected(found, units, extra):
+            sums = {unit: found.get(unit, dict(zero)) for unit in units}
+            return (
+                *(sums[unit][part] for unit in units for part in ("settled", "reserved", "unknown")),
+                *(found.get(name, 0) for name in counts), *extra(sums),
+            )
+
+        allowances = table(
+            f"SELECT {_KEY},attempts_allowance,checkpoint_bytes_allowance,fixture_units_allowance,fixture_units_recovery_reserve,attempts_settled,attempts_reserved,0,checkpoint_bytes_settled,checkpoint_bytes_reserved,0,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,{','.join(counts)} FROM parent_allowances", 3
+        )
+        assigned = table(f"SELECT {_KEY},sum(attempt_count) FROM planning_assignments GROUP BY {_KEY}", 3)
+        parent_pins = (terms.parent.attempts, terms.parent.checkpoint_bytes, terms.parent.fixture_units,
+                       terms.parent.fixture_units_recovery_reserve)
+        ok += [set(allowances) == set(assigned), set(parents) <= set(allowances)]
+        for key, row in allowances.items():
+            ok += [
+                row[:4] == parent_pins,
+                row[4] + row[5] == (assigned.get(key) or (0,))[0],
+                row[4:] == expected(parents.get(key, {}), ("attempts", "checkpoint_bytes", "fixture_units"), lambda _: ()),
+            ]
+        for payer_id, *row in self._run(
+            f"SELECT payer_id,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,{','.join(counts)},open_attempts_in_use FROM accounting_payers"
+        ):
+            ok.append(tuple(row) == expected(
+                payers.get(payer_id, {}), ("fixture_units",), lambda sums: (payers.get(payer_id, {}).get("open_attempts", dict(zero))["reserved"],)
+            ))
+        ok.append(set(payers) <= {row[0] for row in payer_rows})
+        if not all(ok):
+            raise LedgerError("incompatible_stored_context")
+
+    def _usage(self, cls, table, where, args):
+        names = [field.name for field in fields(cls) if field.name != "payer_id"]
+        rows = self._run(f"SELECT {','.join(names)} FROM {table} WHERE {where}", args)
+        if len(rows) != 1:
+            raise LedgerError("incompatible_stored_context")
+        return dict(zip(names, rows[0]))
+
+    def _parent_usage(self, key):
+        return acc.ParentUsage(**self._usage(
+            acc.ParentUsage, "parent_allowances", "account_id=? AND workspace_id=? AND responsibility_id=?", key
+        ))
+
+    def _payer_usage(self, payer_id):
+        return acc.PayerUsage(payer_id, **self._usage(acc.PayerUsage, "accounting_payers", "payer_id=?", (payer_id,)))
+
+    def _pinned_resolution(self, account_id):
+        pinned = [row[0] for row in self._run(
+            "SELECT payer_id FROM accounting_payer_members WHERE account_id=? ORDER BY payer_id", (account_id,)
+        )]
+        if len(pinned) == 1:
+            return PayerResolution(status="payer", payer_id=pinned[0])
+        return PayerResolution(status="none" if not pinned else "ambiguous", payer_id=None)
+
+    def _charge(self, key, payer_id, stamp, parent, payer):
+        """One UPDATE per aggregate row (the triggers judge each event whole)."""
+        for name, where, args, delta, extra in (
+            ("parent_allowances", "account_id=? AND workspace_id=? AND responsibility_id=?", key, parent, ",updated_at=?"),
+            ("accounting_payers", "payer_id=?", (payer_id,), payer, ""),
+        ):
+            self._run(
+                f"UPDATE {name} SET {''.join(f'{column}={column}+?,' for column in delta)}revision=revision+1{extra} WHERE {where}",
+                (*delta.values(), *((stamp,) if extra else ()), *args),
+            )
+            if self._run("SELECT changes()")[0][0] != 1:
+                raise LedgerError("incompatible_stored_context")
+
+    def _fixture_leg(self, aid, number):
+        rows = self._run(
+            "SELECT l.reserved,l.consumed,l.held_unknown,r.payer_id FROM accounting_legs l JOIN accounting_reservations r ON r.assignment_id=l.assignment_id AND r.attempt_no=l.attempt_no WHERE l.assignment_id=? AND l.attempt_no=? AND l.unit='fixture_units'",
+            (aid, number),
+        )
+        if len(rows) != 1:
+            raise LedgerError("incompatible_stored_context")
+        return rows[0]
+
+    def _claim_legs(self, assignment, resolution):
+        """Return (refusal reason, None) or (None, (payer_id, reserved by unit)); never writes."""
+        self._verify_binding()
+        pinned = self._pinned_resolution(assignment["account_id"])
+        if pinned != resolution:
+            # The owner's resolution and the store's pin disagree: integrity, not a refusal.
+            raise LedgerError("incompatible_stored_context")
+        refusal = acc.payer_refusal(resolution)
+        if refusal:
+            return refusal, None
+        key = tuple(assignment[name] for name in _ASSIGNMENT_COLUMNS[:3])
+        decision = acc.decide_claim(self.terms, self._parent_usage(key), self._payer_usage(resolution.payer_id))
+        if isinstance(decision, acc.Refuse):
+            return decision.reason, None
+        return None, (resolution.payer_id, decision.reserved)
+
+    def _reserve(self, identity, payer_id, reserved, stamp):
+        """Attempt reservation, parent allowance and payer ceiling legs (design §5.1 step 5)."""
+        self._insert("accounting_reservations", (*identity, payer_id, "not_applicable", self.accounting.digest, "open", stamp, None))
+        for unit, rule in acc.UNITS.items():
+            self._insert("accounting_legs", (
+                *identity, unit, rule.observation, int(rule.charges_parent), int(rule.charges_payer),
+                reserved[unit], int(unit == "attempts"), 0, 0, 0, 0, "reserved",
+            ))
+        self._charge(identity[:3], payer_id, stamp, dict(
+            attempts_reserved=reserved["attempts"], checkpoint_bytes_reserved=reserved["checkpoint_bytes"],
+            fixture_units_reserved=reserved["fixture_units"],
+        ), dict(open_attempts_in_use=reserved["open_attempts"], fixture_units_reserved=reserved["fixture_units"]))
+
+    def _settle(self, attempt, basis, stamp):
+        """Settle a just-closed attempt's legs in the closing transaction (design §5.3).
+
+        Owner-originated, constant-size, never refused; a no-op if already settled."""
+        aid, number = attempt["assignment_id"], attempt["attempt_no"]
+        where = "assignment_id=? AND attempt_no=?"
+        if self._run(f"SELECT 1 FROM accounting_settlements WHERE {where}", (aid, number)):
+            return
+        reservation = self._run(f"SELECT payer_id,state FROM accounting_reservations WHERE {where}", (aid, number))
+        if len(reservation) != 1 or reservation[0][1] != "open":
+            raise LedgerError("incompatible_stored_context")
+        evidence = acc.evidence_for(basis)
+        self._observe_bytes(aid, number)
+        totals = {}
+        for unit, reserved, consumed in self._run(
+            f"SELECT unit,reserved,consumed FROM accounting_legs WHERE {where} AND state='reserved'", (aid, number)
+        ):
+            settled, held, released = acc.settle_leg(unit, reserved, consumed, evidence)
+            self._run(
+                f"UPDATE accounting_legs SET state='settled',settled=?,held_unknown=?,released=? WHERE {where} AND unit=?",
+                (settled, held, released, aid, number, unit),
+            )
+            totals[unit] = (settled, max(reserved, consumed), held)
+        if set(totals) != set(acc.UNITS):
+            raise LedgerError("incompatible_stored_context")
+        identity = tuple(attempt[name] for name in _ATTEMPT_COLUMNS[:6])
+        self._insert("accounting_settlements", (*identity, basis, evidence, stamp))
+        self._run(f"UPDATE accounting_reservations SET state='settled',settled_at=? WHERE {where}", (stamp, aid, number))
+        closed = int(evidence == "worker_closed")
+        fixture = totals["fixture_units"]
+        counted = dict(settlements=1, worker_closed_settlements=closed)
+        units = dict(fixture_units_settled=fixture[0], fixture_units_reserved=-fixture[1], fixture_units_unknown=fixture[2])
+        self._charge(identity[:3], reservation[0][0], stamp, dict(
+            attempts_settled=totals["attempts"][0], attempts_reserved=-totals["attempts"][1],
+            checkpoint_bytes_settled=totals["checkpoint_bytes"][0],
+            checkpoint_bytes_reserved=-totals["checkpoint_bytes"][1], **units, **counted,
+        ), dict(open_attempts_in_use=-totals["open_attempts"][1], **units, **counted))
+
+    def _observe_bytes(self, aid, number):
+        # Owner-observed: the bytes leg follows the attempt's own counter.
+        self._run(
+            "UPDATE accounting_legs SET consumed=(SELECT checkpoint_bytes FROM planning_attempts WHERE assignment_id=? AND attempt_no=?) WHERE assignment_id=? AND attempt_no=? AND unit='checkpoint_bytes' AND state='reserved'",
+            (aid, number, aid, number),
+        )
+
+    def _report(self, attempt, worker, envelope, stamp, renewals, closed, reports):
+        """The identity-checked report point (design §5.2, §5.4, §5.5).
+
+        Returns (reason, closure) to reject the command, or None to continue."""
+        command = envelope.command
+        aid, number = attempt["assignment_id"], attempt["attempt_no"]
+        identity = tuple(attempt[name] for name in _ATTEMPT_COLUMNS[:6])
+        key = identity[:3]
+        reported = command.fixture_units
+        reserved, consumed, held, payer_id = self._fixture_leg(aid, number)
+        parent, payer = self._parent_usage(key), self._payer_usage(payer_id)
+        leg = "UPDATE accounting_legs SET consumed=? WHERE assignment_id=? AND attempt_no=? AND unit='fixture_units'"
+        if attempt["status"] == "open":
+            kind = acc.report_kind(reserved, consumed, reported)
+            if kind == "regressed":
+                return "fixture_report_regressed", None
+            if kind == "within":
+                self._run(leg, (reported, aid, number))
+                reports.append((identity, reported, command.operation))
+                return None
+            # Overrun: recorded, never clipped; the attempt closes (DESIGN DECISION 25).
+            raised = reported - max(reserved, consumed)
+            fits = acc.within_range(
+                (parent.fixture_units_reserved, parent.fixture_units_settled,
+                 payer.fixture_units_reserved, payer.fixture_units_settled),
+                (raised, reported, raised, reported), self.range_limit,
+            )
+            if fits:
+                self._run(leg, (reported, aid, number))
+                reports.append((identity, reported, command.operation))
+            self._insert("accounting_overruns", (*identity, "fixture_units", reserved, reported, int(fits), envelope.command_id, stamp))
+            delta = dict(fixture_units_reserved=raised if fits else 0, overrun_count=1)
+            self._charge(key, payer_id, stamp, delta, dict(delta))
+            self._touch(attempt, stamp, renewals, commands=1)
+            closed_key, closure = self._close_attempt(attempt, "proposal_rejected", stamp)
+            closed.append(closed_key)
+            return ("overrun_recorded" if fits else "fixture_report_out_of_range"), closure
+        # Late evidence from the original instance, once (DESIGN DECISION 28).
+        settlement = self._run(
+            "SELECT close_basis,evidence FROM accounting_settlements WHERE assignment_id=? AND attempt_no=?", (aid, number)
+        )
+        if (
+            len(settlement) != 1
+            or settlement[0][1] != "owner_closed"
+            or settlement[0][0] == "owner_restart"
+            or held <= 0
+            or reported < consumed
+            or not acc.within_range(
+                (parent.fixture_units_settled, payer.fixture_units_settled), (reported - consumed,) * 2, self.range_limit
+            )
+        ):
+            return None
+        over = reported > reserved
+        released = 0 if over else reserved - reported
+        self._insert("accounting_late_evidence", (
+            *identity, worker.worker_id, worker.instance_id, reported, "overrun" if over else "evidence",
+            released, envelope.command_id, stamp,
+        ))
+        self._run(
+            "UPDATE accounting_legs SET consumed=?,settled=?,held_unknown=0,released=?,late_evidenced=1 WHERE assignment_id=? AND attempt_no=? AND unit='fixture_units'",
+            (reported, reported, released, aid, number),
+        )
+        if over:
+            self._insert("accounting_overruns", (*identity, "fixture_units", reserved, reported, 1, envelope.command_id, stamp))
+        delta = dict(fixture_units_settled=reported - consumed, fixture_units_unknown=-held,
+                     late_evidence_count=1, overrun_count=int(over))
+        self._charge(key, payer_id, stamp, delta, dict(delta))
+        return None
 
     def _handoff_check(self, worker=None, actor=None):
         self._check(actor)
@@ -1454,6 +2044,9 @@ class SQLiteLedger:
             target = ("blocked", "attempt_limit_reached") if limited else ("queued", None)
         fence = self._set_assignment(key[0], *target, stamp, fence=int(basis is not None))
         closure = None if basis is None else AttemptClosure(attempt_no=key[1], close_basis=basis, fence=fence)
+        if self.accounting is not None:
+            # Every closure settles in its own transaction (design §5.3).
+            self._settle(attempt, basis, stamp)
         return key, closure
 
     def _handoff_control(self, key, before, plan, operation, command_id, stamp):
@@ -1484,6 +2077,14 @@ class SQLiteLedger:
                     (*key, plan.scope_version, str(uuid4()), "synthetic_plan", 1, status, reason,
                      0, 0, 1, command_id, stamp, stamp),
                 )
+                where = "account_id=? AND workspace_id=? AND responsibility_id=?"
+                if self.accounting is not None and not self._run(f"SELECT 1 FROM parent_allowances WHERE {where}", key):
+                    # With the first assignment only: a revision never refills (DESIGN DECISION 14).
+                    pins = self.terms.parent
+                    self._insert("parent_allowances", (
+                        *key, pins.attempts, pins.checkpoint_bytes, pins.fixture_units,
+                        pins.fixture_units_recovery_reserve, *(0,) * 11, 1, command_id, stamp, stamp,
+                    ))
         except (TypeError, ValueError):
             raise LedgerError("incompatible_stored_context") from None
         return frozenset(closed)
@@ -1584,6 +2185,7 @@ class SQLiteLedger:
             self._handoff_capacity()
             self._worker_share(worker_id)
             return HelloResult(
+                protocol_version=self.worker_protocol,
                 worker_id=worker_id,
                 instance_id=worker.instance_id,
                 owner_incarnation=self.owner_incarnation,
@@ -1652,12 +2254,30 @@ class SQLiteLedger:
         self._handoff_check()
         if type(limit) is not int or not 1 <= limit <= MAX_INTEGER:
             raise LedgerError("invalid_discovery_bounds")
+        capacity, args = "", ()
+        if self.accounting is not None:
+            # decide_claim's predicate, before the LIMIT, so exhausted parents never
+            # fill the window (design §7): no overrun, room for one worst-case
+            # attempt at the parent, exactly one pinned payer with a free slot and room.
+            capacity = (
+                " AND EXISTS (SELECT 1 FROM parent_allowances p WHERE p.account_id=a.account_id AND p.workspace_id=a.workspace_id AND p.responsibility_id=a.responsibility_id AND p.overrun_count=0"
+                " AND p.attempts_settled+p.attempts_reserved+?<=p.attempts_allowance"
+                " AND p.checkpoint_bytes_settled+p.checkpoint_bytes_reserved+?<=p.checkpoint_bytes_allowance"
+                " AND p.fixture_units_settled+p.fixture_units_reserved+p.fixture_units_unknown+?<=p.fixture_units_allowance-p.fixture_units_recovery_reserve)"
+                " AND (SELECT count(*) FROM accounting_payer_members m WHERE m.account_id=a.account_id)=1"
+                " AND EXISTS (SELECT 1 FROM accounting_payer_members m JOIN accounting_payers y ON y.payer_id=m.payer_id WHERE m.account_id=a.account_id"
+                " AND y.open_attempts_in_use+1<=y.open_attempts_ceiling"
+                " AND y.fixture_units_settled+y.fixture_units_reserved+y.fixture_units_unknown+?<=y.fixture_units_ceiling)"
+            )
+            attempt = self.terms.attempt
+            args = (attempt.attempts, attempt.checkpoint_bytes, attempt.fixture_units, attempt.fixture_units)
         with self._transaction(write=False, budget_ms=self.handoff.limits.worker_transaction_ms):
             return tuple(
                 tuple(row)
                 for row in self._run(
-                    "SELECT a.assignment_id,a.account_id,a.workspace_id FROM planning_assignments a JOIN responsibilities r ON r.account_id=a.account_id AND r.workspace_id=a.workspace_id AND r.responsibility_id=a.responsibility_id JOIN planning_intents i ON i.account_id=a.account_id AND i.workspace_id=a.workspace_id AND i.responsibility_id=a.responsibility_id AND i.scope_version=a.scope_version WHERE a.status='queued' AND r.state='waiting' AND r.blocker='execution_unavailable' AND r.scope_version=a.scope_version AND i.status='blocked' ORDER BY a.created_at,a.assignment_id LIMIT ?",
-                    (limit,),
+                    "SELECT a.assignment_id,a.account_id,a.workspace_id FROM planning_assignments a JOIN responsibilities r ON r.account_id=a.account_id AND r.workspace_id=a.workspace_id AND r.responsibility_id=a.responsibility_id JOIN planning_intents i ON i.account_id=a.account_id AND i.workspace_id=a.workspace_id AND i.responsibility_id=a.responsibility_id AND i.scope_version=a.scope_version WHERE a.status='queued' AND r.state='waiting' AND r.blocker='execution_unavailable' AND r.scope_version=a.scope_version AND i.status='blocked'"
+                    + capacity + " ORDER BY a.created_at,a.assignment_id LIMIT ?",
+                    (*args, limit),
                 )
             )
 
@@ -1717,17 +2337,29 @@ class SQLiteLedger:
         *,
         discovery_calls: int = 0,
         renewals=None,
+        payer: PayerResolution | None = None,
     ) -> WorkerOutcome:
         """One worker command in one write transaction (plan §4.4 step 4).
 
         `expired`: lease keys the owner's clock found lapsed. `lease_view`:
         optional `LeaseTable.snapshot`; an open attempt without a current
         lease in it is also treated as expired. `account_denied`: a definite
-        token-free denial. Original-command lookup comes first.
+        token-free denial. Original-command lookup comes first. `payer`: at
+        level 3 the owner's PayerResolution for the parent's account, required
+        for a claim; absent at levels below 3.
         """
         self._handoff_check(worker)
         self._handoff_writable()
         envelope = WorkerCommandEnvelope.model_validate(envelope.model_dump(mode="json"))
+        if envelope.protocol_version != self.worker_protocol:
+            raise LedgerError("worker_protocol_mismatch")
+        if self.accounting is None:
+            if payer is not None:
+                raise ValueError("payer resolution requires an accounting store")
+        elif envelope.command.operation == "claim":
+            if not isinstance(payer, PayerResolution):
+                raise ValueError("payer resolution required for a claim")
+            payer = PayerResolution.model_validate(payer.model_dump(mode="json"))
         if (
             type(account_denied) is not bool
             or type(discovery_calls) is not int
@@ -1748,11 +2380,21 @@ class SQLiteLedger:
             stamp = self._now()
             command = envelope.command
             assignment = self._assignment("assignment_id=?", (command.assignment_id,))
-            closed = []
+            closed, reports = [], []
             fields_, granted = self._worker_apply(
                 worker, envelope, assignment, expired, account_denied, lease_view,
-                discovery_calls, renewals, stamp, closed,
+                discovery_calls, renewals, stamp, closed, payer, reports,
             )
+            for identity, reported, operation in reports:
+                # Recorded whether its command was applied or refused (DESIGN DECISION 7).
+                number = self._run(
+                    "SELECT coalesce(max(report_no),0)+1 FROM fixture_reports WHERE assignment_id=? AND attempt_no=?",
+                    (identity[4], identity[5]),
+                )[0][0]
+                self._insert("fixture_reports", (
+                    *identity, number, reported, operation, int(fields_["outcome"] == "applied"),
+                    envelope.command_id, stamp,
+                ))
             if fields_.get("fence") is None and assignment is not None:
                 fields_["fence"] = self._assignment("assignment_id=?", (command.assignment_id,))["fence"]
             result = WorkerCommandResult(
@@ -1803,9 +2445,10 @@ class SQLiteLedger:
 
     def _worker_apply(
         self, worker, envelope, assignment, expired, denied, lease_view, discovery_calls,
-        renewals, stamp, closed,
+        renewals, stamp, closed, payer=None, reports=None,
     ):
-        """Return (result fields, lease grant); appends closed keys to `closed`."""
+        """Return (result fields, lease grant); appends closed keys to `closed`
+        and identity-checked fixture reports to `reports`."""
         command = envelope.command
         limits = self.handoff.limits
         if assignment is None:
@@ -1842,6 +2485,12 @@ class SQLiteLedger:
                 return reject("parent_not_eligible")
             if assignment["attempt_count"] >= limits.attempts_per_assignment:
                 return reject("attempt_limit_reached")
+            admitted = None
+            if self.accounting is not None:
+                # Every refusal is decided before the first write and receipted.
+                refusal, admitted = self._claim_legs(assignment, payer)
+                if refusal:
+                    return reject(refusal)
             number, fence = assignment["attempt_count"] + 1, assignment["fence"] + 1
             self._insert(
                 "planning_attempts",
@@ -1852,6 +2501,8 @@ class SQLiteLedger:
                     "not_dispatched", None, 1, 0, discovery_calls, 0, 0, stamp, stamp, None,
                 ),
             )
+            if admitted:
+                self._reserve((*(assignment[name] for name in _ASSIGNMENT_COLUMNS[:5]), number), *admitted, stamp)
             self._set_assignment(aid, "active", None, stamp, fence=1, attempts=1)
             applied = dict(outcome="applied", reason="claimed", attempt_no=number, fence=fence,
                            lease_ms=limits.lease_ms)
@@ -1859,6 +2510,12 @@ class SQLiteLedger:
         attempt = self._attempt(aid, command.attempt_no)
         if attempt is None or command.fence != attempt["fence"]:
             return reject("stale_fence")
+        if self.accounting is not None and (attempt["worker_id"], attempt["instance_id"]) == (
+            worker.worker_id, worker.instance_id
+        ):
+            found = self._report(attempt, worker, envelope, stamp, renewals, closed, reports)
+            if found is not None:
+                return reject(found[0]) if found[1] is None else reject(*found)
         if lapsed and lapsed[0] == (aid, command.attempt_no):
             return reject("lease_expired")
         if attempt["status"] != "open":
@@ -1896,6 +2553,8 @@ class SQLiteLedger:
                 text,
             )
             self._touch(attempt, stamp, renewals, commands=1, checkpoints=1, nbytes=size)
+            if self.accounting is not None:
+                self._observe_bytes(aid, command.attempt_no)
             self._set_assignment(aid, "active", None, stamp)
             return dict(applied, reason="checkpoint_recorded", checkpoint_seq=command.seq,
                         digest=command.digest), None
@@ -1971,6 +2630,108 @@ class SQLiteLedger:
                     ),
                 )
             except ValueError:
+                raise LedgerError("incompatible_stored_context") from None
+
+    def responsibility_accounting(self, actor: CheckedActor, responsibility_id: str, read_only: bool = False):
+        """One read transaction: the parent cut and its whole-parent accounting.
+
+        Never writes. Returns None for an unknown or cross-scope
+        responsibility; a store below level 3 refuses `accounting_unsupported`.
+        `read_only` changes nothing here: an earlier incarnation's open
+        attempt is shown open until the next writable start settles it.
+        """
+        self._check(actor)
+        if self.accounting is None:
+            raise LedgerError("accounting_unsupported")
+        terms = self.terms
+        with self._transaction(write=False):
+            record, _ = self._current(actor.principal_id, actor.workspace_id, responsibility_id)
+            if record is None:
+                return None
+            key = (actor.principal_id, actor.workspace_id, responsibility_id)
+            where = "account_id=? AND workspace_id=? AND responsibility_id=?"
+            revision = self._run(f"SELECT revision FROM parent_allowances WHERE {where}", key)
+            if len(revision) != 1:
+                raise LedgerError("incompatible_stored_context")
+            usage = self._parent_usage(key)
+            legs = {}
+            for aid, number, unit, *amounts in self._run(
+                f"SELECT assignment_id,attempt_no,unit,reserved,consumed,settled,held_unknown,released FROM accounting_legs WHERE {where} AND unit<>'open_attempts'",
+                key,
+            ):
+                legs.setdefault((aid, number), {})[unit] = amounts
+            late = dict(((aid, number), kind) for aid, number, kind in self._run(
+                f"SELECT assignment_id,attempt_no,kind FROM accounting_late_evidence WHERE {where}", key
+            ))
+            overrun = {tuple(row) for row in self._run(f"SELECT assignment_id,attempt_no FROM accounting_overruns WHERE {where}", key)}
+            reservations = self._run(
+                f"SELECT assignment_id,attempt_no,scope_version,state FROM accounting_reservations WHERE {where} ORDER BY scope_version DESC,attempt_no DESC LIMIT ?",
+                (*key, self.limits.history_max),
+            )
+            assignment = self._assignment(f"{where} AND scope_version=?", (*key, record.scope_version))
+            waiting = ()
+            if assignment is not None and assignment["status"] == "queued" and self._eligible(record, assignment):
+                # Only new work that could start now can wait on accounting (design §10.1).
+                resolution = self._pinned_resolution(actor.principal_id)
+                payer = self._payer_usage(resolution.payer_id) if resolution.status == "payer" else None
+                waiting = acc.waiting_reasons(terms, usage, resolution, payer)
+
+            def outcome(attempt, state):
+                if state == "open":
+                    return "in_progress"
+                if attempt in overrun:
+                    return "reported_more_than_set_aside"
+                if attempt in late:
+                    return "reported_later"
+                return "stopped_without_full_report" if legs[attempt]["fixture_units"][3] else "reported"
+
+            allowance = dict(attempts=terms.parent.attempts, checkpoint_bytes=terms.parent.checkpoint_bytes,
+                             fixture_units=terms.parent.fixture_units)
+            remaining = acc.forward_capacity(terms, usage)
+            try:
+                return ResponsibilityAccountingView(
+                    responsibility_id=responsibility_id,
+                    observed_at=self._now(),
+                    synthetic_exercise=True,
+                    parent=HandoffParentCut(
+                        state=record.state, blocker=record.blocker, record_version=record.record_version,
+                        scope_version=record.scope_version, control_version=record.control_version,
+                        last_seq=record.last_seq,
+                    ),
+                    accounting_revision=revision[0][0],
+                    units=tuple(
+                        AccountingUnitView(
+                            unit=unit,
+                            measured_by="work_report" if unit == "fixture_units" else "owner",
+                            allowance=allowance[unit],
+                            used=getattr(usage, f"{unit}_settled"),
+                            in_use_now=getattr(usage, f"{unit}_reserved"),
+                            uncertain=usage.fixture_units_unknown if unit == "fixture_units" else 0,
+                            set_aside_for_recovery=terms.parent.fixture_units_recovery_reserve if unit == "fixture_units" else 0,
+                            remaining=remaining[unit],
+                            overrun=sum(max(0, units[unit][1] - units[unit][0]) for units in legs.values()),
+                        )
+                        for unit in VIEW_UNITS
+                    ),
+                    attempts=tuple(
+                        AccountingAttempt(
+                            scope_version=scope_version, attempt_no=number, state=state,
+                            outcome=outcome((aid, number), state),
+                            units=tuple(
+                                AccountingAttemptUnit(
+                                    unit=unit, reserved=reserved, consumed=consumed, settled=settled,
+                                    uncertain=held, released=released, overrun=max(0, consumed - reserved),
+                                )
+                                for unit in VIEW_UNITS
+                                for reserved, consumed, settled, held, released in (legs[(aid, number)][unit],)
+                            ),
+                        )
+                        for aid, number, scope_version, state in reservations
+                    ),
+                    waiting=waiting,
+                    constraint=acc.waiting_constraint(waiting),
+                )
+            except (KeyError, ValueError):
                 raise LedgerError("incompatible_stored_context") from None
 
     def _view_assignment(self, assignment_id, leases, read_only):
