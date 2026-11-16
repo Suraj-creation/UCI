@@ -12,7 +12,9 @@ from types import MappingProxyType
 import json
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator, BeforeValidator, Field, StringConstraints, model_serializer, model_validator,
+)
 
 from .models import (
     PROTOCOL_VERSION, Criterion, Fingerprint, NonnegativeInteger, OutcomeText,
@@ -40,10 +42,13 @@ def _json_object(value: dict[str, Any]) -> dict[str, Any]:
     return value
 
 
+# Reported amounts stay exact in the browser (S3 accounting; models.MAX_INTEGER is for sums).
+MAX_EXACT_AMOUNT = (1 << 53) - 1
 ExactTrue = Annotated[Literal[True], _exactly(True)]
 ExactFalse = Annotated[Literal[False], _exactly(False)]
 WorkerID = Annotated[str, StringConstraints(strict=True, pattern=r"^w_[a-z0-9-]{1,32}$")]
 JsonObject = Annotated[dict[str, Any], AfterValidator(_json_object)]
+FixtureUnits = Annotated[int, Field(strict=True, ge=0, le=MAX_EXACT_AMOUNT)]
 
 AssignmentKindName = Literal["synthetic_plan"]
 AssignmentStatus = Literal["queued", "active", "awaiting_result_validation", "blocked", "cancelled"]
@@ -120,7 +125,23 @@ class Claim(StrictModel):
     assignment_id: UUID4String
 
 
-class Checkpoint(StrictModel):
+class _ReportsFixtureUnits(StrictModel):
+    """Protocol 1.1 commands carry the worker's cumulative fixture units.
+
+    The envelope requires the value at 1.1 and refuses the key at 1.0. An unset
+    value is left out of dumps, so a 1.0 command still round-trips unchanged.
+    """
+    fixture_units: FixtureUnits | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_unreported(self, handler):
+        data = handler(self)
+        if data.get("fixture_units") is None:
+            data.pop("fixture_units", None)
+        return data
+
+
+class Checkpoint(_ReportsFixtureUnits):
     operation: Literal["checkpoint"]
     assignment_id: UUID4String
     attempt_no: PositiveInteger
@@ -130,7 +151,7 @@ class Checkpoint(StrictModel):
     digest: Fingerprint
 
 
-class ProposePlan(StrictModel):
+class ProposePlan(_ReportsFixtureUnits):
     operation: Literal["propose_plan"]
     assignment_id: UUID4String
     attempt_no: PositiveInteger
@@ -140,7 +161,7 @@ class ProposePlan(StrictModel):
     digest: Fingerprint
 
 
-class Release(StrictModel):
+class Release(_ReportsFixtureUnits):
     operation: Literal["release"]
     assignment_id: UUID4String
     attempt_no: PositiveInteger
@@ -151,9 +172,19 @@ WorkerCommand = Annotated[Claim | Checkpoint | ProposePlan | Release, Field(disc
 
 
 class WorkerCommandEnvelope(StrictModel):
-    protocol_version: Literal["1.0"]
+    protocol_version: Literal["1.0", "1.1"]
     command_id: UUID4String
     command: WorkerCommand
+
+    @model_validator(mode="after")
+    def report_matches_protocol(self):
+        # Judged on the keys actually supplied, so an explicit null is refused at 1.0.
+        if self.protocol_version == "1.0":
+            if "fixture_units" in self.command.model_fields_set:
+                raise ValueError("protocol 1.0 carries no fixture units")
+        elif isinstance(self.command, _ReportsFixtureUnits) and self.command.fixture_units is None:
+            raise ValueError("protocol 1.1 requires the cumulative fixture units")
+        return self
 
 
 class ChallengeRequest(StrictModel):
@@ -184,7 +215,7 @@ class WorkerLimits(StrictModel):
 
 
 class HelloResult(StrictModel):
-    protocol_version: Literal["1.0"] = PROTOCOL_VERSION
+    protocol_version: Literal["1.0", "1.1"] = PROTOCOL_VERSION
     worker_id: WorkerID
     instance_id: UUID4String
     owner_incarnation: UUID4String

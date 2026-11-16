@@ -81,15 +81,20 @@ def worker_command_fingerprint(worker_id: str, envelope: WorkerCommandEnvelope) 
     wire sequence and signature, so a retry under a new instance after an owner
     restart still finds its original. Payloads enter through their digest as
     computed here, beside the claimed one: a changed payload under the original
-    claimed digest is a conflict, never a duplicate.
+    claimed digest is a conflict, never a duplicate. A protocol 1.1 envelope also
+    covers the reported fixture units (`v: 2`); 1.0 fingerprints are unchanged.
     """
-    command = WorkerCommandEnvelope.model_validate(envelope.model_dump(mode="json")).command
+    checked = WorkerCommandEnvelope.model_validate(envelope.model_dump(mode="json"))
+    command = checked.command
     value = {
         "v": 1, "worker_id": worker_id, "operation": command.operation,
         "assignment_id": command.assignment_id,
         "attempt_no": getattr(command, "attempt_no", None), "fence": getattr(command, "fence", None),
         "seq": getattr(command, "seq", None), "digest": getattr(command, "digest", None),
     }
+    if checked.protocol_version == "1.1":
+        value["v"] = 2
+        value["fixture_units"] = getattr(command, "fixture_units", None)
     if command.operation == "checkpoint":
         value["payload_digest"] = payload_digest(command.payload)
     elif command.operation == "propose_plan":
