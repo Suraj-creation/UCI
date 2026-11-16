@@ -1,5 +1,6 @@
 {
  "scope": "Slice 3 whole-parent accounting (N3), synthetic only; design and plan revision 2 after one independent review, written against owner decisions S3-D1 to S3-D3; no code authorized",
+ "completion_amendment": "2026-11-16 owner resumption: H061-H069 supplement the original 60 paths; original candidate and owner decisions retain their historical scope. Results owns actual completion/qualification status.",
  "files": [
   {"id": "H001", "action": "create", "path": "deeptutor/services/responsibility/accounting.py", "task": "T1", "rationale": "Pure accounting model: unit table and classification, AccountingTerms and payer terms, file-shape validation rules, claim decision across three legs, settlement split by closure evidence, overrun rule, forward capacity and waiting reasons; no I/O"},
   {"id": "H002", "action": "create", "path": "deeptutor/services/responsibility/accounting_models.py", "task": "T1", "rationale": "Strict DTOs: ResponsibilityAccountingView and its parts, PayerResolution (server-only); no existing model changes"},
@@ -60,7 +61,16 @@
   {"id": "H055", "action": "modify", "path": "spec/egm/persistent-personal-agent/workflow_state.md", "task": "T8", "rationale": "Actual Slice 3 state only"},
   {"id": "H056", "action": "modify", "path": "spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md", "task": "T8", "rationale": "N3 row: delivered scope and deferrals"},
   {"id": "H057", "action": "modify", "path": "spec/egm/persistent-personal-agent/research/2026-11-15/failure-fixture-catalogue.md", "task": "T8", "rationale": "FX-BUD-01 and FX-BUD-04 mapped to tests; FX-BUD-02 and FX-BUD-03 moved to the slices that create children and standing policies"},
-  {"id": "H058", "action": "create", "path": "spec/egm/persistent-personal-agent/implementation/slice_03_results.md", "task": "T8", "rationale": "Actual commands, host, results, not-run cases and unclaimed scope"}
+  {"id": "H058", "action": "create", "path": "spec/egm/persistent-personal-agent/implementation/slice_03_results.md", "task": "T8", "rationale": "Actual commands, host, results, not-run cases and unclaimed scope"},
+  {"id": "H061", "action": "modify", "path": "spec/backend/api-contracts.md", "task": "T8", "rationale": "T8 export contract edited previously but omitted from original inventory"},
+  {"id": "H062", "action": "modify", "path": "spec/backend/api-index.md", "task": "T8", "rationale": "T8 API navigation edited previously but omitted from original inventory"},
+  {"id": "H063", "action": "modify", "path": "spec/web/tooling.md", "task": "T8", "rationale": "N3 phase ownership and full-check qualification"},
+  {"id": "H064", "action": "modify", "path": "spec/FILE_MANIFEST.md", "task": "T8", "rationale": "N3 document and amendment registration"},
+  {"id": "H065", "action": "modify", "path": "spec/README.md", "task": "T8", "rationale": "N3 current navigation and truthful scope"},
+  {"id": "H066", "action": "modify", "path": "spec/egm/persistent-personal-agent/implementation/SESSION_HANDOFF_2026-11-16.md", "task": "T8", "rationale": "Recovered state, closeout evidence and exact next entry point"},
+  {"id": "H067", "action": "modify", "path": "spec/egm/persistent-personal-agent/implementation/slice_03_file_inventory.json", "task": "T8", "rationale": "Explicit closeout inventory amendment"},
+  {"id": "H068", "action": "modify", "path": "spec/egm/persistent-personal-agent/implementation/slice_03_accounting_design_and_plan_2026-11-15.md", "task": "T8", "rationale": "Preserve revision 2; append resumption amendments A-F"},
+  {"id": "H069", "action": "modify", "path": "spec/backend/services/index-c.md", "task": "T8", "rationale": "Explicit current service-module count correction from historical twelve to fourteen"}
  ],
  "delete": [],
  "runtime_dependency_changes": [],

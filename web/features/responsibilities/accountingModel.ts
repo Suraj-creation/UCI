@@ -65,7 +65,7 @@ export type ResponsibilityAccounting = {
   units: AccountingUnit[]
   attempts: AccountingAttempt[]
   waiting: WaitingReason[]
-  constraint: 'own_allowance' | 'shared' | null
+  constraint: 'own_allowance' | 'shared' | 'setup' | null
   uncertain_resolution: 'original_work_report_only'
 }
 
@@ -198,7 +198,7 @@ const view = object<ResponsibilityAccounting>({
     'no_payer',
     'more_than_one_payer'
   ),
-  constraint: nullable(one('own_allowance', 'shared')),
+  constraint: nullable(one('own_allowance', 'shared', 'setup')),
   uncertain_resolution: one('original_work_report_only'),
 })
 

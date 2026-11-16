@@ -105,7 +105,7 @@ test('rejects extra keys and unknown units or reasons', () => {
   assert.throws(() => parsed({ ...waiting, waiting: ['worker_busy'] }))
   assert.throws(() => parsed({ ...waiting, waiting: ['attempts_used_up', 'attempts_used_up'] }))
   assert.throws(() => parsed({ ...waiting, waiting: 'attempts_used_up' }))
-  for (const constraint of ['own_allowance', 'shared'])
+  for (const constraint of ['own_allowance', 'shared', 'setup'])
     assert.equal(parsed({ waiting: ['attempts_used_up'], constraint }).constraint, constraint)
   assert.equal(parsed({ waiting: [], constraint: null }).constraint, null)
   // The constraint is named exactly when something is waiting (the backend's own rule).

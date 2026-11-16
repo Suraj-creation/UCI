@@ -29,12 +29,13 @@
   "responsibilitiesAccounting.accountingWaitingHeading": "Pourquoi le nouveau travail attend",
   "responsibilitiesAccounting.accountingLimitOwn": "La limite est l'allocation propre à cette responsabilité.",
   "responsibilitiesAccounting.accountingLimitShared": "La limite est la capacité partagée.",
+  "responsibilitiesAccounting.accountingLimitSetup": "Les limites d’utilisation de votre compte doivent être configurées. Contactez l’opérateur.",
   "responsibilitiesAccounting.accountingWaitingAttemptsUsedUp": "Toutes les tentatives de cette responsabilité ont été utilisées.",
   "responsibilitiesAccounting.accountingWaitingSavedProgressUsedUp": "L'espace de progression enregistrée est épuisé, il n'y a donc plus de place pour une nouvelle tentative.",
   "responsibilitiesAccounting.accountingWaitingTestUnitsUsedUp": "Toutes les unités de test de cette responsabilité ont été utilisées.",
   "responsibilitiesAccounting.accountingWaitingTestUnitsUncertain": "Un travail antérieur s'est arrêté avant d'avoir rapporté tout ce qu'il a utilisé. Ce montant reste compté comme éventuellement utilisé, il n'en reste donc pas assez pour une nouvelle tentative.",
   "responsibilitiesAccounting.accountingWaitingOverrunRecorded": "Une étape a rapporté une utilisation supérieure à ce qui était prévu. Le nouveau travail sur cette responsabilité est arrêté.",
-  "responsibilitiesAccounting.accountingWaitingSharedCapacityInUse": "La capacité partagée est utilisée par un autre travail. Cela reprendra lorsqu'elle sera libre.",
+  "responsibilitiesAccounting.accountingWaitingSharedCapacityInUse": "La capacité partagée a atteint sa limite. La capacité actuellement disponible ne permet pas de commencer un nouveau travail.",
   "responsibilitiesAccounting.accountingWaitingNoAccount": "Aucun compte d'utilisation n'est configuré pour vous. Contactez l'opérateur.",
   "responsibilitiesAccounting.accountingWaitingMoreThanOneAccount": "Plusieurs comptes d'utilisation sont configurés pour vous, on ne sait donc pas lequel s'applique. Contactez l'opérateur."
 }

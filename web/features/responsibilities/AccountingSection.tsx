@@ -50,6 +50,7 @@ const waiting: Record<WaitingReason, string> = {
 const limit: Record<NonNullable<ResponsibilityAccounting['constraint']>, string> = {
   own_allowance: 'accountingLimitOwn',
   shared: 'accountingLimitShared',
+  setup: 'accountingLimitSetup',
 }
 
 function Unit({ unit }: { unit: AccountingUnit }) {

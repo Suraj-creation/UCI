@@ -29,12 +29,13 @@
   "responsibilitiesAccounting.accountingWaitingHeading": "Dlaczego nowa praca czeka",
   "responsibilitiesAccounting.accountingLimitOwn": "Granicą jest własny przydział tej odpowiedzialności.",
   "responsibilitiesAccounting.accountingLimitShared": "Granicą jest współdzielona pojemność.",
+  "responsibilitiesAccounting.accountingLimitSetup": "Limity użycia dla Twojego konta wymagają konfiguracji. Skontaktuj się z operatorem.",
   "responsibilitiesAccounting.accountingWaitingAttemptsUsedUp": "Wszystkie próby dla tej odpowiedzialności zostały wykorzystane.",
   "responsibilitiesAccounting.accountingWaitingSavedProgressUsedUp": "Miejsce na zapisany postęp się skończyło, więc nie ma miejsca na kolejną próbę.",
   "responsibilitiesAccounting.accountingWaitingTestUnitsUsedUp": "Wszystkie jednostki testowe dla tej odpowiedzialności zostały wykorzystane.",
   "responsibilitiesAccounting.accountingWaitingTestUnitsUncertain": "Wcześniejsza praca zatrzymała się, zanim zgłosiła wszystko, co zużyła. Ta kwota nadal jest liczona jako możliwe zużycie, więc nie wystarczy już na kolejną próbę.",
   "responsibilitiesAccounting.accountingWaitingOverrunRecorded": "Jeden z kroków zgłosił większe zużycie, niż przewidziano. Nowa praca nad tą odpowiedzialnością została zatrzymana.",
-  "responsibilitiesAccounting.accountingWaitingSharedCapacityInUse": "Współdzielona pojemność jest zajęta przez inną pracę. Praca będzie kontynuowana, gdy się zwolni.",
+  "responsibilitiesAccounting.accountingWaitingSharedCapacityInUse": "Współdzielona pojemność osiągnęła limit. Obecnie dostępna pojemność nie pozwala rozpocząć nowej pracy.",
   "responsibilitiesAccounting.accountingWaitingNoAccount": "Nie skonfigurowano dla Ciebie konta rozliczania zużycia. Skontaktuj się z operatorem.",
   "responsibilitiesAccounting.accountingWaitingMoreThanOneAccount": "Skonfigurowano dla Ciebie więcej niż jedno konto rozliczania zużycia, więc nie wiadomo, które obowiązuje. Skontaktuj się z operatorem."
 }

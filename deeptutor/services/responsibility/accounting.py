@@ -305,11 +305,13 @@ def waiting_reasons(
 
 
 def waiting_constraint(reasons: Sequence[str]) -> str | None:
-    """`own_allowance` when the parent's own legs wait it, otherwise `shared` (payer legs, no payer, two payers)."""
+    """Name the parent's allowance, accounting setup, or the shared capacity boundary."""
     if not reasons:
         return None
     parent_reasons = {_WAITING_BY_REFUSAL[reason] for reason in CLAIM_REFUSALS if reason.startswith("parent_")}
-    return "own_allowance" if parent_reasons.intersection(reasons) else "shared"
+    if parent_reasons.intersection(reasons):
+        return "own_allowance"
+    return "setup" if set(reasons) <= {"no_payer", "more_than_one_payer"} else "shared"
 
 
 # Settlement and reports (design 5.2 to 5.4)

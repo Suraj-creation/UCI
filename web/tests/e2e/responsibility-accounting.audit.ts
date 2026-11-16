@@ -310,6 +310,19 @@ test('responsibility accounting shows used, in use, uncertain and remaining thro
     const view = await accounting()
     expect(view.units.map(u => u.allowance), where).toEqual(UNITS.map(u => ALLOWANCE[u]))
     expect(view).toMatchObject({ synthetic_exercise: true, uncertain_resolution: 'original_work_report_only' })
+    const limits = {
+      own_allowance: "The limit is this responsibility's own allowance.",
+      shared: 'The limit is shared capacity.',
+      setup: 'Usage limits need to be set up for your account. Ask the operator.',
+    }
+    if (view.constraint) await expect(section.getByText(limits[view.constraint], { exact: true })).toBeVisible()
+    if (view.waiting.includes('shared_capacity_in_use')) {
+      await expect(section.getByText(
+        'Shared capacity is at its limit. New work cannot start with the capacity currently available.',
+        { exact: true }
+      )).toBeVisible()
+    }
+    await expect(section).not.toContainText('This will continue when it is free.')
     await expect(tryRows).toHaveCount(view.attempts.length)
     for (const [i, attempt] of view.attempts.entries()) {
       const row = tryRows.nth(i)

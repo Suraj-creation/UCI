@@ -780,3 +780,8 @@ The preceding text and the Slice 1 delta remain unchanged. This dated addition r
 The preceding text and the Slice 1 and Slice 2 deltas remain unchanged. This dated addition registers the accounting read; the independent implementation review and the results record (`slice_03_results.md`) are still being completed.
 
 [api-responsibilities.md](api-responsibilities.md) now also owns the additive `GET /api/responsibilities/v1/responsibilities/{id}/accounting` (operation `responsibility_v1_accounting_get`, `404 accounting_unsupported` below schema level 3) and the worker protocol 1.1 and `worker_protocol_mismatch` rule of the private listener. The public OpenAPI gains one path and four schemas (568 paths/392 schemas); no `/aven-handoff` path is registered on the public application. [Service](services/responsibility.md), [worker side](core-workers.md).
+
+
+## Slice 3 closeout navigation — 2026-11-16
+
+The [accounting read](api-responsibilities.md) distinguishes setup from shared capacity using the regenerated `setup` constraint. Its 568 paths/392 schemas are unchanged by the fix round. This index's earlier T8 edit is now explicitly inventoried as H062. [Slice 3 results](../egm/persistent-personal-agent/implementation/slice_03_results.md) records evidence and qualification limits.

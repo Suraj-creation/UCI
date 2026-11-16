@@ -200,6 +200,30 @@ async def test_level2_store_lock_tail_protocol_and_receipts_unchanged(
 
 
 @pytest.mark.asyncio
+async def test_level1_accounting_file_appearance_uses_the_startup_refusal(
+    tmp_path, write_marker, write_accounting, require_qualified_storage
+):
+    from deeptutor.services.responsibility.ledger import inspect_sqlite_runtime
+
+    runtime = inspect_sqlite_runtime()
+    require_qualified_storage(runtime.version_admissible, str(runtime.reason))
+    marker = write_marker(("u_alice",))
+    values = json.loads(marker.read_text())
+    owner = owner_v(tmp_path)
+    await owner.start()
+    try:
+        assert not owner.handoff_enabled and not owner.accounting_enabled
+        await owner.snapshot(actor("u_alice"))
+        write_accounting(marker, accounting_file(values, handoff_registration(values)))
+        with pytest.raises(Exception, match="accounting_requires_handoff"):
+            await owner.snapshot(actor("u_alice"))
+        (tmp_path / ACCOUNTING).unlink()
+        assert await owner.snapshot(actor("u_alice"))
+    finally:
+        await owner.close()
+
+
+@pytest.mark.asyncio
 async def test_scope_revision_does_not_refill_parent_attempt_allowance(tmp_path, v3):
     v3(("u_alice", "u_bob"))
     clock = Clock()

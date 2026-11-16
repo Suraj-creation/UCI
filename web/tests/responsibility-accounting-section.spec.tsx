@@ -226,8 +226,8 @@ it('explains each waiting reason without worker or lease words', async () => {
     ['test_units_uncertain', 'accountingWaitingTestUnitsUncertain', 'own_allowance'],
     ['overrun_recorded', 'accountingWaitingOverrunRecorded', 'own_allowance'],
     ['shared_capacity_in_use', 'accountingWaitingSharedCapacityInUse', 'shared'],
-    ['no_payer', 'accountingWaitingNoAccount', 'shared'],
-    ['more_than_one_payer', 'accountingWaitingMoreThanOneAccount', 'shared'],
+    ['no_payer', 'accountingWaitingNoAccount', 'setup'],
+    ['more_than_one_payer', 'accountingWaitingMoreThanOneAccount', 'setup'],
   ] as const
   const forbidden = /worker|lease|fence|payer|reserv/i
   const seen = new Set<string>()
@@ -244,8 +244,10 @@ it('explains each waiting reason without worker or lease words', async () => {
     // The user can tell the own allowance from shared capacity, and nothing more about others.
     const own = screen.queryByText(word('accountingLimitOwn'))
     const shared = screen.queryByText(word('accountingLimitShared'))
+    const setup = screen.queryByText('Usage limits need to be set up for your account. Ask the operator.')
     expect(!!own).toBe(constraint === 'own_allowance')
     expect(!!shared).toBe(constraint === 'shared')
+    expect(!!setup).toBe(constraint === 'setup')
     expect(seen.has(word(key))).toBe(false)
     seen.add(word(key))
     unmount()

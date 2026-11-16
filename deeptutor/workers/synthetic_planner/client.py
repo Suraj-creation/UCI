@@ -165,6 +165,7 @@ class Client:
         return code
 
     def _call(self, op: str, body: dict, command_id=None):
+        final_report = op == "release" and self.reports_units
         for attempt in range(self.retries):
             if attempt:
                 self.sleep(self.retry_s)
@@ -185,6 +186,10 @@ class Client:
                     resolved = self.result(command_id)
                     if resolved is not None:
                         return resolved
+                if final_report:
+                    # Late evidence belongs to the original instance. Lookup may recover
+                    # its receipt, but re-hello cannot give this release a new holder.
+                    raise Refused(code)
         raise Unavailable(op + "_unavailable")
 
     # -- operations ------------------------------------------------------------

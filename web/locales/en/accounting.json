@@ -29,12 +29,13 @@
   "responsibilitiesAccounting.accountingWaitingHeading": "Why new work is waiting",
   "responsibilitiesAccounting.accountingLimitOwn": "The limit is this responsibility's own allowance.",
   "responsibilitiesAccounting.accountingLimitShared": "The limit is shared capacity.",
+  "responsibilitiesAccounting.accountingLimitSetup": "Usage limits need to be set up for your account. Ask the operator.",
   "responsibilitiesAccounting.accountingWaitingAttemptsUsedUp": "All tries for this responsibility have been used.",
   "responsibilitiesAccounting.accountingWaitingSavedProgressUsedUp": "The space for saved progress is used up, so there is no room for another try.",
   "responsibilitiesAccounting.accountingWaitingTestUnitsUsedUp": "All test units for this responsibility have been used.",
   "responsibilitiesAccounting.accountingWaitingTestUnitsUncertain": "Earlier work stopped before reporting everything it used. That amount stays counted as possibly used, so there is not enough left for another try.",
   "responsibilitiesAccounting.accountingWaitingOverrunRecorded": "A step reported more use than was set aside. New work on this responsibility has stopped.",
-  "responsibilitiesAccounting.accountingWaitingSharedCapacityInUse": "Shared capacity is in use by other work. This will continue when it is free.",
+  "responsibilitiesAccounting.accountingWaitingSharedCapacityInUse": "Shared capacity is at its limit. New work cannot start with the capacity currently available.",
   "responsibilitiesAccounting.accountingWaitingNoAccount": "No account for usage is set up for you. Ask the operator.",
   "responsibilitiesAccounting.accountingWaitingMoreThanOneAccount": "More than one account for usage is set up for you, so it is unclear which one applies. Ask the operator."
 }

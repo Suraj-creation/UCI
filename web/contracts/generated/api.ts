@@ -15895,7 +15895,7 @@ export interface components {
       /** Attempts */
       readonly attempts: readonly components["schemas"]["AccountingAttempt"][];
       /** Constraint */
-      readonly constraint: ("own_allowance" | "shared") | null;
+      readonly constraint: ("own_allowance" | "shared" | "setup") | null;
       /** Observed At */
       readonly observed_at: string;
       readonly parent: components["schemas"]["HandoffParentCut"];

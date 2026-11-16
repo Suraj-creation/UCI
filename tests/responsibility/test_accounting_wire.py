@@ -24,7 +24,9 @@ from tests.responsibility.test_handoff_listener import Raw, Wrapped, code_of, fr
 from tests.responsibility.test_handoff_owner import Clock, FakeAccess, admitted, owner_v
 from tests.responsibility.test_owner import actor
 from tests.responsibility.test_planner_worker import (
+    DROP,
     Fake,
+    SCOPE,
     make_client,
     planner,
     receipt,
@@ -161,7 +163,9 @@ def test_planner_reports_one_unit_per_step_written_in_the_attempt(monkeypatch):
 
     # After the owner closed the attempt, the worker's next command still carries its count, once.
     for reason, final in (("attempt_closed", 1), ("lease_expired", 1), ("stale_fence", 1), ("control_changed", 1),
-                          ("checkpoint_too_large", 0)):
+                          ("checkpoint_too_large", 1), ("checkpoint_sequence_invalid", 1),
+                          ("digest_mismatch", 1), ("fixture_report_regressed", 1),
+                          ("scope_changed", 1), ("parent_not_eligible", 1)):
         stop = module.Stop()
         routes = standard_routes(checkpoint=rejecting(reason))
         one_discovery_then_stop(routes, stop)
@@ -182,6 +186,79 @@ def test_planner_reports_one_unit_per_step_written_in_the_attempt(monkeypatch):
         assert module.run(make_client(fake), planner(), idle_after_first_checkpoint(module, monkeypatch), once=False, stop=stop) == 0
     assert writes(fake) == [("checkpoint", 1), ("release", 1)]
     assert fake.ops()[-4:] == ["checkpoint", "renew", "release", "discover"]
+
+
+def test_final_report_keeps_the_original_identity_and_ignores_unavailability(monkeypatch):
+    module = run_module()
+    for rejected_op in ("renew", "checkpoint"):
+        routes = refusing_renewal(standard_routes()) if rejected_op == "renew" else standard_routes()
+        calls = []
+
+        def stale_once(fake, body):
+            calls.append(1)
+            if len(calls) == 1:
+                return transport_error("stale_instance", status=409)
+            if rejected_op == "renew":
+                return transport_error("attempt_closed", status=409)
+            return receipt(body, outcome="rejected", reason="attempt_closed")
+
+        routes[rejected_op] = stale_once
+        with Fake11(routes) as fake:
+            hooks = idle_after_first_checkpoint(module, monkeypatch) if rejected_op == "renew" else None
+            assert run_once(fake, hooks=hooks) == 0
+        assert fake.ops().count("hello") == 2
+        assert "release" not in fake.ops()
+
+    routes = standard_routes(checkpoint=rejecting("attempt_closed"))
+    routes["release"] = lambda fake, body: transport_error("storage_unavailable")
+    with Fake11(routes) as fake:
+        assert run_once(fake) == 0  # failed best-effort evidence must not change the run outcome
+    releases = [r for r in fake.requests if r["op"] == "release"]
+    assert releases and len({r["body"]["command_id"] for r in releases}) == 1
+
+    routes = standard_routes(checkpoint=rejecting("attempt_closed"))
+    routes["release"] = lambda fake, body: transport_error("stale_instance", status=409)
+    with Fake11(routes) as fake:
+        assert run_once(fake) == 0
+    # Even a re-hello during the final release's own retry must not resend it as a new holder.
+    assert fake.ops().count("release") == 1
+
+
+def test_recovered_claim_after_rehello_never_reports_as_the_retired_holder():
+    routes = standard_routes(checkpoint=rejecting("stale_fence", at_seq=1))
+    held = {}
+
+    def lost_claim(fake, body):
+        held["body"] = body
+        fake.instance = str(uuid.uuid4())  # original claim committed, but that instance retired
+        return DROP
+
+    def original(fake, body):
+        assert body["command_id"] == held["body"]["command_id"]
+        return receipt(held["body"], attempt_no=1, fence=1, lease_ms=30000,
+                       released_scope=SCOPE, duplicate=True)
+
+    routes.update(claim=lost_claim, result=original)
+    with Fake11(routes) as fake:
+        assert run_once(fake) == 0
+    assert fake.ops().count("hello") == 2 and "result" in fake.ops()
+    assert writes(fake) == []  # neither a planning step nor a release under the new identity
+
+    # If no original claim committed, a fresh applied claim under the new instance is valid.
+    routes = standard_routes(checkpoint=rejecting("checkpoint_too_large", at_seq=1))
+    claim = routes["claim"]
+    seen = []
+
+    def stale_before_commit(fake, body):
+        seen.append(1)
+        return transport_error("stale_instance", status=409) if len(seen) == 1 else claim(fake, body)
+
+    routes.update(claim=stale_before_commit,
+                  result=lambda fake, body: transport_error("original_unresolved", status=404))
+    with Fake11(routes) as fake:
+        assert run_once(fake) == 0
+    assert fake.ops().count("hello") == 2
+    assert writes(fake) == [("checkpoint", 1), ("release", 1)]
 
 
 def write_store(home, level):
@@ -327,8 +404,7 @@ async def test_real_worker_counts_reach_the_ledger_and_survive_a_pause(tmp_path,
     async with listening(tmp_path, 3, Recording) as s:
         record, aid = await admitted(s.owner)
         loop = asyncio.get_running_loop()
-        client = client_module.Client("w_alpha", s.reg.secrets["w_alpha"], s.reg.port,
-                                      sleep=lambda seconds: None, retries=3)
+        client = client_module.Client("w_alpha", s.reg.secrets["w_alpha"], s.reg.port, retries=3)
 
         class PauseAfterFirst(module.Hooks):
             def after_checkpoint(self, attempt_no, seq):

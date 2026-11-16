@@ -45,3 +45,8 @@ Register [responsibility.md](responsibility.md) for `deeptutor/services/responsi
 The preceding text and the Slice 1 delta remain unchanged. This dated addition registers three further modules; the independent implementation review and results record are still being completed.
 
 [responsibility.md](responsibility.md) now owns twelve modules of `deeptutor/services/responsibility/`: the nine of Slice 1 plus `handoff_models.py`, `handoff.py` and `leases.py` (handoff values, pure decisions, in-memory leases). `ledger.py`, `config.py`, `owner.py` and `access.py` gain schema version 2, the operator registration, worker jobs and the token-free recheck. The separately run worker is owned by [core-workers.md](../core-workers.md). Still tracking-only: a synthetic plan is not adopted and no executor or provider is added.
+
+
+## Slice 3 module-count correction — 2026-11-16
+
+The Slice 2 count of twelve above is historical. The current [responsibility service](responsibility.md) owns **fourteen modules**, adding `accounting.py` and `accounting_models.py`. Accounting, schema level 3, payer pins and review corrections are described there; [Slice 3 results](../../egm/persistent-personal-agent/implementation/slice_03_results.md) owns verification and limits. This remains synthetic planning with parent `waiting / execution_unavailable`.

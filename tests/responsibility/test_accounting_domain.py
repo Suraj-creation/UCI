@@ -181,6 +181,10 @@ def test_claim_decision_names_the_first_failing_leg_and_unit():
     ambiguous = acc_models().PayerResolution(status="ambiguous", payer_id=None)
     assert a.waiting_reasons(terms, fresh, none, None) == ("no_payer",)
     assert a.waiting_reasons(terms, fresh, ambiguous, None) == ("more_than_one_payer",)
+    assert a.waiting_constraint(a.waiting_reasons(terms, fresh, none, None)) == "setup"
+    assert a.waiting_constraint(a.waiting_reasons(terms, fresh, ambiguous, None)) == "setup"
+    # A parent limit still takes precedence when both its allowance and setup block work.
+    assert a.waiting_constraint(("attempts_used_up", "no_payer")) == "own_allowance"
     assert (a.payer_refusal(none), a.payer_refusal(ambiguous), a.payer_refusal(payer_ok)) == ("payer_unresolved", "payer_ambiguous", None)
     for bad in ({"status": "payer", "payer_id": None}, {"status": "none", "payer_id": "p_shared"}, {"status": "payer", "payer_id": "Shared"}):
         with pytest.raises(ValueError):

@@ -23,6 +23,7 @@ from tests.responsibility.test_handoff_ledger import (
 # Captured from the unmodified Slice 2 ledger before any Slice 3 edit:
 # sha256("\n".join([_META_SQL, *_schema_statements(2)])).
 V2_DDL_SHA256 = "b31b59ed9e7b8b7b35982b1c583279b86060151fbbc7d6b142c234bcf2798440"
+V3_DDL_SHA256 = "e57e24580ae3c2e317018d4a97efe14307d588f2fcecab39159073d03373688b"
 ACCOUNTING_TABLES = (
     "accounting_binding", "accounting_payers", "accounting_payer_members", "parent_allowances",
     "accounting_reservations", "accounting_legs", "fixture_reports", "accounting_settlements",
@@ -187,7 +188,7 @@ def test_level_ddl_hashes_pinned_and_each_level_extends_the_previous():
     m = import_module("deeptutor.services.responsibility.ledger")
     one, two, three = (m._schema_statements(level) for level in (1, 2, 3))
     assert m._schema_statements() == one
-    for level, pinned in ((1, V1_DDL_SHA256), (2, V2_DDL_SHA256)):
+    for level, pinned in ((1, V1_DDL_SHA256), (2, V2_DDL_SHA256), (3, V3_DDL_SHA256)):
         joined = "\n".join([m._META_SQL, *m._schema_statements(level)])
         assert hashlib.sha256(joined.encode()).hexdigest() == pinned
     assert two[: len(one)] == one and three[: len(two)] == two
@@ -359,6 +360,64 @@ def test_simultaneous_reservations_under_a_three_slot_payer_conserve_every_ceili
 # Consumption and settlement
 
 
+@pytest.mark.parametrize("full", ["global", "worker"])
+@pytest.mark.parametrize("report,expected_reason,added_rows", [
+    ("overrun", "overrun_recorded", 4),
+    ("late", "attempt_closed", 2),
+    ("out_of_range", "fixture_report_out_of_range", 3),
+])
+def test_bounded_accounting_evidence_survives_full_handoff_storage(aenv, full, report, expected_reason, added_rows):
+    env = aenv()
+    env.registration = replace(env.registration, limits=replace(env.registration.limits, handoff_bytes=16384))
+    ledger = env.make(range_limit=40)
+    worker = env.hello(ledger)
+    record, aid = env.parent(ledger, "u_alice")
+    env.claim(ledger, worker, aid, "u_alice")
+    if report == "late":
+        ledger.sweep_expired(frozenset({(aid, 1)}))
+        assert fixture(ledger, record) == (0, 0, 16)
+    if full == "global":
+        # Owner-created rows are charged but never refused; fill the operational budget.
+        for _ in range(32):
+            env.parent(ledger, "u_bob")
+    else:
+        # Fill this worker's share with real, receipted rejected commands.
+        for _ in range(64):
+            try:
+                env.claim(ledger, worker, uid(), "u_alice")
+            except env.m.LedgerError as error:
+                assert error.code == "handoff_capacity_exhausted"
+                break
+        else:
+            pytest.fail("worker share was not filled")
+    before = sql(ledger, "SELECT payload_bytes,row_count FROM handoff_usage")[0]
+    with pytest.raises(env.m.LedgerError, match="handoff_capacity_exhausted"):
+        env.claim(ledger, worker, uid(), "u_alice")
+    command = w_release(aid, 1, 1, 2) if report == "late" else w_checkpoint(aid, 1, 1, 1, 20 if report == "overrun" else 41)
+    result = ledger.worker_execute(worker, command)
+    assert outcome(result) == ("rejected", expected_reason)
+    assert fixture(ledger, record) == {"overrun": (20, 0, 0), "late": (2, 0, 0), "out_of_range": (0, 0, 0)}[report]
+    assert sql(ledger, "SELECT status,close_basis FROM planning_attempts WHERE assignment_id=?", (aid,)) == [
+        ("interrupted", "lease_expired_fenced") if report == "late" else ("failed", "proposal_rejected")
+    ]
+    after = sql(ledger, "SELECT payload_bytes,row_count FROM handoff_usage")[0]
+    receipt_bytes = sql(ledger, "SELECT length(CAST(result_json AS BLOB)) FROM worker_receipts WHERE command_id=?", (command.command_id,))[0][0]
+    assert after == (before[0] + receipt_bytes, before[1] + added_rows)
+    if report != "late":
+        assert sql(ledger, "SELECT reserved,reported,in_arithmetic FROM accounting_overruns") == [(16, 20 if report == "overrun" else 41, int(report == "overrun"))]
+    verified(ledger)
+    snapshot = state(ledger)
+    assert ledger.worker_execute(worker, command).duplicate
+    assert state(ledger) == snapshot
+    # The exception is one-time evidence only: another ordinary command still refuses.
+    with pytest.raises(env.m.LedgerError, match="handoff_capacity_exhausted"):
+        env.claim(ledger, worker, uid(), "u_alice")
+    if report == "late":
+        with pytest.raises(env.m.LedgerError, match="handoff_capacity_exhausted"):
+            ledger.worker_execute(worker, w_release(aid, 1, 1, 2))
+    assert state(ledger) == snapshot
+
+
 def test_worker_closed_attempt_releases_only_beyond_its_highest_report(aenv):
     env = aenv()
     ledger = env.make()
@@ -450,6 +509,23 @@ def test_report_above_reservation_closes_the_attempt_and_parent_without_clipping
     assert fixture(ledger, second) == (0, 0, 0) and parent_row(ledger, second)["counts"][0] == 1
     assert sql(ledger, "SELECT count(*) FROM fixture_reports WHERE assignment_id=?", (aid2,)) == [(0,)]
     assert outcome(env.claim(ledger, worker, aid2, "u_carol")) == ("rejected", "parent_overrun_recorded")
+    verified(ledger)
+
+
+def test_payer_check_still_protects_unspent_units_after_an_overrun(aenv):
+    env = aenv()
+    ledger = env.make()
+    worker = env.hello(ledger)
+    _, aid = env.parent(ledger, "u_alice")
+    env.claim(ledger, worker, aid, "u_alice")
+    ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 20))
+    # Four recorded excess units cannot disable the CHECK on all subsequent units.
+    with pytest.raises(sqlite3.IntegrityError):
+        sql(ledger, "UPDATE accounting_payers SET fixture_units_reserved=33,revision=revision+1 WHERE payer_id='p_shared'")
+    _, other = env.parent(ledger, "u_bob")
+    assert outcome(env.claim(ledger, worker, other, "u_bob")) == ("applied", "claimed")
+    assert payer_row(ledger, "p_shared")[:4] == (1, 20, 16, 0)
+    assert sql(ledger, "SELECT fixture_units_overrun FROM accounting_payers WHERE payer_id='p_shared'") == [(4,)]
     verified(ledger)
 
 
@@ -641,7 +717,7 @@ def test_account_without_single_payer_cannot_claim(aenv):
         ledger.worker_execute(worker, w_env("claim", alice_aid))
     verified(ledger)
     view = ledger.responsibility_accounting(env.actor(ledger, principal="u_both"), sql(ledger, "SELECT responsibility_id FROM planning_assignments WHERE assignment_id=?", (both_aid,))[0][0])
-    assert (view.waiting, view.constraint) == (("more_than_one_payer",), "shared")
+    assert (view.waiting, view.constraint) == (("more_than_one_payer",), "setup")
 
 
 def test_open_refuses_store_with_tampered_aggregate(aenv):
@@ -677,6 +753,38 @@ def test_open_refuses_store_with_tampered_aggregate(aenv):
         level2.make(handoff=None, initialize=False)
 
 
+@pytest.mark.parametrize("tamper", ["report_applied", "report_operation", "report_receipt", "range_closure"])
+def test_open_reconciles_reports_and_overrun_closure_with_their_receipts(aenv, tamper):
+    env = aenv()
+    ledger = env.make(range_limit=40)
+    worker = env.hello(ledger)
+    _, aid = env.parent(ledger, "u_alice")
+    env.claim(ledger, worker, aid, "u_alice")
+    ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 41 if tamper == "range_closure" else 1))
+    ledger.close()
+    env.make(initialize=False, range_limit=40).close()  # unchanged control opens
+    changes = {
+        "report_applied": ["UPDATE fixture_reports SET applied=0"],
+        "report_operation": ["UPDATE fixture_reports SET operation='release'"],
+        "report_receipt": ["UPDATE fixture_reports SET command_id='missing'"],
+        "range_closure": [
+            "UPDATE planning_attempts SET close_basis='worker_released',status='interrupted'",
+            "UPDATE accounting_settlements SET close_basis='worker_released'",
+        ],
+    }
+    # Simulate on-disk corruption without weakening the schema identity check.
+    with sqlite3.connect(env.path) as raw:
+        triggers = raw.execute("SELECT name,sql FROM sqlite_master WHERE type='trigger'").fetchall()
+        for name, _ in triggers:
+            raw.execute(f"DROP TRIGGER {name}")
+        for statement in changes[tamper]:
+            raw.execute(statement)
+        for _, statement in triggers:
+            raw.execute(statement)
+    with pytest.raises(env.m.LedgerError, match="incompatible_stored_context"):
+        env.make(initialize=False, range_limit=40)
+
+
 def test_worker_can_only_report_on_its_own_attempt_at_its_store_protocol(aenv):
     env = aenv()
     ledger = env.make()
@@ -707,6 +815,13 @@ def test_worker_can_only_report_on_its_own_attempt_at_its_store_protocol(aenv):
     assert outcome(ledger.worker_execute(renewed, w_release(aid, 1, 1, 9))) == ("rejected", "stale_fence")
     assert legs(ledger, aid, 1)["fixture_units"][:2] == (16, 3)
     assert sql(ledger, "SELECT reported FROM fixture_reports") == [(3,)]
+    verified(ledger)
+    # Re-helloing the same worker id cannot resolve an owner-closed attempt either.
+    ledger.sweep_expired(frozenset({(aid, 1)}))
+    newest = env.hello(ledger)
+    assert outcome(ledger.worker_execute(newest, w_release(aid, 1, 1, 9))) == ("rejected", "attempt_closed")
+    assert fixture(ledger, record) == (3, 0, 13)
+    assert not sql(ledger, "SELECT * FROM accounting_late_evidence")
     verified(ledger)
     # A level 2 store answers 1.0 and refuses reports and payer facts.
     level2 = aenv("level2")

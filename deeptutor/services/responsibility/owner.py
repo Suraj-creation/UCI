@@ -511,7 +511,9 @@ class ResponsibilityOwner:
         try:
             found = read_accounting(self._home, profile, self._registration)
             digest = found and found.digest
-        except ProfileError:
+        except ProfileError as error:
+            if error.code == "accounting_requires_handoff":
+                raise
             digest = "invalid"
         if digest != (self._accounting and self._accounting.digest):
             raise ProfileError("accounting_binding_mismatch")

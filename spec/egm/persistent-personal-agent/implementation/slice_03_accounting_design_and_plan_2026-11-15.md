@@ -545,3 +545,20 @@ Review this revision and its inventory as one candidate. Requested changes produ
 | Minor 8 DD1 only for synthetic kind | Recorded for the owning contract (2, H044) |
 
 Not applied exactly as written: the ruling that aggregates may decrease only through late evidence or a worker-closed settlement is applied to the worker-reported unit; owner-observed units (bytes, open attempts, reserved attempts) must release at owner closures too, so their decrease is tied to any recorded settlement instead (DESIGN DECISION 18). The ruling's "refused for a count above the reservation" is applied as: not accepted as evidence for any release, recorded per the overrun rule, settling the held amount at the reported value (DESIGN DECISION 28).
+
+
+## 18. N3 resumption amendments — 2026-11-16
+
+The owner supplied an explicit implementation-resumption brief on 2026-11-16 to finish A–F, contracts, gates, recording and push on `work`. Revision 2 above remains the historical candidate, not a retroactive approval. No D01–D14 decision is reopened and N4 is excluded.
+
+| Original section / finding | Final implementation amendment |
+| --- | --- |
+| 10.1 / A | `constraint` adds `setup` for only `no_payer`/`more_than_one_payer`; own allowance retains precedence. Six-language shared-capacity text promises no future continuation. |
+| 5.3/5.4/5.5/13 / B | Newly inserted one-time overrun or late-evidence rows (including non-arithmetic overrun records) and their bounded settlement/report/receipt survive both operational capacity checks, still charged to `handoff_usage`. Ordinary/repeated commands do not bypass caps; physical/transaction limits still apply. |
+| 11 / C | Every rejected write, and definite write/renew refusal, prompts one final protocol 1.1 release when the original instance/incarnation is retained. Re-hello suppresses it; during the release retry only original-receipt recovery is allowed. Bounded unavailability of that best-effort report is ignored. Protocol 1.0 traffic is preserved. |
+| 9 / D | Payer `fixture_units_overrun` sums in-arithmetic excess; CHECK protects `fixture total - excess <= ceiling` permanently. Claims still count the full total. Level 3 DDL pin changes; levels 1 and 2 are byte-identical. Pre-fix level 3 stores are refused, fresh-only (S3-D2). |
+| 8.2 / E | Level 1 unexpected accounting file uses startup's `accounting_requires_handoff`; level 2/3 pin rules are retained. |
+| 9/12 / F | Verifier correlates report operation/applied and one-time evidence with holder receipts, validates out-of-range closure and overrun amounts; new regressions cover metadata corruption and closed-attempt re-hello isolation. Archived independent oracle probes are rerun separately rather than copied into a redundant broad suite. |
+| 14.1/T2 | There are ten level 3 tables, not nine. H061–H069 explicitly add omitted T8 API docs and closeout navigation/records to the machine inventory. |
+
+The [results record](slice_03_results.md) dispositions all deviations and records actual final-tree checks, residual failures and owner items. No test or qualification is implied by this amendment.

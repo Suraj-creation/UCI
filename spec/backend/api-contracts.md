@@ -92,3 +92,8 @@ The new planning-handoff route adds one OpenAPI path and 11 component schemas (`
 The preceding text, corrections and Slice 2 delta remain unchanged. This dated addition describes the accounting schema export; the independent implementation review and the results record (`slice_03_results.md`) are still being completed.
 
 The new accounting route adds one OpenAPI path (`/api/responsibilities/v1/responsibilities/{id}/accounting`, operation `responsibility_v1_accounting_get`) and four component schemas (`AccountingAttempt`, `AccountingAttemptUnit`, `AccountingUnitView`, `ResponsibilityAccountingView`), taking the generated totals from 567 paths/388 schemas to 568/392; `HandoffParentCut` is reused, not copied. Only `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` change, by generation. `responsibility_protocol.py`, `export.py`, `scripts/export_frontend_contracts.py`, every existing path and schema and both turn-v2 artefacts are unchanged. Worker wire models, including the protocol 1.1 envelope, are not exported. [HTTP owner](api-responsibilities.md), [web DTO owner](../web/contracts.md).
+
+
+## Slice 3 review correction and inventory amendment — 2026-11-16
+
+`ResponsibilityAccountingView.constraint` now includes `setup` for missing/ambiguous payer configuration. The exporter and TypeScript generator were rerun; only that enum changes, with turn-v2 bytes preserved. This document and `api-index.md` were edited in T8 but omitted from its inventory: amendment H061/H062 records them explicitly. [Slice 3 results](../egm/persistent-personal-agent/implementation/slice_03_results.md) records final checks.

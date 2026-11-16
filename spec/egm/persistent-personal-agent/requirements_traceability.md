@@ -145,3 +145,8 @@ Requirement coverage if the evidence is produced, all partial and for the metere
 | DOM-Q05, DOM-Q06 (partial) | Cross-parent payer conservation, with several simultaneous reservations only in one three-slot storage test and serialised, history-based contention under the accepted fixture; no alias minting because payers are pinned; duplicate and late settlement applied once to the original attempt; unknown held across expiry, replacement and revision. | Genuinely concurrent reservers; DOM-Q13 and B-LR04 (reserve exhaustion stopping maintenance). |
 
 An uncertain amount clears only by a late report from the original live instance, so under the accepted numbers a killed worker's remainder stays held for the store's life. Every row of the earlier matrix keeps its prior status.
+
+
+## Slice 3 review-fix evidence update — 2026-11-16
+
+The [N3 results](implementation/slice_03_results.md) replace the earlier pending-results descriptions with actual evidence and retained environment blockers. Focused regressions and independent probes support the existing partial D10, LOCAL-W05/W08/W12, GF-06, REL-06/07/08 and DOM-Q05/06 assertions for synthetic units. They add setup/capacity distinction, durable one-time accounting evidence at operational exhaustion, non-overrun payer conservation, original-instance final reporting and receipt/closure tamper detection. They do not close a full requirement, a real-cost class, a grant leg, an acceptance scenario, or the unavailable Linux process/browser gates.

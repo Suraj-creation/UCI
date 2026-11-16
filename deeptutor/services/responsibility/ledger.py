@@ -495,11 +495,13 @@ def _accounting_statements():
         open_attempts_ceiling INTEGER NOT NULL CHECK(open_attempts_ceiling {_EXACT}),
         fixture_units_ceiling INTEGER NOT NULL CHECK(fixture_units_ceiling {_EXACT}),
         {nonnegative("open_attempts_in_use", "fixture_units_settled", "fixture_units_reserved", "fixture_units_unknown", *counts)},
+        fixture_units_overrun INTEGER NOT NULL CHECK(fixture_units_overrun {_NONNEGATIVE}),
         revision INTEGER NOT NULL CHECK(revision {_RANGE}),
         CHECK(open_attempts_in_use<=open_attempts_ceiling),
-        CHECK(overrun_count>0 OR {fixture_total}<=fixture_units_ceiling)) STRICT""",
+        CHECK(fixture_units_overrun<={fixture_total}),
+        CHECK({fixture_total}-fixture_units_overrun<=fixture_units_ceiling)) STRICT""",
         f"CREATE TRIGGER accounting_payers_pins_immutable BEFORE UPDATE OF payer_id,open_attempts_ceiling,fixture_units_ceiling ON accounting_payers {_IMMUTABLE}",
-        _aggregate_rule("accounting_payers", ("NEW.open_attempts_in_use>=OLD.open_attempts_in_use",)),
+        _aggregate_rule("accounting_payers", ("NEW.open_attempts_in_use>=OLD.open_attempts_in_use",), ("fixture_units_overrun",)),
         f"CREATE TRIGGER accounting_payers_no_delete BEFORE DELETE ON accounting_payers {_IMMUTABLE}",
         """CREATE TABLE accounting_payer_members (payer_id TEXT NOT NULL, account_id TEXT NOT NULL,
         PRIMARY KEY(payer_id,account_id), FOREIGN KEY(payer_id) REFERENCES accounting_payers(payer_id)) STRICT""",
@@ -738,7 +740,7 @@ class SQLiteLedger:
                         # Pinned payers and members: creation rows, not charged to handoff_usage.
                         for payer in self.terms.payers:
                             self._run(
-                                "INSERT INTO accounting_payers VALUES (?,?,?,0,0,0,0,0,0,0,0,1)",
+                                "INSERT INTO accounting_payers VALUES (?,?,?,0,0,0,0,0,0,0,0,0,1)",
                                 (payer.payer_id, payer.open_attempts_ceiling, payer.fixture_units_ceiling),
                             )
                             for member in payer.member_account_ids:
@@ -1597,6 +1599,29 @@ class SQLiteLedger:
             sorted((p, a) for a, ids in members.items() for p in ids)
             == sorted((p.payer_id, m) for p in terms.payers for m in p.member_account_ids),
         ]
+        # Accounting evidence must have the original holder's matching durable receipt.
+        # Totals alone cannot expose altered report operation/applied flags or forged evidence.
+        for name in ("fixture_reports", "accounting_late_evidence", "accounting_overruns"):
+            extra = (
+                "e.operation<>w.operation OR e.applied<>(w.disposition='applied')"
+                if name == "fixture_reports" else
+                "w.disposition<>'rejected' OR w.operation NOT IN ('checkpoint','propose_plan','release')"
+            )
+            ok.append(self._run(
+                f"SELECT count(*) FROM {name} e JOIN planning_attempts a USING({_A}) "
+                "LEFT JOIN worker_receipts w ON w.worker_id=a.worker_id AND w.instance_id=a.instance_id "
+                "AND w.command_id=e.command_id AND w.assignment_id=a.assignment_id AND w.attempt_no=a.attempt_no "
+                f"WHERE w.command_id IS NULL OR {extra}"
+            )[0][0] == 0)
+        ok.append(self._run(
+            f"SELECT count(*) FROM accounting_overruns e JOIN planning_attempts a USING({_A}) "
+            f"LEFT JOIN accounting_late_evidence l USING({_A}) "
+            "JOIN worker_receipts w ON w.worker_id=a.worker_id AND w.command_id=e.command_id "
+            "WHERE a.status='open' OR (l.assignment_id IS NULL AND "
+            "(a.status<>'failed' OR a.close_basis IS NOT 'proposal_rejected' OR "
+            "w.reason<>CASE WHEN e.in_arithmetic=1 THEN 'overrun_recorded' ELSE 'fixture_report_out_of_range' END)) "
+            "OR (e.in_arithmetic=0 AND l.assignment_id IS NOT NULL)"
+        )[0][0] == 0)
         attempts = table(
             "SELECT assignment_id,attempt_no,account_id,workspace_id,responsibility_id,status,close_basis,checkpoint_bytes,worker_id,instance_id FROM planning_attempts", 2
         )
@@ -1605,7 +1630,7 @@ class SQLiteLedger:
         )
         settlements = table("SELECT assignment_id,attempt_no,close_basis,evidence FROM accounting_settlements", 2)
         late = table("SELECT assignment_id,attempt_no,worker_id,instance_id,reported,kind,released FROM accounting_late_evidence", 2)
-        overruns = table("SELECT assignment_id,attempt_no,in_arithmetic FROM accounting_overruns", 2)
+        overruns = table("SELECT assignment_id,attempt_no,in_arithmetic,reserved,reported FROM accounting_overruns", 2)
         legs = {}
         for row in self._run(
             "SELECT assignment_id,attempt_no,unit,reserved,consumed,settled,held_unknown,released,late_evidenced,state FROM accounting_legs"
@@ -1668,6 +1693,10 @@ class SQLiteLedger:
                 bool(fixture[5]) == (evidence_row is not None),
                 (key in overruns and overruns[key][0] == 1) == (fixture[1] > fixture[0]),
             ]
+            if key in overruns:
+                arithmetic, reserved, reported = overruns[key]
+                ok += [reserved == fixture[0], reported > reserved,
+                       not arithmetic or reported == fixture[1]]
             if evidence_row is not None:
                 ok += [
                     evidence == "owner_closed" and basis != "owner_restart",
@@ -1678,6 +1707,10 @@ class SQLiteLedger:
                 ]
             for target in (parent, payer):
                 target["overrun_count"] = target.get("overrun_count", 0) + int(key in overruns)
+                overrun = overruns.get(key)
+                target["fixture_units_overrun"] = target.get("fixture_units_overrun", 0) + (
+                    overrun[2] - overrun[1] if overrun and overrun[0] else 0
+                )
                 target["settlements"] = target.get("settlements", 0) + int(settlement is not None)
                 target["worker_closed_settlements"] = target.get("worker_closed_settlements", 0) + int(evidence == "worker_closed")
                 target["late_evidence_count"] = target.get("late_evidence_count", 0) + int(evidence_row is not None)
@@ -1704,10 +1737,13 @@ class SQLiteLedger:
                 row[4:] == expected(parents.get(key, {}), ("attempts", "checkpoint_bytes", "fixture_units"), lambda _: ()),
             ]
         for payer_id, *row in self._run(
-            f"SELECT payer_id,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,{','.join(counts)},open_attempts_in_use FROM accounting_payers"
+            f"SELECT payer_id,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,{','.join(counts)},open_attempts_in_use,fixture_units_overrun FROM accounting_payers"
         ):
             ok.append(tuple(row) == expected(
-                payers.get(payer_id, {}), ("fixture_units",), lambda sums: (payers.get(payer_id, {}).get("open_attempts", dict(zero))["reserved"],)
+                payers.get(payer_id, {}), ("fixture_units",), lambda sums: (
+                    payers.get(payer_id, {}).get("open_attempts", dict(zero))["reserved"],
+                    payers.get(payer_id, {}).get("fixture_units_overrun", 0),
+                )
             ))
         ok.append(set(payers) <= {row[0] for row in payer_rows})
         if not all(ok):
@@ -1832,7 +1868,7 @@ class SQLiteLedger:
             (aid, number, aid, number),
         )
 
-    def _report(self, attempt, worker, envelope, stamp, renewals, closed, reports):
+    def _report(self, attempt, worker, envelope, stamp, renewals, closed, reports, essential_evidence):
         """The identity-checked report point (design §5.2, §5.4, §5.5).
 
         Returns (reason, closure) to reject the command, or None to continue."""
@@ -1863,8 +1899,9 @@ class SQLiteLedger:
                 self._run(leg, (reported, aid, number))
                 reports.append((identity, reported, command.operation))
             self._insert("accounting_overruns", (*identity, "fixture_units", reserved, reported, int(fits), envelope.command_id, stamp))
+            essential_evidence.append((aid, number))
             delta = dict(fixture_units_reserved=raised if fits else 0, overrun_count=1)
-            self._charge(key, payer_id, stamp, delta, dict(delta))
+            self._charge(key, payer_id, stamp, delta, dict(delta, fixture_units_overrun=raised if fits else 0))
             self._touch(attempt, stamp, renewals, commands=1)
             closed_key, closure = self._close_attempt(attempt, "proposal_rejected", stamp)
             closed.append(closed_key)
@@ -1890,6 +1927,7 @@ class SQLiteLedger:
             *identity, worker.worker_id, worker.instance_id, reported, "overrun" if over else "evidence",
             released, envelope.command_id, stamp,
         ))
+        essential_evidence.append((aid, number))
         self._run(
             "UPDATE accounting_legs SET consumed=?,settled=?,held_unknown=0,released=?,late_evidenced=1 WHERE assignment_id=? AND attempt_no=? AND unit='fixture_units'",
             (reported, reported, released, aid, number),
@@ -1898,7 +1936,7 @@ class SQLiteLedger:
             self._insert("accounting_overruns", (*identity, "fixture_units", reserved, reported, 1, envelope.command_id, stamp))
         delta = dict(fixture_units_settled=reported - consumed, fixture_units_unknown=-held,
                      late_evidence_count=1, overrun_count=int(over))
-        self._charge(key, payer_id, stamp, delta, dict(delta))
+        self._charge(key, payer_id, stamp, delta, dict(delta, fixture_units_overrun=max(0, reported - reserved)))
         return None
 
     def _handoff_check(self, worker=None, actor=None):
@@ -2380,10 +2418,10 @@ class SQLiteLedger:
             stamp = self._now()
             command = envelope.command
             assignment = self._assignment("assignment_id=?", (command.assignment_id,))
-            closed, reports = [], []
+            closed, reports, essential_evidence = [], [], []
             fields_, granted = self._worker_apply(
                 worker, envelope, assignment, expired, account_denied, lease_view,
-                discovery_calls, renewals, stamp, closed, payer, reports,
+                discovery_calls, renewals, stamp, closed, payer, reports, essential_evidence,
             )
             for identity, reported, operation in reports:
                 # Recorded whether its command was applied or refused (DESIGN DECISION 7).
@@ -2439,13 +2477,19 @@ class SQLiteLedger:
                 ),
                 text,
             )
-            self._handoff_capacity()
-            self._worker_share(worker.worker_id)
+            # One immutable overrun or late-evidence row per attempt, plus its fixed-size
+            # settlement/report/receipt, must survive a full operational handoff budget.
+            # These commands reject before storing any checkpoint or proposal payload.
+            # Every row and receipt is still charged by _insert; ordinary reports and
+            # repeated evidence commands retain both capacity checks.
+            if not essential_evidence:
+                self._handoff_capacity()
+                self._worker_share(worker.worker_id)
             return WorkerOutcome(self._materialise(result, False), False, frozenset(closed), granted)
 
     def _worker_apply(
         self, worker, envelope, assignment, expired, denied, lease_view, discovery_calls,
-        renewals, stamp, closed, payer=None, reports=None,
+        renewals, stamp, closed, payer=None, reports=None, essential_evidence=None,
     ):
         """Return (result fields, lease grant); appends closed keys to `closed`
         and identity-checked fixture reports to `reports`."""
@@ -2513,7 +2557,7 @@ class SQLiteLedger:
         if self.accounting is not None and (attempt["worker_id"], attempt["instance_id"]) == (
             worker.worker_id, worker.instance_id
         ):
-            found = self._report(attempt, worker, envelope, stamp, renewals, closed, reports)
+            found = self._report(attempt, worker, envelope, stamp, renewals, closed, reports, essential_evidence)
             if found is not None:
                 return reject(found[0]) if found[1] is None else reject(*found)
         if lapsed and lapsed[0] == (aid, command.attempt_no):

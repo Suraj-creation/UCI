@@ -76,3 +76,8 @@ The preceding text and corrections remain unchanged. This dated addition describ
 The preceding text, corrections and Slice 2 delta remain unchanged. This dated addition describes the accounting DTO ownership; the independent implementation review and the results record (`slice_03_results.md`) are still being completed.
 
 `ResponsibilityAccountingView` and three component schemas (`AccountingUnitView`, `AccountingAttempt`, `AccountingAttemptUnit`) are generated from backend OpenAPI into `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` with the operation `responsibility_v1_accounting_get`; neither file is hand edited (568 paths/392 schemas). The view reuses the existing `HandoffParentCut` schema. The hand-authored validators in `web/features/responsibilities/accountingModel.ts` consume unknown data and add the literal, ordering and pairing checks the schema cannot express. The operation carries the same optional `X-Responsibility-Context` header as detail. Every previous path, schema and the turn-v2 artefacts are unchanged, and the worker protocol 1.1 wire models are not exported. [Feature](features-responsibilities.md), [backend contracts](../backend/api-contracts.md).
+
+
+## Slice 3 review correction — 2026-11-16
+
+The generated accounting constraint enum now includes `setup`; all generation uses the existing contracts phase. No path, component count, worker wire schema or turn-v2 byte changed. See [Slice 3 results](../egm/persistent-personal-agent/implementation/slice_03_results.md) for the actual checks.

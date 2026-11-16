@@ -27,7 +27,7 @@ WaitingReason = Literal[
     "attempts_used_up", "saved_progress_space_used_up", "test_units_used_up", "test_units_uncertain",
     "overrun_recorded", "shared_capacity_in_use", "no_payer", "more_than_one_payer",
 ]
-WaitingConstraint = Literal["own_allowance", "shared"]
+WaitingConstraint = Literal["own_allowance", "shared", "setup"]
 AttemptState = Literal["open", "settled"]
 AttemptOutcome = Literal[
     "in_progress", "reported", "stopped_without_full_report", "reported_later",

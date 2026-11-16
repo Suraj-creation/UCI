@@ -311,3 +311,8 @@ N2 uses a synthetic planner with no provider, so for the last row the observable
 ## Provenance and limits
 
 Method and pins are in [README.md](README.md). Every citation was taken from a static read at the pinned commit; approximate end lines are not asserted. No fixture here has been run against any AVEN code, and no result of any kind is claimed.
+
+
+## N3 closeout evidence boundary — 2026-11-16
+
+The preceding fixtures remain the research catalogue and its historical mapping. Actual N3 runs, including failures and NOT RUN cases on the resumption host, are recorded in [Slice 3 results](../../implementation/slice_03_results.md). FX-BUD-01 remains payer-level synthetic conservation coverage; FX-BUD-04 remains partial because no maintenance spends the recovery reserve. FX-BUD-02 moves to the future child/delegation slice, and FX-BUD-03 to N6 standing policies. No full fixture or acceptance-scenario qualification is inferred from the existence of its test.

@@ -10205,7 +10205,8 @@
               {
                 "enum": [
                   "own_allowance",
-                  "shared"
+                  "shared",
+                  "setup"
                 ],
                 "type": "string"
               },

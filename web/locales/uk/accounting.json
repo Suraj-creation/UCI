@@ -29,12 +29,13 @@
   "responsibilitiesAccounting.accountingWaitingHeading": "Чому нова робота чекає",
   "responsibilitiesAccounting.accountingLimitOwn": "Межа — власний ліміт цієї відповідальності.",
   "responsibilitiesAccounting.accountingLimitShared": "Межа — спільна ємність.",
+  "responsibilitiesAccounting.accountingLimitSetup": "Потрібно налаштувати обмеження використання для вашого облікового запису. Зверніться до оператора.",
   "responsibilitiesAccounting.accountingWaitingAttemptsUsedUp": "Усі спроби для цієї відповідальності використано.",
   "responsibilitiesAccounting.accountingWaitingSavedProgressUsedUp": "Місце для збереженого прогресу вичерпано, тож місця для ще однієї спроби немає.",
   "responsibilitiesAccounting.accountingWaitingTestUnitsUsedUp": "Усі тестові одиниці для цієї відповідальності використано.",
   "responsibilitiesAccounting.accountingWaitingTestUnitsUncertain": "Попередня робота зупинилася, не повідомивши про все, що використала. Ця сума залишається врахованою як можливо використана, тож для ще однієї спроби не вистачає.",
   "responsibilitiesAccounting.accountingWaitingOverrunRecorded": "Один із кроків повідомив про більше використання, ніж передбачено. Нову роботу над цією відповідальністю зупинено.",
-  "responsibilitiesAccounting.accountingWaitingSharedCapacityInUse": "Спільну ємність використовує інша робота. Робота продовжиться, коли вона звільниться.",
+  "responsibilitiesAccounting.accountingWaitingSharedCapacityInUse": "Спільна ємність досягла межі. Наявної ємності недостатньо для початку нової роботи.",
   "responsibilitiesAccounting.accountingWaitingNoAccount": "Для вас не налаштовано облік використання. Зверніться до оператора.",
   "responsibilitiesAccounting.accountingWaitingMoreThanOneAccount": "Для вас налаштовано більше ніж один облік використання, тож незрозуміло, який застосовується. Зверніться до оператора."
 }

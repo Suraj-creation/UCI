@@ -29,12 +29,13 @@
   "responsibilitiesAccounting.accountingWaitingHeading": "Warum neue Arbeit wartet",
   "responsibilitiesAccounting.accountingLimitOwn": "Die Grenze ist das eigene Kontingent dieser Verantwortung.",
   "responsibilitiesAccounting.accountingLimitShared": "Die Grenze ist die gemeinsam genutzte Kapazität.",
+  "responsibilitiesAccounting.accountingLimitSetup": "Die Nutzungslimits für dein Konto müssen eingerichtet werden. Wende dich an den Betreiber.",
   "responsibilitiesAccounting.accountingWaitingAttemptsUsedUp": "Alle Versuche für diese Verantwortung sind verbraucht.",
   "responsibilitiesAccounting.accountingWaitingSavedProgressUsedUp": "Der Platz für gespeicherten Fortschritt ist aufgebraucht, daher ist kein weiterer Versuch möglich.",
   "responsibilitiesAccounting.accountingWaitingTestUnitsUsedUp": "Alle Testeinheiten für diese Verantwortung sind verbraucht.",
   "responsibilitiesAccounting.accountingWaitingTestUnitsUncertain": "Frühere Arbeit hat gestoppt, bevor sie alles Verbrauchte gemeldet hat. Dieser Betrag bleibt als möglicherweise verbraucht angerechnet, daher bleibt nicht genug für einen weiteren Versuch.",
   "responsibilitiesAccounting.accountingWaitingOverrunRecorded": "Ein Schritt hat mehr Verbrauch gemeldet als vorgesehen war. Neue Arbeit an dieser Verantwortung wurde gestoppt.",
-  "responsibilitiesAccounting.accountingWaitingSharedCapacityInUse": "Die gemeinsam genutzte Kapazität wird von anderer Arbeit belegt. Es geht weiter, sobald sie frei ist.",
+  "responsibilitiesAccounting.accountingWaitingSharedCapacityInUse": "Die gemeinsam genutzte Kapazität ist ausgeschöpft. Mit der aktuell verfügbaren Kapazität kann keine neue Arbeit beginnen.",
   "responsibilitiesAccounting.accountingWaitingNoAccount": "Für Sie ist kein Konto für die Nutzung eingerichtet. Wenden Sie sich an den Betreiber.",
   "responsibilitiesAccounting.accountingWaitingMoreThanOneAccount": "Für Sie ist mehr als ein Konto für die Nutzung eingerichtet, daher ist unklar, welches gilt. Wenden Sie sich an den Betreiber."
 }
