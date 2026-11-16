@@ -9,6 +9,7 @@ import { useAuthStatus } from '@/hooks/useAuthStatus'
 import { scopedUrl } from '@/lib/workspace-scope'
 import { Button, EmptyState, InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
 import { ConfirmControl, ResponsibilityControls, type Confirmation } from './ResponsibilityControls'
+import { AccountingSection } from './AccountingSection'
 import { PlanningHandoffSection } from './PlanningHandoffSection'
 import { ResponsibilityForm } from './ResponsibilityForm'
 import { useAvailability, type Qualified } from './useAvailability'
@@ -240,6 +241,7 @@ function Workspace({ gate }: { gate: Qualified }) {
                     />
                   )}
                   <PlanningHandoffSection gate={gate} record={detail.record} />
+                  <AccountingSection gate={gate} record={detail.record} />
                   <section className="space-y-2">
                     <h3 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.history')}</h3>
                     {!detail.history.length && (

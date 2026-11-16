@@ -86,7 +86,7 @@ for (const rel of enFiles) {
 
 // Bundles loaded on demand into the `app` namespace (not part of app.json) must
 // exist in every language, with exactly the English keys.
-const LAZY_BUNDLES = ["handoff.json"];
+const LAZY_BUNDLES = ["handoff.json", "accounting.json"];
 const REQUIRED_LOCALES = ["en", "zh", "fr", "de", "uk", "pl"];
 const locales = new Set(REQUIRED_LOCALES);
 for (const ent of fs.readdirSync(localesRoot, { withFileTypes: true })) {

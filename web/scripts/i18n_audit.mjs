@@ -116,7 +116,7 @@ function translationKeys(file, content) {
 
 const REQUIRED_LOCALES = ["en", "zh", "fr", "de", "uk"];
 // Bundles loaded on demand into the same `app` namespace; their keys count as catalog entries.
-const LAZY_BUNDLES = ["handoff.json"];
+const LAZY_BUNDLES = ["handoff.json", "accounting.json"];
 // French and Ukrainian are deliberately partial. i18next falls back to the
 // English resource per key; these floors make a coverage regression visible.
 const MIN_USED_COVERAGE = new Map([
