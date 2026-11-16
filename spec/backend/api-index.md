@@ -773,3 +773,10 @@ Register [api-responsibilities.md](api-responsibilities.md), owning `deeptutor/a
 The preceding text and the Slice 1 delta remain unchanged. This dated addition registers the planner-handoff additions; the independent implementation review and results record are still being completed.
 
 [api-responsibilities.md](api-responsibilities.md) now also owns `deeptutor/api/responsibility_worker_listener.py` (the private 127.0.0.1 worker listener, not a public route) and the additive `GET /api/responsibilities/v1/responsibilities/{id}/planning-handoff`. The public OpenAPI gains one path and 11 schemas (567 paths/388 schemas); the listener's `/aven-handoff/v1/*` paths are not registered on the public application. Lifespan placement is in [api-main.md](api-main.md); the worker side is [core-workers.md](core-workers.md).
+
+
+## Slice 3 implementation delta — 2026-11-16
+
+The preceding text and the Slice 1 and Slice 2 deltas remain unchanged. This dated addition registers the accounting read; the independent implementation review and the results record (`slice_03_results.md`) are still being completed.
+
+[api-responsibilities.md](api-responsibilities.md) now also owns the additive `GET /api/responsibilities/v1/responsibilities/{id}/accounting` (operation `responsibility_v1_accounting_get`, `404 accounting_unsupported` below schema level 3) and the worker protocol 1.1 and `worker_protocol_mismatch` rule of the private listener. The public OpenAPI gains one path and four schemas (568 paths/392 schemas); no `/aven-handoff` path is registered on the public application. [Service](services/responsibility.md), [worker side](core-workers.md).

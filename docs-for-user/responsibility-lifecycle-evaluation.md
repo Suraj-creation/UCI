@@ -157,3 +157,87 @@ python scripts/verify_responsibility_slice.py --phase handoff-process --qualifie
 - The worker's import rules and audit hook show that it does not and is given no means to open the store or another host. Only the optional unprivileged probe shows it cannot open the store, and only where it ran.
 - Fencing and re-offering work after a lease expires is valid for owner-mediated work only, which is all this worker does. Work that can act outside the owner will need real stop evidence, and none exists yet.
 - Single host, one backend process, the Slice 1 qualified runtime. Not covered: unmediated workers, provider effects, plan adoption, other-channel parity, backup and restore, production availability.
+
+
+## Slice 3 (2026-11-16): enable whole-parent accounting for an evaluation
+
+This section is additive; the instructions above are unchanged. Accounting meters and bounds the synthetic planner: it reserves a worst case when a worker claims a planning unit, records what is used, and settles when the attempt ends. It is synthetic only: no provider, token, money, tool or effect exists, and every number below is an evaluation-only value, not production policy and not a cost forecast. The independent implementation review and the results record (`slice_03_results.md`) are still being completed. See the [design](../spec/egm/persistent-personal-agent/implementation/slice_03_accounting_design_and_plan_2026-11-15.md), [owner decisions](../spec/egm/persistent-personal-agent/implementation/slice_03_owner_decisions_2026-11-15.md), [service](../spec/backend/services/responsibility.md), [HTTP contract](../spec/backend/api-responsibilities.md) and [worker contract](../spec/backend/core-workers.md).
+
+**Decide before the store exists.** A store's level is fixed when it is first created, by which operator files exist: no registration, a plain tracking store (level 1); a registration only, the Slice 2 handoff store (level 2, which still claims and runs the synthetic planner exactly as before, with no accounting); a registration and an accounting file, an accounting store (level 3). A store is never upgraded (owner decision S3-D2). Adding an accounting file to an existing level 2 home is refused at start (`accounting_binding_mismatch`) and removing or changing the file of a level 3 store is refused too; to get accounting, issue a new evaluation store. In-place upgrade is deferred to the operations slice, together with backup and restore fencing. Any later assignment kind with a real cost will need an accounting store or better; a lower-level store will report it unsupported and never run it without limits. The application never creates or edits the accounting file; you do.
+
+**Accounting file.** Create it after the marker and the registration and before the first start, beside them:
+
+```
+<DEEPTUTOR_HOME>/data/system/aven-accounting/accounting.json
+```
+
+The directory must be mode `0700` and the file mode `0600`, both owned by the user running the backend, regular and not symbolic links (`unsupported_storage_path` otherwise); on Windows no permission check is made. The file is at most 64 KiB, has exactly these keys and no duplicate keys or non-finite numbers:
+
+```json
+{
+  "profile": "evaluation-v1-accounting",
+  "store_id": "<store_id from evaluation.json>",
+  "instance_id": "<instance_id from evaluation.json>",
+  "registration_digest": "<64 lowercase hex characters, see below>",
+  "parent": {"attempts": 4, "checkpoint_bytes": 1048576, "fixture_units": 40, "fixture_units_recovery_reserve": 8},
+  "attempt": {"attempts": 1, "checkpoint_bytes": 278528, "fixture_units": 16},
+  "payers": [
+    {"payer_id": "p_shared", "member_account_ids": ["<native account id>", "<another native account id>"],
+     "ceilings": {"open_attempts": 1, "fixture_units": 48}}
+  ]
+}
+```
+
+`store_id` and `instance_id` must equal the marker's. **`registration_digest`** binds this file to the registration it extends: it is the SHA-256 of the registration file's canonical JSON (keys sorted, compact separators, secrets included), which this command prints for `<DEEPTUTOR_HOME>/data/system/aven-handoff/registration.json` (give it that full path); a different registration, even one that differs only in a secret, is refused:
+
+```sh
+python -c "import hashlib,json,sys; d=json.load(open(sys.argv[1], encoding='utf-8')); print(hashlib.sha256(json.dumps(d, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest())" <DEEPTUTOR_HOME>/data/system/aven-handoff/registration.json
+```
+
+**Payers.** A payer is an operator-defined group that shares ceilings: every responsibility charges its account's payer. `payer_id` matches `p_` followed by 1–32 of `a-z`, `0-9` or `-`, and ids are unique. `member_account_ids` are native account ids that appear in the marker's `synthetic_uids` (not user names); each payer needs at least one distinct member. Payers are pinned for the life of the store. An account that is in no payer cannot claim work, and neither can one listed in two payers (it is ambiguous); the page tells that user to ask the operator. Membership grants no visibility. An empty `payers` list is accepted and then every claim is refused as having no payer.
+
+**Validation.** The numbers are operator inputs, not required to equal code constants, but the file is refused (`invalid_accounting_file`, the owner does not start and availability reports the code) unless every number is an integer from 1 to 2^53−1 (no zero, float, text or boolean); `attempt.attempts` is 1; `attempt.checkpoint_bytes` is at least what one attempt can write under the registration's limits (`max(n×c, (n−1)×c + p)` for `n` checkpoints of `c` bytes and a proposal of `p` bytes, 278,528 for the Slice 2 limits); the recovery reserve is at least 1 and below the parent's fixture-unit allowance; one attempt fits what the parent can still reserve (the allowance minus the reserve for fixture units); each payer's fixture-unit ceiling covers that forward capacity (32 ≤ 48) and its open-attempt ceiling is at least 1; and every member is in the marker's allowlist. The four codes you may see: `unsupported_storage_path` (mode, owner or link), `invalid_accounting_file` (shape or bounds), `accounting_binding_mismatch` (a `store_id`, `instance_id` or `registration_digest` that does not match, or the file missing, added or changed after the store was created; every operation is re-checked against the digest the owner started with) and `accounting_requires_handoff` (an accounting file with no registration).
+
+**Accepted evaluation numbers (S3-D3).** These are the values the example file and the test fixtures use; they also confirm the Slice 2 limits (3 attempts per assignment, 16 checkpoints per attempt, 16 KiB per checkpoint, 32 KiB proposal, 30 s lease, 8 MiB handoff storage). They exist only for evaluation.
+
+| Level | Unit | Value |
+| --- | --- | --- |
+| Per responsibility, across all its scope versions | attempts | 4 |
+| | checkpoint bytes | 1,048,576 (1 MiB) |
+| | fixture units | 40, of which 8 are a protected recovery reserve |
+| Per attempt, reserved at claim | attempts | 1 |
+| | checkpoint bytes | 278,528 |
+| | fixture units | 16 |
+| Per payer | open attempts at one time | 1 |
+| | fixture units | 48 |
+
+A fixture unit is a labelled test unit that only the planning exercise reports, one per planning step it writes in the attempt; it is not tokens or money. Attempts and checkpoint bytes are counted by the system itself.
+
+**Start the backend and workers** exactly as for Slice 2 (the registration is still required). At a level 3 store the worker is told to report: it sends its running fixture-unit count with each checkpoint, its proposal and any release, and, if the owner closes its attempt under it (a pause, an expired lease), one last release with its count. A Slice 2 worker that does not report is refused (`worker_protocol_mismatch`). A worker cannot reserve, release or settle anything itself.
+
+**What happens.** A claim reserves the worst case for one attempt (1 attempt, 278,528 bytes, 16 test units, one open-attempt slot of the payer) against three limits at once: the attempt, the responsibility's own allowance, and the payer's ceiling. If any would be exceeded the claim is refused with a recorded reason and nothing is reserved; discovery then stops offering that work, so it is not retried every half second. When an attempt ends, what it used is settled and the rest is released. If the worker ended it, its last report is final. If the owner ended it (a crash, an expired lease, a pause or cancel, a restart, a lost account), the unreported part of the test units is **kept as uncertain**: it stays counted against both the responsibility and the payer and is never refunded on the strength of time alone. Only a later report from the same worker process that ran that attempt can correct it, once; after an owner restart no report is accepted, and a worker that was killed sends none, so that amount stays uncertain for the life of the store. No operator or user action clears it. A report above what was set aside is recorded in full, not cut down: the attempt is closed, the responsibility takes no new work, and the payer carries the actual amount. A scope revision does **not** refill the allowance; it belongs to the responsibility, not to its scope. The 8 reserved test units are a protected portion of the 40: no claim can use them. Nothing spends them in this slice.
+
+**What the page shows.** In a selected responsibility's detail, after the planning-handoff section, a section "Usage and limits (test exercise)" says that test units are a stand-in measure reported by the planning exercise and are not tokens or money. For tries, saved progress and test units it shows **Used**, **In use now**, **Uncertain**, **Set aside for recovery** (test units only) and **Remaining for new work**, with whether the system counted it or the planning exercise reported it. Below it, each try is listed (newest first) as in progress, finished and reported, stopped before reporting everything, reported after it was stopped, or reported more than was set aside, with what was set aside, used, uncertain and given back. When new work cannot start it says why in plain sentences: all tries used, saved-progress space used up, all test units used, earlier work stopped before reporting everything so not enough is left for another try, a step reported more than was set aside, shared capacity in use by other work (it will continue when free), no account for usage set up for you, or more than one set up. It says whether the limit is the responsibility's own allowance or shared capacity. It never names the payer, other responsibilities or other people. It shows when it was observed, re-reads about every 2 seconds while open (never faster), marks a failed refresh as stale, offers no control and is absent for a level 1 or 2 store. With the accepted numbers, an illustration from the design (not a recorded result): after one worker is killed having reported 1 test unit and the owner closes its attempt, the test-unit row shows Used 1, Uncertain 15, Set aside for recovery 8 and Remaining for new work 16 (of an allowance of 40); a next attempt that resumes, reports three units and finishes leaves Used 4, Uncertain 15 and Remaining 13.
+
+**Shared capacity.** Because a payer's capacity is shared, a user who shares a payer can learn from "shared capacity is in use by other work" that someone else's work exists and roughly when it starts and stops. Nothing more (whose work, which responsibility, how much) is shown. That is a stated, permitted fact, not zero disclosure.
+
+**Run the accounting checks (Linux).** After the earlier prerequisites, from the repository root with the same qualified interpreter:
+
+```sh
+python scripts/verify_responsibility_slice.py --phase accounting --qualified-python "$(command -v python)"
+python scripts/verify_responsibility_slice.py --phase accounting-process --qualified-python "$(command -v python)"
+```
+
+`accounting` runs the pure, ledger, owner, wire and HTTP files on qualified storage; a skip fails it. `accounting-process` kills real processes and runs only on Linux (elsewhere it prints NOT RUN and exits non-zero, never a pass), then runs the unchanged Slice 2 `handoff-process` group on a level 2 store. The optional browser check, on Linux with the installed Chromium and Playwright of the earlier prerequisites, is `python scripts/verify_responsibility_slice.py --phase accounting-browser --qualified-python "$(command -v python)"`: two projects (desktop and Pixel 7) each sign in under their own payer, watch the section through a real worker kill, and fail on any inconsistent arithmetic or any worker, lease, fence or payer word on the page. No result of any of these runs is recorded in this guide.
+
+**Limits of this evidence.**
+
+- Synthetic only: no tokens, money or real providers. The fixture unit is a test unit.
+- No grants: the grant leg is recorded as not applicable, because no grants exist.
+- Nothing spends the recovery reserve (no maintenance path exists) and the payer has no reserve of its own; a later recovery call could be refused by the payer.
+- An uncertain amount is cleared only by a late report from the original live worker process. A killed worker's or a restart-closed attempt's amount stays for the store's life (at most 2.5 hours). The accepted numbers make this costly: an attempt closed without its worker's report costs 16 test units at its responsibility and its payer, so two dead or silent workers block one responsibility and three block a payer. The saved-progress limit can also refuse a fourth attempt when earlier ones used much of it.
+- Time, renewals, discovery polling and rejected commands are not charged units; no worst case exists for them.
+- Under the accepted fixture a payer allows one open attempt, so reservations are sequential and limits are reached through history. Several reservations outstanding at once are exercised only by one storage test with a three-slot payer.
+- The 8 MiB handoff budget, when exhausted, can refuse a worker's release or proposal and lose its late report, leaving that amount uncertain; a failed settlement can stay hidden until the next sweep or worker command completes it.
+- A budget cannot be changed by revising the scope. In-place upgrade, backup and restore, and Windows kill evidence are not covered.
+- Single host, one backend process, the Slice 1 qualified runtime. Not covered: money or token caps, unmediated workers, provider effects, plan adoption, production availability.

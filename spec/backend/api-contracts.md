@@ -85,3 +85,10 @@ The four command/original/snapshot/detail HTTP operations declare the optional b
 The preceding text and corrections remain unchanged. This dated addition describes the handoff schema export; the independent implementation review and results record are still being completed.
 
 The new planning-handoff route adds one OpenAPI path and 11 component schemas (`AttemptUsage`, `CheckpointSummary`, `HandoffAssignment`, `HandoffAttempt`, `HandoffParentCut`, `HandoffProposal`, `PlanFixtureLimits`, `PlanningHandoffView`, `SyntheticPlan`, `SyntheticTrack`, `TrackFixtureLimits`), taking the generated totals from 566 paths/377 schemas to 567/388. Only `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` change, by generation. `responsibility_protocol.py`, `export.py`, `scripts/export_frontend_contracts.py`, the protocol document, every existing path and schema, and both turn-v2 artefacts are unchanged. Worker wire models are not exported. [HTTP owner](api-responsibilities.md), [web DTO owner](../web/contracts.md).
+
+
+## Slice 3 implementation delta — 2026-11-16
+
+The preceding text, corrections and Slice 2 delta remain unchanged. This dated addition describes the accounting schema export; the independent implementation review and the results record (`slice_03_results.md`) are still being completed.
+
+The new accounting route adds one OpenAPI path (`/api/responsibilities/v1/responsibilities/{id}/accounting`, operation `responsibility_v1_accounting_get`) and four component schemas (`AccountingAttempt`, `AccountingAttemptUnit`, `AccountingUnitView`, `ResponsibilityAccountingView`), taking the generated totals from 567 paths/388 schemas to 568/392; `HandoffParentCut` is reused, not copied. Only `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` change, by generation. `responsibility_protocol.py`, `export.py`, `scripts/export_frontend_contracts.py`, every existing path and schema and both turn-v2 artefacts are unchanged. Worker wire models, including the protocol 1.1 envelope, are not exported. [HTTP owner](api-responsibilities.md), [web DTO owner](../web/contracts.md).

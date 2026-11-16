@@ -127,3 +127,21 @@ Requirement coverage if the evidence is produced, all partial and for subordinat
 | GF-07, GF-11, scenario F (two new surfaces) | Cross-user denial of the handoff view, credential separation on the listener and user routes. | Complete F, G and GF closure; a real desktop and Pixel 7 browser run of the handoff section. |
 
 The synthetic plan is not adopted and the parent stays `waiting / execution_unavailable`. The registration secret is evaluation-grade, and fence-on-expiry is for owner-mediated work only. Every row of the earlier matrix keeps its prior status.
+
+
+## Slice 3 implementation delta — 2026-11-16
+
+The earlier text, the Slice 1 and Slice 2 deltas and the 81 readiness rows remain unchanged. This dated addition records partial coverage from whole-parent accounting for the synthetic planner; the slice's independent implementation review is still being completed and the results record (`implementation/slice_03_results.md`) is being completed, so nothing here is claimed as passed and no scenario is closed. Where the Slice 2 delta lists LOCAL-W05 and LOCAL-W12 as not covered, this addition is the only change to that statement and it is partial. Source: [Slice 3 design §13](implementation/slice_03_accounting_design_and_plan_2026-11-15.md#13-honest-limits-and-coverage).
+
+Requirement coverage if the evidence is produced, all partial and for the metered synthetic units only: D10; LOCAL-W12 for attempts, checkpoint bytes and fixture units across retries, replacements and revisions; LOCAL-W05 and LOCAL-W08 usage attribution per attempt; GF-06 for the legs that exist; REL-06, REL-07 and REL-08 for the attempt, parent and payer legs; DOM-Q05 and DOM-Q06 partial. Not claimed: grant legs, DOM-Q13 and B-LR04, FX-BUD-02, FX-BUD-03, any money or token cap, and any A, C, D or E acceptance scenario.
+
+| Requirement group | Slice 3 subordinate evidence (tests exist; results pending) | Still needed |
+| --- | --- | --- |
+| D10 | Parent allowance, operator-defined pinned payer ceiling and attempt reservation in one atomic claim; settlement at every closure; unknown consumption not refunded without evidence; late evidence once from the original instance; visible refusals with reasons; only the permitted shared-contention fact disclosed. | Grants, real token, money and time units, standing policies and children, a payer-level reserve and the maintenance that spends the reserve. |
+| LOCAL-W12 (metered units only) | Attempts, checkpoint bytes and fixture units (a labelled test unit) counted across retries, replacements and scope revisions against one parent; a revision does not refill the allowance. | Tokens, money, elapsed time and every real cost class; children (FX-BUD-02). |
+| LOCAL-W05, LOCAL-W08 (usage attribution) | Each attempt's reservation, consumption, settlement and any uncertain or late amount attributed to that attempt and its holder. | Attribution of real provider and tool usage; full W05 and W08 closure. |
+| GF-06 (legs that exist) | Open-time reconciliation recomputes every aggregate from the legs and rows; a tampered aggregate refuses the store; table checks refuse a violating row. | Legs for grants and real costs; the rest of GF-06. |
+| REL-06, REL-07, REL-08 (attempt, parent and payer legs) | All-or-nothing reservation; conservation per limit and unit (`settled + reserved + uncertain` at most the ceiling); amounts range-checked before any write; the highest identity-checked report is the evidence; only the original instance's late report is accepted, once. | Grant leg; provider-qualified evidence for real consumption. |
+| DOM-Q05, DOM-Q06 (partial) | Cross-parent payer conservation, with several simultaneous reservations only in one three-slot storage test and serialised, history-based contention under the accepted fixture; no alias minting because payers are pinned; duplicate and late settlement applied once to the original attempt; unknown held across expiry, replacement and revision. | Genuinely concurrent reservers; DOM-Q13 and B-LR04 (reserve exhaustion stopping maintenance). |
+
+An uncertain amount clears only by a late report from the original live instance, so under the accepted numbers a killed worker's remainder stays held for the store's life. Every row of the earlier matrix keeps its prior status.
