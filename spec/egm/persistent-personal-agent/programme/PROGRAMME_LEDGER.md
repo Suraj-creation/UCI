@@ -1,16 +1,18 @@
 # AVEN programme ledger
 
-Last updated: 2026-11-15 (after Slice 2). Branch `work`. This ledger is the running status of the whole remaining AVEN programme. It records status and sequencing only. It approves nothing, and it does not replace the decision receipts, plans or results it links to. Update it by dated edit at each milestone; historical documents are not rewritten.
+Last updated: 2026-11-16 (Slice 3 implementation closeout on the current machine). Branch `work`. This ledger is the running status of the whole remaining AVEN programme. It records status and sequencing only. It approves nothing, and it does not replace the decision receipts, plans or results it links to. Update it by dated edit at each milestone; historical results are not rewritten.
 
 ## 1. Current state
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Checkout | `/home/user/UCI` (cloud clone of `DeepTutor-work`), branch `work`, level with `origin/work` at `700a234` when this ledger was written | `git status`, `git rev-parse` on 2026-11-15 |
+| Checkout | `C:/Users/Govin/Desktop/deeptutor/DeepTutor-work`, branch `work`; recovered by safe fast-forward from `9e441321e` to remote `c6d126c07` before N3 fixes | [N3 results](../implementation/slice_03_results.md) |
 | Slice 1, responsibility tracking | Implemented; whole-slice review and correction review **approved**, 0 open load-bearing findings | [results](../implementation/slice_01_results.md); private `slice-01-final-fix1-review-2026-11-12.md` |
 | Companion C1–C6 | Implemented; independently reviewed and approved; exact `npm run check` passes at `2fca465b` | [delivery record](../implementation/companion_interaction_delivery_2026-11-14.md) |
-| Everything else | **Not implemented** (see §3) | — |
-| Private evidence | Restorable from three committed archives in `implementation/` (extract in date order) | delivery record, "Private evidence" |
+| Slice 2 (N2) | Implemented and reviewed synthetic handoff; no real execution | [results](../implementation/slice_02_results.md) |
+| Slice 3 (N3) | Implementation, independent fix review, contracts and results complete; Linux qualification deferred by owner; companion browser gate failed | [results](../implementation/slice_03_results.md) |
+| N4–N9 and operations | **Not implemented** (see §3); N4 is next in dependency order, without implementation/approval | — |
+| Evidence recovery | All five continuation/Slice 2/Slice 3 archives are tracked and CRC-verified; extracted `.superpowers/` evidence stays ignored | [N3 results](../implementation/slice_03_results.md) |
 
 Open owner items carried from the companion delivery, none of which blocks the next design:
 
@@ -33,7 +35,7 @@ Status values: **Done** (implemented, reviewed, evidence recorded), **Designed**
 | Chat-and-voice interaction surface | CAP-08 (web only) | Done | Companion |
 | Failure-case fixture catalogue | feeds B, B-LR01–04, D, E | Research artefact written 2026-11-15 | N1 |
 | Planner handoff: worker claim, attempt, checkpoint, recovery (synthetic) | CAP-01/04, LOCAL-W06–W09/W11 (canonical half), B-LR01/03 display, D03/D05/D07 | **Implemented**; backend independently reviewed (0 critical, 0 important open); awaiting owner inspection | Slice 2 (N2) — [results](../implementation/slice_02_results.md) |
-| Whole-parent accounting and reservations | D10, LOCAL-W12, GF-06 | Not started | N3 |
+| Whole-parent accounting and reservations | D10, LOCAL-W12, GF-06 | **Implementation complete**; A–F independently reviewed with 0 open production findings; Linux qualification deferred by owner; companion browser regression remains open | N3 — [results](../implementation/slice_03_results.md) |
 | Effect intent, exact-action approval, unknown-outcome reconciliation | CAP-06, D, B-LR02/04, D06/D13 | Not started | N4 |
 | Research assignments, evidence, challenge, artifacts (U2) | CAP-03, A, LOCAL-W13–W18/W20 | Not started | N5 |
 | Isolated computer, browser, files, takeover | CAP-05, C | Not started | N8 |
@@ -78,8 +80,13 @@ Detail: [research/2026-11-15](../research/2026-11-15/README.md). The 2026-11-13 
 | Slice 2 design decisions S2-D1 to S2-D4 | [receipt](../implementation/slice_02_owner_decisions_2026-11-15.md) | **Decided 2026-11-15** (all four as recommended) |
 | S2-D5 fixture limits | [Slice 2 design](../implementation/slice_02_planner_handoff_design_2026-11-15.md) | Decided with the plan |
 | Slice 2 coding go-ahead | owner instruction in session, 2026-11-15 | Given; plan not separately reviewed by owner instruction |
-| Slice 2 delivery inspection; S2-D5 confirmation | [results](../implementation/slice_02_results.md) | Awaiting owner |
-| Next slice (N3 accounting) design | roadmap | Not started |
+| Slice 2 delivery inspection | [results](../implementation/slice_02_results.md) | Awaiting owner; fixture limits already confirmed by S3-D3 |
+| S3-D1 payer scope, S3-D2 fresh-only levels, S3-D3 fixture numbers | [receipt](../implementation/slice_03_owner_decisions_2026-11-15.md) | Decided 2026-11-15; unchanged |
+| N3 resumption, review fixes, records and push on `work` | owner-supplied resumption brief, 2026-11-16 | Authorized; no N4 work |
+| N3 execution environment | owner instruction, 2026-11-16: continue on this machine, change later | Decided: finish/deliver on Windows now; defer Linux qualification, without waiving it |
+| N3 final Linux process/browser qualification | [results](../implementation/slice_03_results.md) | Deferred by owner; Linux-only gates NOT RUN |
+| Companion browser regression gate | [results](../implementation/slice_03_results.md) | Open: two login/launcher failures on this Windows run; cause unresolved |
+| Next slice N4 design | roadmap | Not started; requires its own D06 ordering/D13 operation-matrix decisions |
 | Companion amendment 07, environment sufficiency, merge | companion delivery record | Awaiting owner |
 
 ## 7. Log
@@ -87,3 +94,11 @@ Detail: [research/2026-11-15](../research/2026-11-15/README.md). The 2026-11-13 
 - 2026-11-15: ledger created. Private evidence restored locally. Upstream pins rechecked. N1 catalogue and Slice 2 design drafted. No product code changed.
 - 2026-11-15: Slice 2 design independently reviewed twice (reject, then approve with changes); revision 3 written. Owner selected S2-D1 to S2-D4 as recommended.
 - 2026-11-15: Slice 2 implemented in nine tasks (`6b73759..c14d7ce`), with real-process and browser evidence, an independent backend review and a fix round. Results recorded.
+
+- 2026-11-16: safely recovered remote `work` from clean `9e441321e` to `c6d126c07` (53 commits); all five evidence archives CRC-verified/restored; no prior-provider agent session resumed or partial tracked fix work present.
+- 2026-11-16: N3 A–F fixes implemented at `5838613a08f4e0d8171a581b1ce6f6a9e8f6d2c2`; setup constraint/copy, bounded capacity evidence, original-instance final reporting, payer excess CHECK, pin refusal and verifier receipt/closure checks reconciled with contracts/inventory H061–H069. Fresh independent fix review: 0 open Critical/Important/Minor production findings; its additional recovered-claim identity issue was fixed and re-verified.
+- 2026-11-16: controller full responsibility/architecture: 688 passed, 23 skipped, 9 failed; API: 1,133 passed, 23 skipped, 11 failed. All failure selectors reproduced on the recovered base in bounded subset comparisons. Architecture OK; import-linter 5 kept/0 broken; contracts check passes. Post-commit focused N3 check: 40 passed.
+- 2026-11-16: exact full `npm run check` passes with 2 Vitest workers / 3,072 MiB Node heap: Node 1,338; Vitest 1,274 in 179 files; lint 0 errors; build and every unchanged route budget pass (`/co-writer` 317/320 KB, root shell 295/390 KB). Initial resource-exhausted attempt is separately recorded as aborted.
+- 2026-11-16: seven required harness phase attempts recorded separately: handoff fails in model group (107 passed/1 skipped/6 failed); accounting 43 passed/1 failed; accounting-process NOT RUN (Linux); original browser passes 2/2; companion-browser fails 2/2 at login/launcher (unresolved); handoff-browser and accounting-browser NOT RUN (Linux). Owned process cleanup verified.
+- 2026-11-16: corrected independent numerical oracle rerun by controller over 285 seeds/28,500 nominal iterations: zero violations/discovery disagreement; tamper probe refuses three alterations and opens unchanged control. Original fuzzer's ineffective discovery assertion is explicitly corrected, not retrospectively claimed valid.
+- 2026-11-16: [N3 results](../implementation/slice_03_results.md) and refreshed [handoff](../implementation/SESSION_HANDOFF_2026-11-16.md) record all counts, provenance, limits and residuals. Owner instructed: "for now do over this machine later i will change"; deliver now on Windows, Linux qualification deferred. N3 implementation/records are complete under that deferral; full qualification is not claimed. N4 is next planned only, not started. AVEN still executes no real user work (`waiting / execution_unavailable`, `execution_supported=false`).

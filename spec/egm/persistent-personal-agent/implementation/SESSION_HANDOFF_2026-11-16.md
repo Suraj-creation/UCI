@@ -1,120 +1,85 @@
-# AVEN session handoff — 2026-11-16
+# AVEN session handoff — 2026-11-16, N3 closeout
 
-Branch `work`, pushed. Written at commit `d02a6d3` plus this file. Read this first, then the [programme ledger](../programme/PROGRAMME_LEDGER.md).
+Branch `work`, checkout `C:/Users/Govin/Desktop/deeptutor/DeepTutor-work`, remote `origin` = `https://github.com/Suraj-creation/UCI.git`. Code/contract/test fix commit **`5838613a08f4e0d8171a581b1ce6f6a9e8f6d2c2`**; this handoff travels with the documentation-only results/ledger/workflow follow-up. The controller delivers both commits with a normal push to `origin/work` and verifies the actual tip/clean tree afterwards. Verify branch/HEAD/upstream again when resuming; never assume the old container path or force-push.
 
-This handoff covers three things: what is done, what remains inside Slice 3 (whole-parent accounting), and what remains of the whole AVEN programme.
+Read [Slice 3 results](slice_03_results.md) first, then [programme ledger](../programme/PROGRAMME_LEDGER.md). The previous pre-fix handoff is preserved in Git at `c6d126c07a2ac7a3ee3a49cec0f24385a978aa05`; its pending-fix instructions are historical, not the next task.
 
-## 1. Where things stand
+## Current state
 
-| Piece | State | Record |
-| --- | --- | --- |
-| Slice 1, responsibility tracking | Implemented, reviewed, approved | [slice_01_results.md](slice_01_results.md) |
-| Companion C1–C6, chat and voice surface | Implemented, reviewed, full check passes | [companion delivery](companion_interaction_delivery_2026-11-14.md) |
-| N1, failure-fixture catalogue | Written (research, 95 fixtures) | [catalogue](../research/2026-11-15/failure-fixture-catalogue.md) |
-| Slice 2 (N2), synthetic planner handoff | Implemented; backend independently reviewed (0 critical, 0 important open); final gates passed | [slice_02_results.md](slice_02_results.md) |
-| **Slice 3 (N3), whole-parent accounting** | **Implemented and tested; review fix round, results record and final gates outstanding** (section 2) | [design and plan, revision 2](slice_03_accounting_design_and_plan_2026-11-15.md), [owner decisions](slice_03_owner_decisions_2026-11-15.md) |
-| N4 to N9, operations | Not started (section 3) | — |
+- Slice 1 responsibility tracking, companion C1–C6 and Slice 2 synthetic handoff remain implemented. Their earlier approvals/evidence are historical and are not new final-tree qualification.
+- **N3 implementation, A–F review corrections, contracts, results and tracking records are complete.** Fresh independent review found an additional lost-claim-reply identity edge; it was reproduced, fixed and independently re-verified. Final fix-review outcome: 0 open Critical/Important/Minor production findings.
+- **Qualification is incomplete/deferred.** The owner explicitly instructed: "for now do over this machine later i will change". Finish/deliver on this Windows machine; Linux qualification waits for the environment change, not a waiver. The companion browser gate failed here and remains unresolved.
+- The parent stays **`waiting / execution_unavailable`**, and **`execution_supported=false`**. There is no real AVEN model/provider/tool/computer/effect execution, no adopted plan, and no real cost-control qualification.
+- N4–N9 and operations are not implemented. **N4 is next planned; do not mistake that for design approval or an implementation started here.**
 
-The product still does not execute anything real. The parent responsibility stays `waiting / execution_unavailable` and `execution_supported` is `false`. Slices 2 and 3 exercise a synthetic planner worker only: no model, provider, tool, computer or external effect exists.
+## Recovery and evidence
 
-## 2. Slice 3: what is done and what remains
+The local tree was clean at `9e441321ec0d0222668a0a5d9ed3672665500eb9`; verified fetch found 0 ahead/53 behind, then safely fast-forwarded to `c6d126c07a2ac7a3ee3a49cec0f24385a978aa05`. No partial tracked review-agent changes existed, no earlier-provider session was resumed, and no user work was discarded.
 
-### Done and pushed (`fc48638..d02a6d3`)
+All five evidence ZIPs are now **tracked**, despite the old handoff's private/untracked wording. Their CRCs were verified and they were restored in order: November 13 continuation, November 14 delta, November 15 delta, Slice 2, Slice 3. Three differing extracted files were backed up before overlay. `.superpowers/` stays ignored through `.git/info/exclude`.
 
-| Task | Commit | Content |
-| --- | --- | --- |
-| T1 | `f2fd4ee` | Pure accounting model: units, three-leg claim decision, evidence and late-evidence rules, overrun, bounds; worker protocol 1.1 fields |
-| T2 | `717ad1c` | Schema level registry (1 tracking, 2 handoff, 3 accounting), level 3 tables, reservation at claim, settlement in all eight closure paths, late evidence, open-time verifier |
-| T3 | `1e253b2` | Operator accounting file (validated, pinned), payer resolution by the owner, owner read |
-| T4 | `2de9bbd` | Worker reports `fixture_units`; listener protocol check; public read `GET /api/responsibilities/v1/responsibilities/{id}/accounting`; contracts regenerated |
-| T5 | `5a92513` | Web accounting section, lazy strings, six locales |
-| T6 | `63a9214` | Five real-process tests on a level 3 store; `accounting` and `accounting-process` harness phases |
-| T7 | `34bb3a5` | Browser scenario on desktop and Pixel 7 through a worker kill; `accounting-browser` phase |
-| T8 (contracts part) | `d02a6d3` | Owning contracts, user guide, dated deltas |
+New local evidence (not in those old ZIPs and not pushed):
 
-Verification so far, on a Linux container (CPython 3.13.18, SQLite 3.53.1, Node 24, Chrome for Testing 153):
+- `.superpowers/sdd/slice_03_accounting/completion/`: exact full controller logs/JSON, source identity, baseline comparisons, controller corrected fuzz/tamper copies and outputs, post-commit focused check.
+- `.superpowers/sdd/slice_03_accounting/completion-review/`: fresh final review, M1 before/after reproduction, corrected/extended independent oracle and bounded probe logs.
+- Original browser report: `C:/tmp/aven-n3/t/aven-browser-evidence-bvc28xl3/`; companion failure report: `C:/tmp/aven-n3/t/aven-browser-evidence-s9wtyv5a/playwright.json`.
 
-- Controller run at `d02a6d3`: `pytest tests/responsibility tests/architecture --require-qualified-storage` with the two slow process files deselected, 687 passed. Controller run at `63a9214`: `tests/responsibility/test_accounting_process.py`, 5 passed.
-- Reported by the implementing agents, not re-run by the controller: full suite 709 passed at T6; harness phases `accounting`, `accounting-process`, `handoff` exit 0; `accounting-browser` exit 0 twice in a row and `handoff-browser` exit 0 at T7; `npm run check:fast` exit 0.
-- Independent design review: approve with changes (1 critical, 5 important, 8 minor), all applied in revision 2. Revision 2 was not re-reviewed.
-- Independent implementation review of `fc48638..63a9214`: **approve with changes, 0 critical, 2 important**. Its randomised probe (about 27,000 steps over 285 runs against a real level 3 ledger) found no conservation violation; its tamper probe showed the store refuses altered totals. Review text and probes are in `slice_03_evidence_2026-11-16.zip` (extracts to `.superpowers/sdd/slice_03_accounting/`).
+The committed results retain exact commands, counts and log hashes. Transfer private evidence deliberately if needed on another machine; do not accidentally commit it. Never read or commit `.env`, runtime `data/` or keys. Tests/exports must use external temporary `DEEPTUTOR_HOME` directories.
 
-### Remaining in Slice 3, in order
+## What changed in the fix round
 
-**Step 1. Review fix round.** A fix agent was started on this list and had changed no code when this handoff was written. If the working tree shows uncommitted changes under `deeptutor/`, `tests/` or `web/`, they are that agent's partial work: run the suite before trusting them. Each fix gets one focused regression test that fails first.
+A: distinct `setup` constraint end to end; six-language shared-capacity copy promises no continuation. B: newly inserted one-time overrun/late/out-of-range evidence survives both operational handoff caps, still charged; ordinary/repeated commands cannot bypass them. C: original-instance final release on abandonment, no resend after re-hello, including recovered old claims; fresh new-instance claims still work. D: payer excess is reconciled and the CHECK protects non-overrun usage permanently. E: level 1 file appearance uses startup's `accounting_requires_handoff`. F: report metadata/receipts, overrun closure/amount and late-holder consistency are verified.
 
-| # | Finding | Fix |
-| --- | --- | --- |
-| A (important) | An account with no payer, or in two payers, is reported with constraint `shared` (`accounting.py`, `waiting_constraint`), so the page says the limit is shared capacity when the cause is setup. The `shared_capacity_in_use` sentence also promises work will continue, which is false once shared units are exhausted or uncertain. | Add a `setup` constraint end to end (model, DTO, regenerated contract, `accountingModel.ts`, `AccountingSection.tsx`, six `accounting.json`). Reword the shared sentence in six languages to promise nothing. Update tests that assert the old sentences, including the browser scenario. |
-| B (important) | In `ledger.py`, `_report` writes the overrun row and closure, but `_handoff_capacity` and `_worker_share` run afterwards, so a full handoff budget rolls the overrun (or late evidence, or an out-of-range record) back with no receipt. Confirmed by reading, not reproduced. | Exempt those bounded evidence writes from the two refusals while still counting them in `handoff_usage`. Test: fill the budget, then overrun. |
-| C (minor) | The real worker drops an open attempt without a final `release` carrying its count on several rejection reasons, so its remainder stays uncertain although it is alive. | Send exactly one final release with the count whenever the worker still holds an identity the ledger accepts as late evidence; never after a `stale_instance` re-hello. Protocol 1.0 traffic stays byte-identical. |
-| D (minor) | The payer table CHECK switches off for good after one overrun under that payer. | Keep it protecting every unit that has not overrun. If level 3 DDL changes, update the level 3 pin; levels 1 and 2 must not change. |
-| E (minor) | The per-operation re-read refuses a level 1 home if an accounting file appears later. | Make code and message consistent with the pin rules, one test. |
-| F (minor) | Remaining verifier gaps and small side-effects of the worker's final release listed in the review. | Fix the real defects; record why any is left. |
+Level 3 DDL pin is `e57e24580ae3c2e317018d4a97efe14307d588f2fcecab39159073d03373688b`; levels 1/2 are byte-identical. Existing pre-fix level 3 stores are refused: **fresh-only**, no migration (S3-D2). Owning contracts and machine inventory H061–H069 are reconciled; current service count is fourteen modules.
 
-After the fixes, re-run the reviewer's probes (`review3/fuzz.py`, `review3/tamper.py` in the evidence archive).
+The old fuzzer's discovery condition compared full IDs with first characters and never fired. The reviewed/controller copy fixes it to `aid in disc` and independently sums payer arithmetic excess/non-overrun conservation. Do not claim that the original uncorrected assertion proved discovery agreement.
 
-**Step 2. Reconcile contracts** with the fix round (the `setup` constraint, the reworded sentences, any DDL pin change), and tidy what the contracts agent flagged: `spec/backend/services/index-c.md` still says "twelve modules" (now fourteen); `spec/backend/api-contracts.md` and `api-index.md` were edited but are not in the T8 inventory rows (record as an amendment); `spec/web/tooling.md`, `spec/FILE_MANIFEST.md` and `spec/README.md` were not updated.
+## Actual final checks
 
-**Step 3. Final gates on the finished tree**, run by the controller with nothing else running:
+All full gates ran on the source candidate over `c6d126c07`, then that identical code was committed at `5838613a08f4e0d8171a581b1ce6f6a9e8f6d2c2`. Source patch SHA-256: `55a3561631f624479a3f6d91390c654372a6670d88aec463faa541a3314d256b`; Windows source manifest: `f37af4c8408a0e50b3ed3939998dec3b4a88bfb74c29fa95c32c37e23df0c079`. The recording follow-up changes documentation only. A post-commit focused check actually ran at that commit: **40 passed**.
+
+| Check | Outcome |
+| --- | --- |
+| Full responsibility + architecture | 688 passed / 23 skipped / 9 failed; same failure selectors reproduced on recovered base |
+| Architecture script, import-linter | OK; 5 kept / 0 broken |
+| API | 1,133 passed / 23 skipped / 11 failed; all 11 reproduced on base, including 7 known optional-channel cases and 4 additional Windows/plugin cases |
+| Contracts export/check | Pass; only setup enum changed; turn-v2 hashes preserved |
+| Full `npm run check` | Pass: Node 1,338; Vitest 1,274 in 179 files; lint 0 errors; i18n/build/all unchanged budgets pass; `/co-writer` 317/320 KB, root shell 295/390 KB |
+| `handoff` | Exit 1, model group 107 passed / 1 skipped / 6 failed; later groups not reached |
+| `accounting` | Exit 1, 43 passed / 1 POSIX-mode failure |
+| `accounting-process` | Exit 2, NOT RUN: Linux-only; follow-on level 2 process group also not run |
+| `browser` | Pass: desktop/phone 2 expected, 0 unexpected/skipped/flaky; Chromium 143.0.7499.4 / Playwright 1.57.0; backend restarts and cleanup verified |
+| `companion-browser` | Fail: 2 unexpected, 0 skipped/flaky; desktop login redirect, mobile launcher absent; cause unresolved |
+| `handoff-browser` | Exit 2, NOT RUN: Linux-only |
+| `accounting-browser` | Exit 2, NOT RUN: Linux-only; no final N3 kill-scenario qualification |
+| Controller corrected fuzz | 285 runs / 28,500 nominal iterations, zero conservation/integrity/discovery violations |
+| Controller tamper | 3 alterations refused; unchanged control opens |
+
+The first full-web run was stopped for memory exhaustion and is not a complete result. The successful rerun used `VITEST_MAX_WORKERS=2` and `NODE_OPTIONS=--max-old-space-size=3072`; assertions, timeouts and budgets were not changed. Local Python logger console encoding failed only after saving npm's successful subprocess exit/log; the exact full command exit is 0 in metadata. All owned test process trees were reaped. The Python baseline comparison was bounded subsets, not a full baseline pass. The companion failure was not reproduced on a baseline browser and is not dismissed as known.
+
+## Exact next entry point
+
+When the owner changes environment, recover the latest `origin/work` safely, read these results, establish a named qualifying **Linux** runtime and rerun the existing final gates. Do not use private pre-commit source-cache wrappers as the project interface. Use the repository commands:
 
 ```
-export TMPDIR=/tmp/aven-o PW_CHROMIUM_PATH=/opt/pw-browsers/chromium PATH=/opt/node24/bin:$PATH
-P=/home/user/venv-uci/bin/python
-DEEPTUTOR_HOME=$(mktemp -d) $P -m pytest tests/responsibility tests/architecture -q -p no:cacheprovider --require-qualified-storage
-$P scripts/check_architecture.py && /home/user/venv-uci/bin/lint-imports
-DEEPTUTOR_HOME=$(mktemp -d) $P -m pytest tests/api -q -p no:cacheprovider      # 7 known failures: test_partners_channel_schema.py
+P=/path/to/qualified/python
+# Set DEEPTUTOR_HOME to a fresh directory outside the repository before every pytest/export.
+$P -m pytest tests/responsibility tests/architecture -q -p no:cacheprovider --require-qualified-storage
+$P scripts/check_architecture.py
+lint-imports
+$P -m pytest tests/api -q -p no:cacheprovider
 for ph in handoff accounting accounting-process browser companion-browser handoff-browser accounting-browser; do
-  $P scripts/verify_responsibility_slice.py --phase $ph --qualified-python $P; done
-(cd web && npm run check)                                                      # full, includes route budgets
+  $P scripts/verify_responsibility_slice.py --phase "$ph" --qualified-python "$P"
+done
+(cd web && npm run check)
 ```
 
-The full `npm run check` has **not** been run since Slice 3 added web code. Route budgets are unverified for this slice; `/co-writer` has 3 KB of headroom.
+Inspect the actual environment first: CPython 64-bit with stdlib SQLite >=3.51.3, local supported storage, dev requirements, lock-compatible web dependencies, Playwright browser. The current Windows interpreter is `C:/tmp/aven-n3/venv/Scripts/python.exe` (CPython 3.13.15 / SQLite 3.53.1), Node 24.14.1. Keep a short temporary root; never remove required Windows system environment when probing subprocesses. Do not weaken gates to turn NOT RUN or baseline failures into passes.
 
-**Step 4. Results record** `slice_03_results.md`, in the form of [slice_02_results.md](slice_02_results.md): what was delivered, a verification table with commit hashes, evidence per test, reviews, deviations, residuals, coverage, what is for the owner. Deviations already known:
+Investigate companion login/launcher regression separately: logs show login POST 200 but navigation/launcher failure, and a 38 s cold profile compile; causation remains unproved. None of the login/companion production code changed in N3. Record the actual result on the next qualified environment and resolve genuine defects without redesigning completed slices.
 
-- An out-of-range report closes the attempt (design said record only).
-- File, binding and stored-row mismatches all raise `accounting_binding_mismatch`.
-- An empty `payers` list is accepted; duplicate members within a payer are refused.
-- `waiting` is computed only when the current assignment is queued.
-- `--claim-first` is a forced first discovery pass, not a direct claim.
-- `accounting-process` also re-runs the Slice 2 process group on a level 2 store; `accounting-browser` is Linux-only.
-- Ten level 3 tables where the design's T2 text says nine.
-- The design's five process-test names were kept, so pause and late evidence, revision and isolation are folded into three of them.
-- Final English strings differ from the design's indicative ones.
+## Limits and owner boundaries
 
-**Step 5. Programme ledger**: mark Slice 3 implemented, update gates and the log.
+No tokens/money/live metering/providers, grants, recovery-reserve spending or payer reserve, budget refill on revision, in-place upgrade, backup/restore, Windows N3 qualification, or killed-worker unknown-resolution commands. Owner commands are serialized; several outstanding reservations are storage-only tests. FX-BUD-02/03 and the recovery-maintenance half of FX-BUD-04 remain outside N3. Level 2 can run only the cost-free synthetic kind without accounting; every real-cost kind must require level 3+ and qualified stop/effect boundaries.
 
-### Slice 3 limits to state in the results record
-
-Not covered: tokens, money, real providers; grants; anything that spends the recovery reserve; budget changes on scope revision (a revision does not refill); in-place store upgrade (owner decision S3-D2); backup and restore; Windows. A killed worker's unreported units stay uncertain with no resolution command. "Concurrent" reservations are serialised by the owner thread; simultaneous outstanding reservations are exercised at storage level only. Catalogue fixtures FX-BUD-02 and FX-BUD-03 cannot be satisfied by this slice. A level 2 store still claims without accounting: any assignment kind with real cost must require level 3.
-
-## 3. What remains of the whole programme
-
-No acceptance scenario A to G has been run as a whole. Each slice follows the same path: investigation against the real code, a design with owner decisions put in one round, one independent design review, implementation with few deep tests, real-process and browser evidence, an independent implementation review, a results record.
-
-| Order | Slice | What it adds | Depends on | Owner decisions expected |
-| --- | --- | --- | --- | --- |
-| next | **N4** Effect intent and exact-action approval on a fake provider | Typed effects, prepared action with payload digest, one-time approval, current-authority recheck at handoff, the trusted dispatcher, unknown-outcome lookup and reconciliation, late receipts | Slices 2, 3 | Final ordering at the dispatch boundary (D06); per-operation approval matrix (D13) |
-| | **N5** Read-only research and the U2 outcome | Research assignments, evidence with source locators, a separate challenge, immutable artifact versions, delivery. First real model use | N4 for delivery; Slice 3 for budgets | Model provider, spend cap, public-web egress |
-| | **N6** Proactive occurrences and attention | Schedule and event identity, deduplication, bounded catch-up, quiet hours, notification outbox | Slices 2, 3 | Monitoring scope (D09) |
-| | **N7** Governed memory | Specialists propose, one owner publishes; provenance, correction, deletion, derived copies | Slice 2 | Privacy and retention promises (D11, D12) |
-| | **N8** Isolated computer | Real isolated browser, terminal and files; egress control; takeover; cleanup. Stop evidence for work that can act outside the owner (deferred here by S2-D3) | N4 | Provider, image, supervisor, egress boundary |
-| | **N9** Surfaces | Same responsibility across web, CLI or SDK and selected channels; per-surface approval; voice continuity | N4, N6 | Surface and audience set (D13) |
-| | **Operations** | In-place schema upgrade with backup and restore fencing (deferred by S3-D2), monitoring, deployment, rollback, Windows qualification | all | Release boundary |
-
-Also still open from earlier work:
-
-- **Planning is synthetic.** The planner emits a fixed-shape plan that nothing adopts. Real outcome planning, plan adoption, moving the parent to `planning` and `running`, specialist selection and authority envelopes are not designed.
-- **Owner items from the companion delivery**: amendment 07 not individually approved; evidence is from Linux and Chrome 153, not the pinned Windows toolchain; nothing merged or deployed.
-- **Owner items from Slice 2**: delivery inspection; whether the unreviewed parts (file-level plan, web, harness) need review; residuals in its results record.
-- **Windows is unqualified** for Slices 2 and 3.
-
-## 4. Working notes for the next session
-
-- **Environment** (a fresh container has none of it): `uv venv /home/user/venv-uci --python 3.13 && uv pip install --python /home/user/venv-uci/bin/python -r requirements/dev.txt`; `cd web && PATH=/opt/node24/bin:$PATH npm ci`. Browser: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`. Keep `TMPDIR` short (Unix socket path limit), for example `/tmp/aven-o`.
-- **Private evidence** is not tracked. Extract, in order, into the repository root: `continuation_evidence_2026-11-13.zip`, `continuation_evidence_delta_2026-11-14.zip`, `continuation_evidence_delta_2026-11-15.zip`, `slice_02_evidence_2026-11-15.zip`, `slice_03_evidence_2026-11-16.zip`. Add `.superpowers/` to `.git/info/exclude`.
-- **Never** read or commit `.env`, `data/` or keys. The contract exporter creates a `data/` directory in the repository unless `DEEPTUTOR_HOME` points at a temporary directory.
-- **Models**: the owner's latest instruction is Fable 5.2 only, at medium or high effort. Account usage limits interrupted agents several times; resume an interrupted agent rather than starting a new one, and run one heavy agent at a time.
-- **Commits**: only to `work`; no force-push; the tree should not carry failing tests. A stop hook asks for commits whenever the tree is dirty; hold in-progress agent work until it passes.
-- **Owner preferences recorded this session**: do not over-plan; few, deep tests rather than broad suites; implement rapidly once decisions are made; put owner decisions in one concise round with a recommendation.
+S3-D1–D3 remain selected; S3-D3 already confirms the Slice 2 numeric fixtures. Delivery inspection and prior companion release/approval items remain. No new owner decision is needed merely to deliver this authorized closeout on the current machine. After qualification/owner inspection, the next planned programme work is **N4 design**, with its own D06 send ordering and D13 operation matrix. No N4 implementation, merge, deployment or real execution was performed.
