@@ -92,6 +92,196 @@
         "title": "AccessLost",
         "type": "object"
       },
+      "AccountingAttempt": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_no": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Attempt No",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "in_progress",
+              "reported",
+              "stopped_without_full_report",
+              "reported_later",
+              "reported_more_than_set_aside"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "scope_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "settled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/AccountingAttemptUnit"
+            },
+            "title": "Units",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scope_version",
+          "attempt_no",
+          "state",
+          "outcome",
+          "units"
+        ],
+        "title": "AccountingAttempt",
+        "type": "object"
+      },
+      "AccountingAttemptUnit": {
+        "additionalProperties": false,
+        "properties": {
+          "consumed": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Consumed",
+            "type": "integer"
+          },
+          "overrun": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Overrun",
+            "type": "integer"
+          },
+          "released": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Released",
+            "type": "integer"
+          },
+          "reserved": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "settled": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Settled",
+            "type": "integer"
+          },
+          "uncertain": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Uncertain",
+            "type": "integer"
+          },
+          "unit": {
+            "enum": [
+              "attempts",
+              "checkpoint_bytes",
+              "fixture_units"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "reserved",
+          "consumed",
+          "settled",
+          "uncertain",
+          "released",
+          "overrun"
+        ],
+        "title": "AccountingAttemptUnit",
+        "type": "object"
+      },
+      "AccountingUnitView": {
+        "additionalProperties": false,
+        "properties": {
+          "allowance": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Allowance",
+            "type": "integer"
+          },
+          "in_use_now": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "In Use Now",
+            "type": "integer"
+          },
+          "measured_by": {
+            "enum": [
+              "owner",
+              "work_report"
+            ],
+            "title": "Measured By",
+            "type": "string"
+          },
+          "overrun": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Overrun",
+            "type": "integer"
+          },
+          "remaining": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "set_aside_for_recovery": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Set Aside For Recovery",
+            "type": "integer"
+          },
+          "uncertain": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Uncertain",
+            "type": "integer"
+          },
+          "unit": {
+            "enum": [
+              "attempts",
+              "checkpoint_bytes",
+              "fixture_units"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "used": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unit",
+          "measured_by",
+          "allowance",
+          "used",
+          "in_use_now",
+          "uncertain",
+          "set_aside_for_recovery",
+          "remaining",
+          "overrun"
+        ],
+        "title": "AccountingUnitView",
+        "type": "object"
+      },
       "ActionPayload": {
         "properties": {
           "locale": {
@@ -9992,6 +10182,106 @@
           "url"
         ],
         "title": "ResolveRequest",
+        "type": "object"
+      },
+      "ResponsibilityAccountingView": {
+        "additionalProperties": false,
+        "properties": {
+          "accounting_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Accounting Revision",
+            "type": "integer"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountingAttempt"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "constraint": {
+            "anyOf": [
+              {
+                "enum": [
+                  "own_allowance",
+                  "shared"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Constraint"
+          },
+          "observed_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/HandoffParentCut"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "synthetic_exercise": {
+            "const": true,
+            "title": "Synthetic Exercise",
+            "type": "boolean"
+          },
+          "uncertain_resolution": {
+            "const": "original_work_report_only",
+            "default": "original_work_report_only",
+            "title": "Uncertain Resolution",
+            "type": "string"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/AccountingUnitView"
+            },
+            "title": "Units",
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "enum": [
+                "attempts_used_up",
+                "saved_progress_space_used_up",
+                "test_units_used_up",
+                "test_units_uncertain",
+                "overrun_recorded",
+                "shared_capacity_in_use",
+                "no_payer",
+                "more_than_one_payer"
+              ],
+              "type": "string"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "observed_at",
+          "synthetic_exercise",
+          "parent",
+          "accounting_revision",
+          "units",
+          "attempts",
+          "waiting",
+          "constraint"
+        ],
+        "title": "ResponsibilityAccountingView",
         "type": "object"
       },
       "ResponsibilityDetail": {
@@ -50581,6 +50871,155 @@
           }
         },
         "summary": "Detail",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{id}/accounting": {
+      "get": {
+        "operationId": "responsibility_v1_accounting_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityAccountingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Accounting",
         "tags": [
           "responsibilities"
         ]

@@ -140,10 +140,11 @@ const unitChecks = unitOrder.map(name =>
   object<AccountingUnit>({
     unit: one(name),
     measured_by: one(name === 'fixture_units' ? 'work_report' : 'owner'),
-    allowance: nonnegative,
+    allowance: positive,
     used: nonnegative,
     in_use_now: nonnegative,
-    uncertain: nonnegative,
+    // Only test units are reported by the work itself, so only they can be uncertain or set aside.
+    uncertain: name === 'fixture_units' ? nonnegative : one(0),
     // Recovery is only ever set aside for test units.
     set_aside_for_recovery: name === 'fixture_units' ? nonnegative : one(0),
     remaining: nonnegative,
@@ -184,7 +185,7 @@ const view = object<ResponsibilityAccounting>({
   observed_at: utc,
   synthetic_exercise: one(true),
   parent,
-  accounting_revision: nonnegative,
+  accounting_revision: positive,
   units: inOrder(unitChecks),
   attempts: list(attempt, 0, 100),
   waiting: set(
@@ -205,6 +206,8 @@ export function parseResponsibilityAccounting(v: unknown): ResponsibilityAccount
   if (!view(v)) return fail()
   // A try is open exactly while it is in progress.
   if (v.attempts.some(a => (a.state === 'open') !== (a.outcome === 'in_progress'))) fail()
+  // A constraint is named exactly when something is waiting.
+  if ((v.constraint === null) !== (v.waiting.length === 0)) fail()
   return v
 }
 

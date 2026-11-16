@@ -98,14 +98,20 @@ test('rejects extra keys and unknown units or reasons', () => {
     'no_payer',
     'more_than_one_payer',
   ]
-  for (const reason of reasons) assert.deepEqual(parsed({ waiting: [reason] }).waiting, [reason])
-  assert.throws(() => parsed({ waiting: ['payer_open_attempts_in_use'] }))
-  assert.throws(() => parsed({ waiting: ['worker_busy'] }))
-  assert.throws(() => parsed({ waiting: ['attempts_used_up', 'attempts_used_up'] }))
-  assert.throws(() => parsed({ waiting: 'attempts_used_up' }))
-  for (const constraint of ['own_allowance', 'shared', null])
-    assert.equal(parsed({ constraint }).constraint, constraint)
-  assert.throws(() => parsed({ constraint: 'payer' }))
+  const waiting = { constraint: 'shared' } // a constraint is named whenever something waits
+  for (const reason of reasons)
+    assert.deepEqual(parsed({ ...waiting, waiting: [reason] }).waiting, [reason])
+  assert.throws(() => parsed({ ...waiting, waiting: ['payer_open_attempts_in_use'] }))
+  assert.throws(() => parsed({ ...waiting, waiting: ['worker_busy'] }))
+  assert.throws(() => parsed({ ...waiting, waiting: ['attempts_used_up', 'attempts_used_up'] }))
+  assert.throws(() => parsed({ ...waiting, waiting: 'attempts_used_up' }))
+  for (const constraint of ['own_allowance', 'shared'])
+    assert.equal(parsed({ waiting: ['attempts_used_up'], constraint }).constraint, constraint)
+  assert.equal(parsed({ waiting: [], constraint: null }).constraint, null)
+  // The constraint is named exactly when something is waiting (the backend's own rule).
+  assert.throws(() => parsed({ waiting: [], constraint: 'own_allowance' }))
+  assert.throws(() => parsed({ waiting: ['no_payer'], constraint: null }))
+  assert.throws(() => parsed({ ...waiting, waiting: ['attempts_used_up'], constraint: 'payer' }))
   assert.throws(() => parsed({ constraint: undefined }))
   assert.throws(() => parsed({ attempts: [attemptRow({ state: 'closed' })] }))
   assert.throws(() => parsed({ attempts: [attemptRow({ outcome: 'fenced' })] }))
@@ -137,6 +143,13 @@ test('rejects extra keys and unknown units or reasons', () => {
   )
   assert.throws(() => parsed({ units: units(0, { set_aside_for_recovery: 1 }) }))
   assert.throws(() => parsed({ units: units(1, { set_aside_for_recovery: 1 }) }))
+  // The backend's own bounds: an allowance and a revision are at least 1, and only test units,
+  // which the work reports itself, can be uncertain.
+  assert.throws(() => parsed({ units: units(2, { allowance: 0 }) }))
+  assert.throws(() => parsed({ accounting_revision: 0 }))
+  assert.throws(() => parsed({ units: units(0, { uncertain: 1 }) }))
+  assert.throws(() => parsed({ units: units(1, { uncertain: 1 }) }))
+  assert.equal(parsed({ units: units(2, { uncertain: 15 }) }).units[2].uncertain, 15)
 })
 
 test('discards an older parent cut or lower revision', () => {

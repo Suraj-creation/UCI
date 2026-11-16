@@ -4,11 +4,13 @@ A separate ASGI application on its own 127.0.0.1 socket, never mounted on the
 public application. Before anything reaches the owner worker port, a request
 must name a registered worker, carry no user credential, fit the body cap and
 carry a valid HMAC signature with a sequence strictly greater than the last one
-accepted for its instance. Sequences are kept only for instances this
-listener said hello to (at most one live instance per registered worker); a
-challenge is single-use, one per worker, and expires after `queue_wait_ms`.
-Every response to a registered worker is signed,
-errors included; unknown workers and malformed headers get an unsigned 401.
+accepted for its instance. A command envelope must speak the protocol the store
+announced at hello (`worker_protocol_mismatch` otherwise, before the owner).
+Sequences are kept only for instances this listener said hello to (at most one
+live instance per registered worker); a challenge is single-use, one per
+worker, and expires after `queue_wait_ms`. Every response to a registered
+worker is signed, errors included; unknown workers and malformed headers get an
+unsigned 401.
 """
 
 from __future__ import annotations
@@ -59,6 +61,7 @@ _STATUS = {
     "parent_not_eligible": 409,
     "account_access_lost": 409,
     "invalid_request": 422,
+    "worker_protocol_mismatch": 422,
     "discovery_rate_limited": 429,
 }
 _clock = time.monotonic
@@ -283,6 +286,10 @@ class WorkerListenerApp:
                 if envelope is None or envelope.command.operation != _COMMANDS[operation]:
                     return exchange.error("invalid_request")
                 command_id = envelope.command_id
+                speaks = self._owner.worker_protocol
+                if speaks is not None and envelope.protocol_version != speaks:
+                    # The store's level fixes the protocol (1.0 below level 3, 1.1 at it).
+                    return exchange.error("worker_protocol_mismatch", command_id=command_id)
                 result = await self._owner.worker_command(proof, envelope)
                 status = 200 if result.outcome == "applied" else 409
                 return exchange.reply(status, _json(result.model_dump(mode="json")))

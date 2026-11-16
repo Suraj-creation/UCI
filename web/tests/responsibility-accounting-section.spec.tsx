@@ -226,8 +226,8 @@ it('explains each waiting reason without worker or lease words', async () => {
     ['test_units_uncertain', 'accountingWaitingTestUnitsUncertain', 'own_allowance'],
     ['overrun_recorded', 'accountingWaitingOverrunRecorded', 'own_allowance'],
     ['shared_capacity_in_use', 'accountingWaitingSharedCapacityInUse', 'shared'],
-    ['no_payer', 'accountingWaitingNoAccount', null],
-    ['more_than_one_payer', 'accountingWaitingMoreThanOneAccount', null],
+    ['no_payer', 'accountingWaitingNoAccount', 'shared'],
+    ['more_than_one_payer', 'accountingWaitingMoreThanOneAccount', 'shared'],
   ] as const
   const forbidden = /worker|lease|fence|payer|reserv/i
   const seen = new Set<string>()

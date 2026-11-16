@@ -16,10 +16,13 @@ from tests.responsibility.test_stream import stream
 
 ROOT = Path(__file__).resolve().parents[2]
 NEW_PATH = "/api/responsibilities/v1/responsibilities/{id}/planning-handoff"
+ACCOUNTING_PATH = "/api/responsibilities/v1/responsibilities/{id}/accounting"
 NEW_COMPONENTS = {
     "PlanningHandoffView", "HandoffParentCut", "HandoffAssignment", "HandoffAttempt",
     "HandoffProposal", "AttemptUsage", "CheckpointSummary", "SyntheticPlan", "SyntheticTrack",
     "PlanFixtureLimits", "TrackFixtureLimits",
+    # Slice 3: the accounting read and its parts.
+    "ResponsibilityAccountingView", "AccountingUnitView", "AccountingAttempt", "AccountingAttemptUnit",
 }
 # SHA-256 of canonical JSON of the committed pre-Slice-2 openapi.json (566 paths,
 # 377 component schemas), and of its ResponsibilityProtocolDocument schema.
@@ -174,12 +177,16 @@ def test_openapi_existing_paths_and_components_unchanged():
     assert render_contracts()["openapi.json"] == committed_text
     for document in (json.loads(committed_text), rendered_openapi()):
         schemas = document["components"]["schemas"]
-        assert NEW_PATH in document["paths"] and NEW_COMPONENTS <= schemas.keys()
-        operation = document["paths"][NEW_PATH]["get"]
-        assert operation["operationId"] == "responsibility_v1_planning_handoff_get"
-        assert operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith(
-            "/PlanningHandoffView")
-        del document["paths"][NEW_PATH]
+        assert {NEW_PATH, ACCOUNTING_PATH} <= document["paths"].keys() and NEW_COMPONENTS <= schemas.keys()
+        for path, operation_id, view in (
+            (NEW_PATH, "responsibility_v1_planning_handoff_get", "PlanningHandoffView"),
+            (ACCOUNTING_PATH, "responsibility_v1_accounting_get", "ResponsibilityAccountingView"),
+        ):
+            operation = document["paths"][path]["get"]
+            assert operation["operationId"] == operation_id
+            assert operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith(
+                "/" + view)
+            del document["paths"][path]
         for name in NEW_COMPONENTS:
             del schemas[name]
         # Everything else, every pre-existing path and component, is byte-identical.

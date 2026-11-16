@@ -7517,6 +7517,23 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/responsibilities/v1/responsibilities/{id}/accounting": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Accounting */
+    readonly get: operations["responsibility_v1_accounting_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/responsibilities/v1/responsibilities/{id}/planning-handoff": {
     readonly parameters: {
       readonly query?: never;
@@ -11194,6 +11211,77 @@ export interface components {
        * @constant
        */
       readonly protocol_version: "1.0";
+    };
+    /** AccountingAttempt */
+    readonly AccountingAttempt: {
+      /** Attempt No */
+      readonly attempt_no: number;
+      /**
+       * Outcome
+       * @enum {string}
+       */
+      readonly outcome:
+        | "in_progress"
+        | "reported"
+        | "stopped_without_full_report"
+        | "reported_later"
+        | "reported_more_than_set_aside";
+      /** Scope Version */
+      readonly scope_version: number;
+      /**
+       * State
+       * @enum {string}
+       */
+      readonly state: "open" | "settled";
+      /** Units */
+      readonly units: readonly components["schemas"]["AccountingAttemptUnit"][];
+    };
+    /** AccountingAttemptUnit */
+    readonly AccountingAttemptUnit: {
+      /** Consumed */
+      readonly consumed: number;
+      /** Overrun */
+      readonly overrun: number;
+      /** Released */
+      readonly released: number;
+      /** Reserved */
+      readonly reserved: number;
+      /** Settled */
+      readonly settled: number;
+      /** Uncertain */
+      readonly uncertain: number;
+      /**
+       * Unit
+       * @enum {string}
+       */
+      readonly unit: "attempts" | "checkpoint_bytes" | "fixture_units";
+    };
+    /** AccountingUnitView */
+    readonly AccountingUnitView: {
+      /** Allowance */
+      readonly allowance: number;
+      /** In Use Now */
+      readonly in_use_now: number;
+      /**
+       * Measured By
+       * @enum {string}
+       */
+      readonly measured_by: "owner" | "work_report";
+      /** Overrun */
+      readonly overrun: number;
+      /** Remaining */
+      readonly remaining: number;
+      /** Set Aside For Recovery */
+      readonly set_aside_for_recovery: number;
+      /** Uncertain */
+      readonly uncertain: number;
+      /**
+       * Unit
+       * @enum {string}
+       */
+      readonly unit: "attempts" | "checkpoint_bytes" | "fixture_units";
+      /** Used */
+      readonly used: number;
     };
     /** ActionPayload */
     readonly ActionPayload: {
@@ -15800,6 +15888,50 @@ export interface components {
       /** Url */
       readonly url: string;
     };
+    /** ResponsibilityAccountingView */
+    readonly ResponsibilityAccountingView: {
+      /** Accounting Revision */
+      readonly accounting_revision: number;
+      /** Attempts */
+      readonly attempts: readonly components["schemas"]["AccountingAttempt"][];
+      /** Constraint */
+      readonly constraint: ("own_allowance" | "shared") | null;
+      /** Observed At */
+      readonly observed_at: string;
+      readonly parent: components["schemas"]["HandoffParentCut"];
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /**
+       * Synthetic Exercise
+       * @constant
+       */
+      readonly synthetic_exercise: true;
+      /**
+       * Uncertain Resolution
+       * @default original_work_report_only
+       * @constant
+       */
+      readonly uncertain_resolution: "original_work_report_only";
+      /** Units */
+      readonly units: readonly components["schemas"]["AccountingUnitView"][];
+      /** Waiting */
+      readonly waiting: readonly (
+        | "attempts_used_up"
+        | "saved_progress_space_used_up"
+        | "test_units_used_up"
+        | "test_units_uncertain"
+        | "overrun_recorded"
+        | "shared_capacity_in_use"
+        | "no_payer"
+        | "more_than_one_payer"
+      )[];
+    };
     /** ResponsibilityDetail */
     readonly ResponsibilityDetail: {
       /** History */
@@ -18030,6 +18162,12 @@ export interface components {
 }
 export type SchemaAcceptedScope = components["schemas"]["AcceptedScope"];
 export type SchemaAccessLost = components["schemas"]["AccessLost"];
+export type SchemaAccountingAttempt =
+  components["schemas"]["AccountingAttempt"];
+export type SchemaAccountingAttemptUnit =
+  components["schemas"]["AccountingAttemptUnit"];
+export type SchemaAccountingUnitView =
+  components["schemas"]["AccountingUnitView"];
 export type SchemaActionPayload = components["schemas"]["ActionPayload"];
 export type SchemaActiveModelUpdate =
   components["schemas"]["ActiveModelUpdate"];
@@ -18466,6 +18604,8 @@ export type SchemaRenamePathRequest =
   components["schemas"]["RenamePathRequest"];
 export type SchemaRenameTagRequest = components["schemas"]["RenameTagRequest"];
 export type SchemaResolveRequest = components["schemas"]["ResolveRequest"];
+export type SchemaResponsibilityAccountingView =
+  components["schemas"]["ResponsibilityAccountingView"];
 export type SchemaResponsibilityDetail =
   components["schemas"]["ResponsibilityDetail"];
 export type SchemaResponsibilityErrorDetail =
@@ -35583,6 +35723,91 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["ResponsibilityDetail"];
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_accounting_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly dt_workspace?: string;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+        /** @description Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context"?: string;
+      };
+      readonly path: {
+        readonly id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityAccountingView"];
         };
       };
       /** @description Unauthorized */

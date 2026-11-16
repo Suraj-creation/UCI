@@ -22,6 +22,7 @@ def test_only_canonical_transport_and_resource_routes_are_registered() -> None:
         "/api/responsibilities/v1/snapshot",
         "/api/responsibilities/v1/responsibilities/{id}",
         "/api/responsibilities/v1/responsibilities/{id}/planning-handoff",
+        "/api/responsibilities/v1/responsibilities/{id}/accounting",
         "/api/responsibilities/v1/events",
         "/api/sessions",
         "/api/system/runtime",
