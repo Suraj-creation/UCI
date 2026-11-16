@@ -17,6 +17,10 @@ Options:
   --flood SECONDS             claim one handle, report `claimed` and wait for a
                               stdin line, then renew back to back, then release
   --probe KIND:ARG            after the guard: open:<path>, sqlite:<path> or connect:<port>
+  --claim-first HANDLE        the loop's first discovery returns only HANDLE, so the real loop
+                              claims it once (the receipt is logged as `claim`) whether or not
+                              discovery would offer it; later discoveries are real. Use only with
+                              a worker id whose earlier process has exited or been killed.
   --launch-child              unguarded launcher: start this fixture as a child, then wait
 """
 
@@ -52,6 +56,7 @@ def options(argv):
     parser.add_argument("--claim-command-id")
     parser.add_argument("--flood", type=float)
     parser.add_argument("--probe")
+    parser.add_argument("--claim-first")
     parser.add_argument("--launch-child", action="store_true")
     return parser.parse_args(argv)
 
@@ -106,6 +111,18 @@ def main(argv):
 
     class Link(client.Client):
         first_claim = True
+        claim_first = args.claim_first
+
+        def discover(self):
+            if self.claim_first is not None:
+                # One pass offering a handle discovery may skip: the claim goes through the real
+                # loop on the instance its own hello created (no second hello retires it).
+                handles, self.claim_first = [self.claim_first], None
+                report("discover", handles=handles, forced=True)
+                return handles
+            handles = super().discover()
+            report("discover", handles=handles, forced=False)
+            return handles
 
         def claim(self, assignment_id, command_id=None):
             if self.first_claim:
@@ -163,8 +180,9 @@ def main(argv):
             claimed = self.claimed
             payload = {"stale_twin": True, "seq": seq}
             try:
+                # At protocol 1.1 the write carries its cumulative count (seq); at 1.0 none is sent.
                 result = link.checkpoint(claimed["assignment_id"], claimed["attempt_no"], claimed["fence"],
-                                         seq, payload)
+                                         seq, payload, fixture_units=seq)
                 report("stale_write", outcome=result.get("outcome"), reason=result.get("reason"),
                        fence=claimed["fence"])
             except client.WorkerError as error:
@@ -210,7 +228,8 @@ def flood(link, seconds):
             renewals += 1
         except client.Refused:
             refused += 1
-    released = link.release(claimed["assignment_id"], claimed["attempt_no"], claimed["fence"])
+    # A flood writes no planning step, so its count is 0 (sent only at protocol 1.1).
+    released = link.release(claimed["assignment_id"], claimed["attempt_no"], claimed["fence"], fixture_units=0)
     report("flooded", renewals=renewals, refused=refused, released=released.get("outcome"),
            elapsed=round(time.monotonic() - started, 3))
     return 0

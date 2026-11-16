@@ -25,6 +25,8 @@ APP = ROOT / "tests/responsibility/evaluation_app.py"
 INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/companion_interaction_file_inventory_2026-11-12.json"
 # Slice 2 (planner handoff) inventory: its approved web creates also reach the private Next project.
 HANDOFF_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_02_file_inventory.json"
+# Slice 3 (whole-parent accounting) inventory: likewise for its approved web creates.
+ACCOUNTING_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_03_file_inventory.json"
 OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
 # Optional explicit browser location for hosts without the pinned Playwright build.
 BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
@@ -180,7 +182,7 @@ def project_bytes(root, relative):
 def approved_creates():
     # The approved inventory names every new frontend file explicitly. Those that
     # exist reach the projection even while untracked. No untracked-tree scan.
-    rows = [row for inventory in (INVENTORY, HANDOFF_INVENTORY)
+    rows = [row for inventory in (INVENTORY, HANDOFF_INVENTORY, ACCOUNTING_INVENTORY)
             for row in json.loads(inventory.read_text(encoding="utf-8"))["files"]]
     found = []
     for row in rows:
@@ -974,6 +976,35 @@ def handoff(phase, python, env):
         unprivileged_probe(python, env)
 
 
+ACCOUNTING_PHASES = ("accounting", "accounting-process")
+
+
+def accounting(phase, python, env):
+    """Slice 3 groups (design §14.3): junit and fail-on-skip as every other phase.
+
+    `accounting`: the pure, storage, owner, wire and http files on qualified storage.
+    `accounting-process`: the real-process file (Linux only), then, in its own fresh home,
+    the unchanged Slice 2 process group on a level 2 store (no accounting file), so the
+    harness shows the default deployment and its real-process suite still pass.
+    """
+    base = "tests/responsibility/"
+    if phase == "accounting-process" and not sys.platform.startswith("linux"):
+        # Kill evidence (SIGKILL, process groups) is Linux evidence only; never a pass elsewhere.
+        print(f"accounting-process: NOT RUN: kill evidence requires Linux (host {sys.platform})", flush=True)
+        raise SystemExit(2)
+    preflight(python, env)
+    if phase == "accounting":
+        names = ["domain", "ledger", "owner", "wire", "http"]
+    else:
+        names = ["process"]
+    tests(python, env, *(base + "test_accounting_" + n + ".py" for n in names),
+          "--confcutdir=" + base, "--require-qualified-storage")
+    if phase == "accounting-process":
+        with fresh_home() as home:
+            print("Phase accounting-process: level 2 store, Slice 2 handoff-process group", flush=True)
+            handoff("handoff-process", python, environment(home))
+
+
 def qualified_interpreter(path):
     if os.name == "nt":
         return path.resolve(strict=True)
@@ -989,7 +1020,7 @@ def qualified_interpreter(path):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser",
-                                       "handoff-browser", *HANDOFF_PHASES, "handoff"],
+                                       "handoff-browser", *HANDOFF_PHASES, "handoff", *ACCOUNTING_PHASES],
                    required=True)
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
@@ -1003,6 +1034,11 @@ def main():
             with fresh_home() as home:
                 print("Phase", phase, flush=True)
                 handoff(phase, python, environment(home))
+        return
+    if a.phase in ACCOUNTING_PHASES:
+        with fresh_home() as home:
+            print("Phase", a.phase, flush=True)
+            accounting(a.phase, python, environment(home))
         return
     with fresh_home() as home:
         env = environment(home)

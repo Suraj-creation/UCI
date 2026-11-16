@@ -193,7 +193,9 @@ class Group:
 class Deployment:
     """A harness-owned home, one store, an owner generation at a time, and workers."""
 
-    def __init__(self, python=sys.executable):
+    def __init__(self, python=sys.executable, bootstrap_args=("--handoff",)):
+        """`bootstrap_args`: the evaluation_app bootstrap options before `--listener-port N`
+        (Slice 3 passes `("--handoff", "--accounting")`); the default is the Slice 2 store."""
         import httpx
 
         self.python = python
@@ -211,7 +213,7 @@ class Deployment:
                 version_check_enabled=False, backend_port=self.http_port, backend_workers=1,
             )))
             (settings / "auth.json").write_text(json.dumps({"enabled": True, "cookie_secure": False}))
-            subprocess.run([python, APP, "bootstrap", "--handoff", "--listener-port", str(self.listener_port)],
+            subprocess.run([python, APP, "bootstrap", *bootstrap_args, "--listener-port", str(self.listener_port)],
                            cwd=REPO, env=self.env, check=True, capture_output=True, timeout=120)
             self.fixture = json.loads((self.root / "browser-fixture.json").read_text())
             self.handoff = json.loads((self.root / "handoff-fixture.json").read_text())

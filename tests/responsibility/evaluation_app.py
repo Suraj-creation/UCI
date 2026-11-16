@@ -19,6 +19,9 @@ COMPANION_PAIR = dict(profile_id="companion-eval", model_id="deterministic-v1")
 COMPANION_REPLY = "Deterministic evaluation reply. A test-only engine produced this text, not a model."
 # Slice 2 handoff fixture: the two registered synthetic planner workers.
 HANDOFF_WORKERS = ("w_alpha", "w_beta")
+# Slice 3 accounting fixture (design §12, DESIGN DECISION 24): alice and bob share one payer,
+# carol has her own; the bootstrap admin is allowlisted but belongs to no payer.
+ACCOUNTING_PAYERS = (("p_shared", ("alice", "bob")), ("p_solo", ("carol",)))
 
 
 def owned_home():
@@ -30,7 +33,7 @@ def owned_home():
     return home
 
 
-def bootstrap(home, mode="responsibility", listener_port=None):
+def bootstrap(home, mode="responsibility", listener_port=None, accounting=False):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
     from deeptutor.services import auth
@@ -40,7 +43,11 @@ def bootstrap(home, mode="responsibility", listener_port=None):
     if not auth.AUTH_ENABLED or auth.POCKETBASE_ENABLED or not auth.is_first_user():
         raise RuntimeError("Expected an empty native authentication store")
     accounts = []
-    for name, role in [("bootstrap", "admin"), ("alice", "user"), ("bob", "user")]:
+    names = [("bootstrap", "admin"), ("alice", "user"), ("bob", "user")]
+    if accounting:
+        # Created with the others, before the marker: allowlisted, fingerprint fixed at creation.
+        names.append(("carol", "user"))
+    for name, role in names:
         password = secrets.token_urlsafe(24)
         auth.add_user(name, password, role=role)
         credential = auth.authenticate(name, password)
@@ -60,6 +67,11 @@ def bootstrap(home, mode="responsibility", listener_port=None):
         write_handoff_registration(home, marker, listener_port)
     fixture = dict(alice=accounts[1], bob=accounts[2], workspaces=workspaces,
                    instance=marker["instance_id"])
+    if accounting:
+        fixture["carol"] = accounts[3]
+        # The allowlisted account with no payer (admin role): its work is refused `payer_unresolved`.
+        fixture["no_payer"] = accounts[0]
+        write_accounting_file(home, marker, {account["username"]: account["uid"] for account in accounts})
     if mode == "companion":
         fixture["companion"] = seed_companion(accounts[1]["uid"])
     with (home / "browser-fixture.json").open("x", encoding="utf-8") as output:
@@ -94,6 +106,25 @@ def write_handoff_registration(home, marker, listener_port):
         workers={worker["worker_id"]: worker["secret"] for worker in registration["workers"]},
     ))
     print("Wrote handoff registration for", list(HANDOFF_WORKERS), "port", listener_port)
+
+
+def write_accounting_file(home, marker, uids):
+    """The operator act for a level 3 store: accounting.json (0600 in a 0700 directory).
+
+    Written before the owner's first start, with the accepted evaluation numbers
+    (conftest ACCOUNTING_PARENT / ACCOUNTING_ATTEMPT) and the fixture payers.
+    """
+    from deeptutor.services.responsibility.config import accounting_path, registration_path
+    from tests.responsibility.conftest import accounting_file, accounting_payer
+
+    registration = json.loads(registration_path(home).read_text(encoding="utf-8"))
+    payers = [accounting_payer(payer_id, *(uids[name] for name in members))
+              for payer_id, members in ACCOUNTING_PAYERS]
+    path = accounting_path(home)
+    path.parent.mkdir(mode=0o700, exist_ok=False)
+    os.chmod(path.parent, 0o700)
+    private_file(path, accounting_file(marker, registration, payers))
+    print("Wrote accounting file with payers", [payer_id for payer_id, _ in ACCOUNTING_PAYERS])
 
 
 def seed_companion(alice_uid):
@@ -457,6 +488,8 @@ def make_app(home, mode="responsibility", observations=None, handoff=False):
                 observations.listener = list(listener.address)
                 observations.note("lifecycle", "listener_started")
                 print("Handoff listener bound", json.dumps(list(listener.address)), flush=True)
+                if owner.accounting_enabled:
+                    print("Accounting store (level 3) bound", flush=True)
             yield
         finally:
             if listener is not None:
@@ -618,6 +651,8 @@ if __name__ == "__main__":
     # Slice 2: a version 2 store (registration before the first start) and its listener.
     parser.add_argument("--handoff", action="store_true")
     parser.add_argument("--listener-port", type=int)
+    # Slice 3: a level 3 store (registration and accounting file before the first start).
+    parser.add_argument("--accounting", action="store_true")
     args = parser.parse_args()
     if args.handoff and args.mode != "responsibility":
         parser.error("--handoff applies to the responsibility mode")
@@ -625,9 +660,13 @@ if __name__ == "__main__":
         parser.error("--listener-port applies to bootstrap --handoff")
     if args.handoff and args.action == "bootstrap" and args.listener_port is None:
         parser.error("bootstrap --handoff requires --listener-port")
+    if args.accounting and not (args.handoff and args.action == "bootstrap"):
+        parser.error("--accounting applies to bootstrap --handoff")
     home = owned_home()
     if args.action == "bootstrap":
-        if args.handoff:
+        if args.accounting:
+            bootstrap(home, args.mode, args.listener_port, accounting=True)
+        elif args.handoff:
             bootstrap(home, args.mode, args.listener_port)
         else:
             bootstrap(home, args.mode)
