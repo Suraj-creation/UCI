@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, datetime, timedelta
 import hashlib
 import json
@@ -17,6 +17,8 @@ from types import MappingProxyType
 
 from pydantic import TypeAdapter
 
+from .accounting import AccountingTerms, validate_terms
+from .accounting_models import PayerResolution
 from .handoff_models import WorkerID
 from .ledger import HandoffLimits, LedgerLimits, SQLiteRuntime
 from .models import NativeUID, ScopeAuthority, UtcTimestamp, UUID4String
@@ -304,7 +306,10 @@ def registration_path(home: Path) -> Path:
 
 def qualify_handoff_registration(home: Path) -> Path | None:
     """The registration file path, or None when absent; refuses links and loose modes."""
-    path = registration_path(home)
+    return _qualify_operator_file(registration_path(home))
+
+
+def _qualify_operator_file(path: Path) -> Path | None:
     directory = path.parent
     if not os.path.lexists(directory) or (directory.is_dir() and not directory.is_symlink() and not os.path.lexists(path)):
         return None
@@ -378,3 +383,55 @@ def read_registration(home: Path, profile: EvaluationProfile) -> HandoffRegistra
     return HandoffRegistration(
         digest, store_id, instance_id, data["listener_port"], ids, limits, MappingProxyType(secrets)
     )
+
+
+@dataclass(frozen=True)
+class AccountingBinding:
+    """Validated operator accounting file (schema level 3); the digest is pinned."""
+
+    digest: str
+    terms: AccountingTerms
+
+    def resolve(self, account_id: str) -> PayerResolution:
+        """The account's payer from the pinned terms: one payer, none, or more than one."""
+        found = [p.payer_id for p in self.terms.payers if account_id in p.member_account_ids]
+        if len(found) == 1:
+            return PayerResolution(status="payer", payer_id=found[0])
+        return PayerResolution(status="ambiguous" if found else "none", payer_id=None)
+
+
+def accounting_path(home: Path) -> Path:
+    # A sibling of the registration directory; the application never writes it.
+    return home / "data" / "system" / "aven-accounting" / "accounting.json"
+
+
+def qualify_accounting_file(home: Path) -> Path | None:
+    """The accounting file path, or None when absent; refuses links and loose modes."""
+    return _qualify_operator_file(accounting_path(home))
+
+
+def read_accounting(
+    home: Path, profile: EvaluationProfile, registration: HandoffRegistration | None
+) -> AccountingBinding | None:
+    """Read and validate the closed accounting file that extends this registration."""
+    path = qualify_accounting_file(home)
+    if path is None:
+        return None
+    if registration is None:
+        raise ProfileError("accounting_requires_handoff")
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(65537)
+        if len(raw) > 65536:
+            raise ValueError("oversized accounting file")
+        data = json.loads(raw, object_pairs_hook=_unique, parse_constant=_finite)
+        # Bounds are validated operator inputs, not compared with code constants.
+        terms = validate_terms(data, asdict(registration.limits), profile.uids)
+        digest = hashlib.sha256(_canonical(data).encode()).hexdigest()
+    except (ValueError, OSError, TypeError, KeyError, RecursionError):
+        raise ProfileError("invalid_accounting_file") from None
+    if (terms.store_id, terms.instance_id, terms.registration_digest) != (
+        profile.store_id, profile.authority.instance_id, registration.digest
+    ):
+        raise ProfileError("accounting_binding_mismatch")
+    return AccountingBinding(digest, terms)

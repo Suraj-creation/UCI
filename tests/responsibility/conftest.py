@@ -113,3 +113,58 @@ def write_registration(tmp_path):
         os.chmod(path, 0o600)
         return path
     return write
+
+
+# Slice 3 accounting file helpers (beside the unchanged registration helpers).
+# The owner-accepted evaluation numbers (S3-D3); operator inputs, not code constants.
+
+import hashlib as _hashlib
+
+ACCOUNTING_PARENT = {
+    "attempts": 4, "checkpoint_bytes": 1048576, "fixture_units": 40,
+    "fixture_units_recovery_reserve": 8,
+}
+ACCOUNTING_ATTEMPT = {"attempts": 1, "checkpoint_bytes": 278528, "fixture_units": 16}
+
+
+def accounting_payer(payer_id, *members, open_attempts=1, fixture_units=48):
+    return {"payer_id": payer_id, "member_account_ids": list(members),
+            "ceilings": {"open_attempts": open_attempts, "fixture_units": fixture_units}}
+
+
+def accounting_file(marker, registration, payers=None):
+    """Closed accounting object bound to a marker dict and the registration dict it extends.
+
+    Without `payers`, one payer `p_shared` holds every marker account.
+    """
+    canonical = json.dumps(registration, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return {
+        "profile": "evaluation-v1-accounting",
+        "store_id": marker["store_id"], "instance_id": marker["instance_id"],
+        "registration_digest": _hashlib.sha256(canonical.encode()).hexdigest(),
+        "parent": dict(ACCOUNTING_PARENT), "attempt": dict(ACCOUNTING_ATTEMPT),
+        "payers": list(payers) if payers is not None
+        else [accounting_payer("p_shared", *marker["synthetic_uids"])],
+    }
+
+
+@pytest.fixture
+def write_accounting(tmp_path):
+    """Write accounting.json (0600 in a 0700 directory) for a written marker and registration."""
+    def write(marker_path, data=None, **overrides):
+        if not isinstance(data, str):
+            if data is None:
+                marker = json.loads(Path(marker_path).read_text(encoding="utf-8"))
+                registration = json.loads(
+                    (tmp_path / "data/system/aven-handoff/registration.json").read_text(encoding="utf-8")
+                )
+                data = accounting_file(marker, registration)
+            data = json.dumps({**data, **overrides})
+        directory = tmp_path / "data/system/aven-accounting"
+        directory.mkdir(parents=True, exist_ok=True)
+        os.chmod(directory, 0o700)
+        path = directory / "accounting.json"
+        path.write_text(data, encoding="utf-8")
+        os.chmod(path, 0o600)
+        return path
+    return write

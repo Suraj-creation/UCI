@@ -18,11 +18,13 @@ import time
 from uuid import uuid4
 
 from .access import DEFINITE_DENIALS, AccessError, NativeAccess
+from .accounting_models import PayerResolution
 from .arbitration import CONTROL, ControlBusy
 from .config import (
     ProfileError,
     preflight,
     qualify_storage,
+    read_accounting,
     read_profile,
     read_registration,
     record_initialization,
@@ -80,28 +82,38 @@ class _Lifetime:
                 raise OwnerError("owner_busy") from None
             raise
 
-    def bind(self, profile, registration=None):
+    def bind(self, profile, registration=None, accounting=None):
         # Byte zero is the live kernel lock on Windows. The retained fingerprint
         # after it prevents a restarted profile from extending dates or membership.
-        # A version 2 store also retains the registration digest after it; a
-        # version 1 lock still ends right after the fingerprint.
+        # A version 2 store also retains the registration digest after it, and a
+        # level 3 store the accounting digest after that; a version 1 lock still
+        # ends right after the fingerprint.
         self.handle.seek(1)
         fingerprint = profile.authority.evaluation_profile_fingerprint.encode("ascii")
         digest = b"" if registration is None else registration.digest.encode("ascii")
+        pinned = b"" if accounting is None else accounting.digest.encode("ascii")
         stored = self.handle.read(64)
-        tail = self.handle.read(65)
+        tail = self.handle.read(129)
         if not stored and not tail and profile.initialization == "fresh":
             self.handle.seek(0, os.SEEK_END)
             if self.handle.tell() == 0:
                 self.handle.write(b"\0")
-            self.handle.write(fingerprint + digest)
+            self.handle.write(fingerprint + digest + pinned)
             os.fsync(self.handle.fileno())
         elif profile.initialization == "fresh" or stored != fingerprint:
             raise OwnerError("profile_binding_mismatch")
-        elif tail != digest:
+        elif tail != digest + pinned:
+            # The registration part keeps its Slice 2 mapping; only a matching
+            # registration part with a differing accounting part is level 3's.
+            if (
+                registration is not None
+                and tail[:64] == digest
+                and (accounting is not None or len(tail) == 128)
+            ):
+                raise OwnerError("accounting_binding_mismatch")
             raise OwnerError(
                 "handoff_registration_mismatch"
-                if registration is not None or len(tail) == 64
+                if registration is not None or len(tail) in (64, 128)
                 else "profile_binding_mismatch"
             )
 
@@ -174,6 +186,7 @@ class ResponsibilityOwner:
         # Planner handoff (version 2 store only); all state below is owner-thread.
         self._monotonic = time.monotonic
         self._registration = None
+        self._accounting = None  # level 3: the pinned AccountingBinding
         self._handoff_ready = False
         self._worker_pending = 0
         self._leases = None
@@ -186,6 +199,17 @@ class ResponsibilityOwner:
     @property
     def handoff_enabled(self) -> bool:
         return self._handoff_ready and self._reason is None and not self._closing
+
+    @property
+    def accounting_enabled(self) -> bool:
+        return self.handoff_enabled and self._accounting is not None
+
+    @property
+    def worker_protocol(self) -> str | None:
+        """The store level's worker protocol ("1.1" at level 3), None without handoff."""
+        if not self.handoff_enabled:
+            return None
+        return "1.1" if self._accounting is not None else "1.0"
 
     def handoff_binding(self):
         """The validated registration (with secrets) for the private listener only."""
@@ -258,7 +282,10 @@ class ResponsibilityOwner:
             if pending and readonly:
                 raise OwnerError("store_initialization_incomplete")
             registration = read_registration(self._home, profile)
-            lifetime.bind(profile, registration)
+            # The level is chosen by which operator files exist; an accounting
+            # file without a registration refuses (accounting_requires_handoff).
+            accounting = read_accounting(self._home, profile, registration)
+            lifetime.bind(profile, registration, accounting)
             if fresh:
                 record_initialization(directory, data, "pending")
             with self._ledger_context():
@@ -272,11 +299,13 @@ class ResponsibilityOwner:
                     initialize=fresh or pending,
                     read_only=readonly,
                     handoff=registration,
+                    accounting=accounting,
                 )
             if fresh or pending:
                 record_initialization(directory, data, "ready")
             if registration is not None:
                 self._registration = registration
+                self._accounting = accounting
                 self._leases = LeaseTable(registration.limits.lease_ms)
                 if not readonly:
                     # Worker commands are refused until every attempt of an
@@ -442,6 +471,8 @@ class ResponsibilityOwner:
             if job.action == "planning_handoff":
                 leases = self._leases.snapshot(self._monotonic()) if self._leases else {}
                 args = (*args, leases, readonly)
+            elif job.action == "responsibility_accounting":
+                args = (*args, readonly)
             with self._ledger_context():
                 try:
                     result = getattr(self._ledger, job.action)(actor, *args)
@@ -468,7 +499,8 @@ class ResponsibilityOwner:
     # one at a time on their own counter, never using Slice 1 queue capacity.
 
     def _check_registration(self, profile):
-        """Per-operation re-read: absent for version 1, the started digest for 2."""
+        """Per-operation re-read: absent for version 1, the started digest for 2,
+        and the accounting file absent below level 3, its started digest at 3."""
         try:
             found = read_registration(self._home, profile)
             digest = found and found.digest
@@ -476,6 +508,13 @@ class ResponsibilityOwner:
             digest = "invalid"
         if digest != (self._registration and self._registration.digest):
             raise ProfileError("handoff_registration_mismatch")
+        try:
+            found = read_accounting(self._home, profile, self._registration)
+            digest = found and found.digest
+        except ProfileError:
+            digest = "invalid"
+        if digest != (self._accounting and self._accounting.digest):
+            raise ProfileError("accounting_binding_mismatch")
 
     def _drop(self, keys):
         if self._leases is not None and keys:
@@ -699,6 +738,13 @@ class ResponsibilityOwner:
             "planning_handoff", proof, responsibility_id, reviewed_context=reviewed_context
         )
 
+    async def accounting(self, proof, responsibility_id, reviewed_context=None):
+        """ResponsibilityAccountingView or None (unknown or cross-scope); never
+        writes. Below level 3 the ledger refuses `accounting_unsupported`."""
+        return await self._submit(
+            "responsibility_accounting", proof, responsibility_id, reviewed_context=reviewed_context
+        )
+
     async def worker_hello(self, worker_id) -> HelloResult:
         """Mint and store a worker instance; earlier instances of that worker retire."""
 
@@ -772,6 +818,14 @@ class ResponsibilityOwner:
             worker = self._checked_worker(proof)
             command = WorkerCommandEnvelope.model_validate(envelope.model_dump(mode="json"))
             identity = self._ledger.assignment_identity(command.command.assignment_id)
+            # Level 3: the payer comes from the pinned file for the parent's
+            # account, resolved before the ledger; never from worker input.
+            payer = {}
+            if self._accounting is not None and command.command.operation == "claim":
+                payer["payer"] = (
+                    self._accounting.resolve(identity[0]) if identity is not None
+                    else PayerResolution(status="none", payer_id=None)
+                )
 
             def execute(denied):
                 now = self._monotonic()
@@ -780,7 +834,7 @@ class ResponsibilityOwner:
                     outcome = self._ledger.worker_execute(
                         worker, command, self._leases.expired(now), denied,
                         self._leases.snapshot(now), discovery_calls=calls,
-                        renewals=dict(self._renewals),
+                        renewals=dict(self._renewals), **payer,
                     )
                 except LedgerError:
                     raise
@@ -788,6 +842,7 @@ class ResponsibilityOwner:
                     job.write_may_have_applied = True
                     raise
                 job.write_may_have_applied = True
+                # Every attempt the ledger closed, overrun closures included.
                 self._drop(outcome.closed)
                 if outcome.granted is not None:
                     key, fence, holder = outcome.granted
