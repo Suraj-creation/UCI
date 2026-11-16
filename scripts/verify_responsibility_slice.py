@@ -646,6 +646,7 @@ COMPANION_PROJECTS = ("companion-desktop", "companion-mobile")
 # Each scenario starts one panel turn and three ordinary-composer turns (IndexedDB commit and two stale aborts).
 COMPANION_TURNS_PER_PROJECT = 4
 HANDOFF_PROJECTS = ("handoff-desktop", "handoff-mobile")
+ACCOUNTING_PROJECTS = ("accounting-desktop", "accounting-mobile")
 
 
 class WorkerGroup(PosixGroup):
@@ -771,13 +772,13 @@ class HandoffControls:
             raise RuntimeError("Worker groups did not stop: " + "; ".join(failures))
 
 
-def browser(python, env, home, companion=False, handoff=False):
+def browser(python, env, home, companion=False, handoff=False, accounting=False):
     reject_dotenv()
     if env.get("PW_CHROMIUM_PATH") and not os.path.isfile(env["PW_CHROMIUM_PATH"]):
         raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
     # Only the explicit opt-in phase starts the separate companion fixture mode.
     fixture_args = ["--mode", "companion"] if companion else []
-    projects = (COMPANION_PROJECTS if companion else
+    projects = (COMPANION_PROJECTS if companion else ACCOUNTING_PROJECTS if accounting else
                 HANDOFF_PROJECTS if handoff else ("responsibilities-desktop", "responsibilities-mobile"))
     evidence = Path(tempfile.mkdtemp(prefix="aven-browser-evidence-")).resolve()
     print("Retained browser evidence", evidence, flush=True)
@@ -792,6 +793,9 @@ def browser(python, env, home, companion=False, handoff=False):
             listener_port = port()
         bootstrap_args = ["--handoff", "--listener-port", str(listener_port)]
         serve_args = ["--handoff"]
+        if accounting:
+            # A level 3 store: the accounting file (and carol, payers p_shared and p_solo) before the first start.
+            bootstrap_args.append("--accounting")
     backend_base = f"http://127.0.0.1:{backend_port}"
     frontend_base = f"http://127.0.0.1:{frontend_port}"
     settings = home / "data/user/settings"
@@ -901,6 +905,11 @@ def browser(python, env, home, companion=False, handoff=False):
             raise RuntimeError(f"Browser acceptance failed. Inspect {result}")
         if controls:
             controls.verify()
+    if accounting:
+        # The same real workers and signals as the handoff scenario; the store must really be level 3.
+        if "Accounting store (level 3) bound" not in (evidence / "backend-1.log").read_text(errors="replace"):
+            raise RuntimeError(f"The backend did not bind a level 3 accounting store. Inspect {evidence}")
+        print("Confirmed level 3 accounting store", flush=True)
     if handoff:
         # The owner has exited: its summary is the final word on outbound sockets,
         # owner-side process creation and the listener/owner shutdown order.
@@ -1020,7 +1029,8 @@ def qualified_interpreter(path):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser",
-                                       "handoff-browser", *HANDOFF_PHASES, "handoff", *ACCOUNTING_PHASES],
+                                       "handoff-browser", "accounting-browser", *HANDOFF_PHASES, "handoff",
+                                       *ACCOUNTING_PHASES],
                    required=True)
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
@@ -1042,7 +1052,7 @@ def main():
         return
     with fresh_home() as home:
         env = environment(home)
-        if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser"):
+        if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser", "accounting-browser"):
             preflight(python, env)
         base = "tests/responsibility/"
         if a.phase == "model":
@@ -1062,6 +1072,12 @@ def main():
                 print(f"handoff-browser: NOT RUN: kill evidence requires Linux (host {sys.platform})", flush=True)
                 raise SystemExit(2)
             browser(python, env, home, handoff=True)
+        elif a.phase == "accounting-browser":
+            if not sys.platform.startswith("linux"):
+                # SIGKILL of a process group is Linux evidence; never a pass elsewhere.
+                print(f"accounting-browser: NOT RUN: kill evidence requires Linux (host {sys.platform})", flush=True)
+                raise SystemExit(2)
+            browser(python, env, home, handoff=True, accounting=True)
         else:
             browser(python, env, home, a.phase == "companion-browser")
 
