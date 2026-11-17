@@ -150,3 +150,26 @@ An uncertain amount clears only by a late report from the original live instance
 ## Slice 3 review-fix evidence update — 2026-11-16
 
 The [N3 results](implementation/slice_03_results.md) replace the earlier pending-results descriptions with actual evidence and retained environment blockers. Focused regressions and independent probes support the existing partial D10, LOCAL-W05/W08/W12, GF-06, REL-06/07/08 and DOM-Q05/06 assertions for synthetic units. They add setup/capacity distinction, durable one-time accounting evidence at operational exhaustion, non-overrun payer conservation, original-instance final reporting and receipt/closure tamper detection. They do not close a full requirement, a real-cost class, a grant leg, an acceptance scenario, or the unavailable Linux process/browser gates.
+
+## Slice 4 subordinate traceability — 2026-11-16
+
+N4 is now implemented under [selected owner decisions](implementation/slice_04_owner_decisions_2026-11-16.md); [results](implementation/slice_04_results.md) distinguishes intermediate failures, final gates and deferred qualification. The full programme's requirements retain their existing status.
+
+| Boundary | N4 subordinate evidence | Remaining qualification |
+| --- | --- | --- |
+| D06 / control and final handoff | Same-G current authority, atomic consume/reserve/admission, COMMIT then finite exact accepted-write permit; controls first; no provider wait under G/SQL; before/after invocation expiry and profile-withdrawal fixtures | Every real adapter's irreversible handoff, native source coherence outside the selected intact-host assumptions, distributed/restore fencing |
+| D13 / consequential approval | Native responsibility HTTP exact-payload/context decisions for each fake message/document; original-session RAM witness, bounded TTL/capacity, single consume, invalidation and historical read-only decisions | Chat/voice/linked-channel parity, standing authority, real recipient/file/security/money operations |
+| D10 / LOCAL-W05/W08/W12 (metered test units only) | Combined original planning/content/preparation/effect/recovery charges against the same parent/payer pins; protected recovery inside48, attributed incidents and no refill on revision/retry/review | Tokens/money/elapsed and every real cost class, children/delegation/standing-policy budgets |
+| REL-06/07/08 and GF-06 (existing legs) | All-or-none canonical admission, independent evidence dimensions, raw malformed no-op, exact integer headroom/recomputed retained verification, immutable original receipts and no unknown resend | Full real-provider stop/usage qualification and operational availability/power-loss/restore proof |
+| DOM-Q05/06 / bounded original recovery | Current account/permission/expiry, same original identity, duplicate/replayed/altered-RID evidence, bounded recovery exhaustion and conservative unknowns | Full DOM-Q13/B-LR04 recovery guarantees, absent-original resolution and real provider reconciliation |
+| UI and privacy | Inert complete typed review, native scoped historical action/review inspection, decimal strings, parent-local public audit and parent-only recovery balance; generic shared contention only | All-product UX/language/hardware/channel acceptance; full A–G scenarios |
+
+The result is a controlled fake-provider vertical slice. Parent lifecycle remains tracking-only (`waiting / execution_unavailable`, `execution_supported=false`). Linux deferral is an explicit environment decision, not a pass or a waiver. Tests/source presence and a conditional source-review verdict are not a final whole-slice release claim.
+
+## N4 verified implementation closeout — 2026-11-17
+
+This dated entry supersedes the earlier N4 in-progress status, while retaining historical failures. The selected fake-provider path is implemented in commits `7efcc03080cad3e6790d4808cce1a8e92d7368db` and `4b1c6f1315db29d4d3f7dba9f560dce99b5f97b4`. Current85-file source-set `c13c8c5a4364c0bba835c7d39e2386928c861e6d18f81905f7efbeb1be258ebf` has independent source approval with0 open Critical/Important/Minor findings. Exact outcomes and boundaries are in [N4 results](implementation/slice_04_results.md).
+
+All130 N4-file cases pass inside the full backend run; public `effects`113/113, Windows native17/17 and desktop/Pixel7 browser2/2 pass. Existing interface/DDL/turn hashes, architecture/imports, lint/localization, production build and all unchanged budgets pass. Full backend832/23 skipped/9 failed and API1,133/23 skipped/11 failed retain all baseline-reproduced Windows/optional failures. Exact full npm checks remain failed, last1,317 pass/1 unresolved settings-test timeout; separate stages are not relabelled a full pass. Legacy lifecycle browser and companion qualification also retain their actual failures. Linux-only qualification is deferred, not waived.
+
+The offline native-to-fake-effect diagnostic passed. Exactly one authorized Azure SDK request returned HTTP400 before producing a draft; retries were disabled and no second request was made. No live product provider, real user effect, N5–N9, merge or deployment was activated. Parent lifecycle remains `waiting / execution_unavailable`, `execution_supported=false`. Individual N4 acceptance IDs and the broader COMP01 blocker are recorded without closing whole A–G scenarios or real-provider requirements.

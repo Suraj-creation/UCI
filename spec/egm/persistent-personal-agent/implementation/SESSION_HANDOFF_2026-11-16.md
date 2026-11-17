@@ -1,85 +1,54 @@
-# AVEN session handoff — 2026-11-16, N3 closeout
+# AVEN session handoff — N4 verified implementation, 2026-11-17
 
-Branch `work`, checkout `C:/Users/Govin/Desktop/deeptutor/DeepTutor-work`, remote `origin` = `https://github.com/Suraj-creation/UCI.git`. Code/contract/test fix commit **`5838613a08f4e0d8171a581b1ce6f6a9e8f6d2c2`**; this handoff travels with the documentation-only results/ledger/workflow follow-up. The controller delivers both commits with a normal push to `origin/work` and verifies the actual tip/clean tree afterwards. Verify branch/HEAD/upstream again when resuming; never assume the old container path or force-push.
+**N4 fake-provider implementation is complete and independently reviewed; its approved Windows fake/native path is verified. Broader qualification has documented blockers.** This is not whole-AVEN or production readiness. No N5–N9 implementation, live product provider, main merge or deployment was started.
 
-Read [Slice 3 results](slice_03_results.md) first, then [programme ledger](../programme/PROGRAMME_LEDGER.md). The previous pre-fix handoff is preserved in Git at `c6d126c07a2ac7a3ee3a49cec0f24385a978aa05`; its pending-fix instructions are historical, not the next task.
+Checkout `C:/Users/Govin/Desktop/deeptutor/DeepTutor-work`, branch `work`, origin `https://github.com/Suraj-creation/UCI.git`. Baseline `a4b251ec219007761625c95c3637a6c02c01b559`; reviewed design-doc commit `7bd35d0afb5ee7774dc1bf26ce16244b631b55d6`. Implementation commits:
 
-## Current state
+- `7efcc03080cad3e6790d4808cce1a8e92d7368db`: trusted fake effects, native exact approval, shared accounting, worker/API/UI/contracts.
+- `4b1c6f1315db29d4d3f7dba9f560dce99b5f97b4`: Windows process/browser evidence, bounded inspection recovery and manual diagnostic.
 
-- Slice 1 responsibility tracking, companion C1–C6 and Slice 2 synthetic handoff remain implemented. Their earlier approvals/evidence are historical and are not new final-tree qualification.
-- **N3 implementation, A–F review corrections, contracts, results and tracking records are complete.** Fresh independent review found an additional lost-claim-reply identity edge; it was reproduced, fixed and independently re-verified. Final fix-review outcome: 0 open Critical/Important/Minor production findings.
-- **Qualification is incomplete/deferred.** The owner explicitly instructed: "for now do over this machine later i will change". Finish/deliver on this Windows machine; Linux qualification waits for the environment change, not a waiver. The companion browser gate failed here and remains unresolved.
-- The parent stays **`waiting / execution_unavailable`**, and **`execution_supported=false`**. There is no real AVEN model/provider/tool/computer/effect execution, no adopted plan, and no real cost-control qualification.
-- N4–N9 and operations are not implemented. **N4 is next planned; do not mistake that for design approval or an implementation started here.**
+Final records delivery is in progress; the latest fetch observed `origin/work=a4b251ec2`, local3 ahead/0 behind. A normal push and actual clean/remote receipt must be verified before closing delivery. Never reset, clean, rewrite history or force-push.
 
-## Recovery and evidence
+Read [N4 results](slice_04_results.md), [verification manifest](slice_04_verification_manifest_2026-11-16.json), [independent review](slice_04_implementation_review_2026-11-16.md), [owner decisions](slice_04_owner_decisions_2026-11-16.md), [design](slice_04_effects_design_2026-11-16.md) and [plan/inventory](slice_04_effects_plan_2026-11-16.md). Private details: `.superpowers/sdd/slice_04_effects/PROGRESS.md` and `windows-evidence-summary.json`. No prior-provider agent session is assumed resumed.
 
-The local tree was clean at `9e441321ec0d0222668a0a5d9ed3672665500eb9`; verified fetch found 0 ahead/53 behind, then safely fast-forwarded to `c6d126c07a2ac7a3ee3a49cec0f24385a978aa05`. No partial tracked review-agent changes existed, no earlier-provider session was resumed, and no user work was discarded.
+## Authority and implemented boundary
 
-All five evidence ZIPs are now **tracked**, despite the old handoff's private/untracked wording. Their CRCs were verified and they were restored in order: November 13 continuation, November 14 delta, November 15 delta, Slice 2, Slice 3. Three differing extracted files were backed up before overlay. `.superpowers/` stays ignored through `.git/info/exclude`.
+The owner selected guarded approve-and-run, explicit native human approval for every supported fake action, and eight protected recovery units inside payer48 (40 forward), with the parent40/eight-protected/four-attempt/1MiB and shared one-slot limits retained. No revision/retry/review refill or unknown resend exists. One owner/guard/connection performs atomic consume/reserve/admission, COMMIT, finite exact acceptance and off-owner completion. Original-session witnesses stay RAM-only; final acceptance rechecks current authority. Original-only recovery retains unknowns, independent outcome/usage/stop facts, conservative incidents and quarantine.
 
-New local evidence (not in those old ZIPs and not pushed):
+Only typed fake `message.send` and `document.update` mutate the jointly bound test journal. Parent remains `waiting / execution_unavailable`, `execution_supported=false`. Level4 is fresh-only, DDL SHA256 `e0756535611548381eb1789dcead588a0eaceef59dab57d5a1ff879163eb4f17`; old levels1–3 are unchanged. No migration, backup, restore or production provider qualification is implied.
 
-- `.superpowers/sdd/slice_03_accounting/completion/`: exact full controller logs/JSON, source identity, baseline comparisons, controller corrected fuzz/tamper copies and outputs, post-commit focused check.
-- `.superpowers/sdd/slice_03_accounting/completion-review/`: fresh final review, M1 before/after reproduction, corrected/extended independent oracle and bounded probe logs.
-- Original browser report: `C:/tmp/aven-n3/t/aven-browser-evidence-bvc28xl3/`; companion failure report: `C:/tmp/aven-n3/t/aven-browser-evidence-s9wtyv5a/playwright.json`.
+## Exact source and actual checks
 
-The committed results retain exact commands, counts and log hashes. Transfer private evidence deliberately if needed on another machine; do not accidentally commit it. Never read or commit `.env`, runtime `data/` or keys. Tests/exports must use external temporary `DEEPTUTOR_HOME` directories.
+Independent source review:0 open Critical/Important/Minor findings on85 paths, source-set SHA256 `c13c8c5a4364c0bba835c7d39e2386928c861e6d18f81905f7efbeb1be258ebf`; private manifest SHA256 `de35b7a0734c9ce734ff09a90455444b1ebddc047a161efc1041501d49d29887`. Gates ran on the source candidate before commits; per-file hashes and Git text-EOL normalization bind it to the committed code. Records-only edits do not change that source.
 
-## What changed in the fix round
-
-A: distinct `setup` constraint end to end; six-language shared-capacity copy promises no continuation. B: newly inserted one-time overrun/late/out-of-range evidence survives both operational handoff caps, still charged; ordinary/repeated commands cannot bypass them. C: original-instance final release on abandonment, no resend after re-hello, including recovered old claims; fresh new-instance claims still work. D: payer excess is reconciled and the CHECK protects non-overrun usage permanently. E: level 1 file appearance uses startup's `accounting_requires_handoff`. F: report metadata/receipts, overrun closure/amount and late-holder consistency are verified.
-
-Level 3 DDL pin is `e57e24580ae3c2e317018d4a97efe14307d588f2fcecab39159073d03373688b`; levels 1/2 are byte-identical. Existing pre-fix level 3 stores are refused: **fresh-only**, no migration (S3-D2). Owning contracts and machine inventory H061–H069 are reconciled; current service count is fourteen modules.
-
-The old fuzzer's discovery condition compared full IDs with first characters and never fired. The reviewed/controller copy fixes it to `aid in disc` and independently sums payer arithmetic excess/non-overrun conservation. Do not claim that the original uncorrected assertion proved discovery agreement.
-
-## Actual final checks
-
-All full gates ran on the source candidate over `c6d126c07`, then that identical code was committed at `5838613a08f4e0d8171a581b1ce6f6a9e8f6d2c2`. Source patch SHA-256: `55a3561631f624479a3f6d91390c654372a6670d88aec463faa541a3314d256b`; Windows source manifest: `f37af4c8408a0e50b3ed3939998dec3b4a88bfb74c29fa95c32c37e23df0c079`. The recording follow-up changes documentation only. A post-commit focused check actually ran at that commit: **40 passed**.
-
-| Check | Outcome |
+| Check | Actual result |
 | --- | --- |
-| Full responsibility + architecture | 688 passed / 23 skipped / 9 failed; same failure selectors reproduced on recovered base |
-| Architecture script, import-linter | OK; 5 kept / 0 broken |
-| API | 1,133 passed / 23 skipped / 11 failed; all 11 reproduced on base, including 7 known optional-channel cases and 4 additional Windows/plugin cases |
-| Contracts export/check | Pass; only setup enum changed; turn-v2 hashes preserved |
-| Full `npm run check` | Pass: Node 1,338; Vitest 1,274 in 179 files; lint 0 errors; i18n/build/all unchanged budgets pass; `/co-writer` 317/320 KB, root shell 295/390 KB |
-| `handoff` | Exit 1, model group 107 passed / 1 skipped / 6 failed; later groups not reached |
-| `accounting` | Exit 1, 43 passed / 1 POSIX-mode failure |
-| `accounting-process` | Exit 2, NOT RUN: Linux-only; follow-on level 2 process group also not run |
-| `browser` | Pass: desktop/phone 2 expected, 0 unexpected/skipped/flaky; Chromium 143.0.7499.4 / Playwright 1.57.0; backend restarts and cleanup verified |
-| `companion-browser` | Fail: 2 unexpected, 0 skipped/flaky; desktop login redirect, mobile launcher absent; cause unresolved |
-| `handoff-browser` | Exit 2, NOT RUN: Linux-only |
-| `accounting-browser` | Exit 2, NOT RUN: Linux-only; no final N3 kill-scenario qualification |
-| Controller corrected fuzz | 285 runs / 28,500 nominal iterations, zero conservation/integrity/discovery violations |
-| Controller tamper | 3 alterations refused; unchanged control opens |
+| Full responsibility + architecture | 832 passed /23 skipped /9 failed,488.57s; all9 failure selectors reproduced on untouched a4 baseline |
+| N4 files within that run | 130 passed,0 failed/skipped, including17 native cases |
+| Public effects / effects-process | 113/113 pass;17/17 pass,253.82s, owned Windows jobs cleaned |
+| Full API | 1,133 passed /23 skipped /11 failed,217.42s; all11 reproduce on baseline |
+| Architecture/import/contracts | Pass;5 import contracts kept/0 broken; generated equality and both turn-v2 hashes preserved |
+| N4 desktop/Pixel7 browser | 2/2 pass,207.672s;6 real preparers/6 adopted preparations; all3 native generations outbound/process0/0, all jobs0,1,076 inputs unchanged |
+| Exact full npm check | Two-worker attempt1,315 pass/3 fail; one-worker attempt1,317 pass/1 unresolved settings-test5s timeout. Not classified as baseline or passed |
+| Separate late frontend stages | Lint0 errors/51 warnings, localization, production build and all unchanged budgets pass; co-writer317/320KB, root shell295/390KB |
+| Old handoff / storage / HTTP / accounting | Model107 pass/1 skip/6 fail; storage116 pass/2 symlink fail; HTTP30 pass+route2 pass; accounting43 pass/1 POSIX-mode fail |
+| Original lifecycle browser | 0 pass/2 fail at disabled/detached saved-result control; paused state visible, precise cause unqualified |
+| Companion browser | Failed before GUI cases at backend HTTP probe; forced owned-job cleanup3 to0; startup cause unproved |
+| Linux-only old process/browser phases | Four explicit exit2/NOT RUN results, owner-deferred |
+| Focused diagnostic | Offline native-to-fake effect PASS; exactly one Azure SDK request, retries0, returned HTTP400 before any draft; no further keyed request |
 
-The first full-web run was stopped for memory exhaustion and is not a complete result. The successful rerun used `VITEST_MAX_WORKERS=2` and `NODE_OPTIONS=--max-old-space-size=3072`; assertions, timeouts and budgets were not changed. Local Python logger console encoding failed only after saving npm's successful subprocess exit/log; the exact full command exit is 0 in metadata. All owned test process trees were reaped. The Python baseline comparison was bounded subsets, not a full baseline pass. The companion failure was not reproduced on a baseline browser and is not dismissed as known.
+All six failed N4 captures remain retained separately from the final pass. One mobile verification GET transient was recovered by the final same-URL GET-only helper; no UI repair or mutation retry was used in the passing capture. Exact content/context/history screenshot inspection and no-overflow checks passed. Chromium Pixel7 emulation is not real-device or comprehensive accessibility certification.
 
-## Exact next entry point
+The interrupted original-browser attempt had an empty report and no matching owned process when inspected after a long wall-clock gap. Its private home/log remain unqualified forensic evidence; controlled shutdown is not asserted. The later original-browser failure used a new home. Do not relabel an interruption, failure or skip as a pass.
 
-When the owner changes environment, recover the latest `origin/work` safely, read these results, establish a named qualifying **Linux** runtime and rerun the existing final gates. Do not use private pre-commit source-cache wrappers as the project interface. Use the repository commands:
+## Qualification, credentials and next work
 
-```
-P=/path/to/qualified/python
-# Set DEEPTUTOR_HOME to a fresh directory outside the repository before every pytest/export.
-$P -m pytest tests/responsibility tests/architecture -q -p no:cacheprovider --require-qualified-storage
-$P scripts/check_architecture.py
-lint-imports
-$P -m pytest tests/api -q -p no:cacheprovider
-for ph in handoff accounting accounting-process browser companion-browser handoff-browser accounting-browser; do
-  $P scripts/verify_responsibility_slice.py --phase "$ph" --qualified-python "$P"
-done
-(cd web && npm run check)
-```
+The mandate permits required tests to pass or have honestly documented blockers. The approved fake path is implemented/verified; N4-COMP01 retains broader qualification blockers. Independent static inspection found no concrete N4 cross-suite leak or baseline cause for the settings timeout. Do not weaken assertions/timeouts, silently retry mutations or call it an inherited pass. Prior Windows baseline failures and companion release items remain explicitly separate.
 
-Inspect the actual environment first: CPython 64-bit with stdlib SQLite >=3.51.3, local supported storage, dev requirements, lock-compatible web dependencies, Playwright browser. The current Windows interpreter is `C:/tmp/aven-n3/venv/Scripts/python.exe` (CPython 3.13.15 / SQLite 3.53.1), Node 24.14.1. Keep a short temporary root; never remove required Windows system environment when probing subprocesses. Do not weaken gates to turn NOT RUN or baseline failures into passes.
+The only authorized keyed diagnostic used `C:/Users/Govin/Desktop/deeptutor/DeepTutor/.env` once. It returned BadRequestError/HTTP400 at model_request, with no output/usage or model-draft fake flow. Its error body was not retained; cause is unqualified. No credential values were printed, exported to owner/preparer or committed. **Do not repeat a keyed test under this task.** Any future diagnostic needs a new explicit user instruction; the manual script remains outside the AVEN provider path.
 
-Investigate companion login/launcher regression separately: logs show login POST 200 but navigation/launcher failure, and a 38 s cold profile compile; causation remains unproved. None of the login/companion production code changed in N3. Record the actual result on the next qualified environment and resolve genuine defects without redesigning completed slices.
+N5 design is next in the programme, with its own model/provider, spend, egress, evidence/challenge and authority decisions. No N4 owner policy remains undecided. Preserve exact-action/session/original-operation/accounting boundaries. Resolve broader qualification deliberately on an adequate runtime; do not assume existing Node/API/legacy browser blockers are fixed by changing OS alone.
 
-## Limits and owner boundaries
+When the owner changes environment, safely recover the latest `origin/work`, establish64-bit CPython with stdlib SQLite>=3.51.3 and supported local storage, then rerun full responsibility/API/architecture/import/contracts and all relevant public old/new phases plus full frontend. Current qualified interpreter: `C:/tmp/aven-n3/venv/Scripts/python.exe` (3.13.15/SQLite3.53.1); Node24.14.1, Next16.2.3, Vitest4.1.11, Playwright1.57.0/Chromium143. Each test/export starts with a fresh external DEEPTUTOR_HOME; OS-only child environments retain SystemRoot/WINDIR. One heavy workload at a time on8GiB.
 
-No tokens/money/live metering/providers, grants, recovery-reserve spending or payer reserve, budget refill on revision, in-place upgrade, backup/restore, Windows N3 qualification, or killed-worker unknown-resolution commands. Owner commands are serialized; several outstanding reservations are storage-only tests. FX-BUD-02/03 and the recovery-maintenance half of FX-BUD-04 remain outside N3. Level 2 can run only the cost-free synthetic kind without accounting; every real-cost kind must require level 3+ and qualified stop/effect boundaries.
-
-S3-D1–D3 remain selected; S3-D3 already confirms the Slice 2 numeric fixtures. Delivery inspection and prior companion release/approval items remain. No new owner decision is needed merely to deliver this authorized closeout on the current machine. After qualification/owner inspection, the next planned programme work is **N4 design**, with its own D06 send ordering and D13 operation matrix. No N4 implementation, merge, deployment or real execution was performed.
+All five prior evidence ZIPs remain tracked/unchanged; new raw logs/DBs/journals/cookies/profiles/traces remain private and ignored. Transfer evidence deliberately; never commit runtime homes, credentials or worker/provider keys. Linux hostile-worker/kill qualification, Windows ACLs, hardware loss, upgrade/backup/restore, real cost classes, other channels/devices and whole A–G scenarios remain unqualified.

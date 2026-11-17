@@ -91,14 +91,14 @@ Private preparation uses `/aven-effects/v1/` on the same controlled listener soc
 
 **Consumes:** N3 terms/pins, trusted K/payer resolution, existing transaction/counting callbacks. **Produces:** validated effect configuration; pure typed canonical/evidence plans; additive schema and combined checks; owner-thread-only canonical storage methods.
 
-- [ ] Write a canonical identity test before implementation: field-order equivalence; changing each operation/account/target/audience/content/version/scope/permission field changes digest; unknown keys/unsafe values/lone-surrogate or oversized UTF-8 fails generically.
-- [ ] Write failing table-driven authority/usage/stop reduction tests for success, missing, conflicting, duplicate, forged and late evidence. A higher cost never decreases known consumption; contradicted release restores liability and quarantines the payer.
-- [ ] Pin existing levels 1/2/3, prove strict prefix extension and fresh-only level 4; add all-or-none reserve/receipt/approval fault tests.
-- [ ] Implement `canonical_action`, strict DTOs and config, DDL/anchors, counted row inventory and pure transition plans.
-- [ ] Implement one existing-transaction `EffectStore` with scoped commands/receipts and `EffectAccounting` reserve/evidence/combined projections. Modify planning claim and discovery to use combined facts at level 4; never only check effect callers.
-- [ ] Verify independent literal amounts: with 32 payer-forward units held, a 16-unit planning request exceeds level 4 forward40; a one-unit recovery query can fit protected8 when its parent/byte allowance permits. At total recovery8, another query refuses and leaves original unknown, not zero.
-- [ ] Exercise a conflict after another parent took a released slot: the immutable incident restores liability even over the apparent ceiling and every new payer forward admission refuses, including planning. Evidence and existing completion remain recordable.
-- [ ] Run domain/ledger and unchanged lifecycle/accounting/handoff ledger groups on qualified SQLite, then architecture/import checks. Inspect intended diff and commit one coherent backend storage increment after relevant gates.
+- [x] Write a canonical identity test before implementation: field-order equivalence; changing each operation/account/target/audience/content/version/scope/permission field changes digest; unknown keys/unsafe values/lone-surrogate or oversized UTF-8 fails generically.
+- [x] Write failing table-driven authority/usage/stop reduction tests for success, missing, conflicting, duplicate, forged and late evidence. A higher cost never decreases known consumption; contradicted release restores liability and quarantines the payer.
+- [x] Pin existing levels 1/2/3, prove strict prefix extension and fresh-only level 4; add all-or-none reserve/receipt/approval fault tests.
+- [x] Implement `canonical_action`, strict DTOs and config, DDL/anchors, counted row inventory and pure transition plans.
+- [x] Implement one existing-transaction `EffectStore` with scoped commands/receipts and `EffectAccounting` reserve/evidence/combined projections. Modify planning claim and discovery to use combined facts at level 4; never only check effect callers.
+- [x] Verify independent literal amounts: with 32 payer-forward units held, a 16-unit planning request exceeds level 4 forward40; a one-unit recovery query can fit protected8 when its parent/byte allowance permits. At total recovery8, another query refuses and leaves original unknown, not zero.
+- [x] Exercise a conflict after another parent took a released slot: the immutable incident restores liability even over the apparent ceiling and every new payer forward admission refuses, including planning. Evidence and existing completion remain recordable.
+- [x] Run domain/ledger and unchanged lifecycle/accounting/handoff ledger groups on qualified SQLite, then architecture/import checks. Inspect intended diff and commit one coherent backend storage increment after relevant gates.
 
 Concrete regression shape (real fixtures, no implementation-derived expected total):
 
@@ -122,15 +122,15 @@ The test fixture helper performs real canonical operations; it belongs in test u
 
 **Consumes:** committed store transition methods, private session witness, selected policy/cost binding. **Produces:** `owner.effect_view/detail/command/result`, current-session approve-and-run, bounded internal result ingress, current receiver eligibility and original-only lookup.
 
-- [ ] Write failing receiver tests: invocation versus effect count, target version CAS, idempotent repeat, atomic accepted mutation/evidence, absent/corrupt/foreign/partial journal and fresh/pending/ready crash cuts.
-- [ ] Implement fixed derived receiver storage, stable joint anchor with canonical epoch, exact identity/fingerprint verification, one atomic durable accepted record and bounded authenticated evidence. No network or arbitrary path.
-- [ ] Write real G-barrier tests for accepted control first, handoff first, revoked permission/expired JWT/changed native role or username, expiry after COMMIT before actual acceptance, and no open transaction/provider wait under G.
-- [ ] Reserve session/runner/ingress/readiness capacity before the mutation that depends on it. Implement original ActorProof RAM witnesses with maximum TTL/capacity, native revalidation twice and startup needs-fresh-review invalidation.
-- [ ] Implement automatic canonical ready pass only after queued invalidations/reserved results, at most one admission per 500 ms pass. No owner-thread completion/lookup wait or blocking receiver-lock acquisition.
-- [ ] Implement bounded off-owner completion/lookup handles and reserved authenticated result ingress. A waiter cannot access ledger/native credentials or originate a handoff; receiver locks are released before owner ingress.
-- [ ] Implement independently qualified outcome/usage/stop reduction, essential evidence persistence, original lookup/no-result/unavailable/late/conflict behavior and conservative liabilities.
-- [ ] Hold completion/lookup barriers while public owner reads/pause/cancel finish within existing queue contracts. Close/retire all owned runner work with confirmed cleanup; unknown does not become cancellation/reversal.
-- [ ] Run storage/owner/receiver groups serially, plus existing owner/handoff/accounting regressions; record actual Windows baseline issues separately. Commit after relevant checks and diff/secret inspection.
+- [x] Write failing receiver tests: invocation versus effect count, target version CAS, idempotent repeat, atomic accepted mutation/evidence, absent/corrupt/foreign/partial journal and fresh/pending/ready crash cuts.
+- [x] Implement fixed derived receiver storage, stable joint anchor with canonical epoch, exact identity/fingerprint verification, one atomic durable accepted record and bounded authenticated evidence. No network or arbitrary path.
+- [x] Write real G-barrier tests for accepted control first, handoff first, revoked permission/expired JWT/changed native role or username, expiry after COMMIT before actual acceptance, and no open transaction/provider wait under G.
+- [x] Reserve session/runner/ingress/readiness capacity before the mutation that depends on it. Implement original ActorProof RAM witnesses with maximum TTL/capacity, native revalidation twice and startup needs-fresh-review invalidation.
+- [x] Implement automatic canonical ready pass only after queued invalidations/reserved results, at most one admission per 500 ms pass. No owner-thread completion/lookup wait or blocking receiver-lock acquisition.
+- [x] Implement bounded off-owner completion/lookup handles and reserved authenticated result ingress. A waiter cannot access ledger/native credentials or originate a handoff; receiver locks are released before owner ingress.
+- [x] Implement independently qualified outcome/usage/stop reduction, essential evidence persistence, original lookup/no-result/unavailable/late/conflict behavior and conservative liabilities.
+- [x] Hold completion/lookup barriers while public owner reads/pause/cancel finish within existing queue contracts. Close/retire all owned runner work with confirmed cleanup; unknown does not become cancellation/reversal.
+- [x] Run storage/owner/receiver groups serially, plus existing owner/handoff/accounting regressions; record actual Windows baseline issues separately. Commit after relevant checks and diff/secret inspection.
 
 ## Task 3 — Separate preparation process and signed private transport
 
@@ -138,13 +138,13 @@ The test fixture helper performs real canonical operations; it belongs in test u
 
 **Consumes:** old registration/current worker session; new canonical intent/prep APIs. **Produces:** separately run deterministic proposer with no approval/provider authority, stable intent recovery, correct current holder late reporting and unchanged old traffic.
 
-- [ ] Write literal old wire/fingerprint/response compatibility assertions and new cross-namespace signature/sequence/credential tests before transport changes.
-- [ ] Write a two-holder test where A stays authenticated after fencing and B owns a greater fence. A cannot adopt/edit/approve/dispatch; only the current holder can produce one owner-adopted action.
-- [ ] Implement the new closed signing namespace with shared crypto primitives/current sequence state, strict body caps and no user/provider credentials accepted on worker routes.
-- [ ] Implement an effects-owned `guard.py` (no prohibited import of `synthetic_planner.guard`) and the one-step prepare/claim/renew/propose/release/result loop and one final count under the original holder. Lost claim/proposal replies recover original receipts without transferring work to a re-hello'd instance.
-- [ ] Adopt once and release the prep lease; advance clock beyond its lease while human review remains pending and prove valid owner-held review still works. New equivalent occurrence needs an explicit human request.
-- [ ] Spawn the worker in an empty cwd with required Windows system variables but no home/store/native/Azure/provider credentials. Test logical guard denial of storage/wrong-socket/direct-provider paths using OS-portable operations; Linux unprivileged containment is deferred explicitly.
-- [ ] Run new worker plus unchanged handoff wire/listener/planner compatibility groups and architecture/import checks; commit bounded transport/worker increment.
+- [x] Write literal old wire/fingerprint/response compatibility assertions and new cross-namespace signature/sequence/credential tests before transport changes.
+- [x] Write a two-holder test where A stays authenticated after fencing and B owns a greater fence. A cannot adopt/edit/approve/dispatch; only the current holder can produce one owner-adopted action.
+- [x] Implement the new closed signing namespace with shared crypto primitives/current sequence state, strict body caps and no user/provider credentials accepted on worker routes.
+- [x] Implement an effects-owned `guard.py` (no prohibited import of `synthetic_planner.guard`) and the one-step prepare/claim/renew/propose/release/result loop and one final count under the original holder. Lost claim/proposal replies recover original receipts without transferring work to a re-hello'd instance.
+- [x] Adopt once and release the prep lease; advance clock beyond its lease while human review remains pending and prove valid owner-held review still works. New equivalent occurrence needs an explicit human request.
+- [x] Spawn the worker in an empty cwd with required Windows system variables but no home/store/native/Azure/provider credentials. Test logical guard denial of storage/wrong-socket/direct-provider paths using OS-portable operations; Linux unprivileged containment is deferred explicitly.
+- [x] Run new worker plus unchanged handoff wire/listener/planner compatibility groups and architecture/import checks; commit bounded transport/worker increment.
 
 ## Task 4 — Native HTTP and generated contracts
 
@@ -152,13 +152,13 @@ The test fixture helper performs real canonical operations; it belongs in test u
 
 **Consumes:** owner methods/private verified session capture. **Produces:** four additive scoped effect paths, original outcomes, exact-action review context, level 4 accounting schema; old public APIs remain compatible.
 
-- [ ] Write native-auth HTTP tests: full exact payload read and approve → one admitted fake call; wrong user/workspace/actor/session/context/surface, malformed/duplicate/oversized input, changed digest/version/target and expired/revoked permission never invoke.
-- [ ] Implement bounded duplicate-key JSON parsing and generic privacy-safe failures. Capture native proof/JWT expiry from verified dependencies; body assertions never become authority.
-- [ ] Mount new router one-way alongside the existing router; preserve no-store/error and reviewed-context behavior. New private models never export.
-- [ ] Test two concurrent distinct command consumers of one approval: one admission/invocation, one original/refusal; exact duplicate command returns original without another effect/query.
-- [ ] Test command response lost after COMMIT, original GET under current authorization, and unavailable original lookup remains unknown rather than absence.
-- [ ] Extend protocol export bundle and run contracts generation/check with temporary runtime homes; preserve turn-v2 hashes and baseline schema behavior below level 4. Update exact API operation-id assertions intentionally.
-- [ ] Run relevant API/architecture contracts and inspect generated deltas; commit only intended typed-contract changes.
+- [x] Write native-auth HTTP tests: full exact payload read and approve → one admitted fake call; wrong user/workspace/actor/session/context/surface, malformed/duplicate/oversized input, changed digest/version/target and expired/revoked permission never invoke.
+- [x] Implement bounded duplicate-key JSON parsing and generic privacy-safe failures. Capture native proof/JWT expiry from verified dependencies; body assertions never become authority.
+- [x] Mount new router one-way alongside the existing router; preserve no-store/error and reviewed-context behavior. New private models never export.
+- [x] Test two concurrent distinct command consumers of one approval: one admission/invocation, one original/refusal; exact duplicate command returns original without another effect/query.
+- [x] Test command response lost after COMMIT, original GET under current authorization, and unavailable original lookup remains unknown rather than absence.
+- [x] Extend protocol export bundle and run contracts generation/check with temporary runtime homes; preserve turn-v2 hashes and baseline schema behavior below level 4. Update exact API operation-id assertions intentionally.
+- [x] Run relevant API/architecture contracts and inspect generated deltas; commit only intended typed-contract changes.
 
 ## Task 5 — Selected-parent UI, localization and Windows-native end-to-end evidence
 
@@ -166,22 +166,22 @@ The test fixture helper performs real canonical operations; it belongs in test u
 
 **Consumes:** generated contracts, same native principal/workspace gate, parent cuts and subordinate revisions. **Produces:** full contextual test permission/preparation/review/approve/reject/outcome/lookup experience, desktop/Pixel 7 and actual Windows process evidence.
 
-- [ ] Write parser and rendered tests for all closed status sets, decimal exactness, old v1.0 accounting, current full payload, no hidden consequence/truncation, no duplicate click authority, stale reply/context suppression and resource exhaustion.
-- [ ] Implement only existing shared controls/alerts/focus/polling/lazy patterns. Exact content is inert text; neither markup nor an external media request executes while reviewing. Use complete native account/target/audience/precondition presentation.
-- [ ] Add six matching lazy locale bundles. Keep reader/strings out of the global/sidebar API; extend i18n tooling and tests deliberately.
-- [ ] Add Windows process fixture using confirmed owned process-tree termination, not killing only a virtualenv launcher. Preserve OS-required system environment. Test owner admission/receiver acceptance/persistence/recovery crash cuts, worker replacement, and bounded control responsiveness while completion is delayed.
-- [ ] Add desktop/Pixel 7 real-backend browser cases: prepare and inspect exact message, approve once, lost response → unknown, restart, original lookup → confirmation with no resend; document version/edit/control/review cases and second-user denial. Keep all acceptance checks individually mapped.
-- [ ] Extend verification phases `effects`, `effects-process`, `effects-browser`; platform-specific stronger Linux checks report deferred/NOT RUN separately, never a pass. Preserve all earlier phase meanings.
-- [ ] Run component/i18n/contracts/architecture, the new native process/browser phases serially, then exact full `npm run check` including unchanged budgets. Record any old companion failure without silently calling it fixed. Commit the integrated UI/harness increment after checks.
+- [x] Write parser and rendered tests for all closed status sets, decimal exactness, old v1.0 accounting, current full payload, no hidden consequence/truncation, no duplicate click authority, stale reply/context suppression and resource exhaustion.
+- [x] Implement only existing shared controls/alerts/focus/polling/lazy patterns. Exact content is inert text; neither markup nor an external media request executes while reviewing. Use complete native account/target/audience/precondition presentation.
+- [x] Add six matching lazy locale bundles. Keep reader/strings out of the global/sidebar API; extend i18n tooling and tests deliberately.
+- [x] Add Windows process fixture using confirmed owned process-tree termination, not killing only a virtualenv launcher. Preserve OS-required system environment. Test owner admission/receiver acceptance/persistence/recovery crash cuts, worker replacement, and bounded control responsiveness while completion is delayed.
+- [x] Add desktop/Pixel 7 real-backend browser cases: prepare and inspect exact message, approve once, lost response → unknown, restart, original lookup → confirmation with no resend; document version/edit/control/review cases and second-user denial. Keep all acceptance checks individually mapped.
+- [x] Extend verification phases `effects`, `effects-process`, `effects-browser`; platform-specific stronger Linux checks report deferred/NOT RUN separately, never a pass. Preserve all earlier phase meanings.
+- [x] Run component/i18n/contracts/architecture, the new native process/browser phases serially, then exact full `npm run check` including unchanged budgets. Record any old companion failure without silently calling it fixed. Commit the integrated UI/harness increment after checks.
 
 ## Task 6 — Independent final review, focused Azure diagnostic, results and delivery
 
 **Files:** owning contracts/guide/indexes/manifest/acceptance/traceability/fixture catalogue, N4 results/ledger/handoff and inventory; optional manual Azure smoke script only when credentials are actually supplied.
 
-- [ ] Complete the individually identified fixture matrix below from actual results. Independent reviewer reads final source/tests and tests bypasses, races, original evidence and resource truth; correct Critical/Important findings with failing regressions and rerun/re-review.
-- [ ] Run full responsibility/architecture/API, architecture/imports/contracts, all relevant old/new harness phases and exact full frontend on final runtime sources, one heavy workload at a time. Preserve source/commit identity and actual counts/statuses. Deferred Linux stays distinct.
-- [ ] Only after implementation, if the authorized Azure credentials/endpoint/deployment are available, perform one synthetic diagnostic with SDK retries disabled and bounded output. Validate model-proposed typed draft through the same fake flow; model never approves or receives receiver/user credentials. Save only sanitized input/output/usage/outcome. Missing credentials or a failed single call is reported, not an excuse for paid retries or N5 activation.
-- [ ] Reconcile source/generated models, localization, owning docs and the actual file inventory. Record design deviations, independent/controller evidence, exact environment, all failure counts and unimplemented/qualification boundaries.
+- [x] Complete the individually identified fixture matrix below from actual results. Independent reviewer reads final source/tests and tests bypasses, races, original evidence and resource truth; correct Critical/Important findings with failing regressions and rerun/re-review.
+- [x] Run full responsibility/architecture/API, architecture/imports/contracts, all relevant old/new harness phases and exact full frontend on final runtime sources, one heavy workload at a time. Preserve source/commit identity and actual counts/statuses. Deferred Linux stays distinct.
+- [x] Only after implementation, if the authorized Azure credentials/endpoint/deployment are available, perform one synthetic diagnostic with SDK retries disabled and bounded output. Validate model-proposed typed draft through the same fake flow; model never approves or receives receiver/user credentials. Save only sanitized input/output/usage/outcome. Missing credentials or a failed single call is reported, not an excuse for paid retries or N5 activation.
+- [x] Reconcile source/generated models, localization, owning docs and the actual file inventory. Record design deviations, independent/controller evidence, exact environment, all failure counts and unimplemented/qualification boundaries.
 - [ ] Verify branch/full diff/staged/unstaged/untracked/secrets/artifacts; commit logical work. Fetch before a normal push only to verified `origin/work`; reconcile unexpected advancement safely. Confirm remote tip and clean tracked tree. Do not start N5.
 
 ## Individually reported N4 acceptance catalogue
@@ -209,3 +209,7 @@ The test fixture helper performs real canonical operations; it belongs in test u
 | N4-COMP01 | Levels 1–3 hashes/old traffic, native public commands/SSE and route budgets preserved | all / existing compatibility + full gates |
 
 The results record reports each as Pass/Fail/Blocked/Not run with exact evidence; grouping into deep tests does not merge their outcomes. Existing FX-DUP-03/04, FX-STL-01, FX-CPR/CPO, FX-RCP/UNK/KIL and B-LR02 assertions map here only where actually exercised. Hardware/power-loss/restore and hostile-worker OS isolation are not inferred from fake/native process tests.
+
+## Controller execution record — 2026-11-17
+
+Implementation and required check invocations are complete on the reviewed source, with actual failures/blockers retained in [results](slice_04_results.md). Checkmarks record work performed, not an assertion that every global command passed. N4 fake/native tests113/113 and17/17, browser2/2 and individual contracts/build/budget stages pass. Exact full frontend and older qualification blockers remain explicit under the mandate's honest-blocker definition of done. One authorized Azure request returned HTTP400 without retries. Records validation is complete; remote/clean-tree delivery remains the unchecked closeout item. No N5–N9 work was started.
