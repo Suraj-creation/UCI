@@ -23,6 +23,16 @@ NEW_COMPONENTS = {
     "PlanFixtureLimits", "TrackFixtureLimits",
     # Slice 3: the accounting read and its parts.
     "ResponsibilityAccountingView", "AccountingUnitView", "AccountingAttempt", "AccountingAttemptUnit",
+    # Slice 4: explicitly additive public models, never private session/worker facts.
+    "ActionView", "ApprovalView", "ApproveEffect", "AttemptView", "CanonicalDocumentUpdate",
+    "CanonicalMessageSend", "CombinedAccountingView", "CombinedAttribution", "CombinedUnit", "DocumentUpdate",
+    "EffectAuditEntry", "EffectCommandEnvelope", "EffectCommandResult", "EffectDetail", "EffectTargetView",
+    "EffectsProtocolDocument", "EffectsView", "EffectActionHistory", "IntentSummary", "LookupEffect", "LookupView", "MessageSend",
+    "PermissionView", "RejectEffect", "RenewReview", "RequestIntent", "ReviseIntent", "RevokePermission", "StopOutcomeChecks",
+}
+EFFECT_PATHS = {
+    "/api/responsibilities/v1/responsibilities/{id}/" + suffix for suffix in (
+        "effects", "effects/{intent_id}", "effect-commands", "effect-commands/{command_id}")
 }
 # SHA-256 of canonical JSON of the committed pre-Slice-2 openapi.json (566 paths,
 # 377 component schemas), and of its ResponsibilityProtocolDocument schema.
@@ -184,8 +194,15 @@ def test_openapi_existing_paths_and_components_unchanged():
         ):
             operation = document["paths"][path]["get"]
             assert operation["operationId"] == operation_id
-            assert operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith(
-                "/" + view)
+            response_schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+            if path == ACCOUNTING_PATH:
+                assert response_schema == {"anyOf": [{"$ref": "#/components/schemas/ResponsibilityAccountingView"},
+                    {"$ref": "#/components/schemas/CombinedAccountingView"}], "title": "Response Responsibility V1 Accounting Get"}
+            else:
+                assert response_schema["$ref"].endswith("/" + view)
+            del document["paths"][path]
+        assert EFFECT_PATHS <= document["paths"].keys()
+        for path in EFFECT_PATHS:
             del document["paths"][path]
         for name in NEW_COMPONENTS:
             del schemas[name]

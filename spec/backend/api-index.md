@@ -785,3 +785,9 @@ The preceding text and the Slice 1 and Slice 2 deltas remain unchanged. This dat
 ## Slice 3 closeout navigation — 2026-11-16
 
 The [accounting read](api-responsibilities.md) distinguishes setup from shared capacity using the regenerated `setup` constraint. Its 568 paths/392 schemas are unchanged by the fix round. This index's earlier T8 edit is now explicitly inventoried as H062. [Slice 3 results](../egm/persistent-personal-agent/implementation/slice_03_results.md) records evidence and qualification limits.
+
+## Slice 4 API ownership addition — 2026-11-16
+
+[api-responsibilities.md](api-responsibilities.md) additionally owns `deeptutor/api/routers/responsibility_effects.py` and its four scoped test-effect paths. [api-contracts.md](api-contracts.md) owns `deeptutor/api/contracts/effects_protocol.py` and its additive export merge. The existing private worker-listener owner also covers the isolated effects preparation namespace. It adds no public worker/dispatch/provider endpoint and no turn-v2 change. [N4 results](../egm/persistent-personal-agent/implementation/slice_04_results.md) records final counts and qualification separately.
+
+Historical action/review selectors are optional query parameters on the existing scoped effect-detail GET, not additional paths. They return current parent/intent context alongside read-only selected historical content and decisions; mismatched/foreign IDs remain 404 and no historical context authorizes a command. Public accounting/audit projections remain parent-scoped. The current [results record](../egm/persistent-personal-agent/implementation/slice_04_results.md) is explicitly in progress while final review and broad gates are pending.

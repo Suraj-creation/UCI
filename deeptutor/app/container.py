@@ -147,6 +147,35 @@ class NativeResponsibilityAccess:
 
 
     @contextlib.contextmanager
+    def current_approval(self, proof, *, write):
+        """The exact original native JWT, with all current native predicates.
+
+        Token-free planning access intentionally cannot implement this port.
+        Only detached expiry and a one-way session hash leave the adapter.
+        """
+        from datetime import UTC, datetime
+        import hashlib
+        from jose import JWTError, jwt
+        from deeptutor.services import auth
+        from deeptutor.services.responsibility.access import AccessError, ApprovalSession
+
+        with self.current(proof, write=write) as scope:
+            try:
+                token = proof.token.get_secret_value()
+                claims = jwt.decode(token, auth.AUTH_SECRET, algorithms=[auth._ALGORITHM],
+                                    options={"require_exp": True})
+                expiry = claims["exp"]
+                if type(expiry) not in (int, float):
+                    raise ValueError()
+                stamp = datetime.fromtimestamp(expiry, UTC)
+                if stamp <= datetime.now(UTC):
+                    raise ValueError()
+                session_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+            except (ValueError, TypeError, KeyError, OverflowError, JWTError):
+                raise AccessError("authentication_required") from None
+            yield ApprovalSession(scope, session_hash, stamp.isoformat().replace("+00:00", "Z"))
+
+    @contextlib.contextmanager
     def current_account(self, account_id, workspace_id, *, write):
         """Token-free recheck for planner handoff: no JWT is read, so an expired
         browser session does not stop planning; a disabled or removed account does."""

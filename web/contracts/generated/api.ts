@@ -7534,6 +7534,74 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/responsibilities/v1/responsibilities/{id}/effect-commands": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Effect Command */
+    readonly post: operations["responsibility_v1_effect_commands_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/responsibilities/v1/responsibilities/{id}/effect-commands/{command_id}": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Effect Result */
+    readonly get: operations["responsibility_v1_effect_command_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/responsibilities/v1/responsibilities/{id}/effects": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Effects */
+    readonly get: operations["responsibility_v1_effects_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/responsibilities/v1/responsibilities/{id}/effects/{intent_id}": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Effect Detail */
+    readonly get: operations["responsibility_v1_effect_detail_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/responsibilities/v1/responsibilities/{id}/planning-handoff": {
     readonly parameters: {
       readonly query?: never;
@@ -11298,6 +11366,23 @@ export interface components {
        */
       readonly selection: string;
     };
+    /** ActionView */
+    readonly ActionView: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Adopted At */
+      readonly adopted_at: string;
+      /** Digest */
+      readonly digest: string;
+      /** Generation */
+      readonly generation: number;
+      /** Intent Id */
+      readonly intent_id: string;
+      /** Payload */
+      readonly payload:
+        | components["schemas"]["CanonicalMessageSend"]
+        | components["schemas"]["CanonicalDocumentUpdate"];
+    };
     /**
      * ActiveModelUpdate
      * @description Switch the globally-active model for a kind (llm / embedding).
@@ -11601,6 +11686,84 @@ export interface components {
       /** Snapshot Digest */
       readonly snapshot_digest: string;
     };
+    /** ApprovalView */
+    readonly ApprovalView: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Approval Id */
+      readonly approval_id: string;
+      /**
+       * Consumed At
+       * @default null
+       */
+      readonly consumed_at: string | null;
+      /** Control Version */
+      readonly control_version: number;
+      /** Created At */
+      readonly created_at: string;
+      /**
+       * Decided At
+       * @default null
+       */
+      readonly decided_at: string | null;
+      /**
+       * Decision
+       * @default null
+       */
+      readonly decision: ("approved" | "rejected") | null;
+      /** Expires At */
+      readonly expires_at: string;
+      /** Intended Approver */
+      readonly intended_approver: string;
+      /** Record Version */
+      readonly record_version: number;
+      /**
+       * Review Context
+       * @default null
+       */
+      readonly review_context: string | null;
+      /** Review Revision */
+      readonly review_revision: number;
+      /** Scope Version */
+      readonly scope_version: number;
+      /**
+       * Status
+       * @enum {string}
+       */
+      readonly status:
+        | "pending"
+        | "approved"
+        | "rejected"
+        | "consumed"
+        | "invalidated"
+        | "needs_fresh_review";
+    };
+    /** ApproveEffect */
+    readonly ApproveEffect: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Approval Id */
+      readonly approval_id: string;
+      /** Digest */
+      readonly digest: string;
+      /** Expected Control Version */
+      readonly expected_control_version: number;
+      /** Expected Record Version */
+      readonly expected_record_version: number;
+      /** Expected Scope Version */
+      readonly expected_scope_version: number;
+      /** Intent Id */
+      readonly intent_id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "approve";
+      /** Review Context */
+      readonly review_context: string;
+      /** Review Revision */
+      readonly review_revision: number;
+    };
     /** AssetAddRequest */
     readonly AssetAddRequest: {
       /** Knowledge Bases */
@@ -11643,6 +11806,40 @@ export interface components {
       readonly discovery_calls: number;
       /** Renewals */
       readonly renewals: number;
+    };
+    /** AttemptView */
+    readonly AttemptView: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Admitted At */
+      readonly admitted_at: string;
+      /** Attempt Id */
+      readonly attempt_id: string;
+      /** Committed Effects */
+      readonly committed_effects: number;
+      /** Observed Invocations */
+      readonly observed_invocations: number;
+      /**
+       * Outcome
+       * @enum {string}
+       */
+      readonly outcome: "unknown" | "succeeded" | "failed" | "conflicted";
+      /**
+       * Possible Invocations
+       * @default 1
+       * @constant
+       */
+      readonly possible_invocations: 1;
+      /**
+       * Stop State
+       * @enum {string}
+       */
+      readonly stop_state: "unknown" | "stopped" | "conflicted";
+      /**
+       * Usage State
+       * @enum {string}
+       */
+      readonly usage_state: "unknown" | "final" | "conflicted";
     };
     /** AuditRequest */
     readonly AuditRequest: {
@@ -12107,6 +12304,100 @@ export interface components {
       /** Responsibility Id */
       readonly responsibility_id: string;
     };
+    /** CanonicalDocumentUpdate */
+    readonly CanonicalDocumentUpdate: {
+      /** Account Id */
+      readonly account_id: string;
+      /**
+       * Catalogue Version
+       * @default fake-effects-v1
+       * @constant
+       */
+      readonly catalogue_version: "fake-effects-v1";
+      /** Content */
+      readonly content: string;
+      /** Expected Version */
+      readonly expected_version: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "document.update";
+      /** Permission Id */
+      readonly permission_id: string;
+      /** Permission Version */
+      readonly permission_version: number;
+      /**
+       * Provider
+       * @default fake-effects-v1
+       * @constant
+       */
+      readonly provider: "fake-effects-v1";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /**
+       * Schema Version
+       * @default 1.0
+       * @constant
+       */
+      readonly schema_version: "1.0";
+      /** Scope Version */
+      readonly scope_version: number;
+      /** Store Epoch */
+      readonly store_epoch: string;
+      /** Target */
+      readonly target: string;
+      /** Workspace Id */
+      readonly workspace_id: string;
+    };
+    /** CanonicalMessageSend */
+    readonly CanonicalMessageSend: {
+      /** Account Id */
+      readonly account_id: string;
+      /** Audience */
+      readonly audience: string;
+      /** Body */
+      readonly body: string;
+      /**
+       * Catalogue Version
+       * @default fake-effects-v1
+       * @constant
+       */
+      readonly catalogue_version: "fake-effects-v1";
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "message.send";
+      /** Permission Id */
+      readonly permission_id: string;
+      /** Permission Version */
+      readonly permission_version: number;
+      /**
+       * Provider
+       * @default fake-effects-v1
+       * @constant
+       */
+      readonly provider: "fake-effects-v1";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /**
+       * Schema Version
+       * @default 1.0
+       * @constant
+       */
+      readonly schema_version: "1.0";
+      /** Scope Version */
+      readonly scope_version: number;
+      /** Store Epoch */
+      readonly store_epoch: string;
+      /** Subject */
+      readonly subject: string;
+      /** Target */
+      readonly target: string;
+      /** Workspace Id */
+      readonly workspace_id: string;
+    };
     /** CatalogPayload */
     readonly CatalogPayload: {
       /** Catalog */
@@ -12352,6 +12643,77 @@ export interface components {
       readonly model: string;
       /** Reasoning Effort */
       readonly reasoning_effort?: string | null;
+    };
+    /** CombinedAccountingView */
+    readonly CombinedAccountingView: {
+      /** Accounting Revision */
+      readonly accounting_revision: number;
+      /** Attribution */
+      readonly attribution: readonly components["schemas"]["CombinedAttribution"][];
+      /**
+       * Coverage
+       * @default planning_preparation_effect_recovery
+       * @constant
+       */
+      readonly coverage: "planning_preparation_effect_recovery";
+      /** Observed At */
+      readonly observed_at: string;
+      readonly parent: components["schemas"]["HandoffParentCut"];
+      /** Payer Quarantined */
+      readonly payer_quarantined: boolean;
+      /**
+       * Protocol Version
+       * @default 1.1
+       * @constant
+       */
+      readonly protocol_version: "1.1";
+      /** Provider Quarantined */
+      readonly provider_quarantined: boolean;
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /**
+       * Synthetic Exercise
+       * @default true
+       * @constant
+       */
+      readonly synthetic_exercise: true;
+      /** Units */
+      readonly units: readonly components["schemas"]["CombinedUnit"][];
+      /** Waiting */
+      readonly waiting: readonly string[];
+    };
+    /** CombinedAttribution */
+    readonly CombinedAttribution: {
+      /**
+       * Source
+       * @enum {string}
+       */
+      readonly source:
+        "planning" | "content" | "preparation" | "effect" | "recovery";
+      /** Units */
+      readonly units: readonly components["schemas"]["CombinedUnit"][];
+    };
+    /** CombinedUnit */
+    readonly CombinedUnit: {
+      /** Allowance */
+      readonly allowance: string;
+      /** Consumed */
+      readonly consumed: string;
+      /** Over Limit */
+      readonly over_limit: string;
+      /** Recovery Remaining */
+      readonly recovery_remaining: string;
+      /** Remaining */
+      readonly remaining: string;
+      /** Reserved */
+      readonly reserved: string;
+      /** Uncertain */
+      readonly uncertain: string;
+      /**
+       * Unit
+       * @enum {string}
+       */
+      readonly unit: "attempts" | "bytes" | "fixture_units" | "execution_slots";
     };
     /** CommandEnvelope */
     readonly CommandEnvelope: {
@@ -13134,6 +13496,20 @@ export interface components {
       /** Updated At */
       readonly updated_at: number;
     };
+    /** DocumentUpdate */
+    readonly DocumentUpdate: {
+      /** Content */
+      readonly content: string;
+      /** Expected Version */
+      readonly expected_version: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "document.update";
+      /** Target */
+      readonly target: string;
+    };
     /** DocWriteRequest */
     readonly DocWriteRequest: {
       /** Content */
@@ -13200,6 +13576,236 @@ export interface components {
     readonly EditTopicMapRequest: {
       /** Modules */
       readonly modules: readonly components["schemas"]["ModuleInput"][];
+    };
+    /** EffectActionHistory */
+    readonly EffectActionHistory: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Adopted At */
+      readonly adopted_at: string;
+      /** Digest */
+      readonly digest: string;
+      /** Generation */
+      readonly generation: number;
+      /** Intent Id */
+      readonly intent_id: string;
+    };
+    /** EffectAuditEntry */
+    readonly EffectAuditEntry: {
+      /** Actor Id */
+      readonly actor_id: string;
+      /**
+       * Actor Role
+       * @enum {string}
+       */
+      readonly actor_role: "human" | "preparer" | "owner" | "receiver";
+      /** Event */
+      readonly event: string;
+      /** Recorded At */
+      readonly recorded_at: string;
+      /** Sequence */
+      readonly sequence: number;
+    };
+    /** EffectCommandEnvelope */
+    readonly EffectCommandEnvelope: {
+      /** Command */
+      readonly command:
+        | components["schemas"]["RequestIntent"]
+        | components["schemas"]["ReviseIntent"]
+        | components["schemas"]["RenewReview"]
+        | components["schemas"]["ApproveEffect"]
+        | components["schemas"]["RejectEffect"]
+        | components["schemas"]["RevokePermission"]
+        | components["schemas"]["StopOutcomeChecks"]
+        | components["schemas"]["LookupEffect"];
+      /** Command Id */
+      readonly command_id: string;
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+    };
+    /** EffectCommandResult */
+    readonly EffectCommandResult: {
+      /**
+       * Action Id
+       * @default null
+       */
+      readonly action_id: string | null;
+      /**
+       * Approval Id
+       * @default null
+       */
+      readonly approval_id: string | null;
+      /**
+       * Attempt Id
+       * @default null
+       */
+      readonly attempt_id: string | null;
+      /** Command Id */
+      readonly command_id: string;
+      /**
+       * Duplicate
+       * @default false
+       */
+      readonly duplicate: boolean;
+      /**
+       * Generation
+       * @default null
+       */
+      readonly generation: number | null;
+      /**
+       * Intent Id
+       * @default null
+       */
+      readonly intent_id: string | null;
+      /**
+       * Lookup Id
+       * @default null
+       */
+      readonly lookup_id: string | null;
+      /**
+       * Operation
+       * @enum {string}
+       */
+      readonly operation:
+        | "request_intent"
+        | "revise_intent"
+        | "renew_review"
+        | "approve"
+        | "reject"
+        | "revoke_permission"
+        | "stop_outcome_checks"
+        | "lookup";
+      /**
+       * Outcome
+       * @enum {string}
+       */
+      readonly outcome: "applied" | "rejected";
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+      /** Reason */
+      readonly reason: string;
+    };
+    /** EffectDetail */
+    readonly EffectDetail: {
+      readonly action: components["schemas"]["ActionView"] | null;
+      /**
+       * Action History
+       * @default []
+       */
+      readonly action_history: readonly components["schemas"]["EffectActionHistory"][];
+      readonly approval: components["schemas"]["ApprovalView"] | null;
+      /**
+       * Approval History
+       * @default []
+       */
+      readonly approval_history: readonly components["schemas"]["ApprovalView"][];
+      readonly attempt: components["schemas"]["AttemptView"] | null;
+      /** Audit */
+      readonly audit: readonly components["schemas"]["EffectAuditEntry"][];
+      /**
+       * Historical
+       * @default false
+       */
+      readonly historical: boolean;
+      readonly intent: components["schemas"]["IntentSummary"];
+      /** Lookups */
+      readonly lookups: readonly components["schemas"]["LookupView"][];
+      readonly parent: components["schemas"]["HandoffParentCut"];
+      readonly permission: components["schemas"]["PermissionView"];
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /** Revision */
+      readonly revision: number;
+      /**
+       * Synthetic Exercise
+       * @default true
+       * @constant
+       */
+      readonly synthetic_exercise: true;
+    };
+    /** EffectsProtocolDocument */
+    readonly EffectsProtocolDocument: {
+      readonly accounting: components["schemas"]["CombinedAccountingView"];
+      readonly command: components["schemas"]["EffectCommandEnvelope"];
+      readonly detail: components["schemas"]["EffectDetail"];
+      /**
+       * Protocol
+       * @default responsibility-effects-v1
+       * @constant
+       */
+      readonly protocol: "responsibility-effects-v1";
+      readonly result: components["schemas"]["EffectCommandResult"];
+      readonly summary: components["schemas"]["EffectsView"];
+    };
+    /** EffectsView */
+    readonly EffectsView: {
+      /**
+       * Capability
+       * @default test_exercise
+       * @constant
+       */
+      readonly capability: "test_exercise";
+      /** Catalogue */
+      readonly catalogue: readonly components["schemas"]["EffectTargetView"][];
+      /** Intents */
+      readonly intents: readonly components["schemas"]["IntentSummary"][];
+      readonly parent: components["schemas"]["HandoffParentCut"];
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+      /**
+       * Provider Available
+       * @default true
+       */
+      readonly provider_available: boolean;
+      /** Provider Quarantined */
+      readonly provider_quarantined: boolean;
+      /**
+       * Provider Reason
+       * @default null
+       */
+      readonly provider_reason: string | null;
+      /** Read Only */
+      readonly read_only: boolean;
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /** Revision */
+      readonly revision: number;
+      /**
+       * Synthetic Exercise
+       * @default true
+       * @constant
+       */
+      readonly synthetic_exercise: true;
+    };
+    /** EffectTargetView */
+    readonly EffectTargetView: {
+      /** Audience */
+      readonly audience: string | null;
+      /**
+       * Operation
+       * @enum {string}
+       */
+      readonly operation: "message.send" | "document.update";
+      /** Target */
+      readonly target: string;
     };
     /** EnabledPayload */
     readonly EnabledPayload: {
@@ -13719,6 +14325,35 @@ export interface components {
       /** Ref */
       readonly ref: string;
     };
+    /** IntentSummary */
+    readonly IntentSummary: {
+      /** Created At */
+      readonly created_at: string;
+      /** Generation */
+      readonly generation: number;
+      /** Intent Id */
+      readonly intent_id: string;
+      /**
+       * Operation
+       * @enum {string}
+       */
+      readonly operation: "message.send" | "document.update";
+      /**
+       * Status
+       * @enum {string}
+       */
+      readonly status:
+        | "queued"
+        | "preparing"
+        | "prepared"
+        | "approved"
+        | "admitted"
+        | "invalidated"
+        | "rejected"
+        | "cancelled";
+      /** Target */
+      readonly target: string;
+    };
     /** InvidiousSettings */
     readonly InvidiousSettings: {
       /**
@@ -14203,6 +14838,40 @@ export interface components {
       /** Username */
       readonly username: string;
     };
+    /** LookupEffect */
+    readonly LookupEffect: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Expected Control Version */
+      readonly expected_control_version: number;
+      /** Expected Record Version */
+      readonly expected_record_version: number;
+      /** Expected Scope Version */
+      readonly expected_scope_version: number;
+      /** Intent Id */
+      readonly intent_id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "lookup";
+    };
+    /** LookupView */
+    readonly LookupView: {
+      /** Attempt Id */
+      readonly attempt_id: string;
+      /** Lookup Id */
+      readonly lookup_id: string;
+      /** Number */
+      readonly number: number;
+      /** Requested At */
+      readonly requested_at: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      readonly state: "pending" | "completed" | "unknown";
+    };
     /** ManagedUpdateRequest */
     readonly ManagedUpdateRequest: {
       /**
@@ -14552,6 +15221,22 @@ export interface components {
       readonly servers?: {
         readonly [key: string]: components["schemas"]["MCPServerConfig"];
       };
+    };
+    /** MessageSend */
+    readonly MessageSend: {
+      /** Audience */
+      readonly audience: string;
+      /** Body */
+      readonly body: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "message.send";
+      /** Subject */
+      readonly subject: string;
+      /** Target */
+      readonly target: string;
     };
     /**
      * MinerUModelDownloadPayload
@@ -15158,6 +15843,32 @@ export interface components {
       readonly book_id: string;
       /** Expected Revision */
       readonly expected_revision?: number | null;
+    };
+    /** PermissionView */
+    readonly PermissionView: {
+      /** Audience */
+      readonly audience: string | null;
+      /** Forward Active */
+      readonly forward_active: boolean;
+      /** Forward Expires At */
+      readonly forward_expires_at: string;
+      /** Name */
+      readonly name: string;
+      /**
+       * Operation
+       * @enum {string}
+       */
+      readonly operation: "message.send" | "document.update";
+      /** Permission Id */
+      readonly permission_id: string;
+      /** Recovery Active */
+      readonly recovery_active: boolean;
+      /** Recovery Expires At */
+      readonly recovery_expires_at: string;
+      /** Target */
+      readonly target: string;
+      /** Version */
+      readonly version: number;
     };
     /** PlanFixtureLimits */
     readonly PlanFixtureLimits: {
@@ -15860,6 +16571,32 @@ export interface components {
         readonly [key: string]: unknown;
       } | null;
     };
+    /** RejectEffect */
+    readonly RejectEffect: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Approval Id */
+      readonly approval_id: string;
+      /** Digest */
+      readonly digest: string;
+      /** Expected Control Version */
+      readonly expected_control_version: number;
+      /** Expected Record Version */
+      readonly expected_record_version: number;
+      /** Expected Scope Version */
+      readonly expected_scope_version: number;
+      /** Intent Id */
+      readonly intent_id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "reject";
+      /** Review Context */
+      readonly review_context: string;
+      /** Review Revision */
+      readonly review_revision: number;
+    };
     /**
      * RenamePathRequest
      * @description An empty name is a valid request: it restores the derived display name.
@@ -15875,6 +16612,55 @@ export interface components {
     readonly RenameTagRequest: {
       /** Rename To */
       readonly rename_to: string;
+    };
+    /** RenewReview */
+    readonly RenewReview: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Expected Control Version */
+      readonly expected_control_version: number;
+      /** Expected Record Version */
+      readonly expected_record_version: number;
+      /** Expected Scope Version */
+      readonly expected_scope_version: number;
+      /** Intent Id */
+      readonly intent_id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "renew_review";
+    };
+    /** RequestIntent */
+    readonly RequestIntent: {
+      /**
+       * Accept Preparation
+       * @constant
+       */
+      readonly accept_preparation: true;
+      /** Draft */
+      readonly draft:
+        | components["schemas"]["MessageSend"]
+        | components["schemas"]["DocumentUpdate"];
+      /** Expected Control Version */
+      readonly expected_control_version: number;
+      /** Expected Record Version */
+      readonly expected_record_version: number;
+      /** Expected Scope Version */
+      readonly expected_scope_version: number;
+      /** Forward Expires At */
+      readonly forward_expires_at: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "request_intent";
+      /** Permission Name */
+      readonly permission_name: string;
+      /** Recovery Expires At */
+      readonly recovery_expires_at: string;
+      /** Request Id */
+      readonly request_id: string;
     };
     /** ResolveRequest */
     readonly ResolveRequest: {
@@ -16120,6 +16906,62 @@ export interface components {
        */
       readonly resume_after_revision: boolean;
       readonly scope: components["schemas"]["ScopeInput"];
+    };
+    /** ReviseIntent */
+    readonly ReviseIntent: {
+      /**
+       * Accept Preparation
+       * @constant
+       */
+      readonly accept_preparation: true;
+      /** Draft */
+      readonly draft:
+        | components["schemas"]["MessageSend"]
+        | components["schemas"]["DocumentUpdate"];
+      /** Expected Control Version */
+      readonly expected_control_version: number;
+      /** Expected Generation */
+      readonly expected_generation: number;
+      /** Expected Record Version */
+      readonly expected_record_version: number;
+      /** Expected Scope Version */
+      readonly expected_scope_version: number;
+      /** Forward Expires At */
+      readonly forward_expires_at: string;
+      /** Intent Id */
+      readonly intent_id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "revise_intent";
+      /** Permission Name */
+      readonly permission_name: string;
+      /** Recovery Expires At */
+      readonly recovery_expires_at: string;
+    };
+    /** RevokePermission */
+    readonly RevokePermission: {
+      /** Expected Control Version */
+      readonly expected_control_version: number;
+      /** Expected Record Version */
+      readonly expected_record_version: number;
+      /** Expected Scope Version */
+      readonly expected_scope_version: number;
+      /** Intent Id */
+      readonly intent_id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "revoke_permission";
+      /** Permission Id */
+      readonly permission_id: string;
+      /**
+       * Stop Recovery
+       * @default false
+       */
+      readonly stop_recovery: boolean;
     };
     /** RoundSummaryRequest */
     readonly RoundSummaryRequest: {
@@ -16554,6 +17396,24 @@ export interface components {
        * @default #2563eb
        */
       readonly todo: string;
+    };
+    /** StopOutcomeChecks */
+    readonly StopOutcomeChecks: {
+      /** Expected Control Version */
+      readonly expected_control_version: number;
+      /** Expected Record Version */
+      readonly expected_record_version: number;
+      /** Expected Scope Version */
+      readonly expected_scope_version: number;
+      /** Intent Id */
+      readonly intent_id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "stop_outcome_checks";
+      /** Permission Id */
+      readonly permission_id: string;
     };
     /** SubagentMessageRequest */
     readonly SubagentMessageRequest: {
@@ -18169,6 +19029,7 @@ export type SchemaAccountingAttemptUnit =
 export type SchemaAccountingUnitView =
   components["schemas"]["AccountingUnitView"];
 export type SchemaActionPayload = components["schemas"]["ActionPayload"];
+export type SchemaActionView = components["schemas"]["ActionView"];
 export type SchemaActiveModelUpdate =
   components["schemas"]["ActiveModelUpdate"];
 export type SchemaAddGitHubSourceRequest =
@@ -18190,11 +19051,14 @@ export type SchemaAnswerImageUpload =
 export type SchemaAnswerRequest = components["schemas"]["AnswerRequest"];
 export type SchemaApplyOpsRequest = components["schemas"]["ApplyOpsRequest"];
 export type SchemaApprovalRequest = components["schemas"]["ApprovalRequest"];
+export type SchemaApprovalView = components["schemas"]["ApprovalView"];
+export type SchemaApproveEffect = components["schemas"]["ApproveEffect"];
 export type SchemaAssetAddRequest = components["schemas"]["AssetAddRequest"];
 export type SchemaAssetSpec = components["schemas"]["AssetSpec"];
 export type SchemaAttachCourseResourceRequest =
   components["schemas"]["AttachCourseResourceRequest"];
 export type SchemaAttemptUsage = components["schemas"]["AttemptUsage"];
+export type SchemaAttemptView = components["schemas"]["AttemptView"];
 export type SchemaAuditRequest = components["schemas"]["AuditRequest"];
 export type SchemaAuthStatusResponse =
   components["schemas"]["AuthStatusResponse"];
@@ -18239,6 +19103,10 @@ export type SchemaBuiltinToolPayload =
 export type SchemaBulkCategoryRequest =
   components["schemas"]["BulkCategoryRequest"];
 export type SchemaCancel = components["schemas"]["Cancel"];
+export type SchemaCanonicalDocumentUpdate =
+  components["schemas"]["CanonicalDocumentUpdate"];
+export type SchemaCanonicalMessageSend =
+  components["schemas"]["CanonicalMessageSend"];
 export type SchemaCatalogPayload = components["schemas"]["CatalogPayload"];
 export type SchemaCatalogServicePayload =
   components["schemas"]["CatalogServicePayload"];
@@ -18273,6 +19141,11 @@ export type SchemaCodexOAuthCallbackPayload =
   components["schemas"]["CodexOAuthCallbackPayload"];
 export type SchemaCodexReasoningEffortUpdate =
   components["schemas"]["CodexReasoningEffortUpdate"];
+export type SchemaCombinedAccountingView =
+  components["schemas"]["CombinedAccountingView"];
+export type SchemaCombinedAttribution =
+  components["schemas"]["CombinedAttribution"];
+export type SchemaCombinedUnit = components["schemas"]["CombinedUnit"];
 export type SchemaCommandEnvelope = components["schemas"]["CommandEnvelope"];
 export type SchemaCommandResult = components["schemas"]["CommandResult"];
 export type SchemaCommitRequest = components["schemas"]["CommitRequest"];
@@ -18362,6 +19235,7 @@ export type SchemaDocumentParsingUpdate =
 export type SchemaDocumentResponse = components["schemas"]["DocumentResponse"];
 export type SchemaDocumentSummaryResponse =
   components["schemas"]["DocumentSummaryResponse"];
+export type SchemaDocumentUpdate = components["schemas"]["DocumentUpdate"];
 export type SchemaDocWriteRequest = components["schemas"]["DocWriteRequest"];
 export type SchemaDuplicateCheckRequest =
   components["schemas"]["DuplicateCheckRequest"];
@@ -18371,6 +19245,18 @@ export type SchemaEditRequest = components["schemas"]["EditRequest"];
 export type SchemaEditResponse = components["schemas"]["EditResponse"];
 export type SchemaEditTopicMapRequest =
   components["schemas"]["EditTopicMapRequest"];
+export type SchemaEffectActionHistory =
+  components["schemas"]["EffectActionHistory"];
+export type SchemaEffectAuditEntry = components["schemas"]["EffectAuditEntry"];
+export type SchemaEffectCommandEnvelope =
+  components["schemas"]["EffectCommandEnvelope"];
+export type SchemaEffectCommandResult =
+  components["schemas"]["EffectCommandResult"];
+export type SchemaEffectDetail = components["schemas"]["EffectDetail"];
+export type SchemaEffectsProtocolDocument =
+  components["schemas"]["EffectsProtocolDocument"];
+export type SchemaEffectsView = components["schemas"]["EffectsView"];
+export type SchemaEffectTargetView = components["schemas"]["EffectTargetView"];
 export type SchemaEnabledPayload = components["schemas"]["EnabledPayload"];
 export type SchemaEnabledToolsUpdate =
   components["schemas"]["EnabledToolsUpdate"];
@@ -18430,6 +19316,7 @@ export type SchemaInstallPayload = components["schemas"]["InstallPayload"];
 export type SchemaInstallRequest = components["schemas"]["InstallRequest"];
 export type SchemaInstallSkillRequest =
   components["schemas"]["InstallSkillRequest"];
+export type SchemaIntentSummary = components["schemas"]["IntentSummary"];
 export type SchemaInvidiousSettings =
   components["schemas"]["InvidiousSettings"];
 export type SchemaKiwixConnectionRequest =
@@ -18477,6 +19364,8 @@ export type SchemaLlamaIndexConfigUpdate =
   components["schemas"]["LlamaIndexConfigUpdate"];
 export type SchemaLlmSelection = components["schemas"]["LLMSelection"];
 export type SchemaLoginRequest = components["schemas"]["LoginRequest"];
+export type SchemaLookupEffect = components["schemas"]["LookupEffect"];
+export type SchemaLookupView = components["schemas"]["LookupView"];
 export type SchemaManagedUpdateRequest =
   components["schemas"]["ManagedUpdateRequest"];
 export type SchemaMarkCreateRequest =
@@ -18492,6 +19381,7 @@ export type SchemaMaterialInfo = components["schemas"]["MaterialInfo"];
 export type SchemaMcpServerConfig = components["schemas"]["MCPServerConfig"];
 export type SchemaMcpSettingsPayload =
   components["schemas"]["MCPSettingsPayload"];
+export type SchemaMessageSend = components["schemas"]["MessageSend"];
 export type SchemaMinerUModelDownloadPayload =
   components["schemas"]["MinerUModelDownloadPayload"];
 export type SchemaMinerUSettingsUpdate =
@@ -18534,6 +19424,7 @@ export type SchemaPartnerSeatRetryRequest =
   components["schemas"]["PartnerSeatRetryRequest"];
 export type SchemaPause = components["schemas"]["Pause"];
 export type SchemaPauseBookRequest = components["schemas"]["PauseBookRequest"];
+export type SchemaPermissionView = components["schemas"]["PermissionView"];
 export type SchemaPlanFixtureLimits =
   components["schemas"]["PlanFixtureLimits"];
 export type SchemaPlanningHandoffView =
@@ -18600,9 +19491,12 @@ export type SchemaRegenerateBlockRequest =
 export type SchemaRegisterRequest = components["schemas"]["RegisterRequest"];
 export type SchemaRegistryEditPayload =
   components["schemas"]["RegistryEditPayload"];
+export type SchemaRejectEffect = components["schemas"]["RejectEffect"];
 export type SchemaRenamePathRequest =
   components["schemas"]["RenamePathRequest"];
 export type SchemaRenameTagRequest = components["schemas"]["RenameTagRequest"];
+export type SchemaRenewReview = components["schemas"]["RenewReview"];
+export type SchemaRequestIntent = components["schemas"]["RequestIntent"];
 export type SchemaResolveRequest = components["schemas"]["ResolveRequest"];
 export type SchemaResponsibilityAccountingView =
   components["schemas"]["ResponsibilityAccountingView"];
@@ -18625,6 +19519,8 @@ export type SchemaReviewRequest = components["schemas"]["ReviewRequest"];
 export type SchemaReviewSettingsRequest =
   components["schemas"]["ReviewSettingsRequest"];
 export type SchemaRevise = components["schemas"]["Revise"];
+export type SchemaReviseIntent = components["schemas"]["ReviseIntent"];
+export type SchemaRevokePermission = components["schemas"]["RevokePermission"];
 export type SchemaRoundSummaryRequest =
   components["schemas"]["RoundSummaryRequest"];
 export type SchemaRunStartRequest = components["schemas"]["RunStartRequest"];
@@ -18679,6 +19575,8 @@ export type SchemaSoulTemplateUpdateRequest =
   components["schemas"]["SoulTemplateUpdateRequest"];
 export type SchemaSoulUpdateBody = components["schemas"]["SoulUpdateBody"];
 export type SchemaStatusColors = components["schemas"]["StatusColors"];
+export type SchemaStopOutcomeChecks =
+  components["schemas"]["StopOutcomeChecks"];
 export type SchemaSubagentMessageRequest =
   components["schemas"]["SubagentMessageRequest"];
 export type SchemaSubagentSettingsPayload =
@@ -35807,7 +36705,361 @@ export interface operations {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/json": components["schemas"]["ResponsibilityAccountingView"];
+          readonly "application/json":
+            | components["schemas"]["ResponsibilityAccountingView"]
+            | components["schemas"]["CombinedAccountingView"];
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_effect_commands_post: {
+    readonly parameters: {
+      readonly query?: {
+        readonly dt_workspace?: string;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+        /** @description Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context"?: string;
+      };
+      readonly path: {
+        readonly id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["EffectCommandEnvelope"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly "X-Responsibility-Duplicate"?: "true" | "false";
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["EffectCommandResult"];
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly "X-Responsibility-Duplicate"?: "true" | "false";
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json":
+            | components["schemas"]["EffectCommandResult"]
+            | components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_effect_command_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly dt_workspace?: string;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+        /** @description Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context"?: string;
+      };
+      readonly path: {
+        readonly command_id: string;
+        readonly id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["EffectCommandResult"];
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_effects_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly dt_workspace?: string;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+        /** @description Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context"?: string;
+      };
+      readonly path: {
+        readonly id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["EffectsView"];
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_effect_detail_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly action_id?: string | null;
+        readonly approval_id?: string | null;
+        readonly dt_workspace?: string;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+        /** @description Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context"?: string;
+      };
+      readonly path: {
+        readonly id: string;
+        readonly intent_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["EffectDetail"];
         };
       };
       /** @description Unauthorized */

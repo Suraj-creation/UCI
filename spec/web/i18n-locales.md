@@ -100,3 +100,9 @@ Each of the six languages (en/zh/de/pl/fr/uk) gains `web/locales/<lang>/accounti
 ## Slice 3 review copy correction — 2026-11-16
 
 `accountingLimitSetup` is the 39th flat accounting key in all six lazy bundles. Missing/ambiguous setup is distinct from shared capacity, and `accountingWaitingSharedCapacityInUse` promises no continuation in en/zh/de/pl/fr/uk. No accounting string moved into the shared app catalog.
+
+## Slice 4 lazy strings — 2026-11-16
+
+The selected test-effects section owns `web/locales/{en,zh,de,pl,fr,uk}/effects.json` with matching 148-key bundles, loaded only through feature-local `effectsStrings.ts`. Each of the six `accounting.json` bundles has 20 additive keys for exact combined units/attribution, remaining within allowance and quarantine. The effects keys include read-only historical inspection, original human decisions/times and return-to-current controls. Failure/final-usage/stop wording does not falsely attribute local zero-call evidence to a receiver. Parity/audit scripts explicitly include the new lazy namespace. Source/key coverage is distinct from fluency review and from actual browser verification; [N4 results](../egm/persistent-personal-agent/implementation/slice_04_results.md) records the exercised languages/surfaces.
+
+The latest scoped i18n check reports 4,242/4,242 used keys in en/zh/de/uk/pl and 4,182/4,242 in French with the existing English fallback. The unrelated potential-literal report remains. These exact scoped checks do not claim complete translation fluency or a browser/full-build pass.

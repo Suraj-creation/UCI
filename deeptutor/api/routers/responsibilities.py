@@ -19,6 +19,7 @@ from deeptutor.api.contracts.responsibility_protocol import (
 from deeptutor.api.routers.auth import AUTH_COOKIE_NAME, _extract_token, require_auth
 from deeptutor.services.responsibility.access import AccessError
 from deeptutor.services.responsibility.accounting_models import ResponsibilityAccountingView
+from deeptutor.services.responsibility.effects_models import CombinedAccountingView
 from deeptutor.services.responsibility.handoff_models import PlanningHandoffView
 from deeptutor.services.responsibility.models import (
     MAX_INTEGER,
@@ -39,6 +40,7 @@ _STATUS = {
     "not_found": 404,
     "handoff_unsupported": 404,
     "accounting_unsupported": 404,
+    "effects_unsupported": 404,
     "command_conflict": 409,
     "request_conflict": 409,
     "snapshot_required": 409,
@@ -60,6 +62,9 @@ _UNAVAILABLE = frozenset(
     unfinished_operation original_unresolved
     handoff_registration_mismatch handoff_capacity_exhausted handoff_listener_port_unavailable
     accounting_binding_mismatch invalid_accounting_file accounting_requires_handoff
+    effects_binding_mismatch invalid_effects_file effects_requires_accounting
+    receiver_unavailable receiver_capacity receiver_anchor_mismatch
+    approval_session_unavailable approval_capacity lookup_busy
 """.split()
 )
 
@@ -112,6 +117,8 @@ class ResponsibilityRoute(APIRoute):
             "responsibility_v1_commands_post", "responsibility_v1_command_get",
             "responsibility_v1_snapshot_get", "responsibility_v1_detail_get",
             "responsibility_v1_planning_handoff_get", "responsibility_v1_accounting_get",
+            "responsibility_v1_effects_get", "responsibility_v1_effect_detail_get",
+            "responsibility_v1_effect_commands_post", "responsibility_v1_effect_command_get",
         }:
             self.openapi_extra["parameters"].append({
                 "in": "header", "name": "X-Responsibility-Context",
@@ -121,7 +128,7 @@ class ResponsibilityRoute(APIRoute):
 
     def get_route_handler(self):
         handle = super().get_route_handler()
-        lookup = self.operation_id == "responsibility_v1_command_get"
+        lookup = self.operation_id in {"responsibility_v1_command_get", "responsibility_v1_effect_command_get"}
 
         async def dispatch(request):
             try:
@@ -231,7 +238,7 @@ def _invalid_constant(_):
     raise ValueError("nonfinite number")
 
 
-async def _command_body(request, limit):
+async def _command_body(request, limit, *, model=CommandEnvelope):
     data = bytearray()
     async for chunk in request.stream():
         # Do not retain an arbitrarily large ASGI chunk or trust Content-Length.
@@ -243,7 +250,7 @@ async def _command_body(request, limit):
         value = json.loads(
             data.decode("utf-8"), object_pairs_hook=_unique_keys, parse_constant=_invalid_constant
         )
-        return CommandEnvelope.model_validate(value)
+        return model.model_validate(value)
     except (ValidationError, ValueError, RecursionError):
         raise OwnerError("invalid_request") from None
 
@@ -347,7 +354,7 @@ async def planning_handoff(request: Request, id: UUID4String, actor=Depends(_act
 @router.get(
     "/responsibilities/{id}/accounting",
     operation_id="responsibility_v1_accounting_get",
-    response_model=ResponsibilityAccountingView,
+    response_model=ResponsibilityAccountingView | CombinedAccountingView,
 )
 async def accounting(request: Request, id: UUID4String, actor=Depends(_actor)):
     result = await _container(request).responsibility_owner.accounting(

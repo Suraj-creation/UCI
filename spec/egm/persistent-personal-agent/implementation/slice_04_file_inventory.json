@@ -1,5 +1,5 @@
 {
- "scope": "N4 fake-provider vertical slice under selected S4-D1-D3; written design/plan independently re-reviewed,0 Critical/Important open; guard-helper and durable review record explicitly amended before source edits",
+ "scope": "N4 fake-provider vertical slice under selected S4-D1-D3; independently reviewed revision2; additive implementation amendments retain all owner policy choices",
  "source_baseline": "a4b251ec219007761625c95c3637a6c02c01b559",
  "files": [
   {
@@ -264,16 +264,9 @@
   {
    "id": "J038",
    "action": "create",
-   "path": "web/features/responsibilities/EffectReviewCard.tsx",
+   "path": "web/features/responsibilities/EffectReview.tsx",
    "task": "T5",
-   "rationale": "Contextual lazy permission/intent/complete action/review/outcome/recovery UI and exact combined-resource presentation"
-  },
-  {
-   "id": "J039",
-   "action": "create",
-   "path": "web/features/responsibilities/EffectOutcomeCard.tsx",
-   "task": "T5",
-   "rationale": "Contextual lazy permission/intent/complete action/review/outcome/recovery UI and exact combined-resource presentation"
+   "rationale": "One selected exact-action view combines review and independent outcome/usage/stop evidence"
   },
   {
    "id": "J040",
@@ -306,9 +299,9 @@
   {
    "id": "J044",
    "action": "create",
-   "path": "web/features/responsibilities/effectAccountingModel.ts",
+   "path": "web/features/responsibilities/combinedAccountingModel.ts",
    "task": "T5",
-   "rationale": "Contextual lazy permission/intent/complete action/review/outcome/recovery UI and exact combined-resource presentation"
+   "rationale": "Strict separate version1.1 exact-decimal accounting parser; old1.0 validator unchanged"
   },
   {
    "id": "J045",
@@ -335,13 +328,6 @@
    "id": "J048",
    "action": "modify",
    "path": "web/features/responsibilities/accountingApi.ts",
-   "task": "T5",
-   "rationale": "Selected detail mount/versioned resource read, preserve old v1.0 model/results and lazy root boundaries"
-  },
-  {
-   "id": "J049",
-   "action": "modify",
-   "path": "web/features/responsibilities/accountingModel.ts",
    "task": "T5",
    "rationale": "Selected detail mount/versioned resource read, preserve old v1.0 model/results and lazy root boundaries"
   },
@@ -495,23 +481,23 @@
   {
    "id": "J071",
    "action": "create",
-   "path": "web/tests/effects-model.test.ts",
+   "path": "web/tests/responsibility-effects-model.spec.ts",
    "task": "T5",
-   "rationale": "Windows-native owned-process/crash/fence evidence and exact contextual UI/browser tests"
+   "rationale": "Vitest strict effect/combined parser tests including original recovery/advanced permission inspection"
   },
   {
    "id": "J072",
    "action": "create",
-   "path": "web/tests/effect-accounting-model.test.ts",
+   "path": "web/tests/responsibility-combined-accounting.spec.tsx",
    "task": "T5",
-   "rationale": "Windows-native owned-process/crash/fence evidence and exact contextual UI/browser tests"
+   "rationale": "Rendered exact combined accounting with v1.0 regression"
   },
   {
    "id": "J073",
    "action": "create",
-   "path": "web/tests/effects-section.spec.tsx",
+   "path": "web/tests/responsibility-effects-section.spec.tsx",
    "task": "T5",
-   "rationale": "Windows-native owned-process/crash/fence evidence and exact contextual UI/browser tests"
+   "rationale": "Rendered contextual request/review/outcome/original recovery flow"
   },
   {
    "id": "J074",
@@ -750,11 +736,117 @@
    "path": "spec/egm/persistent-personal-agent/implementation/slice_04_design_review_2026-11-16.md",
    "task": "T6",
    "rationale": "Durable exact-hash independent design findings, correction/re-review and scope record"
+  },
+  {
+   "id": "J108",
+   "action": "modify",
+   "path": "scripts/check_architecture.py",
+   "task": "T3",
+   "rationale": "Enforce the new effects-wire listener-only reverse-import boundary and preparer self-import boundary without weakening old rules"
+  },
+  {
+   "id": "J109",
+   "action": "modify",
+   "path": "tests/architecture/test_import_boundaries.py",
+   "task": "T3",
+   "rationale": "RED/GREEN fixtures prove both new worker reverse-import boundaries and preserve the old allowlists"
+  },
+  {
+   "id": "J110",
+   "action": "create",
+   "path": "web/features/responsibilities/effectsValidation.ts",
+   "task": "T5",
+   "rationale": "Shared strict local guards used only by the lazy effects readers"
+  },
+  {
+   "id": "J111",
+   "action": "create",
+   "path": "web/features/responsibilities/effectsPending.ts",
+   "task": "T5",
+   "rationale": "Scoped metadata-only original command recovery; no token or action payload persistence"
+  },
+  {
+   "id": "J112",
+   "action": "create",
+   "path": "web/tests/fixtures/responsibility-effects.ts",
+   "task": "T5",
+   "rationale": "Independent effect fixtures for model/rendered tests"
+  },
+  {
+   "id": "J113",
+   "action": "modify",
+   "path": "tests/responsibility/test_http.py",
+   "task": "T4",
+   "rationale": "Mount additive effects router in the existing real-native HTTP test assembly; fixture ownership omission reconciled explicitly"
+  },
+  {
+   "id": "J114",
+   "action": "modify",
+   "path": "deeptutor/services/voice/__init__.py",
+   "task": "T6",
+   "rationale": "Defer concrete voice adapter registry loading until actual speech selection; pure provider config import must not trigger aiohttp Windows subprocess metadata probe"
+  },
+  {
+   "id": "J115",
+   "action": "create",
+   "path": "tests/responsibility/test_effects_import_boundary.py",
+   "task": "T6",
+   "rationale": "Fresh interpreter import guard proves pure config does not load concrete voice adapters/aiohttp or spawn/connect; existing voice/config regressions preserve speech behavior"
+  },
+  {
+   "id": "J116",
+   "action": "modify",
+   "path": "spec/backend/services/voice.md",
+   "task": "T6",
+   "rationale": "Document lazy concrete adapter selection and preserved facade/config behavior; observed Windows import-process correction"
+  },
+  {
+   "id": "J117",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_implementation_review_2026-11-16.md",
+   "task": "T6",
+   "rationale": "Durable independently reviewed final source findings/closures and conditional executable hash evidence"
+  },
+  {
+   "id": "J118",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_verification_manifest_2026-11-16.json",
+   "task": "T6",
+   "rationale": "Final exact source/gate/log/artifact hash identities without secrets or private runtime data"
+  },
+  {
+   "id": "J119",
+   "action": "modify",
+   "path": "tests/responsibility/test_handoff_listener.py",
+   "task": "T3/T6",
+   "rationale": "Deterministic platform-probe refusal and exact socket-rebind regression for the observed Windows listener import/process boundary; path ownership omission reconciled explicitly after the red/green correction"
   }
  ],
  "deletions": [],
  "runtime_dependency_changes": [],
  "no_unlisted_implementation_changes": true,
  "private_evidence_excluded": ".superpowers/",
- "environment": "Current Windows machine; Linux-only qualification deferred; no live product provider; at-most-one separate authorized Azure diagnostic after implementation"
+ "environment": "Current Windows machine; Linux-only qualification deferred; no live product provider; at-most-one separate authorized Azure diagnostic after implementation",
+ "implementation_amendments": [
+  {
+   "date": "2026-11-16",
+   "scope": "T3",
+   "description": "J108/J109 enforce effects-wire listener-only and preparer self-import boundaries before their checker source edit; no old allowlist relaxation"
+  },
+  {
+   "date": "2026-11-16",
+   "scope": "T5",
+   "description": "Combine planned review/outcome cards in EffectReview; use combinedAccountingModel and Vitest test names; add shared validation, scoped metadata recovery and fixture ownership; old accountingModel remains unchanged. J039/J049 removed as unused planned paths."
+  },
+  {
+   "date": "2026-11-16",
+   "scope": "T6",
+   "description": "Observed browser/native Popen traced non-invasively to pure config importing eager voice adapter registry; defer adapter loading at facade selection, no platform emulation, warmup or oracle filter. Add import isolation proof and preserve existing speech/config tests. T4 HTTP fixture path omission and final review/verification-record ownership are explicit."
+  },
+  {
+   "date": "2026-11-16",
+   "scope": "T3/T6",
+   "description": "Second actual Windows Popen source is Uvicorn pre-bound-sockets startup querying platform.system before worker-count check. Owned responsibility_worker_listener.py starts its strictly single pre-bound socket with the same loaded h11 protocol/server-state/lifespan and asyncio.create_server, preserving bind/shutdown/wire semantics. Existing test_handoff_listener.py gained a deterministic platform-probe refusal regression before the source edit; its separate inventory path entry was omitted then and is reconciled here after red/green verification. No library patch, WMI emulation, warmup or process oracle exemption."
+  }
+ ]
 }

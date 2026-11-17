@@ -1,0 +1,222 @@
+"""Exact test actions over real native authentication and canonical storage."""
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+import json
+from uuid import uuid4
+
+import pytest
+import pytest_asyncio
+
+from deeptutor.services.responsibility.effects_models import EffectPreparationEnvelope
+from tests.responsibility.conftest import accounting_file, effects_file, handoff_registration
+from tests.responsibility.test_handoff_owner import hello
+from tests.responsibility.test_http import evaluation_http, error
+from tests.responsibility.test_owner import admit
+
+
+@pytest_asyncio.fixture
+async def surface(tmp_path, write_marker, write_registration, write_accounting, write_effects,
+                  monkeypatch, require_qualified_storage):
+    from tests.responsibility.test_handoff_http import qualified
+    qualified(require_qualified_storage)
+    def write(uids):
+        path = write_marker(uids)
+        marker = json.loads(path.read_text())
+        registration = handoff_registration(marker)
+        accounting = accounting_file(marker, registration)
+        write_registration(path, registration)
+        write_accounting(path, accounting)
+        write_effects(effects_file(marker, registration, accounting))
+        return path
+    async with evaluation_http(tmp_path, write, monkeypatch) as result:
+        assert result.owner.effects_enabled, (await result.client.get("availability")).text
+        yield result
+
+
+def command(operation, **values):
+    return dict(protocol_version="1.0", command_id=str(uuid4()), command=dict(operation=operation, **values))
+
+
+def cut(record):
+    return {"expected_" + key: record[key] for key in ("record_version", "scope_version", "control_version")}
+
+
+def paths(record, intent_id=None):
+    path = "responsibilities/" + record["responsibility_id"]
+    return path + "/effects" + ("/" + intent_id if intent_id else ""), path + "/effect-commands"
+
+
+async def prepared(surface, *, operation="message.send"):
+    c = surface.client
+    admitted = await c.post("commands", json=admit().model_dump(mode="json"))
+    assert admitted.status_code == 200, admitted.text
+    record = admitted.json()["record"]
+    summary_path, command_path = paths(record)
+    summary = await c.get(summary_path)
+    assert summary.status_code == 200 and summary.json()["provider_available"], summary.text
+    draft = (dict(operation=operation, target="test-recipient", audience="test-audience", subject="Full subject",
+                  body="Complete inert <img src=https://invalid.example> text") if operation == "message.send" else
+             dict(operation=operation, target="test-document", expected_version=1, content="Complete document"))
+    expiry = (datetime.now(UTC) + timedelta(minutes=30)).isoformat()
+    requested = await c.post(command_path, json=command("request_intent", request_id=str(uuid4()),
+        permission_name="One named test action", accept_preparation=True, forward_expires_at=expiry,
+        recovery_expires_at=expiry, draft=draft, **cut(record)))
+    assert requested.status_code == 200, requested.text
+    intent_id = requested.json()["intent_id"]
+    worker = await hello(surface.owner)
+    claimed = await surface.owner.worker_effect_command(worker, EffectPreparationEnvelope(**command("claim", intent_id=intent_id, generation=1)))
+    assert claimed.outcome == "applied", claimed
+    adopted = await surface.owner.worker_effect_command(worker, EffectPreparationEnvelope(**command("propose", intent_id=intent_id,
+        generation=1, preparation_no=claimed.preparation_no, fence=claimed.fence,
+        draft=claimed.draft.model_dump(mode="json"), fixture_units=1)))
+    assert adopted.outcome == "applied", adopted
+    path, _ = paths(record, intent_id)
+    detail = (await c.get(path)).json()
+    return record, detail, path, command_path
+
+
+def approve(record, detail):
+    return command("approve", intent_id=detail["intent"]["intent_id"], action_id=detail["action"]["action_id"],
+        digest=detail["action"]["digest"], approval_id=detail["approval"]["approval_id"],
+        review_revision=detail["approval"]["review_revision"], review_context=detail["approval"]["review_context"], **cut(record))
+
+
+async def eventually(c, path, predicate):
+    for _ in range(120):
+        response = await c.get(path)
+        assert response.status_code == 200, response.text
+        if predicate(response.json()):
+            return response.json()
+        await asyncio.sleep(0.025)
+    pytest.fail("canonical effect state did not arrive")
+
+
+@pytest.mark.asyncio
+async def test_exact_native_approval_two_consumers_replay_and_combined_accounting(surface):
+    record, detail, path, command_path = await prepared(surface)
+    assert detail["action"]["payload"]["account_id"] == surface.users[0].id
+    assert detail["action"]["payload"]["body"].endswith("text")
+    first = approve(record, detail)
+    second = {**first, "command_id": str(uuid4())}
+    responses = await asyncio.gather(surface.client.post(command_path, json=first), surface.client.post(command_path, json=second))
+    assert sorted(r.status_code for r in responses) == [200, 409], [r.text for r in responses]
+    final = await eventually(surface.client, path, lambda d: d["attempt"] and d["attempt"]["outcome"] == "succeeded")
+    assert final["attempt"]["observed_invocations"] == final["attempt"]["committed_effects"] == 1
+    replay = await surface.client.post(command_path, json=first)
+    assert replay.status_code == 200 and replay.headers["x-responsibility-duplicate"] == "true"
+    original = await surface.client.get(command_path + "/" + first["command_id"])
+    assert original.json() == responses[0].json()
+    accounting = (await surface.client.get("responsibilities/" + record["responsibility_id"] + "/accounting")).json()
+    assert accounting["protocol_version"] == "1.1" and accounting["coverage"] == "planning_preparation_effect_recovery"
+    assert all(type(unit["consumed"]) is str for unit in accounting["units"])
+    assert "payer_id" not in json.dumps(accounting)
+    assert final["parent"]["state"] == "waiting"
+
+
+@pytest.mark.asyncio
+async def test_native_scope_session_digest_and_strict_json_cannot_authorize(surface):
+    record, detail, path, command_path = await prepared(surface)
+    c = surface.client
+    for target in (path, paths(record)[0], command_path + "/" + str(uuid4())):
+        response = await c.get(target, headers=surface.headers[1])
+        assert response.status_code == 404 and record["responsibility_id"] not in response.text
+    valid = approve(record, detail)
+    for field, value in (("digest", "f" * 64), ("review_context", "forged"), ("expected_scope_version", 99)):
+        response = await c.post(command_path, json={**valid, "command_id": str(uuid4()), "command": {**valid["command"], field: value}})
+        assert response.status_code == 409 and response.json()["outcome"] == "rejected", response.text
+    for body in (json.dumps(valid)[:-1] + ',"command_id":"duplicate"}', json.dumps({**valid, "actor_id": surface.users[0].id}),
+                 json.dumps({**valid, "command": {"operation": "message.send"}}),
+                 json.dumps({**valid, "command": {**valid["command"], "review_context": "é"}}), '"' + 'x' * 33000 + '"'):
+        response = await c.post(command_path, content=body)
+        assert error(response, 422, "not_applied") == "invalid_request"
+        assert "Full subject" not in response.text
+    # A separately valid native session cannot reuse another session's review.
+    from deeptutor.services import auth
+    from jose import jwt
+    claims = jwt.decode(surface.headers[0]["Authorization"][7:], auth.AUTH_SECRET, algorithms=[auth._ALGORITHM])
+    claims["synthetic_session_nonce"] = str(uuid4())
+    token = jwt.encode(claims, auth.AUTH_SECRET, algorithm=auth._ALGORITHM)
+    response = await c.post(command_path, json=valid, headers={"Authorization": "Bearer " + token})
+    assert response.status_code == 409, response.text
+    assert not surface.owner._effects_runtime.receiver._operations
+
+
+@pytest.mark.asyncio
+async def test_lost_result_original_lookup_never_resends_and_permission_can_stop_checks(surface):
+    record, detail, path, command_path = await prepared(surface, operation="document.update")
+    runtime = surface.owner._effects_runtime
+    runtime.receiver.scenario = "lost_result"
+    response = await surface.client.post(command_path, json=approve(record, detail))
+    assert response.status_code == 200
+    unknown = await eventually(surface.client, path, lambda d: d["attempt"] is not None)
+    assert unknown["attempt"]["outcome"] == "unknown"
+    lookup = command("lookup", intent_id=detail["intent"]["intent_id"], action_id=detail["action"]["action_id"], **cut(record))
+    held = runtime.dispatcher.reserve("lookup")
+    busy = await surface.client.post(command_path, json=lookup)
+    assert busy.status_code == 409 and busy.json()["reason"] == "lookup_busy"
+    assert (await surface.client.get(command_path + "/" + lookup["command_id"])).json() == busy.json()
+    held.close()
+    # Capacity returning cannot reinterpret an original refusal as consent.
+    assert (await surface.client.post(command_path, json=lookup)).json()["reason"] == "lookup_busy"
+    lookup["command_id"] = str(uuid4())
+    response = await surface.client.post(command_path, json=lookup)
+    assert response.status_code == 200, response.text
+    final = await eventually(surface.client, path, lambda d: d["attempt"]["outcome"] == "succeeded")
+    assert len(final["lookups"]) == 1
+    assert final["attempt"]["observed_invocations"] == final["attempt"]["committed_effects"] == 1
+    assert (await surface.client.post(command_path, json=lookup)).headers["x-responsibility-duplicate"] == "true"
+    stopped = await surface.client.post(command_path, json=command("stop_outcome_checks", intent_id=detail["intent"]["intent_id"],
+        permission_id=detail["permission"]["permission_id"], **cut(record)))
+    assert stopped.status_code == 200
+    refused = await surface.client.post(command_path, json={**lookup, "command_id": str(uuid4())})
+    assert refused.status_code == 409 and refused.json()["reason"] == "recovery_permission_not_current"
+    assert len(runtime.receiver._operations) == 1
+
+
+@pytest.mark.asyncio
+async def test_native_history_keeps_old_exact_payload_and_decisions_readonly(surface):
+    record, first, path, commands = await prepared(surface)
+    c, owner = surface.client, surface.owner
+    held = owner._effects_runtime.receiver.reserve()
+    try:
+        approved = approve(record, first)
+        assert (await c.post(commands, json=approved)).status_code == 200
+        renewed = await c.post(commands, json=command("renew_review", intent_id=first["intent"]["intent_id"],
+            action_id=first["action"]["action_id"], **cut(record)))
+        assert renewed.status_code == 200, renewed.text
+        old_review = (await c.get(path, params={"approval_id": first["approval"]["approval_id"]})).json()
+        assert old_review["historical"] and old_review["approval"]["decision"] == "approved"
+        assert old_review["approval"]["status"] == "invalidated" and old_review["approval"]["consumed_at"] is None
+        assert old_review["approval"]["review_context"] is None and old_review["attempt"] is None
+        assert all(review["review_context"] is None for review in old_review["approval_history"])
+        expiry = (datetime.now(UTC) + timedelta(minutes=30)).isoformat()
+        draft = dict(operation="document.update", target="test-document", expected_version=1, content="The second complete version")
+        revised = await c.post(commands, json=command("revise_intent", intent_id=first["intent"]["intent_id"],
+            expected_generation=1, permission_name="One document test", accept_preparation=True,
+            forward_expires_at=expiry, recovery_expires_at=expiry, draft=draft, **cut(record)))
+        assert revised.status_code == 200, revised.text
+        await asyncio.sleep(0.51)
+        worker = await hello(owner)
+        claim = await owner.worker_effect_command(worker, EffectPreparationEnvelope(**command("claim",
+            intent_id=first["intent"]["intent_id"], generation=2)))
+        result = await owner.worker_effect_command(worker, EffectPreparationEnvelope(**command("propose",
+            intent_id=first["intent"]["intent_id"], generation=2, preparation_no=claim.preparation_no,
+            fence=claim.fence, draft=claim.draft.model_dump(mode="json"), fixture_units=1)))
+        assert result.outcome == "applied"
+        current = (await c.get(path)).json()
+        assert not current["historical"] and current["action"]["payload"]["content"] == draft["content"]
+        assert [entry["generation"] for entry in current["action_history"]] == [2, 1]
+        previous = (await c.get(path, params={"action_id": first["action"]["action_id"]})).json()
+        assert previous["historical"] and previous["intent"]["generation"] == 2
+        assert previous["action"]["payload"] == first["action"]["payload"]
+        assert previous["permission"]["permission_id"] == first["permission"]["permission_id"]
+        assert previous["approval"]["review_context"] is None
+        stale = {**approved, "command_id": str(uuid4())}
+        assert (await c.post(commands, json=stale)).status_code == 409
+        for headers, params in ((surface.headers[1], {"action_id": first["action"]["action_id"]}),
+            (surface.headers[0], {"action_id": current["action"]["action_id"], "approval_id": first["approval"]["approval_id"]})):
+            assert (await c.get(path, params=params, headers=headers)).status_code == 404
+        assert not owner._effects_runtime.receiver._operations
+    finally:
+        held.close()

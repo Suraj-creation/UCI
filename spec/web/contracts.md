@@ -81,3 +81,9 @@ The preceding text, corrections and Slice 2 delta remain unchanged. This dated a
 ## Slice 3 review correction — 2026-11-16
 
 The generated accounting constraint enum now includes `setup`; all generation uses the existing contracts phase. No path, component count, worker wire schema or turn-v2 byte changed. See [Slice 3 results](../egm/persistent-personal-agent/implementation/slice_03_results.md) for the actual checks.
+
+## Slice 4 additive browser schema — 2026-11-16
+
+`contracts/schema/openapi.json` and `contracts/generated/api.ts` add the four scoped effect paths and strict public effect/combined accounting DTOs. Root exports include `SchemaEffectsView`, `SchemaEffectDetail`, `SchemaEffectCommandEnvelope`, `SchemaEffectCommandResult` and `SchemaCombinedAccountingView`; private session/receiver/preparer values never export. Accounting's response is the explicit v1.0/v1.1 union, and v1.1 resource amounts are decimal strings. Turn protocol JSON/TypeScript remain byte-identical; independent browser parsers still validate runtime input. [API contract](../backend/api-contracts.md), [feature owner](features-responsibilities.md).
+
+The existing detail operation also carries optional `action_id`/`approval_id` query selectors. `EffectDetail` adds `historical`, bounded action/review metadata and recorded decision timestamps. Selected historical payload/permission data remain complete; historical reviews and every metadata review have no review context. Parsers enforce scoped identity, current-versus-historical pairing, the 100-item history bounds and selected consumed-review attribution. All five combined-accounting attribution sources contain the four ordered units, including old-planning execution slots. No payer balance or internal global audit ordinal is introduced. Final generated-contract equality/export verification remains a separate pending gate.

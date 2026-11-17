@@ -50,3 +50,9 @@ The preceding text and the Slice 1 delta remain unchanged. This dated addition r
 ## Slice 3 module-count correction — 2026-11-16
 
 The Slice 2 count of twelve above is historical. The current [responsibility service](responsibility.md) owns **fourteen modules**, adding `accounting.py` and `accounting_models.py`. Accounting, schema level 3, payer pins and review corrections are described there; [Slice 3 results](../../egm/persistent-personal-agent/implementation/slice_03_results.md) owns verification and limits. This remains synthetic planning with parent `waiting / execution_unavailable`.
+
+## Slice 4 service ownership addition — 2026-11-16
+
+The current responsibility package has 23 modules: the fourteen historical modules plus `effects_models.py`, `effects.py`, `effects_config.py`, `effects_schema.py`, `effects_store.py`, `effects_accounting.py`, `effects_owner.py`, `effects_dispatcher.py` and `fake_effect_receiver.py`. [responsibility.md](responsibility.md) owns their contracts. They compose fresh-only level 4 into the existing owner/ledger/G and fake receiver; no live provider or new canonical authority is added. Historical counts above remain dated snapshots.
+
+The service contract now also owns final-permit ordering, separately metered original lookup work, bounded range qualification/raw incidents, parent-local privacy projections and native historical reads. Its fresh level-4 DDL pin is `e0756535611548381eb1789dcead588a0eaceef59dab57d5a1ff879163eb4f17`; old levels retain their pins. [N4 results](../../egm/persistent-personal-agent/implementation/slice_04_results.md) remains an in-progress gate/review record.

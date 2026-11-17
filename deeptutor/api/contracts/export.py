@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from deeptutor.app.contracts import TurnRequest
 
 from .responsibility_protocol import ResponsibilityProtocolDocument
+from .effects_protocol import EffectsProtocolDocument
 from .turn_protocol import (
     ErrorEnvelope,
     RuntimeStatus,
@@ -48,6 +49,7 @@ class DeepTutorAPI(FastAPI):
                 schema.setdefault("components", {}).setdefault("schemas", {}),
                 ResponsibilityProtocolDocument,
             )
+            _merge_model_schema(schema["components"]["schemas"], EffectsProtocolDocument)
         return self.openapi_schema
 
 

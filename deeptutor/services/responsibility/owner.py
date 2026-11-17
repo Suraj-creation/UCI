@@ -42,6 +42,8 @@ from .handoff_models import (
 from .leases import LeaseRefused, LeaseTable
 from .ledger import LedgerError, LedgerOpenCleanupError, SQLiteLedger, inspect_sqlite_runtime
 from .models import ActorProof, Availability, CheckedActor
+from .effects_config import read_effects
+from .effects_owner import EffectsOwner
 
 
 class OwnerError(RuntimeError):
@@ -52,6 +54,7 @@ class OwnerError(RuntimeError):
 
 _registry_lock = threading.Lock()
 _registry = {}
+_CONTROL_WAKE = object()
 
 
 class _Lifetime:
@@ -82,7 +85,7 @@ class _Lifetime:
                 raise OwnerError("owner_busy") from None
             raise
 
-    def bind(self, profile, registration=None, accounting=None):
+    def bind(self, profile, registration=None, accounting=None, effects=None):
         # Byte zero is the live kernel lock on Windows. The retained fingerprint
         # after it prevents a restarted profile from extending dates or membership.
         # A version 2 store also retains the registration digest after it, and a
@@ -92,17 +95,20 @@ class _Lifetime:
         fingerprint = profile.authority.evaluation_profile_fingerprint.encode("ascii")
         digest = b"" if registration is None else registration.digest.encode("ascii")
         pinned = b"" if accounting is None else accounting.digest.encode("ascii")
+        effect_pin = b"" if effects is None else effects.digest.encode("ascii")
         stored = self.handle.read(64)
-        tail = self.handle.read(129)
+        tail = self.handle.read(193)
         if not stored and not tail and profile.initialization == "fresh":
             self.handle.seek(0, os.SEEK_END)
             if self.handle.tell() == 0:
                 self.handle.write(b"\0")
-            self.handle.write(fingerprint + digest + pinned)
+            self.handle.write(fingerprint + digest + pinned + effect_pin)
             os.fsync(self.handle.fileno())
         elif profile.initialization == "fresh" or stored != fingerprint:
             raise OwnerError("profile_binding_mismatch")
-        elif tail != digest + pinned:
+        elif tail != digest + pinned + effect_pin:
+            if tail[:128] == digest + pinned and (effects is not None or len(tail) == 192):
+                raise OwnerError("effects_binding_mismatch")
             # The registration part keeps its Slice 2 mapping; only a matching
             # registration part with a differing accounting part is level 3's.
             if (
@@ -171,6 +177,8 @@ class ResponsibilityOwner:
         self._workers, self._reload = workers, reload
         self._mutex = threading.Lock()
         self._queue = queue.SimpleQueue()
+        self._control_queue = queue.SimpleQueue()
+        self._control_wake_queued = False
         self._counts = Counter()
         self._pending = 0
         self._thread = None
@@ -187,6 +195,8 @@ class ResponsibilityOwner:
         self._monotonic = time.monotonic
         self._registration = None
         self._accounting = None  # level 3: the pinned AccountingBinding
+        self._effects_binding = None
+        self._effects_runtime = None
         self._handoff_ready = False
         self._worker_pending = 0
         self._leases = None
@@ -203,6 +213,10 @@ class ResponsibilityOwner:
     @property
     def accounting_enabled(self) -> bool:
         return self.handoff_enabled and self._accounting is not None
+
+    @property
+    def effects_enabled(self) -> bool:
+        return self.handoff_enabled and self._effects_runtime is not None
 
     @property
     def worker_protocol(self) -> str | None:
@@ -285,7 +299,8 @@ class ResponsibilityOwner:
             # The level is chosen by which operator files exist; an accounting
             # file without a registration refuses (accounting_requires_handoff).
             accounting = read_accounting(self._home, profile, registration)
-            lifetime.bind(profile, registration, accounting)
+            effects = read_effects(self._home, profile, registration, accounting)
+            lifetime.bind(profile, registration, accounting, effects)
             if fresh:
                 record_initialization(directory, data, "pending")
             with self._ledger_context():
@@ -300,12 +315,12 @@ class ResponsibilityOwner:
                     read_only=readonly,
                     handoff=registration,
                     accounting=accounting,
+                    effects=effects,
                 )
-            if fresh or pending:
-                record_initialization(directory, data, "ready")
             if registration is not None:
                 self._registration = registration
                 self._accounting = accounting
+                self._effects_binding = effects
                 self._leases = LeaseTable(registration.limits.lease_ms)
                 if not readonly:
                     # Worker commands are refused until every attempt of an
@@ -315,6 +330,14 @@ class ResponsibilityOwner:
                         self._ledger.checkpoint()
                     self._next_sweep = self._monotonic() + registration.limits.sweep_interval_ms / 1000
                 self._handoff_ready = True
+            if effects is not None:
+                self._effects_runtime = EffectsOwner(self, effects)
+                with self._ledger_context():
+                    self._effects_runtime.initialize(readonly=readonly)
+                    if not readonly:
+                        self._ledger.checkpoint()
+            if fresh or pending:
+                record_initialization(directory, data, "ready")
 
     def _run(self):
         try:
@@ -324,15 +347,32 @@ class ResponsibilityOwner:
                     self._reason = None
             self._started.set_result(None)
             while True:
+                # Accepted native controls have their own reserved ingress.
+                # Results already own slots, so user saturation cannot hide them.
+                try:
+                    priority = self._control_queue.get_nowait()
+                except queue.Empty:
+                    priority = None
+                if priority is not None:
+                    self._perform(priority)
+                    continue
+                if self._effects_runtime is not None:
+                    self._effects_runtime.drain_results()
                 try:
                     job = self._queue.get(timeout=self._sweep_wait())
                 except queue.Empty:
+                    job = False
+                if job is _CONTROL_WAKE:
+                    with self._mutex:
+                        self._control_wake_queued = False
                     job = False
                 if job is None:
                     break
                 if job is not False:
                     self._perform(job)
                 self._maybe_sweep()
+                if self._effects_runtime is not None and self._control_queue.empty() and self._queue.empty():
+                    self._effects_runtime.tick()
         except LedgerOpenCleanupError as exc:
             self._ledger = exc.ledger
             with self._mutex:
@@ -344,6 +384,8 @@ class ResponsibilityOwner:
             # A blocked driver retains both its connection and its kernel lock.
             # If actual close fails, retain the lifetime object in the registry.
             try:
+                if self._effects_runtime is not None:
+                    self._effects_runtime.close()
                 if self._ledger is not None:
                     with CONTROL.operation(self, timeout=-1), self._ledger_context():
                         self._ledger.close()
@@ -475,11 +517,17 @@ class ResponsibilityOwner:
                 args = (*args, readonly)
             with self._ledger_context():
                 try:
-                    result = getattr(self._ledger, job.action)(actor, *args)
+                    if job.action.startswith("effect_") and self._effects_runtime is not None:
+                        result = self._effects_runtime.perform(job, actor)
+                    else:
+                        result = getattr(self._ledger, job.action)(actor, *args)
                     if job.write:
                         job.write_may_have_applied = True
                         # Leases of attempts this control closed end after commit.
                         self._drop(getattr(result, "closed_attempts", ()))
+                        if self._effects_runtime is not None:
+                            self._effects_runtime.preparations.drop(getattr(result, "closed_preparations", ()))
+                            self._effects_runtime.sync_witnesses()
                         self._ledger.checkpoint()
                     return result
                 except LedgerError as exc:
@@ -517,6 +565,13 @@ class ResponsibilityOwner:
             digest = "invalid"
         if digest != (self._accounting and self._accounting.digest):
             raise ProfileError("accounting_binding_mismatch")
+        try:
+            found = read_effects(self._home, profile, self._registration, self._accounting)
+            digest = found and found.digest
+        except ProfileError:
+            digest = "invalid"
+        if digest != (self._effects_binding and self._effects_binding.digest):
+            raise ProfileError("effects_binding_mismatch")
 
     def _drop(self, keys):
         if self._leases is not None and keys:
@@ -589,9 +644,12 @@ class ResponsibilityOwner:
                         self._reason = "owner_closed"
 
     def _sweep_wait(self):
-        if self._next_sweep is None:
-            return None
-        return max(0.0, self._next_sweep - self._monotonic())
+        waits = []
+        if self._next_sweep is not None:
+            waits.append(max(0.0, self._next_sweep - self._monotonic()))
+        if self._effects_runtime is not None:
+            waits.append(self._effects_runtime.wait())
+        return min(waits) if waits else None
 
     def _maybe_sweep(self):
         """Close lapsed leases as a worker-budget job, only while writable."""
@@ -614,6 +672,8 @@ class ResponsibilityOwner:
                 expired, leased = self._leases.expired(now), self._leases.snapshot(now)
                 with self._ledger_context():
                     try:
+                        if self._effects_runtime is not None:
+                            self._effects_runtime.sweep()
                         # An open attempt of this incarnation without a lease
                         # (its grant was lost after the commit) is swept too.
                         stranded = frozenset(
@@ -672,7 +732,16 @@ class ResponsibilityOwner:
             wait = limits["queue_wait_ms"] / 1000
             future = Future()
             job = _Request(action, proof, args, time.monotonic() + wait, future, write, reviewed_context)
-            self._queue.put(job)
+            is_control = (self._effects_runtime is not None and
+                ((action == "execute" and args[0].command.operation in {"pause", "cancel", "revise"})
+                 or (action == "effect_command" and args[1].command.operation in {"revoke_permission", "stop_outcome_checks", "reject"})))
+            if is_control:
+                self._control_queue.put(job)
+                if not self._control_wake_queued:
+                    self._control_wake_queued = True
+                    self._queue.put(_CONTROL_WAKE)
+            else:
+                self._queue.put(job)
         return await self._await_job(future, wait)
 
     @staticmethod
@@ -746,6 +815,21 @@ class ResponsibilityOwner:
         return await self._submit(
             "responsibility_accounting", proof, responsibility_id, reviewed_context=reviewed_context
         )
+
+    async def effects(self, proof, responsibility_id, reviewed_context=None):
+        return await self._submit("effect_view", proof, responsibility_id, reviewed_context=reviewed_context)
+
+    async def effect_detail(self, proof, responsibility_id, intent_id, reviewed_context=None, *, action_id=None, approval_id=None):
+        return await self._submit("effect_detail", proof, responsibility_id, intent_id, action_id, approval_id,
+                                  reviewed_context=reviewed_context)
+
+    async def effect_command(self, proof, responsibility_id, envelope, reviewed_context=None):
+        return await self._submit("effect_command", proof, responsibility_id, envelope, write=True,
+            reserved=envelope.command.operation not in {"request_intent", "revise_intent"}, reviewed_context=reviewed_context)
+
+    async def effect_result(self, proof, responsibility_id, command_id, reviewed_context=None):
+        return await self._submit("effect_result", proof, responsibility_id, command_id, reserved=True,
+                                  reviewed_context=reviewed_context)
 
     async def worker_hello(self, worker_id) -> HelloResult:
         """Mint and store a worker instance; earlier instances of that worker retire."""
@@ -898,6 +982,106 @@ class ResponsibilityOwner:
             worker = self._checked_worker(proof)
             return self._ledger.worker_result(worker.worker_id, command_id)
 
+        try:
+            return await self._submit_worker(run, write=False)
+        except (AccessError, OwnerError, LedgerError, ProfileError) as exc:
+            raise OwnerError(exc.code, outcome="unknown") from None
+
+    def _effect_worker(self, proof):
+        worker = self._checked_worker(proof)
+        if self._effects_runtime is None:
+            raise OwnerError("effects_unsupported")
+        if worker.worker_id not in self._effects_binding.preparer_worker_ids:
+            raise OwnerError("worker_credential_required")
+        return worker
+
+    async def worker_effect_discover(self, proof):
+        def run(job):
+            worker = self._effect_worker(proof)
+            state = self._discovery[worker.instance_id]
+            now = self._monotonic()
+            limits = self._registration.limits
+            if state[0] is not None and now - state[0] < limits.discovery_interval_ms / 1000:
+                raise OwnerError("discovery_rate_limited")
+            state[0], state[1] = now, state[1] + 1
+            handles, verdicts = [], {}
+            deadline = now + limits.worker_transaction_ms / 1000
+            for intent_id, account, workspace, rid, generation in self._ledger.effect_prepare_candidates(self.profile.limits["history_max"]):
+                identity = account, workspace
+                if identity not in verdicts:
+                    if verdicts and self._monotonic() >= deadline:
+                        break
+                    try:
+                        with self._recheck(account, workspace, write=True):
+                            verdicts[identity] = True
+                    except AccessError:
+                        verdicts[identity] = False
+                if verdicts[identity]:
+                    handles.append(dict(intent_id=intent_id, generation=generation))
+                    if len(handles) >= limits.discovery_rows:
+                        break
+            return dict(protocol_version="1.0", handles=handles)
+        return await self._submit_worker(run, write=False)
+
+    async def worker_effect_command(self, proof, envelope):
+        from .effects_models import EffectPreparationEnvelope
+        def run(job):
+            worker = self._effect_worker(proof)
+            checked = EffectPreparationEnvelope.model_validate(envelope.model_dump(mode="json"))
+            runtime = self._effects_runtime
+            identity = self._ledger.effect_intent_identity(checked.command.intent_id)
+            def execute(denied):
+                runtime.sweep()
+                outcome = self._ledger.effect_prepare_execute(worker, checked,
+                    lease_view=runtime.preparations.snapshot(self._monotonic()), denied=denied)
+                job.write_may_have_applied = True
+                runtime.preparations.drop(outcome.closed)
+                if outcome.granted is not None:
+                    key, fence, holder = outcome.granted
+                    runtime.preparations.grant(key, fence, holder, self._monotonic())
+                self._ledger.checkpoint()
+                return outcome.result
+            return execute(False) if identity is None else self._with_account(identity, execute)
+        return await self._submit_worker(run, write=True)
+
+    async def worker_effect_renew(self, proof, request):
+        from .effects_models import EffectPreparationRenew
+        def run(job):
+            worker = self._effect_worker(proof)
+            checked = EffectPreparationRenew.model_validate(request.model_dump(mode="json"))
+            identity = self._ledger.effect_intent_identity(checked.intent_id)
+            if identity is None:
+                raise OwnerError("stale_preparation_holder")
+            def renew(denied):
+                if denied:
+                    raise OwnerError("account_access_lost")
+                runtime = self._effects_runtime
+                key = self._ledger.effect_prepare_renew_check(worker, checked,
+                    lease_view=runtime.preparations.snapshot(self._monotonic()))
+                try:
+                    remaining = runtime.preparations.renew(key, checked.fence, self._monotonic(), contact_at=_wall())
+                except LeaseRefused as exc:
+                    raise OwnerError(exc.reason) from None
+                return dict(protocol_version="1.0", intent_id=checked.intent_id, generation=checked.generation,
+                    preparation_no=checked.preparation_no, fence=checked.fence, lease_remaining_ms=remaining)
+            return self._with_account(identity, renew, write=False)
+        return await self._submit_worker(run, write=True)
+
+    async def worker_effect_result(self, proof, command_id):
+        def run(job):
+            worker = self._effect_worker(proof)
+            identity = self._ledger.effect_prepare_result_identity(worker, command_id)
+            if identity is None:
+                return None
+            def recover(denied):
+                readonly = self.profile.read_only(self.mode)
+                if denied and not readonly:
+                    closed = self._ledger.effect_close_scoped_preparations(identity)
+                    job.write_may_have_applied = True
+                    self._effects_runtime.preparations.drop(closed)
+                return self._ledger.effect_prepare_result(worker, command_id,
+                    lease_view={} if denied or readonly else self._effects_runtime.preparations.snapshot(self._monotonic()))
+            return self._with_account(identity, recover, write=True)
         try:
             return await self._submit_worker(run, write=False)
         except (AccessError, OwnerError, LedgerError, ProfileError) as exc:

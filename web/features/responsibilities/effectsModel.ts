@@ -1,0 +1,392 @@
+import type {
+  SchemaActionView,
+  SchemaApprovalView,
+  SchemaAttemptView,
+  SchemaCanonicalDocumentUpdate,
+  SchemaCanonicalMessageSend,
+  SchemaEffectAuditEntry,
+  SchemaEffectCommandEnvelope,
+  SchemaEffectCommandResult,
+  SchemaEffectDetail,
+  SchemaEffectsView,
+  SchemaEffectTargetView,
+  SchemaIntentSummary,
+  SchemaLookupView,
+  SchemaPermissionView,
+} from '@/contracts/generated/api'
+import { uuid, type BrowserOwner, type Summary } from './model'
+import {
+  bool,
+  digest,
+  fail,
+  list,
+  nonnegative,
+  nullable,
+  object,
+  one,
+  parent,
+  positive,
+  target,
+  text,
+  utc,
+} from './effectsValidation'
+
+export type EffectsView = SchemaEffectsView
+type Approval = SchemaApprovalView & {
+  decision: 'approved' | 'rejected' | null
+  decided_at: string | null
+  consumed_at: string | null
+  review_context: string | null
+}
+type ActionHistory = Pick<
+  SchemaActionView,
+  'action_id' | 'intent_id' | 'generation' | 'digest' | 'adopted_at'
+>
+export type EffectDetail = Omit<
+  SchemaEffectDetail,
+  'approval' | 'approval_history' | 'historical' | 'action_history'
+> & {
+  historical: boolean
+  action_history: ActionHistory[]
+  approval_history: Approval[]
+  approval: Approval | null
+}
+export type EffectEnvelope = SchemaEffectCommandEnvelope
+export type EffectCommand = EffectEnvelope['command']
+export type EffectResult = SchemaEffectCommandResult
+export type Draft = Extract<EffectCommand, { operation: 'request_intent' }>['draft']
+const operation = one('message.send', 'document.update')
+const intent = object<SchemaIntentSummary>({
+  intent_id: uuid,
+  generation: positive,
+  status: one(
+    'queued',
+    'preparing',
+    'prepared',
+    'approved',
+    'admitted',
+    'invalidated',
+    'rejected',
+    'cancelled'
+  ),
+  operation,
+  target,
+  created_at: utc,
+})
+const context = {
+  schema_version: one('1.0'),
+  provider: one('fake-effects-v1'),
+  catalogue_version: one('fake-effects-v1'),
+  account_id: text(1, 255),
+  workspace_id: text(0, 255),
+  responsibility_id: uuid,
+  store_epoch: uuid,
+  scope_version: positive,
+  permission_id: uuid,
+  permission_version: positive,
+}
+const message = object<SchemaCanonicalMessageSend>({
+  ...context,
+  operation: one('message.send'),
+  target,
+  audience: target,
+  subject: text(),
+  body: text(),
+})
+const document = object<SchemaCanonicalDocumentUpdate>({
+  ...context,
+  operation: one('document.update'),
+  target,
+  expected_version: positive,
+  content: text(),
+})
+const permission = object<SchemaPermissionView>({
+  permission_id: uuid,
+  name: text(1, 160),
+  version: positive,
+  operation,
+  target,
+  audience: nullable(target),
+  forward_active: bool,
+  recovery_active: bool,
+  forward_expires_at: utc,
+  recovery_expires_at: utc,
+})
+const action = object<SchemaActionView>({
+  action_id: uuid,
+  intent_id: uuid,
+  generation: positive,
+  digest,
+  payload: v => message(v) || document(v),
+  adopted_at: utc,
+})
+const approval = object<Approval>({
+  approval_id: uuid,
+  action_id: uuid,
+  review_revision: positive,
+  status: one(
+    'pending',
+    'approved',
+    'rejected',
+    'consumed',
+    'invalidated',
+    'needs_fresh_review'
+  ),
+  created_at: utc,
+  expires_at: utc,
+  intended_approver: text(1, 255),
+  record_version: positive,
+  scope_version: positive,
+  control_version: positive,
+  review_context: nullable(text(1, 4096)),
+  decision: nullable(one('approved', 'rejected')),
+  decided_at: nullable(utc),
+  consumed_at: nullable(utc),
+})
+const actionHistory = object<ActionHistory>({
+  action_id: uuid,
+  intent_id: uuid,
+  generation: positive,
+  digest,
+  adopted_at: utc,
+})
+const attempt = object<SchemaAttemptView>({
+  attempt_id: uuid,
+  action_id: uuid,
+  admitted_at: utc,
+  outcome: one('unknown', 'succeeded', 'failed', 'conflicted'),
+  usage_state: one('unknown', 'final', 'conflicted'),
+  stop_state: one('unknown', 'stopped', 'conflicted'),
+  possible_invocations: one(1),
+  observed_invocations: nonnegative,
+  committed_effects: nonnegative,
+})
+const lookup = object<SchemaLookupView>({
+  lookup_id: uuid,
+  attempt_id: uuid,
+  number: positive,
+  state: one('pending', 'completed', 'unknown'),
+  requested_at: utc,
+})
+const audit = object<SchemaEffectAuditEntry>({
+  sequence: positive,
+  event: text(1, 160),
+  actor_role: one('human', 'preparer', 'owner', 'receiver'),
+  actor_id: text(1, 160),
+  recorded_at: utc,
+})
+const catalogue = object<SchemaEffectTargetView>({
+  operation,
+  target,
+  audience: nullable(target),
+})
+const common = {
+  protocol_version: one('1.0'),
+  responsibility_id: uuid,
+  parent,
+  revision: positive,
+  synthetic_exercise: one(true),
+}
+const view = object<EffectsView>({
+  ...common,
+  capability: one('test_exercise'),
+  catalogue: list(catalogue, 200),
+  intents: list(intent),
+  provider_quarantined: bool,
+  provider_available: bool,
+  provider_reason: nullable(text(1, 160)),
+  read_only: bool,
+})
+const detail = object<EffectDetail>({
+  ...common,
+  intent,
+  permission,
+  action: nullable(action),
+  approval: nullable(approval),
+  attempt: nullable(attempt),
+  lookups: list(lookup),
+  audit: list(audit),
+  historical: bool,
+  action_history: list(actionHistory),
+  approval_history: list(approval),
+})
+const result = object<EffectResult>({
+  protocol_version: one('1.0'),
+  command_id: uuid,
+  operation: one(
+    'request_intent',
+    'revise_intent',
+    'renew_review',
+    'approve',
+    'reject',
+    'revoke_permission',
+    'stop_outcome_checks',
+    'lookup'
+  ),
+  outcome: one('applied', 'rejected'),
+  reason: text(1, 160),
+  intent_id: nullable(uuid),
+  generation: nullable(positive),
+  action_id: nullable(uuid),
+  approval_id: nullable(uuid),
+  attempt_id: nullable(uuid),
+  lookup_id: nullable(uuid),
+  duplicate: bool,
+})
+
+export function parseEffectsView(v: unknown): EffectsView {
+  if (!view(v)) return fail()
+  if (new Set(v.intents.map(i => i.intent_id)).size !== v.intents.length) fail()
+  for (const item of v.catalogue)
+    if ((item.operation === 'message.send') !== (item.audience !== null)) fail()
+  return v
+}
+export function parseEffectDetail(v: unknown): EffectDetail {
+  if (!detail(v)) return fail()
+  const { intent: i, action: a, permission: p, approval: r, attempt: t } = v
+  if (
+    (!v.historical && (i.operation !== p.operation || i.target !== p.target)) ||
+    (p.operation === 'message.send') !== (p.audience !== null)
+  )
+    fail()
+  if (
+    a &&
+    (a.intent_id !== i.intent_id ||
+      a.generation > i.generation ||
+      (!v.historical && a.generation !== i.generation) ||
+      a.payload.responsibility_id !== v.responsibility_id ||
+      a.payload.permission_id !== p.permission_id ||
+      a.payload.permission_version > p.version ||
+      a.payload.operation !== p.operation ||
+      a.payload.target !== p.target ||
+      (a.payload.operation === 'message.send' && a.payload.audience !== p.audience))
+  )
+    fail()
+  if (v.historical && (!a || (r && r.review_context !== null))) fail()
+  if (
+    v.action_history.some(h => h.intent_id !== i.intent_id || h.generation > i.generation) ||
+    new Set(v.action_history.map(h => h.action_id)).size !== v.action_history.length
+  )
+    fail()
+  if (
+    v.approval_history.some(
+      h => !a || h.action_id !== a.action_id || h.review_context !== null
+    ) ||
+    new Set(v.approval_history.map(h => h.approval_id)).size !== v.approval_history.length
+  )
+    fail()
+  for (const review of [...v.approval_history, ...(r ? [r] : [])]) {
+    if (
+      (review.decision === null) !== (review.decided_at === null) ||
+      (review.consumed_at !== null && review.decision !== 'approved')
+    )
+      fail()
+  }
+  if (t && (!r || r.decision !== 'approved' || r.consumed_at === null)) fail()
+  if (
+    (r && (!a || r.action_id !== a.action_id)) ||
+    (t && (!a || t.action_id !== a.action_id)) ||
+    v.lookups.some(l => !t || l.attempt_id !== t.attempt_id)
+  )
+    fail()
+  return v
+}
+export function parseEffectResult(v: unknown): EffectResult {
+  return result(v) ? v : fail()
+}
+export const parentMatches = (a: EffectDetail['parent'], b: EffectDetail['parent']) =>
+  a.record_version === b.record_version &&
+  a.scope_version === b.scope_version &&
+  a.control_version === b.control_version &&
+  a.last_seq === b.last_seq
+export const commandCut = (p: EffectDetail['parent']) => ({
+  expected_record_version: p.record_version,
+  expected_scope_version: p.scope_version,
+  expected_control_version: p.control_version,
+})
+export function acceptEffectView<T extends EffectsView | EffectDetail>(
+  previous: T | null,
+  next: T,
+  known: Summary
+): { view: T; parentAhead: boolean } | null {
+  if (
+    next.responsibility_id !== known.responsibility_id ||
+    (previous && previous.responsibility_id !== next.responsibility_id)
+  )
+    return fail()
+  if (
+    next.parent.last_seq < known.last_seq ||
+    next.parent.record_version < known.record_version
+  )
+    return null
+  if (
+    previous &&
+    (next.parent.last_seq < previous.parent.last_seq ||
+      next.parent.record_version < previous.parent.record_version ||
+      (parentMatches(next.parent, previous.parent) && next.revision < previous.revision))
+  )
+    return null
+  return { view: next, parentAhead: !parentMatches(next.parent, known) }
+}
+export function reviewCurrent(
+  d: EffectDetail,
+  owner: BrowserOwner,
+  known: Summary,
+  now: number
+): boolean {
+  const a = d.action,
+    r = d.approval,
+    p = d.permission
+  return (
+    !!a &&
+    !!r &&
+    !d.historical &&
+    !d.attempt &&
+    d.intent.status === 'prepared' &&
+    parentMatches(d.parent, known) &&
+    r.record_version === known.record_version &&
+    r.scope_version === known.scope_version &&
+    r.control_version === known.control_version &&
+    r.status === 'pending' &&
+    !!r.review_context &&
+    r.intended_approver === owner.principal.slice(5) &&
+    owner.principal.startsWith('user:') &&
+    a.payload.account_id === r.intended_approver &&
+    a.payload.workspace_id === owner.workspace &&
+    a.payload.scope_version === known.scope_version &&
+    a.payload.permission_version === p.version &&
+    p.forward_active &&
+    now < Date.parse(r.expires_at) &&
+    now < Date.parse(p.forward_expires_at) &&
+    known.state === 'waiting'
+  )
+}
+export function buildDecision(
+  operation: 'approve' | 'reject',
+  d: EffectDetail,
+  owner: BrowserOwner,
+  known: Summary,
+  now: number
+): Extract<EffectCommand, { operation: 'approve' | 'reject' }> | null {
+  if (!reviewCurrent(d, owner, known, now) || !d.action || !d.approval?.review_context)
+    return null
+  return {
+    operation,
+    ...commandCut(d.parent),
+    intent_id: d.intent.intent_id,
+    action_id: d.action.action_id,
+    digest: d.action.digest,
+    approval_id: d.approval.approval_id,
+    review_revision: d.approval.review_revision,
+    review_context: d.approval.review_context,
+  }
+}
+export function permissionDeadlines(evaluationExpiry: string, now = Date.now()) {
+  const expires = Math.min(now + 10 * 60 * 1000, Date.parse(evaluationExpiry))
+  return expires > now
+    ? {
+        forward_expires_at: new Date(expires).toISOString(),
+        recovery_expires_at: new Date(expires).toISOString(),
+      }
+    : null
+}

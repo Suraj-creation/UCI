@@ -10,14 +10,29 @@ from __future__ import annotations
 
 from typing import Any
 
-from deeptutor.services.voice.adapters import get_stt_adapter, get_tts_adapter
 from deeptutor.services.voice.base import (
+    BaseSTTAdapter,
+    BaseTTSAdapter,
     TranscriptCue,
     VoiceProviderError,
     strip_markdown_for_speech,
     synthesize_with_timeout,
 )
 from deeptutor.services.voice.config import STTConfig, TTSConfig
+
+
+def get_tts_adapter(name: str) -> BaseTTSAdapter:
+    # Pure catalog/config imports must not load concrete HTTP executors. Keep
+    # selection at the actual speech call and preserve the registry singletons.
+    from deeptutor.services.voice.adapters import get_tts_adapter as select
+
+    return select(name)
+
+
+def get_stt_adapter(name: str) -> BaseSTTAdapter:
+    from deeptutor.services.voice.adapters import get_stt_adapter as select
+
+    return select(name)
 
 
 class SpeechInputLimitError(ValueError):

@@ -35,6 +35,14 @@ from .accounting_models import (
     PayerResolution,
     ResponsibilityAccountingView,
 )
+from .effects_accounting import EffectAccounting
+from .effects import qualification_bound
+from .effects_config import EffectsBinding
+from .effects_models import CheckedNoHandoff, ProviderFact
+from .effects_schema import (
+    EFFECT_PAYLOADS, EFFECT_RECORDS, _effect_anchor_statements, _effect_statements,
+)
+from .effects_store import EffectStore
 from .handoff import (
     ProposalRejected,
     assignment_after_control,
@@ -175,6 +183,8 @@ class ExecutionOutcome:
     # Attempt keys (assignment_id, attempt_no) a version 2 control closed;
     # the owner drops their in-memory leases after commit.
     closed_attempts: frozenset = frozenset()
+    # Separate LeaseTable keys; old planning lease APIs never see these triples.
+    closed_preparations: frozenset = frozenset()
 
 
 @dataclass(frozen=True)
@@ -288,6 +298,7 @@ def _levels():
         (_tracking_statements, None),  # 1: marker
         (_handoff_statements, _registration_statements),  # 2: handoff registration
         (_accounting_statements, _accounting_anchor_statements),  # 3: accounting file
+        (_effect_statements, _effect_anchor_statements),  # 4: exact-action fake effects
     )
 
 
@@ -602,6 +613,7 @@ class SQLiteLedger:
         read_only: bool = False,
         handoff=None,
         accounting=None,
+        effects=None,
         range_limit: int = MAX_INTEGER,
     ) -> SQLiteLedger:
         """`handoff` (a validated HandoffRegistration) selects schema level 2;
@@ -636,6 +648,15 @@ class SQLiteLedger:
                 store_id, authority.instance_id, handoff.digest
             ):
                 raise LedgerError("accounting_binding_mismatch")
+        if effects is not None:
+            if accounting is None:
+                raise LedgerError("effects_requires_accounting")
+            if not isinstance(effects, EffectsBinding):
+                raise ValueError("validated effects binding required")
+            if (effects.store_id, effects.instance_id, effects.accounting_digest) != (
+                store_id, authority.instance_id, accounting.digest
+            ):
+                raise LedgerError("effects_binding_mismatch")
         if type(range_limit) is not int or not 1 <= range_limit <= MAX_INTEGER:
             raise ValueError("range limit must be a finite positive integer")
         # Reuse strict UUID validation without accepting body-side authority.
@@ -671,8 +692,11 @@ class SQLiteLedger:
         self.store_id, self.owner_incarnation = store_id, owner_incarnation
         self.limits, self.read_only = limits, read_only
         self.handoff, self.accounting, self.range_limit = handoff, accounting, range_limit
+        self.effects, self._effects = effects, None
+        self.effect_report_limit = (min(range_limit, qualification_bound(limits.ledger_bytes))
+                                    if effects is not None else None)
         self.terms = accounting.terms if accounting is not None else None
-        self.schema_version = 1 if handoff is None else 2 if accounting is None else 3
+        self.schema_version = 1 if handoff is None else 2 if accounting is None else 3 if effects is None else 4
         # Worker envelopes and hello answer at the store level's protocol.
         self.worker_protocol = "1.1" if accounting is not None else "1.0"
         self._closed = False
@@ -689,6 +713,13 @@ class SQLiteLedger:
             self._run("PRAGMA journal_mode=WAL")
             self._run("PRAGMA synchronous=FULL")
             self._run("PRAGMA wal_autocheckpoint=0")
+            if effects is not None:
+                page_size = self._run("PRAGMA page_size")[0][0]
+                if limits.ledger_bytes % page_size or self.effect_report_limit < effects.limits["dispatch_bytes"]:
+                    raise LedgerError("unsupported_storage_settings")
+                maximum = limits.ledger_bytes // page_size
+                if self._run(f"PRAGMA max_page_count={maximum}")[0][0] != maximum:
+                    raise LedgerError("unsupported_storage_settings")
             self._settings()
             if not existing:
                 # This tiny identity anchor survives an interrupted atomic schema
@@ -719,6 +750,10 @@ class SQLiteLedger:
                             "INSERT INTO accounting_binding VALUES (1,?,?,?,?,?,?,?,?,?,?,?)",
                             (*self._accounting_binding(), self._now()),
                         )
+                    if effects is not None:
+                        self._run("INSERT INTO effects_binding VALUES (1,?,?,?,?,?,?,?,?,?,?,?)",
+                                  (*self._effects_binding(), self._now()))
+                        self._run("INSERT INTO effect_runtime_meta VALUES (1,0,NULL,0)")
             meta = self._read_meta(allow_uninitialized=initialize)
             if not meta[6]:
                 if not initialize or read_only:
@@ -729,6 +764,8 @@ class SQLiteLedger:
                         self._verify_registration()
                     if accounting is not None:
                         self._verify_binding()
+                    if effects is not None:
+                        self._verify_effects_binding()
                     anchored = _anchor_statements(self.schema_version)
                     for statement in _schema_statements(self.schema_version):
                         if statement not in anchored:
@@ -745,9 +782,13 @@ class SQLiteLedger:
                             )
                             for member in payer.member_account_ids:
                                 self._run("INSERT INTO accounting_payer_members VALUES (?,?)", (payer.payer_id, member))
+                            if effects is not None:
+                                self._run("INSERT INTO effect_payer_partitions VALUES (?,8)", (payer.payer_id,))
                     self._run("UPDATE store_meta SET initialized=1 WHERE singleton=1")
                     self._verify_schema()
             self._verify_schema()
+            if effects is not None:
+                self._compose_effects()
             with self._transaction(write=False):
                 if self._run("PRAGMA quick_check") != [("ok",)] or self._run(
                     "PRAGMA foreign_key_check"
@@ -765,6 +806,9 @@ class SQLiteLedger:
                 if accounting is not None:
                     self._verify_binding()
                     self._verify_accounting()
+                if effects is not None:
+                    self._verify_effects_binding()
+                    self._effects.verify()
             with self._transaction(write=True):
                 self._run(
                     "UPDATE store_meta SET owner_incarnation=? WHERE singleton=1",
@@ -855,6 +899,13 @@ class SQLiteLedger:
             "wal_autocheckpoint": 0,
             "busy_timeout": 0,
         }
+        if self.effects is not None:
+            page_size = self._run("PRAGMA page_size")[0][0]
+            if self.limits.ledger_bytes % page_size:
+                raise LedgerError("unsupported_storage_settings")
+            wanted["max_page_count"] = self.limits.ledger_bytes // page_size
+            if self._run("PRAGMA page_count")[0][0] > wanted["max_page_count"]:
+                raise LedgerError("unsupported_storage_settings")
         if any(self._run("PRAGMA " + key)[0][0] != value for key, value in wanted.items()):
             raise LedgerError("unsupported_storage_settings")
 
@@ -892,7 +943,7 @@ class SQLiteLedger:
         expected = anchor if anchor_only else [_META_SQL, *_schema_statements(self.schema_version)]
         expected_objects = []
         for statement in expected:
-            match = re.match(r"CREATE (TABLE|TRIGGER|UNIQUE INDEX) (\w+)", statement)
+            match = re.match(r"CREATE (TABLE|TRIGGER|VIEW|UNIQUE INDEX|INDEX) (\w+)", statement)
             expected_objects.append(
                 (match[1].split()[-1].lower(), match[2], " ".join(statement.split()))
             )
@@ -1181,6 +1232,7 @@ class SQLiteLedger:
             head = self._head_for(account, workspace)
             transition_ids = ()
             closed_attempts = frozenset()
+            closed_preparations = frozenset()
             if plan.outcome == "applied":
                 self._capacity(actor, change=True)
                 head += 1
@@ -1314,6 +1366,10 @@ class SQLiteLedger:
                         (account, workspace, parent), current, plan, operation.operation,
                         command.command_id, stamp,
                     )
+                if self._effects is not None:
+                    closed_preparations = self._effects.control(
+                        (account, workspace, parent), operation.operation, stamp,
+                    )
                 final_scope = plan.new_scope or accepted
                 current = ResponsibilitySummary(
                     responsibility_id=parent,
@@ -1358,7 +1414,7 @@ class SQLiteLedger:
             self._store_receipt(actor, command, fingerprint, result, stamp, plan=plan)
             # Keep every complete snapshot representable before accepting work.
             self._snapshot(actor)
-            return ExecutionOutcome(result, False, closed_attempts)
+            return ExecutionOutcome(result, False, closed_attempts, closed_preparations)
 
     def _store_receipt(self, actor, command, fingerprint, result, stamp, plan=None):
         operation = command.command
@@ -1531,8 +1587,13 @@ class SQLiteLedger:
         attempts = "FROM planning_attempts t WHERE t.assignment_id=a.assignment_id"
         checkpoints = "FROM planning_checkpoints c WHERE c.assignment_id=t.assignment_id AND c.attempt_no=t.attempt_no"
         proposal = "EXISTS (SELECT 1 FROM planning_checkpoints c WHERE c.assignment_id=a.assignment_id AND c.kind='plan_proposal')"
-        tables = _HANDOFF_RECORDS + (_ACCOUNTING_RECORDS if self.accounting is not None else ())
+        tables = (_HANDOFF_RECORDS + (_ACCOUNTING_RECORDS if self.accounting is not None else ())
+                  + (EFFECT_RECORDS if self.effects is not None else ()))
         recorded = " + ".join(f"(SELECT count(*) FROM {table})" for table in tables)
+        effect_payload = "" if self.effects is None else "".join(
+            f"-(SELECT coalesce(sum(length(CAST({column} AS BLOB))),0) FROM {table})"
+            for table, column in EFFECT_PAYLOADS.items()
+        )
         checks = (
             "SELECT count(*) FROM scope_versions s LEFT JOIN planning_assignments a ON a.account_id=s.account_id AND a.workspace_id=s.workspace_id AND a.responsibility_id=s.responsibility_id AND a.scope_version=s.scope_version WHERE a.assignment_id IS NULL",
             "SELECT (SELECT count(*) FROM planning_assignments)-(SELECT count(*) FROM scope_versions)",
@@ -1540,7 +1601,7 @@ class SQLiteLedger:
             f"SELECT count(*) FROM planning_assignments a WHERE (status='awaiting_result_validation' AND NOT {proposal}) OR (status NOT IN ('awaiting_result_validation','cancelled') AND {proposal})",
             f"SELECT count(*) FROM planning_attempts t WHERE checkpoint_count<>(SELECT count(*) {checkpoints}) OR checkpoint_count<>coalesce((SELECT max(seq) {checkpoints}),0) OR (checkpoint_count>0 AND (SELECT min(seq) {checkpoints})<>1) OR checkpoint_bytes<>(SELECT coalesce(sum(payload_bytes),0) {checkpoints})",
             "SELECT count(*) FROM planning_checkpoints WHERE payload_bytes<>length(CAST(payload_json AS BLOB))",
-            "SELECT (SELECT payload_bytes FROM handoff_usage)-(SELECT coalesce(sum(length(CAST(payload_json AS BLOB))),0) FROM planning_checkpoints)-(SELECT coalesce(sum(length(CAST(result_json AS BLOB))),0) FROM worker_receipts)",
+            "SELECT (SELECT payload_bytes FROM handoff_usage)-(SELECT coalesce(sum(length(CAST(payload_json AS BLOB))),0) FROM planning_checkpoints)-(SELECT coalesce(sum(length(CAST(result_json AS BLOB))),0) FROM worker_receipts)" + effect_payload,
             f"SELECT (SELECT row_count FROM handoff_usage)-({recorded})",
             "SELECT count(*)-1 FROM handoff_usage",
         )
@@ -1578,6 +1639,33 @@ class SQLiteLedger:
         return {"attempts": attempt.attempts, "checkpoint_bytes": attempt.checkpoint_bytes,
                 "fixture_units": attempt.fixture_units, "open_attempts": 1}
 
+    def _effects_binding(self):
+        binding = self.effects
+        return (binding.digest, binding.store_id, binding.instance_id, binding.accounting_digest,
+                binding.receiver_id, binding.receiver_key_fingerprint, binding.catalogue_version,
+                json.dumps(binding.preparer_worker_ids, separators=(",", ":")),
+                json.dumps([asdict(t) for t in binding.targets], ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+                json.dumps(dict(binding.limits), sort_keys=True, separators=(",", ":")))
+
+    def _verify_effects_binding(self):
+        rows = self._run("SELECT effects_digest,store_id,instance_id,accounting_digest,receiver_id,receiver_key_fingerprint,catalogue_version,worker_ids_json,targets_json,limits_json FROM effects_binding")
+        if rows != [self._effects_binding()]:
+            raise LedgerError("effects_binding_mismatch")
+
+    def _compose_effects(self):
+        # Resolve callbacks dynamically: the ledger remains the sole SQL and
+        # counted-insert owner, including fault/deadline handling.
+        run = lambda query, parameters=(): self._run(query, parameters)
+        insert = lambda table, values, payload=None: self._insert(table, values, payload)
+        accounting = EffectAccounting(run=run, insert=insert, error=LedgerError,
+            binding=self.effects, terms=self.terms, range_limit=self.effect_report_limit)
+        self._effects = EffectStore(run=run, insert=insert, error=LedgerError,
+            accounting=accounting, binding=self.effects, store_epoch=self.store_epoch,
+            owner_incarnation=self.owner_incarnation, profile_expiry=self.authority.evaluation_expires_at,
+            now=lambda: self._now(), current_parent=self._current, current_instance=self._current_instance,
+            lease_ms=self.handoff.limits.lease_ms, history_max=self.limits.history_max,
+            handoff_bytes=self.handoff.limits.handoff_bytes, receipt_rows=self.limits.receipt_rows)
+
     def _verify_accounting(self):
         """Recompute every accounting fact from the legs and rows (design §9).
 
@@ -1613,12 +1701,18 @@ class SQLiteLedger:
                 "AND w.command_id=e.command_id AND w.assignment_id=a.assignment_id AND w.attempt_no=a.attempt_no "
                 f"WHERE w.command_id IS NULL OR {extra}"
             )[0][0] == 0)
+        bad_overrun_closure = "a.status<>'failed' OR a.close_basis IS NOT 'proposal_rejected'"
+        if self.effects is not None:
+            bad_overrun_closure = ("(e.in_arithmetic=1 AND (a.status<>'failed' OR a.close_basis IS NOT 'proposal_rejected')) OR "
+                "(e.in_arithmetic=0 AND (a.status<>CASE WHEN a.close_basis='owner_control' THEN 'cancelled' ELSE 'interrupted' END OR a.close_basis NOT IN ('owner_control','lease_expired_fenced','account_access_lost')))")
+            ok.append(self._run("SELECT count(*) FROM accounting_legs WHERE unit='fixture_units' AND consumed>?",
+                                (self.effect_report_limit,))[0][0] == 0)
         ok.append(self._run(
             f"SELECT count(*) FROM accounting_overruns e JOIN planning_attempts a USING({_A}) "
             f"LEFT JOIN accounting_late_evidence l USING({_A}) "
             "JOIN worker_receipts w ON w.worker_id=a.worker_id AND w.command_id=e.command_id "
             "WHERE a.status='open' OR (l.assignment_id IS NULL AND "
-            "(a.status<>'failed' OR a.close_basis IS NOT 'proposal_rejected' OR "
+            f"({bad_overrun_closure} OR "
             "w.reason<>CASE WHEN e.in_arithmetic=1 THEN 'overrun_recorded' ELSE 'fixture_report_out_of_range' END)) "
             "OR (e.in_arithmetic=0 AND l.assignment_id IS NOT NULL)"
         )[0][0] == 0)
@@ -1805,6 +1899,10 @@ class SQLiteLedger:
         if refusal:
             return refusal, None
         key = tuple(assignment[name] for name in _ASSIGNMENT_COLUMNS[:3])
+        if self._effects is not None:
+            refusal = self._effects.accounting.planning_refusal(key, resolution.payer_id)
+            if refusal:
+                return refusal, None
         decision = acc.decide_claim(self.terms, self._parent_usage(key), self._payer_usage(resolution.payer_id))
         if isinstance(decision, acc.Refuse):
             return decision.reason, None
@@ -1895,6 +1993,8 @@ class SQLiteLedger:
                  payer.fixture_units_reserved, payer.fixture_units_settled),
                 (raised, reported, raised, reported), self.range_limit,
             )
+            if self.effects is not None:
+                fits = fits and reported <= self.effect_report_limit
             if fits:
                 self._run(leg, (reported, aid, number))
                 reports.append((identity, reported, command.operation))
@@ -1903,13 +2003,22 @@ class SQLiteLedger:
             delta = dict(fixture_units_reserved=raised if fits else 0, overrun_count=1)
             self._charge(key, payer_id, stamp, delta, dict(delta, fixture_units_overrun=raised if fits else 0))
             self._touch(attempt, stamp, renewals, commands=1)
-            closed_key, closure = self._close_attempt(attempt, "proposal_rejected", stamp)
+            basis = "owner_control" if self.effects is not None and not fits else "proposal_rejected"
+            closed_key, closure = self._close_attempt(attempt, basis, stamp)
             closed.append(closed_key)
             return ("overrun_recorded" if fits else "fixture_report_out_of_range"), closure
         # Late evidence from the original instance, once (DESIGN DECISION 28).
         settlement = self._run(
             "SELECT close_basis,evidence FROM accounting_settlements WHERE assignment_id=? AND attempt_no=?", (aid, number)
         )
+        if self.effects is not None and reported > self.effect_report_limit and settlement and settlement[0][1] == "owner_closed":
+            if not self._run("SELECT 1 FROM accounting_overruns WHERE assignment_id=? AND attempt_no=?", (aid, number)):
+                self._insert("accounting_overruns", (*identity, "fixture_units", reserved, reported, 0, envelope.command_id, stamp))
+                essential_evidence.append((aid, number))
+                self._charge(key, payer_id, stamp, dict(overrun_count=1), dict(overrun_count=1))
+            return "fixture_report_out_of_range", None
+        if self.effects is not None and self._run("SELECT 1 FROM accounting_overruns WHERE assignment_id=? AND attempt_no=? AND in_arithmetic=0", (aid, number)):
+            return None  # Cost qualification was lost; no automatic late repair.
         if (
             len(settlement) != 1
             or settlement[0][1] != "owner_closed"
@@ -2293,7 +2402,9 @@ class SQLiteLedger:
         if type(limit) is not int or not 1 <= limit <= MAX_INTEGER:
             raise LedgerError("invalid_discovery_bounds")
         capacity, args = "", ()
-        if self.accounting is not None:
+        if self._effects is not None:
+            capacity, args = self._effects.accounting.planning_predicate()
+        elif self.accounting is not None:
             # decide_claim's predicate, before the LIMIT, so exhausted parents never
             # fill the window (design §7): no overrun, room for one worst-case
             # attempt at the parent, exactly one pinned payer with a free slot and room.
@@ -2687,6 +2798,16 @@ class SQLiteLedger:
         self._check(actor)
         if self.accounting is None:
             raise LedgerError("accounting_unsupported")
+        if self._effects is not None:
+            with self._transaction(write=False):
+                key = (actor.principal_id, actor.workspace_id, responsibility_id)
+                record, _ = self._current(*key)
+                if record is None:
+                    return None
+                return self._effects.accounting.view(key, parent_cut=self._effects.parent_cut(record),
+                    now=self._now(), revision=1 + self._run(
+                        "SELECT revision FROM parent_allowances WHERE account_id=? AND workspace_id=? AND responsibility_id=?", key)[0][0]
+                        + self._run("SELECT coalesce(sum(revision),0) FROM effect_charges WHERE account_id=? AND workspace_id=? AND responsibility_id=?", key)[0][0])
         terms = self.terms
         with self._transaction(write=False):
             record, _ = self._current(actor.principal_id, actor.workspace_id, responsibility_id)
@@ -2853,6 +2974,183 @@ class SQLiteLedger:
             ),
             proposal=proposal,
         )
+
+    # Level-4 facade: every storage operation stays on this connection and
+    # transaction domain. No returned handle contains SQL or native credentials.
+
+    def _effect_check(self, *, actor=None, worker=None, write=False):
+        self._check(actor)
+        if self._effects is None:
+            raise LedgerError("effects_unsupported")
+        self._handoff_check(worker=worker, actor=actor)
+        self._verify_effects_binding()
+        if write:
+            self._handoff_writable()
+            self._storage_capacity()
+
+    def effect_view(self, actor, responsibility_id):
+        self._effect_check(actor=actor)
+        with self._transaction(write=False):
+            return self._effects.view(actor, responsibility_id, read_only=self.read_only)
+
+    def effect_detail(self, actor, responsibility_id, intent_id, action_id=None, approval_id=None):
+        self._effect_check(actor=actor)
+        with self._transaction(write=False):
+            return self._effects.detail(actor, responsibility_id, intent_id, action_id=action_id, approval_id=approval_id)
+
+    def effect_command(self, actor, responsibility_id, envelope, *, authority=None, owner_refusal=None):
+        self._effect_check(actor=actor, write=True)
+        with self._transaction(write=True):
+            return self._effects.command(actor, responsibility_id, envelope, authority=authority, owner_refusal=owner_refusal)
+
+    def effect_result(self, actor, responsibility_id, command_id):
+        self._effect_check(actor=actor)
+        with self._transaction(write=False):
+            return self._effects.result((actor.principal_id, actor.workspace_id, responsibility_id),
+                                        actor.principal_id, command_id)
+
+    def effect_ready(self, limit=1):
+        self._effect_check()
+        if type(limit) is not int or not 1 <= limit <= self.handoff.limits.discovery_rows:
+            raise LedgerError("invalid_discovery_bounds")
+        with self._transaction(write=False):
+            return self._effects.ready(limit)
+
+    def effect_admit(self, actor, responsibility_id, action_id, *, authority, owner_fence):
+        self._effect_check(actor=actor, write=True)
+        with self._transaction(write=True):
+            return self._effects.admit(actor, responsibility_id, action_id,
+                                        authority=authority, owner_fence=owner_fence)
+
+    def effect_approval_facts(self, actor, responsibility_id, action_id):
+        self._effect_check(actor=actor)
+        with self._transaction(write=False):
+            return self._effects.approval_authority_facts(
+                (actor.principal_id, actor.workspace_id, responsibility_id), action_id)
+
+    def effect_approved_ids(self, approval_ids):
+        """Bounded nonsecret maintenance projection for RAM witness retirement."""
+        self._effect_check()
+        keys = tuple(approval_ids)
+        if len(keys) > 32:
+            raise ValueError("invalid witness bounds")
+        if not keys:
+            return frozenset()
+        with self._transaction(write=False):
+            return frozenset(row[0] for row in self._run(
+                "SELECT approval_id FROM effect_approvals WHERE status='approved' AND approval_id IN ("
+                + ",".join("?" for _ in keys) + ")", keys))
+
+    def effect_record_evidence(self, fact, *, lookup_id=None):
+        self._effect_check(write=True)
+        with self._transaction(write=True):
+            return self._effects.record_evidence(fact, lookup_id=lookup_id)
+
+    def effect_record_no_handoff(self, facts):
+        self._effect_check(write=True)
+        if not isinstance(facts, CheckedNoHandoff) or facts.owner_incarnation != self.owner_incarnation:
+            raise LedgerError("checked_owner_context_mismatch")
+        with self._transaction(write=True):
+            rows = self._run("SELECT action_id,operation_id,owner_incarnation,owner_fence FROM effect_attempts WHERE attempt_id=?", (facts.attempt_id,))
+            if not rows or rows[0][2:] != (facts.owner_incarnation, facts.owner_fence):
+                raise LedgerError("checked_owner_context_mismatch")
+            if self._run("SELECT 1 FROM effect_evidence WHERE attempt_id=? AND source='receiver'", (facts.attempt_id,)):
+                return False
+            action_id, operation_id = rows[0][:2]
+            raw, digest = self._run("SELECT canonical_json,digest FROM effect_actions WHERE action_id=?", (action_id,))[0]
+            import hashlib
+            from uuid import UUID
+            receipt = UUID(bytes=hashlib.sha256(("aven-effects-no-handoff:" + facts.attempt_id).encode()).digest()[:16], version=4)
+            fact = ProviderFact(receipt_id=str(receipt),
+                receiver_id=self.effects.receiver_id, store_epoch=self.store_epoch, operation_id=operation_id,
+                action_id=action_id, attempt_id=facts.attempt_id, digest=digest, target=json.loads(raw)["target"],
+                outcome="failed", fixture_units=0, byte_count=0, usage_final=True, stopped=True, signature="0" * 64)
+            return self._effects.record_evidence(fact, local=True)
+
+    def effect_lookup_handle(self, lookup_id):
+        self._effect_check()
+        with self._transaction(write=False):
+            return self._effects.lookup_handle(lookup_id)
+
+    def effect_lookup_complete(self, lookup_id, fact=None):
+        self._effect_check(write=True)
+        with self._transaction(write=True):
+            return self._effects.lookup_complete(lookup_id, fact)
+
+    def effect_intent_identity(self, intent_id):
+        self._effect_check()
+        with self._transaction(write=False):
+            rows = self._run("SELECT account_id,workspace_id,responsibility_id,generation FROM effect_intents WHERE intent_id=?", (intent_id,))
+            return rows[0] if rows else None
+
+    def effect_prepare_candidates(self, limit):
+        self._effect_check()
+        if type(limit) is not int or not 1 <= limit <= self.limits.history_max:
+            raise LedgerError("invalid_discovery_bounds")
+        with self._transaction(write=False):
+            return self._effects.prepare_candidates(limit)
+
+    def effect_prepare_execute(self, worker, envelope, *, lease_view, denied=False):
+        self._effect_check(worker=worker, write=True)
+        with self._transaction(write=True, budget_ms=self.handoff.limits.worker_transaction_ms):
+            return self._effects.prepare_execute(worker, envelope, lease_view=lease_view, denied=denied)
+
+    def effect_prepare_renew_check(self, worker, request, *, lease_view):
+        self._effect_check(worker=worker)
+        with self._transaction(write=False):
+            return self._effects.prepare_renew_check(worker, request, lease_view)
+
+    def effect_prepare_result(self, worker, command_id, *, lease_view):
+        self._effect_check(worker=worker)
+        with self._transaction(write=False):
+            return self._effects.prepare_result(worker, command_id, lease_view={} if self.read_only else lease_view)
+
+    def effect_prepare_result_identity(self, worker, command_id):
+        """Resolve only nonsecret scope before checking access to work input."""
+        self._effect_check(worker=worker)
+        with self._transaction(write=False):
+            self._current_instance(worker)
+            rows = self._run("SELECT account_id,workspace_id,responsibility_id FROM effect_command_receipts WHERE principal_id=? AND command_id=?",
+                             ("worker:" + worker.worker_id, command_id))
+            if len(rows) > 1:
+                raise LedgerError("command_conflict")
+            return rows[0] if rows else None
+
+    def effect_open_preparation_keys(self):
+        self._effect_check()
+        with self._transaction(write=False):
+            return self._effects.open_preparation_keys()
+
+    def effect_close_preparations(self, keys, basis):
+        self._effect_check(write=True)
+        with self._transaction(write=True):
+            return self._effects.close_preparations(keys, basis)
+
+    def effect_close_scoped_preparations(self, identity):
+        self._effect_check(write=True)
+        with self._transaction(write=True):
+            keys = self._run("SELECT p.intent_id,p.generation,p.preparation_no FROM effect_preparations p JOIN effect_intents i USING(intent_id) WHERE i.account_id=? AND i.workspace_id=? AND i.responsibility_id=? AND p.status='open'", tuple(identity[:3]))
+            return self._effects.close_preparations(keys, "account_access_lost")
+
+    def effect_restart(self):
+        self._effect_check(write=True)
+        with self._transaction(write=True):
+            return self._effects.restart()
+
+    def effect_needs_fresh_review(self, action_id):
+        self._effect_check(write=True)
+        with self._transaction(write=True):
+            return self._effects.needs_fresh_review(action_id)
+
+    def effect_initialize_receiver(self, header_fingerprint):
+        self._effect_check(write=True)
+        with self._transaction(write=True):
+            self._effects.initialize_receiver(header_fingerprint)
+
+    def effect_receiver_state(self):
+        self._effect_check()
+        with self._transaction(write=False):
+            return self._effects.receiver_state()
 
     def checkpoint(self) -> tuple[int, int, int]:
         self._check()

@@ -156,3 +156,30 @@ def test_handoff_wire_imports_only_stdlib(tmp_path, relative, source, allowed):
 def test_responsibility_package_cannot_import_workers(tmp_path, source):
     result = _fixture_check(tmp_path, "deeptutor/services/responsibility/handoff.py", source)
     assert result.returncode == 1, result.stdout
+
+
+@pytest.mark.parametrize("relative,source,allowed", [
+    ("deeptutor/api/main.py", "from deeptutor.workers.synthetic_effect_preparer import run", False),
+    ("deeptutor/app/container.py", "import deeptutor.workers.synthetic_effect_preparer.prepare", False),
+    ("deeptutor/workers/__init__.py", "from .synthetic_effect_preparer import run", False),
+    ("deeptutor/workers/effects_wire.py", "from .synthetic_effect_preparer import guard", False),
+    ("deeptutor/workers/synthetic_effect_preparer/__main__.py", "from . import client, guard, prepare, run", True),
+    ("deeptutor/workers/synthetic_effect_preparer/run.py", "from .client import Refused", True),
+])
+def test_effect_preparer_is_importable_only_inside_itself(tmp_path, relative, source, allowed):
+    result = _fixture_check(tmp_path, relative, source)
+    assert (result.returncode == 0) is allowed, result.stderr
+
+
+@pytest.mark.parametrize("relative,source,allowed", [
+    ("deeptutor/api/main.py", "from deeptutor.workers import effects_wire", False),
+    ("deeptutor/api/routers/responsibilities.py", "from deeptutor.workers.effects_wire import verify", False),
+    ("deeptutor/app/container.py", "import deeptutor.workers.effects_wire", False),
+    ("deeptutor/services/responsibility/owner.py", "from deeptutor.workers.effects_wire import sign", False),
+    ("deeptutor/api/responsibility_worker_listener.py", "from deeptutor.workers import effects_wire", True),
+    ("deeptutor/workers/synthetic_effect_preparer/client.py", "from ..effects_wire import sign", True),
+    ("deeptutor/workers/effects_wire.py", "from .handoff_wire import sign,verify,strict_json", True),
+])
+def test_effect_wire_is_shared_only_with_the_private_listener(tmp_path, relative, source, allowed):
+    result = _fixture_check(tmp_path, relative, source)
+    assert (result.returncode == 0) is allowed, result.stderr

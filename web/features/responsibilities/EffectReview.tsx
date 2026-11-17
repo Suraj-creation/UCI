@@ -1,0 +1,364 @@
+'use client'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button, InlineAlert, StatusChip } from '@/shared/ui'
+import { buildDecision, commandCut, reviewCurrent, type EffectDetail } from './effectsModel'
+import type { EffectsController } from './useEffects'
+import type { Summary } from './model'
+import type { Qualified } from './useAvailability'
+const P = 'responsibilitiesEffects.'
+const approvalKeys = {
+  pending: 'reviewPending',
+  approved: 'reviewApproved',
+  rejected: 'reviewRejected',
+  consumed: 'reviewConsumed',
+  invalidated: 'reviewInvalidated',
+  needs_fresh_review: 'reviewFresh',
+} as const
+const outcomeKeys = {
+  unknown: 'outcomeUnknown',
+  succeeded: 'outcomeSucceeded',
+  failed: 'outcomeFailed',
+  conflicted: 'outcomeConflicted',
+} as const
+const usageKeys = {
+  unknown: 'usageUnknown',
+  final: 'usageFinal',
+  conflicted: 'usageConflicted',
+} as const
+const stopKeys = {
+  unknown: 'stopUnknown',
+  stopped: 'stopConfirmed',
+  conflicted: 'stopConflicted',
+} as const
+const lookupKeys = {
+  pending: 'lookupPending',
+  completed: 'lookupCompleted',
+  unknown: 'lookupUnknown',
+} as const
+const auditKeys: Record<string, string> = {
+  intent_requested: 'eventRequested',
+  intent_revised: 'eventRevised',
+  action_adopted: 'eventPrepared',
+  approved: 'eventApproved',
+  rejected: 'eventRejected',
+  review_renewed: 'eventRenewed',
+  dispatch_admitted: 'eventAdmitted',
+  original_evidence_recorded: 'eventEvidence',
+  original_lookup_requested: 'eventLookup',
+  forward_permission_revoked: 'eventRevoked',
+  outcome_checks_stopped: 'eventChecksStopped',
+  needs_fresh_review: 'eventFresh',
+  parent_pause: 'eventPaused',
+  parent_cancel: 'eventCancelled',
+  parent_revise: 'eventParentRevised',
+  parent_resume: 'eventResumed',
+}
+const actorKeys = {
+  human: 'actorHuman',
+  preparer: 'actorPreparation',
+  owner: 'actorOwner',
+  receiver: 'actorReceiver',
+} as const
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">
+        {children}
+      </dd>
+    </div>
+  )
+}
+export function EffectReview({
+  detail: d,
+  controller: c,
+  gate,
+  record,
+  now,
+  onRevise,
+}: {
+  detail: EffectDetail
+  controller: EffectsController
+  gate: Qualified
+  record: Summary
+  now: number
+  onRevise: () => void
+}) {
+  const { t, i18n } = useTranslation()
+  const a = d.action,
+    r = d.approval,
+    p = d.permission,
+    attempt = d.attempt
+  const format = (value: string) => new Date(value).toLocaleString(i18n.language)
+  const runnable =
+    !d.historical && c.writable && !!c.view?.provider_available && !c.view?.provider_quarantined
+  const decision =
+    runnable &&
+    a?.payload.store_epoch === gate.availability.store_epoch &&
+    reviewCurrent(d, gate.owner, record, now)
+  const expired = !!r && now >= Date.parse(r.expires_at)
+  const forward = p.forward_active && now < Date.parse(p.forward_expires_at)
+  const recovery = p.recovery_active && now < Date.parse(p.recovery_expires_at)
+  const cut = commandCut(d.parent)
+  const act = (operation: 'approve' | 'reject') => {
+    const command = buildDecision(operation, d, gate.owner, record, Date.now())
+    if (command && decision) void c.submit(command)
+  }
+  return (
+    <article
+      className="min-w-0 space-y-4"
+      aria-label={t(P + 'exactReview')}
+      data-testid="effect-review"
+    >
+      <h4 className="text-sm font-medium">{t(P + 'exactReview')}</h4>
+      {d.historical && <InlineAlert>{t(P + 'historicalNote')}</InlineAlert>}
+      <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <Fact label={t(P + 'permissionName')}>{p.name}</Fact>
+        <Fact label={t(P + 'permissionVersion')}>{p.version}</Fact>
+        <Fact label={t(P + 'permissionIdentity')}>{p.permission_id}</Fact>
+        <Fact label={t(P + 'intentIdentity')}>{d.intent.intent_id}</Fact>
+        <Fact label={t(P + 'actionVersion')}>{a?.generation ?? d.intent.generation}</Fact>
+        <Fact label={t(P + 'target')}>{p.target}</Fact>
+        {p.audience && <Fact label={t(P + 'audience')}>{p.audience}</Fact>}
+        <Fact label={t(P + 'forwardDeadline')}>{format(p.forward_expires_at)}</Fact>
+        <Fact label={t(P + 'recoveryDeadline')}>{format(p.recovery_expires_at)}</Fact>
+      </dl>
+      {!forward && <InlineAlert tone="warning">{t(P + 'forwardStopped')}</InlineAlert>}
+      {!recovery && <InlineAlert tone="warning">{t(P + 'recoveryStopped')}</InlineAlert>}
+      {a && (
+        <>
+          <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+            <Fact label={t(P + 'account')}>{a.payload.account_id}</Fact>
+            <Fact label={t(P + 'workspace')}>{a.payload.workspace_id}</Fact>
+            <Fact label={t(P + 'parentIdentity')}>{a.payload.responsibility_id}</Fact>
+            <Fact label={t(P + 'storeIdentity')}>{a.payload.store_epoch}</Fact>
+            <Fact label={t(P + 'scopeVersion')}>{a.payload.scope_version}</Fact>
+            <Fact label={t(P + 'actionIdentity')}>{a.action_id}</Fact>
+            <Fact label={t(P + 'provider')}>{a.payload.provider}</Fact>
+            <Fact label={t(P + 'catalogue')}>{a.payload.catalogue_version}</Fact>
+            <Fact label={t(P + 'schemaVersion')}>{a.payload.schema_version}</Fact>
+            <Fact label={t(P + 'actionPermissionVersion')}>{a.payload.permission_version}</Fact>
+            <Fact label={t(P + 'digest')}>{a.digest}</Fact>
+          </dl>
+          <p className="text-sm font-medium">
+            {t(
+              P +
+                (a.payload.operation === 'message.send'
+                  ? 'messageOperation'
+                  : 'documentOperation')
+            )}
+          </p>
+          <dl className="space-y-3">
+            {a.payload.operation === 'message.send' ? (
+              <>
+                <Fact label={t(P + 'subject')}>{a.payload.subject}</Fact>
+                <Fact label={t(P + 'body')}>
+                  <span data-testid="effect-full-content">{a.payload.body}</span>
+                </Fact>
+              </>
+            ) : (
+              <>
+                <Fact label={t(P + 'expectedVersion')}>{a.payload.expected_version}</Fact>
+                <Fact label={t(P + 'replacementContent')}>
+                  <span data-testid="effect-full-content">{a.payload.content}</span>
+                </Fact>
+              </>
+            )}
+          </dl>
+        </>
+      )}
+      {!a && <InlineAlert>{t(P + 'preparingNote')}</InlineAlert>}
+      {r && (
+        <div className="space-y-2">
+          <StatusChip
+            tone={
+              r.status === 'rejected' || r.status === 'invalidated' || expired
+                ? 'warning'
+                : 'info'
+            }
+          >
+            {t(P + approvalKeys[r.status])}
+          </StatusChip>
+          <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+            <Fact label={t(P + 'approver')}>{r.intended_approver}</Fact>
+            <Fact label={t(P + 'reviewIdentity')}>{r.approval_id}</Fact>
+            <Fact label={t(P + 'reviewRevision')}>{r.review_revision}</Fact>
+            <Fact label={t(P + 'recordedDecision')}>
+              {t(
+                P +
+                  (r.decision === 'approved'
+                    ? 'decisionApproved'
+                    : r.decision === 'rejected'
+                      ? 'decisionRejected'
+                      : 'noDecision')
+              )}
+            </Fact>
+            {r.decided_at && <Fact label={t(P + 'decidedAt')}>{format(r.decided_at)}</Fact>}
+            {r.consumed_at && <Fact label={t(P + 'consumedAt')}>{format(r.consumed_at)}</Fact>}
+            <Fact label={t(P + 'reviewDeadline')}>{format(r.expires_at)}</Fact>
+            <Fact label={t(P + 'reviewCut')}>
+              {t(P + 'versions', {
+                record: r.record_version,
+                scope: r.scope_version,
+                control: r.control_version,
+              })}
+            </Fact>
+          </dl>
+          {!d.historical && expired && (
+            <InlineAlert tone="warning">{t(P + 'expired')}</InlineAlert>
+          )}
+          {!d.historical && !attempt && !decision && (
+            <p className="text-xs text-muted-foreground">{t(P + 'staleReview')}</p>
+          )}
+        </div>
+      )}
+      {!d.historical && !attempt && a && (
+        <div className="space-y-2">
+          <p className="text-sm">{t(P + 'approveNote')}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!decision} loading={c.busy} onClick={() => act('approve')}>
+              {t(P + 'approveRun')}
+            </Button>
+            <Button variant="secondary" disabled={!decision} onClick={() => act('reject')}>
+              {t(P + 'rejectAction')}
+            </Button>
+            {(!r || r.status !== 'pending' || expired || !r.review_context) && (
+              <Button
+                variant="secondary"
+                disabled={
+                  !runnable ||
+                  !forward ||
+                  record.state !== 'waiting' ||
+                  a.payload.scope_version !== record.scope_version
+                }
+                onClick={() =>
+                  void c.submit({
+                    operation: 'renew_review',
+                    ...cut,
+                    intent_id: d.intent.intent_id,
+                    action_id: a.action_id,
+                  })
+                }
+              >
+                {t(P + 'renewReview')}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+      {attempt && (
+        <section className="space-y-2" aria-label={t(P + 'outcomeTitle')}>
+          <h4 className="text-sm font-medium">{t(P + 'outcomeTitle')}</h4>
+          <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+            <Fact label={t(P + 'attemptIdentity')}>{attempt.attempt_id}</Fact>
+            <Fact label={t(P + 'admittedAt')}>{format(attempt.admitted_at)}</Fact>
+          </dl>
+          <InlineAlert tone={attempt.outcome === 'succeeded' ? 'success' : 'warning'}>
+            {t(P + outcomeKeys[attempt.outcome])}
+          </InlineAlert>
+          <p className="text-sm">{t(P + usageKeys[attempt.usage_state])}</p>
+          <p className="text-sm">{t(P + stopKeys[attempt.stop_state])}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(P + 'invocations', {
+              possible: attempt.possible_invocations,
+              observed: attempt.observed_invocations,
+              effects: attempt.committed_effects,
+            })}
+          </p>
+          <p className="text-xs text-muted-foreground">{t(P + 'unknownNote')}</p>
+          {d.lookups.map(l => (
+            <p className="text-xs" key={l.lookup_id}>
+              {t(P + lookupKeys[l.state])} · {format(l.requested_at)}
+            </p>
+          ))}
+          {!d.historical && (
+            <>
+              <Button
+                variant="secondary"
+                disabled={
+                  !c.writable ||
+                  !c.view?.provider_available ||
+                  !recovery ||
+                  d.lookups.some(l => l.state === 'pending')
+                }
+                onClick={() =>
+                  void c.submit({
+                    operation: 'lookup',
+                    ...cut,
+                    intent_id: d.intent.intent_id,
+                    action_id: attempt.action_id,
+                  })
+                }
+              >
+                {t(P + 'lookupOriginal')}
+              </Button>
+              <p className="text-xs text-muted-foreground">{t(P + 'lookupNote')}</p>
+            </>
+          )}
+        </section>
+      )}
+      {!d.historical && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {!attempt && (
+              <Button
+                variant="secondary"
+                disabled={!runnable || record.state !== 'waiting'}
+                onClick={onRevise}
+              >
+                {t(P + 'reviseAction')}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              disabled={!c.writable || !p.forward_active}
+              onClick={() =>
+                void c.submit({
+                  operation: 'revoke_permission',
+                  ...cut,
+                  intent_id: d.intent.intent_id,
+                  permission_id: p.permission_id,
+                  stop_recovery: false,
+                })
+              }
+            >
+              {t(P + 'revokeForward')}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={!c.writable || !p.recovery_active}
+              onClick={() =>
+                void c.submit({
+                  operation: 'stop_outcome_checks',
+                  ...cut,
+                  intent_id: d.intent.intent_id,
+                  permission_id: p.permission_id,
+                })
+              }
+            >
+              {t(P + 'stopRecovery')}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">{t(P + 'revocationNote')}</p>
+        </div>
+      )}
+      <details className="min-w-0">
+        <summary className="cursor-pointer py-2 text-sm font-medium">
+          {t(P + 'auditTitle')}
+        </summary>
+        <ol className="divide-y divide-border">
+          {d.audit.map(item => (
+            <li className="space-y-1 py-2 text-sm" key={item.sequence}>
+              <p>{t(P + (auditKeys[item.event] ?? 'eventRecorded'))}</p>
+              <p className="break-words text-xs text-muted-foreground">
+                {t(P + actorKeys[item.actor_role])} · {item.actor_id} ·{' '}
+                <time dateTime={item.recorded_at}>{format(item.recorded_at)}</time>
+              </p>
+            </li>
+          ))}
+        </ol>
+      </details>
+    </article>
+  )
+}

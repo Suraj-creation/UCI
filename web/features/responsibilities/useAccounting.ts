@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { readResponsibilityAccounting } from './accountingApi'
-import { acceptView, type ResponsibilityAccounting } from './accountingModel'
+import { acceptAccountingView, type AccountingView } from './combinedAccountingModel'
 import type { Summary } from './model'
 import type { Qualified } from './useAvailability'
 
@@ -10,7 +10,7 @@ import type { Qualified } from './useAvailability'
 export const ACCOUNTING_FLOOR_MS = 2000
 export type AccountingState = {
   status: 'loading' | 'ready' | 'hidden'
-  view: ResponsibilityAccounting | null
+  view: AccountingView | null
   stale: boolean
   parentAhead: boolean
 }
@@ -36,7 +36,7 @@ export function useAccounting(gate: Qualified, selected: string, known: Summary)
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
     let startedAt = lastStart.current?.key === key ? lastStart.current.at : -Infinity
-    let shown: ResponsibilityAccounting | null = null
+    let shown: AccountingView | null = null
     let reading = false
     const live = () => !abort.signal.aborted && gateRef.current.current()
     const publish = (value: AccountingState) => live() && setState({ key, value })
@@ -61,7 +61,7 @@ export function useAccounting(gate: Qualified, selected: string, known: Summary)
           publish({ status: 'hidden', view: null, stale: false, parentAhead: false })
           return
         }
-        const accepted = acceptView(shown, reply.view, knownRef.current)
+        const accepted = acceptAccountingView(shown, reply.view, knownRef.current)
         if (accepted) {
           shown = accepted.view
           publish({

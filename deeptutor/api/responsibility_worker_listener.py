@@ -15,6 +15,7 @@ unsigned 401.
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import json
 import os
@@ -39,6 +40,8 @@ from deeptutor.services.responsibility.handoff_models import (
     WorkerTransportError,
 )
 from deeptutor.services.responsibility.owner import OwnerError
+from deeptutor.services.responsibility.effects_models import EffectPreparationEnvelope, EffectPreparationRenew
+from deeptutor.workers import effects_wire
 from deeptutor.workers import handoff_wire as wire
 
 HOST = "127.0.0.1"
@@ -87,8 +90,9 @@ def _error_body(code, outcome="not_applied", command_id=None) -> tuple[int, byte
 class _Exchange:
     """Header facts of one request from a registered worker; signs its replies."""
 
-    def __init__(self, operation, worker_id, secret, header):
+    def __init__(self, operation, worker_id, secret, header, *, namespace=wire):
         self.operation, self.worker_id, self._secret = operation, worker_id, secret
+        self.namespace = namespace
         sequence = header("x-aven-sequence")
         self.instance_id = self.incarnation = self.challenge = self.signature = None
         if operation == "challenge":
@@ -119,14 +123,17 @@ class _Exchange:
             self.instance_id, self.incarnation = instance, incarnation
 
     def verified(self, body: bytes) -> bool:
-        message = wire.request_string(
-            "POST", wire.PATH_PREFIX + self.operation, self.worker_id, self.instance_id,
-            self.incarnation, self.sequence, self.challenge, body,
-        )
+        try:
+            message = self.namespace.request_string(
+                "POST", self.namespace.PATH_PREFIX + self.operation, self.worker_id, self.instance_id,
+                self.incarnation, self.sequence, self.challenge, body,
+            )
+        except ValueError:
+            return False
         return wire.verify(self._secret, message, self.signature)
 
     def reply(self, status, body, instance_id=None):
-        message = wire.response_string(
+        message = self.namespace.response_string(
             self.worker_id, instance_id or self.instance_id, self.sequence, status, body, self.signature
         )
         return status, body, wire.sign(self._secret, message)
@@ -163,10 +170,11 @@ class WorkerListenerApp:
 
     async def _handle(self, scope, receive):
         path = scope.get("path", "")
-        operation = path[len(wire.PATH_PREFIX):] if path.startswith(wire.PATH_PREFIX) else None
+        namespace = effects_wire if path.startswith(effects_wire.PATH_PREFIX) else wire
+        operation = path[len(namespace.PATH_PREFIX):] if path.startswith(namespace.PATH_PREFIX) else None
         if (
             scope.get("method") != "POST"
-            or operation not in wire.OPERATIONS
+            or operation not in namespace.OPERATIONS
             or scope.get("query_string")
             or scope.get("raw_path", path.encode()) != path.encode()
         ):
@@ -186,12 +194,17 @@ class WorkerListenerApp:
             secret = self._secrets.get(worker_id) if worker_id and _WORKER.fullmatch(worker_id) else None
             if secret is None:
                 raise _Malformed()
-            exchange = _Exchange(operation, worker_id, secret, header)
+            exchange = _Exchange(operation, worker_id, secret, header, namespace=namespace)
         except _Malformed:
             return (*_error_body("worker_credential_required"), None)
         if "authorization" in headers or "cookie" in headers:
             return exchange.error("worker_credential_required")
-        body = await self._body(receive)
+        if namespace is effects_wire and any(
+            re.search(r"authorization|cookie|token|secret|api[-_]key", name)
+            for name in headers
+        ):
+            return exchange.error("worker_credential_required")
+        body = await self._body(receive, limit=min(self._body_limit, 32768) if namespace is effects_wire else None)
         if body is None:
             return exchange.error("invalid_request")
         if operation == "challenge":
@@ -214,15 +227,16 @@ class WorkerListenerApp:
         )
         return await self._dispatch(exchange, proof, body)
 
-    async def _body(self, receive):
+    async def _body(self, receive, limit=None):
+        limit = self._body_limit if limit is None else limit
         data = bytearray()
         while True:
             message = await receive()
             if message["type"] != "http.request":
                 return None
             chunk = message.get("body", b"")
-            data.extend(memoryview(chunk)[: self._body_limit + 1 - len(data)])
-            if len(data) > self._body_limit:
+            data.extend(memoryview(chunk)[: limit + 1 - len(data)])
+            if len(data) > limit:
                 return None
             if not message.get("more_body", False):
                 return bytes(data)
@@ -264,6 +278,8 @@ class WorkerListenerApp:
         return exchange.reply(200, _json(result.model_dump(mode="json")), result.instance_id)
 
     async def _dispatch(self, exchange, proof, body):
+        if exchange.namespace is effects_wire:
+            return await self._dispatch_effects(exchange, proof, body)
         operation, command_id = exchange.operation, None
         try:
             if operation == "discover":
@@ -296,6 +312,46 @@ class WorkerListenerApp:
         except Exception as exc:
             return self._failure(exchange, exc, command_id)
         return exchange.reply(200, _json(result.model_dump(mode="json")))
+
+    async def _dispatch_effects(self, exchange, proof, body):
+        """Sibling protocol, common authenticated instance/sequence state only.
+
+        Preparation cannot enter the old planning command union, and this
+        closed map contains no approval, provider, grant or dispatch operation.
+        """
+        operation, command_id = exchange.operation, None
+        try:
+            if operation == "discover":
+                if self._parse(DiscoverRequest, body) is None:
+                    return exchange.error("invalid_request")
+                result = await self._owner.worker_effect_discover(proof)
+            elif operation == "renew":
+                request = self._parse(EffectPreparationRenew, body)
+                if request is None:
+                    return exchange.error("invalid_request")
+                result = await self._owner.worker_effect_renew(proof, request)
+            elif operation == "result":
+                request = self._parse(ResultRequest, body)
+                if request is None:
+                    return exchange.error("invalid_request", "unknown")
+                command_id = request.command_id
+                result = await self._owner.worker_effect_result(proof, command_id)
+                if result is None:
+                    return exchange.error("original_unresolved", "unknown", command_id)
+            elif operation in {"claim", "propose", "release"}:
+                envelope = self._parse(EffectPreparationEnvelope, body)
+                if envelope is None or envelope.command.operation != operation:
+                    return exchange.error("invalid_request")
+                command_id = envelope.command_id
+                result = await self._owner.worker_effect_command(proof, envelope)
+                status = 200 if result.outcome == "applied" else 409
+                return exchange.reply(status, _json(result.model_dump(mode="json")))
+            else:
+                return exchange.error("not_found")
+        except Exception as exc:
+            return self._failure(exchange, exc, command_id)
+        value = result.model_dump(mode="json") if hasattr(result, "model_dump") else result
+        return exchange.reply(200, _json(value))
 
     def _failure(self, exchange, exc, command_id=None):
         code, outcome = getattr(exc, "code", None), getattr(exc, "outcome", None)
@@ -356,6 +412,7 @@ async def start_worker_listener(owner, binding) -> WorkerListener:
     config = uvicorn.Config(
         app, lifespan="off", http="h11", ws="none", log_config=None, access_log=False,
         proxy_headers=False, server_header=False, date_header=False,
+        workers=1, reload=False,
         timeout_graceful_shutdown=limits["queue_wait_ms"] / 1000,
     )
     config.load()
@@ -363,8 +420,29 @@ async def start_worker_listener(owner, binding) -> WorkerListener:
     # Started without Server.serve: the public server keeps its signal handlers.
     server.lifespan = config.lifespan_class(config)
     try:
-        await server.startup(sockets=[sock])
+        await _start_single_bound_socket(server, sock)
     except BaseException:
         sock.close()
         raise
     return WorkerListener(server, sock)
+
+
+async def _start_single_bound_socket(server, sock):
+    """Start the one owned socket without Uvicorn's multiworker OS probe.
+
+    The socket, h11 protocol, server state and lifespan are the same objects
+    used by normal Uvicorn startup/shutdown. No socket sharing, signals,
+    platform version query or additional process is needed in this topology.
+    """
+    config = server.config
+    if config.workers != 1 or config.reload:
+        raise OwnerError("unsupported_topology")
+    await server.lifespan.startup()
+    if server.lifespan.should_exit:
+        raise OwnerError("handoff_listener_port_unavailable")
+    def protocol(_loop=None):
+        return config.http_protocol_class(config=config, server_state=server.server_state,
+            app_state=server.lifespan.state, _loop=_loop)
+    server.servers = [await asyncio.get_running_loop().create_server(protocol,
+        sock=sock, ssl=config.ssl, backlog=config.backlog)]
+    server.started = True

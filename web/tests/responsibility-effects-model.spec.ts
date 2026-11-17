@@ -1,0 +1,309 @@
+import { describe, expect, it } from 'vitest'
+import {
+  acceptEffectView,
+  buildDecision,
+  parseEffectDetail,
+  parseEffectsView,
+  reviewCurrent,
+} from '@/features/responsibilities/effectsModel'
+import { parseCombinedAccounting } from '@/features/responsibilities/combinedAccountingModel'
+import {
+  digest,
+  effectDetail,
+  effectsView,
+  combinedView,
+  messagePayload,
+  parentCut,
+  planningHeldView,
+} from './fixtures/responsibility-effects'
+import { owner, summary } from './fixtures/responsibilities'
+
+describe('exact scoped effect review', () => {
+  it('accepts old complete actions only as read-only historical detail without a decision context', () => {
+    const old = effectDetail()
+    const historical = effectDetail({
+      historical: true,
+      intent: { ...old.intent, generation: 2, target: 'test-new-target' },
+      approval: {
+        ...old.approval,
+        status: 'invalidated',
+        decision: 'approved',
+        decided_at: '2026-11-16T10:01:00Z',
+        review_context: null,
+      },
+    })
+    const parsed = parseEffectDetail(historical)
+    expect(parsed.action?.payload).toEqual(messagePayload())
+    expect(parsed.approval?.decision).toBe('approved')
+    const sameActionEarlierReview = parseEffectDetail(
+      effectDetail({
+        historical: true,
+        approval: {
+          ...old.approval,
+          status: 'rejected',
+          decision: 'rejected',
+          decided_at: '2026-11-16T10:01:00Z',
+          review_context: null,
+        },
+      })
+    )
+    expect(sameActionEarlierReview.action?.generation).toBe(
+      sameActionEarlierReview.intent.generation
+    )
+    expect(
+      buildDecision(
+        'approve',
+        sameActionEarlierReview,
+        owner,
+        summary(1),
+        Date.parse('2026-11-16T10:02:00Z')
+      )
+    ).toBeNull()
+    expect(() =>
+      parseEffectDetail({
+        ...sameActionEarlierReview,
+        attempt: {
+          attempt_id: '00000000-0000-4000-8000-000000000015',
+          action_id: old.action.action_id,
+          admitted_at: '2026-11-16T10:01:00Z',
+          outcome: 'unknown',
+          usage_state: 'unknown',
+          stop_state: 'unknown',
+          possible_invocations: 1,
+          observed_invocations: 0,
+          committed_effects: 0,
+        },
+      })
+    ).toThrow()
+    expect(
+      buildDecision('approve', parsed, owner, summary(1), Date.parse('2026-11-16T10:02:00Z'))
+    ).toBeNull()
+    expect(() => parseEffectDetail({ ...historical, historical: false })).toThrow()
+    expect(() =>
+      parseEffectDetail({
+        ...historical,
+        approval: { ...historical.approval, review_context: 'not-valid-in-history' },
+      })
+    ).toThrow()
+    expect(() =>
+      parseEffectDetail({
+        ...historical,
+        action_history: Array.from({ length: 101 }, () => historical.action_history[0]),
+      })
+    ).toThrow()
+    expect(() =>
+      parseEffectDetail({
+        ...historical,
+        approval_history: Array.from({ length: 101 }, () => historical.approval_history[0]),
+      })
+    ).toThrow()
+    expect(() =>
+      parseEffectDetail({
+        ...historical,
+        approval_history: [
+          { ...historical.approval, action_id: '00000000-0000-4000-8000-000000000099' },
+        ],
+      })
+    ).toThrow()
+  })
+  it('accepts configured catalogues through 200 targets and rejects a 201st target', () => {
+    const catalogue = (length: number) =>
+      Array.from({ length }, (_, i) => ({
+        operation: 'message.send',
+        target: 'test-recipient-' + i,
+        audience: 'test-audience',
+      }))
+    expect(parseEffectsView(effectsView({ catalogue: catalogue(101) })).catalogue).toHaveLength(
+      101
+    )
+    expect(parseEffectsView(effectsView({ catalogue: catalogue(200) })).catalogue).toHaveLength(
+      200
+    )
+    expect(() => parseEffectsView(effectsView({ catalogue: catalogue(201) }))).toThrow()
+  })
+  it('keeps complete consequence text inert and rejects open or mismatched payloads', () => {
+    const parsed = parseEffectDetail(effectDetail())
+    expect(parsed.action?.payload).toEqual(messagePayload())
+    for (const extra of [
+      { unsupported: true },
+      { synthetic_exercise: false },
+      { protocol_version: '1.1' },
+    ])
+      expect(() => parseEffectDetail(effectDetail(extra))).toThrow()
+    const raw = effectDetail()
+    for (const change of [
+      { account_id: 'mallory' },
+      { workspace_id: 'foreign' },
+      { permission_id: '00000000-0000-4000-8000-000000000099' },
+      { operation: 'arbitrary.execute' },
+      { target: 'https://remote.test' },
+      { body: 'x'.repeat(16385) },
+      { hidden_parameter: 'value' },
+    ]) {
+      const changed = { ...raw, action: { ...raw.action, payload: messagePayload(change) } }
+      if ('account_id' in change || 'workspace_id' in change)
+        expect(
+          reviewCurrent(
+            parseEffectDetail(changed),
+            owner,
+            summary(1),
+            Date.parse('2026-11-16T10:01:00Z')
+          )
+        ).toBe(false)
+      else expect(() => parseEffectDetail(changed)).toThrow()
+    }
+  })
+  it('requires the current exact review, session, cut, permission and deadline for decisions', () => {
+    const detail = parseEffectDetail(effectDetail())
+    const now = Date.parse('2026-11-16T10:01:00Z')
+    expect(reviewCurrent(detail, owner, summary(1), now)).toBe(true)
+    expect(buildDecision('approve', detail, owner, summary(1), now)).toEqual({
+      operation: 'approve',
+      expected_record_version: 2,
+      expected_scope_version: 1,
+      expected_control_version: 1,
+      intent_id: detail.intent.intent_id,
+      action_id: detail.action!.action_id,
+      digest,
+      approval_id: detail.approval!.approval_id,
+      review_revision: 1,
+      review_context: 'original-session-context',
+    })
+    expect(buildDecision('approve', detail, owner, summary(2), now)).toBeNull()
+    expect(
+      buildDecision('approve', detail, owner, summary(1), Date.parse('2026-11-16T10:05:00Z'))
+    ).toBeNull()
+    for (const approval of [
+      { ...detail.approval!, review_context: null },
+      { ...detail.approval!, status: 'consumed' },
+    ])
+      expect(
+        reviewCurrent(parseEffectDetail(effectDetail({ approval })), owner, summary(1), now)
+      ).toBe(false)
+  })
+  it('keeps the immutable action inspectable after its permission is revoked', () => {
+    const raw = effectDetail()
+    const detail = parseEffectDetail({
+      ...raw,
+      permission: { ...raw.permission, version: 2, forward_active: false },
+      approval: { ...raw.approval, status: 'invalidated', review_context: null },
+    })
+    expect(detail.action?.payload.permission_version).toBe(1)
+    expect(reviewCurrent(detail, owner, summary(1), Date.parse('2026-11-16T10:01:00Z'))).toBe(
+      false
+    )
+  })
+  it('rejects unknown closed statuses and discards old parent cuts and revisions', () => {
+    for (const key of ['status', 'operation'])
+      expect(() =>
+        parseEffectsView(
+          effectsView({ intents: [{ ...effectDetail().intent, [key]: 'unsupported' }] })
+        )
+      ).toThrow()
+    expect(() => parseEffectsView(effectsView({ revision: 0 }))).toThrow()
+  })
+  it('accepts all explicit outcome dimensions without treating approval as success', () => {
+    const raw = effectDetail()
+    for (const outcome of ['unknown', 'succeeded', 'failed', 'conflicted'])
+      for (const usage_state of ['unknown', 'final', 'conflicted'])
+        for (const stop_state of ['unknown', 'stopped', 'conflicted']) {
+          expect(
+            parseEffectDetail({
+              ...raw,
+              approval: {
+                ...raw.approval,
+                status: 'consumed',
+                decision: 'approved',
+                decided_at: '2026-11-16T10:01:00Z',
+                consumed_at: '2026-11-16T10:01:00Z',
+                review_context: null,
+              },
+              attempt: {
+                attempt_id: '00000000-0000-4000-8000-000000000015',
+                action_id: raw.action.action_id,
+                admitted_at: '2026-11-16T10:01:00Z',
+                outcome,
+                usage_state,
+                stop_state,
+                possible_invocations: 1,
+                observed_invocations: 0,
+                committed_effects: 0,
+              },
+            }).attempt?.outcome
+          ).toBe(outcome)
+        }
+    expect(() => parseEffectsView(effectsView({ provider_available: 'yes' }))).toThrow()
+    expect(
+      acceptEffectView(
+        null,
+        parseEffectsView(effectsView({ parent: { ...parentCut(), record_version: 1 } })),
+        summary(1)
+      )
+    ).toBeNull()
+    expect(
+      acceptEffectView(
+        parseEffectsView(effectsView({ revision: 3 })),
+        parseEffectsView(effectsView({ revision: 2 })),
+        summary(1)
+      )
+    ).toBeNull()
+  })
+})
+describe('combined accounting 1.1', () => {
+  it('retains an open planning claim in both the parent execution places and planning attribution', () => {
+    const parsed = parseCombinedAccounting(planningHeldView())
+    expect(parsed.units[3]).toEqual({
+      unit: 'execution_slots',
+      allowance: '1',
+      consumed: '0',
+      reserved: '1',
+      uncertain: '0',
+      recovery_remaining: '0',
+      remaining: '0',
+      over_limit: '0',
+    })
+    expect(parsed.attribution[0].source).toBe('planning')
+    expect(parsed.attribution[0].units[3]).toEqual({
+      unit: 'execution_slots',
+      allowance: '1',
+      consumed: '0',
+      reserved: '1',
+      uncertain: '0',
+      recovery_remaining: '0',
+      remaining: '0',
+      over_limit: '0',
+    })
+    expect(() =>
+      parseCombinedAccounting({
+        ...parsed,
+        attribution: parsed.attribution.map(source =>
+          source.source === 'planning' ? { ...source, units: source.units.slice(0, 3) } : source
+        ),
+      })
+    ).toThrow()
+  })
+  it('preserves exact signed-64-bit decimal strings across totals and attribution', () => {
+    const value = parseCombinedAccounting(combinedView())
+    expect(value.units[0].consumed).toBe('9007199254740993')
+    expect(value.attribution[3].units[0].allowance).toBe('9223372036854775806')
+    for (const consumed of [
+      9007199254740992,
+      '01',
+      '-1',
+      '1.5',
+      '9223372036854775807',
+      '9223372036854775808',
+    ])
+      expect(() =>
+        parseCombinedAccounting(
+          combinedView({ units: value.units.map((u, i) => (i ? u : { ...u, consumed })) })
+        )
+      ).toThrow()
+    expect(() =>
+      parseCombinedAccounting(combinedView({ units: value.units.slice(1) }))
+    ).toThrow()
+    expect(() =>
+      parseCombinedAccounting(combinedView({ waiting: ['unknown_reason'] }))
+    ).toThrow()
+  })
+})

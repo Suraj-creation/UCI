@@ -14,6 +14,7 @@ import { useAccountingStrings } from './accountingStrings'
 import type { Summary } from './model'
 import { useAccounting } from './useAccounting'
 import type { Qualified } from './useAvailability'
+import { CombinedAccountingSection } from './CombinedAccountingSection'
 
 const P = 'responsibilitiesAccounting.'
 // Every wire value is mapped to a string key here. Nothing renders a wire value itself, so a
@@ -129,6 +130,8 @@ export function AccountingSection({ gate, record }: { gate: Qualified; record: S
   const stringsReady = useAccountingStrings()
   const { status, view, stale, parentAhead } = useAccounting(gate, record.responsibility_id, record)
   if (!stringsReady || status === 'hidden') return null
+  if (view?.protocol_version === '1.1')
+    return <CombinedAccountingSection view={view} stale={stale} parentAhead={parentAhead} />
   const observed = view && new Date(view.observed_at).toLocaleString(i18n.language)
   return (
     <section className="space-y-3" aria-label={t(P + 'accountingTitle')}>

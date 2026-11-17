@@ -168,3 +168,11 @@ acquisition or dispatch. Exact boundaries and nonpositive uncapped limits
 dispatch the complete projection once. This performs no splitting, retry,
 fallback, catalog mutation or provider observation. The known server cap is
 distinct from the companion client's 4,096 raw-character ceiling.
+
+## N4 import-safety correction — 2026-11-16
+
+The native N4 evaluation exposed a Windows subprocess during a lazy pure-configuration import: `provider_runtime.py` imports `voice.config`, while the voice package eagerly imported its concrete adapter registry, loading DashScope/aiohttp; aiohttp's platform-name check could invoke CPython's Windows version-command fallback. The process oracle retained this failure and its bounded call-site evidence; it was not filtered, pre-warmed away or exempted.
+
+The facade's `get_tts_adapter(name)` and `get_stt_adapter(name)` now forward lazily to the unchanged registry only when actual speech selection requests an adapter. Public `__all__`, config/base/facade methods, argument/error behavior, registry singleton objects and facade monkeypatch points are preserved. Speech preparation/input-cap validation still precedes adapter acquisition. Explicit speech execution/preview can load its normal adapters; no process-free claim is made for those unrelated paths.
+
+`tests/responsibility/test_effects_import_boundary.py` starts a fresh minimal-environment interpreter and rejects voice adapter/aiohttp imports plus process/socket actions while importing normalized provider configuration. Its deterministic RED reproduces the actual eager dependency and its GREEN proves the import separation. Existing voice/config/API regressions pass185 cases; complete final native/browser qualification remains separately recorded in [N4 results](../../egm/persistent-personal-agent/implementation/slice_04_results.md). No provider configuration, selection, call, dependency or credential is added by this correction.

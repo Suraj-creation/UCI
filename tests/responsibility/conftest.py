@@ -168,3 +168,30 @@ def write_accounting(tmp_path):
         os.chmod(path, 0o600)
         return path
     return write
+
+
+def effects_file(marker, registration, accounting):
+    """Synthetic operator input only; production never writes these bindings."""
+    from deeptutor.services.responsibility.effects_config import REQUIRED_EFFECT_LIMITS
+    return dict(profile="evaluation-v1-effects", store_id=marker["store_id"], instance_id=marker["instance_id"],
+        accounting_digest=_hashlib.sha256(json.dumps(accounting, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        receiver=dict(identity=str(uuid4()), key=_secrets.token_hex(32)), catalogue_version="fake-effects-v1",
+        preparer_worker_ids=[w["worker_id"] for w in registration["workers"]],
+        targets=[dict(account_id=account, operation=operation, target=target, audience=audience)
+            for account in sorted({member for payer in accounting["payers"] for member in payer["member_account_ids"]})
+            for operation, target, audience in (
+                ("message.send", "test-recipient", "test-audience"), ("document.update", "test-document", None))],
+        limits=dict(REQUIRED_EFFECT_LIMITS))
+
+
+@pytest.fixture
+def write_effects(tmp_path):
+    def write(data):
+        directory = tmp_path / "data/system/aven-effects"
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(directory, 0o700)
+        path = directory / "effects.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        os.chmod(path, 0o600)
+        return path
+    return write

@@ -83,6 +83,10 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
             "events_get",
             "planning_handoff_get",
             "accounting_get",
+            "effects_get",
+            "effect_detail_get",
+            "effect_commands_post",
+            "effect_command_get",
         )
     }
     post = openapi["paths"][prefix + "/commands"]["post"]

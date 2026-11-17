@@ -31,6 +31,36 @@ def free_port():
         return probe.getsockname()[1]
 
 
+@pytest.mark.asyncio
+async def test_single_bound_listener_needs_no_platform_version_command(tmp_path, registered, monkeypatch):
+    import platform
+    from deeptutor.api.responsibility_worker_listener import start_worker_listener
+    reg = registered()
+    owner = owner_v(tmp_path)
+    await owner.start()
+    listener = None
+    try:
+        def no_version_probe():
+            raise AssertionError("single-worker socket startup queried the platform version")
+        with monkeypatch.context() as patch:
+            patch.setattr(platform, "system", no_version_probe)
+            listener = await start_worker_listener(owner, owner.handoff_binding())
+            assert listener.address == ("127.0.0.1", reg.port)
+            assert listener._server.started
+        await listener.close()
+        listener = None
+        # The exact registered port can be acquired again after clean shutdown.
+        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            probe.bind(("127.0.0.1", reg.port))
+        finally:
+            probe.close()
+    finally:
+        if listener is not None:
+            await listener.close()
+        await owner.close()
+
+
 @pytest.fixture
 def registered(tmp_path, write_marker, write_registration, require_qualified_storage):
     """Write a marker and a version 2 registration on a free loopback port."""

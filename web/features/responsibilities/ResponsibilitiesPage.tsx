@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useState } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import type { SchemaResponsibilityDetail } from '@/contracts/generated/api'
@@ -15,6 +16,8 @@ import { ResponsibilityForm } from './ResponsibilityForm'
 import { useAvailability, type Qualified } from './useAvailability'
 import { useLifecycle } from './useLifecycle'
 import type { Summary } from './model'
+
+const EffectsSection = dynamic(() => import('./EffectsSection'))
 
 const historyKeys: Record<string, string> = {
   tracking_accepted: 'accepted',
@@ -242,6 +245,11 @@ function Workspace({ gate }: { gate: Qualified }) {
                   )}
                   <PlanningHandoffSection gate={gate} record={detail.record} />
                   <AccountingSection gate={gate} record={detail.record} />
+                  <EffectsSection
+                    gate={gate}
+                    record={detail.record}
+                    readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
+                  />
                   <section className="space-y-2">
                     <h3 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.history')}</h3>
                     {!detail.history.length && (

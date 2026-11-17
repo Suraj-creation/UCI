@@ -104,6 +104,8 @@ RESPONSIBILITY_EFFECT_IMPORTS = (
 WORKER_PACKAGE = "deeptutor.workers"
 WORKER_WIRE = WORKER_PACKAGE + ".handoff_wire"
 WORKER_PLANNER = WORKER_PACKAGE + ".synthetic_planner"
+WORKER_EFFECT_PREPARER = WORKER_PACKAGE + ".synthetic_effect_preparer"
+WORKER_EFFECTS_WIRE = WORKER_PACKAGE + ".effects_wire"
 WORKER_WIRE_IMPORTERS = ("deeptutor.api.responsibility_worker_listener",)
 # Separately run workers reach the owner only through the standard HTTP client.
 WORKER_STDLIB_ALLOWLIST = (
@@ -210,12 +212,20 @@ def architecture_violations(project_root: Path) -> list[str]:
             reject(edge, "worker handoff wire imports only stdlib")
         if _within(edge.imported, WORKER_PLANNER) and not _within(edge.importer, WORKER_PLANNER):
             reject(edge, "synthetic planner worker is importable only from inside itself")
+        if _within(edge.imported, WORKER_EFFECT_PREPARER) and not _within(edge.importer, WORKER_EFFECT_PREPARER):
+            reject(edge, "synthetic effect preparer is importable only from inside itself")
         if (
             _within(edge.imported, WORKER_WIRE)
             and not in_worker
             and edge.importer not in WORKER_WIRE_IMPORTERS
         ):
             reject(edge, "worker handoff wire is shared only by workers and the worker listener")
+        if (
+            _within(edge.imported, WORKER_EFFECTS_WIRE)
+            and not in_worker
+            and edge.importer not in WORKER_WIRE_IMPORTERS
+        ):
+            reject(edge, "worker effects wire is shared only by workers and the worker listener")
 
     # A syntactic backdoor through owner._ledger is still a storage dependency,
     # even when no explicit ledger import appears in the adapter source.

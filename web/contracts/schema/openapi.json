@@ -308,6 +308,65 @@
         "title": "ActionPayload",
         "type": "object"
       },
+      "ActionView": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "adopted_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Adopted At",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "generation": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Generation",
+            "type": "integer"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "payload": {
+            "discriminator": {
+              "mapping": {
+                "document.update": "#/components/schemas/CanonicalDocumentUpdate",
+                "message.send": "#/components/schemas/CanonicalMessageSend"
+              },
+              "propertyName": "operation"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CanonicalMessageSend"
+              },
+              {
+                "$ref": "#/components/schemas/CanonicalDocumentUpdate"
+              }
+            ],
+            "title": "Payload"
+          }
+        },
+        "required": [
+          "action_id",
+          "intent_id",
+          "generation",
+          "digest",
+          "payload",
+          "adopted_at"
+        ],
+        "title": "ActionView",
+        "type": "object"
+      },
       "ActiveModelUpdate": {
         "description": "Switch the globally-active model for a kind (llm / embedding).",
         "properties": {
@@ -799,6 +858,216 @@
         "title": "ApprovalRequest",
         "type": "object"
       },
+      "ApprovalView": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "approval_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "consumed_at": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Consumed At"
+          },
+          "control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Control Version",
+            "type": "integer"
+          },
+          "created_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Decided At"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approved",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Decision"
+          },
+          "expires_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "intended_approver": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Intended Approver",
+            "type": "string"
+          },
+          "record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Record Version",
+            "type": "integer"
+          },
+          "review_context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Review Context"
+          },
+          "review_revision": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Review Revision",
+            "type": "integer"
+          },
+          "scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "consumed",
+              "invalidated",
+              "needs_fresh_review"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval_id",
+          "action_id",
+          "review_revision",
+          "status",
+          "created_at",
+          "expires_at",
+          "intended_approver",
+          "record_version",
+          "scope_version",
+          "control_version"
+        ],
+        "title": "ApprovalView",
+        "type": "object"
+      },
+      "ApproveEffect": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "approval_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "operation": {
+            "const": "approve",
+            "title": "Operation",
+            "type": "string"
+          },
+          "review_context": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Review Context",
+            "type": "string"
+          },
+          "review_revision": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Review Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "intent_id",
+          "action_id",
+          "digest",
+          "approval_id",
+          "review_revision",
+          "review_context",
+          "operation"
+        ],
+        "title": "ApproveEffect",
+        "type": "object"
+      },
       "AssetAddRequest": {
         "properties": {
           "knowledge_bases": {
@@ -918,6 +1187,84 @@
           "checkpoint_bytes"
         ],
         "title": "AttemptUsage",
+        "type": "object"
+      },
+      "AttemptView": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "admitted_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Admitted At",
+            "type": "string"
+          },
+          "attempt_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "committed_effects": {
+            "maximum": 9223372036854775806,
+            "minimum": 0,
+            "title": "Committed Effects",
+            "type": "integer"
+          },
+          "observed_invocations": {
+            "maximum": 9223372036854775806,
+            "minimum": 0,
+            "title": "Observed Invocations",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "unknown",
+              "succeeded",
+              "failed",
+              "conflicted"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "possible_invocations": {
+            "const": 1,
+            "default": 1,
+            "title": "Possible Invocations",
+            "type": "integer"
+          },
+          "stop_state": {
+            "enum": [
+              "unknown",
+              "stopped",
+              "conflicted"
+            ],
+            "title": "Stop State",
+            "type": "string"
+          },
+          "usage_state": {
+            "enum": [
+              "unknown",
+              "final",
+              "conflicted"
+            ],
+            "title": "Usage State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "action_id",
+          "admitted_at",
+          "outcome",
+          "usage_state",
+          "stop_state",
+          "observed_invocations",
+          "committed_effects"
+        ],
+        "title": "AttemptView",
         "type": "object"
       },
       "AuditRequest": {
@@ -1902,6 +2249,205 @@
         "title": "Cancel",
         "type": "object"
       },
+      "CanonicalDocumentUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Account Id",
+            "type": "string"
+          },
+          "catalogue_version": {
+            "const": "fake-effects-v1",
+            "default": "fake-effects-v1",
+            "title": "Catalogue Version",
+            "type": "string"
+          },
+          "content": {
+            "maxLength": 16384,
+            "title": "Content",
+            "type": "string"
+          },
+          "expected_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "operation": {
+            "const": "document.update",
+            "title": "Operation",
+            "type": "string"
+          },
+          "permission_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Permission Id",
+            "type": "string"
+          },
+          "permission_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Permission Version",
+            "type": "integer"
+          },
+          "provider": {
+            "const": "fake-effects-v1",
+            "default": "fake-effects-v1",
+            "title": "Provider",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "store_epoch": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Store Epoch",
+            "type": "string"
+          },
+          "target": {
+            "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Target",
+            "type": "string"
+          },
+          "workspace_id": {
+            "maxLength": 255,
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "workspace_id",
+          "responsibility_id",
+          "store_epoch",
+          "scope_version",
+          "permission_id",
+          "permission_version",
+          "operation",
+          "target",
+          "expected_version",
+          "content"
+        ],
+        "title": "CanonicalDocumentUpdate",
+        "type": "object"
+      },
+      "CanonicalMessageSend": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Account Id",
+            "type": "string"
+          },
+          "audience": {
+            "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Audience",
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 16384,
+            "title": "Body",
+            "type": "string"
+          },
+          "catalogue_version": {
+            "const": "fake-effects-v1",
+            "default": "fake-effects-v1",
+            "title": "Catalogue Version",
+            "type": "string"
+          },
+          "operation": {
+            "const": "message.send",
+            "title": "Operation",
+            "type": "string"
+          },
+          "permission_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Permission Id",
+            "type": "string"
+          },
+          "permission_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Permission Version",
+            "type": "integer"
+          },
+          "provider": {
+            "const": "fake-effects-v1",
+            "default": "fake-effects-v1",
+            "title": "Provider",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "store_epoch": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Store Epoch",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 16384,
+            "title": "Subject",
+            "type": "string"
+          },
+          "target": {
+            "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Target",
+            "type": "string"
+          },
+          "workspace_id": {
+            "maxLength": 255,
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "workspace_id",
+          "responsibility_id",
+          "store_epoch",
+          "scope_version",
+          "permission_id",
+          "permission_version",
+          "operation",
+          "target",
+          "audience",
+          "subject",
+          "body"
+        ],
+        "title": "CanonicalMessageSend",
+        "type": "object"
+      },
       "CatalogPayload": {
         "properties": {
           "catalog": {
@@ -2429,6 +2975,183 @@
           "model"
         ],
         "title": "CodexReasoningEffortUpdate",
+        "type": "object"
+      },
+      "CombinedAccountingView": {
+        "additionalProperties": false,
+        "properties": {
+          "accounting_revision": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Accounting Revision",
+            "type": "integer"
+          },
+          "attribution": {
+            "items": {
+              "$ref": "#/components/schemas/CombinedAttribution"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "coverage": {
+            "const": "planning_preparation_effect_recovery",
+            "default": "planning_preparation_effect_recovery",
+            "title": "Coverage",
+            "type": "string"
+          },
+          "observed_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/HandoffParentCut"
+          },
+          "payer_quarantined": {
+            "title": "Payer Quarantined",
+            "type": "boolean"
+          },
+          "protocol_version": {
+            "const": "1.1",
+            "default": "1.1",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "provider_quarantined": {
+            "title": "Provider Quarantined",
+            "type": "boolean"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "synthetic_exercise": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic Exercise",
+            "type": "boolean"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/CombinedUnit"
+            },
+            "title": "Units",
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "observed_at",
+          "parent",
+          "accounting_revision",
+          "units",
+          "attribution",
+          "payer_quarantined",
+          "provider_quarantined",
+          "waiting"
+        ],
+        "title": "CombinedAccountingView",
+        "type": "object"
+      },
+      "CombinedAttribution": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "enum": [
+              "planning",
+              "content",
+              "preparation",
+              "effect",
+              "recovery"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/CombinedUnit"
+            },
+            "title": "Units",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "units"
+        ],
+        "title": "CombinedAttribution",
+        "type": "object"
+      },
+      "CombinedUnit": {
+        "additionalProperties": false,
+        "properties": {
+          "allowance": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Allowance",
+            "type": "string"
+          },
+          "consumed": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Consumed",
+            "type": "string"
+          },
+          "over_limit": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Over Limit",
+            "type": "string"
+          },
+          "recovery_remaining": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Recovery Remaining",
+            "type": "string"
+          },
+          "remaining": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Remaining",
+            "type": "string"
+          },
+          "reserved": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Reserved",
+            "type": "string"
+          },
+          "uncertain": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Uncertain",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "attempts",
+              "bytes",
+              "fixture_units",
+              "execution_slots"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "allowance",
+          "consumed",
+          "reserved",
+          "uncertain",
+          "recovery_remaining",
+          "remaining",
+          "over_limit"
+        ],
+        "title": "CombinedUnit",
         "type": "object"
       },
       "CommandEnvelope": {
@@ -4209,6 +4932,40 @@
         "title": "DocumentSummaryResponse",
         "type": "object"
       },
+      "DocumentUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "maxLength": 16384,
+            "title": "Content",
+            "type": "string"
+          },
+          "expected_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "operation": {
+            "const": "document.update",
+            "title": "Operation",
+            "type": "string"
+          },
+          "target": {
+            "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "target",
+          "expected_version",
+          "content"
+        ],
+        "title": "DocumentUpdate",
+        "type": "object"
+      },
       "DuplicateCheckRequest": {
         "properties": {
           "files": {
@@ -4360,6 +5117,570 @@
           "modules"
         ],
         "title": "EditTopicMapRequest",
+        "type": "object"
+      },
+      "EffectActionHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "adopted_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Adopted At",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "generation": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Generation",
+            "type": "integer"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action_id",
+          "intent_id",
+          "generation",
+          "digest",
+          "adopted_at"
+        ],
+        "title": "EffectActionHistory",
+        "type": "object"
+      },
+      "EffectAuditEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "actor_role": {
+            "enum": [
+              "human",
+              "preparer",
+              "owner",
+              "receiver"
+            ],
+            "title": "Actor Role",
+            "type": "string"
+          },
+          "event": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Event",
+            "type": "string"
+          },
+          "recorded_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "sequence": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Sequence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sequence",
+          "event",
+          "actor_role",
+          "actor_id",
+          "recorded_at"
+        ],
+        "title": "EffectAuditEntry",
+        "type": "object"
+      },
+      "EffectCommandEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "discriminator": {
+              "mapping": {
+                "approve": "#/components/schemas/ApproveEffect",
+                "lookup": "#/components/schemas/LookupEffect",
+                "reject": "#/components/schemas/RejectEffect",
+                "renew_review": "#/components/schemas/RenewReview",
+                "request_intent": "#/components/schemas/RequestIntent",
+                "revise_intent": "#/components/schemas/ReviseIntent",
+                "revoke_permission": "#/components/schemas/RevokePermission",
+                "stop_outcome_checks": "#/components/schemas/StopOutcomeChecks"
+              },
+              "propertyName": "operation"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestIntent"
+              },
+              {
+                "$ref": "#/components/schemas/ReviseIntent"
+              },
+              {
+                "$ref": "#/components/schemas/RenewReview"
+              },
+              {
+                "$ref": "#/components/schemas/ApproveEffect"
+              },
+              {
+                "$ref": "#/components/schemas/RejectEffect"
+              },
+              {
+                "$ref": "#/components/schemas/RevokePermission"
+              },
+              {
+                "$ref": "#/components/schemas/StopOutcomeChecks"
+              },
+              {
+                "$ref": "#/components/schemas/LookupEffect"
+              }
+            ],
+            "title": "Command"
+          },
+          "command_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "command"
+        ],
+        "title": "EffectCommandEnvelope",
+        "type": "object"
+      },
+      "EffectCommandResult": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Action Id"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Id"
+          },
+          "attempt_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Attempt Id"
+          },
+          "command_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "duplicate": {
+            "default": false,
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775806,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Generation"
+          },
+          "intent_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Intent Id"
+          },
+          "lookup_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lookup Id"
+          },
+          "operation": {
+            "enum": [
+              "request_intent",
+              "revise_intent",
+              "renew_review",
+              "approve",
+              "reject",
+              "revoke_permission",
+              "stop_outcome_checks",
+              "lookup"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "applied",
+              "rejected"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "operation",
+          "outcome",
+          "reason"
+        ],
+        "title": "EffectCommandResult",
+        "type": "object"
+      },
+      "EffectDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action_history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EffectActionHistory"
+            },
+            "title": "Action History",
+            "type": "array"
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approval_history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ApprovalView"
+            },
+            "title": "Approval History",
+            "type": "array"
+          },
+          "attempt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttemptView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audit": {
+            "items": {
+              "$ref": "#/components/schemas/EffectAuditEntry"
+            },
+            "title": "Audit",
+            "type": "array"
+          },
+          "historical": {
+            "default": false,
+            "title": "Historical",
+            "type": "boolean"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/IntentSummary"
+          },
+          "lookups": {
+            "items": {
+              "$ref": "#/components/schemas/LookupView"
+            },
+            "title": "Lookups",
+            "type": "array"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/HandoffParentCut"
+          },
+          "permission": {
+            "$ref": "#/components/schemas/PermissionView"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "synthetic_exercise": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic Exercise",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "parent",
+          "revision",
+          "intent",
+          "permission",
+          "action",
+          "approval",
+          "attempt",
+          "lookups",
+          "audit"
+        ],
+        "title": "EffectDetail",
+        "type": "object"
+      },
+      "EffectTargetView": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "operation": {
+            "enum": [
+              "message.send",
+              "document.update"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "target": {
+            "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "target",
+          "audience"
+        ],
+        "title": "EffectTargetView",
+        "type": "object"
+      },
+      "EffectsProtocolDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "accounting": {
+            "$ref": "#/components/schemas/CombinedAccountingView"
+          },
+          "command": {
+            "$ref": "#/components/schemas/EffectCommandEnvelope"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/EffectDetail"
+          },
+          "protocol": {
+            "const": "responsibility-effects-v1",
+            "default": "responsibility-effects-v1",
+            "title": "Protocol",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/EffectCommandResult"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/EffectsView"
+          }
+        },
+        "required": [
+          "command",
+          "result",
+          "summary",
+          "detail",
+          "accounting"
+        ],
+        "title": "EffectsProtocolDocument",
+        "type": "object"
+      },
+      "EffectsView": {
+        "additionalProperties": false,
+        "properties": {
+          "capability": {
+            "const": "test_exercise",
+            "default": "test_exercise",
+            "title": "Capability",
+            "type": "string"
+          },
+          "catalogue": {
+            "items": {
+              "$ref": "#/components/schemas/EffectTargetView"
+            },
+            "title": "Catalogue",
+            "type": "array"
+          },
+          "intents": {
+            "items": {
+              "$ref": "#/components/schemas/IntentSummary"
+            },
+            "title": "Intents",
+            "type": "array"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/HandoffParentCut"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "provider_available": {
+            "default": true,
+            "title": "Provider Available",
+            "type": "boolean"
+          },
+          "provider_quarantined": {
+            "title": "Provider Quarantined",
+            "type": "boolean"
+          },
+          "provider_reason": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider Reason"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "synthetic_exercise": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic Exercise",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "parent",
+          "revision",
+          "catalogue",
+          "intents",
+          "provider_quarantined",
+          "read_only"
+        ],
+        "title": "EffectsView",
         "type": "object"
       },
       "EnabledPayload": {
@@ -5200,26 +6521,26 @@
             "title": "Blocker"
           },
           "control_version": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
+            "maximum": 9223372036854775806,
+            "minimum": 1,
             "title": "Control Version",
             "type": "integer"
           },
           "last_seq": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 0.0,
+            "maximum": 9223372036854775806,
+            "minimum": 0,
             "title": "Last Seq",
             "type": "integer"
           },
           "record_version": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
+            "maximum": 9223372036854775806,
+            "minimum": 1,
             "title": "Record Version",
             "type": "integer"
           },
           "scope_version": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
+            "maximum": 9223372036854775806,
+            "minimum": 1,
             "title": "Scope Version",
             "type": "integer"
           },
@@ -5708,6 +7029,64 @@
           "ref"
         ],
         "title": "InstallSkillRequest",
+        "type": "object"
+      },
+      "IntentSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Created At",
+            "type": "string"
+          },
+          "generation": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Generation",
+            "type": "integer"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "message.send",
+              "document.update"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "preparing",
+              "prepared",
+              "approved",
+              "admitted",
+              "invalidated",
+              "rejected",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intent_id",
+          "generation",
+          "status",
+          "operation",
+          "target",
+          "created_at"
+        ],
+        "title": "IntentSummary",
         "type": "object"
       },
       "InvidiousSettings": {
@@ -6919,6 +8298,98 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "LookupEffect": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "operation": {
+            "const": "lookup",
+            "title": "Operation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "operation",
+          "intent_id",
+          "action_id"
+        ],
+        "title": "LookupEffect",
+        "type": "object"
+      },
+      "LookupView": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "lookup_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Lookup Id",
+            "type": "string"
+          },
+          "number": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Number",
+            "type": "integer"
+          },
+          "requested_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "completed",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lookup_id",
+          "attempt_id",
+          "number",
+          "state",
+          "requested_at"
+        ],
+        "title": "LookupView",
+        "type": "object"
+      },
       "MCPServerConfig": {
         "description": "One MCP server entry.\n\n``type`` is auto-detected when omitted: ``command`` ⇒ stdio; a ``url``\nending in ``/sse`` ⇒ sse; any other ``url`` ⇒ streamableHttp.",
         "properties": {
@@ -7518,6 +8989,45 @@
           "unit_count"
         ],
         "title": "MaterialInfo",
+        "type": "object"
+      },
+      "MessageSend": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Audience",
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 16384,
+            "title": "Body",
+            "type": "string"
+          },
+          "operation": {
+            "const": "message.send",
+            "title": "Operation",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 16384,
+            "title": "Subject",
+            "type": "string"
+          },
+          "target": {
+            "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "target",
+          "audience",
+          "subject",
+          "body"
+        ],
+        "title": "MessageSend",
         "type": "object"
       },
       "MinerUModelDownloadPayload": {
@@ -8609,6 +10119,85 @@
           "book_id"
         ],
         "title": "PauseBookRequest",
+        "type": "object"
+      },
+      "PermissionView": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "forward_active": {
+            "title": "Forward Active",
+            "type": "boolean"
+          },
+          "forward_expires_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Forward Expires At",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "message.send",
+              "document.update"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "permission_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Permission Id",
+            "type": "string"
+          },
+          "recovery_active": {
+            "title": "Recovery Active",
+            "type": "boolean"
+          },
+          "recovery_expires_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Recovery Expires At",
+            "type": "string"
+          },
+          "target": {
+            "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Target",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "permission_id",
+          "name",
+          "version",
+          "operation",
+          "target",
+          "audience",
+          "forward_active",
+          "recovery_active",
+          "forward_expires_at",
+          "recovery_expires_at"
+        ],
+        "title": "PermissionView",
         "type": "object"
       },
       "PlanFixtureLimits": {
@@ -10124,6 +11713,81 @@
         "title": "RegistryEditPayload",
         "type": "object"
       },
+      "RejectEffect": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "approval_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "operation": {
+            "const": "reject",
+            "title": "Operation",
+            "type": "string"
+          },
+          "review_context": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Review Context",
+            "type": "string"
+          },
+          "review_revision": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Review Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "intent_id",
+          "action_id",
+          "digest",
+          "approval_id",
+          "review_revision",
+          "review_context",
+          "operation"
+        ],
+        "title": "RejectEffect",
+        "type": "object"
+      },
       "RenamePathRequest": {
         "description": "An empty name is a valid request: it restores the derived display name.",
         "properties": {
@@ -10149,6 +11813,140 @@
           "rename_to"
         ],
         "title": "RenameTagRequest",
+        "type": "object"
+      },
+      "RenewReview": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "operation": {
+            "const": "renew_review",
+            "title": "Operation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "operation",
+          "intent_id",
+          "action_id"
+        ],
+        "title": "RenewReview",
+        "type": "object"
+      },
+      "RequestIntent": {
+        "additionalProperties": false,
+        "properties": {
+          "accept_preparation": {
+            "const": true,
+            "title": "Accept Preparation",
+            "type": "boolean"
+          },
+          "draft": {
+            "discriminator": {
+              "mapping": {
+                "document.update": "#/components/schemas/DocumentUpdate",
+                "message.send": "#/components/schemas/MessageSend"
+              },
+              "propertyName": "operation"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MessageSend"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentUpdate"
+              }
+            ],
+            "title": "Draft"
+          },
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "forward_expires_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Forward Expires At",
+            "type": "string"
+          },
+          "operation": {
+            "const": "request_intent",
+            "title": "Operation",
+            "type": "string"
+          },
+          "permission_name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Permission Name",
+            "type": "string"
+          },
+          "recovery_expires_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Recovery Expires At",
+            "type": "string"
+          },
+          "request_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "operation",
+          "request_id",
+          "permission_name",
+          "accept_preparation",
+          "forward_expires_at",
+          "recovery_expires_at",
+          "draft"
+        ],
+        "title": "RequestIntent",
         "type": "object"
       },
       "ResolveRequest": {
@@ -10745,6 +12543,152 @@
           "scope"
         ],
         "title": "Revise",
+        "type": "object"
+      },
+      "ReviseIntent": {
+        "additionalProperties": false,
+        "properties": {
+          "accept_preparation": {
+            "const": true,
+            "title": "Accept Preparation",
+            "type": "boolean"
+          },
+          "draft": {
+            "discriminator": {
+              "mapping": {
+                "document.update": "#/components/schemas/DocumentUpdate",
+                "message.send": "#/components/schemas/MessageSend"
+              },
+              "propertyName": "operation"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MessageSend"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentUpdate"
+              }
+            ],
+            "title": "Draft"
+          },
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_generation": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Generation",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "forward_expires_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Forward Expires At",
+            "type": "string"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "operation": {
+            "const": "revise_intent",
+            "title": "Operation",
+            "type": "string"
+          },
+          "permission_name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Permission Name",
+            "type": "string"
+          },
+          "recovery_expires_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Recovery Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "operation",
+          "intent_id",
+          "expected_generation",
+          "permission_name",
+          "accept_preparation",
+          "forward_expires_at",
+          "recovery_expires_at",
+          "draft"
+        ],
+        "title": "ReviseIntent",
+        "type": "object"
+      },
+      "RevokePermission": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "operation": {
+            "const": "revoke_permission",
+            "title": "Operation",
+            "type": "string"
+          },
+          "permission_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Permission Id",
+            "type": "string"
+          },
+          "stop_recovery": {
+            "default": false,
+            "title": "Stop Recovery",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "operation",
+          "intent_id",
+          "permission_id"
+        ],
+        "title": "RevokePermission",
         "type": "object"
       },
       "RoundSummaryRequest": {
@@ -11783,6 +13727,54 @@
           }
         },
         "title": "StatusColors",
+        "type": "object"
+      },
+      "StopOutcomeChecks": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_record_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Record Version",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "operation": {
+            "const": "stop_outcome_checks",
+            "title": "Operation",
+            "type": "string"
+          },
+          "permission_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Permission Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_record_version",
+          "expected_scope_version",
+          "expected_control_version",
+          "operation",
+          "intent_id",
+          "permission_id"
+        ],
+        "title": "StopOutcomeChecks",
         "type": "object"
       },
       "SubagentMessageRequest": {
@@ -50953,7 +52945,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponsibilityAccountingView"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ResponsibilityAccountingView"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CombinedAccountingView"
+                    }
+                  ],
+                  "title": "Response Responsibility V1 Accounting Get"
                 }
               }
             },
@@ -51021,6 +53021,696 @@
           }
         },
         "summary": "Accounting",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{id}/effect-commands": {
+      "post": {
+        "operationId": "responsibility_v1_effect_commands_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EffectCommandEnvelope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectCommandResult"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Responsibility-Duplicate": {
+                "schema": {
+                  "enum": [
+                    "true",
+                    "false"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EffectCommandResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ResponsibilityTransportError"
+                    }
+                  ],
+                  "title": "Response 409 Responsibility V1 Effect Commands Post"
+                }
+              }
+            },
+            "description": "Conflict",
+            "headers": {
+              "X-Responsibility-Duplicate": {
+                "schema": {
+                  "enum": [
+                    "true",
+                    "false"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Effect Command",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{id}/effect-commands/{command_id}": {
+      "get": {
+        "operationId": "responsibility_v1_effect_command_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Command Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectCommandResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Effect Result",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{id}/effects": {
+      "get": {
+        "operationId": "responsibility_v1_effects_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Effects",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{id}/effects/{intent_id}": {
+      "get": {
+        "operationId": "responsibility_v1_effect_detail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "intent_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Intent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "approval_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Approval Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Effect Detail",
         "tags": [
           "responsibilities"
         ]

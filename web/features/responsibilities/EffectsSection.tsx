@@ -1,0 +1,255 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
+import { Button, Field, InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
+import { EffectRequestForm } from './EffectRequestForm'
+import { EffectReview } from './EffectReview'
+import { useEffectsStrings } from './effectsStrings'
+import { useEffects } from './useEffects'
+import type { Summary } from './model'
+import type { Qualified } from './useAvailability'
+const P = 'responsibilitiesEffects.'
+const statusKeys = {
+  queued: 'statusQueued',
+  preparing: 'statusPreparing',
+  prepared: 'statusPrepared',
+  approved: 'statusApproved',
+  admitted: 'statusAdmitted',
+  invalidated: 'statusInvalidated',
+  rejected: 'statusRejected',
+  cancelled: 'statusCancelled',
+} as const
+export function EffectsSection({
+  gate,
+  record,
+  readCurrent,
+}: {
+  gate: Qualified
+  record: Summary
+  readCurrent: boolean
+}) {
+  const { t } = useTranslation()
+  const strings = useEffectsStrings()
+  const controller = useEffects(gate, record, readCurrent)
+  const [form, setForm] = useState<'new' | 'revise' | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const { view, detail, status } = controller
+  if (!strings || status === 'hidden') return null
+  return (
+    <section
+      className="min-w-0 space-y-3 border-t border-border pt-5"
+      aria-label={t(P + 'effectsTitle')}
+    >
+      <h3 className={PAGE_SECTION_TITLE_CLASS}>{t(P + 'effectsTitle')}</h3>
+      <InlineAlert>{t(P + 'testOnly')}</InlineAlert>
+      {!view && (
+        <div role="status">
+          <span className="sr-only">{t(P + 'loading')}</span>
+          <Skeleton className="h-4 w-40" />
+        </div>
+      )}
+      {view && (
+        <>
+          <p className="break-words text-xs text-muted-foreground">
+            {t(P + 'context', {
+              account: gate.availability.principal_id,
+              workspace: gate.owner.workspace,
+              parent: record.responsibility_id,
+            })}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t(P + 'versions', {
+              record: view.parent.record_version,
+              scope: view.parent.scope_version,
+              control: view.parent.control_version,
+            })}
+          </p>
+          {controller.stale && (
+            <InlineAlert
+              tone="warning"
+              action={
+                <Button variant="secondary" onClick={controller.retry}>
+                  {t(P + 'refresh')}
+                </Button>
+              }
+            >
+              {t(P + 'staleRead')}
+            </InlineAlert>
+          )}
+          {controller.parentAhead && (
+            <InlineAlert tone="warning">{t(P + 'parentAhead')}</InlineAlert>
+          )}
+          {!view.provider_available && (
+            <InlineAlert tone="warning">{t(P + 'providerUnavailable')}</InlineAlert>
+          )}
+          {view.provider_quarantined && (
+            <InlineAlert tone="warning">{t(P + 'providerQuarantined')}</InlineAlert>
+          )}
+          {(view.read_only || gate.availability.read_only) && (
+            <InlineAlert>{t(P + 'inspectionOnly')}</InlineAlert>
+          )}
+          <Button
+            variant="secondary"
+            disabled={
+              !controller.writable ||
+              !view.provider_available ||
+              view.provider_quarantined ||
+              record.state !== 'waiting'
+            }
+            onClick={() => setForm('new')}
+          >
+            {t(P + 'newAction')}
+          </Button>
+          {controller.pending.map(entry => (
+            <InlineAlert
+              key={entry.command_id}
+              tone="warning"
+              action={
+                <Button
+                  variant="secondary"
+                  disabled={controller.busy}
+                  onClick={() => void controller.recover(entry)}
+                >
+                  {t(P + 'inspectReceipt')}
+                </Button>
+              }
+            >
+              <p>{t(P + 'receiptPending')}</p>
+              <span className="break-all text-xs">{entry.command_id}</span>
+            </InlineAlert>
+          ))}
+          {controller.storageFailed && (
+            <InlineAlert
+              tone="warning"
+              action={
+                <Button
+                  variant="secondary"
+                  disabled={controller.busy}
+                  onClick={() => void controller.recover()}
+                >
+                  {t(P + 'refresh')}
+                </Button>
+              }
+            >
+              {t(P + 'storageFailed')}
+            </InlineAlert>
+          )}
+          {controller.notice && (
+            <InlineAlert tone={controller.notice === 'applied' ? 'success' : 'warning'}>
+              {t(P + controller.notice)}
+            </InlineAlert>
+          )}
+          {!view.intents.length && <p className="text-sm">{t(P + 'empty')}</p>}
+          {!!view.intents.length && (
+            <ul className="flex min-w-0 flex-wrap gap-2" aria-label={t(P + 'actionHistory')}>
+              {view.intents.map(item => (
+                <li key={item.intent_id}>
+                  <Button
+                    variant="secondary"
+                    aria-pressed={detail?.intent.intent_id === item.intent_id}
+                    onClick={() => controller.selectIntent(item.intent_id)}
+                  >
+                    <span className="break-all">{item.target}</span>
+                    <StatusChip>{t(P + statusKeys[item.status])}</StatusChip>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(detail?.historical || controller.selectedAction || controller.selectedApproval) && (
+            <Button
+              variant="secondary"
+              disabled={controller.busy}
+              onClick={() => {
+                setForm(null)
+                controller.selectHistory(null, null)
+              }}
+            >
+              {t(P + 'returnCurrent')}
+            </Button>
+          )}
+          {detail && (
+            <div className="min-w-0 space-y-3">
+              <p className="text-xs text-muted-foreground">{t(P + 'historyBounded')}</p>
+              {!!detail.action_history.length && (
+                <Field label={t(P + 'versionHistory')}>
+                  <select
+                    className="w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                    disabled={controller.busy}
+                    value={controller.selectedAction ?? ''}
+                    onChange={event => {
+                      setForm(null)
+                      controller.selectHistory(event.target.value || null, null)
+                    }}
+                  >
+                    <option value="">{t(P + 'currentActionReview')}</option>
+                    {detail.action_history.map(item => (
+                      <option key={item.action_id} value={item.action_id}>
+                        {t(P + 'historyActionOption', {
+                          version: item.generation,
+                          id: item.action_id,
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              {!!detail.approval_history.length && (
+                <Field label={t(P + 'reviewHistory')}>
+                  <select
+                    className="w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                    disabled={controller.busy}
+                    value={controller.selectedApproval ?? ''}
+                    onChange={event => {
+                      setForm(null)
+                      controller.selectHistory(
+                        controller.selectedAction ?? detail.action?.action_id ?? null,
+                        event.target.value || null
+                      )
+                    }}
+                  >
+                    <option value="">{t(P + 'latestReview')}</option>
+                    {detail.approval_history.map(item => (
+                      <option key={item.approval_id} value={item.approval_id}>
+                        {t(P + 'historyReviewOption', {
+                          version: item.review_revision,
+                          id: item.approval_id,
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+            </div>
+          )}
+          {detail && (
+            <EffectReview
+              detail={detail}
+              controller={controller}
+              gate={gate}
+              record={record}
+              now={now}
+              onRevise={() => setForm('revise')}
+            />
+          )}
+          {form && (
+            <EffectRequestForm
+              gate={gate}
+              view={view}
+              controller={controller}
+              revision={form === 'revise' ? detail : null}
+              now={now}
+              onClose={() => setForm(null)}
+            />
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+export default EffectsSection
