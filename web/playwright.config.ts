@@ -35,6 +35,7 @@ export default defineConfig({
         "**/e2e/companion.audit.ts",
         "**/e2e/planning-handoff.audit.ts",
         "**/e2e/responsibility-accounting.audit.ts",
+        "**/e2e/responsibility-effects.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -78,6 +79,16 @@ export default defineConfig({
     {
       name: "accounting-mobile",
       testMatch: "**/e2e/responsibility-accounting.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "effects-desktop",
+      testMatch: "**/e2e/responsibility-effects.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "effects-mobile",
+      testMatch: "**/e2e/responsibility-effects.audit.ts",
       use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
     },
     {

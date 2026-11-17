@@ -27,6 +27,7 @@ INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/companion_
 HANDOFF_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_02_file_inventory.json"
 # Slice 3 (whole-parent accounting) inventory: likewise for its approved web creates.
 ACCOUNTING_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_03_file_inventory.json"
+EFFECTS_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_04_file_inventory.json"
 OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
 # Optional explicit browser location for hosts without the pinned Playwright build.
 BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
@@ -98,6 +99,7 @@ def tests(python, env, *args):
     cases = ElementTree.parse(xml).findall(".//testcase")
     if not cases or any(case.find("skipped") is not None for case in cases):
         raise RuntimeError("A required test did not execute")
+    return xml
 
 
 def node_binary():
@@ -182,7 +184,7 @@ def project_bytes(root, relative):
 def approved_creates():
     # The approved inventory names every new frontend file explicitly. Those that
     # exist reach the projection even while untracked. No untracked-tree scan.
-    rows = [row for inventory in (INVENTORY, HANDOFF_INVENTORY, ACCOUNTING_INVENTORY)
+    rows = [row for inventory in (INVENTORY, HANDOFF_INVENTORY, ACCOUNTING_INVENTORY, EFFECTS_INVENTORY)
             for row in json.loads(inventory.read_text(encoding="utf-8"))["files"]]
     found = []
     for row in rows:
@@ -585,6 +587,13 @@ def backend_generation(python, env, home, port_number, base, instance, log, fixt
                 wait_backend_exit(root, asgi)
                 if complete.read_text() != str(pid):
                     raise RuntimeError("Missing ASGI generation shutdown confirmation")
+                if "--effects" in fixture_args:
+                    summary_file = home / "handoff-fixture-summary.json"
+                    summary = json.loads(summary_file.read_text())
+                    shutil.copyfile(summary_file, log.with_suffix(".summary.json"))
+                    if (summary["outbound_attempts"] or summary["process_actions"]
+                            or summary["lifecycle"] != ["listener_started", "listener_closed", "owner_closed"]):
+                        raise RuntimeError("Effects generation attempted outbound/process work or failed lifecycle ordering")
                 print("Confirmed backend exit and lifespan shutdown", pid, "launcher", root.pid, flush=True)
 
     # Never consume generation signals until independent waits and full job teardown succeeded.
@@ -772,13 +781,88 @@ class HandoffControls:
             raise RuntimeError("Worker groups did not stop: " + "; ".join(failures))
 
 
-def browser(python, env, home, companion=False, handoff=False, accounting=False):
+class EffectsControls:
+    """One real separately run guarded preparer for each browser file signal.
+
+    A Windows kernel job owns the virtualenv launcher and preparer child. The
+    browser receives only completion acknowledgements, never worker credentials.
+    """
+
+    def __init__(self, python, home, evidence):
+        self.python, self.home, self.evidence = python, home, evidence
+        self.fixture = json.loads((home / "handoff-fixture.json").read_text())
+        self.runs, self.pending = [], []
+
+    def poll(self):
+        known = {str(item[0]) for item in self.pending}
+        for signal_file in self.home.glob("effects-start-*"):
+            if str(signal_file) in known:
+                continue
+            label = "effects-preparer-" + str(len(self.runs))
+            worker_id = "w_beta" if "mobile" in signal_file.name else "w_alpha"
+            cwd = self.home / (label + "-cwd")
+            cwd.mkdir()
+            excluded = {"USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMPDIR"}
+            env = {key: os.environ[key] for key in OS_KEYS if key in os.environ and key.upper() not in excluded}
+            env.update(PYTHONPATH=str(ROOT), PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1",
+                AVEN_WORKER_ID=worker_id, AVEN_WORKER_SECRET=self.fixture["workers"][worker_id],
+                AVEN_LISTENER_PORT=str(self.fixture["listener_port"]))
+            log = self.evidence / (label + ".log")
+            marker = self.home / (".active-tree-" + label)
+            marker.touch(exist_ok=False)
+            job = WindowsProcessTree() if os.name == "nt" else None
+            argv = [str(self.python), "-m", "deeptutor.workers.synthetic_effect_preparer", "--once"]
+            process = job.launch(argv, env, log, cwd) if job else PosixGroup(argv, env, log, cwd)
+            item = (signal_file, process, job, marker, log, cwd, time.monotonic())
+            self.pending.append(item)
+            self.runs.append(item)
+        for item in list(self.pending):
+            signal_file, process, job, marker, log, cwd, started = item
+            code = process.poll()
+            if code is None:
+                if time.monotonic() - started > 90:
+                    raise RuntimeError(f"Effects preparer timed out; inspect {log}")
+                continue
+            self._close(item)
+            self.pending.remove(item)
+            if code or "aven-effects-worker-guard: denied" in log.read_text(errors="replace"):
+                raise RuntimeError(f"Effects preparer exited {code}; inspect {log}")
+            if list(cwd.iterdir()):
+                raise RuntimeError("Effects preparer changed its empty working directory")
+            signal_file.unlink()
+
+    def _close(self, item):
+        _, process, job, marker, _, _, _ = item
+        if not marker.exists():
+            return
+        if job:
+            job.close("effects-preparer")
+            process.wait(20)
+            process.close()
+        else:
+            process.close("effects-preparer")
+        marker.unlink()
+
+    def verify(self):
+        if self.pending or any(self.home.glob("effects-start-*")) or len(self.runs) < 4:
+            raise RuntimeError("Missing acknowledged real preparation runs")
+        print("Confirmed separately run effects preparers", len(self.runs), flush=True)
+
+    def close(self):
+        for item in reversed(self.runs):
+            self._close(item)
+
+
+def browser(python, env, home, companion=False, handoff=False, accounting=False, effects=False):
+    if effects and os.name != "nt" and not sys.platform.startswith("linux"):
+        print(f"effects-browser: NOT RUN: owned process trees require Windows or Linux (host {sys.platform})", flush=True)
+        raise SystemExit(2)
     reject_dotenv()
     if env.get("PW_CHROMIUM_PATH") and not os.path.isfile(env["PW_CHROMIUM_PATH"]):
         raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
     # Only the explicit opt-in phase starts the separate companion fixture mode.
     fixture_args = ["--mode", "companion"] if companion else []
-    projects = (COMPANION_PROJECTS if companion else ACCOUNTING_PROJECTS if accounting else
+    projects = (("effects-desktop", "effects-mobile") if effects else COMPANION_PROJECTS if companion else ACCOUNTING_PROJECTS if accounting else
                 HANDOFF_PROJECTS if handoff else ("responsibilities-desktop", "responsibilities-mobile"))
     evidence = Path(tempfile.mkdtemp(prefix="aven-browser-evidence-")).resolve()
     print("Retained browser evidence", evidence, flush=True)
@@ -796,6 +880,9 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False)
         if accounting:
             # A level 3 store: the accounting file (and carol, payers p_shared and p_solo) before the first start.
             bootstrap_args.append("--accounting")
+        if effects:
+            bootstrap_args.append("--effects")
+            serve_args.append("--effects")
     backend_base = f"http://127.0.0.1:{backend_port}"
     frontend_base = f"http://127.0.0.1:{frontend_port}"
     settings = home / "data/user/settings"
@@ -827,12 +914,24 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False)
 
     with ExitStack() as stack:
         project, overrides = stack.enter_context(next_inputs(env, evidence))
+        if effects:
+            def retain_effects_evidence():
+                # Runs after every backend/worker closes, including failed
+                # assertions. Operator bindings and native credentials stay out.
+                for relative in ("effects-worker-observations.jsonl", "effects-receiver-state.json",
+                    "effects-receiver-observations.json", "data/system/aven-effects/receiver.jsonl",
+                    "data/system/aven/responsibilities.sqlite3", "data/system/aven/responsibilities.sqlite3-wal",
+                    "data/system/aven/responsibilities.sqlite3-shm"):
+                    source = home / relative
+                    if source.is_file():
+                        shutil.copyfile(source, evidence / source.name)
+            stack.callback(retain_effects_evidence)
         stack.callback(backend_scope.close)
         backend = start()
         controls = None
         if handoff:
             # Registered before the web processes so workers are always reaped first.
-            controls = HandoffControls(python, home, evidence)
+            controls = EffectsControls(python, home, evidence) if effects else HandoffControls(python, home, evidence)
             stack.callback(controls.close)
         if json.loads(marker.read_text()) != {**original, "initialization": "ready"}:
             raise RuntimeError("Owner changed the declared profile or failed to initialize")
@@ -846,7 +945,7 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False)
         next_env = dict(env, **overrides, NODE_OPTIONS=f"--max-old-space-size={heap}",
                         DEEPTUTOR_API_BASE_URL=backend_base,
                         NEXT_PUBLIC_API_BASE=backend_base, BACKEND_PORT=str(backend_port))
-        if companion:
+        if companion or effects:
             # No network at all: an empty mock table makes next/font skip its Google
             # Fonts download and use the fallback font.
             offline_fonts = home / "offline-fonts.cjs"
@@ -860,13 +959,16 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False)
             "/chat?dt_workspace=" + fixture["workspaces"][0], "/settings", "/memory",
             "/responsibilities?dt_workspace=" + fixture["workspaces"][0]] if companion else None)
         result = evidence / "playwright.json"
+        playwright_env = dict({k: v for k, v in env.items() if k != "TMPDIR"}, WEB_BASE_URL=frontend_base)
+        if effects:
+            playwright_env["NODE_OPTIONS"] = "--max-old-space-size=3072"
         # Invoke the installed Playwright CLI directly: npx must never fetch a package.
         playwright, _ = stack.enter_context(process_tree([node_binary(), "node_modules/@playwright/test/cli.js", "test",
                             *(f"--project={name}" for name in projects),
                             "--workers=1", "--retries=0", "--reporter=json", "--output", evidence / "results"],
                            # Chromium's profile socket path is limited to 107 bytes, so the browser
                            # child uses the operating system's default temporary directory.
-                           dict({k: v for k, v in env.items() if k != "TMPDIR"}, WEB_BASE_URL=frontend_base),
+                           playwright_env,
                            result, "playwright", WEB))
 
         while playwright.poll() is None:
@@ -905,7 +1007,14 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False)
             raise RuntimeError(f"Browser acceptance failed. Inspect {result}")
         if controls:
             controls.verify()
-    if accounting:
+    if effects:
+        if "Effects store (level 4) bound" not in (evidence / "backend-1.log").read_text(errors="replace"):
+            raise RuntimeError(f"The backend did not bind a level 4 effects store. Inspect {evidence}")
+        for name in ("effects-receiver-state.json", "effects-receiver-observations.json"):
+            if (home / name).exists():
+                shutil.copyfile(home / name, evidence / name)
+        print("Confirmed level 4 effects store; stronger Linux isolation/power-loss: NOT RUN", flush=True)
+    elif accounting:
         # The same real workers and signals as the handoff scenario; the store must really be level 3.
         if "Accounting store (level 3) bound" not in (evidence / "backend-1.log").read_text(errors="replace"):
             raise RuntimeError(f"The backend did not bind a level 3 accounting store. Inspect {evidence}")
@@ -986,6 +1095,7 @@ def handoff(phase, python, env):
 
 
 ACCOUNTING_PHASES = ("accounting", "accounting-process")
+EFFECTS_PHASES = ("effects", "effects-process")
 
 
 def accounting(phase, python, env):
@@ -1014,6 +1124,35 @@ def accounting(phase, python, env):
             handoff("handoff-process", python, environment(home))
 
 
+def effects(phase, python, env):
+    """N4 portable native groups; earlier Linux-only phases retain their meanings."""
+    if phase == "effects-process" and os.name != "nt" and not sys.platform.startswith("linux"):
+        print(f"effects-process: NOT RUN: owned process trees require Windows or Linux (host {sys.platform})", flush=True)
+        raise SystemExit(2)
+    preflight(python, env)
+    base = "tests/responsibility/"
+    names = (["domain", "ledger", "owner", "http", "worker", "import_boundary"] if phase == "effects" else ["process"])
+    evidence = Path(tempfile.mkdtemp(prefix="aven-effects-process-report-")).resolve() if phase == "effects-process" else None
+    if evidence:
+        print("Retained effects process report", evidence, flush=True)
+    try:
+        tests(python, env, *(base + "test_effects_" + name + ".py" for name in names),
+              *([base + "test_fake_effect_receiver.py"] if phase == "effects" else []),
+              "--confcutdir=" + base, "--require-qualified-storage", "-p", "no:cacheprovider")
+    finally:
+        # Keep failed assertions as well as passes before fresh_home removes
+        # its temporary phase files. Never infer a pass from a missing report.
+        if evidence:
+            reports = list(Path(env["DEEPTUTOR_HOME"]).glob("pytest-*.xml"))
+            if len(reports) == 1:
+                shutil.copyfile(reports[0], evidence / "pytest.xml")
+    if phase == "effects-process":
+        print("effects-process: Windows kernel-job/native process evidence executed" if os.name == "nt" else
+              "effects-process: native process-group evidence executed", flush=True)
+        print("effects-process: NOT RUN: stronger Linux hostile-worker OS isolation; hardware power-loss/restore",
+              flush=True)
+
+
 def qualified_interpreter(path):
     if os.name == "nt":
         return path.resolve(strict=True)
@@ -1030,7 +1169,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser",
                                        "handoff-browser", "accounting-browser", *HANDOFF_PHASES, "handoff",
-                                       *ACCOUNTING_PHASES],
+                                       *ACCOUNTING_PHASES, *EFFECTS_PHASES, "effects-browser"],
                    required=True)
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
@@ -1050,9 +1189,14 @@ def main():
             print("Phase", a.phase, flush=True)
             accounting(a.phase, python, environment(home))
         return
+    if a.phase in EFFECTS_PHASES:
+        with fresh_home() as home:
+            print("Phase", a.phase, flush=True)
+            effects(a.phase, python, environment(home))
+        return
     with fresh_home() as home:
         env = environment(home)
-        if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser", "accounting-browser"):
+        if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser", "accounting-browser", "effects-browser"):
             preflight(python, env)
         base = "tests/responsibility/"
         if a.phase == "model":
@@ -1078,6 +1222,8 @@ def main():
                 print(f"accounting-browser: NOT RUN: kill evidence requires Linux (host {sys.platform})", flush=True)
                 raise SystemExit(2)
             browser(python, env, home, handoff=True, accounting=True)
+        elif a.phase == "effects-browser":
+            browser(python, env, home, handoff=True, accounting=True, effects=True)
         else:
             browser(python, env, home, a.phase == "companion-browser")
 
