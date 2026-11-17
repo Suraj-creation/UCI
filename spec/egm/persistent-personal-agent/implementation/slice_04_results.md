@@ -1,6 +1,6 @@
 # Slice 4 results — IN_PROGRESS
 
-Started2026-11-16; continued2026-11-17. **Implementation complete; approved fake/native Windows path verified. Broader qualification has documented blockers. Delivery records and remote closeout are being finalized.** No production-readiness claim follows from this result.
+Started2026-11-16; continued2026-11-17. **Implementation complete; approved fake/native Windows path verified. Broader qualification has documented blockers. Source and verification records have been pushed normally to `origin/work`; the observed delivery receipt is recorded below.** No production-readiness claim follows from this result.
 
 The owner selected all three recommended policies: guarded approve-and-run, exact native human approval for every supported fake mutation, and eight protected recovery units inside the existing payer 48-unit ceiling. [Owner decisions](slice_04_owner_decisions_2026-11-16.md), [design and implementation clarifications](slice_04_effects_design_2026-11-16.md), [plan](slice_04_effects_plan_2026-11-16.md) and [inventory](slice_04_file_inventory.json) remain separate from verification evidence. The design review's revision-2 approval is not an implementation approval.
 
@@ -64,7 +64,7 @@ All six earlier whole-browser attempts remain RED. In the first four, Pixel7 pas
 | Fresh independent source hashes/probes and zero-load-bearing-findings verdict | Source snapshot cleared; broader delivery gates pending |
 | Manual offline/live Azure diagnostic | Offline PASS13.062s through real native approval and one fake effect. Exactly one live SDK request returned HTTP400/BadRequest at model_request; no draft/token usage returned, no native model-draft flow or retry. See diagnostic details below |
 | Logical implementation commits | `7efcc03080cad3e6790d4808cce1a8e92d7368db` and `4b1c6f1315db29d4d3f7dba9f560dce99b5f97b4`; source hashes match the reviewed candidate |
-| Remote/records delivery | Fetch verified `origin/work=a4b251ec2`, local3 ahead/0 behind; final records commit and normal push/clean verification remain pending below |
+| Remote/records delivery | Normal push through `be42e5d8c21e68281a2f426df8d6c82f30336833`; remote ref, local HEAD and upstream agreed and the working tree was clean at2026-11-17T03:45:36Z. A documentation-only receipt follow-up preserves the same executable source |
 
 The Linux-only `handoff-process`, `accounting-process`, `handoff-browser` and `accounting-browser` invocations each report **exit2 / NOT RUN on Windows** in their current records. Their meanings are unchanged; neither the portable N4 native phase nor the owner's deferral turns them into passes.
 
@@ -140,3 +140,7 @@ The two observed Windows metadata subprocess paths were removed at their causes:
 No N4 owner policy question remains open. Broader qualification is not complete: exact full frontend timeout, legacy lifecycle/companion browser checks, Linux hostile-worker/kill cases, Windows ACL isolation, hardware/power-loss, operations/upgrade/restore, real cost classes and provider boundaries remain explicit. The Azure400 does not qualify model/provider compatibility. Whole AVEN A–G scenarios, real autonomous outcome execution, other surfaces/devices and production readiness are not passed.
 
 The next programme slice is N5 design, not an activated implementation. It must establish its own actual model/provider, spend/egress, evidence/challenge and authority boundaries, preserve these original-operation controls and revisit inherited qualification on an adequate environment. The [handoff](SESSION_HANDOFF_2026-11-16.md) and [programme ledger](../programme/PROGRAMME_LEDGER.md) carry the exact continuation. No N5–N9 coding, main merge or deployment occurred in this work.
+
+## Observed delivery receipt
+
+After fetching and verifying the unchanged `origin/work` target, a normal push delivered design, implementation, harness and verification records through `be42e5d8c21e68281a2f426df8d6c82f30336833`. `git ls-remote origin refs/heads/work`, local HEAD and origin/work all returned that commit; `git status --short --branch` showed no tracked or untracked changes at2026-11-17T03:45:36Z. This receipt is committed in a documentation-only follow-up; it does not rerun or relabel the earlier source-candidate gates. The final receipt tip is verified by the controller after its normal push. No force push, merge to main or deployment occurred.

@@ -121,3 +121,8 @@ This dated entry supersedes the earlier N4 in-progress status, while retaining h
 All130 N4-file cases pass inside the full backend run; public `effects`113/113, Windows native17/17 and desktop/Pixel7 browser2/2 pass. Existing interface/DDL/turn hashes, architecture/imports, lint/localization, production build and all unchanged budgets pass. Full backend832/23 skipped/9 failed and API1,133/23 skipped/11 failed retain all baseline-reproduced Windows/optional failures. Exact full npm checks remain failed, last1,317 pass/1 unresolved settings-test timeout; separate stages are not relabelled a full pass. Legacy lifecycle browser and companion qualification also retain their actual failures. Linux-only qualification is deferred, not waived.
 
 The offline native-to-fake-effect diagnostic passed. Exactly one authorized Azure SDK request returned HTTP400 before producing a draft; retries were disabled and no second request was made. No live product provider, real user effect, N5–N9, merge or deployment was activated. Parent lifecycle remains `waiting / execution_unavailable`, `execution_supported=false`. Individual N4 acceptance IDs and the broader COMP01 blocker are recorded without closing whole A–G scenarios or real-provider requirements.
+
+
+### Observed N4 delivery — 2026-11-17
+
+Source and verification records were normally pushed to `origin/work` through `be42e5d8c21e68281a2f426df8d6c82f30336833`; remote/local/upstream equality and a clean working tree were observed at2026-11-17T03:45:36Z. This documentation-only receipt retains all qualification blockers and changes no executable source. N5–N9, main merge and deployment remain unstarted.

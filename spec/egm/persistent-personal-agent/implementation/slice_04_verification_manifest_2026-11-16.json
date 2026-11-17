@@ -1937,5 +1937,16 @@
     "No hardware power-loss, upgrade, backup or restore qualification",
     "Inherited Windows/API and prior companion failures retain actual statuses",
     "Raw runtime artifacts, credentials and private logs excluded from Git"
-  ]
+  ],
+  "delivery_receipt": {
+    "observed_tip": "be42e5d8c21e68281a2f426df8d6c82f30336833",
+    "observed_at_utc": "2026-11-17T03:45:36Z",
+    "remote": "https://github.com/Suraj-creation/UCI.git",
+    "ref": "refs/heads/work",
+    "normal_push": true,
+    "force_push": false,
+    "local_remote_upstream_agreed": true,
+    "working_tree_clean_at_observation": true,
+    "scope": "source and verification records; documentation-only receipt follow-up leaves executable source unchanged"
+  }
 }
