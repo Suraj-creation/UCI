@@ -17,6 +17,7 @@ Last updated: 2026-11-19 (closed N8 computer evaluation). Branch `work`. This le
 | N7 governed memory and artifact lifecycle | Implemented in a fresh closed evaluation. Desktop and Pixel 7 passed the native owner workflow. | [N7 results](../implementation/slice_07_results.md) |
 | N8 closed computer evaluation | Implemented and independently reviewed on Windows. Desktop Chromium and Pixel 7 emulation passed the owner workflow. N7 approval remains separate. Whole Scenario C remains open. | [N8 results](../implementation/slice_08_results.md) |
 | N8 Scenario C follow-up | One approved live GET and exact offline Chromium inspection exercised by an operator probe. The saved UCI Cloud configuration lacks verified lifecycle, egress and profile-custody evidence for AVEN. | [Runtime qualification supplement](../implementation/slice_08_runtime_qualification.md) |
+| N8 profile custody follow-up | A local operator probe preserves a synthetic Chromium profile across three stop-confirmed jobs and verifies a fixed terminal read of the exported report. Product handback and native desktop qualification remain open. | [Alternative runtime and profile qualification](../implementation/slice_08_profile_qualification.md) |
 | N9 and operations | Planned. N7 includes a qualified local inspection cut. | §3–4 |
 | Evidence recovery | All five continuation/Slice 2/Slice 3 archives are tracked and CRC-verified; extracted `.superpowers/` evidence stays ignored | [N3 results](../implementation/slice_03_results.md) |
 

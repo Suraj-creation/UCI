@@ -1,7 +1,7 @@
 """Operator-only N8 probe: one read-only live GET, then offline browser inspection."""
 
 import argparse
-from contextlib import closing, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from hashlib import sha256
 import http.client
 import ipaddress
@@ -31,6 +31,10 @@ SYNTHETIC_DOCUMENT = '<script>throw new Error("executed")</script>\n<img src="ht
 
 
 class ProbeError(RuntimeError):
+    pass
+
+
+class CleanupUnconfirmed(ProbeError):
     pass
 
 
@@ -102,6 +106,23 @@ def _permit(**_):
     return nullcontext()
 
 
+def close_browser(job):
+    try:
+        job.write(b'{"id":0,"method":"Browser.close"}\0')
+        deadline = time.monotonic() + 0.75
+        while job.active_processes() and time.monotonic() < deadline:
+            time.sleep(0.025)
+    except OSError:
+        pass  # The job stop below remains the sole confirmation.
+
+
+def stop_job(job):
+    try:
+        job.stop()
+    except Exception as exc:
+        raise CleanupUnconfirmed("job stop or scratch cleanup unconfirmed") from exc
+
+
 def inspect_offline(executable, scratch_root, document):
     if not document or len(document.encode("utf-8")) > DOCUMENT_LIMIT:
         raise ProbeError("document size outside browser envelope")
@@ -121,16 +142,53 @@ def inspect_offline(executable, scratch_root, document):
         )
         if element_count != 0 or observed != document:
             raise ProbeError("browser observation differs from GET body")
-        try:
-            job.write(b'{"id":0,"method":"Browser.close"}\0')
-            deadline = time.monotonic() + 0.75
-            while job.active_processes() and time.monotonic() < deadline:
-                time.sleep(0.025)
-        except OSError:
-            pass  # The job stop below remains the sole confirmation.
+        close_browser(job)
         return sha256(observed.encode("utf-8")).hexdigest()
     finally:
-        job.stop()
+        stop_job(job)
+
+
+@contextmanager
+def probe_workspace():
+    temporary = TemporaryDirectory(prefix="aven-n8-probe-", delete=False)
+    root = Path(temporary.name)
+    retained = False
+    try:
+        yield root
+    except CleanupUnconfirmed as exc:
+        retained = True
+        raise CleanupUnconfirmed(f"cleanup unconfirmed; staging retained at {root}") from exc
+    finally:
+        # Windows can keep installed image handles during process rundown.
+        deadline = time.monotonic() + 4
+        while not retained:
+            try:
+                temporary.cleanup()
+                break
+            except OSError as exc:
+                if exc.winerror not in (5, 32) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
+
+
+@contextmanager
+def staged_browser():
+    if os.name != "nt":
+        raise ProbeError("the qualified Chromium AppContainer probe requires Windows")
+    installed = Path(os.environ["LOCALAPPDATA"]) / (
+        "ms-playwright/chromium_headless_shell-1200/chrome-headless-shell-win64"
+    )
+    if image_digest(installed, installed=True) != QUALIFIED_IMAGE_DIGEST:
+        raise ProbeError("installed browser image does not match qualification")
+    with probe_workspace() as root:
+        image = root / "runtime"
+        shutil.copytree(installed, image, ignore=lambda directory, _: (
+            {"debug.log"} if Path(directory) == installed else set()
+        ))
+        if image_digest(image) != QUALIFIED_IMAGE_DIGEST:
+            raise ProbeError("staged browser image does not match qualification")
+        grant_read(image)
+        yield root, image / "chrome-headless-shell.exe"
 
 
 def main():
@@ -142,36 +200,9 @@ def main():
     if args.fetch_worker:
         sys.stdout.buffer.write(_fetch_document().encode("utf-8"))
         return
-    if os.name != "nt":
-        raise ProbeError("the qualified Chromium AppContainer probe requires Windows")
-    installed = Path(os.environ["LOCALAPPDATA"]) / (
-        "ms-playwright/chromium_headless_shell-1200/chrome-headless-shell-win64"
-    )
-    if image_digest(installed, installed=True) != QUALIFIED_IMAGE_DIGEST:
-        raise ProbeError("installed browser image does not match qualification")
-    temporary = TemporaryDirectory(prefix="aven-n8-readonly-")
-    try:
-        root = Path(temporary.name)
-        image = root / "runtime"
-        shutil.copytree(installed, image, ignore=lambda directory, _: (
-            {"debug.log"} if Path(directory) == installed else set()
-        ))
-        if image_digest(image) != QUALIFIED_IMAGE_DIGEST:
-            raise ProbeError("staged browser image does not match qualification")
-        grant_read(image)
+    with staged_browser() as (root, executable):
         document = SYNTHETIC_DOCUMENT if args.synthetic else fetch_example()
-        digest = inspect_offline(image / "chrome-headless-shell.exe", root, document)
-    finally:
-        # Windows can keep installed image handles during process rundown.
-        deadline = time.monotonic() + 4
-        while True:
-            try:
-                temporary.cleanup()
-                break
-            except OSError as exc:
-                if exc.winerror not in (5, 32) or time.monotonic() >= deadline:
-                    raise
-                time.sleep(0.05)
+        digest = inspect_offline(executable, root, document)
     print(json.dumps({
         "origin": None if args.synthetic else ORIGIN, "method": None if args.synthetic else "GET",
         "synthetic": args.synthetic, "body_bytes": len(document.encode("utf-8")), "sha256": digest,
