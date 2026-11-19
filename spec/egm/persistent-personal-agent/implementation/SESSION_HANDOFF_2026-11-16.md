@@ -1,6 +1,6 @@
 # AVEN session handoff — N4 verified implementation, 2026-11-17
 
-For work after N4, see the [2026-11-19 N5 implementation handoff](../programme/PROGRAMME_LEDGER.md#n5-offline-u2-implementation-handoff--2026-11-19). The remainder of this file records the N4 closeout as it stood on November 17.
+For work after N4, see the [N5 scope](../programme/PROGRAMME_LEDGER.md#n5-offline-u2-implementation-handoff--2026-11-19), [final verification](../programme/PROGRAMME_LEDGER.md#n5-final-review-and-verification--2026-11-19) and [observed work-branch delivery](../programme/PROGRAMME_LEDGER.md#observed-n5-delivery--2026-11-19). The remainder of this file records the N4 closeout as it stood on November 17.
 
 **N4 fake-provider implementation is complete and independently reviewed; its approved Windows fake/native path is verified. Broader qualification has documented blockers.** This is not whole-AVEN or production readiness. No N5–N9 implementation, live product provider, main merge or deployment was started.
 
