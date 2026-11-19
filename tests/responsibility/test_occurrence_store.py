@@ -603,15 +603,19 @@ def test_candidate_batch_wraps_by_parent_without_resetting_on_clock_failure(fixt
     assert fixture.store.tick_candidates(cursor) == keys[17:] + keys[:13]
 
 
-def test_owner_schema_exposes_occurrence_lineage_only_at_level_six():
+def test_owner_schema_exposes_occurrence_lineage_starting_at_level_six():
     from deeptutor.services.responsibility.ledger import _schema_statements
 
-    for level in (5, 6):
+    six = _schema_statements(6)
+    seven = _schema_statements(7)
+    assert seven[:len(six)] == six
+    for level in (5, 6, 7):
         with sqlite3.connect(':memory:') as connection:
             connection.execute('PRAGMA foreign_keys=ON')
             for statement in _schema_statements(level):
                 connection.execute(statement)
             names = {row[0] for row in connection.execute('SELECT name FROM sqlite_schema WHERE type=\'table\'')}
-            assert ('n6_occurrences' in names) == (level == 6)
+            assert ('n6_occurrences' in names) == (level >= 6)
+            assert ('n7_versions' in names) == (level >= 7)
             lineage = {row[2:4] for row in connection.execute('PRAGMA foreign_key_list(u2_runs)')}
-            assert (('n6_occurrences', 'occurrence_id') in lineage) == (level == 6)
+            assert (('n6_occurrences', 'occurrence_id') in lineage) == (level >= 6)

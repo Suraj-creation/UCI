@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from deeptutor.app.contracts import TurnRequest
 from deeptutor.services.responsibility.occurrence_models import OccurrenceEnvelope
+from deeptutor.services.responsibility.memory_models import MemoryEnvelope, RecallQuery
 
 from .responsibility_protocol import ResponsibilityProtocolDocument
 from .effects_protocol import EffectsProtocolDocument
@@ -52,6 +53,8 @@ class DeepTutorAPI(FastAPI):
             )
             _merge_model_schema(schema["components"]["schemas"], EffectsProtocolDocument)
             _merge_model_schema(schema["components"]["schemas"], OccurrenceEnvelope)
+            for model in (MemoryEnvelope, RecallQuery):
+                _merge_model_schema(schema["components"]["schemas"], model)
         return self.openapi_schema
 
 

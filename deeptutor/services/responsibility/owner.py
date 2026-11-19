@@ -45,6 +45,7 @@ from .models import ActorProof, Availability, CheckedActor
 from .effects_config import read_effects
 from .effects_owner import EffectsOwner
 from .occurrence_config import qualify_occurrences, read_occurrences
+from .memory_config import read_memory
 from .u2_config import qualify_u2, read_u2
 from deeptutor.u2_fixture.identity import WORKER_STAGES
 
@@ -88,7 +89,7 @@ class _Lifetime:
                 raise OwnerError("owner_busy") from None
             raise
 
-    def bind(self, profile, registration=None, accounting=None, effects=None, u2=None, occurrences=None):
+    def bind(self, profile, registration=None, accounting=None, effects=None, u2=None, occurrences=None, memory=None):
         # Byte zero is the live kernel lock on Windows. The retained fingerprint
         # after it prevents a restarted profile from extending dates or membership.
         # A version 2 store also retains the registration digest after it, and a
@@ -101,9 +102,10 @@ class _Lifetime:
         effect_pin = b"" if effects is None else effects.digest.encode("ascii")
         u2_pin = b"" if u2 is None else u2.digest.encode("ascii")
         occurrence_pin = b"" if occurrences is None else occurrences.digest.encode("ascii")
-        expected = digest + pinned + effect_pin + u2_pin + occurrence_pin
+        memory_pin = b"" if memory is None else memory.digest.encode("ascii")
+        expected = digest + pinned + effect_pin + u2_pin + occurrence_pin + memory_pin
         stored = self.handle.read(64)
-        tail = self.handle.read(321)
+        tail = self.handle.read(385)
         if not stored and not tail and profile.initialization == "fresh":
             self.handle.seek(0, os.SEEK_END)
             if self.handle.tell() == 0:
@@ -113,6 +115,8 @@ class _Lifetime:
         elif profile.initialization == "fresh" or stored != fingerprint:
             raise OwnerError("profile_binding_mismatch")
         elif tail != expected:
+            if occurrences is not None and tail[:320] == digest + pinned + effect_pin + u2_pin + occurrence_pin:
+                raise OwnerError("memory_binding_mismatch")
             if u2 is not None and tail[:256] == digest + pinned + effect_pin + u2_pin and (
                     occurrences is not None or len(tail) > 256):
                 raise OwnerError("occurrence_binding_mismatch")
@@ -210,6 +214,7 @@ class ResponsibilityOwner:
         self._effects_binding = None
         self._u2_binding = None
         self._occurrence_binding = None
+        self._memory_binding = None
         self._occurrence_clock = occurrence_clock
         self._occurrence_cursor = None
         self._effects_runtime = None
@@ -327,9 +332,10 @@ class ResponsibilityOwner:
                                    occurrences=wants_occurrences)
             u2 = read_u2(self._home, profile, effects)
             occurrences = read_occurrences(self._home, profile, u2)
+            memory = read_memory(self._home, profile, occurrences)
             if occurrences is not None and not callable(self._occurrence_clock):
                 raise OwnerError("occurrence_clock_unavailable")
-            lifetime.bind(profile, registration, accounting, effects, u2, occurrences)
+            lifetime.bind(profile, registration, accounting, effects, u2, occurrences, memory)
             if fresh:
                 record_initialization(directory, data, "pending")
             with self._ledger_context():
@@ -348,6 +354,7 @@ class ResponsibilityOwner:
                     u2=u2,
                     occurrences=occurrences,
                     occurrence_clock=self._occurrence_clock,
+                    memory=memory,
                 )
             if registration is not None:
                 self._registration = registration
@@ -355,6 +362,7 @@ class ResponsibilityOwner:
                 self._effects_binding = effects
                 self._u2_binding = u2
                 self._occurrence_binding = occurrences
+                self._memory_binding = memory
                 self._leases = LeaseTable(registration.limits.lease_ms)
                 if u2 is not None:
                     self._u2_leases = LeaseTable(registration.limits.lease_ms)
@@ -365,6 +373,8 @@ class ResponsibilityOwner:
                         self._ledger.close_restart_attempts(self._incarnation)
                         if u2 is not None:
                             self._ledger.u2_restart()
+                        if memory is not None:
+                            self._ledger.expire_memory()
                         self._ledger.checkpoint()
                     self._next_sweep = self._monotonic() + registration.limits.sweep_interval_ms / 1000
                 self._handoff_ready = True
@@ -519,7 +529,7 @@ class ResponsibilityOwner:
                 trusted_scope=scope,
                 owner_incarnation=self._incarnation,
             )
-            if job.action.startswith(("u2_", "occurrence_")) and job.reviewed_context is None:
+            if job.action.startswith(("u2_", "occurrence_", "memory_")) and job.reviewed_context is None:
                 raise AccessError("scope_denied")
             if job.reviewed_context is not None:
                 # Exact comparison to the canonical encoding of strictly validated native
@@ -553,7 +563,7 @@ class ResponsibilityOwner:
             if job.action == "planning_handoff":
                 leases = self._leases.snapshot(self._monotonic()) if self._leases else {}
                 args = (*args, leases, readonly)
-            elif job.action in {"responsibility_accounting", "u2_view", "u2_history", "occurrence_view"}:
+            elif job.action in {"responsibility_accounting", "u2_view", "u2_history", "occurrence_view", "memory_view"}:
                 args = (*args, readonly)
             with self._ledger_context():
                 try:
@@ -619,6 +629,9 @@ class ResponsibilityOwner:
         occurrences = read_occurrences(self._home, profile, found)
         if (occurrences and occurrences.digest) != (self._occurrence_binding and self._occurrence_binding.digest):
             raise ProfileError("occurrence_binding_mismatch")
+        memory = read_memory(self._home, profile, occurrences)
+        if (memory and memory.digest) != (self._memory_binding and self._memory_binding.digest):
+            raise ProfileError("memory_binding_mismatch")
 
     def _drop(self, keys):
         if self._leases is not None and keys:
@@ -757,6 +770,8 @@ class ResponsibilityOwner:
                 expired, leased = self._leases.expired(now), self._leases.snapshot(now)
                 with self._ledger_context():
                     try:
+                        if self._memory_binding is not None and self._ledger.expire_memory():
+                            self._ledger.checkpoint()
                         if self._effects_runtime is not None:
                             self._effects_runtime.sweep()
                         # An open attempt of this incarnation without a lease
@@ -823,7 +838,8 @@ class ResponsibilityOwner:
             job = _Request(action, proof, args, time.monotonic() + wait, future, write, reviewed_context)
             is_control = (self._effects_runtime is not None and
                 ((action == "execute" and args[0].command.operation in {"pause", "cancel", "revise"})
-                 or (action == "effect_command" and args[1].command.operation in {"revoke_permission", "stop_outcome_checks", "reject"})))
+                 or (action == "effect_command" and args[1].command.operation in {"revoke_permission", "stop_outcome_checks", "reject"})
+                 or (action == "memory_command" and args[1].command.operation in {"delete", "withdraw", "reject"})))
             if is_control:
                 self._control_queue.put(job)
                 if not self._control_wake_queued:
@@ -944,6 +960,21 @@ class ResponsibilityOwner:
 
     async def occurrence_receipt(self, proof, responsibility_id, command_id, reviewed_context):
         return await self._submit("occurrence_receipt", proof, responsibility_id, command_id,
+                                  reserved=True, reviewed_context=reviewed_context)
+
+    async def memory_view(self, proof, responsibility_id, offset, reviewed_context):
+        return await self._submit("memory_view", proof, responsibility_id, offset, reviewed_context=reviewed_context)
+
+    async def memory_recall(self, proof, responsibility_id, query, reviewed_context):
+        return await self._submit("memory_recall", proof, responsibility_id, query, reviewed_context=reviewed_context)
+
+    async def memory_command(self, proof, responsibility_id, envelope, reviewed_context):
+        cleanup = envelope.command.operation in {"delete", "withdraw", "reject"}
+        return await self._submit("memory_command", proof, responsibility_id, envelope,
+                                  write=True, reserved=cleanup, reviewed_context=reviewed_context)
+
+    async def memory_receipt(self, proof, responsibility_id, command_id, reviewed_context):
+        return await self._submit("memory_receipt", proof, responsibility_id, command_id,
                                   reserved=True, reviewed_context=reviewed_context)
 
     async def worker_u2_claim(self, proof):

@@ -43,6 +43,10 @@ _STATUS = {
     "effects_unsupported": 404,
     "u2_unsupported": 404,
     "occurrences_unsupported": 404,
+    "memory_unsupported": 404,
+    "memory_conflict": 409,
+    "memory_scope_changed": 409,
+    "memory_source_changed": 409,
     "occurrence_not_current": 409,
     "occurrence_signal_conflict": 409,
     "occurrence_notice_not_current": 409,
@@ -78,6 +82,7 @@ _UNAVAILABLE = frozenset(
     u2_binding_mismatch invalid_u2_file u2_requires_effects
     occurrence_binding_mismatch invalid_occurrence_file occurrences_require_u2
     occurrence_clock_unavailable occurrence_capacity_exhausted
+    memory_binding_mismatch invalid_memory_file memory_requires_occurrences memory_capacity_exhausted
     receiver_unavailable receiver_capacity receiver_anchor_mismatch
     approval_session_unavailable approval_capacity lookup_busy
 """.split()
@@ -128,7 +133,9 @@ class ResponsibilityRoute(APIRoute):
             ],
         }
 
-        context_required = (self.operation_id or "").startswith(("responsibility_v1_u2_", "responsibility_v1_occurrence_"))
+        context_required = (self.operation_id or "").startswith((
+            "responsibility_v1_u2_", "responsibility_v1_occurrence_", "responsibility_v1_memory_",
+        ))
         if context_required or self.operation_id in {
             "responsibility_v1_commands_post", "responsibility_v1_command_get",
             "responsibility_v1_snapshot_get", "responsibility_v1_detail_get",
@@ -146,7 +153,8 @@ class ResponsibilityRoute(APIRoute):
     def get_route_handler(self):
         handle = super().get_route_handler()
         lookup = self.operation_id in {"responsibility_v1_command_get", "responsibility_v1_effect_command_get",
-                                      "responsibility_v1_u2_receipt_get", "responsibility_v1_occurrence_receipt_get"}
+                                      "responsibility_v1_u2_receipt_get", "responsibility_v1_occurrence_receipt_get",
+                                      "responsibility_v1_memory_receipt_get"}
 
         async def dispatch(request):
             try:

@@ -64,7 +64,7 @@ async def test_real_sources_rechecked_for_every_operation(tmp_path, write_marker
 
     monkeypatch.setattr(auth, "AUTH_ENABLED", True)
     monkeypatch.setattr(auth, "AUTH_SECRET", "isolated-synthetic-token-key")
-    admin = identity.save_user("synthetic-bootstrap", "fixture")
+    admin = identity.save_user("synthetic-bootstrap", "fixture", role="admin")
     users = [identity.save_user("synthetic-" + name, "fixture") for name in ("one", "two")]
     write_marker([admin["id"], *(u["id"] for u in users)])
     access = NativeResponsibilityAccess()

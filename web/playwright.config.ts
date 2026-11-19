@@ -38,6 +38,7 @@ export default defineConfig({
         "**/e2e/responsibility-effects.audit.ts",
         "**/e2e/responsibility-u2.audit.ts",
         "**/e2e/responsibility-occurrences.audit.ts",
+        "**/e2e/responsibility-memory.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -111,6 +112,16 @@ export default defineConfig({
     {
       name: "n6-mobile",
       testMatch: "**/e2e/responsibility-occurrences.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "n7-desktop",
+      testMatch: "**/e2e/responsibility-memory.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "n7-mobile",
+      testMatch: "**/e2e/responsibility-memory.audit.ts",
       use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
     },
     {

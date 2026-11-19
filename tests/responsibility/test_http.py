@@ -22,6 +22,7 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
     from deeptutor.api.routers import auth as auth_router
     from deeptutor.api.routers import responsibilities
     from deeptutor.api.routers import responsibility_effects
+    from deeptutor.api.routers import responsibility_memory
     from deeptutor.api.routers import responsibility_occurrences
     from deeptutor.api.routers import responsibility_u2
     from deeptutor.app.container import NativeResponsibilityAccess
@@ -47,15 +48,18 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
     if mode == "evaluation":
         write_marker([user.id for user in users])
     access = NativeResponsibilityAccess()
-    owner = ResponsibilityOwner(
-        tmp_path,
-        {"mode": mode, "profile": "evaluation-v1" if mode != "off" else None},
-        workers=1,
-        reload=False,
-        native_enabled=access.enabled,
-        access=access,
-        occurrence_clock=occurrence_clock,
-    )
+    def new_owner():
+        return ResponsibilityOwner(
+            tmp_path,
+            {"mode": mode, "profile": "evaluation-v1" if mode != "off" else None},
+            workers=1,
+            reload=False,
+            native_enabled=access.enabled,
+            access=access,
+            occurrence_clock=occurrence_clock,
+        )
+
+    owner = new_owner()
     app = FastAPI()
     app.state.application_container = SimpleNamespace(
         responsibility_owner=owner, responsibility_access=access
@@ -64,6 +68,7 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
     app.add_middleware(WorkspaceActivityMiddleware)
     app.include_router(responsibilities.router)
     app.include_router(responsibility_effects.router)
+    app.include_router(responsibility_memory.router)
     app.include_router(responsibility_occurrences.router)
     app.include_router(responsibility_u2.router)
     await owner.start()
@@ -73,7 +78,7 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
             base_url="http://test" + PREFIX + "/",
             headers=headers[0],
         ) as client:
-            yield SimpleNamespace(
+            surface = SimpleNamespace(
                 app=app,
                 client=client,
                 owner=owner,
@@ -81,6 +86,16 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
                 headers=headers,
                 db=tmp_path / "data/system/aven/responsibilities.sqlite3",
             )
+
+            async def restart():
+                nonlocal owner
+                await owner.close()
+                owner = new_owner()
+                app.state.application_container.responsibility_owner = surface.owner = owner
+                await owner.start()
+
+            surface.restart = restart
+            yield surface
     finally:
         app.state.responsibility_streams.close()
         await owner.close()

@@ -79,3 +79,16 @@ Public audit sequences and revisions are scoped to the selected parent. Accounti
 The private listener's qualified topology is explicitly one worker/reload off and one already verified registered loopback socket. Its application-owned startup passes that same socket to `asyncio.create_server` with Uvicorn's loaded h11 protocol, server state and LifespanOff state, then retains the same `servers`/`started` fields for the unchanged Uvicorn shutdown. This avoids the library's irrelevant multiworker Windows-version probe without changing bind addresses, socket-sharing, signals, protocol bytes, HMAC, sequence or native authority. The deterministic platform-probe denial/exact-port-rebind regression and old/new listener/wire tests pass65 cases; actual native process/browser oracles remain independent gates. No platform emulation, cache warmup or audit exemption is used.
 
 N4 browser disposition handling accepts a native positive preapplication refusal only from the strict recognized-code/protocol shape, current qualified owner and exact submitted command ID, including a503 explicitly marked not_applied. Intrinsically uncertain reasons, missing-ID5xx, malformed/uncorrelated bodies and original-GET absence stay unknown. The sole no-ID predispatch exception is native422 invalid_request/not_applied from bounded body parsing. No status alone authorizes retry; any new attempt is an explicit human action. Unknown delivery is inspected through the original ID with read-only UI commands and never reposted. Existing parent transport semantics and all old API response contracts remain unchanged.
+
+## Governed memory and artifact lifecycle
+
+The native level-7 routes share the required `X-Responsibility-Context` check and `Cache-Control: no-store`. The base path is `/api/responsibilities/v1/responsibilities/{responsibility_id}/memory`.
+
+| Relative path | Behavior |
+| --- | --- |
+| `GET /` (base path) | Scoped pending reviews, memory history and a bounded artifact page. Optional `artifact_offset` selects an artifact page. |
+| `POST /commands` | Closed command envelope for proposal, exact approve/reject, version-series deletion, or artifact withdrawal. An approval refers to the digest shown in its pending review. |
+| `GET /commands/{command_id}` | Original scoped disposition with opaque IDs and time. This is also the reconciliation path after text-derived fingerprints have been cleared. |
+| `POST /recall` | Read-only bounded lexical matching in the current responsibility scope. Search terms remain in the request body. Responses preserve the statement/interpretation distinction and source provenance. |
+
+The existing U2 scoped download returns the usual not-found disposition after the owner withdraws its version. Native scope, worker, and transport boundaries and the inspection-cut limits are recorded in the [N7 design](../egm/persistent-personal-agent/implementation/slice_07_design.md).

@@ -9,7 +9,7 @@ Returned values are detached; the lifetime connection never crosses threads.
 from __future__ import annotations
 
 import base64
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timedelta, timezone
 import json
@@ -99,6 +99,9 @@ from .occurrence_config import OccurrenceBinding, PARENT_ATTEMPTS_LIMIT as N6_PA
 from .occurrence_policy import notice_draft
 from .occurrence_schema import N6_PAYLOADS, N6_RECORDS, occurrence_anchor_statements, occurrence_statements
 from .occurrence_store import OccurrenceStore
+from .memory_config import MemoryBinding
+from .memory_schema import memory_anchor_statements, memory_statements
+from .memory_store import MemoryStore
 
 _CURSOR_UID = TypeAdapter(NativeUID)
 _CURSOR_WORKSPACE = TypeAdapter(WorkspaceID)
@@ -224,6 +227,8 @@ _KEY = "account_id, workspace_id, responsibility_id"
 _PARENT = "responsibilities(account_id, workspace_id, responsibility_id)"
 _RANGE = f"BETWEEN 1 AND {MAX_INTEGER}"
 _NONNEGATIVE = f"BETWEEN 0 AND {MAX_INTEGER}"
+_MEMORY_INSPECTION_ID = 0x41564E37
+
 _META_SQL = """CREATE TABLE store_meta (
     singleton INTEGER PRIMARY KEY CHECK(singleton=1), schema_version INTEGER NOT NULL,
     store_id TEXT NOT NULL, instance_id TEXT NOT NULL, store_epoch TEXT NOT NULL,
@@ -308,6 +313,7 @@ def _levels():
         (_effect_statements, _effect_anchor_statements),  # 4: exact-action fake effects
         (u2_statements, u2_anchor_statements),
         (occurrence_statements, occurrence_anchor_statements),
+        (memory_statements, memory_anchor_statements),
     )
 
 
@@ -323,7 +329,7 @@ def _schema_statements(level=1):
     for step, _ in _level_steps(level):
         if level >= 5 and step is _effect_statements:
             result.extend(step(u2=True))
-        elif level == 6 and step is u2_statements:
+        elif level >= 6 and step is u2_statements:
             result.extend(step(occurrences=True))
         else:
             result.extend(step())
@@ -634,6 +640,7 @@ class SQLiteLedger:
         u2=None,
         occurrences=None,
         occurrence_clock=None,
+        memory=None,
         range_limit: int = MAX_INTEGER,
     ) -> SQLiteLedger:
         """`handoff` (a validated HandoffRegistration) selects schema level 2;
@@ -694,6 +701,13 @@ class SQLiteLedger:
                 raise LedgerError("occurrence_binding_mismatch")
             if not callable(occurrence_clock):
                 raise LedgerError("occurrence_clock_unavailable")
+        if memory is not None:
+            if occurrences is None:
+                raise LedgerError("memory_requires_occurrences")
+            if not isinstance(memory, MemoryBinding) or (memory.store_id, memory.instance_id, memory.occurrence_digest) != (
+                store_id, authority.instance_id, occurrences.digest,
+            ):
+                raise LedgerError("memory_binding_mismatch")
         if type(range_limit) is not int or not 1 <= range_limit <= MAX_INTEGER:
             raise ValueError("range limit must be a finite positive integer")
         # Reuse strict UUID validation without accepting body-side authority.
@@ -732,11 +746,12 @@ class SQLiteLedger:
         self.effects, self._effects = effects, None
         self.u2, self._u2 = u2, None
         self.occurrences, self._occurrences = occurrences, None
+        self.memory, self._memory = memory, None
         self._occurrence_clock = occurrence_clock
         self.effect_report_limit = (min(range_limit, qualification_bound(limits.ledger_bytes))
                                     if effects is not None else None)
         self.terms = accounting.terms if accounting is not None else None
-        self.schema_version = (6 if occurrences is not None else 5 if u2 is not None else 4 if effects is not None
+        self.schema_version = (7 if memory is not None else 6 if occurrences is not None else 5 if u2 is not None else 4 if effects is not None
                                else 3 if accounting is not None else 2 if handoff is not None else 1)
         # Worker envelopes and hello answer at the store level's protocol.
         self.worker_protocol = "1.1" if accounting is not None else "1.0"
@@ -749,6 +764,10 @@ class SQLiteLedger:
             )
             self._run("PRAGMA busy_timeout=0")
             self._run("PRAGMA foreign_keys=ON")
+            if self._run("PRAGMA application_id") != [(0,)]:
+                raise LedgerError("incompatible_schema")
+            if memory is not None:
+                self._run("PRAGMA secure_delete=ON")
             if existing:
                 self._read_meta(allow_uninitialized=initialize)
             self._run("PRAGMA journal_mode=WAL")
@@ -799,6 +818,8 @@ class SQLiteLedger:
                         self._run("INSERT INTO u2_binding VALUES (1,?)", (u2.digest,))
                     if occurrences is not None:
                         self._run("INSERT INTO n6_binding VALUES (1,?)", (occurrences.digest,))
+                    if memory is not None:
+                        self._run("INSERT INTO n7_binding VALUES (1,?)", (memory.digest,))
             meta = self._read_meta(allow_uninitialized=initialize)
             if not meta[6]:
                 if not initialize or read_only:
@@ -815,6 +836,8 @@ class SQLiteLedger:
                         self._verify_u2_binding()
                     if occurrences is not None:
                         self._verify_occurrence_binding()
+                    if memory is not None:
+                        self._verify_memory_binding()
                     anchored = _anchor_statements(self.schema_version)
                     for statement in _schema_statements(self.schema_version):
                         if statement not in anchored:
@@ -864,6 +887,9 @@ class SQLiteLedger:
                 if occurrences is not None:
                     self._verify_occurrence_binding()
                     self._occurrences.verify()
+                if memory is not None:
+                    self._verify_memory_binding()
+                    self._memory.verify()
             if not read_only or u2 is None:
                 with self._transaction(write=True):
                     if u2 is not None:
@@ -957,6 +983,8 @@ class SQLiteLedger:
             "wal_autocheckpoint": 0,
             "busy_timeout": 0,
         }
+        if self.memory is not None:
+            wanted["secure_delete"] = 1
         if self.effects is not None:
             page_size = self._run("PRAGMA page_size")[0][0]
             if self.limits.ledger_bytes % page_size:
@@ -1030,9 +1058,10 @@ class SQLiteLedger:
             if head >= min(self.limits.change_rows, MAX_INTEGER):
                 raise LedgerError("capacity_exhausted")
 
-    def _storage_capacity(self):
+    def _storage_capacity(self, *, reclaim=False):
+        size = self.path.stat().st_size
         if (
-            self.path.stat().st_size >= self.limits.ledger_bytes
+            size > self.limits.ledger_bytes or (size == self.limits.ledger_bytes and not reclaim)
             or (
                 Path(str(self.path) + "-wal").exists()
                 and Path(str(self.path) + "-wal").stat().st_size >= self.limits.wal_bytes
@@ -1750,6 +1779,10 @@ class SQLiteLedger:
                 binding=self.occurrences, fake_targets=self._occurrence_fake_targets,
                 evaluation_expires_at=self.authority.evaluation_expires_at,
             )
+        if self.memory is not None:
+            self._memory = MemoryStore(run=run, error=LedgerError, current=self._current,
+                                       now=lambda: self._now(), artifact=self._u2.artifact,
+                                       evaluation_expires_at=self.authority.evaluation_expires_at)
 
     def _verify_accounting(self):
         """Recompute every accounting fact from the legs and rows (design §9).
@@ -3118,8 +3151,11 @@ class SQLiteLedger:
 
     def u2_artifact(self, actor, responsibility_id, run_id, name):
         self._u2_check(actor)
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
         with self._transaction(write=False):
-            return self._u2.artifact((actor.principal_id, actor.workspace_id, responsibility_id), run_id, name)
+            if self._memory is not None and self._memory.withdrawn(key, run_id, name):
+                raise LedgerError("not_found")
+            return self._u2.artifact(key, run_id, name)
 
     def u2_candidates(self, worker, cursor):
         self._u2_check()
@@ -3184,6 +3220,121 @@ class SQLiteLedger:
     def _verify_occurrence_binding(self):
         if self._run("SELECT digest FROM n6_binding WHERE singleton=1") != [(self.occurrences.digest,)]:
             raise LedgerError("occurrence_binding_mismatch")
+
+    def _verify_memory_binding(self):
+        if self._run("SELECT digest FROM n7_binding WHERE singleton=1") != [(self.memory.digest,)]:
+            raise LedgerError("memory_binding_mismatch")
+
+    def _memory_check(self, actor=None, *, write=False):
+        self._check(actor)
+        if self._memory is None:
+            raise LedgerError("memory_unsupported")
+        self._verify_memory_binding()
+        if write:
+            self._handoff_writable()
+            self._window_open()
+
+    def memory_view(self, actor, responsibility_id, offset, read_only):
+        self._memory_check(actor)
+        with self._transaction(write=False):
+            return self._memory.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only, offset)
+
+    def memory_recall(self, actor, responsibility_id, query):
+        self._memory_check(actor)
+        with self._transaction(write=False):
+            return self._memory.recall((actor.principal_id, actor.workspace_id, responsibility_id), query)
+
+    def memory_receipt(self, actor, responsibility_id, command_id):
+        self._memory_check(actor)
+        with self._transaction(write=False):
+            return self._memory.receipt((actor.principal_id, actor.workspace_id, responsibility_id), command_id)
+
+    def memory_command(self, actor, responsibility_id, envelope):
+        self._memory_check(actor, write=True)
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
+        with self._transaction(write=False):
+            original = self._memory.original(key, envelope)
+        if original is not None:
+            return original
+        self._storage_capacity(reclaim=envelope.command.operation in {"reject", "delete", "withdraw"})
+        with self._u2_write():
+            return self._memory.command(key, envelope)
+
+    def expire_memory(self):
+        self._memory_check(write=True)
+        with self._u2_write():
+            return self._memory.expire()
+
+    def capture_memory_cut(self):
+        """Trusted in-process evaluation seam. No native or worker export route."""
+        self._memory_check()
+        with self._transaction(write=False):
+            self._verify_registration()
+            self._verify_handoff()
+            self._verify_binding()
+            self._verify_accounting()
+            self._verify_effects_binding()
+            self._effects.verify()
+            self._verify_u2_binding()
+            self._u2.verify()
+            self._verify_occurrence_binding()
+            self._occurrences.verify()
+            self._memory.verify()
+        # G and the owner lifetime lock span all participating ledger writes.
+        deadline = time.monotonic() + self.limits.transaction_ms / 1000
+
+        def progress(status, *_):
+            if status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) or time.monotonic() >= deadline:
+                raise LedgerError("memory_cut_unavailable")
+
+        try:
+            with closing(sqlite3.connect(":memory:", isolation_level=None)) as target:
+                self._connection.backup(target, pages=128, progress=progress, sleep=0)
+                # Inspection mode keeps the live ledger read-only. Bind the
+                # detached copy to the actual holder even in that mode.
+                target.execute("UPDATE store_meta SET owner_incarnation=? WHERE singleton=1", (self.owner_incarnation,))
+                target.execute(f"PRAGMA application_id={_MEMORY_INSPECTION_ID}")
+                data = target.serialize()
+        except sqlite3.Error:
+            raise LedgerError("memory_cut_unavailable") from None
+        # SQLite's in-memory deserializer requires rollback format (header
+        # bytes 18 and 19). The application ID fences these inspection bytes.
+        return data[:18] + b"\x01\x01" + data[20:]
+
+    def memory_inspect_cut(self, actor, responsibility_id, image):
+        self._memory_check(actor)
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
+        parent, _ = self._current(*key)
+        if parent is None:
+            raise LedgerError("not_found")
+        if type(image) is not bytes or not 100 <= len(image) <= self.limits.ledger_bytes:
+            raise LedgerError("memory_cut_unavailable")
+        # Compare to the owner-captured image before SQLite sees the input.
+        # Any change to the ledger or holder invalidates an earlier cut.
+        if image != self.capture_memory_cut():
+            raise LedgerError("memory_cut_unavailable")
+        deadline = time.monotonic() + self.limits.transaction_ms / 1000
+        with closing(sqlite3.connect(":memory:", isolation_level=None)) as target:
+            try:
+                target.deserialize(image)
+                target.set_progress_handler(lambda: int(time.monotonic() >= deadline), 100)
+                target.execute("PRAGMA trusted_schema=OFF")
+                target.execute("PRAGMA temp_store=MEMORY")
+                target.execute("PRAGMA query_only=ON")
+                if (
+                    target.execute("PRAGMA application_id").fetchone() != (_MEMORY_INSPECTION_ID,)
+                    or target.execute("PRAGMA user_version").fetchone() != (self.schema_version,)
+                    or target.execute("PRAGMA quick_check").fetchall() != [("ok",)]
+                    or target.execute("PRAGMA foreign_key_check").fetchone() is not None
+                ):
+                    raise LedgerError("memory_cut_unavailable")
+                store = MemoryStore(run=lambda sql, args=(): target.execute(sql, args).fetchall(),
+                                    error=LedgerError, current=self._current, now=self._now, artifact=None,
+                                    evaluation_expires_at=self.authority.evaluation_expires_at)
+                store.verify()
+                return store.view(key, True, 0)
+            except sqlite3.Error:
+                raise LedgerError("memory_cut_unavailable") from None
 
     def _occurrence_check(self, actor=None, *, write=False):
         self._check(actor)

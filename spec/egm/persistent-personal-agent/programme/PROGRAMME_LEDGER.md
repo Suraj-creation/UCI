@@ -1,6 +1,6 @@
 # AVEN programme ledger
 
-Last updated: 2026-11-19 (closed N6 occurrences and Windows verification). Branch `work`. This ledger records status and sequencing; it replaces neither owner decisions nor linked evidence. Historical results remain historical; broader qualification blockers are explicit.
+Last updated: 2026-11-19 (closed N7 memory and artifact lifecycle). Branch `work`. This ledger records status and sequencing; it replaces neither owner decisions nor linked evidence. Historical results remain historical; broader qualification blockers are explicit.
 
 ## 1. Current state
 
@@ -14,7 +14,8 @@ Last updated: 2026-11-19 (closed N6 occurrences and Windows verification). Branc
 | N4 trusted fake effects | Implemented and independently reviewed; Windows native17/17 and browser2/2 pass; broader frontend/legacy qualification blockers remain | [N4 results](../implementation/slice_04_results.md), [source review](../implementation/slice_04_implementation_review_2026-11-16.md) |
 | N5 offline U2 evaluation | Implemented; four real Windows specialist processes exercised through desktop and mobile owner restarts; no live research or human acceptance | [N5 handoff and evidence](#n5-offline-u2-implementation-handoff--2026-11-19) |
 | N6 closed occurrences and delivery | Implemented and verified on Windows; synthetic triggers and owner-only notices; N4 exact approval for each fake send | [N6 results](#n6-closed-occurrences-and-delivery--2026-11-19) |
-| N7–N9 and operations | Not started | §3–4 |
+| N7 governed memory and artifact lifecycle | Implemented in a fresh closed evaluation. Desktop and Pixel 7 passed the native owner workflow. | [N7 results](../implementation/slice_07_results.md) |
+| N8, N9 and operations | Planned. N7 includes a qualified local inspection cut. | §3–4 |
 | Evidence recovery | All five continuation/Slice 2/Slice 3 archives are tracked and CRC-verified; extracted `.superpowers/` evidence stays ignored | [N3 results](../implementation/slice_03_results.md) |
 
 Open owner items carried from the companion delivery, none of which blocks the next design:
@@ -43,7 +44,7 @@ Status values: **Done** (implemented, reviewed, evidence recorded), **Designed**
 | Research assignments, evidence, challenge, artifacts (U2) | CAP-03, A, LOCAL-W13–W18/W20 | **Implemented and exercised in the closed fixture**; live acquisition, broader audience/delivery and real-provider qualification remain open | N5 — [evidence](#n5-offline-u2-implementation-handoff--2026-11-19) |
 | Isolated computer, browser, files, takeover | CAP-05, C | Not started | N8 |
 | Proactive schedules, events, attention | CAP-07, E, D09 | **Implemented in the closed fixture**; live monitoring, external delivery and whole E/F qualification remain open | N6 — [results](#n6-closed-occurrences-and-delivery--2026-11-19) |
-| Governed memory and artifact lifecycle | D11/D12, GF-08 | Not started | N7 |
+| Governed memory and artifact lifecycle | D11/D12, GF-08 | **Implemented in the closed fixture** with exact owner approval, scoped recall, correction, expiry, deletion and withdrawal | [N7 results](../implementation/slice_07_results.md) |
 | Authenticated multi-surface continuity | CAP-08, G, D13 | Not started | N9 |
 | Backup, restore, monitoring, rollout | D14, OPS rows | Not started | Operations |
 
@@ -92,6 +93,7 @@ Detail: [research/2026-11-15](../research/2026-11-15/README.md). The 2026-11-13 
 | N4 D06/D13/recovery policy | [S4-D1–D3](../implementation/slice_04_owner_decisions_2026-11-16.md) | Resolved: guarded approve-and-run, per-action native approval, eight protected inside48 |
 | N5 live research and release | [N5 handoff](#n5-offline-u2-implementation-handoff--2026-11-19) | No live provider, spend, public-web egress, external delivery or generalized research authorized; inherited host/runtime release blockers remain open |
 | N6 authority and release | [Closed N6 boundary](../execution_and_security.md#closed-n6-evaluation-boundary) | Owner approved synthetic triggers and owner-only in-app notices with unchanged N4 exact approval for every fake send. No live source, unattended outbound send or external audience was authorized. |
+| N7 production lifetime, erasure, audience and recovery | [N7 design](../implementation/slice_07_design.md) | Per-class production durations, whole-responsibility deletion, wider audiences and writable cross-store restore remain open. The closed synthetic fixture requires a separate exact approval for each learning operation. |
 | Companion amendment 07, environment sufficiency, merge | companion delivery record | Awaiting owner |
 
 ## 7. Log
@@ -191,3 +193,9 @@ Private retained evidence: `C:/Users/Govin/AppData/Local/Temp/aven-browser-evide
 ### Observed N6 delivery — 2026-11-19
 
 The verified N6 implementation was normally pushed to `origin/work` as `320cfe5662bce2580d0ef3cf4de8a642e30b6f0f`. At `2026-11-19T14:50:28.2537480Z`, local HEAD, upstream and the live remote all matched and the working tree was clean. This follow-up is documentation-only. No live monitoring, external delivery, merge or deployment was performed.
+
+## N7 governed memory and artifact lifecycle — 2026-11-19
+
+One existing native ledger owner governs pending proposals, approved versions, scoped recall and deletion. N5 artifact publication, download, N6 completion or acknowledgment and the retained delivery history grant no authority to publish a memory. A native owner reviews exact text and provenance and approves that one operation. Artifact withdrawal revokes the original download and clears dependent N7 content, with operational bytes and receipts retained under their current class. The bounded inspection cut preserves lineage and original effect uncertainty and refuses prior holders, changed data and executable restore.
+
+Windows qualification passed 404 backend regressions, 113 N4 effects cases, 138 responsibilities frontend cases and both browser workflows. Desktop Chromium and Pixel 7 emulation exercised real workers, scoped publications, stop-confirmed owner replacement and lost-response recovery. [Design and requirement mapping](../implementation/slice_07_design.md) · [Qualification, review closure and remaining gates](../implementation/slice_07_results.md)

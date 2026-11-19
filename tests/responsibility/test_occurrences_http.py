@@ -36,7 +36,7 @@ async def test_occurrence_route_is_closed_without_an_opted_in_store(tmp_path, wr
 
 @pytest_asyncio.fixture
 async def occurrence_surface(tmp_path, write_marker, write_registration, write_accounting, write_effects,
-                             monkeypatch, require_qualified_storage):
+                             monkeypatch, require_qualified_storage, request):
     from deeptutor.services.responsibility.occurrence_config import PARENT_ATTEMPTS_LIMIT, operator_values
     from deeptutor.services.responsibility.u2_config import operator_values as u2_values
 
@@ -66,6 +66,13 @@ async def occurrence_surface(tmp_path, write_marker, write_registration, write_a
             root = tmp_path / 'data/system' / directory
             root.mkdir(mode=0o700)
             private_file(root / filename, value)
+        if getattr(request, 'param', None) == 'memory':
+            root = tmp_path / 'data/system/aven-memory'
+            root.mkdir(mode=0o700)
+            private_file(root / 'memory.json', dict(
+                profile='evaluation-v1-memory', store_id=marker['store_id'], instance_id=marker['instance_id'],
+                occurrence_digest=sha256(canonical_json(occurrence_binding)).hexdigest(),
+            ))
         return path
 
     async with evaluation_http(tmp_path, write, monkeypatch, occurrence_clock=lambda: timeline.now) as surface:
@@ -135,6 +142,7 @@ async def complete_work(owner, run_id):
         assignment = await worker_turn(lambda: owner.worker_u2_claim(worker))
         assert assignment and assignment['run_id'] == run_id
         await worker_turn(lambda: checkpoint(owner, worker, assignment))
+    return worker
 
 
 async def prepare_exact(surface, record, intent_id, headers):
@@ -155,6 +163,7 @@ async def prepare_exact(surface, record, intent_id, headers):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize('occurrence_surface', ['occurrences', 'memory'], indirect=True)
 async def test_two_same_parent_occurrences_and_one_native_exact_fake_send(occurrence_surface):
     surface = occurrence_surface
     client = surface.client
@@ -217,6 +226,22 @@ async def test_two_same_parent_occurrences_and_one_native_exact_fake_send(occurr
     assert effect['intent_id'] == intent_id and effect['effect_certainty'] == 'unknown'
     operation_id = effect['operation_id']
     assert operation_id is not None
+
+    if surface.owner._ledger.schema_version == 7:
+        from contextlib import closing
+        import sqlite3
+
+        image = await worker_turn(lambda: surface.owner._submit_worker(
+            lambda job: surface.owner._ledger.capture_memory_cut(), write=False,
+        ))
+        with closing(sqlite3.connect(':memory:')) as inspection:
+            inspection.deserialize(image)
+            witness = inspection.execute('''SELECT a.attempt_id,a.operation_id,a.outcome,p.status
+                FROM effect_attempts a JOIN effect_approvals p USING(approval_id)
+                JOIN effect_charges c ON c.charge_id=a.charge_id''').fetchall()
+            assert witness == [(unknown['attempt']['attempt_id'], operation_id, 'unknown', 'consumed')]
+            assert inspection.execute('SELECT count(*) FROM n7_versions').fetchone() == (0,)
+        assert len(runtime.receiver._operations) == 1
 
     surface.timeline.now += timedelta(hours=23)
     second = await post(surface, path, headers, await signal(surface, record, path, headers))

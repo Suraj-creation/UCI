@@ -95,6 +95,10 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
             "occurrence_get",
             "occurrence_command_post",
             "occurrence_receipt_get",
+            "memory_get",
+            "memory_command_post",
+            "memory_receipt_get",
+            "memory_recall_post",
         )
     }
     post = openapi["paths"][prefix + "/commands"]["post"]
@@ -105,6 +109,11 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
         reviewed = next(parameter for parameter in operation["parameters"]
                         if parameter["name"] == "X-Responsibility-Context")
         assert reviewed["required"] is True
+    memory_path = prefix + "/responsibilities/{responsibility_id}/memory"
+    for suffix, method in (("", "get"), ("/commands", "post"), ("/commands/{command_id}", "get"), ("/recall", "post")):
+        operation = openapi["paths"][memory_path + suffix][method]
+        assert next(parameter for parameter in operation["parameters"]
+                    if parameter["name"] == "X-Responsibility-Context")["required"] is True
     u2_history = openapi["paths"][prefix + "/responsibilities/{responsibility_id}/u2/{run_id}"]["get"]
     reviewed = next(p for p in u2_history["parameters"] if p["name"] == "X-Responsibility-Context")
     assert reviewed["required"] and reviewed["in"] == "header"
