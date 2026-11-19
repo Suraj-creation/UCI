@@ -42,3 +42,11 @@ Independent review found failure cleanup could still delete the staged workspace
 5. **Deliver a separate evaluation binding.** Keep existing closed stores and the worksheet schema intact. Admit only a pinned and qualified adapter. Store source identifiers, receipts and essential audit data in the canonical ledger, with runtime storage referenced by checked lineage. Define profile expiry, withdrawal and destruction separately from memory. Provide UI controls only when the actual backend supports them. Qualify the writable restore and provider reconciliation boundary independently before rollout.
 
 The immediate product blocker is a provisioned isolated desktop backend with a supported control and stop interface, explicit profile-volume custody and a way to independently verify the host egress restriction. Local profile and fixed terminal evidence advances Scenario C but does not close it.
+
+## KVM host preflight
+
+The follow-up found no configured libvirt endpoint or connected infrastructure provisioning account. The current Windows workspace could not run the selected Linux host stack. No VM was provisioned and no guest image was selected or pinned.
+
+On a dedicated Linux host, run `python -m scripts.n8_kvm_preflight /path/to/guest.raw --sha256 EXPECTED_SHA256` using the digest from an independently verified image manifest. The read-only check requires a KVM character device, enforcing SELinux, x86-64 KVM and SELinux advertised by the local system libvirt connection, and an exact digest match. It does not boot a guest. A passing check does not establish per-guest sVirt labels, exclusive volume custody, egress denial, or stop and takeover behavior. Those require the running-guest tests above. [Libvirt capability format](https://libvirt.org/formatcaps.html) · [QEMU driver confinement](https://libvirt.org/drvqemu.html)
+
+The focused suite passed five tests, including rejection of software-emulation-only capabilities, missing SELinux, malformed XML and an image digest mismatch. The real command refused the Windows host before reading an image. This follow-up adds no browser egress or production authority changes.
