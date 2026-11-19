@@ -33,6 +33,11 @@ Status = Literal[
     "cleanup_required",
 ]
 Operation = Literal["start", "takeover", "cancel", "withdraw", "fill", "generate"]
+ComputerCapability = Literal[
+    "browser_semantic", "scoped_files", "owner_takeover", "stop_witness", "same_host_recovery", "artifact_export",
+    "browser_visual", "desktop_observation", "desktop_input", "terminal", "live_read_only_web",
+    "persistent_profile", "profile_handoff", "agent_resume", "hostile_workload_isolation", "workspace_disk_quota",
+]
 
 
 class _Scoped(StrictModel):
@@ -42,6 +47,8 @@ class _Scoped(StrictModel):
 
 class ComputerStart(_Scoped):
     operation: Literal["start"]
+    expected_runtime: Fingerprint | None = None
+    requires: Annotated[tuple[ComputerCapability, ...], Field(max_length=16)] | None = None
 
 
 class _ForRun(_Scoped):
@@ -126,3 +133,24 @@ class ComputerView(StrictModel):
     can_start: StrictBool
     run: ComputerRun | None
     previous_reports: tuple[ComputerReport, ...]
+
+
+class ComputerRuntimeIdentity(StrictModel):
+    runtime_id: Literal["windows_appcontainer_worksheet"]
+    browser_version: str
+    windows_build: PositiveInteger
+    image_sha256: Fingerprint
+    policy_version: Literal["closed_worksheet_v1"]
+    network_policy: Literal["sealed_fixture"]
+    qualified_capabilities: tuple[ComputerCapability, ...]
+
+
+class ComputerRuntimeStatus(ComputerRuntimeIdentity):
+    qualification: Fingerprint
+    available: StrictBool
+
+
+class ComputerRuntimeView(ComputerView):
+    runtime: ComputerRuntimeStatus
+    missing_capabilities: tuple[ComputerCapability, ...]
+    start_blocked: str | None

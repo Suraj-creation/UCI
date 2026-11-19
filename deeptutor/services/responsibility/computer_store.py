@@ -13,9 +13,11 @@ from .computer_models import (
     ComputerReceipt,
     ComputerReport,
     ComputerRun,
+    ComputerRuntimeView,
     ComputerView,
     Window,
 )
+from .computer_runtime import QUALIFICATION, missing_capabilities, runtime_status
 from .computer_schema import _ACTIVE, _HELD, COMMAND_LIMIT, RUN_LIMIT, STEP_BYTES, TOTAL_RUNS, WHERE
 from .effects import canonical_json
 
@@ -75,7 +77,8 @@ def _stamp(value):
 
 
 def _fingerprint(envelope):
-    return sha256(canonical_json(envelope.model_dump(mode="json"))).hexdigest()
+    # Starts recorded before runtime selection have no optional selection fields.
+    return sha256(canonical_json(envelope.model_dump(mode="json", exclude_none=True))).hexdigest()
 
 
 def _parent_allows_execution(record):
@@ -179,9 +182,11 @@ class ComputerStore:
             reason,
         )
 
-    def _start_refusal(self, key, record, now):
+    def _start_refusal(self, key, record, now, *, runtime_ready):
         if now >= self._cutoff:
             return "evaluation_expired"
+        if not runtime_ready:
+            return "computer_runtime_unavailable"
         if not _parent_allows_execution(record):
             return "computer_scope_changed"
         if self._one(f"SELECT 1 FROM n8_runs WHERE {_ACTIVE}"):
@@ -196,8 +201,12 @@ class ComputerStore:
             return "computer_budget_unavailable"
         return None
 
-    def _start(self, key, record, run_id, now):
-        refusal = self._start_refusal(key, record, now)
+    def _start(self, key, record, run_id, now, command, *, runtime_ready):
+        if missing_capabilities(command.requires):
+            raise self._error("computer_capability_unqualified")
+        if command.expected_runtime not in (None, QUALIFICATION):
+            raise self._error("computer_runtime_changed")
+        refusal = self._start_refusal(key, record, now, runtime_ready=runtime_ready)
         if refusal is not None:
             raise self._error(refusal)
         self._run(
@@ -243,7 +252,7 @@ class ComputerStore:
     def original(self, key, envelope):
         return self._receipt(key, envelope.command_id, _fingerprint(envelope))
 
-    def command(self, key, envelope):
+    def command(self, key, envelope, *, runtime_ready=True):
         fingerprint = _fingerprint(envelope)
         original = self._receipt(key, envelope.command_id, fingerprint)
         if original is not None:
@@ -261,7 +270,7 @@ class ComputerStore:
         operation = command.operation
         if operation == "start":
             run_id = envelope.command_id
-            self._start(key, record, run_id, now)
+            self._start(key, record, run_id, now, command, runtime_ready=runtime_ready)
         else:
             run_id = command.run_id
             run = self._get(key, run_id)
@@ -274,6 +283,8 @@ class ComputerStore:
                 )
             ):
                 raise self._error("not_found")
+            if operation in ("fill", "generate") and not runtime_ready:
+                raise self._error("computer_runtime_unavailable")
             self._command_run(run, record, command, now)
         self._run(
             "INSERT INTO n8_commands VALUES (?,?,?,?,?,?,?,?)",
@@ -294,7 +305,7 @@ class ComputerStore:
         elif operation == "cancel":
             if run["status"] in _TERMINAL or (
                 run["status"] == "stopping" and run["stop_target"] == "cancelled"
-            ):
+            ) or run["reason"] == "job_identity_conflict":
                 raise self._error("computer_conflict")
             self._stop(run, now, "cancelled", "owner_cancelled")
         else:
@@ -367,7 +378,7 @@ class ComputerStore:
             (*run["key"], run["run_id"]),
         )
 
-    def view(self, key, read_only):
+    def view(self, key, read_only, *, runtime_ready=True, requires=None):
         record = self._parent(key)
         now = _stamp(self._now())
         read_only = read_only or now >= self._cutoff
@@ -419,15 +430,24 @@ class ComputerStore:
                     run_id=report_id, readable=report_scope == record.scope_version,
                     artifact=ComputerArtifact(name="reading-report.txt", sha256=digest, bytes=length),
                 ))
-        return ComputerView(
+        missing = missing_capabilities(requires)
+        blocked = (
+            "read_only" if read_only else "computer_capability_unqualified" if missing
+            else self._start_refusal(key, record, now, runtime_ready=runtime_ready)
+        )
+        view = ComputerView(
             responsibility_id=key[2],
             scope_version=record.scope_version,
             control_version=record.control_version,
             read_only=read_only,
-            can_start=not read_only and self._start_refusal(key, record, now) is None,
+            can_start=blocked is None,
             run=public,
             previous_reports=tuple(previous_reports),
         )
+        if requires is None:
+            return view
+        return ComputerRuntimeView(**dict(view), runtime=runtime_status(runtime_ready),
+                                   missing_capabilities=missing, start_blocked=blocked)
 
     def _authority_reason(self, run, record, now, *, denied=False):
         if denied:
@@ -629,27 +649,34 @@ class ComputerStore:
             run, now, status, action=action, stage=_NEXT_STAGE[action], draft=draft, window=window
         )
 
-    def restart(self, cleaned):
+    def restart(self, cleaned, *, cleanup_reason=None):
         """Reconcile the prior holder after recovery of its reserved OS job."""
         run = self.active()
-        if run is None:
+        if run is None or run["reason"] == "job_identity_conflict":
             return
         now = _stamp(self._now())
+        if run["stop_target"] == "cancelled" and run["status"] == "stopping":
+            target, reason = "cancelled", run["reason"]
+        elif now >= run["expires_at"]:
+            target, reason = "cancelled", "evaluation_expired"
+        elif run["stop_target"] == "cancelled":
+            target, reason = "cancelled", "cancelled_outcome_unknown"
+        else:
+            target, reason = "interrupted", "owner_restart_outcome_unknown" if run["job_id"] else "owner_restart"
         if run["job_id"] is None:
-            self._transition(run, now, "interrupted", reason="owner_restart")
+            self._transition(run, now, target, reason=reason)
         elif cleaned is not True:
             self._require_cleanup(
                 run,
                 now,
-                target="interrupted",
+                target=target,
                 reason=run["reason"]
                 if run["status"] == "cleanup_required"
-                else "cleanup_unconfirmed",
+                else _safe_reason(cleanup_reason, "cleanup_unconfirmed"),
             )
         else:
-            reason = "owner_restart_outcome_unknown"
             self._settle_step(run, now, "discarded", reason)
-            self._transition(run, now, "interrupted", action=run["action"], reason=reason)
+            self._transition(run, now, target, action=run["action"], reason=reason)
 
     def verify(self):
         integrity = "storage_integrity_unavailable"

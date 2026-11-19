@@ -38,6 +38,7 @@ NEW_COMPONENTS = {
     "RetainedSource", "Review", "Withdraw",
     "ComputerArtifact", "ComputerEnvelope", "ComputerEvent", "ComputerFill", "ComputerGenerate",
     "ComputerReceipt", "ComputerReport", "ComputerRun", "ComputerRunControl", "ComputerStart", "ComputerView",
+    "ComputerRuntimeStatus", "ComputerRuntimeView",
 }
 EFFECT_PATHS = {
     "/api/responsibilities/v1/responsibilities/{id}/" + suffix for suffix in (
@@ -55,10 +56,12 @@ MEMORY_PATHS = {
     "/api/responsibilities/v1/responsibilities/{responsibility_id}/memory" + suffix
     for suffix in ("", "/commands", "/commands/{command_id}", "/recall")
 }
-COMPUTER_PATHS = {
-    "/api/responsibilities/v1/responsibilities/{responsibility_id}/computer" + suffix
-    for suffix in ("", "/commands", "/commands/{command_id}", "/runs/{run_id}/artifact")
-}
+COMPUTER_PATH = "/api/responsibilities/v1/responsibilities/{responsibility_id}/computer"
+COMPUTER_PATHS = {COMPUTER_PATH + suffix for suffix in (
+    "", "/runtime", "/commands", "/commands/{command_id}", "/runs/{run_id}/artifact",
+)}
+BASELINE_COMPUTER_READ = "aba480aff81198954495ffaf12cd3235546793f67cd170282d6429b5ed64ab81"
+BASELINE_COMPUTER_VIEW = "1443536322ed9319244431ebe643c9bba63a79b2fef8ee2077cdefdbdd672685"
 # SHA-256 of canonical JSON of the committed pre-Slice-2 openapi.json (566 paths,
 # 377 component schemas), and of its ResponsibilityProtocolDocument schema.
 BASELINE_OPENAPI = "c636fa2ed400a7e79106ff3d34075c2bac5fc72608a8e8c94d4c4d8cf16544da"
@@ -212,6 +215,8 @@ def test_openapi_existing_paths_and_components_unchanged():
     assert render_contracts()["openapi.json"] == committed_text
     for document in (json.loads(committed_text), rendered_openapi()):
         schemas = document["components"]["schemas"]
+        assert canonical_digest(document["paths"][COMPUTER_PATH]) == BASELINE_COMPUTER_READ
+        assert canonical_digest(schemas["ComputerView"]) == BASELINE_COMPUTER_VIEW
         assert {NEW_PATH, ACCOUNTING_PATH} <= document["paths"].keys() and NEW_COMPONENTS <= schemas.keys()
         for path, operation_id, view in (
             (NEW_PATH, "responsibility_v1_planning_handoff_get", "PlanningHandoffView"),

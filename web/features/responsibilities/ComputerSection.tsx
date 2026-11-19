@@ -35,11 +35,15 @@ type Props = {
   focused?: boolean
 }
 type Read =
-  { kind: 'loading' | 'hidden' | 'checking' | 'failed' } | { kind: 'ready'; view: ComputerView }
+  | { kind: 'loading' | 'hidden' | 'failed' }
+  | { kind: 'checking'; form?: ComputerRun }
+  | { kind: 'ready'; view: ComputerView }
+type CommandLane = 'forward' | 'stop'
 type Monitor = {
   signal: AbortSignal
   view: ComputerView | null
-  working: boolean
+  generation: number
+  working: Set<CommandLane>
   refresh: (invalidate?: boolean) => void
   hide: () => void
 }
@@ -53,20 +57,40 @@ const cleanupNeeded = (run: ComputerRun) => run.status === 'cleanup_required'
 const canCancel = (run: ComputerRun) =>
   queuedOrExecuting(run) ||
   run.status === 'owner_control' ||
-  run.status === 'stopping' ||
-  cleanupNeeded(run)
+  (run.status === 'stopping' && run.reason === 'owner_takeover') ||
+  (cleanupNeeded(run) && run.reason !== 'job_identity_conflict')
 const pollFast = (run: ComputerRun) => canCancel(run) || run.status === 'stopping'
+const editableRun = (view: ComputerView | null) => {
+  const run = view?.run
+  return !view?.read_only && view?.runtime.available && run?.status === 'owner_control' &&
+    run.mode === 'owner' && !run.in_flight && run.stage !== 'generated' ? run : undefined
+}
 const inputClass =
   'min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60'
 const buttonClass = 'min-h-11 max-w-full whitespace-normal'
+const runReasons: Record<string, string> = {
+  evaluation_expired: 'expired',
+  step_unconfirmed: 'unconfirmed',
+  cancelled_outcome_unknown: 'unconfirmed',
+  owner_restart_outcome_unknown: 'unconfirmed',
+  owner_restart: 'restarted',
+  cleanup_unconfirmed: 'cleanup',
+  job_identity_conflict: 'quarantined',
+  account_access_lost: 'authority',
+  scope_revised: 'authority',
+  parent_control_changed: 'authority',
+  payer_authority_lost: 'authority',
+}
 
 function FixtureForm({
   run,
   disabled,
+  checking,
   submit,
 }: {
   run: ComputerRun
   disabled: boolean
+  checking: boolean
   submit: (action: ComputerAction) => void
 }) {
   const { t } = useTranslation()
@@ -82,7 +106,7 @@ function FixtureForm({
   }
 
   return (
-    <form onSubmit={fill} className="space-y-3 rounded-lg border border-border p-3">
+    <form onSubmit={fill} aria-busy={checking} className="space-y-3 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-start gap-3">
         <Field
           label={t(prefix + 'draft')}
@@ -93,7 +117,6 @@ function FixtureForm({
             className={inputClass}
             value={draft}
             maxLength={80}
-            disabled={disabled}
             autoComplete="off"
             spellCheck={false}
             onChange={event => setDraft(event.target.value)}
@@ -102,7 +125,6 @@ function FixtureForm({
         <Field label={t(prefix + 'window')} className="min-w-0 flex-1 basis-32">
           <select
             className={inputClass}
-            disabled={disabled}
             value={window}
             onChange={event =>
               setWindow(event.target.value === 'afternoon' ? 'afternoon' : 'morning')
@@ -169,6 +191,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
   const [pendingStop, setPendingStop] = useState<ComputerRecovery | null>(null)
   const [storageFailed, setStorageFailed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [stopBusy, setStopBusy] = useState(false)
   const reloadRecovery = useCallback(() => {
     try {
       setPending(readComputerRecovery(storageKey))
@@ -181,7 +204,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
 
   useLayoutEffect(() => {
     const lifetime = new AbortController()
-    const watch: Monitor = { signal: lifetime.signal, refresh, hide, view: null, working: false }
+    const watch: Monitor = { signal: lifetime.signal, refresh, hide, view: null, generation: 0, working: new Set() }
     monitor.current = watch
     let request: AbortController | undefined
     let timer: number | undefined
@@ -209,11 +232,12 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
     async function poll() {
       if (!live() || document.hidden || request) return
       const next = new AbortController()
+      const generation = watch.generation
       request = next
       let delay = 10_000
       try {
         const value = await readComputer(owner, id, next.signal)
-        if (next.signal.aborted || !live() || document.hidden) return
+        if (next.signal.aborted || !live() || document.hidden || generation !== watch.generation) return
         if (value.scope_version !== scope || value.control_version !== control) {
           publish({ kind: 'checking' })
           return
@@ -221,39 +245,47 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
         publish({ kind: 'ready', view: value })
         if (value.run && pollFast(value.run)) delay = 2_000
       } catch (error) {
-        if (next.signal.aborted || !live()) return
+        if (next.signal.aborted || !live() || generation !== watch.generation) return
         if (computerAccessDenied(error) || (error instanceof ReadFailure && error.status === 404))
           hide()
         else publish({ kind: 'failed' })
       } finally {
         if (request === next) {
           request = undefined
-          if (!document.hidden && live()) timer = window.setTimeout(poll, delay)
+          if (!document.hidden && live()) {
+            if (generation !== watch.generation) void poll()
+            else timer = window.setTimeout(poll, delay)
+          }
         }
       }
     }
     function refresh(invalidate = false) {
       if (!live()) return
+      window.clearTimeout(timer)
       if (invalidate) {
-        clearRead()
-        publish({ kind: 'checking' })
-      } else window.clearTimeout(timer)
+        watch.generation += 1
+        const form = editableRun(watch.view)
+        watch.view = null
+        setRead(previous => previous.kind === 'checking' ? previous : { kind: 'checking', form })
+      }
       void poll()
     }
     const boundary = () => {
       live()
     }
-    const changed = () => refresh()
+    const changed = () => refresh(true)
     const visibility = () => {
       if (!live()) return
       if (document.hidden) {
         clearRead()
-        if (watch.view) publish({ kind: 'checking' })
+        watch.generation += 1
+        publish({ kind: 'checking' })
       } else refresh()
     }
     publish({ kind: 'loading' })
     setNotice(null)
     setBusy(false)
+    setStopBusy(false)
     reloadRecovery()
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
     window.addEventListener('popstate', boundary)
@@ -282,22 +314,25 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
     !writeDisabled &&
     !pendingStop &&
     !storageFailed &&
-    !busy &&
+    !stopBusy &&
     writeOpen()
-  const writable = stoppable && !pending
-  const recover = pendingStop ?? pending
+  const writable = stoppable && !pending && !busy
+  const runnable = writable && !!view?.runtime.available
+  const recoverForward = busy ? null : pending
+  const recoverStop = stopBusy ? null : pendingStop
 
-  async function work(action: (watch: Monitor) => Promise<void>) {
+  async function work(action: (watch: Monitor) => Promise<void>, lane: CommandLane = 'forward') {
     const watch = monitor.current
-    if (!watch || !live(watch) || watch.working || document.hidden || watch.view !== view) return
-    watch.working = true
-    setBusy(true)
+    if (!watch || !live(watch) || watch.working.has(lane) || document.hidden || watch.view !== view) return
+    watch.working.add(lane)
+    const setLaneBusy = lane === 'stop' ? setStopBusy : setBusy
+    setLaneBusy(true)
     setNotice(null)
     try {
       await action(watch)
     } finally {
-      watch.working = false
-      if (live(watch)) setBusy(false)
+      watch.working.delete(lane)
+      if (live(watch)) setLaneBusy(false)
     }
   }
 
@@ -331,7 +366,8 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
 
   function submit(action: ComputerAction) {
     const stopping = action.operation === 'cancel'
-    if (!view || !(stopping ? stoppable : writable) || !writeOpen()) return
+    const allowed = stopping ? stoppable : action.operation === 'withdraw' ? writable : runnable
+    if (!view || !allowed || !writeOpen()) return
     const key = stopping ? stopKey : storageKey
     void work(async watch => {
       let envelope: ComputerEnvelope
@@ -353,12 +389,12 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
       if (stopping) setPendingStop(original)
       else setPending(original)
       await settle(watch, original, key, envelope)
-    })
+    }, stopping ? 'stop' : 'forward')
   }
 
   function refresh() {
     const watch = monitor.current
-    if (!watch || !live(watch) || watch.working) return
+    if (!watch || !live(watch)) return
     reloadRecovery()
     watch.refresh(true)
   }
@@ -366,6 +402,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
   function download(runId: string, artifact: ComputerRun['artifact']) {
     if (!artifact) return
     void work(async watch => {
+      const generation = watch.generation
       try {
         const blob = await readComputerArtifact(owner, id, runId, artifact, watch.signal)
         const latest = watch.view?.run
@@ -379,7 +416,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
               report.run_id === runId &&
               report.artifact.sha256 === artifact.sha256
           )
-        if (!live(watch) || document.hidden || !visible) return
+        if (!live(watch) || generation !== watch.generation || document.hidden || !visible) return
         const href = URL.createObjectURL(blob)
         const link = document.createElement('a')
         link.href = href
@@ -392,7 +429,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
           window.setTimeout(() => URL.revokeObjectURL(href), 0)
         }
       } catch (error) {
-        if (!live(watch)) return
+        if (!live(watch) || generation !== watch.generation || document.hidden) return
         if (computerAccessDenied(error)) watch.hide()
         else {
           setNotice('downloadFailed')
@@ -403,11 +440,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
   }
 
   if (!current() || read.kind === 'hidden' || read.kind === 'loading') return null
-  const ownerForm =
-    run?.status === 'owner_control' &&
-    run.mode === 'owner' &&
-    !run.in_flight &&
-    run.stage !== 'generated'
+  const ownerForm = read.kind === 'checking' ? read.form : editableRun(view)
   const artifact = run?.status === 'completed' ? run.artifact : null
   const date = (value: string) => new Date(value).toLocaleString(i18n.language)
   return (
@@ -440,23 +473,39 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
           {t(prefix + notice)}
         </InlineAlert>
       )}
-      {recover && (view || read.kind === 'failed') && !busy && (
+      {(recoverForward || recoverStop) && (view || read.kind === 'failed') && (
         <InlineAlert tone="warning">
           <p>{t(prefix + 'unresolved')}</p>
-          <Button
-            variant="secondary"
-            className="mt-2 min-h-11"
-            onClick={() =>
-              void work(watch => settle(watch, recover, pendingStop ? stopKey : storageKey))
-            }
-          >
-            {t(prefix + 'checkReceipt')}
-          </Button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {recoverForward && (
+              <Button variant="secondary" className={buttonClass}
+                onClick={() => void work(watch => settle(watch, recoverForward, storageKey))}>
+                {t(prefix + 'checkReceipt')}
+              </Button>
+            )}
+            {recoverStop && (
+              <Button variant="secondary" className={buttonClass}
+                onClick={() => void work(watch => settle(watch, recoverStop, stopKey), 'stop')}>
+                {t(prefix + 'checkStopReceipt')}
+              </Button>
+            )}
+          </div>
         </InlineAlert>
       )}
       {view && (
         <>
           <p className="text-sm text-muted-foreground">{t(prefix + 'fixture')}</p>
+          {!view.runtime.available && (
+            <InlineAlert tone="warning">{t(prefix + 'runtimeUnavailable')}</InlineAlert>
+          )}
+          <details className="space-y-2 text-sm">
+            <summary className="min-h-11 cursor-pointer py-3 font-medium">{t(prefix + 'runtime')}</summary>
+            <p>{t(prefix + 'runtimeIdentity', { version: view.runtime.browser_version, build: view.runtime.windows_build })}</p>
+            <p>{t(prefix + 'runtimeSupported')}</p>
+            <p>{t(prefix + 'runtimeNetwork')}</p>
+            <p className="text-muted-foreground">{t(prefix + 'runtimeLimited')}</p>
+            <p className="break-all font-mono text-xs text-muted-foreground">SHA-256 {view.runtime.image_sha256}</p>
+          </details>
           <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <StatusChip>{t(prefix + (run ? 'status.' + run.status : 'idle'))}</StatusChip>
             {run && queuedOrExecuting(run) && (
@@ -472,16 +521,16 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
               {view.can_start && (
                 <Button
                   className={buttonClass}
-                  disabled={!writable}
-                  onClick={() => submit({ operation: 'start' })}
+                  disabled={!runnable}
+                  onClick={() => submit({ operation: 'start', expected_runtime: view.runtime.qualification })}
                 >
                   {t(prefix + 'start')}
                 </Button>
               )}
-              {run && queuedOrExecuting(run) && run.mode === 'agent' && (
+              {view.runtime.available && run && queuedOrExecuting(run) && run.mode === 'agent' && (
                 <Button
                   className={buttonClass}
-                  disabled={!writable}
+                  disabled={!runnable}
                   onClick={() => submit({ operation: 'takeover', run_id: run.run_id })}
                 >
                   {t(prefix + 'takeover')}
@@ -499,14 +548,19 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
               )}
             </div>
           )}
-          {ownerForm && !inspection && (
-            <FixtureForm
-              key={run.run_id + ':' + run.revision}
-              run={run}
-              disabled={!writable}
-              submit={submit}
-            />
-          )}
+        </>
+      )}
+      {ownerForm && !inspection && (
+        <FixtureForm
+          key={ownerForm.run_id + ':' + ownerForm.revision}
+          run={ownerForm}
+          disabled={!runnable}
+          checking={read.kind === 'checking'}
+          submit={submit}
+        />
+      )}
+      {view && (
+        <>
           {run && (!ownerForm || inspection) && (run.draft || run.window) && (
             <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
               {run.draft && (
@@ -592,9 +646,9 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
               <p className="text-xs text-muted-foreground">
                 {t(prefix + 'expires', { time: date(run.expires_at) })}
               </p>
-              {run.reason && (
+              {run.reason && Object.hasOwn(runReasons, run.reason) && (
                 <p className="break-words text-muted-foreground [overflow-wrap:anywhere]">
-                  {run.reason}
+                  {t(prefix + 'reason.' + runReasons[run.reason])}
                 </p>
               )}
               <ol className="divide-y divide-border">

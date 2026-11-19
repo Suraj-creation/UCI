@@ -3389,10 +3389,11 @@ class SQLiteLedger:
             self._handoff_writable()
             self._window_open()
 
-    def computer_view(self, actor, responsibility_id, read_only):
+    def computer_view(self, actor, responsibility_id, requires, read_only, runtime_ready):
         self._computer_check(actor)
         with self._transaction(write=False):
-            return self._computer.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only)
+            return self._computer.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only,
+                                       runtime_ready=runtime_ready, requires=requires)
 
     def computer_receipt(self, actor, responsibility_id, command_id):
         self._computer_check(actor)
@@ -3404,7 +3405,7 @@ class SQLiteLedger:
         with self._transaction(write=False):
             return self._computer.artifact((actor.principal_id, actor.workspace_id, responsibility_id), run_id)
 
-    def computer_command(self, actor, responsibility_id, envelope):
+    def computer_command(self, actor, responsibility_id, envelope, runtime_ready):
         self._computer_check(actor, write=True)
         key = (actor.principal_id, actor.workspace_id, responsibility_id)
         with self._transaction(write=False):
@@ -3413,17 +3414,17 @@ class SQLiteLedger:
             return duplicate
         self._storage_capacity(reclaim=envelope.command.operation in {"takeover", "cancel", "withdraw"})
         with self._u2_write():
-            return self._computer.command(key, envelope)
+            return self._computer.command(key, envelope, runtime_ready=runtime_ready)
 
     def computer_active(self):
         self._computer_check()
         with self._transaction(write=False):
             return self._computer.active()
 
-    def computer_advance(self, active, *, denied):
+    def computer_advance(self, active, *, denied, fence_only=False):
         self._computer_check(write=True)
         with self._u2_write():
-            return self._computer.advance(active, denied=denied)
+            return self._computer.advance(active, denied=denied, fence_only=fence_only)
 
     def computer_settle(self, job_id, result):
         self._computer_check(write=True)
@@ -3431,12 +3432,12 @@ class SQLiteLedger:
             self._computer.settle(job_id, cleaned=result.cleaned, succeeded=result.succeeded,
                                   artifact=result.artifact, reason=result.reason)
 
-    def computer_restart(self, *, cleaned):
+    def computer_restart(self, *, cleaned, cleanup_reason=None):
         # Safety-only reconciliation after stop confirmation. May discard a
         # reservation past the forward cutoff, but cannot dispatch or publish.
         self._computer_check()
         with self._transaction(write=True):
-            self._computer.restart(cleaned=cleaned)
+            self._computer.restart(cleaned=cleaned, cleanup_reason=cleanup_reason)
 
     def _occurrence_check(self, actor=None, *, write=False):
         self._check(actor)

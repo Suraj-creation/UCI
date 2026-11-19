@@ -50,6 +50,8 @@ _STATUS = {
     "computer_scope_changed": 409,
     "computer_busy": 409,
     "computer_budget_unavailable": 409,
+    "computer_capability_unqualified": 409,
+    "computer_runtime_changed": 409,
     "memory_conflict": 409,
     "memory_scope_changed": 409,
     "memory_source_changed": 409,
@@ -90,7 +92,7 @@ _UNAVAILABLE = frozenset(
     occurrence_clock_unavailable occurrence_capacity_exhausted
     memory_binding_mismatch invalid_memory_file memory_requires_occurrences memory_capacity_exhausted
     computer_binding_mismatch invalid_computer_file computer_requires_memory computer_platform_unavailable
-    computer_capacity_exhausted
+    computer_capacity_exhausted computer_runtime_unavailable
     receiver_unavailable receiver_capacity receiver_anchor_mismatch
     approval_session_unavailable approval_capacity lookup_busy
 """.split()

@@ -14,7 +14,8 @@ from uuid import UUID
 
 from .computer_sandbox import SandboxError, SandboxJob, recover_job
 
-PRODUCT = "HeadlessChrome/143.0.7499.4"
+VERSION = "143.0.7499.4"
+PRODUCT = f"HeadlessChrome/{VERSION}"
 log = logging.getLogger(__name__)
 REPORT_NAME = "reading-report.txt"
 _FORM = """<!doctype html><meta charset=utf-8>
@@ -175,23 +176,22 @@ def run_browser_step(executable, scratch_root, assignment, *, permit, cancelled)
         log.info("Computer step %s %s could not confirm a result (%s %s)",
                  assignment.job_id, assignment.action, type(exc).__name__, code)
         reason = "step_unconfirmed"
+    if completed:
+        # This courtesy close can fail even when the kernel can reap the job.
+        try:
+            job.write(b'{"id":0,"method":"Browser.close"}\0')
+            closing = time.monotonic() + 0.75
+            while job.active_processes() and time.monotonic() < closing:
+                time.sleep(0.025)
+        except Exception:
+            log.debug("Graceful close unavailable for computer step %s", assignment.job_id)
     try:
-        if completed:
-            # Let Chromium release its profile handles on success. This is
-            # supervisor shutdown, including if the assignment was just
-            # fenced. The job check below is still the stop witness.
-            try:
-                job.write(b'{"id":0,"method":"Browser.close"}\0')
-                closing = time.monotonic() + 0.75
-                while job.active_processes() and time.monotonic() < closing:
-                    time.sleep(0.025)
-            except OSError:
-                pass
         job.stop()
     except Exception as exc:
         log.warning("Computer step %s cleanup unconfirmed (%s %s)",
                     assignment.job_id, type(exc).__name__, getattr(exc, "winerror", None))
-        return ComputerResult(False, False, None, "cleanup_unconfirmed")
+        reason = "job_identity_conflict" if job.conflict else "cleanup_unconfirmed"
+        return ComputerResult(False, False, None, reason)
     return ComputerResult(True, completed, artifact, reason)
 
 

@@ -1,6 +1,8 @@
 """Native owner control for the closed N8 computer fixture."""
 
-from fastapi import APIRouter, Depends, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from deeptutor.api.contracts.responsibility_protocol import ResponsibilityTransportError
 from deeptutor.api.routers.responsibilities import (
@@ -13,8 +15,10 @@ from deeptutor.api.routers.responsibilities import (
 )
 from deeptutor.services.responsibility.access import AccessError
 from deeptutor.services.responsibility.computer_models import (
+    ComputerCapability,
     ComputerEnvelope,
     ComputerReceipt,
+    ComputerRuntimeView,
     ComputerView,
 )
 from deeptutor.services.responsibility.models import UUID4String
@@ -37,6 +41,15 @@ def _context(request):
 @router.get("", operation_id="responsibility_v1_computer_get", response_model=ComputerView)
 async def view(request: Request, responsibility_id: UUID4String, actor=Depends(_actor)):
     return await _container(request).responsibility_owner.computer_view(actor, responsibility_id, _context(request))
+
+
+@router.get("/runtime", operation_id="responsibility_v1_computer_runtime_get", response_model=ComputerRuntimeView)
+async def runtime(request: Request, responsibility_id: UUID4String,
+                  requires: Annotated[list[ComputerCapability] | None, Query(max_length=16)] = None,
+                  actor=Depends(_actor)):
+    return await _container(request).responsibility_owner.computer_view(
+        actor, responsibility_id, _context(request), requires=requires or (),
+    )
 
 
 @router.post("/commands", operation_id="responsibility_v1_computer_command_post", response_model=ComputerReceipt,

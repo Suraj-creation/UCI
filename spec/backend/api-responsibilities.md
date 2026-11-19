@@ -95,13 +95,16 @@ The existing U2 scoped download returns the usual not-found disposition after th
 
 ## Closed computer evaluation
 
-Fresh level-8 stores expose the owner-only `/api/responsibilities/v1/responsibilities/{responsibility_id}/computer` resource. All four routes require the reviewed native context and return `Cache-Control: no-store`.
+Fresh level-8 stores expose the owner-only `/api/responsibilities/v1/responsibilities/{responsibility_id}/computer` resource. All routes require the reviewed native context and return `Cache-Control: no-store`.
 
 | Operation | Contract |
 | --- | --- |
 | `GET /computer` | Read the latest scoped run, confirmed stage, current controller, pending cleanup, action history and eligible report. |
-| `POST /computer/commands` | Submit an exact start, takeover, cancel, fill, generate or withdrawal command. The receipt signifies a recorded decision. The read surface shows completed effects of that decision. |
+| `GET /computer/runtime` | Read the same scoped state with the worksheet runtime qualification, readiness and start refusal. Repeated `requires` parameters return the exact missing capabilities. |
+| `POST /computer/commands` | Submit an exact start, takeover, cancel, fill, generate or withdrawal command. Start can include `requires` and `expected_runtime`. Unsupported requirements and stale qualification refuse before creating a run. The receipt signifies a recorded decision. |
 | `GET /computer/commands/{command_id}` | Recover a scoped original disposition after an ambiguous response. The command is never reissued. |
 | `GET /computer/runs/{run_id}/artifact` | Read the verified plain text report as an attachment with its SHA-256 ETag. Scope mismatch, expiry or withdrawal closes the original URL. |
 
 The existing scope-bound `/events` stream can send a content-free `computer_changed` hint. It leaves the parent change cursor in place. Clients reread through the reviewed context. The browser fixture has neither external effect dispatch nor memory mutation.
+
+The original `GET /computer` response shape and legacy command fingerprints remain supported. The runtime read requires a valid level-8 store. A missing qualified image disables forward execution while keeping the canonical read, receipt and governance paths available when their own authority checks pass. [N9 design](../egm/persistent-personal-agent/implementation/slice_09_design.md)

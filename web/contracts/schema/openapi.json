@@ -4056,6 +4056,188 @@
         "title": "ComputerRunControl",
         "type": "object"
       },
+      "ComputerRuntimeStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "browser_version": {
+            "title": "Browser Version",
+            "type": "string"
+          },
+          "image_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Image Sha256",
+            "type": "string"
+          },
+          "network_policy": {
+            "const": "sealed_fixture",
+            "title": "Network Policy",
+            "type": "string"
+          },
+          "policy_version": {
+            "const": "closed_worksheet_v1",
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "qualification": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Qualification",
+            "type": "string"
+          },
+          "qualified_capabilities": {
+            "items": {
+              "enum": [
+                "browser_semantic",
+                "scoped_files",
+                "owner_takeover",
+                "stop_witness",
+                "same_host_recovery",
+                "artifact_export",
+                "browser_visual",
+                "desktop_observation",
+                "desktop_input",
+                "terminal",
+                "live_read_only_web",
+                "persistent_profile",
+                "profile_handoff",
+                "agent_resume",
+                "hostile_workload_isolation",
+                "workspace_disk_quota"
+              ],
+              "type": "string"
+            },
+            "title": "Qualified Capabilities",
+            "type": "array"
+          },
+          "runtime_id": {
+            "const": "windows_appcontainer_worksheet",
+            "title": "Runtime Id",
+            "type": "string"
+          },
+          "windows_build": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Windows Build",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runtime_id",
+          "browser_version",
+          "windows_build",
+          "image_sha256",
+          "policy_version",
+          "network_policy",
+          "qualified_capabilities",
+          "qualification",
+          "available"
+        ],
+        "title": "ComputerRuntimeStatus",
+        "type": "object"
+      },
+      "ComputerRuntimeView": {
+        "additionalProperties": false,
+        "properties": {
+          "can_start": {
+            "title": "Can Start",
+            "type": "boolean"
+          },
+          "control_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Control Version",
+            "type": "integer"
+          },
+          "missing_capabilities": {
+            "items": {
+              "enum": [
+                "browser_semantic",
+                "scoped_files",
+                "owner_takeover",
+                "stop_witness",
+                "same_host_recovery",
+                "artifact_export",
+                "browser_visual",
+                "desktop_observation",
+                "desktop_input",
+                "terminal",
+                "live_read_only_web",
+                "persistent_profile",
+                "profile_handoff",
+                "agent_resume",
+                "hostile_workload_isolation",
+                "workspace_disk_quota"
+              ],
+              "type": "string"
+            },
+            "title": "Missing Capabilities",
+            "type": "array"
+          },
+          "previous_reports": {
+            "items": {
+              "$ref": "#/components/schemas/ComputerReport"
+            },
+            "title": "Previous Reports",
+            "type": "array"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComputerRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/ComputerRuntimeStatus"
+          },
+          "scope_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "start_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Blocked"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "scope_version",
+          "control_version",
+          "read_only",
+          "can_start",
+          "run",
+          "previous_reports",
+          "runtime",
+          "missing_capabilities",
+          "start_blocked"
+        ],
+        "title": "ComputerRuntimeView",
+        "type": "object"
+      },
       "ComputerStart": {
         "additionalProperties": false,
         "properties": {
@@ -4064,6 +4246,19 @@
             "minimum": 1,
             "title": "Expected Control Version",
             "type": "integer"
+          },
+          "expected_runtime": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expected Runtime"
           },
           "expected_scope_version": {
             "maximum": 9223372036854775806,
@@ -4075,6 +4270,40 @@
             "const": "start",
             "title": "Operation",
             "type": "string"
+          },
+          "requires": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "browser_semantic",
+                    "scoped_files",
+                    "owner_takeover",
+                    "stop_witness",
+                    "same_host_recovery",
+                    "artifact_export",
+                    "browser_visual",
+                    "desktop_observation",
+                    "desktop_input",
+                    "terminal",
+                    "live_read_only_web",
+                    "persistent_profile",
+                    "profile_handoff",
+                    "agent_resume",
+                    "hostile_workload_isolation",
+                    "workspace_disk_quota"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 16,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Requires"
           }
         },
         "required": [
@@ -57384,6 +57613,194 @@
           }
         },
         "summary": "Artifact",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{responsibility_id}/computer/runtime": {
+      "get": {
+        "operationId": "responsibility_v1_computer_runtime_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "responsibility_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Responsibility Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "requires",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "browser_semantic",
+                      "scoped_files",
+                      "owner_takeover",
+                      "stop_witness",
+                      "same_host_recovery",
+                      "artifact_export",
+                      "browser_visual",
+                      "desktop_observation",
+                      "desktop_input",
+                      "terminal",
+                      "live_read_only_web",
+                      "persistent_profile",
+                      "profile_handoff",
+                      "agent_resume",
+                      "hostile_workload_isolation",
+                      "workspace_disk_quota"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 16,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Requires"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputerRuntimeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Runtime",
         "tags": [
           "responsibilities"
         ]

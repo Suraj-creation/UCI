@@ -329,6 +329,83 @@ def test_restart_retains_outstanding_cleanup_and_never_replays(owner):
     owner.store.verify()
 
 
+def test_restart_preserves_cancelled_disposition_and_original_receipt(owner):
+    run = owner.command("start")
+    assignment = owner.advance()
+    cancel = owner.command("cancel", run_id=run.run_id)
+    owner.store = owner.new_store()
+    with owner.transaction():
+        owner.store.restart(cleaned=False)
+    assert owner.view().status == "cleanup_required"
+    assert owner.store.active()["job_id"] == assignment.job_id
+    assert owner.accounting.payer("shared")["slots_held"] == 1
+    assert owner.store.receipt(PARENT, cancel.command_id) == cancel
+    with owner.transaction():
+        owner.store.restart(cleaned=True)
+    assert owner.view().status == "cancelled"
+    assert owner.view().stage == "blank"
+    assert owner.accounting.payer("shared")["slots_held"] == 0
+    assert owner.store.receipt(PARENT, cancel.command_id) == cancel
+    owner.store.verify()
+
+
+def test_known_identity_conflict_keeps_the_slot_and_refuses_name_only_cleanup(owner):
+    run = owner.command("start")
+    assignment = owner.advance()
+    owner.settle(assignment, cleaned=False, reason="job_identity_conflict")
+    with pytest.raises(Refused, match="computer_conflict"):
+        owner.command("cancel", run_id=run.run_id)
+    assert owner.store.active()["job_id"] == assignment.job_id
+    assert owner.view().reason == "job_identity_conflict"
+    assert owner.accounting.payer("shared")["slots_held"] == 1
+    owner.store.verify()
+
+
+def test_expiry_keeps_collision_evidence_until_the_ledger_accepts_it():
+    from concurrent.futures import Future
+    from threading import Event
+
+    from deeptutor.services.responsibility.computer_browser import ComputerResult
+    from deeptutor.services.responsibility.computer_owner import ComputerOwner
+
+    writes = []
+
+    def restart(**outcome):
+        writes.append(outcome)
+        if len(writes) == 1:
+            raise Refused("rollback")
+
+    result = Future()
+    result.set_result(ComputerResult(False, False, None, "job_identity_conflict"))
+    task = SimpleNamespace(cancelled=Event(), result=result, thread=SimpleNamespace(join=lambda: None))
+    runtime = ComputerOwner.__new__(ComputerOwner)
+    runtime.owner = SimpleNamespace(mode="evaluation", _ledger=SimpleNamespace(computer_restart=restart))
+    runtime.task = task
+    with pytest.raises(Refused, match="rollback"):
+        runtime._expired()
+    assert runtime.task is task and task.cancelled.is_set()
+    runtime._expired()
+    assert runtime.task is None
+    assert writes == [{"cleaned": False, "cleanup_reason": "job_identity_conflict"}] * 2
+
+
+def test_recovery_after_cutoff_discards_the_step_and_records_expiry(owner):
+    owner.command("start")
+    assignment = owner.advance()
+    owner.now = CUTOFF
+    with owner.transaction():
+        owner.store.restart(cleaned=False)
+    assert owner.view().status == "cleanup_required"
+    assert owner.store.active()["job_id"] == assignment.job_id
+    with owner.transaction():
+        owner.store.restart(cleaned=True)
+    run = owner.view()
+    assert (run.status, run.stage, run.reason) == ("cancelled", "blank", "evaluation_expired")
+    assert owner.advance() is None
+    assert owner.accounting.payer("shared")["slots_held"] == 0
+    owner.store.verify()
+
+
 def test_parent_control_or_account_denial_fences_without_a_successor(owner):
     run_id = owner.command("start").run_id
     owner.parents[PARENT].control_version = 2

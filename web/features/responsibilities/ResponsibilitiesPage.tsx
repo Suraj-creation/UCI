@@ -212,7 +212,9 @@ function Workspace({ gate }: { gate: Qualified }) {
                   <InlineAlert title={t('responsibilities.' + stateKey(detail.record))}>
                     {t(
                       detail.record.state === 'waiting'
-                        ? 'responsibilities.waitingExplanation'
+                        ? computerFocus
+                          ? 'responsibilitiesComputer.parentTracking'
+                          : 'responsibilities.waitingExplanation'
                         : 'responsibilities.noExecution'
                     )}
                   </InlineAlert>

@@ -1,5 +1,5 @@
 import type { SchemaAvailability, SchemaSnapshot } from '@/contracts/generated/api'
-import { ReadFailure, url } from './api'
+import { isAvailabilityBusy, ReadFailure, url } from './api'
 import {
   acceptSnapshot,
   applyChange,
@@ -71,6 +71,10 @@ export function watchFeed(options: FeedOptions) {
       try {
         const current = await options.verify(signal)
         if (!alive(version)) return
+        if (!current.available && isAvailabilityBusy(current.reason)) {
+          repair()
+          return
+        }
         if (
           !availableFor(current, owner) ||
           current.store_epoch !== availability.store_epoch ||
@@ -80,8 +84,10 @@ export function watchFeed(options: FeedOptions) {
           unavailable()
           return
         }
-      } catch {
-        if (alive(version)) unavailable()
+      } catch (error) {
+        if (!alive(version)) return
+        if (error instanceof ReadFailure && error.status === 503 && isAvailabilityBusy(error.code)) repair()
+        else unavailable()
         return
       }
     }

@@ -50,16 +50,17 @@ const availabilityBusy = new Set([
   'control_busy',
   'operation_unfinished',
 ])
+export const isAvailabilityBusy = (reason: string | null) => reason !== null && availabilityBusy.has(reason)
 export async function readAvailability(owner: BrowserOwner, signal?: AbortSignal) {
   for (const backoff of [150, 350]) {
     try {
       const value = await get(owner, '/availability', parseAvailability, signal)
-      if (value.available || !value.reason || !availabilityBusy.has(value.reason)) return value
+      if (value.available || !isAvailabilityBusy(value.reason)) return value
     } catch (error) {
       if (!(
         error instanceof ReadFailure &&
         error.status === 503 &&
-        availabilityBusy.has(error.code)
+        isAvailabilityBusy(error.code)
       ))
         throw error
     }

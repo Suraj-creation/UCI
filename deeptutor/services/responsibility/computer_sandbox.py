@@ -76,6 +76,14 @@ def _checked(value):
     return value
 
 
+def native_amd64():
+    process_machine, native_machine = W.USHORT(), W.USHORT()
+    current_process = _kernel("GetCurrentProcess", W.HANDLE)()
+    inspect_process = _kernel("IsWow64Process2", W.BOOL, W.HANDLE, C.POINTER(W.USHORT), C.POINTER(W.USHORT))
+    _checked(inspect_process(current_process, C.byref(process_machine), C.byref(native_machine)))
+    return process_machine.value == 0 and native_machine.value == 0x8664
+
+
 def ordinary_directory(path):
     path = Path(path).absolute()
     for item in (*reversed(path.parents), path):
@@ -137,7 +145,10 @@ def _create_profile(name):
     output = C.c_void_p()
     create = _call("userenv", "CreateAppContainerProfile", W.LONG,
                    (W.LPCWSTR, W.LPCWSTR, W.LPCWSTR, C.c_void_p, W.DWORD, C.POINTER(C.c_void_p)))
-    if create(name, name, "AVEN closed evaluation", None, 0, C.byref(output)) != 0:
+    status = create(name, name, "AVEN closed evaluation", None, 0, C.byref(output)) & 0xffffffff
+    if status == 0x800700B7:  # HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)
+        raise SandboxError("job_identity_conflict")
+    if status != 0:
         raise SandboxError("profile_create_failed")
     return output
 
@@ -267,7 +278,8 @@ def _reap_scratch(scratch, name):
             if exc.winerror != 32 or time.monotonic() >= deadline:
                 raise
             time.sleep(0.025)
-    _delete_profile(name)
+    if name is not None:
+        _delete_profile(name)
 
 
 def recover_job(scratch, job_id):
@@ -297,6 +309,8 @@ class SandboxJob:
         self.output = None
         self.buffer = bytearray()
         self.started = False
+        self.scratch_created = False
+        self.profile_created = False
         self.conflict = False
 
     def launch(self, executable, args, payload, *, cdp=False, permit=None):
@@ -311,6 +325,7 @@ class SandboxJob:
         except FileExistsError:
             self.conflict = True
             raise
+        self.scratch_created = True
         create_job = _kernel("CreateJobObjectW", W.HANDLE, C.c_void_p, W.LPCWSTR)
         raw = _checked(create_job(None, _job_name(self.name)))
         if C.get_last_error() == 183:
@@ -323,7 +338,12 @@ class SandboxJob:
         limits["BasicLimitInformation"]["ActiveProcessLimit"] = 12
         limits["JobMemoryLimit"] = 768 * (1 << 20)
         win32job.SetInformationJobObject(self.handle, win32job.JobObjectExtendedLimitInformation, limits)
-        sid = _create_profile(self.name)
+        try:
+            sid = _create_profile(self.name)
+        except SandboxError as exc:
+            self.conflict = str(exc) == "job_identity_conflict"
+            raise
+        self.profile_created = True
         try:
             _restrict_path(self.scratch, _sid_text(sid), 0x1301BF, low_integrity=True)
             with ExitStack() as stack:
@@ -396,8 +416,8 @@ class SandboxJob:
     def clean(self):
         if self.conflict:
             raise SandboxError("job_identity_conflict")
-        if self.started:
-            _reap_scratch(self.scratch, self.name)
+        if self.scratch_created:
+            _reap_scratch(self.scratch, self.name if self.profile_created else None)
 
     def stop(self):
         self.terminate()

@@ -39,6 +39,7 @@ export default defineConfig({
         "**/e2e/responsibility-u2.audit.ts",
         "**/e2e/responsibility-occurrences.audit.ts",
         "**/e2e/responsibility-memory.audit.ts",
+        "**/e2e/responsibility-computer.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },

@@ -100,6 +100,7 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
             "memory_receipt_get",
             "memory_recall_post",
             "computer_get",
+            "computer_runtime_get",
             "computer_command_post",
             "computer_receipt_get",
             "computer_artifact_get",
@@ -120,11 +121,15 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
                     if parameter["name"] == "X-Responsibility-Context")["required"] is True
     u2_history = openapi["paths"][prefix + "/responsibilities/{responsibility_id}/u2/{run_id}"]["get"]
     computer_path = prefix + "/responsibilities/{responsibility_id}/computer"
-    for suffix, method in (("", "get"), ("/commands", "post"), ("/commands/{command_id}", "get"),
+    for suffix, method in (("", "get"), ("/runtime", "get"), ("/commands", "post"), ("/commands/{command_id}", "get"),
                            ("/runs/{run_id}/artifact", "get")):
         operation = openapi["paths"][computer_path + suffix][method]
         assert next(parameter for parameter in operation["parameters"]
                     if parameter["name"] == "X-Responsibility-Context")["required"] is True
+    runtime_read = openapi["paths"][computer_path + "/runtime"]["get"]
+    assert runtime_read["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ComputerRuntimeView",
+    }
     reviewed = next(p for p in u2_history["parameters"] if p["name"] == "X-Responsibility-Context")
     assert reviewed["required"] and reviewed["in"] == "header"
     assert u2_history["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith("/U2RunHistory")

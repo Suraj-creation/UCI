@@ -43,13 +43,29 @@ const ownerRun = {
   mode: 'owner',
   stage: 'blank',
 }
-const view = (run: object | null, scope = 1, readOnly = false) =>
+const qualification = '1'.repeat(64)
+const view = (run: object | null, scope = 1, readOnly = false, available = true) =>
   Response.json({
     responsibility_id: parentId,
     scope_version: scope,
     control_version: scope,
     read_only: readOnly,
-    can_start: run === null,
+    can_start: run === null && !readOnly && available,
+    start_blocked: readOnly ? 'read_only' : !available ? 'computer_runtime_unavailable' : run === null ? null : 'computer_busy',
+    missing_capabilities: [],
+    runtime: {
+      runtime_id: 'windows_appcontainer_worksheet',
+      browser_version: '143.0.7499.4',
+      windows_build: 26200,
+      image_sha256: '2'.repeat(64),
+      policy_version: 'closed_worksheet_v1',
+      network_policy: 'sealed_fixture',
+      qualified_capabilities: [
+        'browser_semantic', 'scoped_files', 'owner_takeover', 'stop_witness', 'same_host_recovery', 'artifact_export',
+      ],
+      qualification,
+      available,
+    },
     previous_reports: [],
     run,
   })
@@ -239,6 +255,7 @@ it('aborts the old workspace read and revalidates the new parent scope', async (
   fireEvent.click(await findButton('Start sandbox run'))
   expect(posted(posts()[0][1]).command).toEqual({
     operation: 'start',
+    expected_runtime: qualification,
     expected_scope_version: 2,
     expected_control_version: 2,
   })
@@ -262,6 +279,33 @@ it('refreshes on a computer change event and hides on native account invalidatio
     window.dispatchEvent(new Event('deeptutor:recovery-principal-changed'))
   })
   expect(region()).toBeNull()
+})
+
+it('discards an invalidated poll and keeps the unsaved draft within the same holder', async () => {
+  let release!: (value: Response) => void
+  let revalidate!: (value: Response) => void
+  fetchMock
+    .mockResolvedValueOnce(view(ownerRun))
+    .mockReturnValueOnce(new Promise(resolve => { release = resolve }))
+    .mockReturnValueOnce(new Promise(resolve => { revalidate = resolve }))
+    .mockImplementation(async () => view(ownerRun))
+  render(panel())
+  const input = await screen.findByLabelText('Report draft')
+  input.focus()
+  fireEvent.change(input, { target: { value: 'My unsaved room' } })
+  const change = () => window.dispatchEvent(new Event('deeptutor:responsibility-computer-changed'))
+  act(change)
+  act(change)
+  await act(async () => release(view({ ...agentRun, status: 'executing' })))
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+  expect(screen.queryByRole('button', { name: 'Take over' })).toBeNull()
+  expect(button('Save form')).toBeDisabled()
+  expect(input).toHaveValue('My unsaved room')
+  expect(input).toHaveFocus()
+  await act(async () => revalidate(view(ownerRun)))
+  expect(button('Save form')).toBeEnabled()
+  expect(input).toHaveFocus()
+  expect(input).toHaveValue('My unsaved room')
 })
 
 it('blocks submission when the browser cannot persist a recovery identifier', async () => {
@@ -363,4 +407,46 @@ it('keeps cancellation available when a takeover has no original receipt', async
   expect(await screen.findByText('Cancelled', { exact: true })).toBeVisible()
   expect(posts()).toHaveLength(2)
   expect(button('Check original receipt')).toBeVisible()
+})
+
+it('keeps artifact withdrawal when the image is unavailable and ignores an invalidated download error', async () => {
+  let failDownload!: (response: Response) => void
+  let artifact: object | null = { name: 'reading-report.txt', sha256: 'a'.repeat(64), bytes: 5 }
+  fetchMock.mockImplementation(async (path, request) => {
+    if (path.includes('/artifact?')) return new Promise(resolve => { failDownload = resolve })
+    if (request.method === 'POST') {
+      artifact = null
+      return receipt(posted(request).command_id, 'withdraw')
+    }
+    return view({ ...ownerRun, status: 'completed', stage: 'generated', artifact }, 1, false, false)
+  })
+  render(panel())
+  fireEvent.click(await findButton('Download report'))
+  await act(async () => window.dispatchEvent(new Event('deeptutor:responsibility-computer-changed')))
+  await act(async () => failDownload(new Response(null, { status: 403 })))
+  expect(region()).toBeVisible()
+  expect(screen.queryByText('The report could not be verified or downloaded.')).toBeNull()
+  fireEvent.click(button('Withdraw report access'))
+  expect(await screen.findByText('Command confirmed.')).toBeVisible()
+  expect(posts()).toHaveLength(1)
+  expect(posted(posts()[0][1]).command.operation).toBe('withdraw')
+})
+
+it('can request a protected stop during a lost forward command and look up both receipts', async () => {
+  let loseTakeover!: () => void
+  fetchMock.mockImplementation(async (path, request) => {
+    if (request.method === 'GET')
+      return path.includes('/commands/') ? new Response(null, { status: 503 }) : view(agentRun)
+    if (posted(request).command.operation === 'takeover')
+      await new Promise<void>(resolve => { loseTakeover = resolve })
+    throw Error('response lost')
+  })
+  render(panel())
+  fireEvent.click(await findButton('Take over'))
+  expect(button('Cancel run')).toBeEnabled()
+  fireEvent.click(button('Cancel run'))
+  await act(async () => loseTakeover())
+  expect(await findButton('Check original receipt')).toBeEnabled()
+  expect(await findButton('Check cancellation receipt')).toBeEnabled()
+  expect(posts()).toHaveLength(2)
 })

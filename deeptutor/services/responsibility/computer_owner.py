@@ -8,8 +8,8 @@ import threading
 import time
 
 from .arbitration import CONTROL, ControlBusy
-from .computer_browser import ComputerResult, clean_browser_step, run_browser_step
-from .computer_config import read_computer, verify_computer_image
+from .computer_browser import ComputerResult
+from .computer_runtime import WorksheetRuntime
 from .computer_sandbox import SandboxError
 from .config import ProfileError, qualify_storage, read_profile
 
@@ -24,12 +24,15 @@ class _Task:
 
 class ComputerOwner:
     def __init__(self, owner, binding):
-        self.owner, self.binding = owner, binding
+        self.owner, self.runtime = owner, WorksheetRuntime(binding)
         self.task = None
         self.next_tick = time.monotonic()
         self.cleanup_retries = 0
         self.cleanup_after = 0.0
-        self.image = verify_computer_image(binding)
+
+    @property
+    def available(self):
+        return self.runtime.available
 
     def wait(self):
         return max(0, self.next_tick - time.monotonic())
@@ -45,7 +48,7 @@ class ComputerOwner:
             expiry = datetime.fromisoformat(assignment.expires_at)
 
             def check():
-                if cancelled.is_set() or owner._closing or datetime.now(UTC) >= expiry:
+                if cancelled.is_set() or owner._closing or owner._terminal or datetime.now(UTC) >= expiry:
                     raise SandboxError("fenced")
 
             with ExitStack() as stack:
@@ -63,10 +66,10 @@ class ComputerOwner:
                 # resume/input. The thread has no ledger handle or authority.
                 if check_account:
                     current, _ = read_profile(qualify_storage(owner._home))
-                    found = read_computer(owner._home, current, owner._memory_binding)
                     if (current.initialization != "ready" or current.authority != owner.profile.authority
-                            or current.read_only(owner.mode) or found != self.binding):
+                            or current.read_only(owner.mode) or not self.available):
                         raise SandboxError("computer_authority_changed")
+                    owner._check_registration(current)
                     stack.enter_context(owner._recheck(*assignment.key[:2], write=True))
                 check()
                 yield
@@ -74,10 +77,9 @@ class ComputerOwner:
         def run():
             try:
                 if assignment is None:
-                    value = clean_browser_step(self.binding.scratch, job_id)
+                    value = self.runtime.reap(job_id)
                 else:
-                    value = run_browser_step(self.binding.executable, self.binding.scratch, assignment,
-                                             permit=permit, cancelled=cancelled.is_set)
+                    value = self.runtime.execute(assignment, permit=permit, cancelled=cancelled.is_set)
             except Exception:
                 value = ComputerResult(False, False, None, "cleanup_unconfirmed")
             result.set_result(value)
@@ -104,6 +106,10 @@ class ComputerOwner:
         owner = self.owner
         try:
             with CONTROL.operation(owner, timeout=0.1), owner._ledger_context():
+                if owner._closing or owner._terminal:
+                    if self.task is not None:
+                        self.task.cancelled.set()
+                    return
                 ledger = owner._ledger
                 active = ledger.computer_active()
                 task = self.task
@@ -123,7 +129,7 @@ class ComputerOwner:
                     return
                 current, _ = read_profile(qualify_storage(owner._home))
                 owner._check_registration(current)
-                if owner._closing or owner._terminal or current.authority != owner.profile.authority:
+                if current.authority != owner.profile.authority:
                     if self.task is not None:
                         self.task.cancelled.set()
                     return
@@ -136,7 +142,7 @@ class ComputerOwner:
                     return
 
                 def drive(denied):
-                    assignment = ledger.computer_advance(active, denied=denied)
+                    assignment = ledger.computer_advance(active, denied=denied, fence_only=not self.available)
                     if assignment is not None:
                         if task is not None:
                             task.cancelled.set()
@@ -175,14 +181,14 @@ class ComputerOwner:
             self.task.cancelled.set()
             if not self.task.result.done():
                 return
-            cleaned = self.task.result.result().cleaned
+            result = self.task.result.result()
             self.task.thread.join()
+            self.owner._ledger.computer_restart(cleaned=result.cleaned, cleanup_reason=result.reason)
             self.task = None
-            self.owner._ledger.computer_restart(cleaned=cleaned)
             self.cleanup_after = time.monotonic() + 2
             return
         active = self.owner._ledger.computer_active()
-        if active is None:
+        if active is None or active["reason"] == "job_identity_conflict":
             return
         if active["job_id"] is None:
             self.owner._ledger.computer_restart(cleaned=True)
@@ -190,28 +196,34 @@ class ComputerOwner:
             self.cleanup_retries += 1
             self._launch(active["job_id"])
 
-    def restart(self):
+    def restart(self, previous=None):
         owner = self.owner
         active = owner._ledger.computer_active()
-        if active is None:
+        if active is None or active["reason"] == "job_identity_conflict":
             return
-        cleaned = True
+        result = None
         if active["job_id"] is not None:
-            cleaned = clean_browser_step(self.binding.scratch, active["job_id"]).cleaned
+            if (previous is not None and previous.job_id == active["job_id"] and previous.result.done()
+                    and previous.result.result().reason == "job_identity_conflict"):
+                result = previous.result.result()
+            else:
+                result = self.runtime.reap(active["job_id"])
         if owner.mode == "evaluation":
-            owner._ledger.computer_restart(cleaned=cleaned)
+            owner._ledger.computer_restart(cleaned=result is None or result.cleaned,
+                                           cleanup_reason=result.reason if result is not None else None)
             owner._ledger.checkpoint()
 
     def close(self):
         owner = self.owner
-        if self.task is not None:
-            self.task.cancelled.set()
-            self.task.thread.join(timeout=30)
-            if self.task.thread.is_alive():
+        previous = self.task
+        if previous is not None:
+            previous.cancelled.set()
+            previous.thread.join(timeout=30)
+            if previous.thread.is_alive():
                 raise SandboxError("process_stop_unconfirmed")
             self.task = None
         try:
             with CONTROL.operation(owner, timeout=-1), owner._ledger_context():
-                self.restart()
+                self.restart(previous)
         finally:
-            self.image.close()
+            self.runtime.close()

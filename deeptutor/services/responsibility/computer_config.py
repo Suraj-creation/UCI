@@ -12,12 +12,14 @@ from .computer_sandbox import (
     SandboxError,
     grant_read,
     lock_image_entry,
+    native_amd64,
     ordinary_directory,
     supported,
 )
 from .effects import canonical_json
 
 QUALIFIED_IMAGE_DIGEST = "d1c7405e677df7d81139d70b05c7bed19828e4beeb1f16db73426cb7fc598d15"
+QUALIFIED_WINDOWS_BUILD = 26200
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,7 +80,15 @@ def verify_computer_image(binding):
         return handles.pop_all()
 
 
-def read_computer(home, profile, memory, *, verify_image=False):
+def prepare_computer_image(binding):
+    if not supported() or not native_amd64() or sys.getwindowsversion().build != QUALIFIED_WINDOWS_BUILD:
+        raise SandboxError("computer_platform_unqualified")
+    with verify_computer_image(binding) as handles:
+        grant_read(binding.executable.parent)
+        return handles.pop_all()
+
+
+def read_computer(home, profile, memory):
     from .config import ProfileError, _finite, _qualify_operator_file, _unique
 
     path = _qualify_operator_file(home / "data/system/aven-computer/computer.json")
@@ -102,13 +112,6 @@ def read_computer(home, profile, memory, *, verify_image=False):
         expected = operator_values(profile.store_id, profile.authority.instance_id, memory.digest, digest)
         if canonical_json(payload) != canonical_json(expected):
             raise ValueError()
-        if verify_image:
-            runtime = ordinary_directory(runtime)
-            # Check the tree before changing ACLs. An image with aliases is
-            # never eligible for staging or execution.
-            if image_digest(runtime) != digest:
-                raise ValueError()
-            grant_read(runtime)
     except (OSError, SandboxError, TypeError, ValueError, KeyError, RecursionError):
         raise ProfileError("invalid_computer_file") from None
     return ComputerBinding(sha256(canonical_json(expected)).hexdigest(), profile.store_id,

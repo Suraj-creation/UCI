@@ -43,6 +43,17 @@ type RunEvent = {
 }
 type Artifact = { name: 'reading-report.txt'; sha256: string; bytes: number }
 type Report = { run_id: string; readable: boolean; artifact: Artifact }
+type Runtime = {
+  runtime_id: 'windows_appcontainer_worksheet'
+  browser_version: string
+  windows_build: number
+  image_sha256: string
+  policy_version: 'closed_worksheet_v1'
+  network_policy: 'sealed_fixture'
+  qualified_capabilities: string[]
+  qualification: string
+  available: boolean
+}
 export type ComputerRun = {
   run_id: string
   revision: number
@@ -67,10 +78,13 @@ export type ComputerView = {
   can_start: boolean
   run: ComputerRun | null
   previous_reports: Report[]
+  runtime: Runtime
+  missing_capabilities: string[]
+  start_blocked: string | null
 }
 
 export type ComputerAction =
-  | { operation: 'start' }
+  | { operation: 'start'; expected_runtime: string }
   | { operation: 'takeover' | 'cancel' | 'withdraw'; run_id: string }
   | {
       operation: 'fill'
@@ -100,6 +114,27 @@ const stage = one(...stages)
 const action = one(...actions)
 const readingWindow = one(...windows)
 const operation = one('start', 'takeover', 'cancel', 'withdraw', 'fill', 'generate')
+const worksheetCapabilities = [
+  'browser_semantic', 'scoped_files', 'owner_takeover', 'stop_witness', 'same_host_recovery',
+  'artifact_export',
+] as const
+const capability = one(
+  ...worksheetCapabilities, 'browser_visual', 'desktop_observation', 'desktop_input', 'terminal',
+  'live_read_only_web', 'persistent_profile', 'profile_handoff', 'agent_resume',
+  'hostile_workload_isolation', 'workspace_disk_quota'
+)
+const runtime = object<Runtime>({
+  runtime_id: one('windows_appcontainer_worksheet'),
+  browser_version: text(1, 32),
+  windows_build: positive,
+  image_sha256: digest,
+  policy_version: one('closed_worksheet_v1'),
+  network_policy: one('sealed_fixture'),
+  qualified_capabilities: value => Array.isArray(value) && value.length === worksheetCapabilities.length &&
+    worksheetCapabilities.every(required => value.includes(required)),
+  qualification: digest,
+  available: bool,
+})
 const event = object<RunEvent>({
   sequence: positive,
   status,
@@ -136,6 +171,9 @@ const view = object<ComputerView>({
   can_start: bool,
   run: nullable(run),
   previous_reports: list(object<Report>({ run_id: uuid, readable: bool, artifact }), 3),
+  runtime,
+  missing_capabilities: list(capability, 16),
+  start_blocked: nullable(text(1, 80)),
 })
 const receipt = object<Receipt>({
   command_id: uuid,
@@ -212,11 +250,12 @@ export const computerAccessDenied = (error: unknown) =>
   error instanceof ReadFailure && (error.status === 401 || error.status === 403)
 
 export async function readComputer(owner: BrowserOwner, id: string, signal: AbortSignal) {
-  const reply = await request(owner, id, '', signal)
+  const reply = await request(owner, id, '/runtime', signal)
   if (!reply.ok) throw new ReadFailure(reply.status, 'computer_read_failed')
   const value: unknown = await reply.json()
   if (!view(value) || value.responsibility_id !== id) return fail()
   if (value.run?.status === 'owner_control' && value.run.mode !== 'owner') return fail()
+  if (value.can_start && (value.read_only || !value.runtime.available || value.start_blocked !== null || value.missing_capabilities.length)) return fail()
   return value
 }
 

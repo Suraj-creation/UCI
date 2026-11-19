@@ -52,6 +52,9 @@ async def test_level_7_has_no_computer_authority(occurrence_surface):
     result = await client.get(parent + "/computer", headers=headers)
     assert result.status_code == 404
     assert result.json()["error"]["code"] == "computer_unsupported"
+    result = await client.get(parent + "/computer/runtime", headers=headers)
+    assert result.status_code == 404
+    assert result.json()["error"]["code"] == "computer_unsupported"
 
 
 @windows_image
@@ -67,6 +70,24 @@ async def test_automatic_report_charged_with_scoped_withdrawal_and_exact_memory_
     assert initial["run"] is None and initial["can_start"]
     assert (await client.get(path, headers=outsider)).status_code == 404
     assert (await client.get(path)).status_code == 403
+    assert "runtime" not in initial
+    runtime_path = path + "/runtime"
+    selection = await read(client, runtime_path, headers)
+    qualified = selection["runtime"]
+    assert qualified["available"] and qualified["network_policy"] == "sealed_fixture"
+    assert qualified["browser_version"] == "143.0.7499.4"
+    assert selection["can_start"] and selection["missing_capabilities"] == []
+    assert (await client.get(runtime_path, headers=outsider)).status_code == 404
+    denied = await read(client, runtime_path + "?requires=terminal&requires=desktop_input", headers)
+    assert denied["missing_capabilities"] == ["desktop_input", "terminal"]
+    assert not denied["can_start"]
+    for fields, code in (
+        ({"requires": ["terminal"]}, "computer_capability_unqualified"),
+        ({"expected_runtime": "0" * 64}, "computer_runtime_changed"),
+    ):
+        reply = await send(client, path, headers, command(initial, "start", **fields), 409)
+        assert reply["error"]["code"] == code
+    assert (await read(client, path, headers))["run"] is None
     start = command(initial, "start")
     accepted = await send(client, path, headers, start)
     assert accepted["run_id"] == start["command_id"]
@@ -103,7 +124,23 @@ async def test_automatic_report_charged_with_scoped_withdrawal_and_exact_memory_
     await send(client, path, headers, command(final, "withdraw", run_id=run["run_id"]))
     assert (await client.get(asset, headers=headers)).status_code == 404
     assert (await read(client, path, headers))["run"]["artifact"] is None
+    await occurrence_surface.owner.close()
+    runtime = occurrence_surface.db.parents[1] / "aven-computer/runtime"
+    unavailable = runtime.with_name("test-runtime-unavailable")
+    runtime.rename(unavailable)
+    try:
+        await occurrence_surface.restart()
+        degraded = await read(client, runtime_path, headers)
+        assert not degraded["runtime"]["available"] and not degraded["can_start"]
+        assert degraded["start_blocked"] == "computer_runtime_unavailable"
+        rejected = await send(client, path, headers, command(initial, "start"), 503)
+        assert rejected["error"]["code"] == "computer_runtime_unavailable"
+        assert await read(client, path + "/commands/" + start["command_id"], headers) == accepted
+        assert (await send(client, path, headers, start))["duplicate"]
+    finally:
+        unavailable.rename(runtime)
     await occurrence_surface.restart()
+    assert (await read(client, runtime_path, headers))["runtime"]["available"]
     assert (await client.get(asset, headers=headers)).status_code == 404
     assert len(await recall(client, memory, headers, "reading")) == 1
 
@@ -150,6 +187,7 @@ async def test_takeover_waits_for_real_profile_cleanup_discards_late_step_and_re
 
     owner = await wait_run(client, path, headers, "owner_control", "blank")
     assert list(scratch.iterdir()) == []
+
     assert owner["run"]["mode"] == "owner"
     await send(client, path, headers, stale, 409)
     fill = command(owner, "fill", run_id=run["run_id"], expected_revision=owner["run"]["revision"],
@@ -164,3 +202,87 @@ async def test_takeover_waits_for_real_profile_cleanup_discards_late_step_and_re
         b"Reading room: Owner reading room\nWindow: afternoon\n"
     )
     assert list(scratch.iterdir()) == []
+
+@windows_image
+@pytest.mark.asyncio
+@pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
+async def test_browser_input_rechecks_the_canonical_registration_after_reservation(occurrence_surface, monkeypatch):
+    from deeptutor.services.responsibility.computer_browser import _Pipe
+    from deeptutor.services.responsibility.config import ProfileError
+
+    client = occurrence_surface.client
+    headers = await reviewed(client)
+    _, parent, _ = await admitted(client, headers)
+    path = parent + "/computer"
+    marked, denied = threading.Event(), threading.Event()
+    original = occurrence_surface.owner._check_registration
+    original_open = _Pipe.open
+
+    def mark_before_browser(pipe):
+        marked.set()
+        original_open(pipe)
+
+    def lost_binding(profile):
+        if threading.current_thread().name == "responsibility-computer-step" and marked.is_set():
+            denied.set()
+            raise ProfileError("memory_binding_mismatch")
+        return original(profile)
+
+    monkeypatch.setattr(_Pipe, "open", mark_before_browser)
+    monkeypatch.setattr(occurrence_surface.owner, "_check_registration", lost_binding)
+    await send(client, path, headers, command(await read(client, path, headers), "start"))
+    stopped = await wait_run(client, path, headers, "failed", "blank")
+    assert denied.is_set()
+    assert stopped["run"]["reason"] == "step_unconfirmed"
+    assert stopped["run"]["artifact"] is None
+
+
+@windows_image
+@pytest.mark.asyncio
+@pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
+async def test_replacement_reaps_original_scratch_with_the_image_unavailable(occurrence_surface, monkeypatch):
+    from deeptutor.services.responsibility.computer_browser import ComputerResult, _Pipe
+    from deeptutor.services.responsibility.computer_sandbox import SandboxError, SandboxJob
+
+    client = occurrence_surface.client
+    headers = await reviewed(client)
+    _, parent, _ = await admitted(client, headers)
+    path = parent + "/computer"
+    base = occurrence_surface.db.parents[1] / "aven-computer"
+    observed = threading.Event()
+    original_open = _Pipe.open
+
+    def hold_until_fenced(pipe):
+        original_open(pipe)
+        observed.set()
+        for _ in range(400):
+            if pipe.cancelled():
+                return
+            threading.Event().wait(0.025)
+        raise SandboxError("fixture_fence_not_observed")
+
+    def fail_cleanup(_):
+        raise SandboxError("injected_cleanup_failure")
+
+    monkeypatch.setattr(_Pipe, "open", hold_until_fenced)
+    current_runtime = occurrence_surface.owner._computer_runtime.runtime
+    with monkeypatch.context() as faults:
+        faults.setattr(SandboxJob, "clean", fail_cleanup)
+        faults.setattr(current_runtime, "reap", lambda _: ComputerResult(False, False, None, "cleanup_unconfirmed"))
+        started = await send(client, path, headers, command(await read(client, path, headers), "start"))
+        assert await asyncio.to_thread(observed.wait, 12)
+        await occurrence_surface.owner.close()
+    assert len(list((base / "work").iterdir())) == 1
+
+    (base / "runtime").rename(base / "test-runtime-unavailable")
+    try:
+        await occurrence_surface.restart()
+        view = await read(client, path + "/runtime", headers)
+        assert not view["runtime"]["available"] and not view["can_start"]
+        assert view["run"]["run_id"] == started["run_id"]
+        assert view["run"]["status"] == "interrupted"
+        assert view["run"]["reason"] == "owner_restart_outcome_unknown"
+        assert list((base / "work").iterdir()) == []
+        assert await read(client, path + "/commands/" + started["command_id"], headers) == started
+    finally:
+        (base / "test-runtime-unavailable").rename(base / "runtime")

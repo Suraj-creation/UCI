@@ -13,6 +13,51 @@ import pytest
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows AppContainer required")
 
 
+def test_browser_close_hint_failure_still_reaps_the_job(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from deeptutor.services.responsibility import computer_browser
+    from deeptutor.services.responsibility.computer_sandbox import SandboxError
+
+    stopped = []
+
+    def close_hint(_):
+        raise SandboxError("assignment_incomplete")
+
+    job = SimpleNamespace(
+        scratch=tmp_path, launch=lambda *args, **kwargs: None,
+        write=close_hint, stop=lambda: stopped.append(True),
+    )
+    monkeypatch.setattr(computer_browser, "SandboxJob", lambda *_: job)
+    monkeypatch.setattr(computer_browser._Pipe, "open", lambda _: None)
+    assignment = SimpleNamespace(job_id=str(uuid4()), action="open")
+    result = computer_browser.run_browser_step(
+        tmp_path / "browser.exe", tmp_path, assignment, permit=None, cancelled=lambda: False,
+    )
+    assert stopped == [True]
+    assert result.cleaned and result.succeeded
+
+
+def test_failed_profile_creation_does_not_delete_an_unowned_profile(tmp_path, monkeypatch):
+    from deeptutor.services.responsibility import computer_sandbox
+
+    def refuse_profile(_):
+        raise computer_sandbox.SandboxError("profile_create_failed")
+
+    deleted = []
+    monkeypatch.setattr(computer_sandbox, "_create_profile", refuse_profile)
+    monkeypatch.setattr(computer_sandbox, "_delete_profile", deleted.append)
+    job_id = uuid4()
+    job = computer_sandbox.SandboxJob(tmp_path / job_id.hex, job_id)
+    try:
+        with pytest.raises(computer_sandbox.SandboxError, match="profile_create_failed"):
+            job.launch(tmp_path / "not_launched.exe", [], b"")
+    finally:
+        job.stop()
+    assert deleted == []
+    assert not job.scratch.exists()
+
+
 def test_appcontainer_denies_host_file_and_loopback_and_reaps_job(tmp_path, monkeypatch):
     import shutil
 

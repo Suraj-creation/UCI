@@ -38,7 +38,7 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   page,
   playwright,
 }, info) => {
-  test.setTimeout(220_000)
+  test.setTimeout(260_000)
   page.setDefaultTimeout(30_000)
   const backend = process.env.N8_EVALUATION_BACKEND!
   const home = process.env.DEEPTUTOR_HOME!
@@ -150,19 +150,43 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   const panel = page.getByRole('region', { name: 'Computer supervision' })
   const control = (name: string) => panel.getByRole('button', { name, exact: true })
   const gate = join(home, 'n8-observe-step')
-  writeFileSync(gate, '', { flag: 'wx' })
   let takeoverId = ''
   let lostCode = 0
+  let withheldReceipt = true
+  let takeoverPosts = 0
+  const runtime = (await read(computer + '/runtime')).runtime
+  expect(runtime).toMatchObject({
+    runtime_id: 'windows_appcontainer_worksheet',
+    available: true,
+    browser_version: '143.0.7499.4',
+    network_policy: 'sealed_fixture',
+  })
+  writeFileSync(gate, '', { flag: 'wx' })
   try {
     await expect(async () => {
       if (await retryLoading.isVisible()) await retryLoading.click()
       await expect(control('Start sandbox run')).toBeEnabled({ timeout: 3_000 })
     }).toPass({ timeout: 45_000 })
+    const runtimeDetails = panel.getByText('Runtime and capabilities', { exact: true })
+    await runtimeDetails.focus()
+    await page.keyboard.press('Enter')
+    await expect(panel.getByText(/Windows AppContainer · Chromium 143\.0\.7499\.4/)).toBeVisible()
+    await expect(panel.getByText(/The sealed|the sealed worksheet origin/)).toBeVisible()
+    await expect(panel.getByText(/no live web, native desktop, interactive terminal/)).toBeVisible()
+    expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+    await info.attach('worksheet-runtime', { body: await panel.screenshot(), contentType: 'image/png' })
+    await page.route(
+      url => !!takeoverId && url.pathname === computer + '/commands/' + takeoverId,
+      route => withheldReceipt ? route.abort('failed') : route.continue()
+    )
     await page.route(
       url => url.pathname === computer + '/commands',
       async route => {
         const body = route.request().postDataJSON()
+        if (body?.command?.operation === 'start')
+          expect(body.command.expected_runtime).toBe(runtime.qualification)
         if (body?.command?.operation !== 'takeover') return route.continue()
+        takeoverPosts++
         takeoverId = body.command_id
         const response = await route.fetch()
         lostCode = response.status()
@@ -175,20 +199,21 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
       timeout: 25_000,
     })
     await control('Take over').click()
-    await expect(async () => {
-      if (await retryLoading.isVisible()) await retryLoading.click()
-      if (await control('Check original receipt').isVisible())
-        await control('Check original receipt').click()
-      await expect(panel.getByText('Owner control confirmed', { exact: true }).first()).toBeVisible(
-        {
-          timeout: 2_000,
-        }
-      )
-    }).toPass({ timeout: 45_000 })
+    await expect(control('Check original receipt')).toBeEnabled({ timeout: 25_000 })
+    await expect(panel.getByText(/command result is unknown/)).toBeVisible()
+    withheldReceipt = false
+    const lookup = page.waitForResponse(response =>
+      new URL(response.url()).pathname === computer + '/commands/' + takeoverId && response.ok()
+    )
+    await control('Check original receipt').click()
+    expect(await (await lookup).json()).toMatchObject({ command_id: takeoverId, operation: 'takeover' })
+    await expect(panel.getByRole('status').filter({ hasText: 'Owner control confirmed' })).toBeVisible()
+    await expect(control('Check original receipt')).toHaveCount(0)
   } finally {
     unlinkSync(gate)
   }
   expect(lostCode).toBe(200)
+  expect(takeoverPosts).toBe(1)
   const original = await read(computer + '/commands/' + takeoverId)
   expect(original.operation).toBe('takeover')
   const afterTakeover = await read(computer)
@@ -200,7 +225,11 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   expect(
     afterTakeover.run.events.some((event: { status: string }) => event.status === 'stopping')
   ).toBeTruthy()
-  await panel.getByLabel('Report draft', { exact: true }).fill('Owner reading room')
+  const draft = panel.getByLabel('Report draft', { exact: true })
+  await draft.focus()
+  await draft.fill('Owner reading room')
+  await page.keyboard.press('Tab')
+  await expect(panel.getByLabel('Reading window', { exact: true })).toBeFocused()
   await panel.getByLabel('Reading window', { exact: true }).selectOption('afternoon')
   await control('Save form').click()
   await expect(panel.getByRole('status').filter({ hasText: 'Form saved' })).toBeVisible({
@@ -229,6 +258,25 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   await expect(control('Download report')).toHaveCount(0, { timeout: 25_000 })
   expect((await context.request.get(backend + scoped(asset), { headers })).status()).toBe(404)
 
+  // A separate run starts from the blank logical checkpoint after the prior
+  // holder completed. Cancel it with an actual browser process reserved.
+  writeFileSync(gate, '', { flag: 'wx' })
+  try {
+    await control('Start sandbox run').click()
+    await expect(panel.getByRole('status').filter({ hasText: 'Executing' })).toBeVisible()
+    await control('Cancel run').click()
+    await expect(panel.getByRole('status').filter({ hasText: 'Cancelled' })).toBeVisible({ timeout: 30_000 })
+  } finally {
+    unlinkSync(gate)
+  }
+  const cancelled = (await read(computer)).run
+  expect(cancelled.run_id).not.toBe(finished.run.run_id)
+  expect(cancelled).toMatchObject({ status: 'cancelled', stage: 'blank', artifact: null })
+  await expect(control('Take over')).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('deeptutor:language', { detail: { language: 'de' } })))
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de', { timeout: 25_000 })
+  await expect(page.getByRole('region', { name: 'Computer überwachen' }).getByText('Laufzeit und Funktionen')).toBeVisible({ timeout: 25_000 })
+
   const outsider = await playwright.request.newContext({ baseURL: backend })
   try {
     const { username, password } = fixture.bob
@@ -249,6 +297,9 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
       report: finished.run.artifact.sha256,
       ownerRestart: true,
       withdrawn: true,
+      cancelled: true,
+      runtimeQualification: runtime.qualification,
+      locale: 'de',
       browserEgress: offOrigin.length,
     })
   )

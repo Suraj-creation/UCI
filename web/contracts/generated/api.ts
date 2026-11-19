@@ -7687,6 +7687,23 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/responsibilities/v1/responsibilities/{responsibility_id}/computer/runtime": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Runtime */
+    readonly get: operations["responsibility_v1_computer_runtime_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/responsibilities/v1/responsibilities/{responsibility_id}/memory": {
     readonly parameters: {
       readonly query?: never;
@@ -13318,10 +13335,100 @@ export interface components {
       /** Run Id */
       readonly run_id: string;
     };
+    /** ComputerRuntimeStatus */
+    readonly ComputerRuntimeStatus: {
+      /** Available */
+      readonly available: boolean;
+      /** Browser Version */
+      readonly browser_version: string;
+      /** Image Sha256 */
+      readonly image_sha256: string;
+      /**
+       * Network Policy
+       * @constant
+       */
+      readonly network_policy: "sealed_fixture";
+      /**
+       * Policy Version
+       * @constant
+       */
+      readonly policy_version: "closed_worksheet_v1";
+      /** Qualification */
+      readonly qualification: string;
+      /** Qualified Capabilities */
+      readonly qualified_capabilities: readonly (
+        | "browser_semantic"
+        | "scoped_files"
+        | "owner_takeover"
+        | "stop_witness"
+        | "same_host_recovery"
+        | "artifact_export"
+        | "browser_visual"
+        | "desktop_observation"
+        | "desktop_input"
+        | "terminal"
+        | "live_read_only_web"
+        | "persistent_profile"
+        | "profile_handoff"
+        | "agent_resume"
+        | "hostile_workload_isolation"
+        | "workspace_disk_quota"
+      )[];
+      /**
+       * Runtime Id
+       * @constant
+       */
+      readonly runtime_id: "windows_appcontainer_worksheet";
+      /** Windows Build */
+      readonly windows_build: number;
+    };
+    /** ComputerRuntimeView */
+    readonly ComputerRuntimeView: {
+      /** Can Start */
+      readonly can_start: boolean;
+      /** Control Version */
+      readonly control_version: number;
+      /** Missing Capabilities */
+      readonly missing_capabilities: readonly (
+        | "browser_semantic"
+        | "scoped_files"
+        | "owner_takeover"
+        | "stop_witness"
+        | "same_host_recovery"
+        | "artifact_export"
+        | "browser_visual"
+        | "desktop_observation"
+        | "desktop_input"
+        | "terminal"
+        | "live_read_only_web"
+        | "persistent_profile"
+        | "profile_handoff"
+        | "agent_resume"
+        | "hostile_workload_isolation"
+        | "workspace_disk_quota"
+      )[];
+      /** Previous Reports */
+      readonly previous_reports: readonly components["schemas"]["ComputerReport"][];
+      /** Read Only */
+      readonly read_only: boolean;
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      readonly run: components["schemas"]["ComputerRun"] | null;
+      readonly runtime: components["schemas"]["ComputerRuntimeStatus"];
+      /** Scope Version */
+      readonly scope_version: number;
+      /** Start Blocked */
+      readonly start_blocked: string | null;
+    };
     /** ComputerStart */
     readonly ComputerStart: {
       /** Expected Control Version */
       readonly expected_control_version: number;
+      /**
+       * Expected Runtime
+       * @default null
+       */
+      readonly expected_runtime: string | null;
       /** Expected Scope Version */
       readonly expected_scope_version: number;
       /**
@@ -13329,6 +13436,30 @@ export interface components {
        * @enum {string}
        */
       readonly operation: "start";
+      /**
+       * Requires
+       * @default null
+       */
+      readonly requires:
+        | readonly (
+            | "browser_semantic"
+            | "scoped_files"
+            | "owner_takeover"
+            | "stop_witness"
+            | "same_host_recovery"
+            | "artifact_export"
+            | "browser_visual"
+            | "desktop_observation"
+            | "desktop_input"
+            | "terminal"
+            | "live_read_only_web"
+            | "persistent_profile"
+            | "profile_handoff"
+            | "agent_resume"
+            | "hostile_workload_isolation"
+            | "workspace_disk_quota"
+          )[]
+        | null;
     };
     /** ComputerView */
     readonly ComputerView: {
@@ -20416,6 +20547,10 @@ export type SchemaComputerReport = components["schemas"]["ComputerReport"];
 export type SchemaComputerRun = components["schemas"]["ComputerRun"];
 export type SchemaComputerRunControl =
   components["schemas"]["ComputerRunControl"];
+export type SchemaComputerRuntimeStatus =
+  components["schemas"]["ComputerRuntimeStatus"];
+export type SchemaComputerRuntimeView =
+  components["schemas"]["ComputerRuntimeView"];
 export type SchemaComputerStart = components["schemas"]["ComputerStart"];
 export type SchemaComputerView = components["schemas"]["ComputerView"];
 export type SchemaConfigure = components["schemas"]["Configure"];
@@ -38796,6 +38931,111 @@ export interface operations {
         };
         content: {
           readonly "text/plain": string;
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_computer_runtime_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly dt_workspace?: string;
+        readonly requires?:
+          | readonly (
+              | "browser_semantic"
+              | "scoped_files"
+              | "owner_takeover"
+              | "stop_witness"
+              | "same_host_recovery"
+              | "artifact_export"
+              | "browser_visual"
+              | "desktop_observation"
+              | "desktop_input"
+              | "terminal"
+              | "live_read_only_web"
+              | "persistent_profile"
+              | "profile_handoff"
+              | "agent_resume"
+              | "hostile_workload_isolation"
+              | "workspace_disk_quota"
+            )[]
+          | null;
+      };
+      readonly header: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+        /** @description Required deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context": string;
+      };
+      readonly path: {
+        readonly responsibility_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ComputerRuntimeView"];
         };
       };
       /** @description Unauthorized */

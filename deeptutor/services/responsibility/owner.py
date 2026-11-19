@@ -342,7 +342,7 @@ class ResponsibilityOwner:
             u2 = read_u2(self._home, profile, effects)
             occurrences = read_occurrences(self._home, profile, u2)
             memory = read_memory(self._home, profile, occurrences)
-            computer = read_computer(self._home, profile, memory, verify_image=True)
+            computer = read_computer(self._home, profile, memory)
             if occurrences is not None and not callable(self._occurrence_clock):
                 raise OwnerError("occurrence_clock_unavailable")
             lifetime.bind(profile, registration, accounting, effects, u2, occurrences, memory, computer)
@@ -587,6 +587,8 @@ class ResponsibilityOwner:
             elif job.action in {"responsibility_accounting", "u2_view", "u2_history", "occurrence_view", "memory_view",
                                 "computer_view"}:
                 args = (*args, readonly)
+            if job.action in {"computer_view", "computer_command"}:
+                args = (*args, self._computer_runtime is not None and self._computer_runtime.available)
             with self._ledger_context():
                 try:
                     if job.action.startswith("effect_") and self._effects_runtime is not None:
@@ -1011,8 +1013,8 @@ class ResponsibilityOwner:
         return await self._submit("memory_receipt", proof, responsibility_id, command_id,
                                   reserved=True, reviewed_context=reviewed_context)
 
-    async def computer_view(self, proof, responsibility_id, reviewed_context):
-        return await self._submit("computer_view", proof, responsibility_id, reviewed_context=reviewed_context)
+    async def computer_view(self, proof, responsibility_id, reviewed_context, *, requires=None):
+        return await self._submit("computer_view", proof, responsibility_id, requires, reviewed_context=reviewed_context)
 
     async def computer_command(self, proof, responsibility_id, envelope, reviewed_context):
         return await self._submit("computer_command", proof, responsibility_id, envelope,
