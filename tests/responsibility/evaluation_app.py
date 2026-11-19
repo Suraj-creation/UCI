@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from hashlib import sha256
 import json
 import os
@@ -21,6 +22,7 @@ COMPANION_REPLY = "Deterministic evaluation reply. A test-only engine produced t
 # Slice 2 handoff fixture: the two registered synthetic planner workers.
 HANDOFF_WORKERS = ("w_alpha", "w_beta")
 U2_WORKERS = {"w_u2-" + stage: stage for stage in ("learning", "access", "synthesis", "challenge")}
+OCCURRENCE_CLOCK = "occurrence-clock"
 # Slice 3 accounting fixture (design §12, DESIGN DECISION 24): alice and bob share one payer,
 # carol has her own; the bootstrap admin is allowlisted but belongs to no payer.
 ACCOUNTING_PAYERS = (("p_shared", ("alice", "bob")), ("p_solo", ("carol",)))
@@ -35,7 +37,7 @@ def owned_home():
     return home
 
 
-def bootstrap(home, mode="responsibility", listener_port=None, accounting=False, effects=False, u2=False):
+def bootstrap(home, mode="responsibility", listener_port=None, accounting=False, effects=False, u2=False, *, n6=False):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
     from deeptutor.services import auth
@@ -73,11 +75,13 @@ def bootstrap(home, mode="responsibility", listener_port=None, accounting=False,
         fixture["carol"] = accounts[3]
         # The allowlisted account with no payer (admin role): its work is refused `payer_unresolved`.
         fixture["no_payer"] = accounts[0]
-        write_accounting_file(home, marker, {account["username"]: account["uid"] for account in accounts}, u2=u2)
+        write_accounting_file(home, marker, {account["username"]: account["uid"] for account in accounts}, u2=u2, n6=n6)
     if effects:
         binding = write_effects_file(home, marker)
         if u2:
-            write_u2_file(home, marker, binding)
+            u2_binding = write_u2_file(home, marker, binding)
+            if n6:
+                write_occurrence_file(home, marker, u2_binding)
     if mode == "companion":
         fixture["companion"] = seed_companion(accounts[1]["uid"])
     with (home / "browser-fixture.json").open("x", encoding="utf-8") as output:
@@ -117,7 +121,7 @@ def write_handoff_registration(home, marker, listener_port, *, u2=False):
     print("Wrote handoff registration for", list(workers), "port", listener_port)
 
 
-def write_accounting_file(home, marker, uids, *, u2=False):
+def write_accounting_file(home, marker, uids, *, u2=False, n6=False):
     """The operator act for a level 3 store: accounting.json (0600 in a 0700 directory).
 
     Written before the owner's first start, with the accepted evaluation numbers
@@ -133,7 +137,10 @@ def write_accounting_file(home, marker, uids, *, u2=False):
     path.parent.mkdir(mode=0o700, exist_ok=False)
     os.chmod(path.parent, 0o700)
     config = accounting_file(marker, registration, payers)
-    if u2:
+    if n6:
+        from deeptutor.services.responsibility.occurrence_config import PARENT_ATTEMPTS_LIMIT
+        config["parent"]["attempts"] = PARENT_ATTEMPTS_LIMIT
+    elif u2:
         from deeptutor.services.responsibility.u2_config import PARENT_ATTEMPTS_LIMIT
         config["parent"]["attempts"] = PARENT_ATTEMPTS_LIMIT
     private_file(path, config)
@@ -167,8 +174,32 @@ def write_u2_file(home, marker, binding):
     path = home / "data/system/aven-u2/u2.json"
     path.parent.mkdir(mode=0o700, exist_ok=False)
     os.chmod(path.parent, 0o700)
-    private_file(path, operator_values(marker["store_id"], marker["instance_id"], sha256(canonical_json(binding)).hexdigest()))
+    values = operator_values(marker["store_id"], marker["instance_id"], sha256(canonical_json(binding)).hexdigest())
+    private_file(path, values)
     print("Wrote fresh offline U2 binding", flush=True)
+    return values
+
+
+def write_occurrence_file(home, marker, u2_binding):
+    from deeptutor.services.responsibility.effects import canonical_json
+    from deeptutor.services.responsibility.occurrence_config import operator_values
+
+    path = home / "data/system/aven-occurrences/occurrences.json"
+    path.parent.mkdir(mode=0o700, exist_ok=False)
+    os.chmod(path.parent, 0o700)
+    u2_digest = sha256(canonical_json(u2_binding)).hexdigest()
+    private_file(path, operator_values(marker["store_id"], marker["instance_id"], u2_digest))
+    descriptor = os.open(home / OCCURRENCE_CLOCK, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="ascii") as clock:
+        clock.write("2024-01-14T08:59:00.000Z")
+    print("Wrote fresh closed occurrence binding", flush=True)
+
+
+def read_occurrence_clock(home):
+    now = datetime.fromisoformat((home / OCCURRENCE_CLOCK).read_text(encoding="ascii").strip())
+    if now.utcoffset() is None:
+        raise ValueError("The occurrence fixture clock must have a timezone")
+    return now.astimezone(UTC)
 
 
 def effects_faults(home, runtime, observations):
@@ -729,7 +760,7 @@ class CompanionPatches:
                          and module.ContextBuilder is builder)
 
 
-def make_app(home, mode="responsibility", observations=None, handoff=False, effects=False, u2=False):
+def make_app(home, mode="responsibility", observations=None, handoff=False, effects=False, u2=False, *, n6=False):
     import sqlite3
     from fastapi import Depends, FastAPI
     from deeptutor.api.routers import auth, responsibilities, task_board
@@ -742,9 +773,10 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
 
     system = load_system_settings()
     access = NativeResponsibilityAccess()
+    test_clock = {"occurrence_clock": lambda: read_occurrence_clock(home)} if n6 else {}
     owner = ResponsibilityOwner(
         home, system["responsibility_lifecycle"], native_enabled=access.enabled,
-        workers=system["backend_workers"], reload=False, access=access,
+        workers=system["backend_workers"], reload=False, access=access, **test_clock,
     )
     streams = StreamRegistry()
     marker = json.loads((home / "data/system/aven/evaluation.json").read_text())
@@ -903,6 +935,9 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
         from deeptutor.api.routers import responsibility_effects, responsibility_u2
         app.include_router(responsibility_effects.router)
         app.include_router(responsibility_u2.router)
+    if n6:
+        from deeptutor.api.routers import responsibility_occurrences
+        app.include_router(responsibility_occurrences.router)
     app.include_router(task_board.router, prefix="/api/task-board",
                        dependencies=[Depends(auth.require_learning_surface)])
 
@@ -959,7 +994,7 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
     return observed
 
 
-async def serve(home, port, mode="responsibility", handoff=False, effects=False, u2=False):
+async def serve(home, port, mode="responsibility", handoff=False, effects=False, u2=False, *, n6=False):
     import uvicorn
 
     (home / "server.pid").write_text(str(os.getpid()))
@@ -980,7 +1015,7 @@ async def serve(home, port, mode="responsibility", handoff=False, effects=False,
     if mode == "companion":
         app = make_app(home, mode, observations)
     elif handoff:
-        app = make_app(home, observations=observations, handoff=True, effects=effects, u2=u2)
+        app = make_app(home, observations=observations, handoff=True, effects=effects, u2=u2, n6=n6)
     else:
         app = make_app(home)
 
@@ -1032,7 +1067,10 @@ if __name__ == "__main__":
     # Slice 4: fresh-only effects binding and private deterministic fault seams.
     parser.add_argument("--effects", action="store_true")
     parser.add_argument("--u2", action="store_true")
+    parser.add_argument("--n6", action="store_true")
     args = parser.parse_args()
+    if args.n6:
+        args.u2 = True
     if args.u2:
         args.effects = True
     if args.effects:
@@ -1052,13 +1090,13 @@ if __name__ == "__main__":
     home = owned_home()
     if args.action == "bootstrap":
         if args.accounting:
-            bootstrap(home, args.mode, args.listener_port, accounting=True, effects=args.effects, u2=args.u2)
+            bootstrap(home, args.mode, args.listener_port, accounting=True, effects=args.effects, u2=args.u2, n6=args.n6)
         elif args.handoff:
             bootstrap(home, args.mode, args.listener_port)
         else:
             bootstrap(home, args.mode)
     elif args.handoff:
-        asyncio.run(serve(home, args.port, args.mode, handoff=True, effects=args.effects, u2=args.u2))
+        asyncio.run(serve(home, args.port, args.mode, handoff=True, effects=args.effects, u2=args.u2, n6=args.n6))
     else:
         asyncio.run(serve(home, args.port, args.mode))
 

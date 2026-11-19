@@ -18,6 +18,7 @@ import { useLifecycle } from './useLifecycle'
 import type { Summary } from './model'
 
 const EffectsSection = dynamic(() => import('./EffectsSection'))
+const OccurrencesSection = dynamic(() => import('./OccurrencesSection'))
 
 const historyKeys: Record<string, string> = {
   tracking_accepted: 'accepted',
@@ -250,6 +251,12 @@ function Workspace({ gate }: { gate: Qualified }) {
                     record={detail.record}
                     readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
                     startDisabled={controlDisabled}
+                  />
+                  <OccurrencesSection
+                    gate={gate}
+                    record={detail.record}
+                    readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
+                    writeDisabled={controlDisabled}
                   />
                   <section className="space-y-2">
                     <h3 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.history')}</h3>

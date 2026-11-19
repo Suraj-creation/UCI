@@ -18,10 +18,11 @@ PREFIX = "/api/responsibilities/v1"
 
 
 @asynccontextmanager
-async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluation"):
+async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluation", occurrence_clock=None):
     from deeptutor.api.routers import auth as auth_router
     from deeptutor.api.routers import responsibilities
     from deeptutor.api.routers import responsibility_effects
+    from deeptutor.api.routers import responsibility_occurrences
     from deeptutor.api.routers import responsibility_u2
     from deeptutor.app.container import NativeResponsibilityAccess
     from deeptutor.multi_user import identity
@@ -53,6 +54,7 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
         reload=False,
         native_enabled=access.enabled,
         access=access,
+        occurrence_clock=occurrence_clock,
     )
     app = FastAPI()
     app.state.application_container = SimpleNamespace(
@@ -62,6 +64,7 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
     app.add_middleware(WorkspaceActivityMiddleware)
     app.include_router(responsibilities.router)
     app.include_router(responsibility_effects.router)
+    app.include_router(responsibility_occurrences.router)
     app.include_router(responsibility_u2.router)
     await owner.start()
     try:

@@ -49,13 +49,14 @@ def _date(value):
 class EffectStore:
     def __init__(self, *, run, insert, error, accounting, binding, store_epoch, owner_incarnation,
                  profile_expiry, now, current_parent, current_instance, lease_ms, history_max,
-                 handoff_bytes, receipt_rows):
+                 handoff_bytes, receipt_rows, notice_refusal=None, notice_linked=None):
         self._run, self._insert, self._error = run, insert, error
         self.accounting, self.binding = accounting, binding
         self.store_epoch, self.owner_incarnation = store_epoch, owner_incarnation
         self.profile_expiry, self._now = profile_expiry, now
         self._current_parent, self._current_instance = current_parent, current_instance
         self.lease_ms, self.history_max, self.handoff_bytes, self.receipt_rows = lease_ms, history_max, handoff_bytes, receipt_rows
+        self._notice_refusal, self._notice_linked = notice_refusal, notice_linked
 
     @staticmethod
     def _uuid():
@@ -144,6 +145,8 @@ class EffectStore:
         if permission and (not permission["forward_active"] or permission["scope_version"] != record.scope_version
                            or _date(self._now()) >= _date(permission["forward_expires_at"])):
             return "permission_not_current"
+        if permission and self._notice_refusal is not None:
+            return self._notice_refusal(permission["intent_id"])
         return None
 
     def _target_valid(self, account, draft):
@@ -221,6 +224,8 @@ class EffectStore:
                 return dict(outcome=original.outcome, reason=original.reason, intent_id=original.intent_id, generation=original.generation)
         else:
             old = self.intent(key, command.intent_id)
+            if self._notice_linked is not None and self._notice_linked(old["intent_id"]):
+                return dict(reason="occurrence_notice_immutable")
             if old["generation"] != command.expected_generation:
                 return dict(reason="stale_intent_generation")
             if self._run("SELECT 1 FROM effect_attempts WHERE intent_id=?", (old["intent_id"],)):
@@ -657,7 +662,11 @@ class EffectStore:
             return None
         if type(owner_fence) is not int or not 1 <= owner_fence <= MAX_INTEGER:
             raise ValueError("current owner fence required")
-        if self._forward_refusal(record, permission) or not self._authority_matches(authority, key, record, action, approval, permission, approved=True):
+        if self._forward_refusal(record, permission):
+            if self._notice_linked is not None and self._notice_linked(intent["intent_id"]):
+                self.needs_fresh_review(action_id)
+            return None
+        if not self._authority_matches(authority, key, record, action, approval, permission, approved=True):
             return None
         if not self.receiver_state().initialized or self._operational_refusal(extra_bytes=8192, extra_rows=6):
             return None

@@ -11,7 +11,7 @@ from __future__ import annotations
 import base64
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, fields
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import platform
@@ -38,7 +38,7 @@ from .accounting_models import (
 from .effects_accounting import EffectAccounting
 from .effects import qualification_bound
 from .effects_config import EffectsBinding
-from .effects_models import CheckedNoHandoff, ProviderFact
+from .effects_models import CheckedNoHandoff, EffectCommandEnvelope, ProviderFact
 from .effects_schema import (
     EFFECT_PAYLOADS, EFFECT_RECORDS, _effect_anchor_statements, _effect_statements,
 )
@@ -95,6 +95,10 @@ from .models import (
     UUID4String,
     WorkspaceID,
 )
+from .occurrence_config import OccurrenceBinding, PARENT_ATTEMPTS_LIMIT as N6_PARENT_ATTEMPTS_LIMIT
+from .occurrence_policy import notice_draft
+from .occurrence_schema import N6_PAYLOADS, N6_RECORDS, occurrence_anchor_statements, occurrence_statements
+from .occurrence_store import OccurrenceStore
 
 _CURSOR_UID = TypeAdapter(NativeUID)
 _CURSOR_WORKSPACE = TypeAdapter(WorkspaceID)
@@ -303,6 +307,7 @@ def _levels():
         (_accounting_statements, _accounting_anchor_statements),  # 3: accounting file
         (_effect_statements, _effect_anchor_statements),  # 4: exact-action fake effects
         (u2_statements, u2_anchor_statements),
+        (occurrence_statements, occurrence_anchor_statements),
     )
 
 
@@ -314,8 +319,15 @@ def _level_steps(level):
 
 
 def _schema_statements(level=1):
-    return [statement for step, _ in _level_steps(level)
-            for statement in (step(u2=True) if level == 5 and step is _effect_statements else step())]
+    result = []
+    for step, _ in _level_steps(level):
+        if level >= 5 and step is _effect_statements:
+            result.extend(step(u2=True))
+        elif level == 6 and step is u2_statements:
+            result.extend(step(occurrences=True))
+        else:
+            result.extend(step())
+    return result
 
 
 def _anchor_statements(level):
@@ -620,6 +632,8 @@ class SQLiteLedger:
         accounting=None,
         effects=None,
         u2=None,
+        occurrences=None,
+        occurrence_clock=None,
         range_limit: int = MAX_INTEGER,
     ) -> SQLiteLedger:
         """`handoff` (a validated HandoffRegistration) selects schema level 2;
@@ -670,6 +684,16 @@ class SQLiteLedger:
                 store_id, authority.instance_id, effects.digest,
             ):
                 raise LedgerError("u2_binding_mismatch")
+        if occurrences is not None:
+            if u2 is None:
+                raise LedgerError("occurrences_require_u2")
+            if (not isinstance(occurrences, OccurrenceBinding)
+                or (occurrences.store_id, occurrences.instance_id, occurrences.u2_digest)
+                    != (store_id, authority.instance_id, u2.digest)
+                or accounting.terms.parent.attempts != N6_PARENT_ATTEMPTS_LIMIT):
+                raise LedgerError("occurrence_binding_mismatch")
+            if not callable(occurrence_clock):
+                raise LedgerError("occurrence_clock_unavailable")
         if type(range_limit) is not int or not 1 <= range_limit <= MAX_INTEGER:
             raise ValueError("range limit must be a finite positive integer")
         # Reuse strict UUID validation without accepting body-side authority.
@@ -707,10 +731,13 @@ class SQLiteLedger:
         self.handoff, self.accounting, self.range_limit = handoff, accounting, range_limit
         self.effects, self._effects = effects, None
         self.u2, self._u2 = u2, None
+        self.occurrences, self._occurrences = occurrences, None
+        self._occurrence_clock = occurrence_clock
         self.effect_report_limit = (min(range_limit, qualification_bound(limits.ledger_bytes))
                                     if effects is not None else None)
         self.terms = accounting.terms if accounting is not None else None
-        self.schema_version = 1 if handoff is None else 2 if accounting is None else 3 if effects is None else 4 if u2 is None else 5
+        self.schema_version = (6 if occurrences is not None else 5 if u2 is not None else 4 if effects is not None
+                               else 3 if accounting is not None else 2 if handoff is not None else 1)
         # Worker envelopes and hello answer at the store level's protocol.
         self.worker_protocol = "1.1" if accounting is not None else "1.0"
         self._closed = False
@@ -770,6 +797,8 @@ class SQLiteLedger:
                         self._run("INSERT INTO effect_runtime_meta VALUES (1,0,NULL,0)")
                     if u2 is not None:
                         self._run("INSERT INTO u2_binding VALUES (1,?)", (u2.digest,))
+                    if occurrences is not None:
+                        self._run("INSERT INTO n6_binding VALUES (1,?)", (occurrences.digest,))
             meta = self._read_meta(allow_uninitialized=initialize)
             if not meta[6]:
                 if not initialize or read_only:
@@ -784,6 +813,8 @@ class SQLiteLedger:
                         self._verify_effects_binding()
                     if u2 is not None:
                         self._verify_u2_binding()
+                    if occurrences is not None:
+                        self._verify_occurrence_binding()
                     anchored = _anchor_statements(self.schema_version)
                     for statement in _schema_statements(self.schema_version):
                         if statement not in anchored:
@@ -830,6 +861,9 @@ class SQLiteLedger:
                 if u2 is not None:
                     self._verify_u2_binding()
                     self._u2.verify()
+                if occurrences is not None:
+                    self._verify_occurrence_binding()
+                    self._occurrences.verify()
             if not read_only or u2 is None:
                 with self._transaction(write=True):
                     if u2 is not None:
@@ -1396,6 +1430,8 @@ class SQLiteLedger:
                     )
                 if self._u2 is not None:
                     self._u2.control((account, workspace, parent), current, operation.operation)
+                if self._occurrences is not None:
+                    self._occurrences.control((account, workspace, parent), current, operation.operation)
                 final_scope = plan.new_scope or accepted
                 current = ResponsibilitySummary(
                     responsibility_id=parent,
@@ -1614,7 +1650,8 @@ class SQLiteLedger:
         checkpoints = "FROM planning_checkpoints c WHERE c.assignment_id=t.assignment_id AND c.attempt_no=t.attempt_no"
         proposal = "EXISTS (SELECT 1 FROM planning_checkpoints c WHERE c.assignment_id=a.assignment_id AND c.kind='plan_proposal')"
         tables = (_HANDOFF_RECORDS + (_ACCOUNTING_RECORDS if self.accounting is not None else ())
-                  + (EFFECT_RECORDS if self.effects is not None else ()) + (U2_RECORDS if self.u2 is not None else ()))
+                  + (EFFECT_RECORDS if self.effects is not None else ()) + (U2_RECORDS if self.u2 is not None else ())
+                  + (N6_RECORDS if self.occurrences is not None else ()))
         recorded = " + ".join(f"(SELECT count(*) FROM {table})" for table in tables)
         effect_payload = "" if self.effects is None else "".join(
             f"-(SELECT coalesce(sum(length(CAST({column} AS BLOB))),0) FROM {table})"
@@ -1623,6 +1660,9 @@ class SQLiteLedger:
         if self.u2 is not None:
             effect_payload += "".join(f"-(SELECT coalesce(sum(length({column})),0) FROM {table})"
                                       for table, column in U2_PAYLOADS)
+        if self.occurrences is not None:
+            effect_payload += "".join(f"-(SELECT coalesce(sum(length(CAST({column} AS BLOB))),0) FROM {table})"
+                                      for table, column in N6_PAYLOADS)
         checks = (
             "SELECT count(*) FROM scope_versions s LEFT JOIN planning_assignments a ON a.account_id=s.account_id AND a.workspace_id=s.workspace_id AND a.responsibility_id=s.responsibility_id AND a.scope_version=s.scope_version WHERE a.assignment_id IS NULL",
             "SELECT (SELECT count(*) FROM planning_assignments)-(SELECT count(*) FROM scope_versions)",
@@ -1693,13 +1733,23 @@ class SQLiteLedger:
             owner_incarnation=self.owner_incarnation, profile_expiry=self.authority.evaluation_expires_at,
             now=lambda: self._now(), current_parent=self._current, current_instance=self._current_instance,
             lease_ms=self.handoff.limits.lease_ms, history_max=self.limits.history_max,
-            handoff_bytes=self.handoff.limits.handoff_bytes, receipt_rows=self.limits.receipt_rows)
+            handoff_bytes=self.handoff.limits.handoff_bytes, receipt_rows=self.limits.receipt_rows,
+            notice_refusal=self._occurrence_effect_refusal if self.occurrences is not None else None,
+            notice_linked=self._occurrence_effect_linked if self.occurrences is not None else None)
         if self.u2 is not None:
             self._u2 = U2Store(run=run, error=LedgerError, now=self._now, current=self._current,
                 payer=lambda account_id: self._pinned_resolution(account_id).payer_id, accounting=accounting,
                 binding=self.u2, incarnation=self.owner_incarnation, has_space=self._u2_space,
                 evaluation_expires_at=self.authority.evaluation_expires_at,
-                runtime=f'Python {platform.python_version()}; SQLite {sqlite3.sqlite_version}; store level 5')
+                runtime=f'Python {platform.python_version()}; SQLite {sqlite3.sqlite_version}; store level {self.schema_version}',
+                occurrence_authority=self._occurrence_work_refusal if self.occurrences is not None else None)
+        if self.occurrences is not None:
+            self._occurrences = OccurrenceStore(
+                run=run, error=LedgerError, now=self._now, clock=self._occurrence_clock,
+                current=lambda key: self._current(*key), u2=self._u2, has_space=self._u2_space,
+                binding=self.occurrences, fake_targets=self._occurrence_fake_targets,
+                evaluation_expires_at=self.authority.evaluation_expires_at,
+            )
 
     def _verify_accounting(self):
         """Recompute every accounting fact from the legs and rows (design §9).
@@ -3057,6 +3107,8 @@ class SQLiteLedger:
             return original
         self._storage_capacity()
         with self._u2_write():
+            if self._occurrences is not None and self._occurrences.before_manual_start(key):
+                raise LedgerError("u2_work_in_progress")
             return self._u2.start(key, command)
 
     def u2_receipt(self, actor, responsibility_id, command_id):
@@ -3128,6 +3180,96 @@ class SQLiteLedger:
         with self._u2_write(budget_ms=self.handoff.limits.worker_transaction_ms):
             self._current_instance(worker)
             return self._u2.checkpoint(candidate, worker, submission, denied=denied, leased=leased)
+
+    def _verify_occurrence_binding(self):
+        if self._run("SELECT digest FROM n6_binding WHERE singleton=1") != [(self.occurrences.digest,)]:
+            raise LedgerError("occurrence_binding_mismatch")
+
+    def _occurrence_check(self, actor=None, *, write=False):
+        self._check(actor)
+        if self._occurrences is None:
+            raise LedgerError("occurrences_unsupported")
+        self._verify_occurrence_binding()
+        if write:
+            self._handoff_writable()
+            self._window_open()
+
+    def occurrence_view(self, actor, responsibility_id, read_only):
+        self._occurrence_check(actor)
+        with self._transaction(write=False):
+            return self._occurrences.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only=read_only)
+
+    def occurrence_receipt(self, actor, responsibility_id, command_id):
+        self._occurrence_check(actor)
+        with self._transaction(write=False):
+            return self._occurrences.result((actor.principal_id, actor.workspace_id, responsibility_id), command_id)
+
+    def occurrence_command(self, actor, responsibility_id, envelope):
+        self._occurrence_check(actor, write=True)
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
+        with self._transaction(write=False):
+            original = self._occurrences.original(key, envelope)
+        if original is not None:
+            return original
+        self._storage_capacity()
+        with self._u2_write():
+            def prepare_fake(**fields):
+                return self._prepare_occurrence_fake(actor, **fields)
+
+            return self._occurrences.command(key, envelope, prepare_fake=prepare_fake)
+
+    def occurrence_candidates(self, cursor):
+        self._occurrence_check()
+        with self._transaction(write=False, budget_ms=self.handoff.limits.worker_transaction_ms):
+            return self._occurrences.tick_candidates(cursor)
+
+    def occurrence_tick(self, key, *, denied):
+        self._occurrence_check(write=True)
+        self._storage_capacity()
+        with self._u2_write(budget_ms=self.handoff.limits.worker_transaction_ms):
+            return self._occurrences.tick(key, denied=denied)
+
+    def _occurrence_work_refusal(self, run_id):
+        return self._occurrences.work_refusal(run_id)
+
+    def _occurrence_effect_refusal(self, intent_id):
+        return self._occurrences.effect_refusal(intent_id)
+
+    def _occurrence_effect_linked(self, intent_id):
+        return self._occurrences.effect_linked(intent_id)
+
+    def effect_notice_current(self, intent_id):
+        if self._occurrences is None:
+            return True
+        self._occurrence_check()
+        with self._transaction(write=False):
+            return self._occurrence_effect_refusal(intent_id) is None
+
+    def _occurrence_fake_targets(self, account_id):
+        return tuple({"target": entry.target, "audience": entry.audience} for entry in self.effects.targets
+                     if entry.account_id == account_id and entry.operation == "message.send")
+
+    def _prepare_occurrence_fake(self, actor, *, key, record, notice_id, digest, target, audience):
+        if {"target": target, "audience": audience} not in self._occurrence_fake_targets(actor.principal_id):
+            raise LedgerError("occurrence_target_not_supported")
+        self._verify_effects_binding()
+        now = datetime.fromisoformat(self._now())
+        cutoff = datetime.fromisoformat(self.authority.evaluation_expires_at)
+        forward = min(cutoff, now + timedelta(minutes=10)).isoformat()
+        recovery = min(cutoff, now + timedelta(minutes=20)).isoformat()
+        envelope = EffectCommandEnvelope.model_validate(dict(
+            protocol_version="1.0", command_id=str(uuid4()), command=dict(
+                operation="request_intent", request_id=str(uuid4()), permission_name="One N6 fake notice",
+                accept_preparation=True, expected_record_version=record.record_version,
+                expected_scope_version=record.scope_version, expected_control_version=record.control_version,
+                forward_expires_at=forward, recovery_expires_at=recovery,
+                draft=notice_draft(notice_id, digest, target, audience),
+            ),
+        ))
+        result = self._effects.command(actor, key[2], envelope)
+        if result.outcome != "applied" or result.intent_id is None:
+            raise LedgerError("occurrence_fake_preparation_unavailable")
+        return result.intent_id
 
     def _effect_check(self, *, actor=None, worker=None, write=False):
         self._check(actor)

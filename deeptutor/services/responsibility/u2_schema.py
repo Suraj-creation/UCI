@@ -1,4 +1,4 @@
-"""Level-5-only durable U2 state; levels 1–4 keep their original DDL."""
+"""Durable U2 state for Level 5 and later, with occurrence lineage at Level 6."""
 
 from .u2_config import ATTEMPT_OVERHEAD, ATTEMPTS_PER_STAGE, PAYLOAD_LIMITS, RUN_OVERHEAD
 
@@ -19,27 +19,33 @@ def _immutable(table):
             "BEGIN SELECT RAISE(ABORT, 'immutable'); END" for operation in ('UPDATE', 'DELETE')]
 
 
-def u2_statements():
+def u2_statements(*, occurrences=False):
+    occurrence_column = "occurrence_id TEXT REFERENCES n6_occurrences(occurrence_id),\n        " if occurrences else ""
+    run_unique = ("UNIQUE(occurrence_id)" if occurrences else
+                  "UNIQUE(account_id,workspace_id,responsibility_id,scope_version)")
+    occurrence_identity = "\n        OR NEW.occurrence_id IS NOT OLD.occurrence_id" if occurrences else ""
     return [
         *u2_anchor_statements(),
-        """CREATE TABLE u2_runs (
+        f"""CREATE TABLE u2_runs (
         run_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, workspace_id TEXT NOT NULL, responsibility_id TEXT NOT NULL,
         scope_version INTEGER NOT NULL, starting_control_version INTEGER NOT NULL, command_id TEXT NOT NULL,
-        snapshot BLOB NOT NULL CHECK(length(snapshot) BETWEEN 1 AND 32768),
+        {occurrence_column}snapshot BLOB NOT NULL CHECK(length(snapshot) BETWEEN 1 AND 32768),
         snapshot_sha256 TEXT NOT NULL CHECK(length(snapshot_sha256)=64),
         started_at TEXT NOT NULL, deadline_at TEXT NOT NULL,
         status TEXT NOT NULL CHECK(status IN ('queued','running','blocked','complete','cancelled')),
         reason TEXT, substantive TEXT CHECK(substantive IN ('fixture_supported','inconclusive')),
         CHECK((status='complete') = (substantive IS NOT NULL)),
         CHECK((status IN ('blocked','cancelled')) = (reason IS NOT NULL)),
-        UNIQUE(account_id,workspace_id,command_id), UNIQUE(account_id,workspace_id,responsibility_id,scope_version),
+        UNIQUE(account_id,workspace_id,command_id), {run_unique},
         FOREIGN KEY(account_id,workspace_id,responsibility_id,scope_version) REFERENCES scope_versions) STRICT""",
-        """CREATE TRIGGER u2_run_identity BEFORE UPDATE ON u2_runs
+        *(["CREATE UNIQUE INDEX u2_manual_scope ON u2_runs(account_id,workspace_id,responsibility_id,scope_version) "
+           "WHERE occurrence_id IS NULL"] if occurrences else []),
+        f"""CREATE TRIGGER u2_run_identity BEFORE UPDATE ON u2_runs
         WHEN OLD.status IN ('blocked','complete','cancelled') OR NEW.run_id<>OLD.run_id OR NEW.account_id<>OLD.account_id
         OR NEW.workspace_id<>OLD.workspace_id OR NEW.responsibility_id<>OLD.responsibility_id
         OR NEW.scope_version<>OLD.scope_version OR NEW.starting_control_version<>OLD.starting_control_version
         OR NEW.command_id<>OLD.command_id OR NEW.snapshot<>OLD.snapshot OR NEW.snapshot_sha256<>OLD.snapshot_sha256
-        OR NEW.started_at<>OLD.started_at OR NEW.deadline_at<>OLD.deadline_at
+        OR NEW.started_at<>OLD.started_at OR NEW.deadline_at<>OLD.deadline_at{occurrence_identity}
         BEGIN SELECT RAISE(ABORT,'immutable'); END""",
         """CREATE TRIGGER u2_run_no_delete BEFORE DELETE ON u2_runs
         BEGIN SELECT RAISE(ABORT,'immutable'); END""",

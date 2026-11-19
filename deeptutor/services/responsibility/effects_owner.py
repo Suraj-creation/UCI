@@ -177,16 +177,19 @@ class EffectsOwner:
                 detail = ledger.effect_detail(actor, rid, command.intent_id)
                 if self.before_lookup is not None:
                     self.before_lookup(admission)
+                recovery_deadline = min(_date(detail.permission.recovery_expires_at),
+                                        _date(owner.profile.authority.evaluation_expires_at))
+
                 def validate_lookup():
                     if (not CONTROL.owns_operation(owner) or ledger._connection.in_transaction
                         or not owner._native_enabled()
-                        or datetime.now(UTC) >= min(_date(detail.permission.recovery_expires_at),
-                                                  _date(owner.profile.authority.evaluation_expires_at))):
+                        or datetime.now(UTC) >= recovery_deadline):
                         return False
                     try:
                         self._current_profile(actor.principal_id)
                         with owner._recheck(actor.principal_id, actor.workspace_id, write=False):
-                            return True
+                            pass
+                        return datetime.now(UTC) < recovery_deadline
                     except Exception:
                         return False
                 try:
@@ -286,18 +289,25 @@ class EffectsOwner:
                         self._witnesses.pop(approval_id, None)
                         if self.after_admission is not None:
                             self.after_admission(admission)
+                        acceptance_deadline = _date(admission.expires_at)
+
                         def validate():
                             # Same G; no transaction spans a provider call. No
                             # asynchronous gap exists after this final check.
                             if (not CONTROL.owns_operation(owner) or owner._ledger._connection.in_transaction
                                 or not owner._native_enabled() or owner._monotonic() >= witness.deadline
-                                or datetime.now(UTC) >= _date(admission.expires_at)):
+                                or datetime.now(UTC) >= acceptance_deadline):
                                 return False
                             try:
                                 self._current_profile(account)
                                 with self._session(witness.proof, write=True) as final:
-                                    return (final.session_hash == witness.session_hash
-                                        and datetime.now(UTC) < _date(final.expires_at))
+                                    session_deadline = _date(final.expires_at)
+                                    if (final.session_hash != witness.session_hash
+                                        or datetime.now(UTC) >= session_deadline
+                                        or not owner._ledger.effect_notice_current(admission.intent_id)):
+                                        return False
+                                deadline = min(acceptance_deadline, session_deadline)
+                                return owner._monotonic() < witness.deadline and datetime.now(UTC) < deadline
                             except Exception:
                                 return False
                         handed = reservation.accept(admission, validate=validate)

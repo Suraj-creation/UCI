@@ -15,6 +15,7 @@ from pydantic import SecretStr, TypeAdapter
 from .effects import canonical_json
 from .effects_models import EffectTargetView
 from .models import NativeUID, UUID4String
+from .occurrence_config import PARENT_ATTEMPTS_LIMIT as N6_PARENT_ATTEMPTS_LIMIT
 from .u2_config import PARENT_ATTEMPTS_LIMIT
 
 REQUIRED_EFFECT_LIMITS = MappingProxyType({
@@ -55,7 +56,7 @@ class EffectsFileInvalid(ValueError):
         super().__init__("invalid_effects_file")
 
 
-def validate_effects(data, *, accounting, registration, u2=False) -> EffectsBinding:
+def validate_effects(data, *, accounting, registration, u2=False, occurrences=False) -> EffectsBinding:
     try:
         if not isinstance(data, dict) or set(data) != {
             "profile", "store_id", "instance_id", "accounting_digest", "receiver", "catalogue_version",
@@ -76,7 +77,8 @@ def validate_effects(data, *, accounting, registration, u2=False) -> EffectsBind
             != (terms.store_id, terms.instance_id, accounting.digest)
             or terms.registration_digest != registration.digest):
             raise ValueError()
-        if (terms.parent.attempts not in ((4, PARENT_ATTEMPTS_LIMIT) if u2 else (4,))
+        allowed_attempts = ((N6_PARENT_ATTEMPTS_LIMIT,) if occurrences else (4, PARENT_ATTEMPTS_LIMIT) if u2 else (4,))
+        if (terms.parent.attempts not in allowed_attempts
             or (terms.parent.checkpoint_bytes, terms.parent.fixture_units,
                 terms.parent.fixture_units_recovery_reserve) != (1048576, 40, 8)
             or (terms.attempt.attempts, terms.attempt.checkpoint_bytes, terms.attempt.fixture_units) != (1, 278528, 16)
@@ -126,7 +128,7 @@ def effects_path(home: Path) -> Path:
     return home / "data" / "system" / "aven-effects" / "effects.json"
 
 
-def read_effects(home, profile, registration, accounting, *, u2=False) -> EffectsBinding | None:
+def read_effects(home, profile, registration, accounting, *, u2=False, occurrences=False) -> EffectsBinding | None:
     # Local import avoids making the ledger's value-only binding import config,
     # which already imports the ledger's limit values.
     from .config import ProfileError, _finite, _qualify_operator_file, _unique
@@ -141,7 +143,8 @@ def read_effects(home, profile, registration, accounting, *, u2=False) -> Effect
         if len(raw) > 65536:
             raise ValueError()
         data = json.loads(raw, object_pairs_hook=_unique, parse_constant=_finite)
-        binding = validate_effects(data, accounting=accounting, registration=registration, u2=u2)
+        binding = validate_effects(data, accounting=accounting, registration=registration,
+                                   u2=u2, occurrences=occurrences)
         if (binding.store_id, binding.instance_id) != (profile.store_id, profile.authority.instance_id):
             raise ValueError()
         return binding

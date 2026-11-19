@@ -30,6 +30,9 @@ NEW_COMPONENTS = {
     "EffectsProtocolDocument", "EffectsView", "EffectActionHistory", "IntentSummary", "LookupEffect", "LookupView", "MessageSend",
     "PermissionView", "RejectEffect", "RenewReview", "RequestIntent", "ReviseIntent", "RevokePermission", "StopOutcomeChecks",
     "U2Artifact", "U2Assumptions", "U2Attempt", "U2Receipt", "U2RunHistory", "U2Verification", "U2View",
+    "Acknowledge", "Configure", "FakeNoticeView", "FakeTarget", "NoticeView", "OccurrenceEntry",
+    "OccurrenceEnvelope", "OccurrenceReceipt", "OccurrenceView", "PauseOccurrences", "PolicyView",
+    "PrepareFake", "ResumeOccurrences", "Revoke", "Schedule", "Signal",
 }
 EFFECT_PATHS = {
     "/api/responsibilities/v1/responsibilities/{id}/" + suffix for suffix in (
@@ -38,6 +41,10 @@ EFFECT_PATHS = {
 U2_PATHS = {
     "/api/responsibilities/v1/responsibilities/{responsibility_id}/u2" + suffix
     for suffix in ("", "/commands", "/commands/{command_id}", "/{run_id}", "/{run_id}/artifacts/{filename}")
+}
+OCCURRENCE_PATHS = {
+    "/api/responsibilities/v1/responsibilities/{responsibility_id}/occurrences" + suffix
+    for suffix in ("", "/commands", "/commands/{command_id}")
 }
 # SHA-256 of canonical JSON of the committed pre-Slice-2 openapi.json (566 paths,
 # 377 component schemas), and of its ResponsibilityProtocolDocument schema.
@@ -206,8 +213,8 @@ def test_openapi_existing_paths_and_components_unchanged():
             else:
                 assert response_schema["$ref"].endswith("/" + view)
             del document["paths"][path]
-        assert EFFECT_PATHS | U2_PATHS <= document["paths"].keys()
-        for path in EFFECT_PATHS | U2_PATHS:
+        assert EFFECT_PATHS | U2_PATHS | OCCURRENCE_PATHS <= document["paths"].keys()
+        for path in EFFECT_PATHS | U2_PATHS | OCCURRENCE_PATHS:
             del document["paths"][path]
         for name in NEW_COMPONENTS:
             del schemas[name]

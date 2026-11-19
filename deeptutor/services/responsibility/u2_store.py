@@ -1,5 +1,6 @@
 """U2 canonical transitions. The responsibility owner supplies the gate and transactions."""
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 import json
 from uuid import uuid4
@@ -23,7 +24,15 @@ from .u2_config import (
     PAYLOAD_LIMITS,
     RUN_OVERHEAD,
 )
-from .u2_models import U2Artifact, U2Assumptions, U2Attempt, U2Receipt, U2RunHistory, U2Verification, U2View
+from .u2_models import (
+    U2Artifact,
+    U2Assumptions,
+    U2Attempt,
+    U2Receipt,
+    U2RunHistory,
+    U2Verification,
+    U2View,
+)
 
 _KEY = 'account_id=? AND workspace_id=? AND responsibility_id=?'
 _ACTIVE = "status IN ('queued','running')"
@@ -43,11 +52,13 @@ def _waiting(record):
 
 class U2Store:
     def __init__(self, *, run, error, now, current, payer, accounting, binding, incarnation, has_space, runtime,
-                 evaluation_expires_at):
+                 evaluation_expires_at, occurrence_authority: Callable[[str], str | None] | None = None):
         self._run, self._error, self._now, self._current = run, error, now, current
         self._payer, self._accounting, self._binding, self._incarnation = payer, accounting, binding, incarnation
         self._has_space, self._runtime = has_space, runtime
         self._evaluation_cutoff = datetime.fromisoformat(evaluation_expires_at)
+        self._occurrence_authority = occurrence_authority
+        self._manual_only = ' AND occurrence_id IS NULL' if occurrence_authority is not None else ''
 
     def _record(self, key):
         record, _ = self._current(*key)
@@ -56,7 +67,12 @@ class U2Store:
         return record
 
     def _get_run(self, key, version):
-        rows = self._run(f"SELECT {','.join(_RUN)} FROM u2_runs WHERE {_KEY} AND scope_version=?", (*key, version))
+        rows = self._run(f"SELECT {','.join(_RUN)} FROM u2_runs WHERE {_KEY} AND scope_version=?{self._manual_only}",
+                         (*key, version))
+        return dict(zip(_RUN, rows[0], strict=True)) if rows else None
+
+    def _run_by_id(self, key, run_id):
+        rows = self._run(f"SELECT {','.join(_RUN)} FROM u2_runs WHERE {_KEY} AND run_id=?", (*key, run_id))
         return dict(zip(_RUN, rows[0], strict=True)) if rows else None
 
     def _deadline(self, run):
@@ -99,10 +115,10 @@ class U2Store:
         return {'snapshot': self._snapshot(run), 'checkpoints': {key: completed[key] for key in _DEPENDENCIES[stage]}}
 
     def verify(self):
-        for account, workspace, parent, version in self._run(
-            'SELECT account_id,workspace_id,responsibility_id,scope_version FROM u2_runs'
+        for account, workspace, parent, run_id in self._run(
+            'SELECT account_id,workspace_id,responsibility_id,run_id FROM u2_runs'
         ):
-            run = self._get_run((account, workspace, parent), version)
+            run = self._run_by_id((account, workspace, parent), run_id)
             self._snapshot(run)
             attempts = self._attempts(run['run_id'])
             completed = self._checkpoints(attempts)
@@ -135,14 +151,16 @@ class U2Store:
 
     def receipt(self, key, command_id):
         self._record(key)
-        rows = self._run(f'SELECT run_id,scope_version FROM u2_runs WHERE {_KEY} AND command_id=?', (*key, command_id))
+        rows = self._run(f'SELECT run_id,scope_version FROM u2_runs WHERE {_KEY} AND command_id=?{self._manual_only}',
+                         (*key, command_id))
         return U2Receipt(command_id=command_id, responsibility_id=key[2], scope_version=rows[0][1],
                          run_id=rows[0][0]) if rows else None
 
     def original(self, key, command):
         self._record(key)
-        rows = self._run('''SELECT responsibility_id,scope_version,starting_control_version,run_id FROM u2_runs
-                         WHERE account_id=? AND workspace_id=? AND command_id=?''', (*key[:2], command.command_id))
+        rows = self._run(f'''SELECT responsibility_id,scope_version,starting_control_version,run_id FROM u2_runs
+                         WHERE account_id=? AND workspace_id=? AND command_id=?{self._manual_only}''',
+                         (*key[:2], command.command_id))
         if not rows:
             return None
         parent, scope, control, run_id = rows[0]
@@ -152,11 +170,32 @@ class U2Store:
 
     def start(self, key, command):
         record = self._record(key)
-        expected = (key[2], command.expected_scope_version, command.expected_control_version)
-        if (record.scope_version, record.control_version) != expected[1:] or not _waiting(record):
+        expected = (command.expected_scope_version, command.expected_control_version)
+        if (record.scope_version, record.control_version) != expected or not _waiting(record):
             raise self._error('u2_scope_changed')
         if self._get_run(key, record.scope_version):
             raise self._error('u2_already_started')
+        self._start_run(key, record, command.command_id)
+        return self.receipt(key, command.command_id)
+
+    def start_occurrence(self, key, record, occurrence_id: str) -> str:
+        """Bind one run to the owner's occurrence inside the admission transaction."""
+        if self._occurrence_authority is None:
+            raise self._error('u2_unsupported')
+        if occurrence_id is None:
+            raise self._error('invalid_request')
+        linked = self._run('''SELECT account_id,workspace_id,responsibility_id,scope_version,run_id FROM u2_runs
+                             WHERE occurrence_id=?''', (occurrence_id,))
+        if linked:
+            account, workspace, parent, scope, run_id = linked[0]
+            if (account, workspace, parent, scope) != (*key, record.scope_version):
+                raise self._error('command_conflict')
+            return run_id
+        if not _waiting(record):
+            raise self._error('u2_scope_changed')
+        return self._start_run(key, record, str(uuid4()), occurrence_id=occurrence_id)
+
+    def _start_run(self, key, record, command_id, *, occurrence_id=None):
         snapshot = encode(fixture_snapshot())
         checksum = digest(snapshot)
         if checksum != self._binding.corpus_digest:
@@ -172,10 +211,16 @@ class U2Store:
             raise self._error('evaluation_expired')
         deadline = min(started + timedelta(seconds=DEADLINE_SECONDS), self._evaluation_cutoff)
         run_id = str(uuid4())
-        self._run("INSERT INTO u2_runs VALUES (?,?,?,?,?,?,?,?,?,?,?,'queued',NULL,NULL)",
-                  (run_id, *key, *expected[1:], command.command_id, snapshot, checksum, now,
-                   deadline.isoformat().replace('+00:00', 'Z')))
-        return self.receipt(key, command.command_id)
+        columns = ('run_id,account_id,workspace_id,responsibility_id,scope_version,starting_control_version,'
+                   'command_id,snapshot,snapshot_sha256,started_at,deadline_at')
+        values = (run_id, *key, record.scope_version, record.control_version, command_id, snapshot, checksum, now,
+                  deadline.isoformat().replace('+00:00', 'Z'))
+        if occurrence_id is not None:
+            columns += ',occurrence_id'
+            values += (occurrence_id,)
+        placeholders = ','.join('?' for _ in values)
+        self._run(f"INSERT INTO u2_runs ({columns},status) VALUES ({placeholders},'queued')", values)
+        return run_id
 
     def view(self, key, *, read_only):
         record = self._record(key)
@@ -190,10 +235,9 @@ class U2Store:
 
     def history(self, key, run_id, *, read_only):
         record = self._record(key)
-        rows = self._run(f"SELECT {','.join(_RUN)} FROM u2_runs WHERE {_KEY} AND run_id=?", (*key, run_id))
-        if not rows:
+        run = self._run_by_id(key, run_id)
+        if not run:
             raise self._error('not_found')
-        run = dict(zip(_RUN, rows[0], strict=True))
         paused = run['scope_version'] == record.scope_version and record.state.value == 'paused'
         return U2RunHistory(responsibility_id=key[2], scope_version=run['scope_version'],
                             starting_control_version=run['starting_control_version'],
@@ -302,13 +346,35 @@ class U2Store:
         self._run('UPDATE u2_runs SET status=?,reason=? WHERE run_id=?',
                   (status, None if status == 'queued' else reason, run_id))
 
+    def halt_occurrence(self, occurrence_id: str, reason: str, *, resumable=False) -> bool:
+        """Interrupt or cancel the active run linked to this occurrence."""
+        if self._occurrence_authority is None:
+            return False
+        rows = self._run(f'SELECT run_id FROM u2_runs WHERE occurrence_id=? AND {_ACTIVE}', (occurrence_id,))
+        if not rows:
+            return False
+        self._close(rows[0][0], 'queued' if resumable else 'cancelled', reason)
+        return True
+
+    def _authority_refused(self, run):
+        if self._occurrence_authority is None or run['status'] not in ('queued', 'running'):
+            return False
+        reason = self._occurrence_authority(run['run_id'])
+        if reason is None:
+            return False
+        if reason != 'policy_paused':
+            self._close(run['run_id'], 'cancelled', reason)
+        elif run['status'] == 'running':
+            self._close(run['run_id'], 'queued', reason)
+        return True
+
     def control(self, key, before, operation):
         if before is None or operation not in ('pause', 'cancel', 'revise'):
             return
-        run = self._get_run(key, before.scope_version)
-        if run and run['status'] in ('queued', 'running'):
-            self._close(run['run_id'], 'queued' if operation == 'pause' else 'cancelled',
-                        {'pause': 'owner_paused', 'cancel': 'owner_cancelled', 'revise': 'scope_revised'}[operation])
+        reason = {'pause': 'owner_paused', 'cancel': 'owner_cancelled', 'revise': 'scope_revised'}[operation]
+        for (run_id,) in self._run(f'SELECT run_id FROM u2_runs WHERE {_KEY} AND scope_version=? AND {_ACTIVE}',
+                                   (*key, before.scope_version)):
+            self._close(run_id, 'queued' if operation == 'pause' else 'cancelled', reason)
 
     def restart(self):
         for (run_id,) in self._run("SELECT run_id FROM u2_runs WHERE status='running'"):
@@ -317,8 +383,8 @@ class U2Store:
     def claim(self, candidate, worker, *, denied, capacity, leased):
         key, scope, run_id = candidate[:3], candidate[3], candidate[4]
         record = self._record(key)
-        run = self._get_run(key, scope)
-        if (not run or run['run_id'] != run_id or run['status'] not in ('queued', 'running') or
+        run = self._run_by_id(key, run_id)
+        if (not run or run['scope_version'] != scope or run['status'] not in ('queued', 'running') or
             record.scope_version != scope or not _waiting(record)):
             return None
         if denied:
@@ -327,6 +393,8 @@ class U2Store:
         deadline = self._deadline(run)
         if datetime.fromisoformat(self._now()) >= deadline:
             self._close(run_id, 'blocked', 'deadline_expired')
+            return None
+        if self._authority_refused(run):
             return None
         stage = WORKER_STAGES[worker.worker_id]
         attempts = self._attempts(run_id)
@@ -388,17 +456,23 @@ class U2Store:
 
     def checkpoint(self, candidate, worker, submission, *, denied, leased):
         key, scope, run_id = candidate[:3], candidate[3], candidate[4]
-        record, run = self._record(key), self._get_run(key, scope)
+        record, run = self._record(key), self._run_by_id(key, run_id)
+        if (not run or run_id != submission.run_id or run['scope_version'] != scope or
+            record.scope_version != scope or not _waiting(record)):
+            return False
         stage = WORKER_STAGES[worker.worker_id]
         attempts = self._attempts(run_id)
         attempt = next((row for row in attempts if row['stage'] == stage and row['attempt_no'] == submission.attempt_no
                         and row['fence'] == submission.fence and row['worker_instance_id'] == worker.instance_id
                         and row['owner_incarnation'] == self._incarnation), None)
-        if not run or not attempt or record.scope_version != scope or not _waiting(record):
+        if not attempt:
             return False
         if denied:
             if run['status'] in ('queued', 'running'):
                 self._close(run_id, 'cancelled', 'account_access_lost')
+            return False
+        # Accepted evidence can still be acknowledged under the original replay checks.
+        if self._authority_refused(run) and attempt['status'] != 'done':
             return False
         try:
             checkpoint = encode(submission.output)

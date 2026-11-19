@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from deeptutor.app.contracts import TurnRequest
+from deeptutor.services.responsibility.occurrence_models import OccurrenceEnvelope
 
 from .responsibility_protocol import ResponsibilityProtocolDocument
 from .effects_protocol import EffectsProtocolDocument
@@ -50,6 +51,7 @@ class DeepTutorAPI(FastAPI):
                 ResponsibilityProtocolDocument,
             )
             _merge_model_schema(schema["components"]["schemas"], EffectsProtocolDocument)
+            _merge_model_schema(schema["components"]["schemas"], OccurrenceEnvelope)
         return self.openapi_schema
 
 

@@ -131,6 +131,12 @@ An occurrence is distinct from its one-or-more execution attempts, and notificat
 
 Quiet periods defer non-urgent notices; only explicit urgency rules may interrupt them. Coalesce equivalent notices and limit attention volume across sources. Notification failure leaves the result ledger intact and retries/reconciles only delivery; it does not rerun research or regenerate a briefing. Unknown remote delivery follows the same no-blind-resend effect contract. The user can inspect why the trigger matched, what was permitted, usage, results and suppressed/deferred notices, and can revoke policy or take over consequential decisions. The timing, urgency and escalation policy is visible rather than an agent deciding to demand attention without a grant.
 
+### Closed N6 evaluation boundary
+
+The owner approved synthetic triggers on existing responsibilities and owner-only in-app notices. The fresh level-6 evaluation pins N5's corpus/binding and a test-only clock; it neither subscribes to a real source nor creates new parents under a standing grant. A native owner explicitly authorizes a named grant or attaches a reusable grant to an exact matching accepted scope in the same account/workspace. The supported schedule and authenticated native fixture signals share a canonical daily UTC slot derived from a specified IANA zone, with the first DST fold, missing times skipped and no bulk catch-up. This is only the tested equivalence relation, not general event recognition. Grant expiry, worker leases, approvals and provider-result checks do not use the synthetic clock.
+
+An occurrence owns a distinct U2 run under the same parent, while a notice records availability, deferral, suppression or explicit acknowledgment separately. Quiet hours and the fixture attention cap govern notice visibility; the owner's read alone is not acknowledgment. Preparing a fake notice only creates one immutable intent linking its exact recipient and report digest. A fake send still needs the N4 native exact approval and current authority at the guarded handoff; retained original-outcome lookup is not permission to send again. No real delivery, urgent exemption, connected channel or production authority follows from the evaluation.
+
 ## Persistence, recovery and execution-host availability
 
 | Level | Required contract | Does not establish |

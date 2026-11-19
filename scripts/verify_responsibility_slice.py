@@ -29,6 +29,7 @@ HANDOFF_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/sl
 ACCOUNTING_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_03_file_inventory.json"
 EFFECTS_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_04_file_inventory.json"
 U2_WEB_CREATES = ("web/features/responsibilities/U2Section.tsx", "web/features/responsibilities/u2Api.ts")
+N6_WEB_CREATES = ("web/features/responsibilities/OccurrencesSection.tsx", "web/features/responsibilities/occurrenceApi.ts")
 OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
 # Optional explicit browser location for hosts without the pinned Playwright build.
 BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
@@ -187,7 +188,7 @@ def approved_creates():
     # exist reach the projection even while untracked. No untracked-tree scan.
     rows = [row for inventory in (INVENTORY, HANDOFF_INVENTORY, ACCOUNTING_INVENTORY, EFFECTS_INVENTORY)
             for row in json.loads(inventory.read_text(encoding="utf-8"))["files"]]
-    found = [Path(path) for path in U2_WEB_CREATES if os.path.lexists(ROOT / path)]
+    found = [Path(path) for path in (*U2_WEB_CREATES, *N6_WEB_CREATES) if os.path.lexists(ROOT / path)]
     for row in rows:
         path = Path(row["path"])
         if (row["action"] == "create" and row["path"].startswith("web/")
@@ -631,7 +632,7 @@ def wait_instance(base, instance, backend, home, frontend=None):
     raise RuntimeError("Timed out probing owned instance: " + last)
 
 
-def warm_pages(base, fixture, routes=None):
+def warm_pages(base, fixture, routes=None, *, login_timeout=15):
     # Compile the cold dev routes before measuring interactive hydration. Use
     # a disposable native cookie jar; Playwright still signs in from scratch.
     web = build_opener(ProxyHandler({}), NoRedirect(), HTTPCookieProcessor(CookieJar()))
@@ -645,7 +646,7 @@ def warm_pages(base, fixture, routes=None):
     user = fixture["alice"]
     credentials = json.dumps({k: user[k] for k in ("username", "password")}).encode()
     request = Request(base + "/api/auth/login", data=credentials, headers={"Content-Type": "application/json"})
-    with web.open(request, timeout=15) as response:
+    with web.open(request, timeout=login_timeout) as response:
         if response.status != 200:
             raise RuntimeError("Native login for dev route compilation failed")
     for route in routes or ["/responsibilities?dt_workspace=" + fixture["workspaces"][0]]:
@@ -790,14 +791,15 @@ class EffectsControls:
     browser receives only completion acknowledgements, never worker credentials.
     """
 
-    def __init__(self, python, home, evidence):
+    def __init__(self, python, home, evidence, *, signal_pattern="effects-start-*"):
         self.python, self.home, self.evidence = python, home, evidence
         self.fixture = json.loads((home / "handoff-fixture.json").read_text())
         self.runs, self.pending = [], []
+        self.signal_pattern = signal_pattern
 
     def poll(self):
         known = {str(item[0]) for item in self.pending}
-        for signal_file in self.home.glob("effects-start-*"):
+        for signal_file in self.home.glob(self.signal_pattern):
             if str(signal_file) in known:
                 continue
             label = "effects-preparer-" + str(len(self.runs))
@@ -845,8 +847,8 @@ class EffectsControls:
             process.close("effects-preparer")
         marker.unlink()
 
-    def verify(self):
-        if self.pending or any(self.home.glob("effects-start-*")) or len(self.runs) < 4:
+    def verify(self, minimum_runs=4):
+        if self.pending or any(self.home.glob("effects-start-*")) or len(self.runs) < minimum_runs:
             raise RuntimeError("Missing acknowledged real preparation runs")
         print("Confirmed separately run effects preparers", len(self.runs), flush=True)
 
@@ -916,7 +918,21 @@ class U2Controls:
         self.record("reaped")
 
 
-def browser(python, env, home, companion=False, handoff=False, accounting=False, effects=False, u2=False):
+def browser(python, env, home, companion=False, handoff=False, accounting=False, effects=False, u2=False, *, n6=False):
+    browser_cache = None
+    if n6:
+        u2 = True
+        if os.name == "nt":
+            # Read the installed browser binary from the existing cache. The test
+            # processes and Chromium's new context have private profile state.
+            if env.get("LOCALAPPDATA") and not env.get("PW_CHROMIUM_PATH"):
+                browser_cache = Path(env["LOCALAPPDATA"]) / "ms-playwright"
+            private_profile = home / "process-profile"
+            appdata = private_profile / "AppData"
+            (appdata / "Roaming").mkdir(parents=True)
+            (appdata / "Local").mkdir()
+            env = dict(env, USERPROFILE=str(private_profile), APPDATA=str(appdata / "Roaming"),
+                       LOCALAPPDATA=str(appdata / "Local"))
     if u2:
         handoff = accounting = effects = True
     if effects and os.name != "nt" and not sys.platform.startswith("linux"):
@@ -927,7 +943,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
     # Only the explicit opt-in phase starts the separate companion fixture mode.
     fixture_args = ["--mode", "companion"] if companion else []
-    projects = (("u2-desktop", "u2-mobile") if u2 else ("effects-desktop", "effects-mobile") if effects else
+    projects = (("n6-desktop", "n6-mobile") if n6 else ("u2-desktop", "u2-mobile") if u2 else
+                ("effects-desktop", "effects-mobile") if effects else
                 COMPANION_PROJECTS if companion else ACCOUNTING_PROJECTS if accounting else
                 HANDOFF_PROJECTS if handoff else ("responsibilities-desktop", "responsibilities-mobile"))
     evidence = Path(tempfile.mkdtemp(prefix="aven-browser-evidence-")).resolve()
@@ -952,6 +969,9 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         if u2:
             bootstrap_args.append("--u2")
             serve_args.append("--u2")
+        if n6:
+            bootstrap_args.append("--n6")
+            serve_args.append("--n6")
     backend_base = f"http://127.0.0.1:{backend_port}"
     frontend_base = f"http://127.0.0.1:{frontend_port}"
     settings = home / "data/user/settings"
@@ -1001,10 +1021,14 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         stack.callback(backend_scope.close)
         backend = start()
         controls = None
+        occurrence_preparer = None
         if handoff and not u2:
             # Registered before the web processes so workers are always reaped first.
             controls = EffectsControls(python, home, evidence) if effects else HandoffControls(python, home, evidence)
             stack.callback(controls.close)
+        if n6:
+            occurrence_preparer = EffectsControls(python, home, evidence, signal_pattern="effects-start-n6-desktop")
+            stack.callback(occurrence_preparer.close)
         if json.loads(marker.read_text()) != {**original, "initialization": "ready"}:
             raise RuntimeError("Owner changed the declared profile or failed to initialize")
         (evidence / "profile-ready.json").write_bytes(marker.read_bytes())
@@ -1029,7 +1053,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         wait_instance(frontend_base, fixture["instance"], backend, home, frontend)
         warm_pages(frontend_base, fixture, [
             "/chat?dt_workspace=" + fixture["workspaces"][0], "/settings", "/memory",
-            "/responsibilities?dt_workspace=" + fixture["workspaces"][0]] if companion else None)
+                "/responsibilities?dt_workspace=" + fixture["workspaces"][0]] if companion else None,
+                login_timeout=60 if n6 else 15)
         if u2:
             controls = U2Controls(python, home)
             stack.callback(controls.close)
@@ -1037,6 +1062,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             controls.record("started", generation)
         result = evidence / "playwright.json"
         playwright_env = dict({k: v for k, v in env.items() if k != "TMPDIR"}, WEB_BASE_URL=frontend_base)
+        if browser_cache is not None:
+            playwright_env["PLAYWRIGHT_BROWSERS_PATH"] = str(browser_cache)
         if effects:
             playwright_env["NODE_OPTIONS"] = "--max-old-space-size=3072"
         # Invoke the installed Playwright CLI directly: npx must never fetch a package.
@@ -1064,6 +1091,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
                 restart.unlink()
             if controls:
                 controls.poll()
+            if occurrence_preparer:
+                occurrence_preparer.poll()
             if backend.poll() is not None or frontend.poll() is not None:
                 raise RuntimeError("Owned browser service exited unexpectedly")
             time.sleep(.15)
@@ -1088,15 +1117,24 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             raise RuntimeError(f"Browser acceptance failed. Inspect {result}")
         if controls:
             controls.verify()
+        if occurrence_preparer:
+            occurrence_preparer.verify(minimum_runs=1)
+            if len(occurrence_preparer.runs) != 1:
+                raise RuntimeError("N6 must run exactly one explicitly requested fake preparer")
     if effects:
-        level = 5 if u2 else 4
+        level = 6 if n6 else 5 if u2 else 4
         if any(f"Effects store (level {level}) bound" not in log.read_text(errors="replace")
                for log in evidence.glob("backend-*.log")):
             raise RuntimeError(f"A backend did not bind a level {level} effects store. Inspect {evidence}")
         for name in ("effects-receiver-state.json", "effects-receiver-observations.json"):
             if (home / name).exists():
                 shutil.copyfile(home / name, evidence / name)
-        if u2:
+        if n6:
+            operations = json.loads((home / "effects-receiver-state.json").read_text())["operations"]
+            if (generation != 3 or len(operations) != 1 or operations[0]["account_id"] != fixture["alice"]["uid"]
+                    or operations[0]["invocations"] != 1 or operations[0]["committed_effects"] != 1):
+                raise RuntimeError(f"N6 must restart on both devices and invoke one explicitly approved fake effect. Inspect {evidence}")
+        elif u2:
             if generation != 3 or json.loads((home / "effects-receiver-state.json").read_text())["operations"]:
                 raise RuntimeError(f"U2 must restart on both devices and never use the effects receiver. Inspect {evidence}")
         print(f"Confirmed level {level} store; stronger Linux isolation/power-loss: NOT RUN", flush=True)
@@ -1255,7 +1293,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser",
                                        "handoff-browser", "accounting-browser", *HANDOFF_PHASES, "handoff",
-                                       *ACCOUNTING_PHASES, *EFFECTS_PHASES, "effects-browser", "u2-browser"],
+                                       *ACCOUNTING_PHASES, *EFFECTS_PHASES, "effects-browser", "u2-browser", "n6-browser"],
                    required=True)
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
@@ -1282,7 +1320,8 @@ def main():
         return
     with fresh_home() as home:
         env = environment(home)
-        if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser", "accounting-browser", "effects-browser", "u2-browser"):
+        if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser", "accounting-browser",
+                       "effects-browser", "u2-browser", "n6-browser"):
             preflight(python, env)
         base = "tests/responsibility/"
         if a.phase == "model":
@@ -1312,6 +1351,8 @@ def main():
             browser(python, env, home, handoff=True, accounting=True, effects=True)
         elif a.phase == "u2-browser":
             browser(python, env, home, u2=True)
+        elif a.phase == "n6-browser":
+            browser(python, env, home, n6=True)
         else:
             browser(python, env, home, a.phase == "companion-browser")
 

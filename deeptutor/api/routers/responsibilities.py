@@ -42,9 +42,17 @@ _STATUS = {
     "accounting_unsupported": 404,
     "effects_unsupported": 404,
     "u2_unsupported": 404,
+    "occurrences_unsupported": 404,
+    "occurrence_not_current": 409,
+    "occurrence_signal_conflict": 409,
+    "occurrence_notice_not_current": 409,
+    "occurrence_grant_unavailable": 409,
+    "occurrence_target_not_supported": 409,
+    "occurrence_fake_preparation_unavailable": 409,
     "command_conflict": 409,
     "u2_scope_changed": 409,
     "u2_already_started": 409,
+    "u2_work_in_progress": 409,
     "u2_budget_unavailable": 409,
     "request_conflict": 409,
     "snapshot_required": 409,
@@ -68,6 +76,8 @@ _UNAVAILABLE = frozenset(
     accounting_binding_mismatch invalid_accounting_file accounting_requires_handoff
     effects_binding_mismatch invalid_effects_file effects_requires_accounting
     u2_binding_mismatch invalid_u2_file u2_requires_effects
+    occurrence_binding_mismatch invalid_occurrence_file occurrences_require_u2
+    occurrence_clock_unavailable occurrence_capacity_exhausted
     receiver_unavailable receiver_capacity receiver_anchor_mismatch
     approval_session_unavailable approval_capacity lookup_busy
 """.split()
@@ -118,8 +128,8 @@ class ResponsibilityRoute(APIRoute):
             ],
         }
 
-        u2 = (self.operation_id or "").startswith("responsibility_v1_u2_")
-        if u2 or self.operation_id in {
+        context_required = (self.operation_id or "").startswith(("responsibility_v1_u2_", "responsibility_v1_occurrence_"))
+        if context_required or self.operation_id in {
             "responsibility_v1_commands_post", "responsibility_v1_command_get",
             "responsibility_v1_snapshot_get", "responsibility_v1_detail_get",
             "responsibility_v1_planning_handoff_get", "responsibility_v1_accounting_get",
@@ -128,15 +138,15 @@ class ResponsibilityRoute(APIRoute):
         }:
             self.openapi_extra["parameters"].append({
                 "in": "header", "name": "X-Responsibility-Context",
-                **({"required": True} if u2 else {}),
-                "description": ("Required" if u2 else "Optional") + " deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+                **({"required": True} if context_required else {}),
+                "description": ("Required" if context_required else "Optional") + " deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
                 "schema": {"type": "string", "minLength": 1, "maxLength": 2048},
             })
 
     def get_route_handler(self):
         handle = super().get_route_handler()
         lookup = self.operation_id in {"responsibility_v1_command_get", "responsibility_v1_effect_command_get",
-                                      "responsibility_v1_u2_receipt_get"}
+                                      "responsibility_v1_u2_receipt_get", "responsibility_v1_occurrence_receipt_get"}
 
         async def dispatch(request):
             try:

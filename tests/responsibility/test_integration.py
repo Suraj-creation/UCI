@@ -92,10 +92,19 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
             "u2_receipt_get",
             "u2_history_get",
             "u2_artifact_get",
+            "occurrence_get",
+            "occurrence_command_post",
+            "occurrence_receipt_get",
         )
     }
     post = openapi["paths"][prefix + "/commands"]["post"]
     assert {"dt_workspace", "x-deeptutor-workspace"} <= {p["name"] for p in post["parameters"]}
+    occurrence_path = prefix + "/responsibilities/{responsibility_id}/occurrences"
+    for suffix, method in (("", "get"), ("/commands", "post"), ("/commands/{command_id}", "get")):
+        operation = openapi["paths"][occurrence_path + suffix][method]
+        reviewed = next(parameter for parameter in operation["parameters"]
+                        if parameter["name"] == "X-Responsibility-Context")
+        assert reviewed["required"] is True
     u2_history = openapi["paths"][prefix + "/responsibilities/{responsibility_id}/u2/{run_id}"]["get"]
     reviewed = next(p for p in u2_history["parameters"] if p["name"] == "X-Responsibility-Context")
     assert reviewed["required"] and reviewed["in"] == "header"

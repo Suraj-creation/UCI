@@ -44,6 +44,7 @@ from .ledger import LedgerError, LedgerOpenCleanupError, SQLiteLedger, inspect_s
 from .models import ActorProof, Availability, CheckedActor
 from .effects_config import read_effects
 from .effects_owner import EffectsOwner
+from .occurrence_config import qualify_occurrences, read_occurrences
 from .u2_config import qualify_u2, read_u2
 from deeptutor.u2_fixture.identity import WORKER_STAGES
 
@@ -87,7 +88,7 @@ class _Lifetime:
                 raise OwnerError("owner_busy") from None
             raise
 
-    def bind(self, profile, registration=None, accounting=None, effects=None, u2=None):
+    def bind(self, profile, registration=None, accounting=None, effects=None, u2=None, occurrences=None):
         # Byte zero is the live kernel lock on Windows. The retained fingerprint
         # after it prevents a restarted profile from extending dates or membership.
         # A version 2 store also retains the registration digest after it, and a
@@ -99,9 +100,10 @@ class _Lifetime:
         pinned = b"" if accounting is None else accounting.digest.encode("ascii")
         effect_pin = b"" if effects is None else effects.digest.encode("ascii")
         u2_pin = b"" if u2 is None else u2.digest.encode("ascii")
-        expected = digest + pinned + effect_pin + u2_pin
+        occurrence_pin = b"" if occurrences is None else occurrences.digest.encode("ascii")
+        expected = digest + pinned + effect_pin + u2_pin + occurrence_pin
         stored = self.handle.read(64)
-        tail = self.handle.read(257)
+        tail = self.handle.read(321)
         if not stored and not tail and profile.initialization == "fresh":
             self.handle.seek(0, os.SEEK_END)
             if self.handle.tell() == 0:
@@ -111,6 +113,9 @@ class _Lifetime:
         elif profile.initialization == "fresh" or stored != fingerprint:
             raise OwnerError("profile_binding_mismatch")
         elif tail != expected:
+            if u2 is not None and tail[:256] == digest + pinned + effect_pin + u2_pin and (
+                    occurrences is not None or len(tail) > 256):
+                raise OwnerError("occurrence_binding_mismatch")
             if effects is not None and tail[:192] == digest + pinned + effect_pin and (u2 is not None or len(tail) >= 256):
                 raise OwnerError("u2_binding_mismatch")
             if tail[:128] == digest + pinned and (effects is not None or len(tail) == 192):
@@ -175,6 +180,7 @@ class ResponsibilityOwner:
         workers: int,
         reload: bool,
         access: NativeAccess,
+        occurrence_clock=None,
     ):
         self._home, self._setting = Path(home), dict(setting)
         mode = setting.get("mode")
@@ -203,6 +209,9 @@ class ResponsibilityOwner:
         self._accounting = None  # level 3: the pinned AccountingBinding
         self._effects_binding = None
         self._u2_binding = None
+        self._occurrence_binding = None
+        self._occurrence_clock = occurrence_clock
+        self._occurrence_cursor = None
         self._effects_runtime = None
         self._handoff_ready = False
         self._worker_pending = 0
@@ -309,13 +318,18 @@ class ResponsibilityOwner:
             if pending and readonly:
                 raise OwnerError("store_initialization_incomplete")
             wants_u2 = qualify_u2(self._home) is not None
+            wants_occurrences = qualify_occurrences(self._home) is not None
             registration = read_registration(self._home, profile, u2=wants_u2)
             # The level is chosen by which operator files exist; an accounting
             # file without a registration refuses (accounting_requires_handoff).
             accounting = read_accounting(self._home, profile, registration)
-            effects = read_effects(self._home, profile, registration, accounting, u2=wants_u2)
+            effects = read_effects(self._home, profile, registration, accounting, u2=wants_u2,
+                                   occurrences=wants_occurrences)
             u2 = read_u2(self._home, profile, effects)
-            lifetime.bind(profile, registration, accounting, effects, u2)
+            occurrences = read_occurrences(self._home, profile, u2)
+            if occurrences is not None and not callable(self._occurrence_clock):
+                raise OwnerError("occurrence_clock_unavailable")
+            lifetime.bind(profile, registration, accounting, effects, u2, occurrences)
             if fresh:
                 record_initialization(directory, data, "pending")
             with self._ledger_context():
@@ -332,12 +346,15 @@ class ResponsibilityOwner:
                     accounting=accounting,
                     effects=effects,
                     u2=u2,
+                    occurrences=occurrences,
+                    occurrence_clock=self._occurrence_clock,
                 )
             if registration is not None:
                 self._registration = registration
                 self._accounting = accounting
                 self._effects_binding = effects
                 self._u2_binding = u2
+                self._occurrence_binding = occurrences
                 self._leases = LeaseTable(registration.limits.lease_ms)
                 if u2 is not None:
                     self._u2_leases = LeaseTable(registration.limits.lease_ms)
@@ -502,7 +519,7 @@ class ResponsibilityOwner:
                 trusted_scope=scope,
                 owner_incarnation=self._incarnation,
             )
-            if job.action.startswith("u2_") and job.reviewed_context is None:
+            if job.action.startswith(("u2_", "occurrence_")) and job.reviewed_context is None:
                 raise AccessError("scope_denied")
             if job.reviewed_context is not None:
                 # Exact comparison to the canonical encoding of strictly validated native
@@ -536,7 +553,7 @@ class ResponsibilityOwner:
             if job.action == "planning_handoff":
                 leases = self._leases.snapshot(self._monotonic()) if self._leases else {}
                 args = (*args, leases, readonly)
-            elif job.action in {"responsibility_accounting", "u2_view", "u2_history"}:
+            elif job.action in {"responsibility_accounting", "u2_view", "u2_history", "occurrence_view"}:
                 args = (*args, readonly)
             with self._ledger_context():
                 try:
@@ -590,7 +607,7 @@ class ResponsibilityOwner:
             raise ProfileError("accounting_binding_mismatch")
         try:
             found = read_effects(self._home, profile, self._registration, self._accounting,
-                                 u2=self._u2_binding is not None)
+                                 u2=self._u2_binding is not None, occurrences=self._occurrence_binding is not None)
             digest = found and found.digest
         except ProfileError:
             digest = "invalid"
@@ -599,6 +616,9 @@ class ResponsibilityOwner:
         found = read_u2(self._home, profile, self._effects_binding)
         if (found and found.digest) != (self._u2_binding and self._u2_binding.digest):
             raise ProfileError("u2_binding_mismatch")
+        occurrences = read_occurrences(self._home, profile, found)
+        if (occurrences and occurrences.digest) != (self._occurrence_binding and self._occurrence_binding.digest):
+            raise ProfileError("occurrence_binding_mismatch")
 
     def _drop(self, keys):
         if self._leases is not None and keys:
@@ -671,6 +691,21 @@ class ResponsibilityOwner:
         fact = self._u2_leases.snapshot(self._monotonic()).get(fence)
         return fact is not None and not fact.expired
 
+    def _sweep_occurrences(self):
+        deadline = self._monotonic() + self._registration.limits.worker_transaction_ms / 1000
+        candidates = self._ledger.occurrence_candidates(self._occurrence_cursor)
+        changed = False
+        for index, key in enumerate(candidates):
+            if index and self._monotonic() >= deadline:
+                break
+            self._occurrence_cursor = key
+            try:
+                changed |= self._with_account(key, lambda denied: self._ledger.occurrence_tick(key, denied=denied))
+            except (AccessError, LedgerError) as error:
+                if error.code not in ("native_source_unavailable", "workspace_unavailable", "capacity_exhausted"):
+                    raise
+        return changed
+
     def _worker_operation(self, job):
         if self._terminal:
             raise OwnerError("owner_closed", outcome="unknown")
@@ -737,6 +772,8 @@ class ResponsibilityOwner:
                         if self._u2_binding is not None:
                             if self._sweep_u2():
                                 self._ledger.checkpoint()
+                        if self._occurrence_binding is not None and self._sweep_occurrences():
+                            self._ledger.checkpoint()
                     finally:
                         if self._ledger.is_terminal():
                             self._terminal = True
@@ -897,6 +934,17 @@ class ResponsibilityOwner:
 
     async def u2_artifact(self, proof, responsibility_id, run_id, name, reviewed_context):
         return await self._submit("u2_artifact", proof, responsibility_id, run_id, name, reviewed_context=reviewed_context)
+
+    async def occurrence_view(self, proof, responsibility_id, reviewed_context):
+        return await self._submit("occurrence_view", proof, responsibility_id, reviewed_context=reviewed_context)
+
+    async def occurrence_command(self, proof, responsibility_id, envelope, reviewed_context):
+        return await self._submit("occurrence_command", proof, responsibility_id, envelope,
+                                  write=True, reviewed_context=reviewed_context)
+
+    async def occurrence_receipt(self, proof, responsibility_id, command_id, reviewed_context):
+        return await self._submit("occurrence_receipt", proof, responsibility_id, command_id,
+                                  reserved=True, reviewed_context=reviewed_context)
 
     async def worker_u2_claim(self, proof):
         def run(job):
