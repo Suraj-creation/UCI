@@ -106,6 +106,11 @@ WORKER_WIRE = WORKER_PACKAGE + ".handoff_wire"
 WORKER_PLANNER = WORKER_PACKAGE + ".synthetic_planner"
 WORKER_EFFECT_PREPARER = WORKER_PACKAGE + ".synthetic_effect_preparer"
 WORKER_EFFECTS_WIRE = WORKER_PACKAGE + ".effects_wire"
+WORKER_U2 = WORKER_PACKAGE + ".synthetic_u2"
+WORKER_U2_WIRE = WORKER_PACKAGE + ".u2_wire"
+U2_FIXTURE = "deeptutor.u2_fixture"
+U2_FIXTURE_EXPORTS = (U2_FIXTURE + ".identity", U2_FIXTURE + ".workload")
+U2_FIXTURE_IMPORTS = (*U2_FIXTURE_EXPORTS, U2_FIXTURE + ".corpus", "csv", "hashlib", "io", "json")
 WORKER_WIRE_IMPORTERS = ("deeptutor.api.responsibility_worker_listener",)
 # Separately run workers reach the owner only through the standard HTTP client.
 WORKER_STDLIB_ALLOWLIST = (
@@ -203,17 +208,27 @@ def architecture_violations(project_root: Path) -> list[str]:
         if in_responsibility and _within(edge.imported, WORKER_PACKAGE):
             reject(edge, "responsibility tracking must not import separately run workers")
         in_worker = _within(edge.importer, WORKER_PACKAGE)
+        in_u2 = _within(edge.importer, WORKER_U2)
         if in_worker and not (
             _within(edge.imported, WORKER_PACKAGE)
             or any(_within(edge.imported, allowed) for allowed in WORKER_STDLIB_ALLOWLIST)
+            or (in_u2 and any(_within(edge.imported, allowed) for allowed in U2_FIXTURE_EXPORTS))
         ):
-            reject(edge, "worker package may import only allowlisted stdlib and deeptutor.workers")
+            reject(edge, "worker package may import only its allowlisted dependencies")
+        if _within(edge.importer, U2_FIXTURE) and not any(
+            _within(edge.imported, allowed) for allowed in U2_FIXTURE_IMPORTS
+        ):
+            reject(edge, "shared U2 fixture imports only pure fixture modules and allowlisted stdlib")
         if edge.importer == WORKER_WIRE and _within(edge.imported, "deeptutor"):
             reject(edge, "worker handoff wire imports only stdlib")
         if _within(edge.imported, WORKER_PLANNER) and not _within(edge.importer, WORKER_PLANNER):
             reject(edge, "synthetic planner worker is importable only from inside itself")
         if _within(edge.imported, WORKER_EFFECT_PREPARER) and not _within(edge.importer, WORKER_EFFECT_PREPARER):
             reject(edge, "synthetic effect preparer is importable only from inside itself")
+        if _within(edge.imported, WORKER_U2) and not in_u2:
+            reject(edge, "synthetic U2 worker is importable only from inside itself")
+        if _within(edge.imported, WORKER_U2_WIRE) and not (in_u2 or edge.importer in WORKER_WIRE_IMPORTERS):
+            reject(edge, "U2 wire is shared only by U2 workers and the worker listener")
         if (
             _within(edge.imported, WORKER_WIRE)
             and not in_worker

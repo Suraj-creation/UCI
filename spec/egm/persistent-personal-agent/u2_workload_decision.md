@@ -58,7 +58,7 @@ No paid action is allowed in that fixture. A later live model run must set a mon
 | LOCAL-W19 | Pause, cancellation, delivery retry and audience change preserve control and deduplication | Cancelled work starts new effects or a notification resends blindly |
 | LOCAL-W20 | Final result separates produced, mechanical, substantive, human acceptance and delivery | A hash or tool success is reported as useful/human-accepted completion |
 
-All twenty are **specified, not executed**. Mechanical packet verification can check that these rows exist and resolve their links; it cannot mark the workload passed.
+These rows are the original local workload specification, not a qualification report. The [N5 offline U2 handoff](programme/PROGRAMME_LEDGER.md#n5-offline-u2-implementation-handoff--2026-11-19) records which checks ran in the bounded fixture and which still require real providers, delivery or a broader environment. The proposed limits above are not the evaluated profile's numeric configuration.
 
 ## Controlled recovery exercise
 

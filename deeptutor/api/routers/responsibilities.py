@@ -41,7 +41,11 @@ _STATUS = {
     "handoff_unsupported": 404,
     "accounting_unsupported": 404,
     "effects_unsupported": 404,
+    "u2_unsupported": 404,
     "command_conflict": 409,
+    "u2_scope_changed": 409,
+    "u2_already_started": 409,
+    "u2_budget_unavailable": 409,
     "request_conflict": 409,
     "snapshot_required": 409,
     "invalid_request": 422,
@@ -63,6 +67,7 @@ _UNAVAILABLE = frozenset(
     handoff_registration_mismatch handoff_capacity_exhausted handoff_listener_port_unavailable
     accounting_binding_mismatch invalid_accounting_file accounting_requires_handoff
     effects_binding_mismatch invalid_effects_file effects_requires_accounting
+    u2_binding_mismatch invalid_u2_file u2_requires_effects
     receiver_unavailable receiver_capacity receiver_anchor_mismatch
     approval_session_unavailable approval_capacity lookup_busy
 """.split()
@@ -113,7 +118,8 @@ class ResponsibilityRoute(APIRoute):
             ],
         }
 
-        if self.operation_id in {
+        u2 = (self.operation_id or "").startswith("responsibility_v1_u2_")
+        if u2 or self.operation_id in {
             "responsibility_v1_commands_post", "responsibility_v1_command_get",
             "responsibility_v1_snapshot_get", "responsibility_v1_detail_get",
             "responsibility_v1_planning_handoff_get", "responsibility_v1_accounting_get",
@@ -122,13 +128,15 @@ class ResponsibilityRoute(APIRoute):
         }:
             self.openapi_extra["parameters"].append({
                 "in": "header", "name": "X-Responsibility-Context",
-                "description": "Optional deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+                **({"required": True} if u2 else {}),
+                "description": ("Required" if u2 else "Optional") + " deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
                 "schema": {"type": "string", "minLength": 1, "maxLength": 2048},
             })
 
     def get_route_handler(self):
         handle = super().get_route_handler()
-        lookup = self.operation_id in {"responsibility_v1_command_get", "responsibility_v1_effect_command_get"}
+        lookup = self.operation_id in {"responsibility_v1_command_get", "responsibility_v1_effect_command_get",
+                                      "responsibility_v1_u2_receipt_get"}
 
         async def dispatch(request):
             try:

@@ -20,6 +20,7 @@ const sourceKeys = {
   preparation: 'accountingSourcePreparation',
   effect: 'accountingSourceEffect',
   recovery: 'accountingSourceRecovery',
+  u2: 'accountingSourceU2',
 } as const
 const cells = [
   ['accountingAllowance', 'allowance'],
@@ -71,7 +72,8 @@ export function CombinedAccountingSection({
     <section className="min-w-0 space-y-3" aria-label={t(P + 'accountingTitle')}>
       <h3 className={PAGE_SECTION_TITLE_CLASS}>{t(P + 'accountingTitle')}</h3>
       <InlineAlert>
-        <p>{t(P + 'accountingCombinedCoverage')}</p>
+        <p>{t(P + (view.coverage === 'planning_preparation_effect_recovery_u2'
+          ? 'accountingU2Coverage' : 'accountingCombinedCoverage'))}</p>
       </InlineAlert>
       {stale && (
         <InlineAlert tone="warning">{t(P + 'accountingStale', { time: observed })}</InlineAlert>

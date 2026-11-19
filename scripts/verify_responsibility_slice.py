@@ -28,6 +28,7 @@ HANDOFF_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/sl
 # Slice 3 (whole-parent accounting) inventory: likewise for its approved web creates.
 ACCOUNTING_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_03_file_inventory.json"
 EFFECTS_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_04_file_inventory.json"
+U2_WEB_CREATES = ("web/features/responsibilities/U2Section.tsx", "web/features/responsibilities/u2Api.ts")
 OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
 # Optional explicit browser location for hosts without the pinned Playwright build.
 BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
@@ -186,7 +187,7 @@ def approved_creates():
     # exist reach the projection even while untracked. No untracked-tree scan.
     rows = [row for inventory in (INVENTORY, HANDOFF_INVENTORY, ACCOUNTING_INVENTORY, EFFECTS_INVENTORY)
             for row in json.loads(inventory.read_text(encoding="utf-8"))["files"]]
-    found = []
+    found = [Path(path) for path in U2_WEB_CREATES if os.path.lexists(ROOT / path)]
     for row in rows:
         path = Path(row["path"])
         if (row["action"] == "create" and row["path"].startswith("web/")
@@ -514,10 +515,11 @@ class WindowsProcessTree:
 
 
 @contextmanager
-def process_tree(argv, env, log, label, cwd):
+def process_tree(argv, env, log, label, cwd, *, ownership_home=None):
     argv = list(map(str, argv))
-    print(json.dumps(dict(argv=argv, home=env["DEEPTUTOR_HOME"], log=str(log), cwd=str(cwd))), flush=True)
-    ownership = Path(env["DEEPTUTOR_HOME"]) / (".active-tree-" + label)
+    home = Path(env["DEEPTUTOR_HOME"]) if ownership_home is None else ownership_home
+    print(json.dumps(dict(argv=argv, home=str(home), log=str(log), cwd=str(cwd))), flush=True)
+    ownership = home / (".active-tree-" + label)
     ownership.touch(exist_ok=False)
     if os.name != "nt":
         process = PosixGroup(argv, env, log, cwd)
@@ -853,7 +855,70 @@ class EffectsControls:
             self._close(item)
 
 
-def browser(python, env, home, companion=False, handoff=False, accounting=False, effects=False):
+class U2Controls:
+    """Own four independent workers for the entire browser run, not an owner generation."""
+
+    def __init__(self, python, home):
+        self.python, self.home = python, home
+        self.scope = ExitStack()
+        self.processes = {}
+        self.boundaries = []
+
+    def start(self):
+        fixture = json.loads((self.home / "handoff-fixture.json").read_text())
+        workers = {worker: secret for worker, secret in fixture["workers"].items() if worker.startswith("w_u2-")}
+        if set(workers) != {"w_u2-learning", "w_u2-access", "w_u2-synthesis", "w_u2-challenge"}:
+            raise RuntimeError("Wrong U2 specialist registrations")
+        excluded = {"USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMPDIR"}
+        base_env = {key: os.environ[key] for key in OS_KEYS if key in os.environ and key not in excluded}
+        base_env.update(PYTHONPATH=str(ROOT), PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1",
+                        AVEN_LISTENER_PORT=str(fixture["listener_port"]))
+        for worker, secret in workers.items():
+            label = "u2-worker-" + worker
+            cwd = self.home / (label + "-cwd")
+            cwd.mkdir()
+            worker_env = dict(base_env, AVEN_WORKER_ID=worker, AVEN_WORKER_SECRET=secret)
+            process, _ = self.scope.enter_context(process_tree(
+                [self.python, "-m", "deeptutor.workers.synthetic_u2"], worker_env,
+                self.home / (label + ".log"), label, cwd, ownership_home=self.home,
+            ))
+            self.processes[worker] = (process, cwd)
+        if len({process.pid for process, _ in self.processes.values()}) != len(workers):
+            raise RuntimeError("U2 specialists did not start in separate processes")
+
+    def poll(self):
+        for worker, (process, _) in self.processes.items():
+            code = process.poll()
+            if code is not None:
+                raise RuntimeError(f"U2 specialist {worker} exited before controlled teardown ({code})")
+
+    def record(self, boundary, generation=None):
+        event = dict(boundary=boundary, workers={worker: process.pid for worker, (process, _) in self.processes.items()})
+        if generation is not None:
+            self.poll()
+            event.update(generation=generation, owner_pid=int((self.home / "server.pid").read_text()))
+        with (self.home / "u2-worker-processes.jsonl").open("a", encoding="utf-8") as output:
+            output.write(json.dumps(event) + "\n")
+        self.boundaries.append((boundary, generation))
+
+    def verify(self):
+        self.poll()
+        if self.boundaries != [("started", 1), ("before_restart", 1), ("after_restart", 2),
+                               ("before_restart", 2), ("after_restart", 3)]:
+            raise RuntimeError("Missing specialist liveness checks across both backend restarts")
+        if any(any(cwd.iterdir()) for _, cwd in self.processes.values()):
+            raise RuntimeError("A U2 specialist changed its empty working directory")
+        self.record("browser_complete", 3)
+        print("Confirmed four owned U2 specialists survived both backend replacements", flush=True)
+
+    def close(self):
+        self.scope.close()
+        self.record("reaped")
+
+
+def browser(python, env, home, companion=False, handoff=False, accounting=False, effects=False, u2=False):
+    if u2:
+        handoff = accounting = effects = True
     if effects and os.name != "nt" and not sys.platform.startswith("linux"):
         print(f"effects-browser: NOT RUN: owned process trees require Windows or Linux (host {sys.platform})", flush=True)
         raise SystemExit(2)
@@ -862,7 +927,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
     # Only the explicit opt-in phase starts the separate companion fixture mode.
     fixture_args = ["--mode", "companion"] if companion else []
-    projects = (("effects-desktop", "effects-mobile") if effects else COMPANION_PROJECTS if companion else ACCOUNTING_PROJECTS if accounting else
+    projects = (("u2-desktop", "u2-mobile") if u2 else ("effects-desktop", "effects-mobile") if effects else
+                COMPANION_PROJECTS if companion else ACCOUNTING_PROJECTS if accounting else
                 HANDOFF_PROJECTS if handoff else ("responsibilities-desktop", "responsibilities-mobile"))
     evidence = Path(tempfile.mkdtemp(prefix="aven-browser-evidence-")).resolve()
     print("Retained browser evidence", evidence, flush=True)
@@ -883,6 +949,9 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         if effects:
             bootstrap_args.append("--effects")
             serve_args.append("--effects")
+        if u2:
+            bootstrap_args.append("--u2")
+            serve_args.append("--u2")
     backend_base = f"http://127.0.0.1:{backend_port}"
     frontend_base = f"http://127.0.0.1:{frontend_port}"
     settings = home / "data/user/settings"
@@ -918,10 +987,13 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             def retain_effects_evidence():
                 # Runs after every backend/worker closes, including failed
                 # assertions. Operator bindings and native credentials stay out.
-                for relative in ("effects-worker-observations.jsonl", "effects-receiver-state.json",
+                files = ("effects-worker-observations.jsonl", "effects-receiver-state.json",
                     "effects-receiver-observations.json", "data/system/aven-effects/receiver.jsonl",
                     "data/system/aven/responsibilities.sqlite3", "data/system/aven/responsibilities.sqlite3-wal",
-                    "data/system/aven/responsibilities.sqlite3-shm"):
+                    "data/system/aven/responsibilities.sqlite3-shm")
+                if u2:
+                    files += ("u2-worker-processes.jsonl", "u2-worker-observations.jsonl")
+                for relative in files:
                     source = home / relative
                     if source.is_file():
                         shutil.copyfile(source, evidence / source.name)
@@ -929,7 +1001,7 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         stack.callback(backend_scope.close)
         backend = start()
         controls = None
-        if handoff:
+        if handoff and not u2:
             # Registered before the web processes so workers are always reaped first.
             controls = EffectsControls(python, home, evidence) if effects else HandoffControls(python, home, evidence)
             stack.callback(controls.close)
@@ -958,6 +1030,11 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         warm_pages(frontend_base, fixture, [
             "/chat?dt_workspace=" + fixture["workspaces"][0], "/settings", "/memory",
             "/responsibilities?dt_workspace=" + fixture["workspaces"][0]] if companion else None)
+        if u2:
+            controls = U2Controls(python, home)
+            stack.callback(controls.close)
+            controls.start()
+            controls.record("started", generation)
         result = evidence / "playwright.json"
         playwright_env = dict({k: v for k, v in env.items() if k != "TMPDIR"}, WEB_BASE_URL=frontend_base)
         if effects:
@@ -973,6 +1050,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
 
         while playwright.poll() is None:
             if restart.exists():
+                if u2:
+                    controls.record("before_restart", generation)
                 backend_scope.close()
                 if digest(marker) != ready:
                     raise RuntimeError("Ready marker changed before retained-store restart")
@@ -980,6 +1059,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
                 wait_instance(frontend_base, fixture["instance"], backend, home, frontend)
                 if digest(marker) != ready:
                     raise RuntimeError("Restart altered evaluation epoch/expiry/limits")
+                if u2:
+                    controls.record("after_restart", generation)
                 restart.unlink()
             if controls:
                 controls.poll()
@@ -1008,12 +1089,17 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         if controls:
             controls.verify()
     if effects:
-        if "Effects store (level 4) bound" not in (evidence / "backend-1.log").read_text(errors="replace"):
-            raise RuntimeError(f"The backend did not bind a level 4 effects store. Inspect {evidence}")
+        level = 5 if u2 else 4
+        if any(f"Effects store (level {level}) bound" not in log.read_text(errors="replace")
+               for log in evidence.glob("backend-*.log")):
+            raise RuntimeError(f"A backend did not bind a level {level} effects store. Inspect {evidence}")
         for name in ("effects-receiver-state.json", "effects-receiver-observations.json"):
             if (home / name).exists():
                 shutil.copyfile(home / name, evidence / name)
-        print("Confirmed level 4 effects store; stronger Linux isolation/power-loss: NOT RUN", flush=True)
+        if u2:
+            if generation != 3 or json.loads((home / "effects-receiver-state.json").read_text())["operations"]:
+                raise RuntimeError(f"U2 must restart on both devices and never use the effects receiver. Inspect {evidence}")
+        print(f"Confirmed level {level} store; stronger Linux isolation/power-loss: NOT RUN", flush=True)
     elif accounting:
         # The same real workers and signals as the handoff scenario; the store must really be level 3.
         if "Accounting store (level 3) bound" not in (evidence / "backend-1.log").read_text(errors="replace"):
@@ -1169,7 +1255,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser",
                                        "handoff-browser", "accounting-browser", *HANDOFF_PHASES, "handoff",
-                                       *ACCOUNTING_PHASES, *EFFECTS_PHASES, "effects-browser"],
+                                       *ACCOUNTING_PHASES, *EFFECTS_PHASES, "effects-browser", "u2-browser"],
                    required=True)
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
@@ -1196,7 +1282,7 @@ def main():
         return
     with fresh_home() as home:
         env = environment(home)
-        if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser", "accounting-browser", "effects-browser"):
+        if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser", "accounting-browser", "effects-browser", "u2-browser"):
             preflight(python, env)
         base = "tests/responsibility/"
         if a.phase == "model":
@@ -1224,6 +1310,8 @@ def main():
             browser(python, env, home, handoff=True, accounting=True)
         elif a.phase == "effects-browser":
             browser(python, env, home, handoff=True, accounting=True, effects=True)
+        elif a.phase == "u2-browser":
+            browser(python, env, home, u2=True)
         else:
             browser(python, env, home, a.phase == "companion-browser")
 

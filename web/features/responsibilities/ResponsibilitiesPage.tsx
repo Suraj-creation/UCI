@@ -249,6 +249,7 @@ function Workspace({ gate }: { gate: Qualified }) {
                     gate={gate}
                     record={detail.record}
                     readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
+                    startDisabled={controlDisabled}
                   />
                   <section className="space-y-2">
                     <h3 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.history')}</h3>

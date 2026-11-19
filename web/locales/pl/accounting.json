@@ -57,5 +57,7 @@
   "responsibilitiesAccounting.accountingSourcePreparation": "Przygotowanie dokładnego działania",
   "responsibilitiesAccounting.accountingSourceEffect": "Pierwotny efekt testowy",
   "responsibilitiesAccounting.accountingSourceRecovery": "Odzyskiwanie pierwotnej operacji",
+  "responsibilitiesAccounting.accountingSourceU2": "Badanie U2 offline",
+  "responsibilitiesAccounting.accountingU2Coverage": "Badanie U2 offline dzieli limity prób, pamięci i wykonania z planowaniem, przygotowaniem, efektami testowymi i odzyskiwaniem. Nie zużywa jednostek testowych ani tokenów dostawcy i nie wykonuje połączeń sieciowych.",
   "responsibilitiesAccounting.accountingCombinedRemaining": "Pozostało w ramach limitu"
 }

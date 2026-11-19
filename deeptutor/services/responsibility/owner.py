@@ -44,6 +44,8 @@ from .ledger import LedgerError, LedgerOpenCleanupError, SQLiteLedger, inspect_s
 from .models import ActorProof, Availability, CheckedActor
 from .effects_config import read_effects
 from .effects_owner import EffectsOwner
+from .u2_config import qualify_u2, read_u2
+from deeptutor.u2_fixture.identity import WORKER_STAGES
 
 
 class OwnerError(RuntimeError):
@@ -85,7 +87,7 @@ class _Lifetime:
                 raise OwnerError("owner_busy") from None
             raise
 
-    def bind(self, profile, registration=None, accounting=None, effects=None):
+    def bind(self, profile, registration=None, accounting=None, effects=None, u2=None):
         # Byte zero is the live kernel lock on Windows. The retained fingerprint
         # after it prevents a restarted profile from extending dates or membership.
         # A version 2 store also retains the registration digest after it, and a
@@ -96,17 +98,21 @@ class _Lifetime:
         digest = b"" if registration is None else registration.digest.encode("ascii")
         pinned = b"" if accounting is None else accounting.digest.encode("ascii")
         effect_pin = b"" if effects is None else effects.digest.encode("ascii")
+        u2_pin = b"" if u2 is None else u2.digest.encode("ascii")
+        expected = digest + pinned + effect_pin + u2_pin
         stored = self.handle.read(64)
-        tail = self.handle.read(193)
+        tail = self.handle.read(257)
         if not stored and not tail and profile.initialization == "fresh":
             self.handle.seek(0, os.SEEK_END)
             if self.handle.tell() == 0:
                 self.handle.write(b"\0")
-            self.handle.write(fingerprint + digest + pinned + effect_pin)
+            self.handle.write(fingerprint + expected)
             os.fsync(self.handle.fileno())
         elif profile.initialization == "fresh" or stored != fingerprint:
             raise OwnerError("profile_binding_mismatch")
-        elif tail != digest + pinned + effect_pin:
+        elif tail != expected:
+            if effects is not None and tail[:192] == digest + pinned + effect_pin and (u2 is not None or len(tail) >= 256):
+                raise OwnerError("u2_binding_mismatch")
             if tail[:128] == digest + pinned and (effects is not None or len(tail) == 192):
                 raise OwnerError("effects_binding_mismatch")
             # The registration part keeps its Slice 2 mapping; only a matching
@@ -196,10 +202,13 @@ class ResponsibilityOwner:
         self._registration = None
         self._accounting = None  # level 3: the pinned AccountingBinding
         self._effects_binding = None
+        self._u2_binding = None
         self._effects_runtime = None
         self._handoff_ready = False
         self._worker_pending = 0
         self._leases = None
+        self._u2_leases = None
+        self._u2_cursors = {}
         self._renewals = Counter()
         self._instances = {}
         self._discovery = {}
@@ -228,6 +237,10 @@ class ResponsibilityOwner:
     def handoff_binding(self):
         """The validated registration (with secrets) for the private listener only."""
         return self._registration if self.handoff_enabled else None
+
+    @property
+    def u2_worker_incarnation(self):
+        return self._incarnation if self._u2_binding is not None else None
 
     async def start(self):
         with self._mutex:
@@ -295,12 +308,14 @@ class ResponsibilityOwner:
                 raise OwnerError("store_missing")
             if pending and readonly:
                 raise OwnerError("store_initialization_incomplete")
-            registration = read_registration(self._home, profile)
+            wants_u2 = qualify_u2(self._home) is not None
+            registration = read_registration(self._home, profile, u2=wants_u2)
             # The level is chosen by which operator files exist; an accounting
             # file without a registration refuses (accounting_requires_handoff).
             accounting = read_accounting(self._home, profile, registration)
-            effects = read_effects(self._home, profile, registration, accounting)
-            lifetime.bind(profile, registration, accounting, effects)
+            effects = read_effects(self._home, profile, registration, accounting, u2=wants_u2)
+            u2 = read_u2(self._home, profile, effects)
+            lifetime.bind(profile, registration, accounting, effects, u2)
             if fresh:
                 record_initialization(directory, data, "pending")
             with self._ledger_context():
@@ -316,17 +331,23 @@ class ResponsibilityOwner:
                     handoff=registration,
                     accounting=accounting,
                     effects=effects,
+                    u2=u2,
                 )
             if registration is not None:
                 self._registration = registration
                 self._accounting = accounting
                 self._effects_binding = effects
+                self._u2_binding = u2
                 self._leases = LeaseTable(registration.limits.lease_ms)
+                if u2 is not None:
+                    self._u2_leases = LeaseTable(registration.limits.lease_ms)
                 if not readonly:
                     # Worker commands are refused until every attempt of an
                     # earlier incarnation is closed. Read-only keeps them open.
                     with self._ledger_context():
                         self._ledger.close_restart_attempts(self._incarnation)
+                        if u2 is not None:
+                            self._ledger.u2_restart()
                         self._ledger.checkpoint()
                     self._next_sweep = self._monotonic() + registration.limits.sweep_interval_ms / 1000
                 self._handoff_ready = True
@@ -481,6 +502,8 @@ class ResponsibilityOwner:
                 trusted_scope=scope,
                 owner_incarnation=self._incarnation,
             )
+            if job.action.startswith("u2_") and job.reviewed_context is None:
+                raise AccessError("scope_denied")
             if job.reviewed_context is not None:
                 # Exact comparison to the canonical encoding of strictly validated native
                 # fields rejects every other encoding and never parses untrusted JSON.
@@ -513,7 +536,7 @@ class ResponsibilityOwner:
             if job.action == "planning_handoff":
                 leases = self._leases.snapshot(self._monotonic()) if self._leases else {}
                 args = (*args, leases, readonly)
-            elif job.action == "responsibility_accounting":
+            elif job.action in {"responsibility_accounting", "u2_view", "u2_history"}:
                 args = (*args, readonly)
             with self._ledger_context():
                 try:
@@ -550,7 +573,7 @@ class ResponsibilityOwner:
         """Per-operation re-read: absent for version 1, the started digest for 2,
         and the accounting file absent below level 3, its started digest at 3."""
         try:
-            found = read_registration(self._home, profile)
+            found = read_registration(self._home, profile, u2=self._u2_binding is not None)
             digest = found and found.digest
         except ProfileError:
             digest = "invalid"
@@ -566,12 +589,16 @@ class ResponsibilityOwner:
         if digest != (self._accounting and self._accounting.digest):
             raise ProfileError("accounting_binding_mismatch")
         try:
-            found = read_effects(self._home, profile, self._registration, self._accounting)
+            found = read_effects(self._home, profile, self._registration, self._accounting,
+                                 u2=self._u2_binding is not None)
             digest = found and found.digest
         except ProfileError:
             digest = "invalid"
         if digest != (self._effects_binding and self._effects_binding.digest):
             raise ProfileError("effects_binding_mismatch")
+        found = read_u2(self._home, profile, self._effects_binding)
+        if (found and found.digest) != (self._u2_binding and self._u2_binding.digest):
+            raise ProfileError("u2_binding_mismatch")
 
     def _drop(self, keys):
         if self._leases is not None and keys:
@@ -620,6 +647,29 @@ class ResponsibilityOwner:
             evaluation_profile_fingerprint=self.profile.authority.evaluation_profile_fingerprint,
             registration_digest=self._registration.digest,
         )
+
+    def _planning_worker(self, proof):
+        worker = self._checked_worker(proof)
+        if self._u2_binding is not None and worker.worker_id in WORKER_STAGES:
+            raise OwnerError('worker_credential_required')
+        return worker
+
+    def _u2_worker(self, proof):
+        worker = self._checked_worker(proof)
+        if self._u2_binding is None or worker.worker_id not in WORKER_STAGES:
+            raise OwnerError('worker_credential_required')
+        return worker
+
+    def _sweep_u2(self):
+        leases = self._u2_leases.snapshot(self._monotonic())
+        expired = self._ledger.u2_expire()
+        active, retired = self._ledger.u2_sweep(leases, self._instances)
+        self._u2_leases.drop(leases.keys() - active)
+        return expired or retired
+
+    def _u2_lease_live(self, fence):
+        fact = self._u2_leases.snapshot(self._monotonic()).get(fence)
+        return fact is not None and not fact.expired
 
     def _worker_operation(self, job):
         if self._terminal:
@@ -680,11 +730,13 @@ class ResponsibilityOwner:
                             key for key in self._ledger.open_attempt_keys() if key not in leased
                         )
                         expired = expired | stranded
-                        if not expired:
-                            return
-                        closed = self._ledger.sweep_expired(expired, dict(self._renewals))
-                        self._drop(closed)
-                        self._ledger.checkpoint()
+                        if expired:
+                            closed = self._ledger.sweep_expired(expired, dict(self._renewals))
+                            self._drop(closed)
+                            self._ledger.checkpoint()
+                        if self._u2_binding is not None:
+                            if self._sweep_u2():
+                                self._ledger.checkpoint()
                     finally:
                         if self._ledger.is_terminal():
                             self._terminal = True
@@ -831,6 +883,80 @@ class ResponsibilityOwner:
         return await self._submit("effect_result", proof, responsibility_id, command_id, reserved=True,
                                   reviewed_context=reviewed_context)
 
+    async def u2_view(self, proof, responsibility_id, reviewed_context):
+        return await self._submit("u2_view", proof, responsibility_id, reviewed_context=reviewed_context)
+
+    async def u2_history(self, proof, responsibility_id, run_id, reviewed_context):
+        return await self._submit("u2_history", proof, responsibility_id, run_id, reviewed_context=reviewed_context)
+
+    async def u2_start(self, proof, responsibility_id, command, reviewed_context):
+        return await self._submit("u2_start", proof, responsibility_id, command, write=True, reviewed_context=reviewed_context)
+
+    async def u2_receipt(self, proof, responsibility_id, command_id, reviewed_context):
+        return await self._submit("u2_receipt", proof, responsibility_id, command_id, reserved=True, reviewed_context=reviewed_context)
+
+    async def u2_artifact(self, proof, responsibility_id, run_id, name, reviewed_context):
+        return await self._submit("u2_artifact", proof, responsibility_id, run_id, name, reviewed_context=reviewed_context)
+
+    async def worker_u2_claim(self, proof):
+        def run(job):
+            worker = self._u2_worker(proof)
+            limits = self._registration.limits
+            polling = self._discovery[worker.instance_id]
+            now = self._monotonic()
+            if polling[0] is not None and now - polling[0] < limits.discovery_interval_ms / 1000:
+                raise OwnerError('discovery_rate_limited')
+            polling[0] = now
+            if self._sweep_u2():
+                job.write_may_have_applied = True
+                self._ledger.checkpoint()
+            deadline = now + limits.worker_transaction_ms / 1000
+            held, candidates = self._ledger.u2_candidates(worker, self._u2_cursors.get(worker.worker_id))
+            for index, candidate in enumerate(candidates):
+                if index and self._monotonic() >= deadline:
+                    break
+                if not held:
+                    *_, run_id, started_at = candidate
+                    self._u2_cursors[worker.worker_id] = (started_at, run_id)
+                try:
+                    result = self._with_account(candidate, lambda denied: self._ledger.u2_claim(
+                        candidate, worker, denied=denied, leased=self._u2_lease_live,
+                    ))
+                except AccessError as exc:
+                    if exc.code not in ('native_source_unavailable', 'workspace_unavailable'):
+                        raise
+                    continue
+                job.write_may_have_applied = True
+                if result is None:
+                    continue
+                assignment, granted = result
+                if granted:
+                    self._u2_leases.grant(assignment['fence'], assignment['attempt_no'], worker.instance_id, self._monotonic())
+                    self._ledger.checkpoint()
+                if not self._u2_lease_live(assignment['fence']):
+                    if self._sweep_u2():
+                        self._ledger.checkpoint()
+                    return None
+                return assignment
+            return None
+
+        return await self._submit_worker(run, write=True)
+
+    async def worker_u2_checkpoint(self, proof, submission):
+        def run(job):
+            worker = self._u2_worker(proof)
+            candidate = self._ledger.u2_checkpoint_identity(worker, submission)
+
+            accepted = self._with_account(candidate, lambda denied: self._ledger.u2_checkpoint(
+                candidate, worker, submission, denied=denied, leased=lambda: self._u2_lease_live(submission.fence)))
+            job.write_may_have_applied = True
+            self._ledger.checkpoint()
+            if not accepted:
+                raise OwnerError('attempt_closed')
+            self._u2_leases.drop((submission.fence,))
+
+        return await self._submit_worker(run, write=True)
+
     async def worker_hello(self, worker_id) -> HelloResult:
         """Mint and store a worker instance; earlier instances of that worker retire."""
 
@@ -866,7 +992,7 @@ class ResponsibilityOwner:
         """Opaque handles of claimable assignments on accounts that pass the recheck."""
 
         def run(job):
-            worker = self._checked_worker(proof)
+            worker = self._planning_worker(proof)
             limits = self._registration.limits
             state = self._discovery[worker.instance_id]
             now = self._monotonic()
@@ -901,7 +1027,7 @@ class ResponsibilityOwner:
         """claim, checkpoint, propose_plan or release; one decision transaction."""
 
         def run(job):
-            worker = self._checked_worker(proof)
+            worker = self._planning_worker(proof)
             command = WorkerCommandEnvelope.model_validate(envelope.model_dump(mode="json"))
             identity = self._ledger.assignment_identity(command.command.assignment_id)
             # Level 3: the payer comes from the pinned file for the parent's
@@ -947,7 +1073,7 @@ class ResponsibilityOwner:
         """Extend the in-memory lease after read-only checks; never writes."""
 
         def run(job):
-            worker = self._checked_worker(proof)
+            worker = self._planning_worker(proof)
             checked = RenewRequest.model_validate(request.model_dump(mode="json"))
             identity = self._ledger.assignment_identity(checked.assignment_id)
             if identity is None:
@@ -979,7 +1105,7 @@ class ResponsibilityOwner:
         """Original receipt of an earlier command; every error is unknown."""
 
         def run(job):
-            worker = self._checked_worker(proof)
+            worker = self._planning_worker(proof)
             return self._ledger.worker_result(worker.worker_id, command_id)
 
         try:

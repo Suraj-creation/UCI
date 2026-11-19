@@ -201,7 +201,7 @@ def test_level_ddl_hashes_pinned_and_each_level_extends_the_previous():
     for statement in three[len(two):]:
         assert re.match(r"CREATE (TABLE \w+ \(.*\) STRICT$|TRIGGER \w+ |UNIQUE INDEX \w+ )", " ".join(statement.split()))
     # An unknown level refuses; it never yields another level's schema.
-    for level in (0, 5, "3", 2.0, True, None):
+    for level in (0, 6, "3", 2.0, True, None):
         with pytest.raises(ValueError):
             m._schema_statements(level)
         with pytest.raises(ValueError):

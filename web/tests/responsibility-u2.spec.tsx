@@ -1,0 +1,475 @@
+import '@testing-library/jest-dom/vitest'
+import { createHash, webcrypto } from 'node:crypto'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createInstance } from 'i18next'
+import { I18nextProvider } from 'react-i18next'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import U2Section from '@/features/responsibilities/U2Section'
+import { ensureEffectsStrings } from '@/features/responsibilities/effectsStrings'
+import { readU2 } from '@/features/responsibilities/u2Api'
+import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
+import { availability, commandId, epoch, owner, parentId, stamp, summary } from './fixtures/responsibilities'
+
+const runId = 'u2-run-1'
+const artifact = { name: 'comparison.csv', bytes: 3, sha256: createHash('sha256').update('csv').digest('hex') }
+const path = '/api/responsibilities/v1/responsibilities/' + parentId + '/u2'
+const view = (patch: Record<string, unknown> = {}) =>
+  Response.json({
+    responsibility_id: parentId,
+    scope_version: 1,
+    control_version: 1,
+    read_only: false,
+    execution_authority: null,
+    retained_execution_slots: 0,
+    status: 'not_started',
+    reason: null,
+    run_id: null,
+    started_at: null,
+    deadline_at: null,
+    assumptions: {
+      background: 'Basic Python',
+      goal: 'Learn to call HTTP APIs',
+      language: 'English',
+      accessibility: 'Text-first',
+      time_minutes: 45,
+    },
+    attempts: [],
+    artifacts: [],
+    verification: null,
+    ...patch,
+  })
+const complete = () =>
+  view({
+    status: 'complete',
+    run_id: runId,
+    attempts: [
+      {
+        stage: 'challenge',
+        attempt_no: 1,
+        status: 'interrupted',
+        started_at: stamp,
+        finished_at: stamp,
+        reason: 'Process restarted',
+        checkpoint_sha256: null,
+        worker_id: 'w_u2-learning',
+        worker_instance_id: '3bcafe4c-8b35-4f42-b125-3ee577d9c650',
+      },
+      {
+        stage: 'challenge',
+        attempt_no: 2,
+        status: 'done',
+        started_at: stamp,
+        finished_at: stamp,
+        reason: null,
+        checkpoint_sha256: 'b'.repeat(64),
+        worker_id: 'w_u2-learning',
+        worker_instance_id: '3bcafe4c-8b35-4f42-b125-3ee577d9c651',
+      },
+    ],
+    artifacts: [artifact],
+    verification: {
+      mechanical: 'passed',
+      substantive: 'fixture_supported',
+      human_acceptance: 'not_recorded',
+      delivery: 'owner_download_available',
+    },
+  })
+const unresolved = () =>
+  Response.json(
+    {
+      protocol_version: '1.0',
+      error: { code: 'original_unresolved', message: 'Not resolved', outcome: 'unknown' },
+    },
+    { status: 503 }
+  )
+const gate = { owner, availability, current: () => true }
+const i18n = createInstance()
+const fetchMock = vi.fn<(url: string, options: RequestInit) => Promise<Response>>()
+const start = () => screen.getByRole('button', { name: 'Start U2 study' })
+const refresh = () => screen.getByRole('button', { name: 'Refresh U2' })
+const check = () => screen.getByRole('button', { name: 'Check saved result' })
+const retryName = 'Retry saved start'
+const retry = () => screen.getByRole('button', { name: retryName })
+const download = () => screen.getByRole('button', { name: 'Download comparison.csv' })
+const postCalls = () => fetchMock.mock.calls.filter(([, options]) => options.method === 'POST')
+
+function tree(overrides: Partial<React.ComponentProps<typeof U2Section>> = {}) {
+  return (
+    <I18nextProvider i18n={i18n}>
+      <U2Section
+        gate={gate}
+        record={summary()}
+        readCurrent
+        startDisabled={false}
+        {...overrides}
+      />
+    </I18nextProvider>
+  )
+}
+
+beforeEach(async () => {
+  await i18n.init({
+    lng: 'en',
+    fallbackLng: 'en',
+    defaultNS: 'app',
+    keySeparator: false,
+    interpolation: { escapeValue: false },
+    resources: { en: { app: {} } },
+  })
+  await ensureEffectsStrings(i18n, 'en')
+  updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: 'alice' })
+  sessionStorage.clear()
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  updateRecoveryPrincipal(null)
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('identifies the retained-source study in the selected language', async () => {
+  await i18n.changeLanguage('de')
+  fetchMock.mockResolvedValue(view())
+  render(tree())
+  expect(await screen.findByRole('heading', { name: 'U2-Lernressourcenstudie' })).toBeInTheDocument()
+  expect(screen.getByText('Offline-Studie mit archivierten Quellen und fiktivem Lernprofil. Keine Anbieteraufrufe und kein externer Versand.')).toBeInTheDocument()
+})
+
+it('hides the U2 section for a plain 404', async () => {
+  fetchMock.mockResolvedValue(new Response('Not Found', { status: 404 }))
+  await act(async () => {
+    render(tree())
+  })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('heading', { name: 'U2 learning-resource study' })).toBeNull()
+})
+
+it('does not display a late U2 read from the previous selection', async () => {
+  let reply: ((response: Response) => void) | undefined
+  fetchMock.mockImplementationOnce(async () => new Promise(resolve => { reply = resolve }))
+  fetchMock.mockResolvedValue(new Response(null, { status: 404 }))
+  const panel = render(tree())
+  const signal = fetchMock.mock.calls[0]?.[1].signal
+  expect(signal?.aborted).toBe(false)
+  panel.rerender(
+    tree({ record: { ...summary(), responsibility_id: '00000000-0000-4000-8000-000000000099' } })
+  )
+  expect(signal?.aborted).toBe(true)
+  await act(async () => reply!(complete()))
+  expect(screen.queryByRole('heading', { name: 'U2 learning-resource study' })).toBeNull()
+})
+
+it('keeps only the original after a lost POST, including after remount, and recovers with GET', async () => {
+  let recovered = false
+  let commandId = ''
+  fetchMock.mockImplementation(async (url, options) => {
+    const request = new URL(url, location.origin)
+    expect(request.searchParams.get('dt_workspace')).toBe(owner.workspace)
+    expect(new Headers(options.headers).get('X-Responsibility-Context')).toBe(owner.reviewedContext)
+    expect(options.credentials).toBe('include')
+    if (options.method === 'POST') {
+      expect(request.pathname).toBe(path + '/commands')
+      const command = JSON.parse(String(options.body))
+      commandId = command.command_id
+      expect(command).toEqual({
+        command_id: expect.any(String),
+        expected_scope_version: 1,
+        expected_control_version: 1,
+      })
+      throw Error('reply lost')
+    }
+    if (request.pathname === path) return recovered ? complete() : view()
+    expect(request.pathname).toBe(path + '/commands/' + commandId)
+    expect(options.method).toBe('GET')
+    if (!recovered) return unresolved()
+    return Response.json({
+      command_id: commandId,
+      responsibility_id: parentId,
+      scope_version: 1,
+      run_id: runId,
+    })
+  })
+  const first = render(tree())
+  await waitFor(() => expect(start()).toBeEnabled())
+  fireEvent.click(start())
+  fireEvent.click(start())
+  await waitFor(() => expect(check()).toBeEnabled())
+  expect(postCalls()).toHaveLength(1)
+
+  first.unmount()
+  render(tree())
+  await waitFor(() => expect(check()).toBeEnabled())
+  expect(start()).toBeDisabled()
+  fireEvent.click(check())
+  await waitFor(() => expect(check()).toBeEnabled())
+  expect(start()).toBeDisabled()
+  expect(screen.getByText(commandId)).toBeInTheDocument()
+  recovered = true
+  fireEvent.click(check())
+  await waitFor(() => expect(download()).toBeEnabled())
+  expect(postCalls()).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Check saved result' })).toBeNull()
+  expect(screen.getByText('Fixture-supported')).toBeInTheDocument()
+  expect(screen.getByText('Not recorded')).toBeInTheDocument()
+  expect(screen.getByText('Owner download available; nothing sent externally')).toBeInTheDocument()
+  expect(screen.getByText('Process restarted')).toBeInTheDocument()
+})
+
+it('does not start from a stale parent, a mismatched scope/control cut, pause, cancellation, or read-only', async () => {
+  let result = () => view()
+  fetchMock.mockImplementation(async () => result())
+  const panel = render(tree({ readCurrent: false }))
+  await waitFor(() => expect(refresh()).toBeEnabled())
+  expect(start()).toBeDisabled()
+  panel.rerender(tree({ record: summary(2) }))
+  await waitFor(() => expect(screen.getByText('Refresh after the responsibility view catches up.')).toBeInTheDocument())
+  expect(screen.queryByText('Basic Python')).toBeNull()
+  result = () => view({ scope_version: 2, control_version: 2 })
+  fireEvent.click(refresh())
+  await waitFor(() => expect(start()).toBeEnabled())
+  for (const state of ['paused', 'cancelled'] as const) {
+    panel.rerender(tree({ record: { ...summary(2), state } }))
+    expect(start()).toBeDisabled()
+  }
+  panel.rerender(tree({ record: summary(2), gate: { ...gate, availability: { ...availability, read_only: true } } }))
+  await waitFor(() => expect(start()).toBeDisabled())
+  expect(postCalls()).toHaveLength(0)
+})
+
+it('retries a lost start only on click, using the exact saved command after remount', async () => {
+  const record = { ...summary(), control_version: 3 }
+  fetchMock.mockImplementation(async (url, options) => {
+    if (options.method === 'POST') {
+      if (postCalls().length === 1) throw Error('transport lost')
+      const command = JSON.parse(String(options.body))
+      return Response.json({
+        command_id: command.command_id,
+        responsibility_id: parentId,
+        scope_version: 1,
+        run_id: runId,
+      })
+    }
+    expect(new URL(url, location.origin).pathname).toBe(path)
+    return view({ control_version: 3, status: postCalls().length === 2 ? 'queued' : 'not_started' })
+  })
+  const first = render(tree({ record }))
+  await waitFor(() => expect(start()).toBeEnabled())
+  fireEvent.click(start())
+  await waitFor(() => expect(check()).toBeEnabled())
+  first.unmount()
+  render(tree({ record }))
+  await waitFor(() => expect(retry()).toBeEnabled())
+  expect(postCalls()).toHaveLength(1)
+
+  fireEvent.click(retry())
+  expect(await screen.findByText('The saved start was confirmed.')).toBeInTheDocument()
+  expect(postCalls()).toHaveLength(2)
+  const command = postCalls()[0][1].body
+  expect(JSON.parse(String(command))).toEqual({
+    command_id: expect.any(String),
+    expected_scope_version: 1,
+    expected_control_version: 3,
+  })
+  expect(postCalls()[1][1].body).toBe(command)
+  expect(fetchMock.mock.calls.at(-3)?.[1].method).toBe('GET')
+})
+
+it.each([
+  ['scope', { scope_version: 2 }, {}],
+  ['control', { control_version: 2 }, {}],
+  ['read-only', {}, { gate: { ...gate, availability: { ...availability, read_only: true } } }],
+  ['stale parent', {}, { readCurrent: false }],
+] as const)('withholds retry after %s changes and keeps receipt lookup', async (_, versions, props) => {
+  let currentView = () => view()
+  fetchMock.mockImplementation(async (url, options) => {
+    if (options.method === 'POST') throw Error('transport lost')
+    return new URL(url, location.origin).pathname === path ? currentView() : unresolved()
+  })
+  const panel = render(tree())
+  await waitFor(() => expect(start()).toBeEnabled())
+  fireEvent.click(start())
+  await waitFor(() => expect(retry()).toBeEnabled())
+  currentView = () => view(versions)
+  panel.rerender(tree({ record: { ...summary(), ...versions }, ...props }))
+  await waitFor(() => expect(check()).toBeEnabled())
+  expect(retry()).toBeDisabled()
+  fireEvent.click(check())
+  await waitFor(() => expect(check()).toBeEnabled())
+  expect(fetchMock.mock.calls.at(-1)?.[1].method).toBe('GET')
+  expect(postCalls()).toHaveLength(1)
+})
+
+it('withholds retry when its fresh U2 read finds a newer control version', async () => {
+  let controlVersion = 1
+  fetchMock.mockImplementation(async (_, options) => {
+    if (options.method === 'POST') throw Error('transport lost')
+    return view({ control_version: controlVersion })
+  })
+  render(tree())
+  await waitFor(() => expect(start()).toBeEnabled())
+  fireEvent.click(start())
+  await waitFor(() => expect(retry()).toBeEnabled())
+  controlVersion = 2
+  fireEvent.click(retry())
+  expect(await screen.findByText('Refresh after the responsibility view catches up.')).toBeInTheDocument()
+  expect(check()).toBeEnabled()
+  expect(postCalls()).toHaveLength(1)
+})
+
+it('keeps lookup for a legacy saved command without offering a retry', async () => {
+  const key = 'deeptutor.responsibilities.v1.' + encodeURIComponent(owner.principal) + '/' +
+    encodeURIComponent(owner.workspace) + '/u2/' + epoch + '/' + encodeURIComponent(owner.reviewedContext) + '/' + parentId
+  sessionStorage.setItem(key, JSON.stringify({ command_id: commandId, scope_version: 1 }))
+  fetchMock.mockImplementation(async url => new URL(url, location.origin).pathname === path ? view() : unresolved())
+  render(tree())
+  await waitFor(() => expect(check()).toBeEnabled())
+  expect(screen.queryByRole('button', { name: retryName })).not.toBeInTheDocument()
+  expect(start()).toBeDisabled()
+  fireEvent.click(check())
+  await waitFor(() => expect(check()).toBeEnabled())
+  expect(new URL(fetchMock.mock.calls.at(-1)![0], location.origin).pathname).toBe(path + '/commands/' + commandId)
+  expect(postCalls()).toHaveLength(0)
+})
+
+it('shows when the displayed progress was last checked and updates it on refresh', async () => {
+  const first = new Date(stamp)
+  const second = new Date('2026-11-07T12:05:00Z')
+  const now = vi.spyOn(Date, 'now').mockReturnValue(first.getTime())
+  fetchMock.mockImplementation(async () => view({ status: 'running', run_id: runId }))
+  const panel = render(tree())
+  const firstLabel = 'Last checked ' + first.toLocaleString('en') + '. Refresh for current progress.'
+  expect(await screen.findByText(firstLabel)).toBeInTheDocument()
+
+  now.mockReturnValue(second.getTime())
+  expect(screen.getByText(firstLabel)).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  fireEvent.click(refresh())
+  expect(await screen.findByText('Last checked ' + second.toLocaleString('en') + '. Refresh for current progress.')).toBeInTheDocument()
+  panel.rerender(tree({ readCurrent: false }))
+  expect(screen.queryByText(/Last checked/)).toBeNull()
+})
+
+it.each([
+  ['frozen', true, 'Execution frozen for inspection.'],
+  ['expired', false, 'The study deadline has passed.'],
+] as const)('describes %s authority and retained slots without implying live work', async (authority, readOnly, label) => {
+  fetchMock.mockResolvedValue(view({
+    status: 'blocked',
+    read_only: readOnly,
+    run_id: runId,
+    execution_authority: authority,
+    retained_execution_slots: 1,
+    attempts: [{
+      stage: 'learning',
+      attempt_no: 1,
+      status: 'running',
+      started_at: stamp,
+      finished_at: null,
+      reason: null,
+      checkpoint_sha256: null,
+      worker_id: 'w_u2-learning',
+      worker_instance_id: '3bcafe4c-8b35-4f42-b125-3ee577d9c650',
+    }],
+  }))
+  render(tree())
+  expect(await screen.findByText(label)).toBeInTheDocument()
+  expect(screen.getByText('Execution slots retained · 1')).toBeInTheDocument()
+  expect(screen.getByText('Last recorded as running')).toBeInTheDocument()
+  expect(screen.queryByText('Running', { exact: true })).toBeNull()
+})
+
+it('requires the exact native authority enum and a nonnegative integer slot count', async () => {
+  const signal = new AbortController().signal
+  fetchMock.mockResolvedValueOnce(view())
+  await expect(readU2(owner, parentId, signal)).resolves.toMatchObject({
+    execution_authority: null,
+    retained_execution_slots: 0,
+  })
+  for (const patch of [
+    { execution_authority: undefined },
+    { execution_authority: 'running' },
+    { retained_execution_slots: undefined },
+    { retained_execution_slots: -1 },
+    { retained_execution_slots: 1.5 },
+    { retained_execution_slots: '1' },
+  ]) {
+    fetchMock.mockResolvedValueOnce(view(patch))
+    await expect(readU2(owner, parentId, signal)).rejects.toThrow('invalid_responsibility_protocol')
+  }
+})
+
+it('saves only bytes that match the manifest size and SHA-256', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  const createObjectURL = vi.fn(() => 'blob:protected')
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = createObjectURL
+    static revokeObjectURL = vi.fn()
+  })
+  let content = 'bad'
+  fetchMock.mockImplementation(async url =>
+    new URL(url, location.origin).pathname === path ? complete() : new Response(content)
+  )
+  render(tree())
+  await waitFor(() => expect(download()).toBeEnabled())
+  fireEvent.click(download())
+  expect(await screen.findByText(/The artifact could not be downloaded/)).toBeInTheDocument()
+  expect(createObjectURL).not.toHaveBeenCalled()
+
+  content = 'csv'
+  fireEvent.click(download())
+  await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1))
+  expect(screen.queryByText(/The artifact could not be downloaded/)).toBeNull()
+
+  vi.stubGlobal('crypto', {})
+  fireEvent.click(download())
+  expect(await screen.findByText(/The artifact could not be downloaded/)).toBeInTheDocument()
+  expect(createObjectURL).toHaveBeenCalledTimes(1)
+})
+
+it('downloads a protected blob but aborts and discards a late download on scope or owner changes', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  const createObjectURL = vi.fn(() => 'blob:protected')
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = createObjectURL
+    static revokeObjectURL = vi.fn()
+  })
+  let respond: ((response: Response) => void) | undefined
+  let downloadSignal: AbortSignal | null | undefined
+  fetchMock.mockImplementation(async (url, options) => {
+    const request = new URL(url, location.origin)
+    if (request.pathname === path) return complete()
+    expect(request.pathname).toBe(path + '/' + runId + '/artifacts/' + artifact.name)
+    expect(request.searchParams.get('dt_workspace')).toBe(owner.workspace)
+    expect(new Headers(options.headers).get('X-Responsibility-Context')).toBe(owner.reviewedContext)
+    downloadSignal = options.signal
+    return new Promise(resolve => { respond = resolve })
+  })
+  const panel = render(tree())
+  await waitFor(() => expect(download()).toBeEnabled())
+  fireEvent.click(download())
+  await act(async () => respond!(new Response('csv')))
+  await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1))
+  expect(click).toHaveBeenCalledTimes(1)
+
+  fireEvent.click(download())
+  panel.rerender(tree({ record: summary(2) }))
+  expect(downloadSignal?.aborted).toBe(true)
+  await act(async () => respond!(new Response('csv')))
+  expect(screen.queryByText(artifact.name)).toBeNull()
+  expect(click).toHaveBeenCalledTimes(1)
+
+  panel.rerender(tree())
+  await waitFor(() => expect(download()).toBeEnabled())
+  fireEvent.click(download())
+  fetchMock.mockImplementation(async () => new Response(null, { status: 404 }))
+  panel.rerender(tree({ gate: { ...gate, owner: { ...owner, principal: 'user:bob', reviewedContext: 'other' } } }))
+  expect(downloadSignal?.aborted).toBe(true)
+  await act(async () => respond!(new Response('csv')))
+  expect(screen.queryByText(artifact.name)).toBeNull()
+  expect(click).toHaveBeenCalledTimes(1)
+})

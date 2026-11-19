@@ -52,17 +52,17 @@ const waiting = one(
   'more_than_one_payer',
   'recovery_exhausted'
 )
-const shape = object<CombinedAccounting>({
+const shape = (coverage: string, attribution: readonly string[]) => object<CombinedAccounting>({
   protocol_version: one('1.1'),
   responsibility_id: uuid,
   observed_at: utc,
   synthetic_exercise: one(true),
   parent,
   accounting_revision: positive,
-  coverage: one('planning_preparation_effect_recovery'),
+  coverage: one(coverage),
   units: ordered(names.map(unit)),
   attribution: ordered(
-    sources.map(source =>
+    attribution.map(source =>
       object<SchemaCombinedAttribution>({
         source: one(source),
         units: ordered(names.map(unit)),
@@ -73,8 +73,10 @@ const shape = object<CombinedAccounting>({
   provider_quarantined: bool,
   waiting: list(waiting),
 })
+const effectsAccounting = shape('planning_preparation_effect_recovery', sources)
+const u2Accounting = shape('planning_preparation_effect_recovery_u2', [...sources, 'u2'])
 export function parseCombinedAccounting(v: unknown): CombinedAccounting {
-  return shape(v) ? v : fail()
+  return effectsAccounting(v) || u2Accounting(v) ? v : fail()
 }
 export function formatAmount(v: string, language: string) {
   return BigInt(v).toLocaleString(language)

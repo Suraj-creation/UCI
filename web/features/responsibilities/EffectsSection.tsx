@@ -5,6 +5,7 @@ import { PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { Button, Field, InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
 import { EffectRequestForm } from './EffectRequestForm'
 import { EffectReview } from './EffectReview'
+import U2Section from './U2Section'
 import { useEffectsStrings } from './effectsStrings'
 import { useEffects } from './useEffects'
 import type { Summary } from './model'
@@ -252,4 +253,17 @@ export function EffectsSection({
     </section>
   )
 }
-export default EffectsSection
+
+export default function ReviewedEffectsSections({ gate, record, readCurrent, startDisabled }: {
+  gate: Qualified
+  record: Summary
+  readCurrent: boolean
+  startDisabled: boolean
+}) {
+  return (
+    <>
+      <EffectsSection gate={gate} record={record} readCurrent={readCurrent} />
+      <U2Section gate={gate} record={record} readCurrent={readCurrent} startDisabled={startDisabled} />
+    </>
+  )
+}

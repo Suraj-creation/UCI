@@ -57,5 +57,7 @@
   "responsibilitiesAccounting.accountingSourcePreparation": "确切操作准备",
   "responsibilitiesAccounting.accountingSourceEffect": "原测试效果",
   "responsibilitiesAccounting.accountingSourceRecovery": "原操作恢复",
+  "responsibilitiesAccounting.accountingSourceU2": "U2 离线研究",
+  "responsibilitiesAccounting.accountingU2Coverage": "U2 离线研究与规划、准备、测试效果和恢复共享尝试次数、存储和执行限制。它不使用测试单位，不发出网络请求，也不消耗服务商令牌。",
   "responsibilitiesAccounting.accountingCombinedRemaining": "额度内剩余"
 }

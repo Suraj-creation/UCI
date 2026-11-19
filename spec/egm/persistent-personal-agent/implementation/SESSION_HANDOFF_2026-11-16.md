@@ -1,5 +1,7 @@
 # AVEN session handoff — N4 verified implementation, 2026-11-17
 
+For work after N4, see the [2026-11-19 N5 implementation handoff](../programme/PROGRAMME_LEDGER.md#n5-offline-u2-implementation-handoff--2026-11-19). The remainder of this file records the N4 closeout as it stood on November 17.
+
 **N4 fake-provider implementation is complete and independently reviewed; its approved Windows fake/native path is verified. Broader qualification has documented blockers.** This is not whole-AVEN or production readiness. No N5–N9 implementation, live product provider, main merge or deployment was started.
 
 Checkout `C:/Users/Govin/Desktop/deeptutor/DeepTutor-work`, branch `work`, origin `https://github.com/Suraj-creation/UCI.git`. Baseline `a4b251ec219007761625c95c3637a6c02c01b559`; reviewed design-doc commit `7bd35d0afb5ee7774dc1bf26ce16244b631b55d6`. Implementation commits:

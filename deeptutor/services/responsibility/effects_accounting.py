@@ -27,9 +27,10 @@ PAYER_COLUMNS = ("open_attempts_ceiling", "fixture_units_ceiling", "fixture_cons
 
 
 class EffectAccounting:
-    def __init__(self, *, run, insert, error, binding, terms, range_limit=MAX_INTEGER):
+    def __init__(self, *, run, insert, error, binding, terms, range_limit=MAX_INTEGER, u2=False):
         self._run, self._insert, self._error = run, insert, error
         self.binding, self.terms, self.range_limit = binding, terms, range_limit
+        self._u2 = u2
 
     def _one(self, table, columns, where, args):
         rows = self._run(f"SELECT {','.join(columns)} FROM {table} WHERE {where}", args)
@@ -260,11 +261,23 @@ class EffectAccounting:
                 unit("fixture_units", p["fixture_units_allowance"], *values[4:7]),
                 unit("execution_slots", y["open_attempts_ceiling"] if y else 0, 0, values[7]),
             )))
+        coverage = "planning_preparation_effect_recovery"
+        if self._u2:
+            rows = self._run("SELECT attempts,bytes_consumed,bytes_reserved,slots,revision FROM u2_parent_usage WHERE account_id=? AND workspace_id=? AND responsibility_id=?", key)
+            attempts, consumed, reserved, slots, increment = rows[0] if rows else (0, 0, 0, 0, 0)
+            revision += increment
+            coverage = "planning_preparation_effect_recovery_u2"
+            attribution.append(CombinedAttribution(source="u2", units=(
+                unit("attempts", p["attempts_allowance"], attempts),
+                unit("bytes", p["checkpoint_bytes_allowance"], consumed, reserved),
+                unit("fixture_units", p["fixture_units_allowance"], 0),
+                unit("execution_slots", y["open_attempts_ceiling"] if y else 0, 0, slots),
+            )))
         waiting = ("payer_evidence_conflict",) if payer_quarantine else (
             ("shared_capacity_in_use",) if y and (y["slots_held"] >= y["open_attempts_ceiling"]
                 or y["recovery_reserve"] - y["fixture_recovery"] < protected) else ())
         return CombinedAccountingView(responsibility_id=key[2], observed_at=now, parent=parent_cut,
-            accounting_revision=max(1, revision), units=totals, attribution=tuple(attribution),
+            accounting_revision=max(1, revision), coverage=coverage, units=totals, attribution=tuple(attribution),
             payer_quarantined=payer_quarantine, provider_quarantined=self.provider_quarantined(), waiting=waiting)
 
     def verify(self):

@@ -87,10 +87,19 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
             "effect_detail_get",
             "effect_commands_post",
             "effect_command_get",
+            "u2_get",
+            "u2_start_post",
+            "u2_receipt_get",
+            "u2_history_get",
+            "u2_artifact_get",
         )
     }
     post = openapi["paths"][prefix + "/commands"]["post"]
     assert {"dt_workspace", "x-deeptutor-workspace"} <= {p["name"] for p in post["parameters"]}
+    u2_history = openapi["paths"][prefix + "/responsibilities/{responsibility_id}/u2/{run_id}"]["get"]
+    reviewed = next(p for p in u2_history["parameters"] if p["name"] == "X-Responsibility-Context")
+    assert reviewed["required"] and reviewed["in"] == "header"
+    assert u2_history["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith("/U2RunHistory")
     detail = openapi["paths"][prefix + "/responsibilities/{id}"]["get"]
     history_limit = next(p["schema"] for p in detail["parameters"] if p["name"] == "history_limit")
     assert (history_limit["minimum"], history_limit["maximum"]) == (1, 100)

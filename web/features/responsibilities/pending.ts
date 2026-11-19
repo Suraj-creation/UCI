@@ -143,3 +143,61 @@ export function clearOtherPrincipals(principal: string) {
     }
   })
 }
+
+function u2Key(owner: BrowserOwner, epoch: string | null, target: string) {
+  if (!owner.reviewedContext || !uuid(epoch) || !uuid(target)) throw Error('storageUnavailable')
+  return key(owner) + '/u2/' + epoch + '/' + encodeURIComponent(owner.reviewedContext) + '/' + target
+}
+
+export type U2Original = Readonly<{
+  command_id: string
+  scope_version: number
+  control_version?: number
+}>
+
+export function readU2Original(owner: BrowserOwner, epoch: string | null, target: string): U2Original | null {
+  return storage(store => {
+    const raw = store.getItem(u2Key(owner, epoch, target))
+    if (raw === null) return null
+    const saved: unknown = JSON.parse(raw)
+    if (
+      !saved ||
+      typeof saved !== 'object' ||
+      !('command_id' in saved) ||
+      !uuid(saved.command_id) ||
+      !('scope_version' in saved) ||
+      typeof saved.scope_version !== 'number' ||
+      !Number.isSafeInteger(saved.scope_version) ||
+      saved.scope_version < 1
+    )
+      throw Error('storageUnavailable')
+    const original = { command_id: saved.command_id, scope_version: saved.scope_version }
+    const count = Object.keys(saved).length
+    // Older saved commands can still be looked up, but lack an exact POST body.
+    if (count === 2) return original
+    if (
+      count === 3 &&
+      'control_version' in saved &&
+      typeof saved.control_version === 'number' &&
+      Number.isSafeInteger(saved.control_version) &&
+      saved.control_version > 0
+    )
+      return { ...original, control_version: saved.control_version }
+    throw Error('storageUnavailable')
+  })
+}
+
+export function rememberU2(
+  owner: BrowserOwner,
+  epoch: string | null,
+  target: string,
+  original: U2Original & { readonly control_version: number }
+) {
+  if (readU2Original(owner, epoch, target)) throw Error('storageUnavailable')
+  storage(store => store.setItem(u2Key(owner, epoch, target), JSON.stringify(original)))
+}
+
+export function forgetU2(owner: BrowserOwner, epoch: string | null, target: string, command: string) {
+  if (readU2Original(owner, epoch, target)?.command_id === command)
+    storage(store => store.removeItem(u2Key(owner, epoch, target)))
+}

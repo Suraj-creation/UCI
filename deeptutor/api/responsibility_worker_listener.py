@@ -41,7 +41,8 @@ from deeptutor.services.responsibility.handoff_models import (
 )
 from deeptutor.services.responsibility.owner import OwnerError
 from deeptutor.services.responsibility.effects_models import EffectPreparationEnvelope, EffectPreparationRenew
-from deeptutor.workers import effects_wire
+from deeptutor.services.responsibility.u2_models import U2WorkerCheckpoint, U2WorkerClaim
+from deeptutor.workers import effects_wire, u2_wire
 from deeptutor.workers import handoff_wire as wire
 
 HOST = "127.0.0.1"
@@ -170,7 +171,7 @@ class WorkerListenerApp:
 
     async def _handle(self, scope, receive):
         path = scope.get("path", "")
-        namespace = effects_wire if path.startswith(effects_wire.PATH_PREFIX) else wire
+        namespace = next((candidate for candidate in (effects_wire, u2_wire) if path.startswith(candidate.PATH_PREFIX)), wire)
         operation = path[len(namespace.PATH_PREFIX):] if path.startswith(namespace.PATH_PREFIX) else None
         if (
             scope.get("method") != "POST"
@@ -199,12 +200,12 @@ class WorkerListenerApp:
             return (*_error_body("worker_credential_required"), None)
         if "authorization" in headers or "cookie" in headers:
             return exchange.error("worker_credential_required")
-        if namespace is effects_wire and any(
+        if namespace is not wire and any(
             re.search(r"authorization|cookie|token|secret|api[-_]key", name)
             for name in headers
         ):
             return exchange.error("worker_credential_required")
-        body = await self._body(receive, limit=min(self._body_limit, 32768) if namespace is effects_wire else None)
+        body = await self._body(receive, limit=min(self._body_limit, 32768) if namespace is not wire else None)
         if body is None:
             return exchange.error("invalid_request")
         if operation == "challenge":
@@ -213,6 +214,12 @@ class WorkerListenerApp:
             return exchange.error("worker_credential_required")
         if operation == "hello":
             return await self._hello(exchange, body)
+        if namespace is u2_wire:
+            incarnation = self._owner.u2_worker_incarnation
+            if incarnation is None:
+                return exchange.error("u2_unsupported")
+            if exchange.incarnation != incarnation:
+                return exchange.error("stale_incarnation")
         entry = self._sequences.get(exchange.instance_id)
         if entry is None or entry[0] != worker_id:
             # Never helloed here (or retired by a later hello): not recorded.
@@ -245,7 +252,7 @@ class WorkerListenerApp:
     def _parse(model, body):
         try:
             return model.model_validate(wire.strict_json(body))
-        except (ValueError, ValidationError):
+        except (ValueError, ValidationError, RecursionError):
             return None
 
     def _challenge(self, exchange, body):
@@ -280,6 +287,8 @@ class WorkerListenerApp:
     async def _dispatch(self, exchange, proof, body):
         if exchange.namespace is effects_wire:
             return await self._dispatch_effects(exchange, proof, body)
+        if exchange.namespace is u2_wire:
+            return await self._dispatch_u2(exchange, proof, body)
         operation, command_id = exchange.operation, None
         try:
             if operation == "discover":
@@ -312,6 +321,21 @@ class WorkerListenerApp:
         except Exception as exc:
             return self._failure(exchange, exc, command_id)
         return exchange.reply(200, _json(result.model_dump(mode="json")))
+
+    async def _dispatch_u2(self, exchange, proof, body):
+        claiming = exchange.operation == 'claim'
+        request = self._parse(U2WorkerClaim if claiming else U2WorkerCheckpoint, body)
+        if request is None:
+            return exchange.error('invalid_request')
+        try:
+            if claiming:
+                result = {'assignment': await self._owner.worker_u2_claim(proof)}
+            else:
+                await self._owner.worker_u2_checkpoint(proof, request)
+                result = {'status': 'accepted'}
+        except Exception as exc:
+            return self._failure(exchange, exc)
+        return exchange.reply(200, _json(dict(protocol_version='1.0', **result)))
 
     async def _dispatch_effects(self, exchange, proof, body):
         """Sibling protocol, common authenticated instance/sequence state only.

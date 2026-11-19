@@ -43,6 +43,9 @@ from .effects_schema import (
     EFFECT_PAYLOADS, EFFECT_RECORDS, _effect_anchor_statements, _effect_statements,
 )
 from .effects_store import EffectStore
+from .u2_config import U2Binding
+from .u2_schema import U2_PAYLOADS, U2_RECORDS, u2_anchor_statements, u2_statements
+from .u2_store import U2Store
 from .handoff import (
     ProposalRejected,
     assignment_after_control,
@@ -299,6 +302,7 @@ def _levels():
         (_handoff_statements, _registration_statements),  # 2: handoff registration
         (_accounting_statements, _accounting_anchor_statements),  # 3: accounting file
         (_effect_statements, _effect_anchor_statements),  # 4: exact-action fake effects
+        (u2_statements, u2_anchor_statements),
     )
 
 
@@ -310,7 +314,8 @@ def _level_steps(level):
 
 
 def _schema_statements(level=1):
-    return [statement for step, _ in _level_steps(level) for statement in step()]
+    return [statement for step, _ in _level_steps(level)
+            for statement in (step(u2=True) if level == 5 and step is _effect_statements else step())]
 
 
 def _anchor_statements(level):
@@ -614,6 +619,7 @@ class SQLiteLedger:
         handoff=None,
         accounting=None,
         effects=None,
+        u2=None,
         range_limit: int = MAX_INTEGER,
     ) -> SQLiteLedger:
         """`handoff` (a validated HandoffRegistration) selects schema level 2;
@@ -657,6 +663,13 @@ class SQLiteLedger:
                 store_id, authority.instance_id, accounting.digest
             ):
                 raise LedgerError("effects_binding_mismatch")
+        if u2 is not None:
+            if effects is None:
+                raise LedgerError("u2_requires_effects")
+            if not isinstance(u2, U2Binding) or (u2.store_id, u2.instance_id, u2.effects_digest) != (
+                store_id, authority.instance_id, effects.digest,
+            ):
+                raise LedgerError("u2_binding_mismatch")
         if type(range_limit) is not int or not 1 <= range_limit <= MAX_INTEGER:
             raise ValueError("range limit must be a finite positive integer")
         # Reuse strict UUID validation without accepting body-side authority.
@@ -693,10 +706,11 @@ class SQLiteLedger:
         self.limits, self.read_only = limits, read_only
         self.handoff, self.accounting, self.range_limit = handoff, accounting, range_limit
         self.effects, self._effects = effects, None
+        self.u2, self._u2 = u2, None
         self.effect_report_limit = (min(range_limit, qualification_bound(limits.ledger_bytes))
                                     if effects is not None else None)
         self.terms = accounting.terms if accounting is not None else None
-        self.schema_version = 1 if handoff is None else 2 if accounting is None else 3 if effects is None else 4
+        self.schema_version = 1 if handoff is None else 2 if accounting is None else 3 if effects is None else 4 if u2 is None else 5
         # Worker envelopes and hello answer at the store level's protocol.
         self.worker_protocol = "1.1" if accounting is not None else "1.0"
         self._closed = False
@@ -754,6 +768,8 @@ class SQLiteLedger:
                         self._run("INSERT INTO effects_binding VALUES (1,?,?,?,?,?,?,?,?,?,?,?)",
                                   (*self._effects_binding(), self._now()))
                         self._run("INSERT INTO effect_runtime_meta VALUES (1,0,NULL,0)")
+                    if u2 is not None:
+                        self._run("INSERT INTO u2_binding VALUES (1,?)", (u2.digest,))
             meta = self._read_meta(allow_uninitialized=initialize)
             if not meta[6]:
                 if not initialize or read_only:
@@ -766,6 +782,8 @@ class SQLiteLedger:
                         self._verify_binding()
                     if effects is not None:
                         self._verify_effects_binding()
+                    if u2 is not None:
+                        self._verify_u2_binding()
                     anchored = _anchor_statements(self.schema_version)
                     for statement in _schema_statements(self.schema_version):
                         if statement not in anchored:
@@ -809,11 +827,17 @@ class SQLiteLedger:
                 if effects is not None:
                     self._verify_effects_binding()
                     self._effects.verify()
-            with self._transaction(write=True):
-                self._run(
-                    "UPDATE store_meta SET owner_incarnation=? WHERE singleton=1",
-                    (owner_incarnation,),
-                )
+                if u2 is not None:
+                    self._verify_u2_binding()
+                    self._u2.verify()
+            if not read_only or u2 is None:
+                with self._transaction(write=True):
+                    if u2 is not None:
+                        self._window_open()
+                    self._run(
+                        "UPDATE store_meta SET owner_incarnation=? WHERE singleton=1",
+                        (owner_incarnation,),
+                    )
             return self
         except BaseException as error:
             try:
@@ -1370,6 +1394,8 @@ class SQLiteLedger:
                     closed_preparations = self._effects.control(
                         (account, workspace, parent), operation.operation, stamp,
                     )
+                if self._u2 is not None:
+                    self._u2.control((account, workspace, parent), current, operation.operation)
                 final_scope = plan.new_scope or accepted
                 current = ResponsibilitySummary(
                     responsibility_id=parent,
@@ -1588,12 +1614,15 @@ class SQLiteLedger:
         checkpoints = "FROM planning_checkpoints c WHERE c.assignment_id=t.assignment_id AND c.attempt_no=t.attempt_no"
         proposal = "EXISTS (SELECT 1 FROM planning_checkpoints c WHERE c.assignment_id=a.assignment_id AND c.kind='plan_proposal')"
         tables = (_HANDOFF_RECORDS + (_ACCOUNTING_RECORDS if self.accounting is not None else ())
-                  + (EFFECT_RECORDS if self.effects is not None else ()))
+                  + (EFFECT_RECORDS if self.effects is not None else ()) + (U2_RECORDS if self.u2 is not None else ()))
         recorded = " + ".join(f"(SELECT count(*) FROM {table})" for table in tables)
         effect_payload = "" if self.effects is None else "".join(
             f"-(SELECT coalesce(sum(length(CAST({column} AS BLOB))),0) FROM {table})"
             for table, column in EFFECT_PAYLOADS.items()
         )
+        if self.u2 is not None:
+            effect_payload += "".join(f"-(SELECT coalesce(sum(length({column})),0) FROM {table})"
+                                      for table, column in U2_PAYLOADS)
         checks = (
             "SELECT count(*) FROM scope_versions s LEFT JOIN planning_assignments a ON a.account_id=s.account_id AND a.workspace_id=s.workspace_id AND a.responsibility_id=s.responsibility_id AND a.scope_version=s.scope_version WHERE a.assignment_id IS NULL",
             "SELECT (SELECT count(*) FROM planning_assignments)-(SELECT count(*) FROM scope_versions)",
@@ -1658,13 +1687,19 @@ class SQLiteLedger:
         run = lambda query, parameters=(): self._run(query, parameters)
         insert = lambda table, values, payload=None: self._insert(table, values, payload)
         accounting = EffectAccounting(run=run, insert=insert, error=LedgerError,
-            binding=self.effects, terms=self.terms, range_limit=self.effect_report_limit)
+            binding=self.effects, terms=self.terms, range_limit=self.effect_report_limit, u2=self.u2 is not None)
         self._effects = EffectStore(run=run, insert=insert, error=LedgerError,
             accounting=accounting, binding=self.effects, store_epoch=self.store_epoch,
             owner_incarnation=self.owner_incarnation, profile_expiry=self.authority.evaluation_expires_at,
             now=lambda: self._now(), current_parent=self._current, current_instance=self._current_instance,
             lease_ms=self.handoff.limits.lease_ms, history_max=self.limits.history_max,
             handoff_bytes=self.handoff.limits.handoff_bytes, receipt_rows=self.limits.receipt_rows)
+        if self.u2 is not None:
+            self._u2 = U2Store(run=run, error=LedgerError, now=self._now, current=self._current,
+                payer=lambda account_id: self._pinned_resolution(account_id).payer_id, accounting=accounting,
+                binding=self.u2, incarnation=self.owner_incarnation, has_space=self._u2_space,
+                evaluation_expires_at=self.authority.evaluation_expires_at,
+                runtime=f'Python {platform.python_version()}; SQLite {sqlite3.sqlite_version}; store level 5')
 
     def _verify_accounting(self):
         """Recompute every accounting fact from the legs and rows (design §9).
@@ -2977,6 +3012,122 @@ class SQLiteLedger:
 
     # Level-4 facade: every storage operation stays on this connection and
     # transaction domain. No returned handle contains SQL or native credentials.
+
+    def _verify_u2_binding(self):
+        if self._run("SELECT digest FROM u2_binding WHERE singleton=1") != [(self.u2.digest,)]:
+            raise LedgerError("u2_binding_mismatch")
+
+    def _u2_check(self, actor=None, *, write=False):
+        self._check(actor)
+        if self._u2 is None:
+            raise LedgerError("u2_unsupported")
+        self._verify_u2_binding()
+        if write:
+            self._handoff_writable()
+            self._window_open()
+
+    def _u2_space(self, *, nbytes, rows):
+        payload, records = self._run("SELECT payload_bytes,row_count FROM handoff_usage WHERE singleton=1")[0]
+        return payload + nbytes + (records + rows) * _HANDOFF_ROW_BYTES <= self.handoff.limits.handoff_bytes
+
+    @contextmanager
+    def _u2_write(self, *, budget_ms=None):
+        with self._transaction(write=True, budget_ms=budget_ms):
+            self._window_open()
+            yield
+            self._window_open()
+
+    def u2_view(self, actor, responsibility_id, read_only):
+        self._u2_check(actor)
+        with self._transaction(write=False):
+            return self._u2.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only=read_only)
+
+    def u2_history(self, actor, responsibility_id, run_id, read_only):
+        self._u2_check(actor)
+        with self._transaction(write=False):
+            return self._u2.history((actor.principal_id, actor.workspace_id, responsibility_id), run_id,
+                                    read_only=read_only)
+
+    def u2_start(self, actor, responsibility_id, command):
+        self._u2_check(actor, write=True)
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
+        with self._transaction(write=False):
+            original = self._u2.original(key, command)
+        if original is not None:
+            return original
+        self._storage_capacity()
+        with self._u2_write():
+            return self._u2.start(key, command)
+
+    def u2_receipt(self, actor, responsibility_id, command_id):
+        self._u2_check(actor)
+        with self._transaction(write=False):
+            return self._u2.receipt((actor.principal_id, actor.workspace_id, responsibility_id), command_id)
+
+    def u2_artifact(self, actor, responsibility_id, run_id, name):
+        self._u2_check(actor)
+        with self._transaction(write=False):
+            return self._u2.artifact((actor.principal_id, actor.workspace_id, responsibility_id), run_id, name)
+
+    def u2_candidates(self, worker, cursor):
+        self._u2_check()
+        self._handoff_check(worker=worker)
+        with self._transaction(write=False, budget_ms=self.handoff.limits.worker_transaction_ms):
+            self._current_instance(worker)
+            return self._u2.candidates(worker.worker_id, cursor)
+
+    def u2_expire(self):
+        self._u2_check(write=True)
+        with self._transaction(write=False):
+            expired = self._u2.expired()
+        if not expired:
+            return False
+        with self._u2_write():
+            self._u2.expire(expired)
+        return True
+
+    def u2_restart(self):
+        self._u2_check(write=True)
+        with self._u2_write():
+            self._u2.restart()
+
+    def u2_sweep(self, leases, instances):
+        self._u2_check(write=True)
+        with self._transaction(write=False):
+            stale = self._u2.stale(leases, instances)
+        if stale:
+            with self._u2_write(budget_ms=self.handoff.limits.worker_transaction_ms):
+                self._u2.interrupt(stale)
+        with self._transaction(write=False):
+            return self._u2.active_fences(), bool(stale)
+
+    def u2_claim(self, candidate, worker, *, denied, leased):
+        self._u2_check(write=True)
+        self._handoff_check(worker=worker)
+        try:
+            self._storage_capacity()
+            has_capacity = True
+        except LedgerError as error:
+            if error.code != "capacity_exhausted":
+                raise
+            has_capacity = False
+        with self._u2_write(budget_ms=self.handoff.limits.worker_transaction_ms):
+            self._current_instance(worker)
+            return self._u2.claim(candidate, worker, denied=denied, capacity=has_capacity, leased=leased)
+
+    def u2_checkpoint_identity(self, worker, submission):
+        self._u2_check()
+        self._handoff_check(worker=worker)
+        with self._transaction(write=False):
+            self._current_instance(worker)
+            return self._u2.checkpoint_identity(worker, submission)
+
+    def u2_checkpoint(self, candidate, worker, submission, *, denied, leased):
+        self._u2_check(write=True)
+        self._handoff_check(worker=worker)
+        with self._u2_write(budget_ms=self.handoff.limits.worker_transaction_ms):
+            self._current_instance(worker)
+            return self._u2.checkpoint(candidate, worker, submission, denied=denied, leased=leased)
 
     def _effect_check(self, *, actor=None, worker=None, write=False):
         self._check(actor)

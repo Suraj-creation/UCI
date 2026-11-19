@@ -608,6 +608,7 @@ from deeptutor.api.routers import (
     reading_extensions,
     responsibilities,
     responsibility_effects,
+    responsibility_u2,
     sessions,
     settings,
     skills,
@@ -631,6 +632,7 @@ from deeptutor.api.routers.multi_user import router as multi_user_router  # noqa
 # Auth router is public — login/logout/register/status require no token
 app.include_router(responsibilities.router)
 app.include_router(responsibility_effects.router)
+app.include_router(responsibility_u2.router)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(outputs.router, prefix="/files/outputs", tags=["outputs"])
 app.include_router(

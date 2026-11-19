@@ -22,6 +22,7 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
     from deeptutor.api.routers import auth as auth_router
     from deeptutor.api.routers import responsibilities
     from deeptutor.api.routers import responsibility_effects
+    from deeptutor.api.routers import responsibility_u2
     from deeptutor.app.container import NativeResponsibilityAccess
     from deeptutor.multi_user import identity
     from deeptutor.multi_user.context import user_from_token_payload
@@ -61,6 +62,7 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
     app.add_middleware(WorkspaceActivityMiddleware)
     app.include_router(responsibilities.router)
     app.include_router(responsibility_effects.router)
+    app.include_router(responsibility_u2.router)
     await owner.start()
     try:
         async with AsyncClient(

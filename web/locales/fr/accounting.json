@@ -57,5 +57,7 @@
   "responsibilitiesAccounting.accountingSourcePreparation": "Préparation de l'action exacte",
   "responsibilitiesAccounting.accountingSourceEffect": "Effet de test d'origine",
   "responsibilitiesAccounting.accountingSourceRecovery": "Récupération de l'opération d'origine",
+  "responsibilitiesAccounting.accountingSourceU2": "Étude U2 hors ligne",
+  "responsibilitiesAccounting.accountingU2Coverage": "L’étude U2 hors ligne partage les limites de tentatives, de stockage et d’exécution avec la planification, la préparation, les effets de test et la récupération. Elle n’utilise ni unité de test, ni appel réseau, ni jeton fournisseur.",
   "responsibilitiesAccounting.accountingCombinedRemaining": "Restant dans le quota"
 }

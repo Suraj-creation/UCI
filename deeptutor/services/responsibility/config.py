@@ -335,7 +335,7 @@ def _finite(value):
     raise ValueError("non-finite registration value")
 
 
-def read_registration(home: Path, profile: EvaluationProfile) -> HandoffRegistration | None:
+def read_registration(home: Path, profile: EvaluationProfile, *, u2: bool = False) -> HandoffRegistration | None:
     """Read and validate the closed registration bound to this evaluation instance."""
     path = qualify_handoff_registration(home)
     if path is None:
@@ -346,6 +346,7 @@ def read_registration(home: Path, profile: EvaluationProfile) -> HandoffRegistra
         if len(raw) > 65536:
             raise ValueError("oversized registration")
         data = json.loads(raw, object_pairs_hook=_unique, parse_constant=_finite)
+        expected_limits = dict(_REQUIRED_HANDOFF_LIMITS, registered_workers_max=6) if u2 else _REQUIRED_HANDOFF_LIMITS
         if (
             not isinstance(data, dict)
             or set(data) != _REGISTRATION_FIELDS
@@ -353,11 +354,11 @@ def read_registration(home: Path, profile: EvaluationProfile) -> HandoffRegistra
             or type(data["listener_port"]) is not int
             or not 1024 <= data["listener_port"] <= 65535
             or not isinstance(data["limits"], dict)
-            or _canonical(data["limits"]) != _canonical(_REQUIRED_HANDOFF_LIMITS)
+            or _canonical(data["limits"]) != _canonical(expected_limits)
         ):
             raise ValueError("invalid registration")
         workers = data["workers"]
-        if not isinstance(workers, list) or not 1 <= len(workers) <= _REQUIRED_HANDOFF_LIMITS["registered_workers_max"]:
+        if not isinstance(workers, list) or not 1 <= len(workers) <= expected_limits["registered_workers_max"]:
             raise ValueError("invalid workers")
         for worker in workers:
             if (
@@ -372,6 +373,10 @@ def read_registration(home: Path, profile: EvaluationProfile) -> HandoffRegistra
         secrets = {worker["worker_id"]: bytes.fromhex(worker["secret"]) for worker in workers}
         if len(set(ids)) != len(ids) or len(set(secrets.values())) != len(ids):
             raise ValueError("duplicate worker")
+        if u2:
+            from deeptutor.u2_fixture.identity import WORKER_STAGES
+            if not set(WORKER_STAGES) < set(ids):
+                raise ValueError("missing U2 or planner worker")
         store_id = TypeAdapter(UUID4String).validate_python(data["store_id"])
         instance_id = TypeAdapter(UUID4String).validate_python(data["instance_id"])
         digest = hashlib.sha256(_canonical(data).encode()).hexdigest()

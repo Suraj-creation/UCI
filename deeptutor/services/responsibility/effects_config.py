@@ -15,6 +15,7 @@ from pydantic import SecretStr, TypeAdapter
 from .effects import canonical_json
 from .effects_models import EffectTargetView
 from .models import NativeUID, UUID4String
+from .u2_config import PARENT_ATTEMPTS_LIMIT
 
 REQUIRED_EFFECT_LIMITS = MappingProxyType({
     "canonical_bytes": 16384, "request_bytes": 32768, "approval_ttl_seconds": 300,
@@ -54,7 +55,7 @@ class EffectsFileInvalid(ValueError):
         super().__init__("invalid_effects_file")
 
 
-def validate_effects(data, *, accounting, registration) -> EffectsBinding:
+def validate_effects(data, *, accounting, registration, u2=False) -> EffectsBinding:
     try:
         if not isinstance(data, dict) or set(data) != {
             "profile", "store_id", "instance_id", "accounting_digest", "receiver", "catalogue_version",
@@ -75,15 +76,21 @@ def validate_effects(data, *, accounting, registration) -> EffectsBinding:
             != (terms.store_id, terms.instance_id, accounting.digest)
             or terms.registration_digest != registration.digest):
             raise ValueError()
-        if ((terms.parent.attempts, terms.parent.checkpoint_bytes, terms.parent.fixture_units,
-             terms.parent.fixture_units_recovery_reserve) != (4, 1048576, 40, 8)
+        if (terms.parent.attempts not in ((4, PARENT_ATTEMPTS_LIMIT) if u2 else (4,))
+            or (terms.parent.checkpoint_bytes, terms.parent.fixture_units,
+                terms.parent.fixture_units_recovery_reserve) != (1048576, 40, 8)
             or (terms.attempt.attempts, terms.attempt.checkpoint_bytes, terms.attempt.fixture_units) != (1, 278528, 16)
-            or any((p.open_attempts_ceiling, p.fixture_units_ceiling) != (1, 48) for p in terms.payers)):
+            or any(p.open_attempts_ceiling not in ((1, 2) if u2 else (1,)) or p.fixture_units_ceiling != 48
+                   for p in terms.payers)):
             raise ValueError()
         workers = data["preparer_worker_ids"]
         if (not isinstance(workers, list) or not workers or len(workers) != len(set(workers))
             or any(w not in registration.worker_ids for w in workers)):
             raise ValueError()
+        if u2:
+            from deeptutor.u2_fixture.identity import WORKER_STAGES
+            if not set(workers).isdisjoint(WORKER_STAGES):
+                raise ValueError()
         targets, identities = [], set()
         allowed = {a for p in terms.payers for a in p.member_account_ids}
         if not isinstance(data["targets"], list) or not 1 <= len(data["targets"]) <= 200:
@@ -119,7 +126,7 @@ def effects_path(home: Path) -> Path:
     return home / "data" / "system" / "aven-effects" / "effects.json"
 
 
-def read_effects(home, profile, registration, accounting) -> EffectsBinding | None:
+def read_effects(home, profile, registration, accounting, *, u2=False) -> EffectsBinding | None:
     # Local import avoids making the ledger's value-only binding import config,
     # which already imports the ledger's limit values.
     from .config import ProfileError, _finite, _qualify_operator_file, _unique
@@ -134,7 +141,7 @@ def read_effects(home, profile, registration, accounting) -> EffectsBinding | No
         if len(raw) > 65536:
             raise ValueError()
         data = json.loads(raw, object_pairs_hook=_unique, parse_constant=_finite)
-        binding = validate_effects(data, accounting=accounting, registration=registration)
+        binding = validate_effects(data, accounting=accounting, registration=registration, u2=u2)
         if (binding.store_id, binding.instance_id) != (profile.store_id, profile.authority.instance_id):
             raise ValueError()
         return binding

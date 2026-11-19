@@ -183,3 +183,25 @@ def test_effect_preparer_is_importable_only_inside_itself(tmp_path, relative, so
 def test_effect_wire_is_shared_only_with_the_private_listener(tmp_path, relative, source, allowed):
     result = _fixture_check(tmp_path, relative, source)
     assert (result.returncode == 0) is allowed, result.stderr
+
+
+@pytest.mark.parametrize("relative,source,allowed", [
+    ("deeptutor/workers/synthetic_u2/run.py", "from deeptutor.u2_fixture.workload import evaluate_assignment", True),
+    ("deeptutor/workers/synthetic_u2/__main__.py", "from deeptutor.u2_fixture.identity import WORKER_STAGES", True),
+    ("deeptutor/workers/synthetic_u2/run.py", "from deeptutor.u2_fixture import corpus", False),
+    ("deeptutor/workers/synthetic_effect_preparer/run.py", "from deeptutor.u2_fixture.workload import evaluate_assignment", False),
+    ("deeptutor/u2_fixture/workload.py", "import csv, hashlib, io, json\nfrom .corpus import SOURCES", True),
+    ("deeptutor/u2_fixture/workload.py", "import socket", False),
+    ("deeptutor/u2_fixture/workload.py", "import sqlite3", False),
+    ("deeptutor/u2_fixture/workload.py", "import deeptutor.services.responsibility.owner", False),
+    ("deeptutor/u2_fixture/workload.py", "from . import effects", False),
+    ("deeptutor/services/responsibility/u2_store.py", "from deeptutor.u2_fixture.workload import publish", True),
+    ("deeptutor/api/main.py", "from deeptutor.workers import synthetic_u2", False),
+    ("deeptutor/workers/synthetic_planner/run.py", "from ..synthetic_u2 import run", False),
+    ("deeptutor/api/routers/responsibilities.py", "from deeptutor.workers import u2_wire", False),
+    ("deeptutor/api/responsibility_worker_listener.py", "from deeptutor.workers import u2_wire", True),
+    ("deeptutor/workers/synthetic_planner/run.py", "from .. import u2_wire", False),
+])
+def test_u2_only_shares_pure_fixture_with_the_owner(tmp_path, relative, source, allowed):
+    result = _fixture_check(tmp_path, relative, source)
+    assert (result.returncode == 0) is allowed, result.stderr

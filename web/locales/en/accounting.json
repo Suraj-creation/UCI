@@ -57,5 +57,7 @@
   "responsibilitiesAccounting.accountingSourcePreparation": "Exact-action preparation",
   "responsibilitiesAccounting.accountingSourceEffect": "Original test effect",
   "responsibilitiesAccounting.accountingSourceRecovery": "Original-operation recovery",
+  "responsibilitiesAccounting.accountingSourceU2": "Offline U2 study",
+  "responsibilitiesAccounting.accountingU2Coverage": "Offline U2 study shares the attempt, storage and execution limits with planning, preparation, test effects and recovery. The study uses no test units, network calls or provider tokens.",
   "responsibilitiesAccounting.accountingCombinedRemaining": "Remaining within allowance"
 }
