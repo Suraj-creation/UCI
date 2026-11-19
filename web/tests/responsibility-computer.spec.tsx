@@ -1,0 +1,366 @@
+import '@testing-library/jest-dom/vitest'
+import { webcrypto } from 'node:crypto'
+import type { ComponentProps } from 'react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createInstance } from 'i18next'
+import { I18nextProvider } from 'react-i18next'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import ComputerSection from '@/features/responsibilities/ComputerSection'
+import messages from '@/locales/en/app.json'
+import {
+  availability,
+  owner,
+  parentId,
+  requestId,
+  stamp,
+  summary,
+} from './fixtures/responsibilities'
+
+const i18n = createInstance()
+const fetchMock = vi.fn<(url: string, options: RequestInit) => Promise<Response>>()
+const gate = { availability, owner, current: () => true }
+const runId = requestId
+const agentRun = {
+  run_id: runId,
+  revision: 1,
+  status: 'executing',
+  mode: 'agent',
+  stage: 'opened',
+  in_flight: null,
+  draft: null,
+  window: null,
+  reason: null,
+  created_at: stamp,
+  updated_at: stamp,
+  expires_at: '2099-01-01T00:00:00Z',
+  artifact: null,
+  events: [{ sequence: 1, status: 'executing', stage: 'opened', action: 'open', at: stamp }],
+}
+const ownerRun = {
+  ...agentRun,
+  revision: 3,
+  status: 'owner_control',
+  mode: 'owner',
+  stage: 'blank',
+}
+const view = (run: object | null, scope = 1, readOnly = false) =>
+  Response.json({
+    responsibility_id: parentId,
+    scope_version: scope,
+    control_version: scope,
+    read_only: readOnly,
+    can_start: run === null,
+    previous_reports: [],
+    run,
+  })
+const receipt = (command_id: string, operation: string) =>
+  Response.json({
+    command_id,
+    operation,
+    run_id: operation === 'start' ? command_id : runId,
+    duplicate: false,
+    committed_at: stamp,
+  })
+
+function panel(props: Partial<ComponentProps<typeof ComputerSection>> = {}) {
+  return (
+    <I18nextProvider i18n={i18n}>
+      <ComputerSection gate={gate} record={summary()} writeDisabled={false} {...props} />
+    </I18nextProvider>
+  )
+}
+
+const posted = ({ body }: RequestInit) => JSON.parse(String(body))
+const posts = () => fetchMock.mock.calls.filter(([, request]) => request.method === 'POST')
+const button = (name: string) => screen.getByRole('button', { name })
+const findButton = (name: string) => screen.findByRole('button', { name })
+const region = () => screen.queryByRole('region', { name: 'Computer supervision' })
+const version = { expected_scope_version: 1, expected_control_version: 1 }
+
+beforeEach(async () => {
+  await i18n.init({
+    lng: 'en',
+    defaultNS: 'app',
+    keySeparator: false,
+    interpolation: { escapeValue: false },
+    resources: { en: { app: messages } },
+  })
+  fetchMock.mockReset()
+  window.sessionStorage.clear()
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+it('hides the panel and stops polling on an unsupported store', async () => {
+  vi.useFakeTimers()
+  fetchMock.mockImplementation(async () => new Response(null, { status: 404 }))
+  render(panel())
+  await act(async () => vi.advanceTimersByTimeAsync(30_000))
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(region()).toBeNull()
+})
+
+it('waits for confirmed takeover and generates only after the server saves the fixture form', async () => {
+  vi.useFakeTimers()
+  const tick = (ms = 0) => act(async () => vi.advanceTimersByTimeAsync(ms))
+  let run: object = agentRun
+  fetchMock.mockImplementation(async (_path, request) => {
+    if (request.method === 'GET') return view(run)
+    const { command_id, command } = posted(request)
+    if (command.operation === 'takeover') run = { ...agentRun, status: 'stopping' }
+    if (command.operation === 'fill')
+      run = {
+        ...ownerRun,
+        revision: 4,
+        stage: 'filled',
+        draft: command.draft,
+        window: command.window,
+      }
+    if (command.operation === 'generate')
+      run = { ...ownerRun, revision: 5, status: 'completed', stage: 'generated' }
+    return receipt(command_id, command.operation)
+  })
+  render(panel())
+  await tick()
+  fireEvent.click(button('Take over'))
+  await tick()
+  expect(screen.getByText('Stopping')).toBeVisible()
+  expect(screen.queryByLabelText('Report draft')).toBeNull()
+  expect(screen.queryByText('Owner control confirmed')).toBeNull()
+  const [path, takeover] = posts()[0]
+  expect(path).toBe(
+    '/api/responsibilities/v1/responsibilities/' +
+      parentId +
+      '/computer/commands?dt_workspace=ws_test'
+  )
+  expect(takeover).toMatchObject({
+    credentials: 'include',
+    mode: 'same-origin',
+    redirect: 'error',
+    cache: 'no-store',
+  })
+  expect(new Headers(takeover.headers).get('X-Responsibility-Context')).toBe(owner.reviewedContext)
+
+  run = ownerRun
+  await tick(2_000)
+  const draft = screen.getByLabelText('Report draft')
+  expect(screen.getByText('Owner control confirmed')).toBeVisible()
+  expect(draft).toHaveValue('North reading room')
+  expect(screen.getByLabelText('Reading window')).toHaveValue('morning')
+  fireEvent.change(draft, { target: { value: 'Invalid / draft' } })
+  expect(button('Save form')).toBeDisabled()
+  fireEvent.change(draft, { target: { value: 'Chapter 8  - notes.' } })
+  fireEvent.change(screen.getByLabelText('Reading window'), { target: { value: 'afternoon' } })
+  fireEvent.click(button('Save form'))
+  await tick()
+  fireEvent.click(button('Generate report'))
+  await tick()
+  expect(screen.getByText('Completed')).toBeVisible()
+  expect(posts().map(([, request]) => posted(request).command)).toEqual([
+    { ...version, operation: 'takeover', run_id: runId },
+    {
+      ...version,
+      operation: 'fill',
+      run_id: runId,
+      expected_revision: 3,
+      draft: 'Chapter 8  - notes.',
+      window: 'afternoon',
+    },
+    { ...version, operation: 'generate', run_id: runId, expected_revision: 4 },
+  ])
+})
+
+it('stores only recovery identifiers before sending and checks a lost reply without reposting', async () => {
+  let committedId = ''
+  let receiptAvailable = false
+  let savedAtPost: string | null = null
+  fetchMock.mockImplementation(async (path, request) => {
+    if (request.method === 'POST') {
+      committedId = posted(request).command_id
+      savedAtPost = window.sessionStorage.getItem(window.sessionStorage.key(0)!)
+      throw Error('response lost')
+    }
+    if (path.includes('/commands/')) {
+      return receiptAvailable ? receipt(committedId, 'fill') : new Response(null, { status: 404 })
+    }
+    return view(ownerRun)
+  })
+  const mounted = render(panel())
+  fireEvent.change(await screen.findByLabelText('Report draft'), {
+    target: { value: 'Private draft' },
+  })
+  fireEvent.change(screen.getByLabelText('Reading window'), { target: { value: 'morning' } })
+  fireEvent.click(button('Save form'))
+  expect(await findButton('Check original receipt')).toBeEnabled()
+  expect(JSON.parse(savedAtPost!)).toEqual({
+    command_id: committedId,
+    operation: 'fill',
+    run_id: runId,
+  })
+  expect(
+    fetchMock.mock.calls.filter(([path]) => path.includes('/commands/' + committedId))
+  ).toHaveLength(1)
+  expect(button('Save form')).toBeDisabled()
+  mounted.unmount()
+
+  receiptAvailable = true
+  render(panel())
+  fireEvent.click(await findButton('Check original receipt'))
+  expect(await screen.findByText('Command confirmed.')).toBeVisible()
+  expect(window.sessionStorage.length).toBe(0)
+  expect(posts()).toHaveLength(1)
+})
+
+it('aborts the old workspace read and revalidates the new parent scope', async () => {
+  let releaseOldView!: (value: Response) => void
+  const oldRead = new Promise<Response>(resolve => {
+    releaseOldView = resolve
+  })
+  fetchMock.mockReturnValueOnce(oldRead)
+  fetchMock.mockImplementation(async () => view({ ...ownerRun, draft: 'Old scope draft' }))
+  const mounted = render(panel())
+  const oldSignal = fetchMock.mock.calls[0][1].signal
+  mounted.rerender(
+    panel({ gate: { ...gate, owner: { ...owner, workspace: 'other' } }, record: summary(2) })
+  )
+  await act(async () => releaseOldView(view({ ...ownerRun, draft: 'Old workspace draft' })))
+  expect(oldSignal?.aborted).toBe(true)
+  expect(fetchMock.mock.calls[1][0]).toContain('dt_workspace=other')
+  expect(screen.queryByLabelText('Report draft')).toBeNull()
+  fetchMock.mockImplementation(async (_path, request) =>
+    request.method === 'POST' ? receipt(posted(request).command_id, 'start') : view(null, 2)
+  )
+  fireEvent.click(button('Refresh run'))
+  fireEvent.click(await findButton('Start sandbox run'))
+  expect(posted(posts()[0][1]).command).toEqual({
+    operation: 'start',
+    expected_scope_version: 2,
+    expected_control_version: 2,
+  })
+  expect(await screen.findByText('Command confirmed.')).toBeVisible()
+})
+
+it('refreshes on a computer change event and hides on native account invalidation', async () => {
+  let current = true
+  fetchMock.mockImplementation(async () => view(null))
+  render(panel({ gate: { ...gate, current: () => current } }))
+  expect(await findButton('Start sandbox run')).toBeEnabled()
+  fetchMock.mockImplementation(async () =>
+    view({ ...ownerRun, status: 'executing', in_flight: 'fill' })
+  )
+  act(() => window.dispatchEvent(new Event('deeptutor:responsibility-computer-changed')))
+  expect(await screen.findByText('Owner-requested step')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Take over' })).toBeNull()
+  expect(screen.queryByLabelText('Report draft')).toBeNull()
+  act(() => {
+    current = false
+    window.dispatchEvent(new Event('deeptutor:recovery-principal-changed'))
+  })
+  expect(region()).toBeNull()
+})
+
+it('blocks submission when the browser cannot persist a recovery identifier', async () => {
+  fetchMock.mockImplementation(async () => view(null))
+  render(panel())
+  const start = await findButton('Start sandbox run')
+  vi.spyOn(window.sessionStorage, 'setItem').mockImplementationOnce(() => {
+    throw Error('storage full')
+  })
+  fireEvent.click(start)
+  expect(await screen.findByText('Command recovery storage is unavailable.')).toBeVisible()
+  expect(start).toBeDisabled()
+  expect(posts()).toHaveLength(0)
+  fireEvent.click(button('Refresh run'))
+  expect(await findButton('Start sandbox run')).toBeEnabled()
+})
+
+it('offers explicit cleanup through cancel only in a writable view', async () => {
+  let readOnly = true
+  const run = { ...agentRun, status: 'cleanup_required' }
+  fetchMock.mockImplementation(async (_path, request) => {
+    if (request.method === 'GET') return view(run, 1, readOnly)
+    return receipt(posted(request).command_id, 'cancel')
+  })
+  render(panel())
+  expect(await screen.findByText('Cleanup required')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Retry cleanup' })).toBeNull()
+  readOnly = false
+  fireEvent.click(button('Refresh run'))
+  fireEvent.click(await findButton('Retry cleanup'))
+  expect(await screen.findByText('Command confirmed.')).toBeVisible()
+  expect(posted(posts()[0][1]).command).toEqual({ ...version, operation: 'cancel', run_id: runId })
+})
+
+it('verifies downloaded bytes and withdraws access through the reviewed run command', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  const sha256 = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = vi.fn(() => 'blob:report')
+      static revokeObjectURL = vi.fn()
+    }
+  )
+  let artifact: object | null = { name: 'reading-report.txt', sha256, bytes: 5 }
+  let body = 'wrong'
+  fetchMock.mockImplementation(async (path, request) => {
+    if (request.method === 'POST') {
+      artifact = null
+      return receipt(posted(request).command_id, 'withdraw')
+    }
+    if (path.includes('/artifact?'))
+      return new Response(body, {
+        headers: {
+          ETag: '"' + sha256 + '"',
+          'Content-Length': String(body.length),
+          'Content-Disposition': 'attachment; filename="reading-report.txt"',
+        },
+      })
+    return view({ ...ownerRun, status: 'completed', stage: 'generated', artifact })
+  })
+  render(panel())
+  fireEvent.click(await findButton('Download report'))
+  expect(await screen.findByText('The report could not be verified or downloaded.')).toBeVisible()
+  expect(click).not.toHaveBeenCalled()
+  body = 'hello'
+  fireEvent.click(await findButton('Download report'))
+  await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+  expect(fetchMock.mock.calls.find(([path]) => path.includes('/artifact?'))?.[0]).toContain(
+    '/computer/runs/' + runId + '/artifact?dt_workspace=ws_test'
+  )
+  fireEvent.click(button('Withdraw report access'))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Download report' })).toBeNull())
+  expect(posted(posts()[0][1]).command).toEqual({
+    ...version,
+    operation: 'withdraw',
+    run_id: runId,
+  })
+})
+
+it('keeps cancellation available when a takeover has no original receipt', async () => {
+  let run: object = agentRun
+  fetchMock.mockImplementation(async (path, request) => {
+    if (request.method === 'GET') {
+      return path.includes('/commands/') ? new Response(null, { status: 503 }) : view(run)
+    }
+    const { command_id, command } = posted(request)
+    if (command.operation === 'takeover') throw Error('response lost before dispatch')
+    expect(command.operation).toBe('cancel')
+    run = { ...agentRun, status: 'cancelled', revision: 3, reason: 'owner_cancelled' }
+    return receipt(command_id, 'cancel')
+  })
+  render(panel())
+  fireEvent.click(await findButton('Take over'))
+  expect(await findButton('Check original receipt')).toBeVisible()
+  await waitFor(() => expect(button('Cancel run')).toBeEnabled())
+  fireEvent.click(button('Cancel run'))
+  expect(await screen.findByText('Cancelled', { exact: true })).toBeVisible()
+  expect(posts()).toHaveLength(2)
+  expect(button('Check original receipt')).toBeVisible()
+})

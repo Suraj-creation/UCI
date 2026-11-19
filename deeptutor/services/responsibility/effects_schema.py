@@ -48,7 +48,7 @@ def _effect_anchor_statements():
     ]
 
 
-def _effect_statements(*, u2=False):
+def _effect_statements(*, u2=False, computer=False):
     nums = lambda names: ",".join(f"{n} INTEGER NOT NULL CHECK({n} {NONNEG})" for n in names.split())
     amounts = "reserved_attempts reserved_bytes reserved_fixture_units reserved_slots bytes_consumed bytes_reserved bytes_unknown bytes_released fixture_consumed fixture_reserved fixture_unknown fixture_released slots_held"
     result = [
@@ -188,11 +188,11 @@ def _effect_statements(*, u2=False):
         "CREATE UNIQUE INDEX effect_incidents_payer ON effect_budget_incidents(payer_id,charge_id,incident_id)",
         f"CREATE UNIQUE INDEX effect_audit_parent ON effect_audit({KEY},sequence)",
     ]
-    result.extend(_combined_statements(u2=u2))
+    result.extend(_combined_statements(u2=u2, computer=computer))
     return result
 
 
-def _combined_statements(*, u2=False):
+def _combined_statements(*, u2=False, computer=False):
     # Pure actual liability: no subtraction of old planning overrun amounts.
     sums = lambda where, expression: f"coalesce((SELECT sum({expression}) FROM effect_charges c WHERE {where}),0)"
     parent = "c.account_id=p.account_id AND c.workspace_id=p.workspace_id AND c.responsibility_id=p.responsibility_id"
@@ -209,27 +209,33 @@ def _combined_statements(*, u2=False):
         )
 
     u2_payer_slots = "+(SELECT count(*) FROM u2_attempts u WHERE u.payer_id=y.payer_id AND u.status='running')" if u2 else ""
+    def n8(where, *, slots=False, multiplier=1):
+        if not computer:
+            return ""
+        occupied = " AND c.status IN ('reserved','cleanup_required')" if slots else ""
+        return f"+({multiplier}* (SELECT count(*) FROM n8_steps c WHERE {where}{occupied}))"
+
     return [
         f"""CREATE VIEW effect_combined_parents AS SELECT p.*,
-        p.attempts_settled+p.attempts_reserved+{p('reserved_attempts')}{u2_value('attempts')} AS attempts_used,
-        p.checkpoint_bytes_settled+{p('bytes_consumed')}{u2_value('bytes_consumed')} AS bytes_consumed,
+        p.attempts_settled+p.attempts_reserved+{p('reserved_attempts')}{u2_value('attempts')}{n8(parent)} AS attempts_used,
+        p.checkpoint_bytes_settled+{p('bytes_consumed')}{u2_value('bytes_consumed')}{n8(parent, multiplier=512)} AS bytes_consumed,
         p.checkpoint_bytes_reserved+{p('bytes_reserved')}{u2_value('bytes_reserved')} AS bytes_reserved,
         {p('bytes_unknown')} AS bytes_unknown,
-        p.fixture_units_settled+{p('fixture_consumed')} AS fixture_consumed,
+        p.fixture_units_settled+{p('fixture_consumed')}{n8(parent)} AS fixture_consumed,
         p.fixture_units_reserved+{p('fixture_reserved')} AS fixture_reserved,
         p.fixture_units_unknown+{p('fixture_unknown')} AS fixture_unknown,
-        p.fixture_units_settled+p.fixture_units_reserved+p.fixture_units_unknown+{sums(parent + " AND c.partition='forward'", fixture)} AS fixture_forward,
+        p.fixture_units_settled+p.fixture_units_reserved+p.fixture_units_unknown+{sums(parent + " AND c.partition='forward'", fixture)}{n8(parent)} AS fixture_forward,
         {sums(parent + " AND c.partition='recovery'", fixture)} AS fixture_recovery,
-        {p('slots_held')}+(SELECT count(*) FROM planning_attempts t WHERE t.account_id=p.account_id AND t.workspace_id=p.workspace_id AND t.responsibility_id=p.responsibility_id AND t.status='open'){u2_value('slots')} AS slots_held,
+        {p('slots_held')}+(SELECT count(*) FROM planning_attempts t WHERE t.account_id=p.account_id AND t.workspace_id=p.workspace_id AND t.responsibility_id=p.responsibility_id AND t.status='open'){u2_value('slots')}{n8(parent, slots=True)} AS slots_held,
         EXISTS(SELECT 1 FROM effect_budget_incidents b WHERE b.account_id=p.account_id AND b.workspace_id=p.workspace_id AND b.responsibility_id=p.responsibility_id) AS quarantined
         FROM parent_allowances p""",
         f"""CREATE VIEW effect_combined_payers AS SELECT y.*,
-        y.fixture_units_settled+{y('fixture_consumed')} AS fixture_consumed,
+        y.fixture_units_settled+{y('fixture_consumed')}{n8(payer)} AS fixture_consumed,
         y.fixture_units_reserved+{y('fixture_reserved')} AS fixture_reserved,
         y.fixture_units_unknown+{y('fixture_unknown')} AS fixture_unknown,
-        y.fixture_units_settled+y.fixture_units_reserved+y.fixture_units_unknown+{sums(payer + " AND c.partition='forward'", fixture)} AS fixture_forward,
+        y.fixture_units_settled+y.fixture_units_reserved+y.fixture_units_unknown+{sums(payer + " AND c.partition='forward'", fixture)}{n8(payer)} AS fixture_forward,
         {sums(payer + " AND c.partition='recovery'", fixture)} AS fixture_recovery,
-        y.open_attempts_in_use+{y('slots_held')}{u2_payer_slots} AS slots_held,
+        y.open_attempts_in_use+{y('slots_held')}{u2_payer_slots}{n8(payer, slots=True)} AS slots_held,
         (EXISTS(SELECT 1 FROM effect_budget_incidents b WHERE b.payer_id=y.payer_id) OR EXISTS(SELECT 1 FROM accounting_overruns o JOIN accounting_reservations r USING(assignment_id,attempt_no) WHERE r.payer_id=y.payer_id)) AS quarantined,
         z.recovery_reserve AS recovery_reserve FROM accounting_payers y JOIN effect_payer_partitions z USING(payer_id)""",
         # Reservation guards supplement old tables without changing their DDL.

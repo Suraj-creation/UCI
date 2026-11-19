@@ -58,6 +58,8 @@
   "responsibilitiesAccounting.accountingSourceEffect": "Original test effect",
   "responsibilitiesAccounting.accountingSourceRecovery": "Original-operation recovery",
   "responsibilitiesAccounting.accountingSourceU2": "Offline U2 study",
+  "responsibilitiesAccounting.accountingSourceComputer": "Computer exercise",
+  "responsibilitiesAccounting.accountingComputerCoverage": "The computer exercise shares attempt, storage, test-unit and execution limits with other responsibility work.",
   "responsibilitiesAccounting.accountingU2Coverage": "Offline U2 study shares the attempt, storage and execution limits with planning, preparation, test effects and recovery. The study uses no test units, network calls or provider tokens.",
   "responsibilitiesAccounting.accountingCombinedRemaining": "Remaining within allowance"
 }

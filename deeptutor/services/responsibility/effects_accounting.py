@@ -27,10 +27,11 @@ PAYER_COLUMNS = ("open_attempts_ceiling", "fixture_units_ceiling", "fixture_cons
 
 
 class EffectAccounting:
-    def __init__(self, *, run, insert, error, binding, terms, range_limit=MAX_INTEGER, u2=False):
+    def __init__(self, *, run, insert, error, binding, terms, range_limit=MAX_INTEGER, u2=False, computer=False):
         self._run, self._insert, self._error = run, insert, error
         self.binding, self.terms, self.range_limit = binding, terms, range_limit
         self._u2 = u2
+        self._computer = computer
 
     def _one(self, table, columns, where, args):
         rows = self._run(f"SELECT {','.join(columns)} FROM {table} WHERE {where}", args)
@@ -271,6 +272,20 @@ class EffectAccounting:
                 unit("attempts", p["attempts_allowance"], attempts),
                 unit("bytes", p["checkpoint_bytes_allowance"], consumed, reserved),
                 unit("fixture_units", p["fixture_units_allowance"], 0),
+                unit("execution_slots", y["open_attempts_ceiling"] if y else 0, 0, slots),
+            )))
+        if self._computer:
+            attempts, slots = self._run(
+                "SELECT count(*),coalesce(sum(status IN ('reserved','cleanup_required')),0) FROM n8_steps WHERE "
+                "account_id=? AND workspace_id=? AND responsibility_id=?", key,
+            )[0]
+            revision += self._run("SELECT coalesce(sum(revision),0) FROM n8_runs WHERE "
+                                  "account_id=? AND workspace_id=? AND responsibility_id=?", key)[0][0]
+            coverage = "planning_preparation_effect_recovery_u2_computer"
+            attribution.append(CombinedAttribution(source="computer", units=(
+                unit("attempts", p["attempts_allowance"], attempts),
+                unit("bytes", p["checkpoint_bytes_allowance"], 512 * attempts),
+                unit("fixture_units", p["fixture_units_allowance"], attempts),
                 unit("execution_slots", y["open_attempts_ceiling"] if y else 0, 0, slots),
             )))
         waiting = ("payer_evidence_conflict",) if payer_quarantine else (

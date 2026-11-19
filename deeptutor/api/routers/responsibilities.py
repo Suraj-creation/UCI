@@ -31,6 +31,7 @@ from deeptutor.services.responsibility.models import (
     UUID4String,
 )
 from deeptutor.services.responsibility.owner import OwnerError
+from deeptutor.services.responsibility.stream import COMPUTER_CHANGED
 from deeptutor.services.workspace.models import WorkspaceError
 
 _STATUS = {
@@ -44,6 +45,11 @@ _STATUS = {
     "u2_unsupported": 404,
     "occurrences_unsupported": 404,
     "memory_unsupported": 404,
+    "computer_unsupported": 404,
+    "computer_conflict": 409,
+    "computer_scope_changed": 409,
+    "computer_busy": 409,
+    "computer_budget_unavailable": 409,
     "memory_conflict": 409,
     "memory_scope_changed": 409,
     "memory_source_changed": 409,
@@ -83,6 +89,8 @@ _UNAVAILABLE = frozenset(
     occurrence_binding_mismatch invalid_occurrence_file occurrences_require_u2
     occurrence_clock_unavailable occurrence_capacity_exhausted
     memory_binding_mismatch invalid_memory_file memory_requires_occurrences memory_capacity_exhausted
+    computer_binding_mismatch invalid_computer_file computer_requires_memory computer_platform_unavailable
+    computer_capacity_exhausted
     receiver_unavailable receiver_capacity receiver_anchor_mismatch
     approval_session_unavailable approval_capacity lookup_busy
 """.split()
@@ -135,6 +143,7 @@ class ResponsibilityRoute(APIRoute):
 
         context_required = (self.operation_id or "").startswith((
             "responsibility_v1_u2_", "responsibility_v1_occurrence_", "responsibility_v1_memory_",
+            "responsibility_v1_computer_",
         ))
         if context_required or self.operation_id in {
             "responsibility_v1_commands_post", "responsibility_v1_command_get",
@@ -154,7 +163,7 @@ class ResponsibilityRoute(APIRoute):
         handle = super().get_route_handler()
         lookup = self.operation_id in {"responsibility_v1_command_get", "responsibility_v1_effect_command_get",
                                       "responsibility_v1_u2_receipt_get", "responsibility_v1_occurrence_receipt_get",
-                                      "responsibility_v1_memory_receipt_get"}
+                                      "responsibility_v1_memory_receipt_get", "responsibility_v1_computer_receipt_get"}
 
         async def dispatch(request):
             try:
@@ -394,7 +403,9 @@ async def accounting(request: Request, id: UUID4String, actor=Depends(_actor)):
 async def _event_frames(owner, subscription, first):
     try:
         async for batch in subscription.batches(owner, first):
-            if batch is None:
+            if batch is COMPUTER_CHANGED:
+                yield "event: computer_changed\ndata: {}\n\n"
+            elif batch is None:
                 yield ": heartbeat\n\n"
             else:
                 for event in batch.events:

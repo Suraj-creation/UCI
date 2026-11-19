@@ -10,17 +10,7 @@ import {
   parseResponsibilityAccounting,
   type ResponsibilityAccounting,
 } from './accountingModel'
-import {
-  bool,
-  fail,
-  list,
-  object,
-  one,
-  ordered,
-  parent,
-  positive,
-  utc,
-} from './effectsValidation'
+import { bool, fail, list, object, one, ordered, parent, positive, utc } from './effectsValidation'
 export type CombinedAccounting = SchemaCombinedAccountingView
 export type CombinedUnit = SchemaCombinedUnit
 export type AccountingView = ResponsibilityAccounting | CombinedAccounting
@@ -52,31 +42,37 @@ const waiting = one(
   'more_than_one_payer',
   'recovery_exhausted'
 )
-const shape = (coverage: string, attribution: readonly string[]) => object<CombinedAccounting>({
-  protocol_version: one('1.1'),
-  responsibility_id: uuid,
-  observed_at: utc,
-  synthetic_exercise: one(true),
-  parent,
-  accounting_revision: positive,
-  coverage: one(coverage),
-  units: ordered(names.map(unit)),
-  attribution: ordered(
-    attribution.map(source =>
-      object<SchemaCombinedAttribution>({
-        source: one(source),
-        units: ordered(names.map(unit)),
-      })
-    )
-  ),
-  payer_quarantined: bool,
-  provider_quarantined: bool,
-  waiting: list(waiting),
-})
+const shape = (coverage: string, attribution: readonly string[]) =>
+  object<CombinedAccounting>({
+    protocol_version: one('1.1'),
+    responsibility_id: uuid,
+    observed_at: utc,
+    synthetic_exercise: one(true),
+    parent,
+    accounting_revision: positive,
+    coverage: one(coverage),
+    units: ordered(names.map(unit)),
+    attribution: ordered(
+      attribution.map(source =>
+        object<SchemaCombinedAttribution>({
+          source: one(source),
+          units: ordered(names.map(unit)),
+        })
+      )
+    ),
+    payer_quarantined: bool,
+    provider_quarantined: bool,
+    waiting: list(waiting),
+  })
 const effectsAccounting = shape('planning_preparation_effect_recovery', sources)
 const u2Accounting = shape('planning_preparation_effect_recovery_u2', [...sources, 'u2'])
+const computerAccounting = shape('planning_preparation_effect_recovery_u2_computer', [
+  ...sources,
+  'u2',
+  'computer',
+])
 export function parseCombinedAccounting(v: unknown): CombinedAccounting {
-  return effectsAccounting(v) || u2Accounting(v) ? v : fail()
+  return effectsAccounting(v) || u2Accounting(v) || computerAccounting(v) ? v : fail()
 }
 export function formatAmount(v: string, language: string) {
   return BigInt(v).toLocaleString(language)

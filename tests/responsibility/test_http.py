@@ -21,6 +21,7 @@ PREFIX = "/api/responsibilities/v1"
 async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluation", occurrence_clock=None):
     from deeptutor.api.routers import auth as auth_router
     from deeptutor.api.routers import responsibilities
+    from deeptutor.api.routers import responsibility_computer
     from deeptutor.api.routers import responsibility_effects
     from deeptutor.api.routers import responsibility_memory
     from deeptutor.api.routers import responsibility_occurrences
@@ -69,6 +70,7 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
     app.include_router(responsibilities.router)
     app.include_router(responsibility_effects.router)
     app.include_router(responsibility_memory.router)
+    app.include_router(responsibility_computer.router)
     app.include_router(responsibility_occurrences.router)
     app.include_router(responsibility_u2.router)
     await owner.start()

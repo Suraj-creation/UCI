@@ -326,7 +326,7 @@ class CombinedUnit(StrictModel):
 
 
 class CombinedAttribution(StrictModel):
-    source: Literal["planning", "content", "preparation", "effect", "recovery", "u2"]
+    source: Literal["planning", "content", "preparation", "effect", "recovery", "u2", "computer"]
     units: tuple[CombinedUnit, ...]
 
 
@@ -337,7 +337,8 @@ class CombinedAccountingView(StrictModel):
     synthetic_exercise: ExactTrue = True
     parent: HandoffParentCut
     accounting_revision: PositiveInteger
-    coverage: Literal["planning_preparation_effect_recovery", "planning_preparation_effect_recovery_u2"] = "planning_preparation_effect_recovery"
+    coverage: Literal["planning_preparation_effect_recovery", "planning_preparation_effect_recovery_u2",
+                      "planning_preparation_effect_recovery_u2_computer"] = "planning_preparation_effect_recovery"
     units: tuple[CombinedUnit, ...]
     attribution: tuple[CombinedAttribution, ...]
     payer_quarantined: StrictBool

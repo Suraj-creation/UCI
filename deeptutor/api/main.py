@@ -608,6 +608,7 @@ from deeptutor.api.routers import (
     reading_extensions,
     responsibilities,
     responsibility_effects,
+    responsibility_computer,
     responsibility_memory,
     responsibility_occurrences,
     responsibility_u2,
@@ -635,6 +636,7 @@ from deeptutor.api.routers.multi_user import router as multi_user_router  # noqa
 app.include_router(responsibilities.router)
 app.include_router(responsibility_effects.router)
 app.include_router(responsibility_memory.router)
+app.include_router(responsibility_computer.router)
 app.include_router(responsibility_occurrences.router)
 app.include_router(responsibility_u2.router)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])

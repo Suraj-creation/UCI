@@ -58,6 +58,8 @@
   "responsibilitiesAccounting.accountingSourceEffect": "Ursprüngliche Testwirkung",
   "responsibilitiesAccounting.accountingSourceRecovery": "Wiederherstellung des ursprünglichen Vorgangs",
   "responsibilitiesAccounting.accountingSourceU2": "U2-Offline-Studie",
+  "responsibilitiesAccounting.accountingSourceComputer": "Computerübung",
+  "responsibilitiesAccounting.accountingComputerCoverage": "Die Computerübung teilt sich die Versuchs-, Speicher-, Testeinheiten- und Ausführungslimits mit anderen Aufgaben dieser Verantwortung.",
   "responsibilitiesAccounting.accountingU2Coverage": "Die U2-Offline-Studie teilt sich Versuchs-, Speicher- und Ausführungslimits mit Planung, Vorbereitung, Testwirkungen und Wiederherstellung. Sie verwendet keine Testeinheiten, Netzwerkaufrufe oder Anbieter-Token.",
   "responsibilitiesAccounting.accountingCombinedRemaining": "Im Kontingent verbleibend"
 }

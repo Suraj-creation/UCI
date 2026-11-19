@@ -58,6 +58,8 @@
   "responsibilitiesAccounting.accountingSourceEffect": "Effet de test d'origine",
   "responsibilitiesAccounting.accountingSourceRecovery": "Récupération de l'opération d'origine",
   "responsibilitiesAccounting.accountingSourceU2": "Étude U2 hors ligne",
+  "responsibilitiesAccounting.accountingSourceComputer": "Exercice sur ordinateur",
+  "responsibilitiesAccounting.accountingComputerCoverage": "L’exercice sur ordinateur partage les limites de tentatives, de stockage, d’unités de test et d’exécution avec les autres travaux de cette responsabilité.",
   "responsibilitiesAccounting.accountingU2Coverage": "L’étude U2 hors ligne partage les limites de tentatives, de stockage et d’exécution avec la planification, la préparation, les effets de test et la récupération. Elle n’utilise ni unité de test, ni appel réseau, ni jeton fournisseur.",
   "responsibilitiesAccounting.accountingCombinedRemaining": "Restant dans le quota"
 }

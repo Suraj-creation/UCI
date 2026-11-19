@@ -37,7 +37,8 @@ def owned_home():
     return home
 
 
-def bootstrap(home, mode="responsibility", listener_port=None, accounting=False, effects=False, u2=False, *, n6=False, n7=False):
+def bootstrap(home, mode="responsibility", listener_port=None, accounting=False, effects=False, u2=False, *,
+              n6=False, n7=False, n8=False):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
     from deeptutor.services import auth
@@ -84,6 +85,8 @@ def bootstrap(home, mode="responsibility", listener_port=None, accounting=False,
                 occurrence = write_occurrence_file(home, marker, u2_binding)
                 if n7:
                     write_memory_file(home, marker, occurrence)
+                if n8:
+                    write_computer_file(home, marker, Path(os.environ["N8_TEST_CHROMIUM"]))
     if mode == "companion":
         fixture["companion"] = seed_companion(accounts[1]["uid"])
     with (home / "browser-fixture.json").open("x", encoding="utf-8") as output:
@@ -207,6 +210,28 @@ def write_memory_file(home, marker, occurrence):
     path.parent.mkdir(mode=0o700, exist_ok=False)
     os.chmod(path.parent, 0o700)
     private_file(path, operator_values(marker["store_id"], marker["instance_id"], sha256(canonical_json(occurrence)).hexdigest()))
+
+
+def write_computer_file(home, marker, image):
+    import shutil
+
+    from deeptutor.services.responsibility.computer_config import image_digest, operator_values
+    from deeptutor.services.responsibility.effects import canonical_json
+
+    source = image.parent
+    if image.name != "chrome-headless-shell.exe" or not image.is_file():
+        raise RuntimeError("A pinned headless-shell executable is required")
+    image_digest(source, installed=True)  # Refuse reparse entries before copying the image.
+    memory = json.loads((home / "data/system/aven-memory/memory.json").read_text())
+    root = home / "data/system/aven-computer"
+    (root / "work").mkdir(parents=True)
+    runtime = root / "runtime"
+    shutil.copytree(source, runtime, ignore=lambda directory, names: (
+        {"debug.log"} if Path(directory) == source else set()
+    ))
+    private_file(root / "computer.json", operator_values(
+        marker["store_id"], marker["instance_id"], sha256(canonical_json(memory)).hexdigest(), image_digest(runtime),
+    ))
 
 
 def read_occurrence_clock(home):
@@ -774,7 +799,8 @@ class CompanionPatches:
                          and module.ContextBuilder is builder)
 
 
-def make_app(home, mode="responsibility", observations=None, handoff=False, effects=False, u2=False, *, n6=False, n7=False):
+def make_app(home, mode="responsibility", observations=None, handoff=False, effects=False, u2=False, *,
+             n6=False, n7=False, n8=False):
     import sqlite3
     from fastapi import Depends, FastAPI
     from deeptutor.api.routers import auth, responsibilities, task_board
@@ -873,6 +899,7 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
         patches = CompanionPatches() if mode == "companion" else None
         listener = None
         close_effects_faults = None
+        original_computer_open = None
         try:
             owner.command_with_metadata = submit_with_cut
             SQLiteLedger.command_result = lookup_with_cut
@@ -882,6 +909,19 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
             if handoff:
                 for name, method in worker_methods.items():
                     setattr(SQLiteLedger, name, slowed(method))
+            if n8:
+                from deeptutor.services.responsibility.computer_browser import _Pipe
+
+                original_computer_open = _Pipe.open
+                gate = home / "n8-observe-step"
+
+                def observed_open(pipe):
+                    original_computer_open(pipe)
+                    deadline = time.monotonic() + 75
+                    while gate.is_file() and not pipe.cancelled() and time.monotonic() < deadline:
+                        time.sleep(0.025)
+
+                _Pipe.open = observed_open
             await owner.start()
             if effects and not owner.effects_enabled:
                 print("Effects fixture unavailable", owner._reason, flush=True)
@@ -918,6 +958,8 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
             finally:
                 if close_effects_faults is not None:
                     close_effects_faults()
+                if original_computer_open is not None:
+                    _Pipe.open = original_computer_open
                 SQLiteLedger.command_result = lookup
                 if handoff:
                     for name, method in worker_methods.items():
@@ -955,6 +997,9 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
     if n7:
         from deeptutor.api.routers import responsibility_memory
         app.include_router(responsibility_memory.router)
+    if n8:
+        from deeptutor.api.routers import responsibility_computer
+        app.include_router(responsibility_computer.router)
     app.include_router(task_board.router, prefix="/api/task-board",
                        dependencies=[Depends(auth.require_learning_surface)])
 
@@ -1011,7 +1056,8 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
     return observed
 
 
-async def serve(home, port, mode="responsibility", handoff=False, effects=False, u2=False, *, n6=False, n7=False):
+async def serve(home, port, mode="responsibility", handoff=False, effects=False, u2=False, *,
+                n6=False, n7=False, n8=False):
     import uvicorn
 
     (home / "server.pid").write_text(str(os.getpid()))
@@ -1032,7 +1078,7 @@ async def serve(home, port, mode="responsibility", handoff=False, effects=False,
     if mode == "companion":
         app = make_app(home, mode, observations)
     elif handoff:
-        app = make_app(home, observations=observations, handoff=True, effects=effects, u2=u2, n6=n6, n7=n7)
+        app = make_app(home, observations=observations, handoff=True, effects=effects, u2=u2, n6=n6, n7=n7, n8=n8)
     else:
         app = make_app(home)
 
@@ -1086,7 +1132,10 @@ if __name__ == "__main__":
     parser.add_argument("--u2", action="store_true")
     parser.add_argument("--n6", action="store_true")
     parser.add_argument("--n7", action="store_true")
+    parser.add_argument("--n8", action="store_true")
     args = parser.parse_args()
+    if args.n8:
+        args.n7 = True
     if args.n7:
         args.n6 = True
     if args.n6:
@@ -1111,14 +1160,14 @@ if __name__ == "__main__":
     if args.action == "bootstrap":
         if args.accounting:
             bootstrap(home, args.mode, args.listener_port, accounting=True, effects=args.effects, u2=args.u2,
-                      n6=args.n6, n7=args.n7)
+                      n6=args.n6, n7=args.n7, n8=args.n8)
         elif args.handoff:
             bootstrap(home, args.mode, args.listener_port)
         else:
             bootstrap(home, args.mode)
     elif args.handoff:
         asyncio.run(serve(home, args.port, args.mode, handoff=True, effects=args.effects, u2=args.u2,
-                          n6=args.n6, n7=args.n7))
+                          n6=args.n6, n7=args.n7, n8=args.n8))
     else:
         asyncio.run(serve(home, args.port, args.mode))
 

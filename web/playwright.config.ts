@@ -125,6 +125,16 @@ export default defineConfig({
       use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
     },
     {
+      name: "n8-desktop",
+      testMatch: "**/e2e/responsibility-computer.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "n8-mobile",
+      testMatch: "**/e2e/responsibility-computer.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
       name: "companion-desktop",
       testMatch: "**/e2e/companion.audit.ts",
       use: {

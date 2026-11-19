@@ -31,6 +31,7 @@ EFFECTS_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/sl
 U2_WEB_CREATES = ("web/features/responsibilities/U2Section.tsx", "web/features/responsibilities/u2Api.ts")
 N6_WEB_CREATES = ("web/features/responsibilities/OccurrencesSection.tsx", "web/features/responsibilities/occurrenceApi.ts")
 N7_WEB_CREATES = ("web/features/responsibilities/MemorySection.tsx", "web/features/responsibilities/memoryApi.ts")
+N8_WEB_CREATES = ("web/features/responsibilities/ComputerSection.tsx", "web/features/responsibilities/computerApi.ts")
 OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
 # Optional explicit browser location for hosts without the pinned Playwright build.
 BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
@@ -189,7 +190,8 @@ def approved_creates():
     # exist reach the projection even while untracked. No untracked-tree scan.
     rows = [row for inventory in (INVENTORY, HANDOFF_INVENTORY, ACCOUNTING_INVENTORY, EFFECTS_INVENTORY)
             for row in json.loads(inventory.read_text(encoding="utf-8"))["files"]]
-    found = [Path(path) for path in (*U2_WEB_CREATES, *N6_WEB_CREATES, *N7_WEB_CREATES) if os.path.lexists(ROOT / path)]
+    found = [Path(path) for path in (*U2_WEB_CREATES, *N6_WEB_CREATES, *N7_WEB_CREATES, *N8_WEB_CREATES)
+             if os.path.lexists(ROOT / path)]
     for row in rows:
         path = Path(row["path"])
         if (row["action"] == "create" and row["path"].startswith("web/")
@@ -920,8 +922,9 @@ class U2Controls:
 
 
 def browser(python, env, home, companion=False, handoff=False, accounting=False, effects=False, u2=False, *,
-            n6=False, n7=False):
+            n6=False, n7=False, n8=False):
     browser_cache = None
+    n7 = n7 or n8
     n6 = n6 or n7
     if n6:
         u2 = True
@@ -946,7 +949,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
     # Only the explicit opt-in phase starts the separate companion fixture mode.
     fixture_args = ["--mode", "companion"] if companion else []
-    projects = (("n7-desktop", "n7-mobile") if n7 else ("n6-desktop", "n6-mobile") if n6 else
+    projects = (("n8-desktop", "n8-mobile") if n8 else ("n7-desktop", "n7-mobile") if n7 else
+                ("n6-desktop", "n6-mobile") if n6 else
                 ("u2-desktop", "u2-mobile") if u2 else
                 ("effects-desktop", "effects-mobile") if effects else
                 COMPANION_PROJECTS if companion else ACCOUNTING_PROJECTS if accounting else
@@ -974,7 +978,7 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             bootstrap_args.append("--u2")
             serve_args.append("--u2")
         if n6:
-            flag = "--n7" if n7 else "--n6"
+            flag = "--n8" if n8 else "--n7" if n7 else "--n6"
             bootstrap_args.append(flag)
             serve_args.append(flag)
     backend_base = f"http://127.0.0.1:{backend_port}"
@@ -1060,7 +1064,7 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             "/chat?dt_workspace=" + fixture["workspaces"][0], "/settings", "/memory",
                 "/responsibilities?dt_workspace=" + fixture["workspaces"][0]] if companion else None,
                 login_timeout=60 if n6 else 15)
-        if u2:
+        if u2 and not n8:
             controls = U2Controls(python, home)
             stack.callback(controls.close)
             controls.start()
@@ -1069,6 +1073,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         playwright_env = dict({k: v for k, v in env.items() if k != "TMPDIR"}, WEB_BASE_URL=frontend_base)
         if n7:
             playwright_env["N7_EVALUATION_BACKEND"] = backend_base
+        if n8:
+            playwright_env["N8_EVALUATION_BACKEND"] = backend_base
         if browser_cache is not None:
             playwright_env["PLAYWRIGHT_BROWSERS_PATH"] = str(browser_cache)
         if effects:
@@ -1084,7 +1090,7 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
 
         while playwright.poll() is None:
             if restart.exists():
-                if u2:
+                if u2 and not n8:
                     controls.record("before_restart", generation)
                 backend_scope.close()
                 if digest(marker) != ready:
@@ -1093,7 +1099,7 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
                 wait_instance(frontend_base, fixture["instance"], backend, home, frontend)
                 if digest(marker) != ready:
                     raise RuntimeError("Restart altered evaluation epoch/expiry/limits")
-                if u2:
+                if u2 and not n8:
                     controls.record("after_restart", generation)
                 restart.unlink()
             if controls:
@@ -1129,7 +1135,7 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             if len(occurrence_preparer.runs) != 1:
                 raise RuntimeError("N6 must run exactly one explicitly requested fake preparer")
     if effects:
-        level = 7 if n7 else 6 if n6 else 5 if u2 else 4
+        level = 8 if n8 else 7 if n7 else 6 if n6 else 5 if u2 else 4
         if any(f"Effects store (level {level}) bound" not in log.read_text(errors="replace")
                for log in evidence.glob("backend-*.log")):
             raise RuntimeError(f"A backend did not bind a level {level} effects store. Inspect {evidence}")
@@ -1145,6 +1151,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             if generation != 3 or json.loads((home / "effects-receiver-state.json").read_text())["operations"]:
                 raise RuntimeError(f"U2 must restart on both devices and never use the effects receiver. Inspect {evidence}")
         print(f"Confirmed level {level} store; stronger Linux isolation/power-loss: NOT RUN", flush=True)
+        if n8 and any((home / "data/system/aven-computer/work").iterdir()):
+            raise RuntimeError("N8 sandbox cleanup is incomplete")
     elif accounting:
         # The same real workers and signals as the handoff scenario; the store must really be level 3.
         if "Accounting store (level 3) bound" not in (evidence / "backend-1.log").read_text(errors="replace"):
@@ -1296,11 +1304,21 @@ def qualified_interpreter(path):
     return interpreter
 
 
+def windows_fixture_browser(env):
+    if os.name != "nt":
+        raise RuntimeError("The N8 AppContainer phase requires Windows 11 x64")
+    image = Path(env["LOCALAPPDATA"]) / (
+        "ms-playwright/chromium_headless_shell-1200/chrome-headless-shell-win64/chrome-headless-shell.exe"
+    )
+    return str(image.resolve(strict=True))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser",
                                        "handoff-browser", "accounting-browser", *HANDOFF_PHASES, "handoff",
-                                       *ACCOUNTING_PHASES, *EFFECTS_PHASES, "effects-browser", "u2-browser", "n6-browser", "n7-browser"],
+                                       *ACCOUNTING_PHASES, *EFFECTS_PHASES, "effects-browser", "u2-browser", "n6-browser",
+                                       "n7-browser", "n8-native", "n8-browser"],
                    required=True)
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
@@ -1327,8 +1345,10 @@ def main():
         return
     with fresh_home() as home:
         env = environment(home)
+        if a.phase.startswith("n8-"):
+            env["N8_TEST_CHROMIUM"] = windows_fixture_browser(env)
         if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser", "accounting-browser",
-                       "effects-browser", "u2-browser", "n6-browser", "n7-browser"):
+                       "effects-browser", "u2-browser", "n6-browser", "n7-browser", "n8-native", "n8-browser"):
             preflight(python, env)
         base = "tests/responsibility/"
         if a.phase == "model":
@@ -1362,6 +1382,11 @@ def main():
             browser(python, env, home, n6=True)
         elif a.phase == "n7-browser":
             browser(python, env, home, n7=True)
+        elif a.phase == "n8-native":
+            tests(python, env, *(base + "test_computer_" + name + ".py" for name in ("sandbox", "store", "http")),
+                  "--confcutdir=" + base, "--require-qualified-storage")
+        elif a.phase == "n8-browser":
+            browser(python, env, home, n8=True)
         else:
             browser(python, env, home, a.phase == "companion-browser")
 

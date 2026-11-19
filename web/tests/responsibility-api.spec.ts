@@ -2,11 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   commandDisposition,
   lookupDisposition,
+  readAvailability,
   readSnapshot,
   readDetail,
 } from '@/features/responsibilities/api'
 import { remember, listPending, clearPrincipal, newId } from '@/features/responsibilities/pending'
-import { commandId, requestId, owner, receipt } from './fixtures/responsibilities'
+import { availability, commandId, requestId, owner, receipt } from './fixtures/responsibilities'
 const command = {
   protocol_version: '1.0',
   command_id: commandId,
@@ -24,6 +25,31 @@ const command = {
 } as const
 beforeEach(() => sessionStorage.clear())
 afterEach(() => vi.unstubAllGlobals())
+it('rechecks an explicit busy availability read without retrying account denial', async () => {
+  const busy = {
+    ...availability,
+    available: false,
+    read_only: true,
+    tracking_supported: false,
+    principal_id: null,
+    workspace_id: null,
+    instance_id: null,
+    store_epoch: null,
+    evaluation_expires_at: null,
+    inspection_until: null,
+    reason: 'queue_full',
+  }
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(busy))
+    .mockResolvedValueOnce(Response.json(availability))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+  vi.stubGlobal('fetch', fetch)
+  expect(await readAvailability(owner)).toEqual(availability)
+  await expect(readAvailability(owner)).rejects.toMatchObject({ status: 403 })
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true)
+})
 it('losing a POST reply retains only scoped IDs and checks only the original receipt', async () => {
   const fetch = vi
     .fn()

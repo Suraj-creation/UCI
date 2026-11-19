@@ -58,6 +58,8 @@
   "responsibilitiesAccounting.accountingSourceEffect": "Початковий тестовий ефект",
   "responsibilitiesAccounting.accountingSourceRecovery": "Відновлення початкової операції",
   "responsibilitiesAccounting.accountingSourceU2": "Офлайн-дослідження U2",
+  "responsibilitiesAccounting.accountingSourceComputer": "Комп’ютерна вправа",
+  "responsibilitiesAccounting.accountingComputerCoverage": "Комп’ютерна вправа використовує спільні ліміти спроб, сховища, тестових одиниць і виконання з іншими роботами цього завдання.",
   "responsibilitiesAccounting.accountingU2Coverage": "Офлайн-дослідження U2 має спільні ліміти спроб, пам’яті й виконання з плануванням, підготовкою, тестовими ефектами та відновленням. Воно не використовує тестові одиниці, мережеві запити чи токени постачальника.",
   "responsibilitiesAccounting.accountingCombinedRemaining": "Залишок у межах ліміту"
 }

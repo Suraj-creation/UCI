@@ -1,0 +1,473 @@
+"""Focused transactional tests for the closed N8 computer fixture."""
+
+from contextlib import closing, contextmanager
+from hashlib import sha256
+import sqlite3
+from types import SimpleNamespace
+from uuid import uuid4
+
+from pydantic import ValidationError
+import pytest
+
+from deeptutor.services.responsibility.computer_models import ComputerEnvelope
+from deeptutor.services.responsibility.computer_schema import computer_statements
+from deeptutor.services.responsibility.computer_store import ComputerStore
+from deeptutor.services.responsibility.effects_accounting import EffectAccounting
+
+PARENT = ("owner", "workspace", str(uuid4()))
+OTHER = ("visitor", "workspace", str(uuid4()))
+NOW = "2026-11-19T00:00:00Z"
+CUTOFF = "2026-11-20T00:00:00Z"
+REPORT = b"Reading room: North reading room\nWindow: morning\n"
+
+
+class Refused(RuntimeError):
+    pass
+
+
+class Owner:
+    def __init__(self, db):
+        self.db = db
+        self.now = NOW
+        self.parents = {
+            key: SimpleNamespace(
+                scope_version=1, control_version=1, state="waiting", blocker="execution_unavailable"
+            )
+            for key in (PARENT, OTHER)
+        }
+        self.db.executescript("""
+            PRAGMA foreign_keys=ON;
+            CREATE TABLE responsibilities (
+                account_id, workspace_id, responsibility_id,
+                PRIMARY KEY(account_id, workspace_id, responsibility_id)
+            );
+            CREATE TABLE scope_versions (
+                account_id, workspace_id, responsibility_id, scope_version,
+                PRIMARY KEY(account_id, workspace_id, responsibility_id, scope_version)
+            );
+            CREATE TABLE accounting_payers (payer_id PRIMARY KEY, slots INTEGER);
+            CREATE TABLE accounting_payer_members (payer_id, account_id, PRIMARY KEY(payer_id, account_id));
+            INSERT INTO accounting_payers VALUES ('shared', 1);
+            INSERT INTO accounting_payer_members VALUES ('shared', 'owner'), ('shared', 'visitor');
+        """)
+        for key in self.parents:
+            self.run("INSERT INTO responsibilities VALUES (?,?,?)", key)
+            self.run("INSERT INTO scope_versions VALUES (?,?,?,1),(?,?,?,2)", (*key, *key))
+        for sql in computer_statements():
+            self.run(sql)
+        # Exercise the real refusal policy against SQLite totals for this record class.
+        self.db.executescript("""
+            CREATE VIEW effect_combined_parents AS
+            SELECT p.*, 30 AS attempts_allowance, 16384 AS checkpoint_bytes_allowance,
+              32 AS fixture_units_allowance, 1 AS fixture_units_recovery_reserve,
+              count(s.job_id) AS attempts_used, 512*count(s.job_id) AS bytes_consumed,
+              0 AS bytes_reserved, 0 AS bytes_unknown, count(s.job_id) AS fixture_consumed,
+              0 AS fixture_reserved, 0 AS fixture_unknown, count(s.job_id) AS fixture_forward,
+              0 AS fixture_recovery, sum(s.status IN ('reserved','cleanup_required')) AS slots_held,
+              0 AS quarantined, 0 AS overrun_count
+            FROM responsibilities p LEFT JOIN n8_steps s USING(account_id,workspace_id,responsibility_id)
+            GROUP BY p.account_id,p.workspace_id,p.responsibility_id;
+            CREATE VIEW effect_combined_payers AS
+            SELECT p.payer_id, p.slots AS open_attempts_ceiling, 40 AS fixture_units_ceiling,
+              count(s.job_id) AS fixture_consumed, 0 AS fixture_reserved, 0 AS fixture_unknown,
+              count(s.job_id) AS fixture_forward, 0 AS fixture_recovery,
+              coalesce(sum(s.status IN ('reserved','cleanup_required')),0) AS slots_held,
+              0 AS quarantined, 1 AS recovery_reserve
+            FROM accounting_payers p LEFT JOIN n8_steps s USING(payer_id) GROUP BY p.payer_id;
+        """)
+        self.accounting = EffectAccounting(
+            run=self.run, insert=None, error=Refused, binding=None, terms=None
+        )
+        self.store = self.new_store()
+
+    def run(self, sql, args=()):
+        return self.db.execute(sql, args).fetchall()
+
+    def new_store(self):
+        return ComputerStore(
+            run=self.run,
+            error=Refused,
+            current=lambda *key: (self.parents.get(key), None),
+            now=lambda: self.now,
+            accounting=self.accounting,
+            payer=lambda account: "shared" if account in ("owner", "visitor") else None,
+            evaluation_expires_at=CUTOFF,
+        )
+
+    @contextmanager
+    def transaction(self):
+        self.run("BEGIN IMMEDIATE")
+        try:
+            yield
+        except BaseException:
+            self.run("ROLLBACK")
+            raise
+        else:
+            self.run("COMMIT")
+
+    def command(self, operation, key=PARENT, **fields):
+        envelope = make_command(operation, **fields)
+        with self.transaction():
+            return self.store.command(key, envelope)
+
+    def advance(self, **kwargs):
+        with self.transaction():
+            return self.store.advance(self.store.active(), **kwargs)
+
+    def settle(self, assignment, *, succeeded=True, cleaned=True, artifact=None, reason=None):
+        with self.transaction():
+            self.store.settle(
+                assignment.job_id,
+                cleaned=cleaned,
+                succeeded=succeeded,
+                artifact=artifact,
+                reason=reason,
+            )
+
+    def view(self, key=PARENT, *, read_only=False):
+        return self.store.view(key, read_only).run
+
+
+@pytest.fixture
+def owner(tmp_path):
+    with closing(sqlite3.connect(tmp_path / "n8.sqlite", isolation_level=None)) as db:
+        yield Owner(db)
+
+
+def make_command(operation, *, command_id=None, scope=1, control=1, **fields):
+    return ComputerEnvelope.model_validate(
+        {
+            "command_id": command_id or str(uuid4()),
+            "command": {
+                "operation": operation,
+                "expected_scope_version": scope,
+                "expected_control_version": control,
+                **fields,
+            },
+        }
+    )
+
+
+def test_automatic_recipe_and_scoped_artifact(owner):
+    assert owner.store.view(PARENT, False).can_start
+    started = owner.command("start")
+    assert started.run_id == started.command_id
+    assert owner.view().stage == "blank"
+    assert not owner.store.view(OTHER, False).can_start
+    assert owner.advance(fence_only=True) is None
+
+    for action, stage in (("open", "opened"), ("fill", "filled"), ("generate", "generated")):
+        before = owner.view().stage
+        assignment = owner.advance()
+        assert assignment.action == action
+        assert assignment.key == PARENT and assignment.run_id == started.run_id
+        assert assignment.expires_at.startswith("2026-11-20T00:00:00")
+        assert owner.view().in_flight == action and owner.view().stage == before
+        assert owner.advance() is None
+        if action != "open":
+            assert (assignment.draft, assignment.window) == ("North reading room", "morning")
+        owner.settle(assignment, artifact=REPORT if action == "generate" else None)
+        assert owner.view().stage == stage
+
+    run = owner.view()
+    assert not {"job_id", "payer_id"} & run.model_dump().keys()
+    assert run.status == "completed" and run.mode == "agent" and run.in_flight is None
+    assert [(event.status, event.stage, event.action) for event in run.events] == [
+        ("queued", "blank", None),
+        ("executing", "blank", "open"),
+        ("queued", "opened", "open"),
+        ("executing", "opened", "fill"),
+        ("queued", "filled", "fill"),
+        ("executing", "filled", "generate"),
+        ("completed", "generated", "generate"),
+    ]
+    assert [event.sequence for event in run.events] == list(range(1, run.revision + 1))
+    assert run.artifact.model_dump() == {
+        "name": "reading-report.txt",
+        "sha256": sha256(REPORT).hexdigest(),
+        "bytes": len(REPORT),
+    }
+    assert owner.store.artifact(PARENT, started.run_id) == (REPORT, sha256(REPORT).hexdigest())
+    with pytest.raises(Refused, match="not_found"):
+        owner.store.artifact(OTHER, started.run_id)
+    assert owner.accounting.parent(PARENT)["attempts_used"] == 3
+    assert owner.accounting.parent(PARENT)["bytes_consumed"] == 1536
+    assert owner.accounting.payer("shared")["fixture_consumed"] == 3
+    assert owner.accounting.payer("shared")["slots_held"] == 0
+    owner.store.verify()
+    owner.command("withdraw", run_id=started.run_id)
+    assert owner.view().artifact is None
+    with pytest.raises(Refused, match="not_found"):
+        owner.store.artifact(PARENT, started.run_id)
+    owner.store.verify()
+
+
+def test_earlier_scope_report_can_be_withdrawn_without_restoring_read_access(owner):
+    original = owner.command("start").run_id
+    for action in ("open", "fill", "generate"):
+        assignment = owner.advance()
+        assert assignment.action == action
+        owner.settle(assignment, artifact=REPORT if action == "generate" else None)
+    owner.parents[PARENT].scope_version = 2
+    owner.parents[PARENT].control_version = 2
+    replacement = owner.command("start", scope=2, control=2)
+    view = owner.store.view(PARENT, False)
+    assert view.run.run_id == replacement.run_id
+    [previous] = view.previous_reports
+    assert previous.run_id == original and not previous.readable
+    with pytest.raises(Refused, match="not_found"):
+        owner.store.artifact(PARENT, original)
+    owner.command("withdraw", scope=2, control=2, run_id=original)
+    assert owner.store.view(PARENT, False).previous_reports == ()
+    assert owner.run("SELECT body FROM n8_artifacts WHERE run_id=?", (original,)) == [(None,)]
+
+def test_takeover_discards_late_observation_and_owner_can_fill_from_blank(owner):
+    started = owner.command("start")
+    opened = owner.advance()
+    owner.command("takeover", run_id=started.run_id)
+    run = owner.view()
+    assert (run.status, run.mode, run.stage, run.in_flight) == (
+        "stopping",
+        "agent",
+        "blank",
+        "open",
+    )
+    assert owner.advance() is None
+    owner.settle(opened)
+    run = owner.view()
+    assert (run.status, run.mode, run.stage, run.in_flight) == (
+        "owner_control",
+        "owner",
+        "blank",
+        None,
+    )
+    with pytest.raises(Refused):
+        owner.command("generate", run_id=run.run_id, expected_revision=run.revision)
+    with pytest.raises(Refused):
+        owner.command(
+            "fill",
+            run_id=run.run_id,
+            expected_revision=run.revision - 1,
+            draft="South Room 2",
+            window="afternoon",
+        )
+    owner.command(
+        "fill",
+        run_id=run.run_id,
+        expected_revision=run.revision,
+        draft="South Room 2",
+        window="afternoon",
+    )
+    filled = owner.advance()
+    assert filled.job_id != opened.job_id
+    assert (filled.action, filled.draft, filled.window) == ("fill", "South Room 2", "afternoon")
+    owner.settle(opened)
+    assert owner.view().stage == "blank" and owner.view().in_flight == "fill"
+    owner.settle(filled)
+    run = owner.view()
+    assert (run.status, run.mode, run.stage, run.draft) == (
+        "owner_control",
+        "owner",
+        "filled",
+        "South Room 2",
+    )
+    owner.command("generate", run_id=run.run_id, expected_revision=run.revision)
+    generated = owner.advance()
+    owner.settle(generated, artifact=REPORT)
+    assert owner.view().status == "failed" and owner.view().artifact is None
+    owner.store.verify()
+
+
+def test_cleanup_retry_preserves_slot_and_cancel_wins_over_takeover(owner):
+    run_id = owner.command("start").run_id
+    assignment = owner.advance()
+    owner.command("takeover", run_id=run_id)
+    owner.command("cancel", run_id=run_id)
+    assert owner.view().status == "stopping"
+    owner.settle(assignment, cleaned=False, reason="cleanup_unconfirmed")
+    assert owner.view().status == "cleanup_required"
+    assert owner.store.active()["job_id"] == assignment.job_id
+    assert owner.accounting.payer("shared")["slots_held"] == 1
+    owner.settle(assignment)
+    assert owner.view().status == "cleanup_required"
+    with pytest.raises(Refused):
+        owner.command("start", OTHER)
+    owner.command("cancel", run_id=run_id)
+    assert owner.view().status == "stopping"
+    assert owner.advance() is None
+    owner.settle(assignment, succeeded=False)
+    assert owner.view().status == "cancelled" and owner.view().stage == "blank"
+    assert owner.accounting.payer("shared")["slots_held"] == 0
+    assert owner.accounting.payer("shared")["fixture_consumed"] == 1
+    owner.store.verify()
+
+
+def test_restart_retains_outstanding_cleanup_and_never_replays(owner):
+    owner.command("start")
+    assignment = owner.advance()
+    owner.store = owner.new_store()
+    with owner.transaction():
+        owner.store.restart(cleaned=False)
+    assert owner.view().status == "cleanup_required"
+    assert owner.store.active()["job_id"] == assignment.job_id
+    assert owner.advance() is None
+    with owner.transaction():
+        owner.store.restart(cleaned=True)
+    assert owner.view().status == "interrupted"
+    assert "unknown" in owner.view().reason
+    revision = owner.view().revision
+    owner.settle(assignment)
+    assert owner.view().revision == revision
+    assert owner.store.active() is None
+
+    owner.command("start")
+    with owner.transaction():
+        owner.store.restart(cleaned=False)
+    assert owner.view().status == "interrupted"
+    assert owner.view().reason == "owner_restart"
+    assert owner.store.active() is None
+    owner.store.verify()
+
+
+def test_parent_control_or_account_denial_fences_without_a_successor(owner):
+    run_id = owner.command("start").run_id
+    owner.parents[PARENT].control_version = 2
+    owner.parents[PARENT].state = "paused"
+    assert owner.advance(fence_only=True) is None
+    assert owner.view().status == "cancelled"
+    with pytest.raises(Refused):
+        owner.command("start", control=2)
+    owner.parents[PARENT].state = "waiting"
+    owner.command("start", control=2)
+    assert owner.view().run_id != run_id
+    assert owner.advance(denied=True) is None
+    assert owner.view().status == "cancelled" and owner.view().reason == "account_access_lost"
+    assert owner.accounting.parent(PARENT)["attempts_used"] == 0
+
+
+def test_parent_fence_participates_in_canonical_transaction(owner):
+    run_id = owner.command("start").run_id
+    assignment = owner.advance()
+    record = owner.parents[PARENT]
+    with pytest.raises(RuntimeError, match="rollback"):
+        with owner.transaction():
+            owner.store.parent_control(PARENT, record, "pause")
+            assert owner.view().status == "stopping"
+            raise RuntimeError("rollback")
+    assert owner.view().status == "executing"
+    with owner.transaction():
+        owner.store.parent_control(PARENT, record, "pause")
+    assert owner.view().reason == "owner_paused"
+    owner.settle(assignment)
+    assert (owner.view().run_id, owner.view().status, owner.view().stage) == (
+        run_id,
+        "cancelled",
+        "blank",
+    )
+    owner.store.verify()
+
+
+def test_takeover_before_reservation_and_verified_owner_report(owner):
+    run_id = owner.command("start").run_id
+    owner.command("takeover", run_id=run_id)
+    run = owner.view()
+    assert (run.status, run.mode, run.stage, run.in_flight) == (
+        "owner_control",
+        "owner",
+        "blank",
+        None,
+    )
+    assert owner.advance() is None
+    owner.command(
+        "fill", run_id=run_id, expected_revision=run.revision, draft="West 42", window="afternoon"
+    )
+    owner.settle(owner.advance())
+    run = owner.view()
+    owner.command("generate", run_id=run_id, expected_revision=run.revision)
+    report = b"Reading room: West 42\nWindow: afternoon\n"
+    owner.settle(owner.advance(), artifact=report)
+    assert owner.store.artifact(PARENT, run_id) == (report, sha256(report).hexdigest())
+    owner.parents[PARENT].scope_version = 2
+    assert owner.view() is None
+    with pytest.raises(Refused, match="not_found"):
+        owner.store.artifact(PARENT, run_id)
+    owner.store.verify()
+
+
+@pytest.mark.parametrize(
+    "reason,expected", (("step_unconfirmed", "step_unconfirmed"), (None, "step_outcome_unknown"))
+)
+def test_failed_step_preserves_reasons_and_never_replays(owner, reason, expected):
+    owner.command("start")
+    owner.settle(owner.advance(), succeeded=False, reason=reason)
+    assert owner.view().reason == expected
+    assert owner.view().status == "failed"
+    assert owner.advance() is None
+    assert owner.accounting.parent(PARENT)["attempts_used"] == 1
+
+
+def test_receipts_and_limits_are_scoped_and_replay_safe(owner):
+    envelope = make_command("start")
+    with owner.transaction():
+        receipt = owner.store.command(PARENT, envelope)
+    assert not receipt.duplicate
+    assert owner.store.receipt(PARENT, envelope.command_id) == receipt
+    assert owner.store.original(PARENT, envelope).duplicate
+    assert owner.store.receipt(OTHER, envelope.command_id) is None
+    with pytest.raises(Refused, match="command_conflict"):
+        owner.store.original(
+            PARENT, make_command("start", command_id=envelope.command_id, control=2)
+        )
+    assert not owner.store.view(PARENT, True).can_start
+    owner.command("cancel", run_id=receipt.run_id)
+    for _ in range(2):
+        owner.command("cancel", run_id=owner.command("start").run_id)
+    assert not owner.store.view(PARENT, False).can_start
+    with pytest.raises(Refused):
+        owner.command("start")
+    owner.store.verify()
+
+
+def test_expiry_hides_report_and_confirmed_inputs_in_inspection(owner):
+    run_id = owner.command("start").run_id
+    owner.settle(owner.advance())
+    owner.settle(owner.advance())
+    owner.settle(owner.advance(), artifact=REPORT)
+    owner.now = CUTOFF
+    run = owner.view(read_only=True)
+    assert (
+        run.status == "completed"
+        and run.artifact is None
+        and run.draft is None
+        and run.window is None
+    )
+    with pytest.raises(Refused, match="not_found"):
+        owner.store.artifact(PARENT, run_id)
+    with pytest.raises(Refused, match="evaluation_expired"):
+        owner.command("start")
+    owner.store.verify()
+
+
+def test_expiry_fences_already_reserved_report(owner):
+    owner.command("start")
+    owner.settle(owner.advance())
+    owner.settle(owner.advance())
+    generated = owner.advance()
+    owner.now = CUTOFF
+    with owner.transaction():
+        owner.store.settle(
+            generated.job_id, cleaned=True, succeeded=True, artifact=REPORT, reason=None
+        )
+    run = owner.view()
+    assert (run.status, run.stage, run.reason) == ("cancelled", "filled", "evaluation_expired")
+    assert run.artifact is None
+    assert owner.accounting.payer("shared")["slots_held"] == 0
+    owner.store.verify()
+
+
+@pytest.mark.parametrize("draft", ("", " X", "X ", "x\ny", "café", "a/b", "A" * 81))
+def test_fill_rejects_drafts_outside_closed_fixture(draft):
+    with pytest.raises(ValidationError):
+        make_command(
+            "fill", run_id=str(uuid4()), expected_revision=1, draft=draft, window="morning"
+        )

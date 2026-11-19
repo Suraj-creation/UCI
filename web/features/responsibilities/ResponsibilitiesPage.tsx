@@ -20,6 +20,7 @@ import type { Summary } from './model'
 const EffectsSection = dynamic(() => import('./EffectsSection'))
 const OccurrencesSection = dynamic(() => import('./OccurrencesSection'))
 const MemorySection = dynamic(() => import('./MemorySection'))
+const ComputerSection = dynamic(() => import('./ComputerSection'))
 
 const historyKeys: Record<string, string> = {
   tracking_accepted: 'accepted',
@@ -48,7 +49,8 @@ function Workspace({ gate }: { gate: Qualified }) {
   const { t, i18n } = useTranslation()
   const router = useRouter(),
     query = useSearchParams(),
-    selected = query.get('responsibility')
+    selected = query.get('responsibility'),
+    computerFocus = query.get('view') === 'computer'
   const lifecycle = useLifecycle(gate, selected)
   const { cut, status, notice } = lifecycle
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -245,22 +247,38 @@ function Workspace({ gate }: { gate: Qualified }) {
                       }
                     />
                   )}
-                  <PlanningHandoffSection gate={gate} record={detail.record} />
-                  <AccountingSection gate={gate} record={detail.record} />
-                  <EffectsSection
+                  <ComputerSection
                     gate={gate}
                     record={detail.record}
-                    readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
-                    startDisabled={controlDisabled}
-                  />
-                  <OccurrencesSection
-                    gate={gate}
-                    record={detail.record}
-                    readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
                     writeDisabled={controlDisabled}
+                    viewHref={computerFocus ? href(selected) : href(selected) + '&view=computer'}
+                    focused={computerFocus}
                   />
-                  <MemorySection gate={gate} record={detail.record}
-                    writeDisabled={lifecycle.loadingDetail || lifecycle.busy || gate.availability.read_only} />
+                  {!computerFocus && (
+                    <>
+                      <PlanningHandoffSection gate={gate} record={detail.record} />
+                      <AccountingSection gate={gate} record={detail.record} />
+                      <EffectsSection
+                        gate={gate}
+                        record={detail.record}
+                        readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
+                        startDisabled={controlDisabled}
+                      />
+                      <OccurrencesSection
+                        gate={gate}
+                        record={detail.record}
+                        readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
+                        writeDisabled={controlDisabled}
+                      />
+                      <MemorySection
+                        gate={gate}
+                        record={detail.record}
+                        writeDisabled={
+                          lifecycle.loadingDetail || lifecycle.busy || gate.availability.read_only
+                        }
+                      />
+                    </>
+                  )}
                   <section className="space-y-2">
                     <h3 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.history')}</h3>
                     {!detail.history.length && (

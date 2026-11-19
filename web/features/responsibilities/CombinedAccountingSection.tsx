@@ -2,11 +2,7 @@
 import { useTranslation } from 'react-i18next'
 import { PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { InlineAlert, StatusChip } from '@/shared/ui'
-import {
-  formatAmount,
-  type CombinedAccounting,
-  type CombinedUnit,
-} from './combinedAccountingModel'
+import { formatAmount, type CombinedAccounting, type CombinedUnit } from './combinedAccountingModel'
 const P = 'responsibilitiesAccounting.'
 const unitKeys = {
   attempts: 'accountingUnitAttempts',
@@ -21,6 +17,7 @@ const sourceKeys = {
   effect: 'accountingSourceEffect',
   recovery: 'accountingSourceRecovery',
   u2: 'accountingSourceU2',
+  computer: 'accountingSourceComputer',
 } as const
 const cells = [
   ['accountingAllowance', 'allowance'],
@@ -72,15 +69,21 @@ export function CombinedAccountingSection({
     <section className="min-w-0 space-y-3" aria-label={t(P + 'accountingTitle')}>
       <h3 className={PAGE_SECTION_TITLE_CLASS}>{t(P + 'accountingTitle')}</h3>
       <InlineAlert>
-        <p>{t(P + (view.coverage === 'planning_preparation_effect_recovery_u2'
-          ? 'accountingU2Coverage' : 'accountingCombinedCoverage'))}</p>
+        <p>
+          {t(
+            P +
+              (view.coverage === 'planning_preparation_effect_recovery_u2_computer'
+                ? 'accountingComputerCoverage'
+                : view.coverage === 'planning_preparation_effect_recovery_u2'
+                  ? 'accountingU2Coverage'
+                  : 'accountingCombinedCoverage')
+          )}
+        </p>
       </InlineAlert>
       {stale && (
         <InlineAlert tone="warning">{t(P + 'accountingStale', { time: observed })}</InlineAlert>
       )}
-      {parentAhead && (
-        <InlineAlert tone="warning">{t(P + 'accountingParentAhead')}</InlineAlert>
-      )}
+      {parentAhead && <InlineAlert tone="warning">{t(P + 'accountingParentAhead')}</InlineAlert>}
       <p className="text-xs text-muted-foreground">
         {t(P + 'accountingObservedAt', { time: observed })}
       </p>

@@ -12,7 +12,7 @@ from enum import Enum
 from typing import Annotated, Any, Literal
 
 from pydantic import (
-    AfterValidator, BaseModel, ConfigDict, Field, SecretStr, StrictBool,
+    AfterValidator, BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, StrictBool,
     StringConstraints, ValidationError, field_validator, model_validator,
 )
 
@@ -236,6 +236,7 @@ class ChangeEnvelope(StrictModel):
 
 
 class ChangeBatch(StrictModel):
+    _computer_revision: int | None = PrivateAttr(default=None)
     events: tuple[ChangeEnvelope, ...]
     head_seq: NonnegativeInteger
     has_more: StrictBool

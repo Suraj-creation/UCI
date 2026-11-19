@@ -20,6 +20,8 @@ from uuid import uuid4
 from .access import DEFINITE_DENIALS, AccessError, NativeAccess
 from .accounting_models import PayerResolution
 from .arbitration import CONTROL, ControlBusy
+from .computer_config import read_computer
+from .computer_owner import ComputerOwner
 from .config import (
     ProfileError,
     preflight,
@@ -89,7 +91,8 @@ class _Lifetime:
                 raise OwnerError("owner_busy") from None
             raise
 
-    def bind(self, profile, registration=None, accounting=None, effects=None, u2=None, occurrences=None, memory=None):
+    def bind(self, profile, registration=None, accounting=None, effects=None, u2=None, occurrences=None, memory=None,
+             computer=None):
         # Byte zero is the live kernel lock on Windows. The retained fingerprint
         # after it prevents a restarted profile from extending dates or membership.
         # A version 2 store also retains the registration digest after it, and a
@@ -103,9 +106,11 @@ class _Lifetime:
         u2_pin = b"" if u2 is None else u2.digest.encode("ascii")
         occurrence_pin = b"" if occurrences is None else occurrences.digest.encode("ascii")
         memory_pin = b"" if memory is None else memory.digest.encode("ascii")
-        expected = digest + pinned + effect_pin + u2_pin + occurrence_pin + memory_pin
+        computer_pin = b"" if computer is None else computer.digest.encode("ascii")
+        prefix = digest + pinned + effect_pin + u2_pin + occurrence_pin
+        expected = prefix + memory_pin + computer_pin
         stored = self.handle.read(64)
-        tail = self.handle.read(385)
+        tail = self.handle.read(449)
         if not stored and not tail and profile.initialization == "fresh":
             self.handle.seek(0, os.SEEK_END)
             if self.handle.tell() == 0:
@@ -115,6 +120,8 @@ class _Lifetime:
         elif profile.initialization == "fresh" or stored != fingerprint:
             raise OwnerError("profile_binding_mismatch")
         elif tail != expected:
+            if memory is not None and tail[:384] == prefix + memory_pin:
+                raise OwnerError("computer_binding_mismatch")
             if occurrences is not None and tail[:320] == digest + pinned + effect_pin + u2_pin + occurrence_pin:
                 raise OwnerError("memory_binding_mismatch")
             if u2 is not None and tail[:256] == digest + pinned + effect_pin + u2_pin and (
@@ -215,6 +222,8 @@ class ResponsibilityOwner:
         self._u2_binding = None
         self._occurrence_binding = None
         self._memory_binding = None
+        self._computer_binding = None
+        self._computer_runtime = None
         self._occurrence_clock = occurrence_clock
         self._occurrence_cursor = None
         self._effects_runtime = None
@@ -333,9 +342,10 @@ class ResponsibilityOwner:
             u2 = read_u2(self._home, profile, effects)
             occurrences = read_occurrences(self._home, profile, u2)
             memory = read_memory(self._home, profile, occurrences)
+            computer = read_computer(self._home, profile, memory, verify_image=True)
             if occurrences is not None and not callable(self._occurrence_clock):
                 raise OwnerError("occurrence_clock_unavailable")
-            lifetime.bind(profile, registration, accounting, effects, u2, occurrences, memory)
+            lifetime.bind(profile, registration, accounting, effects, u2, occurrences, memory, computer)
             if fresh:
                 record_initialization(directory, data, "pending")
             with self._ledger_context():
@@ -355,7 +365,13 @@ class ResponsibilityOwner:
                     occurrences=occurrences,
                     occurrence_clock=self._occurrence_clock,
                     memory=memory,
+                    computer=computer,
                 )
+            if computer is not None:
+                self._computer_binding = computer
+                self._computer_runtime = ComputerOwner(self, computer)
+                with self._ledger_context():
+                    self._computer_runtime.restart()
             if registration is not None:
                 self._registration = registration
                 self._accounting = accounting
@@ -419,6 +435,8 @@ class ResponsibilityOwner:
                 if job is not False:
                     self._perform(job)
                 self._maybe_sweep()
+                if self._computer_runtime is not None:
+                    self._computer_runtime.tick()
                 if self._effects_runtime is not None and self._control_queue.empty() and self._queue.empty():
                     self._effects_runtime.tick()
         except LedgerOpenCleanupError as exc:
@@ -434,6 +452,8 @@ class ResponsibilityOwner:
             try:
                 if self._effects_runtime is not None:
                     self._effects_runtime.close()
+                if self._computer_runtime is not None:
+                    self._computer_runtime.close()
                 if self._ledger is not None:
                     with CONTROL.operation(self, timeout=-1), self._ledger_context():
                         self._ledger.close()
@@ -529,7 +549,8 @@ class ResponsibilityOwner:
                 trusted_scope=scope,
                 owner_incarnation=self._incarnation,
             )
-            if job.action.startswith(("u2_", "occurrence_", "memory_")) and job.reviewed_context is None:
+            if (job.action.startswith(("u2_", "occurrence_", "memory_", "computer_"))
+                    and job.reviewed_context is None):
                 raise AccessError("scope_denied")
             if job.reviewed_context is not None:
                 # Exact comparison to the canonical encoding of strictly validated native
@@ -563,7 +584,8 @@ class ResponsibilityOwner:
             if job.action == "planning_handoff":
                 leases = self._leases.snapshot(self._monotonic()) if self._leases else {}
                 args = (*args, leases, readonly)
-            elif job.action in {"responsibility_accounting", "u2_view", "u2_history", "occurrence_view", "memory_view"}:
+            elif job.action in {"responsibility_accounting", "u2_view", "u2_history", "occurrence_view", "memory_view",
+                                "computer_view"}:
                 args = (*args, readonly)
             with self._ledger_context():
                 try:
@@ -573,6 +595,8 @@ class ResponsibilityOwner:
                         result = getattr(self._ledger, job.action)(actor, *args)
                     if job.write:
                         job.write_may_have_applied = True
+                        if self._computer_runtime is not None and job.action in {"execute", "computer_command"}:
+                            self._computer_runtime.fence_if_needed()
                         # Leases of attempts this control closed end after commit.
                         self._drop(getattr(result, "closed_attempts", ()))
                         if self._effects_runtime is not None:
@@ -583,9 +607,13 @@ class ResponsibilityOwner:
                 except LedgerError as exc:
                     if job.write and exc.outcome == "unknown":
                         job.write_may_have_applied = True
+                        if self._computer_runtime is not None and job.action in {"execute", "computer_command"}:
+                            self._computer_runtime.fence_if_needed()
                     raise
                 except BaseException:
                     job.write_may_have_applied = job.write
+                    if self._computer_runtime is not None and job.action in {"execute", "computer_command"}:
+                        self._computer_runtime.fence_if_needed()
                     raise
                 finally:
                     if self._ledger.is_terminal():
@@ -632,6 +660,9 @@ class ResponsibilityOwner:
         memory = read_memory(self._home, profile, occurrences)
         if (memory and memory.digest) != (self._memory_binding and self._memory_binding.digest):
             raise ProfileError("memory_binding_mismatch")
+        computer = read_computer(self._home, profile, memory)
+        if (computer and computer.digest) != (self._computer_binding and self._computer_binding.digest):
+            raise ProfileError("computer_binding_mismatch")
 
     def _drop(self, keys):
         if self._leases is not None and keys:
@@ -747,6 +778,8 @@ class ResponsibilityOwner:
             waits.append(max(0.0, self._next_sweep - self._monotonic()))
         if self._effects_runtime is not None:
             waits.append(self._effects_runtime.wait())
+        if self._computer_runtime is not None:
+            waits.append(self._computer_runtime.wait())
         return min(waits) if waits else None
 
     def _maybe_sweep(self):
@@ -839,7 +872,8 @@ class ResponsibilityOwner:
             is_control = (self._effects_runtime is not None and
                 ((action == "execute" and args[0].command.operation in {"pause", "cancel", "revise"})
                  or (action == "effect_command" and args[1].command.operation in {"revoke_permission", "stop_outcome_checks", "reject"})
-                 or (action == "memory_command" and args[1].command.operation in {"delete", "withdraw", "reject"})))
+                 or (action == "memory_command" and args[1].command.operation in {"delete", "withdraw", "reject"})
+                 or (action == "computer_command" and args[1].command.operation in {"takeover", "cancel", "withdraw"})))
             if is_control:
                 self._control_queue.put(job)
                 if not self._control_wake_queued:
@@ -976,6 +1010,22 @@ class ResponsibilityOwner:
     async def memory_receipt(self, proof, responsibility_id, command_id, reviewed_context):
         return await self._submit("memory_receipt", proof, responsibility_id, command_id,
                                   reserved=True, reviewed_context=reviewed_context)
+
+    async def computer_view(self, proof, responsibility_id, reviewed_context):
+        return await self._submit("computer_view", proof, responsibility_id, reviewed_context=reviewed_context)
+
+    async def computer_command(self, proof, responsibility_id, envelope, reviewed_context):
+        return await self._submit("computer_command", proof, responsibility_id, envelope,
+                                  write=True, reserved=envelope.command.operation in {"takeover", "cancel", "withdraw"},
+                                  reviewed_context=reviewed_context)
+
+    async def computer_receipt(self, proof, responsibility_id, command_id, reviewed_context):
+        return await self._submit("computer_receipt", proof, responsibility_id, command_id,
+                                  reserved=True, reviewed_context=reviewed_context)
+
+    async def computer_artifact(self, proof, responsibility_id, run_id, reviewed_context):
+        return await self._submit("computer_artifact", proof, responsibility_id, run_id,
+                                  reviewed_context=reviewed_context)
 
     async def worker_u2_claim(self, proof):
         def run(job):

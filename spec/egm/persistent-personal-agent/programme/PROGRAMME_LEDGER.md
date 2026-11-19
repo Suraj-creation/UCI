@@ -1,6 +1,6 @@
 # AVEN programme ledger
 
-Last updated: 2026-11-19 (closed N7 memory and artifact lifecycle). Branch `work`. This ledger records status and sequencing; it replaces neither owner decisions nor linked evidence. Historical results remain historical; broader qualification blockers are explicit.
+Last updated: 2026-11-19 (closed N8 computer evaluation). Branch `work`. This ledger records status and sequencing; it replaces neither owner decisions nor linked evidence. Historical results remain historical; broader qualification blockers are explicit.
 
 ## 1. Current state
 
@@ -15,7 +15,8 @@ Last updated: 2026-11-19 (closed N7 memory and artifact lifecycle). Branch `work
 | N5 offline U2 evaluation | Implemented; four real Windows specialist processes exercised through desktop and mobile owner restarts; no live research or human acceptance | [N5 handoff and evidence](#n5-offline-u2-implementation-handoff--2026-11-19) |
 | N6 closed occurrences and delivery | Implemented and verified on Windows; synthetic triggers and owner-only notices; N4 exact approval for each fake send | [N6 results](#n6-closed-occurrences-and-delivery--2026-11-19) |
 | N7 governed memory and artifact lifecycle | Implemented in a fresh closed evaluation. Desktop and Pixel 7 passed the native owner workflow. | [N7 results](../implementation/slice_07_results.md) |
-| N8, N9 and operations | Planned. N7 includes a qualified local inspection cut. | §3–4 |
+| N8 closed computer evaluation | Implemented and independently reviewed on Windows. Desktop Chromium and Pixel 7 emulation passed the owner workflow. N7 approval remains separate. Whole Scenario C remains open. | [N8 results](../implementation/slice_08_results.md) |
+| N9 and operations | Planned. N7 includes a qualified local inspection cut. | §3–4 |
 | Evidence recovery | All five continuation/Slice 2/Slice 3 archives are tracked and CRC-verified; extracted `.superpowers/` evidence stays ignored | [N3 results](../implementation/slice_03_results.md) |
 
 Open owner items carried from the companion delivery, none of which blocks the next design:
@@ -42,7 +43,7 @@ Status values: **Done** (implemented, reviewed, evidence recorded), **Designed**
 | Whole-parent accounting and reservations | D10, LOCAL-W12, GF-06 | **Implementation complete**; A–F independently reviewed with 0 open production findings; Linux qualification deferred by owner; companion browser regression remains open | N3 — [results](../implementation/slice_03_results.md) |
 | Effect intent, exact-action approval, unknown-outcome reconciliation | CAP-06, D, B-LR02/04, D06/D13 | **Implemented fake/native slice**,0 open Critical/Important/Minor source findings; qualified scope and blockers recorded, no production/live-provider claim | N4 — [results](../implementation/slice_04_results.md) |
 | Research assignments, evidence, challenge, artifacts (U2) | CAP-03, A, LOCAL-W13–W18/W20 | **Implemented and exercised in the closed fixture**; live acquisition, broader audience/delivery and real-provider qualification remain open | N5 — [evidence](#n5-offline-u2-implementation-handoff--2026-11-19) |
-| Isolated computer, browser, files, takeover | CAP-05, C | Not started | N8 |
+| Isolated computer, browser, files, takeover | CAP-05, C | **Implemented in the closed Windows worksheet evaluation**. No live web, native desktop, terminal, or persistent-profile handback qualification. | [N8 design](../implementation/slice_08_design.md), [N8 results](../implementation/slice_08_results.md) |
 | Proactive schedules, events, attention | CAP-07, E, D09 | **Implemented in the closed fixture**; live monitoring, external delivery and whole E/F qualification remain open | N6 — [results](#n6-closed-occurrences-and-delivery--2026-11-19) |
 | Governed memory and artifact lifecycle | D11/D12, GF-08 | **Implemented in the closed fixture** with exact owner approval, scoped recall, correction, expiry, deletion and withdrawal | [N7 results](../implementation/slice_07_results.md) |
 | Authenticated multi-surface continuity | CAP-08, G, D13 | Not started | N9 |
@@ -94,6 +95,7 @@ Detail: [research/2026-11-15](../research/2026-11-15/README.md). The 2026-11-13 
 | N5 live research and release | [N5 handoff](#n5-offline-u2-implementation-handoff--2026-11-19) | No live provider, spend, public-web egress, external delivery or generalized research authorized; inherited host/runtime release blockers remain open |
 | N6 authority and release | [Closed N6 boundary](../execution_and_security.md#closed-n6-evaluation-boundary) | Owner approved synthetic triggers and owner-only in-app notices with unchanged N4 exact approval for every fake send. No live source, unattended outbound send or external audience was authorized. |
 | N7 production lifetime, erasure, audience and recovery | [N7 design](../implementation/slice_07_design.md) | Per-class production durations, whole-responsibility deletion, wider audiences and writable cross-store restore remain open. The closed synthetic fixture requires a separate exact approval for each learning operation. |
+| N8 runtime and scope widening | [N8 design](../implementation/slice_08_design.md) | The owner authorized the closed synthetic fixture. Broader workload, production image/supervisor, credential scope, egress, persistent handback and rollout are open. |
 | Companion amendment 07, environment sufficiency, merge | companion delivery record | Awaiting owner |
 
 ## 7. Log

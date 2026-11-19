@@ -66,13 +66,20 @@ async def occurrence_surface(tmp_path, write_marker, write_registration, write_a
             root = tmp_path / 'data/system' / directory
             root.mkdir(mode=0o700)
             private_file(root / filename, value)
-        if getattr(request, 'param', None) == 'memory':
+        level = getattr(request, 'param', None)
+        if level in ('memory', 'computer'):
             root = tmp_path / 'data/system/aven-memory'
             root.mkdir(mode=0o700)
             private_file(root / 'memory.json', dict(
                 profile='evaluation-v1-memory', store_id=marker['store_id'], instance_id=marker['instance_id'],
                 occurrence_digest=sha256(canonical_json(occurrence_binding)).hexdigest(),
             ))
+        if level == 'computer':
+            import os
+            from pathlib import Path
+            from tests.responsibility.evaluation_app import write_computer_file
+
+            write_computer_file(tmp_path, marker, Path(os.environ['N8_TEST_CHROMIUM']))
         return path
 
     async with evaluation_http(tmp_path, write, monkeypatch, occurrence_clock=lambda: timeline.now) as surface:

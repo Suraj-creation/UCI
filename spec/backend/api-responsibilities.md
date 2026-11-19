@@ -92,3 +92,16 @@ The native level-7 routes share the required `X-Responsibility-Context` check an
 | `POST /recall` | Read-only bounded lexical matching in the current responsibility scope. Search terms remain in the request body. Responses preserve the statement/interpretation distinction and source provenance. |
 
 The existing U2 scoped download returns the usual not-found disposition after the owner withdraws its version. Native scope, worker, and transport boundaries and the inspection-cut limits are recorded in the [N7 design](../egm/persistent-personal-agent/implementation/slice_07_design.md).
+
+## Closed computer evaluation
+
+Fresh level-8 stores expose the owner-only `/api/responsibilities/v1/responsibilities/{responsibility_id}/computer` resource. All four routes require the reviewed native context and return `Cache-Control: no-store`.
+
+| Operation | Contract |
+| --- | --- |
+| `GET /computer` | Read the latest scoped run, confirmed stage, current controller, pending cleanup, action history and eligible report. |
+| `POST /computer/commands` | Submit an exact start, takeover, cancel, fill, generate or withdrawal command. The receipt signifies a recorded decision. The read surface shows completed effects of that decision. |
+| `GET /computer/commands/{command_id}` | Recover a scoped original disposition after an ambiguous response. The command is never reissued. |
+| `GET /computer/runs/{run_id}/artifact` | Read the verified plain text report as an attachment with its SHA-256 ETag. Scope mismatch, expiry or withdrawal closes the original URL. |
+
+The existing scope-bound `/events` stream can send a content-free `computer_changed` hint. It leaves the parent change cursor in place. Clients reread through the reviewed context. The browser fixture has neither external effect dispatch nor memory mutation.

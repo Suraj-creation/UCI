@@ -201,11 +201,24 @@ def test_level_ddl_hashes_pinned_and_each_level_extends_the_previous():
     for statement in three[len(two):]:
         assert re.match(r"CREATE (TABLE \w+ \(.*\) STRICT$|TRIGGER \w+ |UNIQUE INDEX \w+ )", " ".join(statement.split()))
     # An unknown level refuses; it never yields another level's schema.
-    for level in (0, 8, "3", 2.0, True, None):
+    for level in (0, 9, "3", 2.0, True, None):
         with pytest.raises(ValueError):
             m._schema_statements(level)
         with pytest.raises(ValueError):
             m._anchor_statements(level)
+
+
+def test_computer_ddl_is_pinned_and_updates_only_the_shared_accounting_views():
+    m = import_module("deeptutor.services.responsibility.ledger")
+    seven, eight = (m._schema_statements(level) for level in (7, 8))
+    for ddl, pinned in (
+        (seven, "537f22acf51972fb146abfffbf9c4290581b5d709b5be8cd58f0984eaf58c1cb"),
+        (eight, "d185d5b14dff20dc1a82f8efd925bf55f65bffc4d05ee91c47899f957569a646"),
+    ):
+        assert hashlib.sha256("\n".join([m._META_SQL, *ddl]).encode()).hexdigest() == pinned
+    changed = [sql.split()[2] for sql in seven if sql not in eight]
+    assert changed == ["effect_combined_parents", "effect_combined_payers"]
+    assert eight[len(seven):] == m.computer_statements()
 
 
 

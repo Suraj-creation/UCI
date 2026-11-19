@@ -1,0 +1,166 @@
+"""N8 through native auth, arbitration, SQLite and a real contained Chromium."""
+
+import asyncio
+from hashlib import sha256
+import os
+import threading
+from uuid import uuid4
+
+import pytest
+
+from tests.responsibility.test_memory_http import command as memory_command
+from tests.responsibility.test_memory_http import proposal, recall, reviewed
+from tests.responsibility.test_u2_http import admitted, read
+
+pytest_plugins = ("tests.responsibility.test_occurrences_http",)
+windows_image = pytest.mark.skipif(os.name != "nt" or not os.getenv("N8_TEST_CHROMIUM"),
+                                    reason="Run the n8-native phase with the pinned Windows image")
+
+
+def command(view, operation, **fields):
+    return dict(command_id=str(uuid4()), command=dict(
+        operation=operation, expected_scope_version=view["scope_version"],
+        expected_control_version=view["control_version"], **fields,
+    ))
+
+
+async def send(client, path, headers, envelope, status=200):
+    reply = await client.post(path + "/commands", headers=headers, json=envelope)
+    assert reply.status_code == status, reply.text
+    assert reply.headers["Cache-Control"] == "no-store"
+    return reply.json()
+
+
+async def wait_run(client, path, headers, status, stage=None):
+    async with asyncio.timeout(30):
+        while True:
+            view = await read(client, path, headers)
+            run = view["run"]
+            if run and run["status"] == status and (stage is None or run["stage"] == stage):
+                return view
+            if run and run["status"] in {"failed", "cleanup_required"} and run["status"] != status:
+                pytest.fail(str(run))
+            await asyncio.sleep(0.08)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("occurrence_surface", ["memory"], indirect=True)
+async def test_level_7_has_no_computer_authority(occurrence_surface):
+    client = occurrence_surface.client
+    headers = await reviewed(client)
+    _, parent, _ = await admitted(client, headers)
+    result = await client.get(parent + "/computer", headers=headers)
+    assert result.status_code == 404
+    assert result.json()["error"]["code"] == "computer_unsupported"
+
+
+@windows_image
+@pytest.mark.asyncio
+@pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
+async def test_automatic_report_charged_with_scoped_withdrawal_and_exact_memory_review(occurrence_surface):
+    client = occurrence_surface.client
+    headers = await reviewed(client)
+    outsider = await reviewed(client, occurrence_surface.headers[1])
+    _, parent, _ = await admitted(client, headers)
+    path, memory = parent + "/computer", parent + "/memory"
+    initial = await read(client, path, headers)
+    assert initial["run"] is None and initial["can_start"]
+    assert (await client.get(path, headers=outsider)).status_code == 404
+    assert (await client.get(path)).status_code == 403
+    start = command(initial, "start")
+    accepted = await send(client, path, headers, start)
+    assert accepted["run_id"] == start["command_id"]
+    assert (await send(client, path, headers, start))["duplicate"]
+    malformed = command(initial, "start", url="https://outside.invalid")
+    await send(client, path, headers, malformed, 422)
+    final = await wait_run(client, path, headers, "completed", "generated")
+    run = final["run"]
+    assert [e["action"] for e in run["events"] if e["status"] == "executing"] == ["open", "fill", "generate"]
+    asset = path + "/runs/" + run["run_id"] + "/artifact"
+    report = await client.get(asset, headers=headers)
+    body = b"Reading room: North reading room\nWindow: morning\n"
+    assert report.status_code == 200 and report.content == body
+    assert report.headers["ETag"] == '"' + sha256(body).hexdigest() + '"'
+    assert (await client.get(asset, headers=outsider)).status_code == 404
+    assert (await read(client, memory, headers))["reviews"] == []
+    assert await recall(client, memory, headers, "reading") == []
+    unsupported = proposal("Evidence from computer", source=dict(
+        kind="computer", run_id=run["run_id"], name="reading-report.txt", sha256=sha256(body).hexdigest(),
+    ))
+    await send(client, memory, headers, unsupported, 422)
+    await send(client, memory, headers, proposal("I prefer morning reading."))
+    assert await recall(client, memory, headers, "reading") == []
+    [preview] = (await read(client, memory, headers))["reviews"]
+    await send(client, memory, headers,
+               memory_command("approve", review_id=preview["review_id"], review_digest="0" * 64), 409)
+    await send(client, memory, headers,
+               memory_command("approve", review_id=preview["review_id"], review_digest=preview["digest"]))
+    assert len(await recall(client, memory, headers, "reading")) == 1
+    accounting = await read(client, parent + "/accounting", headers)
+    usage = next(x for x in accounting["attribution"] if x["source"] == "computer")
+    assert [x["consumed"] for x in usage["units"]] == ["3", "1536", "3", "0"]
+    assert await read(client, path + "/commands/" + start["command_id"], headers)
+    await send(client, path, headers, command(final, "withdraw", run_id=run["run_id"]))
+    assert (await client.get(asset, headers=headers)).status_code == 404
+    assert (await read(client, path, headers))["run"]["artifact"] is None
+    await occurrence_surface.restart()
+    assert (await client.get(asset, headers=headers)).status_code == 404
+    assert len(await recall(client, memory, headers, "reading")) == 1
+
+
+@windows_image
+@pytest.mark.asyncio
+@pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
+async def test_takeover_waits_for_real_profile_cleanup_discards_late_step_and_rejects_stale_input(
+    occurrence_surface, monkeypatch,
+):
+    from deeptutor.services.responsibility.computer_browser import _Pipe
+
+    client = occurrence_surface.client
+    headers = await reviewed(client)
+    _, parent, _ = await admitted(client, headers)
+    path = parent + "/computer"
+    observed, release = threading.Event(), threading.Event()
+    original = _Pipe.open
+
+    def hold_first(pipe):
+        original(pipe)
+        if not observed.is_set():
+            observed.set()
+            assert release.wait(12)
+
+    monkeypatch.setattr(_Pipe, "open", hold_first)
+    await send(client, path, headers, command(await read(client, path, headers), "start"))
+    try:
+        assert await asyncio.to_thread(observed.wait, 12), "the real Chromium page did not open"
+        executing = await wait_run(client, path, headers, "executing", "blank")
+        run = executing["run"]
+        takeover = command(executing, "takeover", run_id=run["run_id"])
+        await send(client, path, headers, takeover)
+        pending = await wait_run(client, path, headers, "stopping")
+        scratch = occurrence_surface.db.parents[1] / "aven-computer/work"
+        assert len(list(scratch.iterdir())) == 1
+        assert pending["run"]["mode"] == "agent"
+        stale = command(pending, "fill", run_id=run["run_id"], expected_revision=run["revision"],
+                        draft="Early input", window="morning")
+        await send(client, path, headers, stale, 409)
+        assert (await send(client, path, headers, takeover))["duplicate"]
+    finally:
+        release.set()
+
+    owner = await wait_run(client, path, headers, "owner_control", "blank")
+    assert list(scratch.iterdir()) == []
+    assert owner["run"]["mode"] == "owner"
+    await send(client, path, headers, stale, 409)
+    fill = command(owner, "fill", run_id=run["run_id"], expected_revision=owner["run"]["revision"],
+                   draft="Owner reading room", window="afternoon")
+    await send(client, path, headers, fill)
+    filled = await wait_run(client, path, headers, "owner_control", "filled")
+    await send(client, path, headers, command(filled, "generate", run_id=run["run_id"],
+                                             expected_revision=filled["run"]["revision"]))
+    complete = await wait_run(client, path, headers, "completed")
+    assert complete["run"]["draft"] == "Owner reading room"
+    assert (await client.get(path + "/runs/" + run["run_id"] + "/artifact", headers=headers)).content == (
+        b"Reading room: Owner reading room\nWindow: afternoon\n"
+    )
+    assert list(scratch.iterdir()) == []

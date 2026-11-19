@@ -133,6 +133,9 @@ export function watchFeed(options: FeedOptions) {
         }
         unavailable()
       })
+      source.addEventListener('computer_changed', () => {
+        if (alive(version)) window.dispatchEvent(new Event('deeptutor:responsibility-computer-changed'))
+      })
       // Close this instance before scheduling repair. Its browser-native reconnect
       // cannot race our fresh current-auth snapshot and cursor.
       source.addEventListener('error', () => {

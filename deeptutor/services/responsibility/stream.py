@@ -14,6 +14,9 @@ class StreamError(RuntimeError):
         super().__init__(code)
 
 
+COMPUTER_CHANGED = object()
+
+
 @dataclass(eq=False)
 class Subscription:
     actor: ActorProof
@@ -27,6 +30,7 @@ class Subscription:
         limits = owner.profile.limits
         heartbeat = loop.time() + limits["heartbeat_s"]
         batch = first
+        computer_revision = None
         while not self.closed.is_set() and loop.time() < self.deadline:
             if batch.events:
                 yield batch
@@ -34,6 +38,10 @@ class Subscription:
             elif loop.time() >= heartbeat:
                 yield None
                 heartbeat = loop.time() + limits["heartbeat_s"]
+            revision = batch._computer_revision
+            if revision is not None and revision != computer_revision:
+                yield COMPUTER_CHANGED
+            computer_revision = revision
             if not batch.has_more:
                 delay = min(self.poll_interval, self.deadline - loop.time())
                 try:

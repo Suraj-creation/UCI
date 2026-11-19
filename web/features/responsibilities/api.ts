@@ -44,8 +44,30 @@ export async function get<T>(
   if (!res.ok) throw new ReadFailure(res.status, parseError(body).code)
   return parse(body)
 }
-export const readAvailability = (owner: BrowserOwner, signal?: AbortSignal) =>
-  get(owner, '/availability', parseAvailability, signal)
+const availabilityBusy = new Set([
+  'queue_full',
+  'queue_expired',
+  'control_busy',
+  'operation_unfinished',
+])
+export async function readAvailability(owner: BrowserOwner, signal?: AbortSignal) {
+  for (const backoff of [150, 350]) {
+    try {
+      const value = await get(owner, '/availability', parseAvailability, signal)
+      if (value.available || !value.reason || !availabilityBusy.has(value.reason)) return value
+    } catch (error) {
+      if (!(
+        error instanceof ReadFailure &&
+        error.status === 503 &&
+        availabilityBusy.has(error.code)
+      ))
+        throw error
+    }
+    await new Promise(resolve => setTimeout(resolve, backoff))
+    signal?.throwIfAborted()
+  }
+  return get(owner, '/availability', parseAvailability, signal)
+}
 export const readSnapshot = (owner: BrowserOwner, signal?: AbortSignal) =>
   get(owner, '/snapshot', parseSnapshot, signal)
 export async function readDetail(

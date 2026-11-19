@@ -176,6 +176,7 @@ def _strongly_connected_components(graph: dict[str, set[str]]) -> list[list[str]
 
 def architecture_violations(project_root: Path) -> list[str]:
     edges = collect_import_edges(project_root)
+    argv_sites = {(edge.path, edge.line) for edge in edges if edge.imported == "subprocess.list2cmdline"}
     violations: list[str] = []
     seen: set[tuple[Path, int, str]] = set()
 
@@ -199,7 +200,14 @@ def architecture_violations(project_root: Path) -> list[str]:
         if source not in {"", "api", "app"} and target == "app":
             reject(edge, "domain/runtime code must not depend on the application facade")
         in_responsibility = _within(edge.importer, RESPONSIBILITY_PACKAGE)
-        if in_responsibility and any(_within(edge.imported, prefix) for prefix in RESPONSIBILITY_EFFECT_IMPORTS):
+        # The qualified native Windows launcher uses only the stdlib's pure
+        # Windows argv quoting. It cannot import any generic process executor.
+        native_argv = (edge.importer == RESPONSIBILITY_PACKAGE + ".computer_sandbox"
+                       and edge.imported in {"subprocess", "subprocess.list2cmdline"}
+                       and (edge.path, edge.line) in argv_sites)
+        if in_responsibility and not native_argv and any(
+            _within(edge.imported, prefix) for prefix in RESPONSIBILITY_EFFECT_IMPORTS
+        ):
             reject(edge, "responsibility lifecycle must not depend on effectful executors/adapters")
         if in_responsibility and _within(edge.imported, "sqlite3") and edge.importer != RESPONSIBILITY_PACKAGE + ".ledger":
             reject(edge, "responsibility sqlite3 ownership belongs only to private ledger.py")

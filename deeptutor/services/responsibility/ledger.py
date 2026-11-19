@@ -102,6 +102,9 @@ from .occurrence_store import OccurrenceStore
 from .memory_config import MemoryBinding
 from .memory_schema import memory_anchor_statements, memory_statements
 from .memory_store import MemoryStore
+from .computer_config import ComputerBinding
+from .computer_schema import computer_anchor_statements, computer_statements
+from .computer_store import ComputerStore
 
 _CURSOR_UID = TypeAdapter(NativeUID)
 _CURSOR_WORKSPACE = TypeAdapter(WorkspaceID)
@@ -314,6 +317,7 @@ def _levels():
         (u2_statements, u2_anchor_statements),
         (occurrence_statements, occurrence_anchor_statements),
         (memory_statements, memory_anchor_statements),
+        (computer_statements, computer_anchor_statements),
     )
 
 
@@ -328,7 +332,7 @@ def _schema_statements(level=1):
     result = []
     for step, _ in _level_steps(level):
         if level >= 5 and step is _effect_statements:
-            result.extend(step(u2=True))
+            result.extend(step(u2=True, computer=level >= 8))
         elif level >= 6 and step is u2_statements:
             result.extend(step(occurrences=True))
         else:
@@ -641,6 +645,7 @@ class SQLiteLedger:
         occurrences=None,
         occurrence_clock=None,
         memory=None,
+        computer=None,
         range_limit: int = MAX_INTEGER,
     ) -> SQLiteLedger:
         """`handoff` (a validated HandoffRegistration) selects schema level 2;
@@ -708,6 +713,13 @@ class SQLiteLedger:
                 store_id, authority.instance_id, occurrences.digest,
             ):
                 raise LedgerError("memory_binding_mismatch")
+        if computer is not None:
+            if memory is None:
+                raise LedgerError("computer_requires_memory")
+            if not isinstance(computer, ComputerBinding) or (computer.store_id, computer.instance_id, computer.memory_digest) != (
+                store_id, authority.instance_id, memory.digest,
+            ):
+                raise LedgerError("computer_binding_mismatch")
         if type(range_limit) is not int or not 1 <= range_limit <= MAX_INTEGER:
             raise ValueError("range limit must be a finite positive integer")
         # Reuse strict UUID validation without accepting body-side authority.
@@ -747,11 +759,12 @@ class SQLiteLedger:
         self.u2, self._u2 = u2, None
         self.occurrences, self._occurrences = occurrences, None
         self.memory, self._memory = memory, None
+        self.computer, self._computer = computer, None
         self._occurrence_clock = occurrence_clock
         self.effect_report_limit = (min(range_limit, qualification_bound(limits.ledger_bytes))
                                     if effects is not None else None)
         self.terms = accounting.terms if accounting is not None else None
-        self.schema_version = (7 if memory is not None else 6 if occurrences is not None else 5 if u2 is not None else 4 if effects is not None
+        self.schema_version = (8 if computer is not None else 7 if memory is not None else 6 if occurrences is not None else 5 if u2 is not None else 4 if effects is not None
                                else 3 if accounting is not None else 2 if handoff is not None else 1)
         # Worker envelopes and hello answer at the store level's protocol.
         self.worker_protocol = "1.1" if accounting is not None else "1.0"
@@ -820,6 +833,8 @@ class SQLiteLedger:
                         self._run("INSERT INTO n6_binding VALUES (1,?)", (occurrences.digest,))
                     if memory is not None:
                         self._run("INSERT INTO n7_binding VALUES (1,?)", (memory.digest,))
+                    if computer is not None:
+                        self._run("INSERT INTO n8_binding VALUES (1,?)", (computer.digest,))
             meta = self._read_meta(allow_uninitialized=initialize)
             if not meta[6]:
                 if not initialize or read_only:
@@ -838,6 +853,8 @@ class SQLiteLedger:
                         self._verify_occurrence_binding()
                     if memory is not None:
                         self._verify_memory_binding()
+                    if computer is not None:
+                        self._verify_computer_binding()
                     anchored = _anchor_statements(self.schema_version)
                     for statement in _schema_statements(self.schema_version):
                         if statement not in anchored:
@@ -890,6 +907,9 @@ class SQLiteLedger:
                 if memory is not None:
                     self._verify_memory_binding()
                     self._memory.verify()
+                if computer is not None:
+                    self._verify_computer_binding()
+                    self._computer.verify()
             if not read_only or u2 is None:
                 with self._transaction(write=True):
                     if u2 is not None:
@@ -1461,6 +1481,8 @@ class SQLiteLedger:
                     self._u2.control((account, workspace, parent), current, operation.operation)
                 if self._occurrences is not None:
                     self._occurrences.control((account, workspace, parent), current, operation.operation)
+                if self._computer is not None:
+                    self._computer.parent_control((account, workspace, parent), current, operation.operation)
                 final_scope = plan.new_scope or accepted
                 current = ResponsibilitySummary(
                     responsibility_id=parent,
@@ -1647,12 +1669,18 @@ class SQLiteLedger:
                     break
                 events.append(event)
             last = events[-1].seq if events else seq
-            return ChangeBatch(
+            result = ChangeBatch(
                 events=tuple(events),
                 head_seq=head,
                 has_more=last < head,
                 next_cursor=self._cursor(actor, last),
             )
+            if self._computer is not None:
+                result._computer_revision = self._run(
+                    "SELECT coalesce(sum(revision),0) FROM n8_runs WHERE account_id=? AND workspace_id=?",
+                    (actor.principal_id, actor.workspace_id),
+                )[0][0]
+            return result
 
     # Planner handoff (schema version 2). Owner thread only. Handoff writes
     # never touch the parent row, its versions, scope heads or the feed.
@@ -1756,7 +1784,8 @@ class SQLiteLedger:
         run = lambda query, parameters=(): self._run(query, parameters)
         insert = lambda table, values, payload=None: self._insert(table, values, payload)
         accounting = EffectAccounting(run=run, insert=insert, error=LedgerError,
-            binding=self.effects, terms=self.terms, range_limit=self.effect_report_limit, u2=self.u2 is not None)
+            binding=self.effects, terms=self.terms, range_limit=self.effect_report_limit, u2=self.u2 is not None,
+            computer=self.computer is not None)
         self._effects = EffectStore(run=run, insert=insert, error=LedgerError,
             accounting=accounting, binding=self.effects, store_epoch=self.store_epoch,
             owner_incarnation=self.owner_incarnation, profile_expiry=self.authority.evaluation_expires_at,
@@ -1783,6 +1812,12 @@ class SQLiteLedger:
             self._memory = MemoryStore(run=run, error=LedgerError, current=self._current,
                                        now=lambda: self._now(), artifact=self._u2.artifact,
                                        evaluation_expires_at=self.authority.evaluation_expires_at)
+        if self.computer is not None:
+            self._computer = ComputerStore(
+                run=run, error=LedgerError, current=self._current, now=self._now,
+                accounting=accounting, payer=lambda uid: self._pinned_resolution(uid).payer_id,
+                evaluation_expires_at=self.authority.evaluation_expires_at,
+            )
 
     def _verify_accounting(self):
         """Recompute every accounting fact from the legs and rows (design §9).
@@ -3269,6 +3304,11 @@ class SQLiteLedger:
         """Trusted in-process evaluation seam. No native or worker export route."""
         self._memory_check()
         with self._transaction(write=False):
+            if self._computer is not None:
+                self._verify_computer_binding()
+                self._computer.verify()
+                if self._computer.active() is not None:
+                    raise LedgerError("memory_cut_unavailable")
             self._verify_registration()
             self._verify_handoff()
             self._verify_binding()
@@ -3335,6 +3375,68 @@ class SQLiteLedger:
                 return store.view(key, True, 0)
             except sqlite3.Error:
                 raise LedgerError("memory_cut_unavailable") from None
+
+    def _verify_computer_binding(self):
+        if self._run("SELECT digest FROM n8_binding WHERE singleton=1") != [(self.computer.digest,)]:
+            raise LedgerError("computer_binding_mismatch")
+
+    def _computer_check(self, actor=None, *, write=False):
+        self._check(actor)
+        if self._computer is None:
+            raise LedgerError("computer_unsupported")
+        self._verify_computer_binding()
+        if write:
+            self._handoff_writable()
+            self._window_open()
+
+    def computer_view(self, actor, responsibility_id, read_only):
+        self._computer_check(actor)
+        with self._transaction(write=False):
+            return self._computer.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only)
+
+    def computer_receipt(self, actor, responsibility_id, command_id):
+        self._computer_check(actor)
+        with self._transaction(write=False):
+            return self._computer.receipt((actor.principal_id, actor.workspace_id, responsibility_id), command_id)
+
+    def computer_artifact(self, actor, responsibility_id, run_id):
+        self._computer_check(actor)
+        with self._transaction(write=False):
+            return self._computer.artifact((actor.principal_id, actor.workspace_id, responsibility_id), run_id)
+
+    def computer_command(self, actor, responsibility_id, envelope):
+        self._computer_check(actor, write=True)
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
+        with self._transaction(write=False):
+            duplicate = self._computer.original(key, envelope)
+        if duplicate is not None:
+            return duplicate
+        self._storage_capacity(reclaim=envelope.command.operation in {"takeover", "cancel", "withdraw"})
+        with self._u2_write():
+            return self._computer.command(key, envelope)
+
+    def computer_active(self):
+        self._computer_check()
+        with self._transaction(write=False):
+            return self._computer.active()
+
+    def computer_advance(self, active, *, denied):
+        self._computer_check(write=True)
+        with self._u2_write():
+            return self._computer.advance(active, denied=denied)
+
+    def computer_settle(self, job_id, result):
+        self._computer_check(write=True)
+        with self._u2_write():
+            self._computer.settle(job_id, cleaned=result.cleaned, succeeded=result.succeeded,
+                                  artifact=result.artifact, reason=result.reason)
+
+    def computer_restart(self, *, cleaned):
+        # Safety-only reconciliation after stop confirmation. May discard a
+        # reservation past the forward cutoff, but cannot dispatch or publish.
+        self._computer_check()
+        with self._transaction(write=True):
+            self._computer.restart(cleaned=cleaned)
 
     def _occurrence_check(self, actor=None, *, write=False):
         self._check(actor)
