@@ -122,6 +122,8 @@ interface OutgoingAttachment {
   base64?: string;
   filename?: string;
   mime_type?: string;
+  /** Storage id; minted at send when absent (the wire accepts it). */
+  id?: string;
 }
 
 interface NotebookReferencePayload {
@@ -1981,6 +1983,10 @@ export function ChatStateAdapterProvider({
   // stream (no assistant row is persisted until the turn settles), so opening
   // the conversation must replay that stream or the card is unreachable.
   const resumedParkedTurnsRef = useRef<Set<string>>(new Set());
+  /** Draft key -> server session id, for events that beat the re-key commit. */
+  const movedKeysRef = useRef<Map<string, string>>(new Map());
+  /** When a reload re-subscribed to a session's live turn (epoch seconds). */
+  const resubscribedAtRef = useRef<Map<string, number>>(new Map());
   const traceCacheRef = useRef<TraceCache>(new TraceCache());
   const traceRequestsRef = useRef<Map<string, AbortController>>(new Map());
   // Forward-declared so ``handleRunnerEvent`` (created above
@@ -2149,6 +2155,8 @@ export function ChatStateAdapterProvider({
     const runner = runnersRef.current.get(oldKey);
     if (!runner) return;
     runnersRef.current.delete(oldKey);
+    // Until the re-keyed state commits, the screen still names the old key.
+    movedKeysRef.current.set(oldKey, newKey);
     runner.key = newKey;
     runnersRef.current.set(newKey, runner);
   }, []);
@@ -2161,7 +2169,19 @@ export function ChatStateAdapterProvider({
       // they just made) by tagging their result metadata. Re-broadcast it as a
       // DOM event so the reader pane can listen without the chat knowing it
       // exists — the same pattern the visualize prompt bridge uses.
-      forwardReaderAction(event);
+      // Not live for this screen: another conversation's turn, or a turn's
+      // earlier events replayed by a reload's re-subscribe (seconds, server
+      // clock; a second of slack). The chat's document stage only follows
+      // live, on-screen actions, so loading a conversation moves nothing.
+      const replayedBefore = resubscribedAtRef.current.get(effectiveKey);
+      const selectedKey = stateRef.current.selectedKey;
+      forwardReaderAction(
+        event,
+        (!selectedKey ||
+          selectedKey === effectiveKey ||
+          movedKeysRef.current.get(selectedKey) === effectiveKey) &&
+          !(replayedBefore && (event.timestamp || 0) < replayedBefore - 1),
+      );
       if (event.type === "session") {
         const sessionId =
           (event.metadata as { session_id?: string } | undefined)?.session_id ||
@@ -2812,6 +2832,7 @@ export function ChatStateAdapterProvider({
         // that is exactly the case that still needs a subscribe. A turn we
         // just judged stale is not one of them: subscribing would open a
         // socket for a turn that will never speak again.
+        resubscribedAtRef.current.set(key, Date.now() / 1000);
         sendThroughRunner(key, {
           type: "subscribe_turn",
           turn_id: activeTurnId,
@@ -2831,6 +2852,7 @@ export function ChatStateAdapterProvider({
         const resumeKey = `${key}:${activeTurnId}`;
         if (!resumedParkedTurnsRef.current.has(resumeKey)) {
           resumedParkedTurnsRef.current.add(resumeKey);
+          resubscribedAtRef.current.set(key, Date.now() / 1000);
           ensureRunner(key).client.send({
             type: "subscribe_turn",
             turn_id: activeTurnId,
@@ -2963,6 +2985,10 @@ export function ChatStateAdapterProvider({
         base64: a.base64,
         url: a.url,
         mime_type: a.mime_type,
+        // Minted here, not by the server, so the message on screen knows the
+        // id its file is stored under (`{id}_{filename}`) from the moment it
+        // is sent: "Open in document view" needs it before any reload.
+        id: a.id || randomUuid().replace(/-/g, "").slice(0, 12),
       }));
       const currentState = stateRef.current;
       let key = currentState.selectedKey;
@@ -3037,6 +3063,7 @@ export function ChatStateAdapterProvider({
           base64: a.base64,
           url: a.url,
           mime_type: a.mime_type,
+          ...(a.id ? { id: a.id } : {}),
         })) ?? (exactReplay ? undefined : msgAttachments);
       const effectiveConfig = exactReplay ? replaySnapshot?.config : config ?? replaySnapshot?.config;
       const effectiveNotebookReferences =

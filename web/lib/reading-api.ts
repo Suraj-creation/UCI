@@ -266,6 +266,23 @@ export async function getMaterial(materialId: string): Promise<MaterialDetail> {
   );
 }
 
+/** Open a chat PDF attachment as a reading material (idempotent). */
+export async function materialFromAttachment(
+  sessionId: string,
+  attachmentId: string,
+): Promise<MaterialDetail> {
+  return unwrap(
+    await apiFetch(apiUrl(`${BASE}/materials/from-attachment`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        session_id: sessionId,
+        attachment_id: attachmentId,
+      }),
+    }),
+  );
+}
+
 export async function deleteMaterial(materialId: string): Promise<void> {
   await unwrap(
     await apiFetch(apiUrl(`${BASE}/materials/${materialId}`), {

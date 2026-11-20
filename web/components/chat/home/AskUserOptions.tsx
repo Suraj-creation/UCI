@@ -298,7 +298,32 @@ export type MessageSegment =
    * A region opens as soon as trace events arrive after some answer text, and
    * closes when the next text run starts.
    */
-  | { kind: "trace"; events: StreamEvent[]; key: string };
+  | { kind: "trace"; events: StreamEvent[]; key: string }
+  /**
+   * The document the agent pointed at (`reader_goto`), drawn inline where the
+   * call happened. Derived from the stored tool_result, so a reloaded
+   * conversation shows the same peek; replay never moves or opens anything.
+   */
+  | { kind: "document_peek"; event: StreamEvent; locator: number; key: string };
+
+/**
+ * The page of a `reader_goto` result that names its document, or null.
+ *
+ * Only a cheap recognition: the peek validates the full payload itself
+ * (`readerPeekFrom`) in its own lazily loaded chunk, which keeps the parser
+ * out of this always-loaded module.
+ */
+function gotoLocator(event: StreamEvent): number | null {
+  if (event.type !== "tool_result") return null;
+  const meta = (event.metadata ?? {}) as Record<string, unknown>;
+  const tool = (meta.tool_metadata ?? meta) as Record<string, unknown>;
+  const locator =
+    (tool?.reader_action === "goto" || tool?.reader_action === "annotate") &&
+    tool.material_id
+      ? Number(tool.locator)
+      : 0;
+  return Number.isInteger(locator) && locator >= 1 ? locator : null;
+}
 
 /** Every id this event answers to, for matching a row against its call. */
 function callIdsOf(event: StreamEvent): string[] {
@@ -321,7 +346,14 @@ export function extractMessageSegments(
    * (Previews are not part of a persisted turn's event preview either, so a
    * reloaded message never has one to begin with.)
    */
-  { streaming = false }: { streaming?: boolean } = {},
+  {
+    streaming = false,
+    documentPeeks = false,
+  }: {
+    streaming?: boolean;
+    /** Lay `reader_goto` results out as document peeks (chat only). */
+    documentPeeks?: boolean;
+  } = {},
 ): MessageSegment[] {
   if (!events || events.length === 0) return [];
 
@@ -358,8 +390,10 @@ export function extractMessageSegments(
   // groups rows by ``call_id``, and which one a given event has depends on the
   // provider.
   const cardCallIds = new Set<string>();
+  const peekOf = (event: StreamEvent) =>
+    documentPeeks ? gotoLocator(event) : null;
   for (const event of events) {
-    if (!producesCard(event)) continue;
+    if (!producesCard(event) && !peekOf(event)) continue;
     for (const id of callIdsOf(event)) cardCallIds.add(id);
   }
 
@@ -447,6 +481,43 @@ export function extractMessageSegments(
     }
     const meta = (event.metadata ?? {}) as Record<string, unknown>;
     if (event.type === "tool_result") {
+      const locator = peekOf(event);
+      if (locator) {
+        // One peek per passage: same anchor id, or an unverified page-only
+        // peek superseded by a verified one, reuses the earlier segment.
+        const tm = (meta.tool_metadata ?? meta) as Record<string, any>;
+        const aid = tm.anchor?.id;
+        const same = (m: Record<string, any>) => m.material_id === tm.material_id && Number(m.locator) === locator;
+        let at = -1;
+        for (let i = 0; i < segments.length; i++) {
+          const g = segments[i];
+          if (g.kind !== "document_peek") continue;
+          const gm = ((g.event.metadata ?? {}) as any).tool_metadata ?? g.event.metadata ?? {};
+          if (aid && gm.anchor?.id === aid) at = i;
+          else if (at < 0 && same(gm)) {
+            if (tm.verified === true && gm.verified === false) at = i;
+            else if (tm.verified === false && gm.verified === true) at = -2;
+          }
+          if (at === -2) break;
+        }
+        if (at === -2) continue;
+        if (at >= 0) {
+          const g = segments[at] as Extract<MessageSegment, { kind: "document_peek" }>;
+          segments[at] = { ...g, event };
+          continue;
+        }
+        // Placed like a card: the round's later prose starts below it.
+        pendingTextIdx = null;
+        pendingTraceIdx = null;
+        // The result may carry no offset; its call (same id) then does.
+        const ids = callIdsOf(event);
+        const off = [event, ...events.filter((e) => e.type === "tool_call" && callIdsOf(e).some((id) => ids.includes(id)))]
+          .map((e) => (e.metadata as Record<string, unknown> | undefined)?.assistant_content_offset)
+          .find((o) => typeof o === "number");
+        if (typeof off === "number") answerOffsets.set(segments.length, off);
+        segments.push({ kind: "document_peek", event, locator, key: `d${seq++}` });
+        continue;
+      }
       const posed = readPosedQuestion(event);
       if (posed) {
         const cardKey = `mastery:${posed.questionId}`;
@@ -692,7 +763,10 @@ export function extractMessageSegments(
  * A row with no recorded offset is placed differently by kind. A card is a
  * question the reader was asked, so it belongs below everything written before
  * it. A run of tool work is not worth pushing the whole answer above, so it
- * simply keeps its position in the sequence.
+ * simply keeps its position in the sequence. A document peek is evidence shown
+ * where its call happened, not a question: without an offset (its own or its
+ * call's) it also keeps its place, so the answer trails after it rather than
+ * being swallowed above it.
  */
 function layOutAnswerContent(
   segments: MessageSegment[],
@@ -716,7 +790,7 @@ function layOutAnswerContent(
     const offset = answerOffsets.get(idx);
     if (offset !== undefined) {
       pushText(snapToLineStart(answerContent, Math.max(cursor, offset)));
-    } else if (segment.kind !== "trace") {
+    } else if (segment.kind !== "trace" && segment.kind !== "document_peek") {
       pushText(answerContent.length);
     }
     laidOut.push(segment);

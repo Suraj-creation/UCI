@@ -1,0 +1,314 @@
+import { describe, expect, it } from "vitest";
+import {
+  INITIAL_DOCUMENT_SESSION,
+  documentSessionReducer,
+  hasDocumentTab,
+  workspaceLayout,
+  MIN_CHAT_COLUMN,
+  type DocumentSessionAction,
+  type DocumentSessionState,
+} from "@/features/chat/model/document-session";
+import type { ReaderActionPayload } from "@/lib/reading-reader-action";
+
+const material = { title: "Paper", filename: "paper.pdf", kind: "pdf", unit_count: 20 };
+
+function goto(extra: Partial<ReaderActionPayload> = {}): DocumentSessionAction {
+  return {
+    type: "agent",
+    payload: {
+      reader_action: "goto",
+      material_id: "abc12345",
+      locator: 3,
+      quote: "the passage",
+      verified: true,
+      emphasis: "highlight",
+      material,
+      ...extra,
+    },
+  };
+}
+
+function run(...actions: DocumentSessionAction[]): DocumentSessionState {
+  return actions.reduce(documentSessionReducer, INITIAL_DOCUMENT_SESSION);
+}
+
+describe("chat document session", () => {
+  it("a goto with no presentation only peeks: no panel, no reveal", () => {
+    const state = run(goto());
+    expect(state.presentation).toBe("peek");
+    expect(state.reveal).toBe(0);
+    expect(hasDocumentTab(state)).toBe(false);
+    expect(state.target).toMatchObject({ locator: 3, quote: "the passage", emphasis: "highlight" });
+  });
+
+  it("focused and workspace open the panel and are one session", () => {
+    const focused = run(goto({ presentation: "focused" }));
+    expect(focused.presentation).toBe("focused");
+    expect(focused.reveal).toBe(1);
+    const wide = documentSessionReducer(focused, { type: "present", presentation: "workspace" });
+    // Same document, same target: only the frame changed.
+    expect(wide.materialId).toBe(focused.materialId);
+    expect(wide.target).toBe(focused.target);
+    const back = documentSessionReducer(wide, { type: "present", presentation: "focused" });
+    expect(back.target).toBe(focused.target);
+    expect(back.presentation).toBe("focused");
+  });
+
+  it("a peek goto still updates an already-open panel without re-revealing it", () => {
+    const open = run(goto({ presentation: "focused" }));
+    const next = documentSessionReducer(open, goto({ locator: 7, presentation: "peek" }));
+    expect(next.presentation).toBe("focused");
+    expect(next.reveal).toBe(open.reveal);
+    expect(next.target?.locator).toBe(7);
+  });
+
+  it("present minimises, expands and closes", () => {
+    const open = run(goto({ presentation: "focused" }));
+    const minimised = documentSessionReducer(open, {
+      type: "agent",
+      payload: { reader_action: "present", material_id: "abc12345", presentation: "minimized" },
+    });
+    expect(minimised.presentation).toBe("minimized");
+    expect(hasDocumentTab(minimised)).toBe(true);
+    const expanded = documentSessionReducer(minimised, {
+      type: "agent",
+      payload: { reader_action: "present", presentation: "workspace" },
+    });
+    expect(expanded.presentation).toBe("workspace");
+    expect(expanded.reveal).toBe(open.reveal + 1);
+    const closed = documentSessionReducer(expanded, {
+      type: "agent",
+      payload: { reader_action: "present", presentation: "closed" },
+    });
+    expect(closed.presentation).toBe("closed");
+    expect(hasDocumentTab(closed)).toBe(false);
+  });
+
+  it("an unverified goto carries no quote to emphasise", () => {
+    const state = run(goto({ verified: false, quote: "" }));
+    expect(state.target?.verified).toBe(false);
+    expect(state.target?.quote).toBeUndefined();
+  });
+
+  it("ignores actions from a conversation that is not on screen", () => {
+    const state = run(goto({ visible: false, presentation: "focused" }));
+    expect(state).toEqual(INITIAL_DOCUMENT_SESSION);
+  });
+
+  it("the user opening a peek takes the peek's target and follows from there", () => {
+    const state = run({
+      type: "open",
+      materialId: "abc12345",
+      material,
+      presentation: "focused",
+      target: { locator: 9, emphasis: "outline", quote: "q", verified: true },
+    });
+    expect(state.presentation).toBe("focused");
+    expect(state.follow).toBe(true);
+    expect(state.target).toMatchObject({ locator: 9, emphasis: "outline" });
+  });
+
+  it("opening a peek with an anchor carries its rectangles; an unverified one does not", () => {
+    const anchor = { id: "abc12345:1:9:1-5", rects: [[0.1, 0.2, 0.6, 0.22]], occurrence: 1, occurrences: 1 };
+    const open = (verified: boolean): DocumentSessionAction => ({
+      type: "open",
+      materialId: "abc12345",
+      material,
+      presentation: "focused",
+      anchor,
+      target: { locator: 9, emphasis: "outline", verified },
+    });
+    expect(run(open(true)).target).toMatchObject({
+      rects: anchor.rects,
+      evidenceId: anchor.id,
+    });
+    expect(run(open(false)).target).not.toHaveProperty("rects");
+  });
+});
+
+describe("annotate results", () => {
+  it("a live reader_annotate drives the session like a goto, verified by construction", () => {
+    const state = run({
+      type: "agent",
+      payload: {
+        reader_action: "annotate",
+        material_id: "abc12345",
+        locator: 2,
+        quote: "the definition",
+        annotation: { annotation_id: "a1" },
+        presentation: "focused",
+      },
+    });
+    expect(state.presentation).toBe("focused");
+    expect(state.reveal).toBe(1);
+    expect(state.target).toMatchObject({
+      locator: 2,
+      quote: "the definition",
+      verified: true,
+      emphasis: "highlight",
+    });
+  });
+
+  it("an annotate without a presentation only peeks", () => {
+    const state = run({
+      type: "agent",
+      payload: { reader_action: "annotate", material_id: "abc12345", locator: 2, quote: "q" },
+    });
+    expect(state.presentation).toBe("peek");
+    expect(hasDocumentTab(state)).toBe(false);
+  });
+});
+
+describe("manual control", () => {
+  it("after the user scrolls or zooms, agent gotos stop moving the viewport", () => {
+    const open = run(goto({ presentation: "focused" }));
+    const taken = documentSessionReducer(open, { type: "user_navigated" });
+    expect(taken.follow).toBe(false);
+
+    const later = documentSessionReducer(taken, goto({ locator: 12 }));
+    // The viewer's target (and its nonce) is untouched: nothing moves.
+    expect(later.target).toBe(taken.target);
+    expect(later.pending?.locator).toBe(12);
+  });
+
+  it("Follow resumes guided navigation at the latest agent target", () => {
+    const taken = run(
+      goto({ presentation: "focused" }),
+      { type: "user_navigated" },
+      goto({ locator: 12 }),
+      goto({ locator: 15, quote: "latest" }),
+    );
+    const resumed = documentSessionReducer(taken, { type: "resume_follow" });
+    expect(resumed.follow).toBe(true);
+    expect(resumed.pending).toBeNull();
+    expect(resumed.target).toMatchObject({ locator: 15, quote: "latest" });
+    expect(resumed.target?.nonce).not.toBe(taken.target?.nonce);
+  });
+
+  it("an agent switching documents takes guidance back", () => {
+    const taken = run(goto({ presentation: "focused" }), { type: "user_navigated" });
+    const switched = documentSessionReducer(
+      taken,
+      goto({ material_id: "def67890", locator: 2 }),
+    );
+    expect(switched.materialId).toBe("def67890");
+    expect(switched.follow).toBe(true);
+    expect(switched.target?.locator).toBe(2);
+    // The open panel follows the new document; a peek goto does not close it.
+    expect(switched.presentation).toBe("focused");
+  });
+
+  it("user navigation with nothing open is a no-op", () => {
+    expect(run({ type: "user_navigated" })).toEqual(INITIAL_DOCUMENT_SESSION);
+  });
+});
+
+describe("agent size requests under manual control", () => {
+  it("a goto asking for focused does not shrink a workspace the user is reading in", () => {
+    const taken = run(
+      goto({ presentation: "focused" }),
+      { type: "present", presentation: "workspace" },
+      { type: "user_navigated" },
+    );
+    const later = documentSessionReducer(taken, goto({ locator: 8, presentation: "focused" }));
+    expect(later.presentation).toBe("workspace");
+    expect(later.reveal).toBe(taken.reveal);
+    expect(later.pendingPresentation).toBe("focused");
+    const resumed = documentSessionReducer(later, { type: "resume_follow" });
+    expect(resumed.presentation).toBe("focused");
+    expect(resumed.target?.locator).toBe(8);
+    expect(resumed.pendingPresentation).toBeNull();
+  });
+
+  it("present workspace is held too, but present minimized/closed apply at once", () => {
+    const taken = run(goto({ presentation: "focused" }), { type: "user_navigated" });
+    const held = documentSessionReducer(taken, {
+      type: "agent",
+      payload: { reader_action: "present", presentation: "workspace" },
+    });
+    expect(held.presentation).toBe("focused");
+    expect(held.pendingPresentation).toBe("workspace");
+    const minimised = documentSessionReducer(held, {
+      type: "agent",
+      payload: { reader_action: "present", presentation: "minimized" },
+    });
+    expect(minimised.presentation).toBe("minimized");
+  });
+
+  it("the user's own size choice drops a held agent request", () => {
+    const held = run(
+      goto({ presentation: "focused" }),
+      { type: "user_navigated" },
+      goto({ presentation: "workspace" }),
+    );
+    const chosen = documentSessionReducer(held, { type: "present", presentation: "focused" });
+    expect(chosen.pendingPresentation).toBeNull();
+    expect(documentSessionReducer(chosen, { type: "resume_follow" }).presentation).toBe("focused");
+  });
+});
+
+describe("workspace layout", () => {
+  it("leaves the chat shell a usable column (1837px window, 185px sidebar)", () => {
+    const available = 1837 - 185;
+    const { width, sheet } = workspaceLayout(available, 8);
+    expect(sheet).toBe(false);
+    expect(available - width - 8).toBeGreaterThanOrEqual(MIN_CHAT_COLUMN);
+  });
+
+  it("falls back to a sheet when both cannot fit", () => {
+    expect(workspaceLayout(900, 8)).toEqual({ width: 884, sheet: true });
+  });
+});
+
+describe("evidence anchors on a target", () => {
+  const rects = [[0.1, 0.2, 0.6, 0.22]];
+  const anchor = { id: "abc12345:1:3:40-90", rects, occurrence: 1, occurrences: 2 };
+
+  it("a verified goto carries the server's rectangles to the reader", () => {
+    const state = documentSessionReducer(
+      INITIAL_DOCUMENT_SESSION,
+      goto({ anchor }),
+    );
+    expect(state.target).toMatchObject({
+      locator: 3,
+      rects,
+      evidenceId: "abc12345:1:3:40-90",
+    });
+  });
+
+  it("a passage that runs on to the next page keeps its continuation", () => {
+    const state = documentSessionReducer(
+      INITIAL_DOCUMENT_SESSION,
+      goto({ anchor: { ...anchor, continuation: { locator: 4, rects } } }),
+    );
+    expect(state.target?.continuation).toEqual({ locator: 4, rects });
+  });
+
+  it("an unverified goto never carries geometry, whatever the payload says", () => {
+    const state = documentSessionReducer(
+      INITIAL_DOCUMENT_SESSION,
+      goto({ verified: false, anchor }),
+    );
+    expect(state.target?.rects).toBeUndefined();
+    expect(state.target?.quote).toBeUndefined();
+  });
+
+  it("an older event without an anchor still targets the page and quote", () => {
+    const state = documentSessionReducer(INITIAL_DOCUMENT_SESSION, goto());
+    expect(state.target).toMatchObject({ locator: 3, quote: "the passage" });
+    expect(state.target?.rects).toBeUndefined();
+  });
+
+  it("the held target of a user in control keeps its rectangles for Follow", () => {
+    let state = documentSessionReducer(
+      INITIAL_DOCUMENT_SESSION,
+      goto({ presentation: "focused" }),
+    );
+    state = documentSessionReducer(state, { type: "user_navigated" });
+    state = documentSessionReducer(state, goto({ locator: 7, anchor }));
+    expect(state.target?.locator).toBe(3);
+    expect(state.pending).toMatchObject({ locator: 7, rects });
+    state = documentSessionReducer(state, { type: "resume_follow" });
+    expect(state.target).toMatchObject({ locator: 7, rects });
+  });
+});

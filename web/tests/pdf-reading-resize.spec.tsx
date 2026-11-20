@@ -260,3 +260,83 @@ describe("PDF reading position during layout changes", () => {
     expect(lastRect.bottom + GAP).toBeCloseTo(ROOT_TOP + viewportHeight, 5);
   });
 });
+
+describe("PDF zoom and manual control (living document)", () => {
+  it("zoom buttons change the page width, keep the position, and count as the user taking over", async () => {
+    const onUserNavigate = vi.fn();
+    const { root, getByRole } = await openReader({ onUserNavigate });
+    await scrollTo(root, 99, 0.3);
+    await act(async () => {
+      fireEvent.click(getByRole("button", { name: "Zoom in" }));
+    });
+    expect(onUserNavigate).toHaveBeenCalledTimes(1);
+    expect(pageAt(root, 99).style.width).toBe("750px");
+    expect(positionWithin(root, 99)).toBeCloseTo(0.3, 5);
+    await act(async () => {
+      fireEvent.click(getByRole("button", { name: "Fit width" }));
+    });
+    expect(pageAt(root, 99).style.width).toBe("600px");
+    expect(positionWithin(root, 99)).toBeCloseTo(0.3, 5);
+  });
+
+  it("wheel and scrollbar input report the user; programmatic jumps and resizes do not", async () => {
+    const onUserNavigate = vi.fn();
+    const view = await openReader({ onUserNavigate });
+    view.rerender(
+      <PdfDocumentView
+        {...view.props}
+        onUserNavigate={onUserNavigate}
+        jump={{ locator: 40, nonce: 1 }}
+      />,
+    );
+    await waitFor(() =>
+      expect(pageAt(view.root, 40).getBoundingClientRect().top).toBe(ROOT_TOP + GAP),
+    );
+    await resize(848);
+    expect(onUserNavigate).not.toHaveBeenCalled();
+    // Wheel right after a jump is momentum, not the user (quiet window).
+    fireEvent.wheel(view.root);
+    expect(onUserNavigate).not.toHaveBeenCalled();
+    const now = performance.now();
+    vi.spyOn(performance, "now").mockReturnValue(now + 5_000);
+    fireEvent.wheel(view.root);
+    expect(onUserNavigate).toHaveBeenCalledTimes(1);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(
+      function (this: HTMLElement) {
+        return this.classList.contains("dt-reader-scroll") ? viewportHeight : 0;
+      },
+    );
+    // A click on the desk around the pages is not navigation...
+    fireEvent.pointerDown(view.root, { clientX: 300, clientY: 200 });
+    expect(onUserNavigate).toHaveBeenCalledTimes(1);
+    // ...a press in the scrollbar gutter is.
+    fireEvent.pointerDown(view.root, { clientX: 120 + 848 + 4, clientY: 200 });
+    expect(onUserNavigate).toHaveBeenCalledTimes(2);
+  });
+
+  it("a fit_page jump sizes the page to the viewport height and lands on it", async () => {
+    const view = await openReader();
+    view.rerender(
+      <PdfDocumentView
+        {...view.props}
+        jump={{ locator: 30, nonce: 2, zoom: "fit_page" }}
+      />,
+    );
+    // jsdom has no clientHeight, so fit-page bottoms out at the minimum width.
+    await waitFor(() => expect(pageAt(view.root, 30).style.width).toBe("160px"));
+    await waitFor(() =>
+      expect(pageAt(view.root, 30).getBoundingClientRect().top).toBe(ROOT_TOP + GAP),
+    );
+  });
+
+  it("a user zoom survives a narrower panel (only an agent passage zoom is dropped)", async () => {
+    const { root, getByRole } = await openReader();
+    await act(async () => {
+      fireEvent.click(getByRole("button", { name: "Zoom in" }));
+    });
+    expect(pageAt(root, 1).style.width).toBe("750px");
+    // Workspace to focused: the scroller narrows.
+    await resize(448);
+    expect(pageAt(root, 1).style.width).toBe("500px");
+  });
+});

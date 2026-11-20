@@ -18,6 +18,8 @@ export interface LessonCapabilities {
   interactive?: boolean;
   /** Typed lesson figures; optional so an older server reads as off. */
   figures?: boolean;
+  /** Chat document stage (living document); an older server reads as off. */
+  living_document?: boolean;
   explanation_narration?: boolean;
   strict_narration?: boolean;
   atomic_retirement?: boolean;
@@ -54,6 +56,7 @@ async function sessionStoreCapabilities(options: { fresh?: boolean; signal?: Abo
         quiet: lesson.quiet === true,
         interactive: lesson.interactive === true,
         figures: lesson.figures === true,
+        living_document: lesson.living_document === true,
         explanation_narration: raw?.explanation_narration === true,
         strict_narration: raw?.strict_narration === true,
         atomic_retirement: raw?.atomic_submission_retirement === true,

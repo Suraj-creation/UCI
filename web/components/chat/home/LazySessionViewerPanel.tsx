@@ -116,6 +116,12 @@ const LazySessionViewerPanel = forwardRef<
       openSubagentTab: (callId, label, events, focus) =>
         callPanel((panel) => panel.openSubagentTab(callId, label, events, focus)),
       focusActivityHome: () => callPanel((panel) => panel.focusActivityHome()),
+      documentAction: (payload) =>
+        callPanel((panel) => panel.documentAction(payload)),
+      openDocumentPeek: (peek, presentation) =>
+        callPanel((panel) => panel.openDocumentPeek(peek, presentation)),
+      openDocumentAttachment: (sessionId, attachment) =>
+        callPanel((panel) => panel.openDocumentAttachment(sessionId, attachment)),
     }),
     [callPanel],
   );

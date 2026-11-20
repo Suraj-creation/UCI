@@ -5627,5 +5627,20 @@
   "figure.legend.process": "Prozess",
   "figure.legend.output": "Ergebnis",
   "{{from}} sends {{message}} to {{to}}": "{{from}} sendet {{message}} an {{to}}",
-  "Participants: {{names}}": "Beteiligte: {{names}}"
+  "Participants: {{names}}": "Beteiligte: {{names}}",
+  "Open document": "Dokument öffnen",
+  "Wide view": "Breite Ansicht",
+  "Back to side panel": "Zurück zur Seitenleiste",
+  "Minimize document": "Dokument minimieren",
+  "Follow": "Folgen",
+  "Zoom": "Zoom",
+  "Fit width": "An Breite anpassen",
+  "Fit page": "Ganze Seite",
+  "Open in document view": "In der Dokumentansicht öffnen",
+  "Section {{n}}": "Abschnitt {{n}}",
+  "The passage could not be pinpointed on this page.": "Die Passage konnte auf dieser Seite nicht genau gefunden werden.",
+  "Open the document at this passage": "Dokument an dieser Stelle öffnen",
+  "Found on this page": "Auf dieser Seite gefunden",
+  "{{occurrence}} of {{occurrences}} matches on this page": "Treffer {{occurrence}} von {{occurrences}} auf dieser Seite",
+  "continues on page {{page}}": "weiter auf Seite {{page}}"
 }

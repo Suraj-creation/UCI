@@ -76,6 +76,8 @@ import type { SelectedBookReference } from "@/lib/book-references";
 import { buildVisiblePath, type SiblingInfo } from "@/lib/message-branches";
 import { turnAnchorKey } from "@/lib/chat-outline";
 import { readingPassageHref } from "@/lib/reading-citations";
+import type { ReaderGotoPayload } from "@/lib/reading-reader-action";
+
 import { shouldSubmitOnEnter } from "@/lib/composer-keyboard";
 import { useImeComposing } from "@/lib/use-ime-composing";
 import type { SpaceMemoryFile } from "@/lib/space-items";
@@ -159,6 +161,31 @@ const CourseHandoffCards = dynamic(
 );
 const MasteryHandoffCards = dynamic(
   () => import("@/components/chat/home/MasteryHandoffCard").then(module => module.MasteryHandoffCards),
+  { ssr: false },
+);
+/** Text-only peek, used only if the peek chunk itself cannot load. */
+function DocumentPeekText({
+  locator,
+  event,
+}: {
+  locator: number;
+  event: StreamEvent;
+}) {
+  const { t } = useTranslation();
+  const tool = (event.metadata?.tool_metadata ?? {}) as { quote?: unknown; verified?: unknown };
+  const quote = tool.verified !== false && typeof tool.quote === "string" ? tool.quote : "";
+  return (
+    <p className="my-3 text-[12.5px] text-[var(--muted-foreground)]">
+      {t("Page {{page}}", { page: locator })}
+      {quote ? ` · “${quote}”` : ""}
+    </p>
+  );
+}
+const DocumentPeek = dynamic(
+  () =>
+    import("@/components/chat/home/DocumentPeek").catch(
+      () => DocumentPeekText,
+    ),
   { ssr: false },
 );
 const QuizViewer = dynamic(() => import("@/components/quiz/QuizViewer"), {
@@ -411,6 +438,11 @@ function ProcessFold({
  * prose. Cards and the answer stand on their own; a process run is what the
  * turn did before either of them and folds away once the turn has settled.
  */
+type DocumentOpenHandler = (
+  peek: ReaderGotoPayload,
+  presentation: "focused" | "workspace",
+) => void;
+
 type MessageBlock =
   | { kind: "process"; key: string; segments: MessageSegment[] }
   | { kind: "card"; key: string; segment: MessageSegment }
@@ -446,7 +478,10 @@ function buildMessageBlocks(
     }
   };
   segments.forEach((segment, index) => {
-    if (segment.kind === "mastery_question") preserveTeachingBefore(index);
+    // A peek is not a step whose lead-in is working-out: the text before it
+    // (the follow-through shows the passage after the answer) may be the answer.
+    if (segment.kind === "mastery_question" || segment.kind === "document_peek")
+      preserveTeachingBefore(index);
   });
   // Keep Mastery teaching/feedback visible before an assessment arrives and
   // when a turn ends with bookkeeping without posing an assessment at all.
@@ -462,7 +497,8 @@ function buildMessageBlocks(
   segments.slice(0, answerStart).forEach((segment, index) => {
     if (
       (segment.kind === "ask_user" && !segment.data.resolved) ||
-      segment.kind === "mastery_question"
+      segment.kind === "mastery_question" ||
+      segment.kind === "document_peek"
     ) {
       flush();
       blocks.push({ kind: "card", key: segment.key, segment });
@@ -707,6 +743,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   masteryGrades,
   masterySkips,
   masteryAnswerRejections,
+  onOpenDocument,
 }: {
   msg: {
     id?: number;
@@ -783,6 +820,8 @@ export const AssistantMessage = memo(function AssistantMessage({
     questionId: string,
   ) => void | boolean | Promise<void | boolean>;
   onChallengeMasteryQuestion?: (questionId: string) => void | boolean | Promise<void | boolean>;
+  /** Chat's living document: present, `reader_goto` results render as peeks. */
+  onOpenDocument?: DocumentOpenHandler;
 }) {
   const { t } = useTranslation();
   const events = useMemo(() => msg.events ?? [], [msg.events]);
@@ -993,9 +1032,10 @@ export const AssistantMessage = memo(function AssistantMessage({
       useInlineSegments
         ? extractMessageSegments(msg.events, msg.content, {
             streaming: isStreaming,
+            documentPeeks: Boolean(onOpenDocument),
           })
         : [],
-    [useInlineSegments, msg.events, msg.content, isStreaming],
+    [useInlineSegments, msg.events, msg.content, isStreaming, onOpenDocument],
   );
   // Either card kind: a clarifying ask_user, or a posed mastery question.
   const hasInlineCards =
@@ -1246,6 +1286,13 @@ export const AssistantMessage = memo(function AssistantMessage({
                 key={block.key}
                 data={block.segment.data}
                 onSubmit={submitReply}
+              />
+            ) : block.segment.kind === "document_peek" && onOpenDocument ? (
+              <DocumentPeek
+                key={block.key}
+                event={block.segment.event}
+                locator={block.segment.locator}
+                onOpen={onOpenDocument}
               />
             ) : null
           ) : block.segment.kind === "text" && lessonReader && block.segment.text === msg.content ? (
@@ -1649,10 +1696,12 @@ export const UserMessage = memo(function UserMessage({
   kbDisplayNames,
   showModeBadge,
   onOpenConsultation,
+  onOpenDocumentAttachment,
 }: {
   msg: ChatMessageItem;
   index: number;
   onPreviewAttachment?: (attachment: MessageAttachment) => void;
+  onOpenDocumentAttachment?: (attachment: MessageAttachment) => void;
   onCopy?: CopyHandler;
   onEdit?: (messageId: number, newContent: string) => void | boolean | Promise<void | boolean>;
   onDiscardFailedSubmission?: (messageId: number) => boolean | Promise<boolean>;
@@ -1758,6 +1807,12 @@ export const UserMessage = memo(function UserMessage({
     }] : []),
     ...(msg.attachments ?? []).map((a, ai): ContextTreeItem => {
       const filename = a.filename || t("Attachment");
+      const openDocument =
+        onOpenDocumentAttachment &&
+        (a.id || a.url) &&
+        (a.mime_type === "application/pdf" || /\.pdf$/i.test(filename))
+          ? onOpenDocumentAttachment
+          : undefined;
       const spec = docIconFor(filename);
       const src = a.type === "image" ? imageSrcForAttachment(a) : null;
       return {
@@ -1766,7 +1821,21 @@ export const UserMessage = memo(function UserMessage({
         kind: spec.label,
         label: filename,
         thumbnailUrl: src ?? undefined,
-        onClick: onPreviewAttachment ? () => onPreviewAttachment(a) : undefined,
+        // A PDF opens in the document view (the panel falls back to the
+        // plain preview if it cannot); "Preview" keeps the old file tab.
+        ...(openDocument
+          ? {
+              onClick: () => openDocument(a),
+              action: onPreviewAttachment && {
+                label: t("Preview"),
+                onClick: () => onPreviewAttachment(a),
+              },
+            }
+          : {
+              onClick: onPreviewAttachment
+                ? () => onPreviewAttachment(a)
+                : undefined,
+            }),
       };
     }),
     ...(snap?.knowledgeBases ?? [])
@@ -2063,6 +2132,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   onResendLastTurn,
   onConfirmOutline,
   onPreviewAttachment,
+  onOpenDocument,
+  onOpenDocumentAttachment,
   onOpenConsultation,
   onDeleteTurn,
   onDiscardFailedSubmission,
@@ -2106,6 +2177,10 @@ export const ChatMessageList = memo(function ChatMessageList({
     requestSnapshot?: MessageRequestSnapshot | null,
   ) => void;
   onPreviewAttachment?: (attachment: MessageAttachment) => void;
+  /** Living document: open a peek's document; also enables peeks. */
+  onOpenDocument?: DocumentOpenHandler;
+  /** Living document: open a PDF attachment in the document view. */
+  onOpenDocumentAttachment?: (attachment: MessageAttachment) => void;
   onOpenConsultation?: (events: StreamEvent[]) => void;
   onDeleteTurn?: (messageId: number) => void;
   onDiscardFailedSubmission?: (messageId: number) => boolean | Promise<boolean>;
@@ -2413,6 +2488,7 @@ export const ChatMessageList = memo(function ChatMessageList({
                 msg={msg}
                 index={i}
                 onPreviewAttachment={onPreviewAttachment}
+                onOpenDocumentAttachment={onOpenDocumentAttachment}
                 onCopy={onCopyAssistantMessage}
                 onEdit={onEditMessage}
                 onDiscardFailedSubmission={onDiscardFailedSubmission}
@@ -2540,6 +2616,7 @@ export const ChatMessageList = memo(function ChatMessageList({
                 masteryGrades={masteryGrades}
                 masterySkips={masterySkips}
                 masteryAnswerRejections={masteryAnswerRejections}
+                onOpenDocument={onOpenDocument}
               />
             </InlineFileCardProvider>
             <GeneratedFileCards

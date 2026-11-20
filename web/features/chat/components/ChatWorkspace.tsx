@@ -157,6 +157,11 @@ import {
   type SelectedReadingReference,
 } from "@/lib/reading-references";
 import {
+  READER_ACTION_EVENT,
+  type ReaderActionPayload,
+  type ReaderGotoPayload,
+} from "@/lib/reading-reader-action";
+import {
   normalizeSelectedText,
   textFromDomSelection,
   verifiedSelectionUnit,
@@ -384,6 +389,8 @@ export default function ChatWorkspace() {
   const [lessonReaderFlag, setLessonReaderFlag] = useState(false);
   // Typed lesson figures: a server flag (off by default), honoured only with the reader.
   const [lessonFiguresFlag, setLessonFiguresFlag] = useState(false);
+  // Living document kill switch: peeks, the document tab, attachment open.
+  const [livingDocument, setLivingDocument] = useState(false);
   useEffect(() => {
     let live = true;
     let pending = false;
@@ -400,6 +407,7 @@ export default function ChatWorkspace() {
         if (!live) return;
         setLessonReaderFlag(caps.reader);
         setLessonFiguresFlag(caps.figures === true);
+        setLivingDocument(caps.living_document === true);
         setLessonGenerationFlag(caps.generation);
         setQuietAllowed(quietPolicyEnabled(caps) && caps.reader && caps.grounded_exploration_anchors);
         setInteractiveAllowed(audioPolicyEnabled(caps, "interactive") && caps.reader && caps.grounded_exploration_anchors);
@@ -1778,6 +1786,30 @@ export default function ChatWorkspace() {
     viewerPanelRef.current?.openFileTab(a);
   }, []);
 
+  // Living document. Live reader actions go to the panel's document session;
+  // replayed history never dispatches them, so loading a chat moves nothing.
+  useEffect(() => {
+    if (!livingDocument) return;
+    const onAction = (event: Event) => {
+      const detail = (event as CustomEvent<ReaderActionPayload>).detail;
+      if (detail && detail.visible !== false && detail.reader_action !== "switch_tab") {
+        viewerPanelRef.current?.documentAction(detail);
+      }
+    };
+    window.addEventListener(READER_ACTION_EVENT, onAction);
+    return () => window.removeEventListener(READER_ACTION_EVENT, onAction);
+  }, [livingDocument]);
+  const openDocumentPeek = useCallback(
+    (peek: ReaderGotoPayload, presentation: "focused" | "workspace") =>
+      viewerPanelRef.current?.openDocumentPeek(peek, presentation),
+    [],
+  );
+  const openDocumentAttachment = useCallback(
+    (a: MessageAttachment) =>
+      viewerPanelRef.current?.openDocumentAttachment(state.sessionId, a),
+    [state.sessionId],
+  );
+
   // Event-delegated link interception inside the messages container. When
   // the user clicks an http(s) link in an assistant message, we open it as
   // a Viewer tab instead of letting the browser navigate / open a new tab.
@@ -2700,6 +2732,9 @@ export default function ChatWorkspace() {
                       ? t("Click to rename session")
                       : t("Start a conversation to rename")}
                     side="bottom"
+                    // Lets a long title truncate in a narrow chat column
+                    // (document workspace) instead of running under the icons.
+                    className="min-w-0"
                   >
                     <button
                       type="button"
@@ -2869,6 +2904,8 @@ export default function ChatWorkspace() {
                         onResendLastTurn={quiet.active ? undefined : handleResendMessage}
                         onConfirmOutline={handleConfirmOutline}
                         onPreviewAttachment={handlePreviewMessageAttachment}
+                        onOpenDocument={livingDocument ? openDocumentPeek : undefined}
+                        onOpenDocumentAttachment={livingDocument ? openDocumentAttachment : undefined}
                         onOpenConsultation={(events) => {
                           const meta = events[0]?.metadata ?? {};
                           const key = String(meta.turn_id || meta.call_id || meta.trace_id || "");

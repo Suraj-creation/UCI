@@ -5627,5 +5627,20 @@
   "figure.legend.process": "Process",
   "figure.legend.output": "Output",
   "{{from}} sends {{message}} to {{to}}": "{{from}} sends {{message}} to {{to}}",
-  "Participants: {{names}}": "Participants: {{names}}"
+  "Participants: {{names}}": "Participants: {{names}}",
+  "Open document": "Open document",
+  "Wide view": "Wide view",
+  "Back to side panel": "Back to side panel",
+  "Minimize document": "Minimize document",
+  "Follow": "Follow",
+  "Zoom": "Zoom",
+  "Fit width": "Fit width",
+  "Fit page": "Fit page",
+  "Open in document view": "Open in document view",
+  "Section {{n}}": "Section {{n}}",
+  "The passage could not be pinpointed on this page.": "The passage could not be pinpointed on this page.",
+  "Open the document at this passage": "Open the document at this passage",
+  "Found on this page": "Found on this page",
+  "{{occurrence}} of {{occurrences}} matches on this page": "{{occurrence}} of {{occurrences}} matches on this page",
+  "continues on page {{page}}": "continues on page {{page}}"
 }

@@ -5643,5 +5643,20 @@
   "figure.legend.process": "Процес",
   "figure.legend.output": "Результат",
   "{{from}} sends {{message}} to {{to}}": "{{from}} надсилає {{message}} до {{to}}",
-  "Participants: {{names}}": "Учасники: {{names}}"
+  "Participants: {{names}}": "Учасники: {{names}}",
+  "Open document": "Відкрити документ",
+  "Wide view": "Широкий вигляд",
+  "Back to side panel": "Повернутися до бічної панелі",
+  "Minimize document": "Згорнути документ",
+  "Follow": "Стежити",
+  "Zoom": "Масштаб",
+  "Fit width": "За шириною",
+  "Fit page": "Уся сторінка",
+  "Open in document view": "Відкрити в поданні документа",
+  "Section {{n}}": "Розділ {{n}}",
+  "The passage could not be pinpointed on this page.": "Не вдалося точно знайти уривок на цій сторінці.",
+  "Open the document at this passage": "Відкрити документ на цьому уривку",
+  "Found on this page": "Знайдено на цій сторінці",
+  "{{occurrence}} of {{occurrences}} matches on this page": "Збіг {{occurrence}} з {{occurrences}} на цій сторінці",
+  "continues on page {{page}}": "продовження на сторінці {{page}}"
 }

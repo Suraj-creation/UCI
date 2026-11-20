@@ -33,6 +33,9 @@ vi.mock("next/dynamic", async () => {
       openGeogebraTab: () => fixture.calls.push("geogebra"),
       openSubagentTab: () => fixture.calls.push("subagent"),
       focusActivityHome: () => fixture.calls.push("activity"),
+      documentAction: () => fixture.calls.push("document-action"),
+      openDocumentPeek: () => fixture.calls.push("open-document-peek"),
+      openDocumentAttachment: () => fixture.calls.push("open-document-attachment"),
     }));
     return null;
   });

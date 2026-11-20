@@ -24,6 +24,8 @@ export interface ContextTreeItem {
   onClick?: () => void;
   /** Optional remove action (composer only). */
   onRemove?: () => void;
+  /** Optional secondary action, shown as a small text button after the row. */
+  action?: { label: string; onClick: () => void };
 }
 
 /**
@@ -170,6 +172,15 @@ export default memo(function ContextReferenceTree({
             ) : (
               Inner
             )}
+            {item.action ? (
+              <button
+                type="button"
+                onClick={item.action.onClick}
+                className="shrink-0 rounded-md px-1.5 py-1 text-[11.5px] font-medium text-[var(--primary)] transition-colors hover:bg-[var(--muted)]"
+              >
+                {item.action.label}
+              </button>
+            ) : null}
             {item.onRemove ? (
               <button
                 type="button"

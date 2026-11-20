@@ -27,6 +27,7 @@ import {
   READER_TURN_END_EVENT,
   type ReaderActionPayload,
 } from "@/lib/reading-reader-action";
+import { anchorFrom } from "@/lib/reading-anchor";
 import { citationTargetFromHref } from "@/lib/reading-citations";
 import {
   fetchExport,
@@ -147,6 +148,20 @@ export interface ReaderPaneProps {
    * the narrowest thing on screen.
    */
   ownAnnotationList?: boolean;
+  /**
+   * Chat's guided mode (living document). The host owns agent navigation:
+   * it passes each agent target as `externalJump` only while `follow` is on,
+   * so this pane does not act on `dt:reader-action` jumps itself, does not use
+   * the Reading workspace's persisted auto-jump preference, and reports the
+   * user taking over the view through `onUserNavigate`.
+   */
+  guided?: {
+    /** The material the host's `externalJump` belongs to. */
+    materialId: string;
+    follow: boolean;
+    onFollowChange: (next: boolean) => void;
+    onUserNavigate: () => void;
+  };
 }
 
 /**
@@ -179,6 +194,7 @@ export function ReaderPane({
   onToggleBookmark,
   onLocatorChange,
   ownAnnotationList = true,
+  guided,
 }: ReaderPaneProps) {
   const { t, i18n } = useTranslation();
   // Document + annotations live in the provider (workspace layout), so they
@@ -230,7 +246,7 @@ export function ReaderPane({
   // a layout bug rather than an affordance. An explicit true/false means the
   // user decided, and that wins from then on.
   const [annotationPanel, setAnnotationPanel] = useState<boolean | null>(null);
-  const [autoJump, setAutoJump] = useState(true);
+  const [storedAutoJump, setAutoJump] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [currentLocator, setCurrentLocator] = useState(1);
   const [epubPosition, setEpubPosition] = useState<{
@@ -318,6 +334,11 @@ export function ReaderPane({
     sessionId: string | null;
   } | null>(null);
   const externalJumpNonceRef = useRef(0);
+  /** Whether guided mode has a target waiting; read by the resume effect. */
+  const guidedTargetRef = useRef(false);
+  useEffect(() => {
+    guidedTargetRef.current = Boolean(guided && externalJump);
+  });
   const positionSaveTimerRef = useRef<number | null>(null);
   /** Materials whose stored position has already been honoured. */
   const resumedMaterialRef = useRef("");
@@ -335,7 +356,7 @@ export function ReaderPane({
     }
   }, []);
 
-  const toggleAutoJump = useCallback(() => {
+  const toggleStoredAutoJump = useCallback(() => {
     setAutoJump((current) => {
       const next = !current;
       try {
@@ -346,6 +367,17 @@ export function ReaderPane({
       return next;
     });
   }, []);
+
+  // In guided mode the host's follow flag stands in for the stored toggle.
+  const guidedFollow = guided?.follow;
+  const onGuidedFollowChange = guided?.onFollowChange;
+  const autoJump = guided ? Boolean(guidedFollow) : storedAutoJump;
+  const toggleAutoJump = useCallback(() => {
+    if (onGuidedFollowChange) onGuidedFollowChange(!guidedFollow);
+    else toggleStoredAutoJump();
+  }, [guidedFollow, onGuidedFollowChange, toggleStoredAutoJump]);
+  const isGuided = Boolean(guided);
+  const guidedMaterialId = guided?.materialId ?? null;
 
   // -- viewport reporting --------------------------------------------------
 
@@ -402,9 +434,30 @@ export function ReaderPane({
   // -- reader actions from the assistant -----------------------------------
 
   const requestJump = useCallback(
-    (locator: number, quote?: string, targetMaterialId?: string) => {
+    (
+      locator: number,
+      quote?: string,
+      targetMaterialId?: string,
+      presentation?: Pick<
+        JumpRequest,
+        "emphasis" | "zoom" | "verified" | "rects" | "continuation"
+      >,
+    ) => {
       nonceRef.current += 1;
-      setJump({ locator, quote, nonce: nonceRef.current });
+      setJump({
+        locator,
+        quote,
+        nonce: nonceRef.current,
+        ...(presentation?.emphasis ? { emphasis: presentation.emphasis } : {}),
+        ...(presentation?.zoom ? { zoom: presentation.zoom } : {}),
+        ...(presentation?.verified !== undefined
+          ? { verified: presentation.verified }
+          : {}),
+        ...(presentation?.rects ? { rects: presentation.rects } : {}),
+        ...(presentation?.continuation
+          ? { continuation: presentation.continuation }
+          : {}),
+      });
       jumpMaterialIdRef.current =
         targetMaterialId ?? material?.material_id ?? null;
     },
@@ -554,13 +607,20 @@ export function ReaderPane({
     if (!materialId || material?.render_mode === "epub") return;
     if (resumedMaterialRef.current === materialId) return;
     if (pendingNavigationRef.current) return;
+    // The agent (or the peek the user expanded) named a place: it outranks
+    // where the reader last stopped.
+    if (guidedTargetRef.current) return;
     // Claimed before awaiting: this render is not the last one before the
     // request comes back.
     resumedMaterialRef.current = materialId;
     let cancelled = false;
     void getReadingPosition(materialId)
       .then((position) => {
-        if (cancelled || position.locator <= 1) return;
+        // Re-checked on arrival: an agent target that came in while the
+        // position was loading must not be overridden by it.
+        if (cancelled || guidedTargetRef.current || position.locator <= 1) {
+          return;
+        }
         requestJump(position.locator);
       })
       .catch(() => {
@@ -632,10 +692,31 @@ export function ReaderPane({
   useEffect(() => {
     if (!externalJump) return;
     if (externalJumpNonceRef.current === externalJump.nonce) return;
+    // Guided: hold the target until its material is open and the mount-time
+    // effects (history restore, "new material lands on page 1") have run,
+    // or they would wipe it.
+    if (
+      isGuided &&
+      (loadingMaterial ||
+        !historyReady ||
+        !material ||
+        material.material_id !== guidedMaterialId)
+    ) {
+      return;
+    }
     externalJumpNonceRef.current = externalJump.nonce;
     rememberExplicitLocation(externalJump.locator);
-    requestJump(externalJump.locator, externalJump.quote);
-  }, [externalJump, rememberExplicitLocation, requestJump]);
+    requestJump(externalJump.locator, externalJump.quote, undefined, externalJump);
+  }, [
+    externalJump,
+    rememberExplicitLocation,
+    requestJump,
+    isGuided,
+    loadingMaterial,
+    historyReady,
+    material,
+    guidedMaterialId,
+  ]);
 
   useEffect(() => {
     headingLocatorRef.current = currentLocator;
@@ -663,17 +744,33 @@ export function ReaderPane({
           mergeMark(incoming);
         }
       }
-      if (!autoJump) return;
+      // Guided: the host turns agent gotos into `externalJump`.
+      if (isGuided || !autoJump) return;
       const locator = Number(detail.locator ?? 0);
       if (locator >= 1) {
         rememberExplicitLocation(locator);
-        requestJump(locator, detail.quote || undefined);
+        const anchor = anchorFrom(detail.anchor);
+        requestJump(
+          locator,
+          detail.quote || undefined,
+          undefined,
+          anchor
+            ? { rects: anchor.rects, continuation: anchor.continuation }
+            : undefined,
+        );
       }
     };
     window.addEventListener(READER_ACTION_EVENT, onReaderAction);
     return () =>
       window.removeEventListener(READER_ACTION_EVENT, onReaderAction);
-  }, [material, autoJump, requestJump, mergeMark, rememberExplicitLocation]);
+  }, [
+    material,
+    autoJump,
+    isGuided,
+    requestJump,
+    mergeMark,
+    rememberExplicitLocation,
+  ]);
 
   /**
    * Follow the answer when the model did not move the reader itself.
@@ -690,7 +787,7 @@ export function ReaderPane({
   useEffect(() => {
     const onTurnEnd = (event: Event) => {
       const moved = (event as CustomEvent<{ moved?: boolean }>).detail?.moved;
-      if (moved || !autoJump || !material) return;
+      if (moved || !autoJump || !material || isGuided) return;
       // One frame later: the final answer is still being committed to the DOM
       // as the turn closes.
       const timer = window.setTimeout(() => {
@@ -705,7 +802,7 @@ export function ReaderPane({
     };
     window.addEventListener(READER_TURN_END_EVENT, onTurnEnd);
     return () => window.removeEventListener(READER_TURN_END_EVENT, onTurnEnd);
-  }, [autoJump, material, navigateCitation]);
+  }, [autoJump, isGuided, material, navigateCitation]);
 
   /**
    * Citation clicks in assistant prose, intercepted in the CAPTURE phase.
@@ -1194,7 +1291,9 @@ export function ReaderPane({
         </div>
       )}
 
-      {material && (
+      {/* Not in chat's guided reader: its actions need the reading model and
+          sit exactly where the sliding panel lands under a moving pointer. */}
+      {material && !guided && (
         <ReadingExtensionBar
           materialId={material.material_id}
           locator={currentLocator}
@@ -1257,6 +1356,7 @@ export function ReaderPane({
                 setActiveAnnotationId(annotation.annotation_id)
               }
               onVisibleLocatorChange={handleVisibleLocator}
+              onUserNavigate={guided?.onUserNavigate}
             />
           ) : (
             <TextUnitView
@@ -1279,6 +1379,18 @@ export function ReaderPane({
             />
           )}
         </div>
+
+        {guided && !guided.follow && material && (
+          // The user took the view over; this hands it back to the agent.
+          <button
+            type="button"
+            onClick={() => guided.onFollowChange(true)}
+            className="absolute left-1/2 top-3 z-20 inline-flex min-h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] px-3 text-[12px] font-medium text-[var(--foreground)] shadow-md transition hover:bg-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+          >
+            <Crosshair size={13} className="text-[var(--primary)]" />
+            {t("Follow")}
+          </button>
+        )}
 
         {material && ownAnnotationList && showAnnotations && (
           <aside className="hidden w-[248px] shrink-0 border-l border-[var(--border)] bg-[var(--background)] lg:block">

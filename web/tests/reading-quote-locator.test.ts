@@ -154,3 +154,16 @@ test("leading and trailing whitespace in segments does not shift the match", () 
   assert.equal(found.start.segment, 1);
   assert.equal(found.start.offset, 2);
 });
+
+test("a verified quote is found whole or not at all", () => {
+  // The agent was told this passage is marked. Marking only its head would
+  // misreport what the reader shows, so the prefix fallback is switched off.
+  const segments = ["The model converges quickly when the learning rate decays."];
+  const drifting =
+    "The model converges quickly when the optimiser is tuned with great care";
+  assert.ok(findQuoteRange(segments, drifting));
+  assert.equal(findQuoteRange(segments, drifting, { prefix: false }), null);
+  assert.ok(
+    findQuoteRange(segments, "the model converges quickly", { prefix: false }),
+  );
+});

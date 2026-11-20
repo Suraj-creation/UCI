@@ -5627,5 +5627,20 @@
   "figure.legend.process": "过程",
   "figure.legend.output": "输出",
   "{{from}} sends {{message}} to {{to}}": "{{from}} 向 {{to}} 发送 {{message}}",
-  "Participants: {{names}}": "参与者：{{names}}"
+  "Participants: {{names}}": "参与者：{{names}}",
+  "Open document": "打开文档",
+  "Wide view": "宽视图",
+  "Back to side panel": "返回侧边栏",
+  "Minimize document": "最小化文档",
+  "Follow": "跟随",
+  "Zoom": "缩放",
+  "Fit width": "适合宽度",
+  "Fit page": "适合页面",
+  "Open in document view": "在文档视图中打开",
+  "Section {{n}}": "第 {{n}} 节",
+  "The passage could not be pinpointed on this page.": "无法在此页上精确定位该段落。",
+  "Open the document at this passage": "在此段落处打开文档",
+  "Found on this page": "已在此页找到",
+  "{{occurrence}} of {{occurrences}} matches on this page": "此页第 {{occurrence}} 处匹配(共 {{occurrences}} 处)",
+  "continues on page {{page}}": "续见第 {{page}} 页"
 }

@@ -7155,6 +7155,26 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/reading/materials/from-attachment": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Material From Attachment
+     * @description Open a PDF chat attachment as a reading material (idempotent).
+     */
+    readonly post: operations["material_from_attachment_api_reading_materials_from_attachment_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/reading/supported-formats": {
     readonly parameters: {
       readonly query?: never;
@@ -11466,6 +11486,13 @@ export interface components {
       /** Ref Id */
       readonly ref_id: string;
     };
+    /** AttachmentMaterialRequest */
+    readonly AttachmentMaterialRequest: {
+      /** Attachment Id */
+      readonly attachment_id: string;
+      /** Session Id */
+      readonly session_id: string;
+    };
     /** AuditRequest */
     readonly AuditRequest: {
       /** Budget */
@@ -13729,6 +13756,11 @@ export interface components {
        * @default false
        */
       readonly interactive: boolean;
+      /**
+       * Living Document
+       * @default true
+       */
+      readonly living_document: boolean;
       /**
        * Quiet
        * @default false
@@ -17814,6 +17846,8 @@ export type SchemaAssetAddRequest = components["schemas"]["AssetAddRequest"];
 export type SchemaAssetSpec = components["schemas"]["AssetSpec"];
 export type SchemaAttachCourseResourceRequest =
   components["schemas"]["AttachCourseResourceRequest"];
+export type SchemaAttachmentMaterialRequest =
+  components["schemas"]["AttachmentMaterialRequest"];
 export type SchemaAuditRequest = components["schemas"]["AuditRequest"];
 export type SchemaAuthStatusResponse =
   components["schemas"]["AuthStatusResponse"];
@@ -34177,6 +34211,43 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["UnitText"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly material_from_attachment_api_reading_materials_from_attachment_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["AttachmentMaterialRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MaterialDetail"];
         };
       };
       /** @description Validation Error */

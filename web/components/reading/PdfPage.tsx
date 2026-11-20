@@ -19,7 +19,11 @@ export interface PdfPageProps {
   highlightedAnnotationId?: string | null;
   /** Transient highlight from `reader_goto`, as normalised rects. */
   flashRects?: Array<[number, number, number, number]>;
+  /** How the transient mark is drawn. */
+  flashKind?: "highlight" | "underline" | "outline";
   onAnnotationClick?: (annotation: AnnotationItem) => void;
+  /** Called when the page reaches its failed state (nothing could be drawn). */
+  onRenderError?: () => void;
 }
 
 /**
@@ -42,13 +46,20 @@ export function PdfPage({
   annotations,
   highlightedAnnotationId,
   flashRects,
+  flashKind,
   onAnnotationClick,
+  onRenderError,
 }: PdfPageProps) {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textLayerRef = useRef<HTMLDivElement | null>(null);
   const [ratio, setRatio] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+  // A ref, so a new callback identity never re-runs the render effect.
+  const errorRef = useRef(onRenderError);
+  useEffect(() => {
+    errorRef.current = onRenderError;
+  }, [onRenderError]);
 
   const height = Math.round(width * (ratio ?? fallbackRatio));
 
@@ -133,12 +144,14 @@ export function PdfPage({
               "RenderingCancelledException",
         );
         setFailed(fatal);
+        if (fatal) errorRef.current?.();
       } catch (error) {
         // pdf.js throws RenderingCancelledException on a cancelled task — that
         // is the normal path when scrolling, not a failure to report.
         const name = (error as { name?: string } | null)?.name ?? "";
         if (!cancelled && name !== "RenderingCancelledException") {
           setFailed(true);
+          errorRef.current?.();
         }
       }
     })();
@@ -193,6 +206,7 @@ export function PdfPage({
         annotations={pageAnnotations}
         highlightedAnnotationId={highlightedAnnotationId}
         flashRects={flashRects}
+        flashKind={flashKind}
         onAnnotationClick={onAnnotationClick}
       />
       {!active && (

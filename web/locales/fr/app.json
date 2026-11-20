@@ -5961,5 +5961,20 @@
   "figure.legend.process": "Processus",
   "figure.legend.output": "Sortie",
   "{{from}} sends {{message}} to {{to}}": "{{from}} envoie {{message}} à {{to}}",
-  "Participants: {{names}}": "Participants : {{names}}"
+  "Participants: {{names}}": "Participants : {{names}}",
+  "Open document": "Ouvrir le document",
+  "Wide view": "Vue large",
+  "Back to side panel": "Revenir au panneau latéral",
+  "Minimize document": "Réduire le document",
+  "Follow": "Suivre",
+  "Zoom": "Zoom",
+  "Fit width": "Ajuster à la largeur",
+  "Fit page": "Page entière",
+  "Open in document view": "Ouvrir dans la vue document",
+  "Section {{n}}": "Section {{n}}",
+  "The passage could not be pinpointed on this page.": "Le passage n’a pas pu être localisé précisément sur cette page.",
+  "Open the document at this passage": "Ouvrir le document à ce passage",
+  "Found on this page": "Trouvé sur cette page",
+  "{{occurrence}} of {{occurrences}} matches on this page": "Occurrence {{occurrence}} sur {{occurrences}} dans cette page",
+  "continues on page {{page}}": "se poursuit page {{page}}"
 }

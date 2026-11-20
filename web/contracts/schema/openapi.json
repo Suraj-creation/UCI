@@ -564,6 +564,28 @@
         "title": "AttachCourseResourceRequest",
         "type": "object"
       },
+      "AttachmentMaterialRequest": {
+        "properties": {
+          "attachment_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Attachment Id",
+            "type": "string"
+          },
+          "session_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "attachment_id"
+        ],
+        "title": "AttachmentMaterialRequest",
+        "type": "object"
+      },
       "AuditRequest": {
         "properties": {
           "budget": {
@@ -5688,6 +5710,11 @@
           "interactive": {
             "default": false,
             "title": "Interactive",
+            "type": "boolean"
+          },
+          "living_document": {
+            "default": true,
+            "title": "Living Document",
             "type": "boolean"
           },
           "quiet": {
@@ -45250,6 +45277,82 @@
           }
         },
         "summary": "Upload Material",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
+    "/api/reading/materials/from-attachment": {
+      "post": {
+        "description": "Open a PDF chat attachment as a reading material (idempotent).",
+        "operationId": "material_from_attachment_api_reading_materials_from_attachment_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentMaterialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Material From Attachment",
         "tags": [
           "reading"
         ]

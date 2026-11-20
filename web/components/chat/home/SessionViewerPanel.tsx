@@ -24,6 +24,7 @@ import {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type ReactNode,
@@ -38,13 +39,17 @@ import {
   Compass,
   Download,
   ExternalLink,
+  FileText,
   FileUp,
   Globe,
   GraduationCap,
   Loader2,
+  Maximize2,
+  Minimize2,
   MessageSquarePlus,
   NotebookPen,
   Paperclip,
+  PanelBottomClose,
   Plus,
   X,
 } from "lucide-react";
@@ -93,6 +98,19 @@ import { SELECTION_ACTION_REQUESTS } from "@/lib/selection-actions";
 import { recoveryPrincipal } from "@/lib/recovery-principal";
 import { activeWorkspaceId } from "@/lib/workspace-scope";
 import { randomUuid } from "@/lib/random-uuid";
+import type {
+  ReaderActionPayload,
+  ReaderGotoPayload,
+} from "@/lib/reading-reader-action";
+import { materialFromAttachment } from "@/lib/reading-api";
+import {
+  INITIAL_DOCUMENT_SESSION,
+  documentSessionReducer,
+  hasDocumentTab,
+  isPanelPresentation,
+  workspaceLayout,
+  type DocumentSessionAction,
+} from "@/features/chat/model/document-session";
 
 const PdfPreview = dynamic(
   () => import("@/components/chat/preview/previewers/PdfPreview"),
@@ -131,6 +149,18 @@ const ChatMarkdownNoteTabBody = dynamic(
   () => import("@/components/chat/home/ChatMarkdownNoteTab"),
   { ssr: false },
 );
+// The reader (pdf.js, annotations, selection) loads only once a document opens.
+const ChatDocumentStage = dynamic(
+  () => import("@/components/chat/home/ChatDocumentStage"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center">
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--muted-foreground)]" />
+      </div>
+    ),
+  },
+);
 const Geogebra = dynamic(() => import("@/components/Geogebra"), {
   ssr: false,
 });
@@ -144,6 +174,22 @@ const VIEWER_WIDTH_KEY = "dt:viewer-width";
 const VIEWER_WIDTH_DEFAULT = 520;
 const VIEWER_WIDTH_MIN = 400;
 const VIEWER_WIDTH_MAX = 960;
+
+/**
+ * The workspace presentation's width, from the space the chat shell has (the
+ * window less the app sidebar), so the chat column stays usable beside it.
+ */
+function workspaceViewerLayout() {
+  const shell = document.querySelector<HTMLElement>(".chat-preview-shell");
+  const left = shell ? shell.getBoundingClientRect().left : 0;
+  const inset =
+    parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--viewer-inset",
+      ),
+    ) || 0;
+  return workspaceLayout(window.innerWidth - left, inset);
+}
 
 function clampViewerWidth(px: number): number {
   // Hard floor/ceiling, plus a soft ceiling that always leaves the chat
@@ -194,6 +240,8 @@ type ViewerTab =
       script: string;
     }
   | { kind: "new"; id: string; label: string }
+  /** The chat document session's reader; derived, never stored in `tabs`. */
+  | { kind: "document"; id: string; label: string }
   | {
       kind: "subagent";
       id: string;
@@ -235,6 +283,21 @@ export interface SessionViewerPanelHandle {
   openGeogebraTab(payload: GeogebraTabPayload): void;
   /** Opens (first time) or live-updates a connected subagent's run tab. */
   openSubagentTab(callId: string, label: string, events: StreamEvent[], focus?: boolean): void;
+  /** A live reader action from the agent (living document). */
+  documentAction(payload: ReaderActionPayload): void;
+  /** The user expanded a peek. */
+  openDocumentPeek(
+    peek: ReaderGotoPayload,
+    presentation: "focused" | "workspace",
+  ): void;
+  /**
+   * The user asked to read a PDF attachment in the document view. Falls back
+   * to the attachment's ordinary preview tab if it cannot become a material.
+   */
+  openDocumentAttachment(
+    sessionId: string | null,
+    attachment: MessageAttachment,
+  ): void;
   /** Opens the panel and switches to the Activity home (where the
    *  capability-config card lives). */
   focusActivityHome(): void;
@@ -288,6 +351,7 @@ function webTabIdFor(url: string): string {
 }
 
 const markdownNoteTabId = "markdown-note";
+const documentTabId = "document";
 
 /** One launcher tab at a time — a second "+" focuses it instead of piling
  *  up blank tabs. */
@@ -363,10 +427,17 @@ function SessionViewerPanelInner(
   }, []);
   const [tabs, setTabs] = useState<ViewerTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  // One document session for every presentation (living document). Owned
+  // here, in the lazy chunk, so `/chat` itself carries none of it.
+  const [documentSession, dispatchDocument] = useReducer(
+    documentSessionReducer,
+    INITIAL_DOCUMENT_SESSION,
+  );
   const identityScope = JSON.stringify([recoveryPrincipal(), activeWorkspaceId()]);
   const [trackedIdentity, setTrackedIdentity] = useState(identityScope);
   if (trackedIdentity !== identityScope) {
     setTrackedIdentity(identityScope); setTabs([]); setActiveTabId(null); setPreparation(null);
+    dispatchDocument({ type: "reset" });
   }
   const tabsRef = useRef(tabs);
   useEffect(() => {
@@ -450,6 +521,7 @@ function SessionViewerPanelInner(
     if (trackedSessionId !== null) {
       setTabs([]);
       setActiveTabId(null);
+      dispatchDocument({ type: "reset" });
     }
   }
 
@@ -1054,6 +1126,137 @@ ${question}` : key;
     [onAutoOpen],
   );
 
+  // -- document session (living document) ----------------------------------
+
+  const documentAction = useCallback((payload: ReaderActionPayload) => {
+    dispatchDocument({ type: "agent", payload });
+  }, []);
+  const openDocumentPeek = useCallback(
+    (peek: ReaderGotoPayload, presentation: "focused" | "workspace") => {
+      dispatchDocument({
+        type: "open",
+        materialId: peek.material_id,
+        material: peek.material,
+        presentation,
+        anchor: peek.anchor,
+        target: {
+          locator: peek.locator,
+          ...(peek.verified !== false && peek.quote ? { quote: peek.quote } : {}),
+          ...(peek.verified !== undefined ? { verified: peek.verified } : {}),
+          emphasis: peek.emphasis ?? "highlight",
+          ...(peek.zoom ? { zoom: peek.zoom } : {}),
+        },
+      });
+    },
+    [],
+  );
+  const openDocumentAttachment = useCallback(
+    (attachmentSessionId: string | null, attachment: MessageAttachment) => {
+      // Older messages may carry only the stored URL:
+      // /files/attachments/{session}/{attachment_id}/{filename}.
+      const attachmentId =
+        attachment.id ||
+        decodeURIComponent(
+          /\/files\/attachments\/[^/?#]+\/([^/?#]+)\//.exec(
+            attachment.url ?? "",
+          )?.[1] ?? "",
+        );
+      if (!attachmentSessionId || !attachmentId) {
+        openFileTab(attachment);
+        return;
+      }
+      materialFromAttachment(attachmentSessionId, attachmentId).then(
+        (detail) =>
+          dispatchDocument({
+            type: "open",
+            materialId: detail.material_id,
+            material: {
+              title: detail.title,
+              filename: detail.filename,
+              kind: detail.render_mode,
+              unit_count: detail.unit_count,
+            },
+            presentation: "focused",
+          }),
+        // Endpoint unavailable or ingest refused: the preview still works.
+        () => openFileTab(attachment),
+      );
+    },
+    [openFileTab],
+  );
+
+  // Coming forward is a transition, not a state: a later agent goto that only
+  // updates the open document must not drag the user back to its tab.
+  const revealSeen = useRef(0);
+  useEffect(() => {
+    if (documentSession.reveal === revealSeen.current) return;
+    revealSeen.current = documentSession.reveal;
+    leaveTutor();
+    setActiveTabId(documentTabId);
+    onAutoOpen();
+  }, [documentSession.reveal, leaveTutor, onAutoOpen]);
+
+  // Minimised: the panel steps aside but keeps the reader mounted. Closed:
+  // the tab goes; the panel closes too if the document was what it showed.
+  const presentation = documentSession.presentation;
+  const presentationRef = useRef(presentation);
+  useEffect(() => {
+    presentationRef.current = presentation;
+  }, [presentation]);
+  const activeTabIdRef = useRef(activeTabId);
+  useEffect(() => {
+    activeTabIdRef.current = activeTabId;
+  }, [activeTabId]);
+  const previousPresentation = useRef(presentation);
+  useEffect(() => {
+    const previous = previousPresentation.current;
+    previousPresentation.current = presentation;
+    if (previous === presentation) return;
+    const showing = activeTabIdRef.current === documentTabId;
+    if (presentation === "minimized" && showing) onClose();
+    if ((presentation === "closed" || presentation === "peek") && showing) {
+      setActiveTabId(null);
+      if (previous === "focused" || previous === "workspace") onClose();
+    }
+  }, [presentation, onClose]);
+
+  // Reopening the panel on a minimised document brings it back to focused.
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    const reopened = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (
+      reopened &&
+      presentationRef.current === "minimized" &&
+      activeTabIdRef.current === documentTabId
+    ) {
+      dispatchDocument({ type: "present", presentation: "focused" });
+    }
+  }, [open]);
+
+  // Workspace is the same tab at a wide width. The width is written to the
+  // shared CSS var (so the chat column squeezes with it) but never persisted:
+  // leaving workspace restores the user's own width.
+  useEffect(() => {
+    if (presentation !== "workspace") return;
+    const root = document.documentElement;
+    const apply = () => {
+      const layout = workspaceViewerLayout();
+      root.style.setProperty(VIEWER_WIDTH_VAR, `${layout.width}px`);
+      // Too narrow for both: cover the chat shell as a sheet (no squeeze)
+      // rather than crush the chat column beside it.
+      if (layout.sheet) root.dataset.viewerSheet = "true";
+      else delete root.dataset.viewerSheet;
+    };
+    apply();
+    window.addEventListener("resize", apply);
+    return () => {
+      window.removeEventListener("resize", apply);
+      delete root.dataset.viewerSheet;
+      root.style.setProperty(VIEWER_WIDTH_VAR, `${widthRef.current}px`);
+    };
+  }, [presentation]);
+
   // Open the panel and return to the Activity home (where the
   // capability-config card surfaces). Used by the send-gate.
   const focusActivityHome = useCallback(() => {
@@ -1075,6 +1278,9 @@ ${question}` : key;
       openGeogebraTab,
       openSubagentTab,
       focusActivityHome,
+      documentAction,
+      openDocumentPeek,
+      openDocumentAttachment,
     }),
     [
       openFileTab,
@@ -1087,11 +1293,18 @@ ${question}` : key;
       openGeogebraTab,
       openSubagentTab,
       focusActivityHome,
+      documentAction,
+      openDocumentPeek,
+      openDocumentAttachment,
     ],
   );
 
   const closeTab = useCallback(
     (id: string) => {
+      if (id === documentTabId) {
+        dispatchDocument({ type: "present", presentation: "closed" });
+        return;
+      }
       const prev = tabsRef.current;
       const idx = prev.findIndex(tab => tab.id === id);
       if (idx < 0) return;
@@ -1114,6 +1327,11 @@ ${question}` : key;
   }, [followup]);
   const closePanel = useCallback(() => {
     activationRef.current++; pendingActivation.current = null; setPreparation(null);
+    // Closing the panel over the document minimises it: later agent gotos
+    // with `peek` then stay inline instead of reopening the panel.
+    if (isPanelPresentation(presentationRef.current)) {
+      dispatchDocument({ type: "present", presentation: "minimized" });
+    }
     followup?.getTutorExplanationObserver?.()?.navigate(null, "panel");
     onClose();
   }, [followup, onClose]);
@@ -1150,7 +1368,25 @@ ${question}` : key;
   // tabs.length === 0 case renders a "Landing" page where the user can
   // paste a URL or pick a local file to open as the first tab.
   const visible = open && entered;
-  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const documentTabOpen = hasDocumentTab(documentSession);
+  const displayTabs = useMemo<ViewerTab[]>(
+    () =>
+      documentTabOpen
+        ? [
+            ...tabs,
+            {
+              kind: "document",
+              id: documentTabId,
+              label:
+                documentSession.material?.title ||
+                documentSession.material?.filename ||
+                t("Document"),
+            },
+          ]
+        : tabs,
+    [documentTabOpen, tabs, documentSession.material, t],
+  );
+  const activeTab = displayTabs.find((tab) => tab.id === activeTabId) ?? null;
 
   // The server never reports "ok": for `source_present` the browser checks
   // whether the source message is on the branch path it is rendering.
@@ -1230,7 +1466,7 @@ ${question}` : key;
         <span className="absolute left-[3px] top-1/2 h-10 w-[3px] -translate-y-1/2 rounded-full bg-transparent transition-colors group-hover/resize:bg-[color-mix(in_srgb,var(--muted-foreground)_35%,transparent)]" />
       </div>
       <TabBar
-        tabs={tabs}
+        tabs={displayTabs}
         activeTabId={activeTabId}
         homeActive={activeTab === null}
         onSelectHome={() => selectTab(null)}
@@ -1241,6 +1477,12 @@ ${question}` : key;
         actions={
           activeTab?.kind === "file" ? (
             <FileTabActions source={activeTab.source} />
+          ) : activeTab?.kind === "document" ? (
+            <DocumentTabActions
+              wide={presentation === "workspace"}
+              dispatch={dispatchDocument}
+              onMinimize={closePanel}
+            />
           ) : null
         }
       />
@@ -1251,7 +1493,26 @@ ${question}` : key;
             {preparation.error ? <button type="button" className="ml-3 underline" onClick={preparation.retry}>{t("Retry")}</button> : null}
           </div>
         ) : null}
-        {activeTab?.kind === "file" ? (
+        {documentTabOpen ? (
+          // Mounted while the tab exists, shown only while it is active:
+          // switching tabs or presentations never reloads the document.
+          <div
+            // Invisible rather than display:none, so the reader keeps its
+            // measured size and scroll position while another tab is shown.
+            className={
+              activeTab?.kind === "document"
+                ? "absolute inset-0"
+                : "invisible pointer-events-none absolute inset-0"
+            }
+            aria-hidden={activeTab?.kind === "document" ? undefined : true}
+          >
+            <ChatDocumentStage
+              session={documentSession}
+              dispatch={dispatchDocument}
+            />
+          </div>
+        ) : null}
+        {activeTab?.kind === "document" ? null : activeTab?.kind === "file" ? (
           <FileTabBody source={activeTab.source} />
         ) : activeTab?.kind === "web" ? (
           <WebTabBody key={activeTab.url} url={activeTab.url} />
@@ -1399,7 +1660,9 @@ function TabBar({
                       ? Compass
                       : tab.kind === "new"
                         ? Plus
-                        : Paperclip;
+                        : tab.kind === "document"
+                          ? FileText
+                          : Paperclip;
           return (
             <div
               key={tab.id}
@@ -1659,6 +1922,54 @@ function fileUrlFor(source: FilePreviewSource): string | null {
 
 /** Download + open-in-browser for the focused file tab, shown in the tab
  *  bar. The tab already names the file, so these are bare icons. */
+/** Presentation controls for the document tab: widen/narrow, minimise. */
+function DocumentTabActions({
+  wide,
+  dispatch,
+  onMinimize,
+}: {
+  wide: boolean;
+  dispatch: (action: DocumentSessionAction) => void;
+  /** Steps the panel aside; the session becomes minimised. */
+  onMinimize: () => void;
+}) {
+  const { t } = useTranslation();
+  const widthLabel = wide ? t("Back to side panel") : t("Wide view");
+  return (
+    <>
+      <Tooltip label={widthLabel} side="bottom">
+        <button
+          type="button"
+          onClick={() =>
+            dispatch({
+              type: "present",
+              presentation: wide ? "focused" : "workspace",
+            })
+          }
+          className={`${HEADER_ICON} max-md:hidden`}
+          aria-label={widthLabel}
+        >
+          {wide ? (
+            <Minimize2 size={14} strokeWidth={1.8} />
+          ) : (
+            <Maximize2 size={14} strokeWidth={1.8} />
+          )}
+        </button>
+      </Tooltip>
+      <Tooltip label={t("Minimize document")} side="bottom">
+        <button
+          type="button"
+          onClick={onMinimize}
+          className={HEADER_ICON}
+          aria-label={t("Minimize document")}
+        >
+          <PanelBottomClose size={14} strokeWidth={1.8} />
+        </button>
+      </Tooltip>
+    </>
+  );
+}
+
 function FileTabActions({ source }: { source: FilePreviewSource }) {
   const { t } = useTranslation();
   const fileUrl = useMemo(() => fileUrlFor(source), [source]);
