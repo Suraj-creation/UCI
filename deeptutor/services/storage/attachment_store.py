@@ -241,6 +241,27 @@ class LocalDiskAttachmentStore:
         target = legacy._safe_join(session_id, stored)
         return target if target is not None and target.is_file() else None
 
+    def list_session_files(self, session_id: str) -> list[tuple[str, Path]]:
+        """Stored files of one session as ``(stored_name, path)``, newest first.
+
+        ``stored_name`` is ``{attachment_id}_{filename}``. Symlinks and
+        anything resolving outside the root are skipped.
+        """
+        found: dict[str, Path] = {}
+        roots = (self._legacy_root, self._root) if self._legacy_root else (self._root,)
+        for root in roots:
+            store = LocalDiskAttachmentStore(root)
+            session_dir = store._session_dir(session_id)
+            if not session_dir.is_dir() or session_dir.is_symlink():
+                continue
+            for entry in session_dir.iterdir():
+                target = store._safe_join(session_id, entry.name)
+                if target is not None and target.is_file():
+                    found[entry.name] = target
+        return sorted(
+            found.items(), key=lambda item: (item[1].stat().st_mtime, item[0]), reverse=True
+        )
+
     async def materialize_session(self, session_id: str) -> None:
         """Move earlier uploads into the selected workspace before tool discovery."""
         if self._legacy_root is None:

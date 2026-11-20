@@ -1116,6 +1116,27 @@ async def upload_material(
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+class AttachmentMaterialRequest(BaseModel):
+    session_id: str = Field(min_length=1, max_length=200)
+    attachment_id: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/materials/from-attachment", response_model=MaterialDetail)
+async def material_from_attachment(
+    body: AttachmentMaterialRequest, background_tasks: BackgroundTasks
+) -> MaterialDetail:
+    """Open a PDF chat attachment as a reading material (idempotent)."""
+    from deeptutor.reading.attachments import ingest_chat_attachment
+
+    try:
+        manifest = await ingest_chat_attachment(body.session_id, body.attachment_id)
+        store = _store()
+        _schedule_media_captions(background_tasks, store, manifest.material_id)
+        return _detail(store, manifest)
+    except Exception as exc:
+        raise _http_error(exc) from exc
+
+
 @router.get("/materials/{material_id}", response_model=MaterialDetail)
 async def get_material(material_id: str) -> MaterialDetail:
     store = _store()

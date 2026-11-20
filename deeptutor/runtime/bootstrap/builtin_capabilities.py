@@ -210,6 +210,7 @@ BUILTIN_CAPABILITY_SPECS: dict[str, BuiltinCapabilitySpec] = {
                 "view_figure",
                 "reader_goto",
                 "reader_annotate",
+                "reader_present",
                 "web_search",
                 "exec",
                 "reason",

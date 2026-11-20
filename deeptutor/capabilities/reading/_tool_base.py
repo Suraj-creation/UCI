@@ -19,6 +19,15 @@ logger = logging.getLogger(__name__)
 MATERIAL_KWARG = "_material_id"
 WORKSPACE_KWARG = "_reading_workspace_id"
 BINDING_KWARG = "_reading_binding"
+# True when the material is a PDF the user attached in plain chat (no reader open).
+CHAT_ATTACHED_KWARG = "_reading_chat_attached"
+# Set by the post-loop follow-through; the result metadata then says so.
+ORIGIN_KWARG = "_reading_origin"
+# Keys the tools write into the per-turn binding dict, read by the follow-through.
+READ_LOCATORS_KEY = "read_locators"
+SHOWN_KEY = "shown_verified"
+# One compact record per reader action this turn, for the turn's ledger line.
+ACTIONS_KEY = "reader_actions"
 
 
 class _ReadingToolBase(BaseTool):
@@ -63,6 +72,61 @@ class _NoMaterial(RuntimeError):
     """Raised when the turn has no open material (should be unreachable)."""
 
 
+def _note_turn(tool_name: str, kwargs: dict[str, Any], result: ToolResult) -> None:
+    """Record, on the turn's binding, what was read and whether a passage was shown."""
+    metadata = result.metadata if isinstance(result.metadata, dict) else None
+    if metadata is None or not result.success:
+        return
+    origin = str(kwargs.get(ORIGIN_KWARG) or "")
+    if origin and metadata.get("reader_action"):
+        metadata["origin"] = origin
+    binding = kwargs.get(BINDING_KWARG)
+    if not isinstance(binding, dict):
+        return
+    if tool_name == "read_material":
+        seen = binding.setdefault(READ_LOCATORS_KEY, [])
+        seen.extend(int(n) for n in metadata.get("locators") or [] if int(n) not in seen)
+    elif metadata.get("reader_action") in {"goto", "annotate"} and metadata.get("verified"):
+        binding[SHOWN_KEY] = True
+    if metadata.get("reader_action") in {"goto", "annotate", "present"}:
+        _record_action(binding, tool_name, origin, metadata)
+
+
+def _record_action(
+    binding: dict[str, Any], tool_name: str, origin: str, metadata: dict[str, Any]
+) -> None:
+    """Append the action to the turn's ledger; no document text goes in it.
+
+    Showing the same evidence the same way twice is flagged ``repeat``, on the
+    record and on the result, so the client can fold the second peek into the
+    first instead of stacking two identical ones.
+    """
+    anchor = metadata.get("anchor")
+    evidence = str(anchor.get("id") or "") if isinstance(anchor, dict) else ""
+    actions = binding.setdefault(ACTIONS_KEY, [])
+    repeat = bool(evidence) and any(
+        row.get("evidence") == evidence
+        and row.get("action") == metadata.get("reader_action")
+        and row.get("emphasis") == metadata.get("emphasis")
+        for row in actions
+    )
+    actions.append(
+        {
+            "tool": tool_name,
+            "action": metadata.get("reader_action"),
+            "origin": origin or "model",
+            "locator": metadata.get("locator"),
+            "verified": bool(metadata.get("verified")),
+            "emphasis": metadata.get("emphasis"),
+            "grounding": metadata.get("grounding"),
+            "evidence": evidence or None,
+            "repeat": repeat,
+        }
+    )
+    if repeat:
+        metadata["repeat"] = True
+
+
 def _guard(func):
     """Turn engine errors into readable tool failures instead of turn deaths."""
 
@@ -70,7 +134,9 @@ def _guard(func):
         from deeptutor.reading import ReadingError
 
         try:
-            return await func(self, **kwargs)
+            result = await func(self, **kwargs)
+            _note_turn(getattr(self, "name", ""), kwargs, result)
+            return result
         except _NoMaterial:
             return self._failure(
                 "No reading material is open. Ask the user to open a document in the reader."

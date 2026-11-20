@@ -23,7 +23,9 @@ folds the hits into the turn's seed. That choice is deliberate —
 locator through this capability's own store, never flattened into the per-turn
 attached-sources map. That keeps ``ExploreContextCapability`` inactive on reading
 turns (it activates on a non-empty ``source_index``), so the two pre-passes can
-never both read the same document — no coordination code required in either.
+never both read the same document. A chat PDF bound as the material is the one
+case where the same file is also an attachment; the turn executor drops it from
+the inventory (``material_attachment_ids``) to keep this invariant.
 """
 
 from __future__ import annotations
@@ -31,15 +33,18 @@ from __future__ import annotations
 import asyncio
 from html import escape
 from importlib import resources
+import json
 import logging
 from typing import Any
 
 import yaml
 
 from deeptutor.capabilities.protocol import PromptBlock
+from deeptutor.capabilities.reading._tool_base import ACTIONS_KEY, SHOWN_KEY
 from deeptutor.capabilities.reading.media_notes import CAPTION_CHAR_LIMIT
 from deeptutor.capabilities.reading.tools import (
     BINDING_KWARG,
+    CHAT_ATTACHED_KWARG,
     MATERIAL_KWARG,
     READING_TOOL_NAMES,
     WORKSPACE_KWARG,
@@ -60,6 +65,9 @@ SELECTION_PROMPT_CHARS = 2000
 # open yet" from "this is an ordinary chat turn" — the two need different prompts
 # and only one of them may answer a document question.
 MODE_KEY = "immersive_reading_mode"
+# Set by the turn runtime when the material was bound from a chat PDF attachment
+# rather than opened in the reader: it selects the lighter chat-context prompt.
+ATTACHMENT_BOUND_KEY = "reading_bound_from_attachment"
 
 # Hits the locate pre-pass folds into the seed. Enough to point at the right
 # part of a document, few enough that it cannot crowd out the conversation.
@@ -69,6 +77,41 @@ LOCATE_SNIPPET_CHARS = 260
 # hard ceiling on the whole line so one chatty figure cannot dominate the seed.
 VIEWPORT_CAPTION_ITEMS = 3
 VIEWPORT_CAPTION_CHARS = 600
+# Tools that act on a reading workspace (several tabs); useless without one.
+WORKSPACE_ONLY_TOOLS = frozenset({"reading_list_tabs", "reading_switch_tab"})
+# The chat-attachment contents map: enough to judge what the file covers.
+CONTENTS_UNITS = 12
+CONTENTS_LINE_CHARS = 90
+CONTENTS_CHARS = 1500
+# The per-turn reading extension's keys for the early intent call. The task
+# starts with the loop; the flag records that the finish guard already sent the
+# loop back once, because a second rejection would fail the turn.
+INTENT_TASK_KEY = "intent_task"
+REDIRECTED_KEY = "redirected"
+# How long the follow-through waits for an intent call still in flight before it
+# asks again itself. The call is one short forced function; this is its slack.
+INTENT_WAIT_SECONDS = 8.0
+# The finish guard's instruction, completed by what the user asked for.
+# The withdrawn round stays in the model's messages, so the instruction says it
+# was withdrawn; otherwise the model sees its own claim and tends to repeat it.
+REDIRECT_TEMPLATE = (
+    "Your reply above was withdrawn and the user has not seen it as the answer. "
+    "The user asked to be shown this in their attached document, and nothing has been "
+    "shown yet. Find the passage with search_material or read_material (the workspace "
+    "and file-search tools do not contain this document), then {step}. Answer only "
+    "after that result, from what the document says."
+)
+REDIRECT_STEPS = {
+    "highlight": "call reader_goto with the page and one sentence copied exactly from it",
+    "underline": (
+        "call reader_goto with the page, one sentence copied exactly from it and "
+        'emphasis "underline"'
+    ),
+    "annotate": (
+        "call reader_annotate with the page and one sentence copied exactly from it, "
+        "for a lasting mark"
+    ),
+}
 
 _PROMPT_CACHE: dict[str, dict[str, Any]] = {}
 
@@ -114,6 +157,9 @@ class ReadingCapability:
 
     name = "immersive_reading"
     owned_tools: tuple[str, ...] = READING_TOOL_NAMES
+    # The finish guard only asks for a better finish; the post-loop follow-through
+    # is its safety net, so the pipeline never lets it cost a turn.
+    finish_instruction_advisory = True
 
     def is_active(self, context: UnifiedContext) -> bool:
         """Active with a document open, and also with the mode merely selected.
@@ -129,6 +175,17 @@ class ReadingCapability:
         if resolve_material_id(context) or resolve_workspace_id(context):
             return True
         return bool((context.metadata or {}).get(MODE_KEY))
+
+    def owned_tools_for(self, context: UnifiedContext) -> tuple[str, ...]:
+        """All reading tools, minus the tab tools when no reading workspace is bound.
+
+        Without a workspace they can only answer "No reading workspace is open."
+        Measured in chat: gpt-4.1-mini's first move on "point me to …" was
+        ``reading_switch_tab``, then a detour through the workspace file tools.
+        """
+        if resolve_workspace_id(context):
+            return self.owned_tools
+        return tuple(name for name in self.owned_tools if name not in WORKSPACE_ONLY_TOOLS)
 
     # -- prompt -----------------------------------------------------------
 
@@ -151,7 +208,10 @@ class ReadingCapability:
             empty = str(own.get("no_material") or "").strip()
             return PromptBlock(name="immersive_reading", content=empty) if empty else None
 
-        playbook = str(own.get("playbook") or "").strip()
+        from_attachment = _chat_attached(context)
+        playbook = str(
+            own.get("attachment_playbook" if from_attachment else "playbook") or ""
+        ).strip()
         if not playbook:
             return None
 
@@ -166,9 +226,47 @@ class ReadingCapability:
             )
         workspace_facts = self._workspace_facts(resolve_workspace_id(context))
         content = f"{playbook}\n\n{facts}"
+        if from_attachment:
+            # In chat no reader is open, and nothing else tells the model what
+            # the file covers. A compact map lets it see that a question is not
+            # about the document without reading (or opening) a page to check.
+            contents = self._contents_map(material_id)
+            if contents:
+                content += f"\n\n{contents}"
         if workspace_facts:
             content += f"\n\n{workspace_facts}"
         return PromptBlock(name="immersive_reading", content=content)
+
+    @staticmethod
+    def _contents_map(material_id: str) -> str:
+        """The document's outline, or the first line of each unit; "" on failure."""
+        try:
+            from deeptutor.reading import ReadingStore, render_outline
+
+            store = ReadingStore()
+            if store.outline(material_id):
+                return f"Contents:\n{_clip_lines(render_outline(store, material_id))}"
+            manifest = store.manifest(material_id)
+            rows = []
+            for locator in range(1, min(manifest.unit_count, CONTENTS_UNITS) + 1):
+                first = next(
+                    (
+                        line
+                        for line in store.unit_text(material_id, locator).splitlines()
+                        if line.strip()
+                    ),
+                    "",
+                )
+                if first:
+                    rows.append(f"- {manifest.unit} {locator}: {_clip(first, CONTENTS_LINE_CHARS)}")
+            if manifest.unit_count > CONTENTS_UNITS:
+                rows.append(f"- … {manifest.unit_count - CONTENTS_UNITS} more {manifest.unit}s")
+        except Exception:
+            logger.info("reading contents map unavailable", exc_info=True)
+            return ""
+        if not rows:
+            return ""
+        return f"Contents (first line of each {manifest.unit}):\n" + "\n".join(rows)
 
     @staticmethod
     def _workspace_facts(workspace_id: str) -> str:
@@ -347,7 +445,142 @@ class ReadingCapability:
             MATERIAL_KWARG: material_id,
             WORKSPACE_KWARG: workspace_id,
             BINDING_KWARG: binding,
+            CHAT_ATTACHED_KWARG: _chat_attached(context),
         }
+
+    # -- follow-through ---------------------------------------------------
+
+    def loop_starting(self, context: UnifiedContext, *, call_function: Any) -> None:
+        """Start the intent call beside the answer loop on a chat-attached turn.
+
+        It reads only the user's message, so it need not wait for the answer.
+        Started here it is usually back before the loop's first finish, which
+        lets ``finish_instruction`` send the loop back for the passage without
+        adding a provider round trip. Not awaited here: ``post_loop`` awaits or
+        cancels it, and a done-callback retrieves its outcome in case the loop
+        raises and ``post_loop`` never runs.
+        """
+        request = str(context.user_message or "").strip()
+        if not request or not _chat_attached(context):
+            return
+        from deeptutor.multi_user.learning_access import learning_material_allowed
+        from deeptutor.services.config.runtime_settings import lesson_flags
+
+        if not lesson_flags()["living_document"] or not learning_material_allowed(
+            resolve_material_id(context)
+        ):
+            return
+        from deeptutor.capabilities.reading.followthrough import (
+            REQUEST_SCHEMA,
+            request_messages,
+        )
+
+        task = asyncio.ensure_future(call_function(request_messages(request), REQUEST_SCHEMA))
+        task.add_done_callback(_retrieve_outcome)
+        context.extension("reading")[INTENT_TASK_KEY] = task
+
+    def finish_instruction(self, context: UnifiedContext, final_text: str) -> str:
+        """Send an explicit "show me" back once when the loop answers without showing.
+
+        Evidence before explanation: an answer written without the passage can
+        contradict it (measured: "the document does not contain a sentence that
+        defines it", then the follow-through showed that sentence). The loop
+        withdraws the rejected round and runs one more. Returns text at most once
+        per turn and never for an empty finish, because the loop fails the turn
+        on a second rejection or on any rejection of its forced finish. An intent
+        call still in flight, or one that failed, counts as no request.
+        """
+        try:
+            if not str(final_text or "").strip() or not _chat_attached(context):
+                return ""
+            reading = context.extension("reading")
+            binding = reading.get("tool_binding")
+            if reading.get(REDIRECTED_KEY) or (
+                isinstance(binding, dict) and binding.get(SHOWN_KEY)
+            ):
+                return ""
+            from deeptutor.capabilities.reading.followthrough import (
+                NOT_COMPUTED,
+                requested_action,
+            )
+
+            reply = _intent_reply(reading.get(INTENT_TASK_KEY))
+            if reply is NOT_COMPUTED:
+                return ""
+            action = requested_action(str(context.user_message or ""), reply)
+            if action not in REDIRECT_STEPS:
+                return ""
+            reading[REDIRECTED_KEY] = True
+            return REDIRECT_TEMPLATE.format(step=REDIRECT_STEPS[action])
+        except Exception:
+            logger.warning("document finish guard failed", exc_info=True)
+            return ""
+
+    async def post_loop(
+        self,
+        context: UnifiedContext,
+        stream: StreamBus,
+        *,
+        result: dict[str, Any],
+        call_function: Any,
+        dispatch_tool: Any,
+    ) -> None:
+        """After a completed plain-chat turn, make an explicit document request land.
+
+        Skipped in reading mode or a reading workspace, when the living-document
+        flag is off, when the loop did not complete, and when the turn already
+        showed a verified passage. Never raises: a failed follow-through leaves
+        the answer exactly as the loop wrote it. Always settles the early intent
+        call and records the turn's ledger.
+        """
+        del stream  # events go out through ``dispatch_tool``, on the loop's bus
+        outcome: dict[str, Any] | None = None
+        try:
+            outcome = await self._follow_through(
+                context, result, call_function=call_function, dispatch_tool=dispatch_tool
+            )
+        except Exception:
+            logger.warning("document follow-through failed", exc_info=True)
+        task = context.extension("reading").get(INTENT_TASK_KEY)
+        if task is not None and not task.done():
+            task.cancel()
+        try:
+            _record_ledger(context, outcome)
+        except Exception:
+            logger.warning("document turn ledger failed", exc_info=True)
+
+    async def _follow_through(
+        self,
+        context: UnifiedContext,
+        result: dict[str, Any],
+        *,
+        call_function: Any,
+        dispatch_tool: Any,
+    ) -> dict[str, Any] | None:
+        if not _chat_attached(context) or not (result or {}).get("completed"):
+            return None
+        binding = context.extension("reading").get("tool_binding")
+        if isinstance(binding, dict) and binding.get(SHOWN_KEY):
+            return None
+        from deeptutor.multi_user.learning_access import learning_material_allowed
+        from deeptutor.services.config.runtime_settings import lesson_flags
+
+        material_id = resolve_material_id(context)
+        if not lesson_flags()["living_document"] or not learning_material_allowed(material_id):
+            return None
+        from deeptutor.capabilities.reading.followthrough import follow_through
+
+        outcome = await follow_through(
+            context,
+            material_id=material_id,
+            answer=str((result or {}).get("response") or ""),
+            contents=await asyncio.to_thread(self._contents_map, material_id),
+            call_function=call_function,
+            dispatch_tool=dispatch_tool,
+            intent=await _settle_intent(context.extension("reading").get(INTENT_TASK_KEY)),
+        )
+        context.extension("reading")["followthrough"] = outcome
+        return outcome
 
     # -- seeds ------------------------------------------------------------
 
@@ -418,6 +651,13 @@ class ReadingCapability:
         question = (context.user_message or "").strip()
         if not material_id or len(question) < 3:
             return None
+        if _chat_attached(context):
+            # In chat this ran on every message, about the document or not, and
+            # handed the model a locator plus a quotable snippet: measured, the
+            # models' first move was reader_goto on that snippet even for "What
+            # is the capital of France?". The contents map in the system block
+            # orients the model; search_material finds passages on demand.
+            return None
 
         try:
             hits = await asyncio.to_thread(self._locate, material_id, question)
@@ -456,6 +696,84 @@ class ReadingCapability:
         ]
 
 
+def _chat_attached(context: UnifiedContext) -> bool:
+    """A material in plain chat: bound, no reading mode, no reading workspace.
+
+    Decided by where the turn runs, not by how the material got bound. A chat
+    turn that names the material itself (the chat document stage, a regenerate
+    replaying its request snapshot) is the same situation as one the executor
+    bound from an attachment, and gets the same chat-context behaviour.
+    """
+    meta = context.metadata or {}
+    return bool(
+        resolve_material_id(context)
+        and not meta.get(MODE_KEY)
+        and not resolve_workspace_id(context)
+    )
+
+
+def _retrieve_outcome(task: asyncio.Future) -> None:
+    """Mark a finished intent call's error as seen; ``post_loop`` may never run."""
+    if not task.cancelled():
+        task.exception()
+
+
+def _intent_reply(task: Any) -> Any:
+    """The intent call's reply if it finished cleanly, else ``NOT_COMPUTED``."""
+    from deeptutor.capabilities.reading.followthrough import NOT_COMPUTED
+
+    # cancelled() first: exception() and result() raise CancelledError, which
+    # is not an Exception and would escape the finish guard's handler.
+    if task is None or not task.done() or task.cancelled() or task.exception() is not None:
+        return NOT_COMPUTED
+    return task.result()
+
+
+async def _settle_intent(task: Any) -> Any:
+    """Wait briefly for an intent call still in flight; ``NOT_COMPUTED`` if it fails."""
+    from deeptutor.capabilities.reading.followthrough import NOT_COMPUTED
+
+    if task is None or task.cancelled():
+        return NOT_COMPUTED
+    try:
+        return await asyncio.wait_for(task, INTENT_WAIT_SECONDS)
+    except TimeoutError:
+        logger.info("document intent call still running after %ss", INTENT_WAIT_SECONDS)
+    except Exception:
+        logger.info("document intent call failed", exc_info=True)
+    return NOT_COMPUTED
+
+
+def _record_ledger(context: UnifiedContext, outcome: dict[str, Any] | None) -> None:
+    """Store and log what the turn did with the document: one line, no document text."""
+    from deeptutor.capabilities.reading.followthrough import (
+        ACTIONS,
+        NOT_COMPUTED,
+        requested_action,
+    )
+
+    reading = context.extension("reading")
+    reply = _intent_reply(reading.get(INTENT_TASK_KEY))
+    if reply is not NOT_COMPUTED:
+        intent = requested_action(str(context.user_message or ""), reply)
+    elif outcome is not None:
+        # The follow-through asked in-line; "unverified" still names the request.
+        intent = str(outcome.get("requested") or outcome.get("action") or "unknown")
+        intent = intent if intent in ("none", *ACTIONS) else "unknown"
+    else:
+        intent = "unknown"
+    binding = reading.get("tool_binding")
+    actions = list(binding.get(ACTIONS_KEY) or []) if isinstance(binding, dict) else []
+    ledger = {
+        "intent": intent,
+        "redirected": bool(reading.get(REDIRECTED_KEY)),
+        "actions": actions,
+        "followthrough": outcome,
+    }
+    reading["ledger"] = ledger
+    logger.info("document turn %s", json.dumps(ledger, separators=(",", ":"), default=str))
+
+
 def _as_int(value: Any) -> int:
     try:
         parsed = int(value)
@@ -477,6 +795,10 @@ def _timestamp(seconds: float) -> str:
     hours, remainder = divmod(total, 3600)
     minutes, secs = divmod(remainder, 60)
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
+
+
+def _clip_lines(text: str, limit: int = CONTENTS_CHARS) -> str:
+    return text if len(text) <= limit else text[: limit - 1].rsplit("\n", 1)[0] + "\n…"
 
 
 def _clip(text: str, limit: int) -> str:

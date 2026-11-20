@@ -38,6 +38,7 @@ from typing import Any
 
 from deeptutor.capabilities.reading._tool_base import (
     BINDING_KWARG,
+    CHAT_ATTACHED_KWARG,
     MATERIAL_KWARG,
     WORKSPACE_KWARG,
     _guard,
@@ -58,7 +59,16 @@ READING_TOOL_NAMES: tuple[str, ...] = (
     "view_figure",
     "reader_goto",
     "reader_annotate",
+    "reader_present",
 )
+
+# Shared UI-intent vocabulary (living-document design, TP2). Unknown values are
+# rejected by the tools rather than passed through to the client.
+EMPHASIS_VALUES: tuple[str, ...] = ("highlight", "underline", "outline")
+ZOOM_VALUES: tuple[str, ...] = ("fit_width", "fit_page", "passage")
+# Durable marks are stored annotation kinds; outline is a transient goto effect only.
+ANNOTATE_EMPHASIS_VALUES: tuple[str, ...] = ("highlight", "underline")
+PRESENTATION_VALUES: tuple[str, ...] = ("peek", "focused", "workspace", "minimized", "closed")
 
 _SEARCH_DEFAULT_LIMIT = 8
 _SEARCH_MAX_LIMIT = 20
@@ -282,8 +292,12 @@ class SearchMaterialTool(_ReadingToolBase):
         # verbatim produces a citation that does not match the document.
         lines.append(
             f"→ These are windowed snippets, not the source. Read the {unit}(s) "
-            "with read_material before quoting, then call reader_goto to show "
-            "the user the passage."
+            "with read_material before quoting"
+            + (
+                "; call reader_goto only if the user asked to see the passage."
+                if kwargs.get(CHAT_ATTACHED_KWARG)
+                else ", then call reader_goto to show the user the passage."
+            )
         )
 
         return ToolResult(
@@ -373,7 +387,14 @@ class ReadMaterialTool(_ReadingToolBase):
             _media_note, store, material_id, manifest.unit, rendered.locators
         )
         followup = (
-            "\n\n→ Now call reader_goto with the verbatim sentence you are "
+            # Plain chat: the document is not open, and opening it is the
+            # user's call. An unconditional "now call reader_goto" here opened
+            # it for general questions the playbook says to answer without it.
+            "\n\n→ If the user asked to see, find or be pointed to this passage, "
+            "call reader_goto with the verbatim sentence now; otherwise cite it in "
+            "prose as [p.N] without opening the document."
+            if kwargs.get(CHAT_ATTACHED_KWARG)
+            else "\n\n→ Now call reader_goto with the verbatim sentence you are "
             "about to cite, so the user sees it highlighted, and cite it in "
             + (
                 "prose with the exact [MM:SS] or [H:MM:SS] timestamp above."
@@ -411,12 +432,13 @@ class ReaderGotoTool(_ReadingToolBase):
         return ToolDefinition(
             name="reader_goto",
             description=(
-                "Scroll the user's reader to a specific locator and highlight "
-                "the passage you are talking about. Use it whenever you "
-                "reference a specific part of the document, so the user sees "
-                "what you are reading. Pass the exact quote you are referring "
-                "to — if it does not appear in the document the jump is "
-                "refused, so quote verbatim rather than paraphrasing."
+                "Show the user a passage of their document: the reader scrolls to "
+                "the locator and marks the quote. When to show a passage is set "
+                "by the reading guidance in the system prompt. Pass the exact "
+                "quote — if it does not appear in the document nothing is "
+                "marked, so quote verbatim rather than paraphrasing. Reading "
+                "text with read_material does not show it to the user; only "
+                "this tool does."
             ),
             parameters=[
                 ToolParameter(
@@ -433,12 +455,46 @@ class ReaderGotoTool(_ReadingToolBase):
                     ),
                     required=False,
                 ),
+                ToolParameter(
+                    name="emphasis",
+                    type="string",
+                    description="How the quote is marked. Default highlight.",
+                    required=False,
+                    enum=list(EMPHASIS_VALUES),
+                ),
+                ToolParameter(
+                    name="zoom",
+                    type="string",
+                    description="Optional zoom for the shown page.",
+                    required=False,
+                    enum=list(ZOOM_VALUES),
+                ),
+                ToolParameter(
+                    name="presentation",
+                    type="string",
+                    description=(
+                        "Optional size of the document view: peek (small inline "
+                        "preview), or focused (side panel) / workspace (wide), "
+                        "which open a panel — only when the user asked to see or "
+                        "open the document."
+                    ),
+                    required=False,
+                    enum=list(PRESENTATION_VALUES),
+                ),
             ],
         )
 
     @_guard
     async def execute(self, **kwargs: Any) -> ToolResult:
         from deeptutor.reading import unit_timestamps, verify_quote
+
+        options = _goto_options(kwargs)
+        if isinstance(options, ToolResult):
+            return options
+        if not options["presentation"] and kwargs.get(CHAT_ATTACHED_KWARG):
+            # In chat the document is not open: an unsized show is the inline
+            # peek, never a panel the model did not ask for.
+            options["presentation"] = "peek"
 
         material_id = self._material_id(kwargs)
         store = self._store()
@@ -456,7 +512,9 @@ class ReaderGotoTool(_ReadingToolBase):
 
         if not quote:
             # No claim to verify: a bare navigation request is honoured.
-            return _goto_result(material_id, locator, quote="", manifest=manifest, stamps=stamps)
+            return _goto_result(
+                material_id, locator, quote="", manifest=manifest, stamps=stamps, **options
+            )
 
         check = await asyncio.to_thread(verify_quote, store, material_id, locator, quote)
         if not check.verified:
@@ -476,6 +534,8 @@ class ReaderGotoTool(_ReadingToolBase):
                 manifest=manifest,
                 stamps=stamps,
                 unverified_quote=quote,
+                near=check.near,
+                **options,
             )
         target = check.found_locator or locator
         return _goto_result(
@@ -485,6 +545,51 @@ class ReaderGotoTool(_ReadingToolBase):
             manifest=manifest,
             stamps=stamps,
             corrected_from=locator if target != locator else None,
+            anchor=check.anchor,
+            also_on=check.also_on,
+            **options,
+        )
+
+
+class ReaderPresentTool(_ReadingToolBase):
+    """Change how the document is shown (minimise, close, expand) without navigating."""
+
+    name = "reader_present"
+
+    def get_definition(self) -> ToolDefinition:
+        return ToolDefinition(
+            name=self.name,
+            description=(
+                "Change how the user's document view is presented without moving "
+                "it: peek (small inline), focused (side panel), workspace (wide), "
+                "minimized or closed. Minimise or close it when the topic moves "
+                "on; expand it when the user wants to study the document."
+            ),
+            parameters=[
+                ToolParameter(
+                    name="state",
+                    type="string",
+                    description="The presentation state to switch to.",
+                    enum=list(PRESENTATION_VALUES),
+                ),
+            ],
+        )
+
+    @_guard
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        state = str(kwargs.get("state") or "").strip().lower()
+        if state not in PRESENTATION_VALUES:
+            return self._failure(
+                f"reader_present needs state to be one of: {', '.join(PRESENTATION_VALUES)}."
+            )
+        material_id = self._material_id(kwargs)
+        return ToolResult(
+            content=f"Document view set to {state}.",
+            metadata={
+                "material_id": material_id,
+                "reader_action": "present",
+                "presentation": state,
+            },
         )
 
 
@@ -501,7 +606,8 @@ class ReaderAnnotateTool(_ReadingToolBase):
                 "The mark persists, appears in the reader's annotation list, "
                 "and is included when the user exports their annotated file. "
                 "Use it when the user asks you to highlight, mark up or "
-                "annotate something — not for ordinary explanation."
+                "annotate something — not for ordinary explanation (use "
+                "reader_goto to point at a passage while explaining)."
             ),
             parameters=[
                 ToolParameter(
@@ -527,6 +633,20 @@ class ReaderAnnotateTool(_ReadingToolBase):
                     required=False,
                     enum=["yellow", "green", "blue", "pink", "purple"],
                 ),
+                ToolParameter(
+                    name="emphasis",
+                    type="string",
+                    description="How the mark is drawn. Default highlight.",
+                    required=False,
+                    enum=list(ANNOTATE_EMPHASIS_VALUES),
+                ),
+                ToolParameter(
+                    name="presentation",
+                    type="string",
+                    description="Optional size of the document view.",
+                    required=False,
+                    enum=list(PRESENTATION_VALUES),
+                ),
             ],
         )
 
@@ -534,6 +654,20 @@ class ReaderAnnotateTool(_ReadingToolBase):
     async def execute(self, **kwargs: Any) -> ToolResult:
         from deeptutor.reading import ANNOTATION_COLORS, Annotation, verify_quote
 
+        presentation = str(kwargs.get("presentation") or "").strip().lower()
+        if not presentation and kwargs.get(CHAT_ATTACHED_KWARG):
+            presentation = "peek"
+        if presentation and presentation not in PRESENTATION_VALUES:
+            return self._failure(
+                "reader_annotate: presentation must be one of "
+                f"{', '.join(PRESENTATION_VALUES)} (got {kwargs.get('presentation')!r})."
+            )
+        emphasis = str(kwargs.get("emphasis") or "highlight").strip().lower()
+        if emphasis not in ANNOTATE_EMPHASIS_VALUES:
+            return self._failure(
+                "reader_annotate: emphasis must be one of "
+                f"{', '.join(ANNOTATE_EMPHASIS_VALUES)} (got {kwargs.get('emphasis')!r})."
+            )
         material_id = self._material_id(kwargs)
         store = self._store()
         manifest = await asyncio.to_thread(store.manifest, material_id)
@@ -554,32 +688,46 @@ class ReaderAnnotateTool(_ReadingToolBase):
                 "Read the passage first and copy it exactly."
             )
         target = check.found_locator or locator
+        anchor = check.anchor
 
         colour = str(kwargs.get("color") or "").strip().lower()
         annotation = Annotation(
             annotation_id="",
             locator=target,
-            kind="highlight",
+            kind=emphasis,
             color=colour if colour in ANNOTATION_COLORS else "yellow",
             quote=quote,
             note=str(kwargs.get("note") or "").strip(),
             author="assistant",
         )
-        saved = await asyncio.to_thread(store.save_annotation, material_id, annotation)
+        saved, repeated = await asyncio.to_thread(
+            _save_mark, store, material_id, annotation, anchor
+        )
+        shown = anchor.display_text if anchor is not None else quote
 
         return ToolResult(
             content=(
-                f"Marked {manifest.unit} {target}: “{_ellipsis(quote, 80)}”"
+                f"{'Already marked' if repeated else 'Marked'} {manifest.unit} {target}: "
+                f"“{_ellipsis(shown, 80)}”"
                 f"{f' — {saved.note}' if saved.note else ''}"
+                f"{_ambiguity_note(anchor, check.also_on, manifest.unit)}"
             ),
             metadata={
                 "material_id": material_id,
+                "material_revision": manifest.revision,
                 "reader_action": "annotate",
                 "annotation": saved.to_dict(),
                 # Marking is also a reason to look: carry the jump so the client
                 # can reveal the mark it just made without a second tool call.
                 "locator": target,
-                "quote": quote,
+                "quote": shown,
+                # Same chat-stage vocabulary as reader_goto. Saving only
+                # succeeds when the quote verified.
+                "verified": True,
+                "emphasis": emphasis,
+                "material": _material_summary(manifest),
+                **_grounding(material_id, manifest, anchor),
+                **({"presentation": presentation} if presentation else {}),
             },
         )
 
@@ -593,6 +741,12 @@ def _goto_result(
     stamps: dict[int, str] | None = None,
     corrected_from: int | None = None,
     unverified_quote: str = "",
+    emphasis: str = "highlight",
+    zoom: str = "",
+    presentation: str = "",
+    anchor: Any = None,
+    also_on: tuple[int, ...] = (),
+    near: Any = None,
 ) -> ToolResult:
     stamp = (stamps or {}).get(locator, "")
     where = f"{manifest.unit} {locator}" + (f" [{stamp}]" if stamp else "")
@@ -610,17 +764,144 @@ def _goto_result(
             "verbatim in the document. To highlight a passage, pass the text "
             "exactly as the document writes it, in its own language"
         )
-    return ToolResult(
-        content=f"Reader moved to {where}{note}.",
-        metadata={
-            "material_id": material_id,
-            "material_revision": manifest.revision,
-            "reader_action": "goto",
-            "locator": locator,
-            "quote": quote,
-            "corrected_from": corrected_from,
-        },
+    verified = bool(quote)
+    if verified:
+        outcome = f" The quote was verified and is shown with {emphasis}."
+        outcome += _ambiguity_note(anchor, also_on, manifest.unit)
+    elif unverified_quote:
+        outcome = " The quote was NOT verified: nothing is highlighted."
+        if near is not None:
+            # The document's own words from where the quote stopped matching:
+            # what the model needs in order to quote it as written.
+            outcome += (
+                f" This {manifest.unit} reads: “{_ellipsis(near.matched, 120)} "
+                f"{_ellipsis(near.continues, 90)}”."
+            )
+    else:
+        outcome = " No quote was given: nothing is highlighted."
+    metadata: dict[str, Any] = {
+        "material_id": material_id,
+        "material_revision": manifest.revision,
+        "reader_action": "goto",
+        "locator": locator,
+        # What the reader shows is the document's wording, not the model's.
+        "quote": (anchor.display_text if anchor is not None else quote) if verified else "",
+        "corrected_from": corrected_from,
+        "verified": verified,
+        "emphasis": emphasis,
+        "material": _material_summary(manifest),
+        **_grounding(material_id, manifest, anchor if verified else None),
+    }
+    if zoom:
+        metadata["zoom"] = zoom
+    if presentation:
+        metadata["presentation"] = presentation
+    return ToolResult(content=f"Reader moved to {where}{note}.{outcome}", metadata=metadata)
+
+
+def _grounding(material_id: str, manifest: Any, anchor: Any) -> dict[str, Any]:
+    """How firmly a shown passage is tied to the source, and where exactly.
+
+    ``located``  the server found the words and the rectangles to draw;
+    ``text``     the words are in the unit, but it has no page geometry;
+    ``none``     nothing was verified, so nothing may be marked.
+
+    The ``id`` names the evidence itself (material, revision, range), so two
+    actions on the same passage can be told from two passages.
+    """
+    if anchor is None:
+        return {"grounding": "none"}
+    row = anchor.to_metadata()
+    row["id"] = (
+        f"{material_id[:12]}:{manifest.revision}:{anchor.locator}:{anchor.start}-{anchor.end}"
     )
+    return {"grounding": "located" if anchor.located else "text", "anchor": row}
+
+
+def _ambiguity_note(anchor: Any, also_on: tuple[int, ...], unit: str) -> str:
+    """Tell the model when its quote did not pick out one place."""
+    if anchor is None:
+        return ""
+    note = ""
+    if anchor.continuation is not None:
+        note += f" It runs on to {unit} {anchor.continuation.locator}."
+    if anchor.occurrences > 1:
+        note += (
+            f" This wording appears {anchor.occurrences} times on this {unit} and the "
+            "first is marked; quote more of the sentence to mark a different one."
+        )
+    if also_on:
+        listed = ", ".join(str(at) for at in also_on[:6])
+        note += f" The same wording is also on {unit} {listed}."
+    return note
+
+
+def _save_mark(store: Any, material_id: str, annotation: Any, anchor: Any) -> tuple[Any, bool]:
+    """Save an agent mark with its geometry and selectors; (saved, already_there).
+
+    The range and the document's words make the mark durable; the rectangles
+    are what the reader paints after a reload. Marking the same passage the
+    same way twice returns the existing mark.
+    """
+    from dataclasses import replace
+
+    from deeptutor.reading import ReadingError
+    from deeptutor.reading.models import MAX_TEXT_SELECTOR_CHARS, TextPositionSelector
+
+    if anchor is None:
+        return store.save_annotation(material_id, annotation), False
+    for existing in store.annotations(material_id):
+        if (
+            existing.author == "assistant"
+            and existing.locator == annotation.locator
+            and existing.kind == annotation.kind
+            and any(
+                isinstance(selector, TextPositionSelector)
+                and (selector.start, selector.end) == (anchor.start, anchor.end)
+                for selector in existing.selectors
+            )
+        ):
+            return existing, True
+    grounded = replace(annotation, quote=anchor.text, rects=anchor.rects)
+    if anchor.end - anchor.start <= MAX_TEXT_SELECTOR_CHARS:
+        try:
+            return (
+                store.save_annotation(material_id, replace(grounded, selectors=anchor.selectors())),
+                False,
+            )
+        except ReadingError:
+            # The store re-derives selectors against the unit text; a range it
+            # will not accept still leaves a mark with geometry.
+            pass
+    return store.save_annotation(material_id, grounded), False
+
+
+def _material_summary(manifest: Any) -> dict[str, Any]:
+    return {
+        "title": manifest.title,
+        "filename": manifest.filename,
+        "kind": manifest.render_mode,
+        "unit_count": manifest.unit_count,
+    }
+
+
+def _goto_options(kwargs: dict[str, Any]) -> dict[str, str] | ToolResult:
+    """Validate the optional presentation parameters of ``reader_goto``."""
+    out: dict[str, str] = {}
+    for key, allowed, default in (
+        ("emphasis", EMPHASIS_VALUES, "highlight"),
+        ("zoom", ZOOM_VALUES, ""),
+        ("presentation", PRESENTATION_VALUES, ""),
+    ):
+        raw = kwargs.get(key)
+        value = str(raw).strip().lower() if raw not in (None, "") else default
+        if value and value not in allowed:
+            return ToolResult(
+                content=f"reader_goto: {key} must be one of {', '.join(allowed)} (got {raw!r}).",
+                success=False,
+            )
+        out[key] = value
+    return out
 
 
 def _clamp_int(value: Any, default: int, low: int, high: int) -> int:
@@ -660,12 +941,14 @@ READING_TOOL_TYPES: tuple[type[BaseTool], ...] = (
     ViewFigureTool,
     ReaderGotoTool,
     ReaderAnnotateTool,
+    ReaderPresentTool,
 )
 
 
 __all__ = [
     "MATERIAL_KWARG",
     "BINDING_KWARG",
+    "CHAT_ATTACHED_KWARG",
     "READING_TOOL_NAMES",
     "READING_TOOL_TYPES",
     "MaterialOutlineTool",
@@ -675,6 +958,7 @@ __all__ = [
     "ViewFigureTool",
     "ReaderAnnotateTool",
     "ReaderGotoTool",
+    "ReaderPresentTool",
     "SearchMaterialTool",
     "WORKSPACE_KWARG",
 ]

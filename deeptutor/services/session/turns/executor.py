@@ -64,6 +64,19 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+async def _drop_bound_material_sources(inventory: Any, session_id: str, material_id: str) -> None:
+    """Living document: a PDF bound as the turn's reading material belongs to the
+    reading tools. Listed as an attached source too, it woke the explore_context
+    pre-pass, which answered ahead of the loop and told it not to reopen the
+    file, so explicit "show me" requests ended without reader_goto."""
+    if not material_id:
+        return
+    from deeptutor.reading.attachments import material_attachment_ids
+
+    ids = await material_attachment_ids(session_id, material_id)
+    inventory.discard({f"at-{attachment_id}" for attachment_id in ids})
+
+
 class TurnExecutor:
     if TYPE_CHECKING:
         store: SessionStoreProtocol
@@ -424,6 +437,23 @@ class TurnExecutor:
                 on_progress=_attachment_progress,
             )
 
+            # Living document: a plain chat turn with a PDF in the session
+            # mounts the reading tools on it. Failure never fails the turn.
+            reading_bound_from_attachment = False
+            if (capability_name or "") in {"", "chat"} and workspace_mode != "immersive_reading":
+                from deeptutor.reading.attachments import bind_session_pdf
+
+                bound_id = await bind_session_pdf(
+                    session_id,
+                    explicit=bool(
+                        _reading_material_id(payload.get("reading_material_id"))
+                        or _reading_workspace_id(payload.get("reading_workspace_id"))
+                    ),
+                )
+                if bound_id:
+                    payload = {**payload, "reading_material_id": bound_id}
+                    reading_bound_from_attachment = True
+
             # Immersive reading: the page the user is currently looking at
             # rides along as image attachments, so a vision model sees what
             # the question is about. A drawn page (vector diagram — common in
@@ -665,6 +695,11 @@ class TurnExecutor:
                     fresh_partner_group_references=partner_group_references,
                     fresh_reading_references=reading_references,
                     language=str(payload.get("language", "en") or "en"),
+                )
+                await _drop_bound_material_sources(
+                    inventory,
+                    session_id,
+                    _reading_material_id(payload.get("reading_material_id")),
                 )
                 source_manifest_text, source_index = render_manifest(inventory)
                 effective_user_message = raw_user_content
@@ -1053,6 +1088,7 @@ class TurnExecutor:
                     "reading_workspace_id": _reading_workspace_id(
                         payload.get("reading_workspace_id")
                     ),
+                    "reading_bound_from_attachment": reading_bound_from_attachment,
                     "immersive_reading_mode": workspace_mode == WORKSPACE_MODE_READING,
                     "reading_viewport": _reading_viewport(payload.get("reading_viewport")),
                     "book_context": book_context,

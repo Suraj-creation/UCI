@@ -54,6 +54,8 @@ class LessonExperienceFlags(BaseModel):
     interactive: bool = False
     # Typed lesson figures: opt-in, and only reported while the reader is on.
     figures: bool = False
+    # Chat PDF attachments open as reading materials (living document).
+    living_document: bool = True
 
 
 class SessionStoreCapabilities(BaseModel):

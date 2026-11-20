@@ -79,6 +79,7 @@ from deeptutor.services.llm.request_compat import (
     is_transient_transport_error,
     logged_error_text,
 )
+from deeptutor.services.llm.request_trace import trace_provider_request
 from deeptutor.services.llm.usage_frame import usage_breakdown
 from deeptutor.services.llm.utils import unreachable_endpoint_hint
 from deeptutor.services.session.provider_response_state import (
@@ -1190,6 +1191,12 @@ class AgentLoop:
                 else "auto"
             )
         forced_tool_choice = isinstance(kwargs.get("tool_choice"), dict)
+        trace_provider_request(
+            kind=f"answer_{call_kind}",
+            request=kwargs,
+            turn_id=str((self.context.metadata or {}).get("turn_id") or ""),
+            session_id=self.context.session_id,
+        )
         self._request_tools = tool_schemas
         from deeptutor.services.llm.request_cache import compare_requests, fingerprint_request
 

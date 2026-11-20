@@ -101,6 +101,13 @@ class SourceInventory:
         if entry.fresh and not existing.fresh:
             self.entries[existing_pos] = entry
 
+    def discard(self, sids: set[str]) -> None:
+        """Drop entries another owner serves (e.g. a PDF bound as a reading material)."""
+        if not sids:
+            return
+        self.entries = [e for e in self.entries if e.sid not in sids]
+        self._index = {e.sid: pos for pos, e in enumerate(self.entries)}
+
     def is_empty(self) -> bool:
         return not self.entries
 

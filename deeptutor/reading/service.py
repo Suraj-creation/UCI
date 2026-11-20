@@ -17,8 +17,18 @@ from dataclasses import dataclass
 import re
 from typing import Sequence
 
+from deeptutor.reading.evidence import (
+    EvidenceAnchor,
+    NearMiss,
+    anchor_across_units,
+    anchor_in_unit,
+    clean_quote,
+    find_spans,
+    near_miss,
+    page_chars,
+)
 from deeptutor.reading.models import MaterialManifest, OutlineEntry, ReadingError
-from deeptutor.reading.search import SearchResult, locate_quote, search_units
+from deeptutor.reading.search import SearchResult, search_units
 from deeptutor.reading.store import MAX_READ_CHARS, ReadingStore
 
 # How many locators one read may request. Guards the context budget before any
@@ -53,6 +63,13 @@ class QuoteCheck:
     locator: int
     quote: str
     found_locator: int | None = None
+    # Where it is, when verified: the range, the source's words, the geometry.
+    anchor: EvidenceAnchor | None = None
+    # Other locators carrying the same words, when the claimed one did not.
+    also_on: tuple[int, ...] = ()
+    # Unverified only: the part of the quote that is on the claimed locator,
+    # and how the document continues from there.
+    near: NearMiss | None = None
 
     @property
     def moved(self) -> bool:
@@ -159,19 +176,61 @@ def verify_quote(store: ReadingStore, material_id: str, locator: int, quote: str
     otherwise yank the user's viewport to an arbitrary page. When the quote
     turns out to live elsewhere, the real locator is reported so the caller can
     correct the jump instead of cancelling it.
+
+    A verified result carries an :class:`EvidenceAnchor`: the character range,
+    the document's own words and, for a PDF, the rectangles to draw. The
+    verdict and the geometry come from the same match (see ``evidence``).
     """
     manifest = store.manifest(material_id)
-    text = (quote or "").strip()
+    text = clean_quote(quote)
     if not text:
         return QuoteCheck(verified=False, locator=locator, quote="")
-    if 1 <= locator <= manifest.unit_count:
-        if locate_quote(store.unit_text(material_id, locator), text) >= 0:
-            return QuoteCheck(verified=True, locator=locator, quote=text, found_locator=locator)
-    found = search_units(store.iter_units(material_id), text, limit=1)
-    if found.hits and found.mode in ("exact", "normalised"):
-        hit = found.hits[0]
-        return QuoteCheck(verified=True, locator=locator, quote=text, found_locator=hit.locator)
-    return QuoteCheck(verified=False, locator=locator, quote=text)
+    raw = store.raw_path(material_id)
+    in_range = 1 <= locator <= manifest.unit_count
+
+    def anchored(at: int) -> EvidenceAnchor | None:
+        return anchor_in_unit(
+            store.unit_text(material_id, at), text, locator=at, page=page_chars(raw, at)
+        )
+
+    if in_range:
+        anchor = anchored(locator)
+        if anchor is None and locator < manifest.unit_count:
+            anchor = anchor_across_units(
+                store.unit_text(material_id, locator),
+                store.unit_text(material_id, locator + 1),
+                text,
+                locator=locator,
+                page=page_chars(raw, locator),
+                next_page=page_chars(raw, locator + 1),
+            )
+        if anchor is not None:
+            return QuoteCheck(
+                verified=True, locator=locator, quote=text, found_locator=locator, anchor=anchor
+            )
+
+    # Not where it was claimed. Every unit that carries the words is a
+    # candidate; the nearest to the claim is the likeliest one meant, and the
+    # others are reported rather than silently passed over.
+    elsewhere = [
+        at
+        for at, unit in store.iter_units(material_id)
+        if at != locator and find_spans(unit, text)[0]
+    ]
+    if elsewhere:
+        target = min(elsewhere, key=lambda at: (abs(at - locator), at))
+        anchor = anchored(target)
+        if anchor is not None:
+            return QuoteCheck(
+                verified=True,
+                locator=locator,
+                quote=text,
+                found_locator=target,
+                anchor=anchor,
+                also_on=tuple(at for at in elsewhere if at != target),
+            )
+    near = near_miss(store.unit_text(material_id, locator), text) if in_range else None
+    return QuoteCheck(verified=False, locator=locator, quote=text, near=near)
 
 
 def unit_timestamps(store: ReadingStore, manifest: MaterialManifest) -> dict[int, str]:
@@ -238,6 +297,7 @@ def material_summary(manifest: MaterialManifest) -> str:
 
 
 __all__ = [
+    "EvidenceAnchor",
     "MAX_LOCATORS_PER_READ",
     "MAX_OUTLINE_ROWS",
     "QuoteCheck",

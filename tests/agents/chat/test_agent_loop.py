@@ -1036,6 +1036,170 @@ async def test_finish_first_round_no_tools(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 @pytest.mark.asyncio
+async def test_reading_show_request_answered_unseen_gets_one_more_round(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A chat-attached "show me" that finishes without a shown passage is sent back once.
+
+    The intent call starts with the loop; by the first finish it knows the user
+    asked to see the passage, so that answer is withdrawn and the loop runs
+    another round instead of letting a contradicting answer stand.
+    """
+    from deeptutor.capabilities.reading import MATERIAL_ID_KEY
+    from deeptutor.services.config import runtime_settings
+
+    monkeypatch.setattr(runtime_settings, "lesson_flags", lambda: {"living_document": True})
+    forced: list[str] = []
+
+    async def _forced(_context, _messages, schema, **kwargs):
+        name = schema["function"]["name"]
+        forced.append(f"{kwargs.get('kind', 'post_loop')}_{name}")
+        if name == "document_request":
+            return {"request_words": "Show me", "action": "highlight"}
+        return None
+
+    client = _ScriptedChatClient(
+        [
+            [_llm_chunk(content="The document does not define it.")],
+            [_llm_chunk(content="Page 3 defines it.")],
+        ]
+    )
+    scripted_create = client.chat.completions.create
+
+    async def _create(**kwargs):
+        # A real provider stream suspends; the scripted one never does, so
+        # without this yield the intent task could not run before the finish.
+        await asyncio.sleep(0)
+        return await scripted_create(**kwargs)
+
+    client.chat.completions.create = _create
+    pipeline = AgenticChatPipeline(language="en")
+    pipeline.registry = _Registry()
+    monkeypatch.setattr(pipeline, "_compose_enabled_tools", lambda _context: [])
+    monkeypatch.setattr(pipeline, "_build_openai_client", lambda: client)
+    monkeypatch.setattr(pipeline, "_forced_function_call", _forced)
+
+    context = UnifiedContext(
+        session_id="s1",
+        user_message="Show me where it defines episodic memory.",
+        metadata={MATERIAL_ID_KEY: "missing-material"},
+    )
+    events = await _run(pipeline, context)
+
+    assert client.call_count == 2
+    redirect = client.calls[1]["messages"][-1]
+    assert redirect["role"] == "user" and "reader_goto" in redirect["content"]
+    assert _result(events).metadata["completed"] is True
+    assert "Page 3 defines it." in _answer_text(events)
+    assert "does not define it" not in _answer_text(events)
+    # The safety net reused the early intent instead of asking again.
+    # It is traced as a loop-start call, not a post-loop one.
+    assert [name for name in forced if name.endswith("document_request")] == [
+        "loop_start_document_request"
+    ]
+    ledger = context.extension("reading")["ledger"]
+    assert ledger["intent"] == "highlight" and ledger["redirected"] is True
+
+
+class _FinishGuard:
+    """A loop capability that only guards the finish, with scripted replies."""
+
+    owned_tools: tuple[str, ...] = ()
+
+    def __init__(self, name: str, *replies: str, advisory: bool = False) -> None:
+        self.name = name
+        self.replies = list(replies)
+        self.seen: list[str] = []
+        if advisory:
+            self.finish_instruction_advisory = True
+
+    def system_block(self, context, *, language, prompts):
+        return None
+
+    def pre_loop_seed(self, context: UnifiedContext) -> str:
+        return ""
+
+    def augment_kwargs(self, tool_name, kwargs, context):
+        return kwargs
+
+    def finish_instruction(self, context: UnifiedContext, final_text: str) -> str:
+        self.seen.append(final_text)
+        return self.replies.pop(0) if self.replies else ""
+
+
+def _guarded_pipeline(monkeypatch, client, *guards) -> AgenticChatPipeline:
+    pipeline = AgenticChatPipeline(language="en")
+    pipeline.registry = _Registry()
+    monkeypatch.setattr(pipeline, "_compose_enabled_tools", lambda _context: [])
+    monkeypatch.setattr(pipeline, "_build_openai_client", lambda: client)
+    monkeypatch.setattr(pipeline, "_active_loop_capabilities", lambda _context: guards)
+    return pipeline
+
+
+def test_reading_finish_guard_is_advisory() -> None:
+    from deeptutor.capabilities.reading import ReadingCapability
+
+    assert ReadingCapability.finish_instruction_advisory is True
+
+
+def test_hard_finish_guard_wins_and_advisory_is_not_asked(monkeypatch) -> None:
+    advisory = _FinishGuard("reading", "show it first", advisory=True)
+    hard = _FinishGuard("subagent", "consult first")
+    pipeline = _guarded_pipeline(monkeypatch, None, advisory, hard)
+    context = UnifiedContext(session_id="s1", user_message="Hi")
+
+    assert pipeline._capability_finish_instruction(context, "An answer.") == "consult first"
+    assert advisory.seen == []
+
+
+def test_advisory_finish_guard_is_never_asked_by_the_forced_finish(monkeypatch) -> None:
+    advisory = _FinishGuard("reading", "show it first", advisory=True)
+    pipeline = _guarded_pipeline(monkeypatch, None, advisory)
+    context = UnifiedContext(session_id="s1", user_message="Hi")
+
+    assert pipeline._capability_finish_instruction(context, "") == ""
+    assert advisory.seen == []
+
+
+@pytest.mark.asyncio
+async def test_advisory_guard_cannot_reject_after_a_hard_redirect(monkeypatch) -> None:
+    """Finish 1 is redirected by a hard guard; reading would fire on finish 2 but is skipped."""
+    hard = _FinishGuard("subagent", "consult first")
+    advisory = _FinishGuard("reading", "show it first", "show it first", advisory=True)
+    client = _ScriptedChatClient(
+        [[_llm_chunk(content="First answer.")], [_llm_chunk(content="Second answer.")]]
+    )
+    pipeline = _guarded_pipeline(monkeypatch, client, hard, advisory)
+
+    events = await _run(pipeline, UnifiedContext(session_id="s1", user_message="Hi"))
+
+    assert client.call_count == 2
+    assert client.calls[1]["messages"][-1]["content"] == "consult first"
+    assert advisory.seen == []
+    assert _result(events).metadata["completed"] is True
+    assert "Second answer." in _answer_text(events)
+
+
+@pytest.mark.asyncio
+async def test_advisory_redirect_then_a_clean_finish_completes(monkeypatch) -> None:
+    hard = _FinishGuard("subagent")
+    advisory = _FinishGuard("reading", "show it first", "show it first", advisory=True)
+    client = _ScriptedChatClient(
+        [[_llm_chunk(content="First answer.")], [_llm_chunk(content="Second answer.")]]
+    )
+    pipeline = _guarded_pipeline(monkeypatch, client, hard, advisory)
+
+    events = await _run(pipeline, UnifiedContext(session_id="s1", user_message="Hi"))
+
+    assert client.call_count == 2
+    assert client.calls[1]["messages"][-1]["content"] == "show it first"
+    # Asked once; on finish 2 the redirect is spent, so it is not asked again.
+    assert advisory.seen == ["First answer."] and hard.seen == ["First answer.", "Second answer."]
+    assert _result(events).metadata["completed"] is True
+    assert "Second answer." in _answer_text(events)
+
+
+@pytest.mark.asyncio
 async def test_finish_round_persists_provider_response_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
