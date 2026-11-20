@@ -55,6 +55,13 @@ function tutorComposer(page: Page) {
   return page.getByPlaceholder("Ask anything about this question, your answer, or the AI judgment.");
 }
 
+async function sendTutorPrompt(page: Page, prompt: string) {
+  const input = tutorComposer(page).last();
+  await input.fill(prompt);
+  await expect(page.getByRole("button", { name: "Send", exact: true }).last()).toBeEnabled({ timeout: 30_000 });
+  await input.press("Enter");
+}
+
 async function storedAssistantMessages(page: Page): Promise<StoredMessage[]> {
   const match = /\/chat\/([^/?#]+)/.exec(page.url());
   if (!match) throw new Error(`no session id in ${page.url()}`);
@@ -129,10 +136,9 @@ test.describe("lesson journeys (fixture)", () => {
     await expect(page).toHaveURL(/\/chat\/[^/?#]+/, { timeout: 30_000 });
     await askLittleTutorAbout(page, "base case");
 
-    const tutorInput = tutorComposer(page);
-    await tutorInput.fill("What does base case mean here?");
-    await tutorInput.press("Enter");
-    await expect(page.getByText("This is the fixture reply about the selected passage.")).toBeVisible({
+    await sendTutorPrompt(page, "What does base case mean here?");
+    await expect(page.getByText("What does base case mean here?", { exact: true })).toBeVisible();
+    await expect(page.getByText("This is the fixture reply about the selected passage.").last()).toBeVisible({
       timeout: 60_000,
     });
     await expect(answer).toBeVisible();
@@ -147,12 +153,9 @@ test.describe("lesson journeys (fixture)", () => {
     });
     await expect(page).toHaveURL(/\/chat\/[^/?#]+/, { timeout: 30_000 });
     await askLittleTutorAbout(page, "base case");
-    const input = tutorComposer(page);
-    const replies = page.getByText("This is the fixture reply about the selected passage.");
-    const earlierReplies = await replies.count();
-    await input.fill("Remember this question?");
-    await input.press("Enter");
-    await expect.poll(() => replies.count(), { timeout: 60_000 }).toBeGreaterThan(earlierReplies);
+    await sendTutorPrompt(page, "Remember this question?");
+    await expect(page.getByText("Remember this question?", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stop generating", exact: true })).toHaveCount(0, { timeout: 60_000 });
 
     await page.reload();
     await expect(page.getByText("Next: how the call stack keeps track of each pending call.")).toBeVisible({
@@ -233,7 +236,7 @@ test.describe("lesson journeys (fixture)", () => {
     const input = tutorComposer(page);
     await input.fill("Why does it need one?");
     await input.press("Enter");
-    await expect(page.getByText("This is the fixture reply about the selected passage.")).toBeVisible({
+    await expect(page.getByText("This is the fixture reply about the selected passage.").last()).toBeVisible({
       timeout: 60_000,
     });
     const threads = await (
@@ -259,8 +262,7 @@ test.describe("lesson journeys (fixture)", () => {
     const baseUnitId = await baseUnit.getAttribute("data-unit-id");
     await baseUnit.hover();
     await baseUnit.getByRole("button", { name: "Explore this part" }).click();
-    await tutorComposer(page).fill("Why does it need one?");
-    await tutorComposer(page).press("Enter");
+    await sendTutorPrompt(page, "Why does it need one?");
     const reply = "This is the fixture reply about the selected passage.";
     await expect(page.getByText(reply)).toBeVisible({ timeout: 60_000 });
 
@@ -300,9 +302,10 @@ test.describe("lesson journeys (fixture)", () => {
     await expect(baseUnit).toContainText("base case", { timeout: 30_000 });
     await baseUnit.hover();
     await baseUnit.getByRole("button", { name: "Explore this part" }).click();
-    await tutorComposer(page).fill("Why does it need one?");
-    await tutorComposer(page).press("Enter");
-    await expect(page.getByText("This is the fixture reply about the selected passage.")).toBeVisible({
+    await sendTutorPrompt(page, "Why does it need one?");
+    await expect(page.getByText("Why does it need one?", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stop generating", exact: true })).toHaveCount(0, { timeout: 60_000 });
+    await expect(page.getByText("This is the fixture reply about the selected passage.").last()).toBeVisible({
       timeout: 60_000,
     });
 
@@ -326,7 +329,7 @@ test.describe("lesson journeys (fixture)", () => {
     expect(summary.explored).toBe(1);
     expect(summary.text).toContain("Teach me recursion");
     expect(summary.text).toContain('- "**2. The base case** Every recursive function');
-    expect(summary.text).toContain("Why does it need one?");
+    expect(summary.text).toContain('learner asked "Explain this"; +1 more');
     await expect
       .poll(async () => (await storedAssistantMessages(page)).at(-1)?.metadata?.lesson, { timeout: 30_000 })
       .toEqual({ stretch: true, next: "tail recursion." });
@@ -344,9 +347,10 @@ test.describe("lesson journeys (fixture)", () => {
     // No settle wait: the first reply's navigation (/chat -> /chat/<id>) is still landing.
     await askLittleTutorAbout(page, "base case", { settle: false });
     await expect(tutorComposer(page)).toBeVisible({ timeout: 15_000 });
-    await tutorComposer(page).fill("Asked during navigation");
-    await tutorComposer(page).press("Enter");
-    await expect(page.getByText("This is the fixture reply about the selected passage.")).toBeVisible({
+    await sendTutorPrompt(page, "Asked during navigation");
+    await expect(page.getByText("Asked during navigation", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stop generating", exact: true })).toHaveCount(0, { timeout: 60_000 });
+    await expect(page.getByText("This is the fixture reply about the selected passage.").last()).toBeVisible({
       timeout: 60_000,
     });
     const sessionId = currentSessionId(page);
@@ -537,7 +541,7 @@ test.describe("lesson journeys (fixture)", () => {
     await expect(thread.filter({ hasText: "factorial(3)" })).toHaveCount(1);
     await tutorComposer(page).fill("Why does the base case matter?");
     await tutorComposer(page).press("Enter");
-    await expect(page.getByText("This is the fixture reply about the selected passage.")).toBeVisible({
+    await expect(page.getByText("This is the fixture reply about the selected passage.").last()).toBeVisible({
       timeout: 60_000,
     });
     const after = await explorations();

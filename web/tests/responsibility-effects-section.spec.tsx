@@ -21,6 +21,11 @@ import { availability, owner, parentId, summary } from './fixtures/responsibilit
 import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
 import enApp from '@/locales/en/app.json'
 
+// The receipt tests exercise command state and content. Tooltip overlays have their own suite.
+vi.mock('@/shared/ui/Tooltip', () => ({
+  Tooltip: ({ children }: { children: React.ReactNode }) => children,
+}))
+
 let language = createInstance()
 let currentDetail = effectDetail()
 let currentView = effectsView()
@@ -356,8 +361,8 @@ it('keeps a late native no-apply proof unresolved after the qualified owner beco
     first.unmount()
     live = true
     mount()
-    await vi.advanceTimersByTimeAsync(0)
   })
+  await flush()
   expect(screen.getByText(word('receiptPending'))).toBeTruthy()
   expect(screen.getByRole('button', { name: word('newAction') })).toBeDisabled()
   expect(posts).toHaveLength(1)
