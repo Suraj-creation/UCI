@@ -81,6 +81,21 @@ Observed direct importing consumers in the analyzed platform/domain scope: [deep
 - The host deliberately sets `has_sources=False`: source reading belongs to the explore_context pre-pass. Partner turns force partner_read/partner_memorize/partner_search and suppress read_memory/write_memory.
 - Generation tools without usable configuration are removed after composition. workspace_export is appended when lookup finds it, in addition to the four baseline workspace tools.
 
+### Post-loop hooks
+
+- Finish guards. `_capability_finish_instruction(context, final_text)` asks the active capabilities' optional `finish_instruction` and returns the first non-empty instruction. The loop allows one redirect per turn and fails the turn on a second, or on any instruction for the forced finish (`final_text == ""`). A capability with `finish_instruction_advisory = True` has its own safety net and must never cost a turn, so:
+  - non-advisory (hard) guards are asked first; advisory guards are asked only when none of them returned text
+  - advisory guards are never asked for an empty `final_text`
+  - advisory guards are skipped once any instruction was returned this turn (`finish_guard.returned` on the context's extension state)
+  - an advisory guard can therefore cause the one redirect, never the rejection, and never takes the redirect a hard guard needed
+- Just before `AgentLoop.run`, `AgentPipeline.run` calls `_capability_loop_starting`. Each active loop capability with an optional sync `loop_starting(context, *, call_function)` is called with the same `call_function` as `post_loop`; it may start a background task but never awaits one. Its `call_function` traces as `loop_start_<function>`. One that raises is logged and skipped.
+- After `AgentLoop.run` returns, `AgentPipeline.run` calls `_capability_post_loop`. Each active loop capability with an optional `post_loop(context, stream, *, result, call_function, dispatch_tool)` is awaited; one that raises is logged and skipped.
+- `call_function(messages, schema)` is `_forced_function_call`:
+  - one non-streamed request with `tools=[schema]` and `tool_choice` pinned to that function
+  - returns the parsed arguments, or `None` when the binding has no native tool calling
+  - the request is traced as `<kind>_<function>`; `kind` defaults to `post_loop`
+- `dispatch_tool(name, args)` is `_dispatch_post_loop_tool`. It goes through `_dispatch_tool_calls`, so kwargs are augmented and `tool_call`/`tool_result` events are emitted on the turn bus before DONE, the same as a loop round. It returns the tool's result metadata.
+
 ## Side Effects
 
 - Creates turn output directories/provider clients, reads KB manifests and scoped stores, calls models/tools, waits on durable user interaction and emits result/trace/budget events.

@@ -208,7 +208,7 @@ flags are activated by this slice.
 
 ## Key files
 
-This contract owns 32 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
+This contract owns 33 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
 
 | Source file | Declared boundary |
 | --- | --- |
@@ -231,6 +231,7 @@ This contract owns 32 eligible files, including nested modules/assets listed bel
 | `web/features/chat/messages/index.ts` | Re-export facade |
 | `web/features/chat/messages/usage-summary.ts` | `UsageSummary`, `CallUsage`, `combineUsage`, `messageUsage`, `cumulativeMessageUsage` |
 | `web/features/chat/model/protocol.ts` | `ClientCommand`, `ServerEvent`, `StreamEventType`, `LLMSelection`, `StreamEvent`, `StartTurnMessage`, `SubscribeTurnMessage`, `SubscribeSessionMessage`, `ResumeTurnMessage`, `UnsubscribeMessage`, `CancelTurnMessage`, `RegenerateMessage`, `SubmitUserReplyMessage`, `ChatMessage` |
+| `web/features/chat/model/document-session.ts` | `DocumentPresentation`, `DocumentTarget`, `DocumentSessionState`, `DocumentSessionAction`, `INITIAL_DOCUMENT_SESSION`, `isPanelPresentation`, `hasDocumentTab`, `documentSessionReducer` |
 | `web/features/chat/model/start-turn.ts` | `StartTurnInput`, `LegacySendMessageArguments` |
 | `web/features/chat/selectors/attachment-processing.ts` | `AttachmentProcessingPhase`, `AttachmentProcessingItem`, `selectAttachmentProcessing` |
 | `web/features/chat/trace/ActivityOrb.tsx` | `ChatActivityOrb` |
@@ -565,3 +566,16 @@ retirement. Floating committed-render notifications enter the same I5 answer
 verification and I4 narration pipeline. Required child/derived retirement before
 Home narration or another input is unchanged. Ordinary/default-off action behavior
 and all release gates remain intact.
+
+## Living document session (Phase 1)
+
+- `model/document-session.ts` is pure (no React/DOM): material id and compact material info, `presentation` (`peek|focused|workspace|minimized|closed`), `follow`, the viewer `target` (locator, quote, verified, emphasis, zoom, `rects`, `continuation`, `evidenceId`, nonce), the held-back `pending` target and a `reveal` counter. Actions: `agent` (live payload), `open` (user), `present` (user), `user_navigated`, `resume_follow`, `reset`.
+- Rules: a goto with `peek` or no presentation only peeks unless a document tab is already open, which it then updates; `focused`/`workspace`/`minimized` apply and focused/workspace bump `reveal`. A goto never closes; `present` minimises, closes or expands the current document. An unverified goto carries no quote. Actions with `visible: false` are ignored.
+- Manual control also holds size: while `follow` is false, a goto's `focused`/`workspace`/`minimized` request and a `present` `focused`/`workspace` are kept as `pendingPresentation` and applied on `resume_follow`; `present` `minimized`/`closed` apply at once; the user's own `present` clears any held request.
+- Manual control: `user_navigated` sets `follow` false; later agent gotos on the same document only update `pending`, leaving `target` (and its nonce) untouched so the viewport does not move. `resume_follow` applies the latest pending (or re-issues the current) target with a new nonce. An agent goto to a different document resets `follow` to true.
+- Evidence geometry on the target: `rects` (normalised line rectangles), `continuation` (`{locator, rects}` on the next page) and `evidenceId` (the anchor id; equal ids are one passage) come from `anchorFrom(payload.anchor)` and are never set for an unverified goto (`verified === false`). The `open` action also accepts the peek's raw `anchor` and resolves it in the reducer, again only when the target is not `verified: false`.
+- An `annotate` action is handled like a `goto` (verified by construction when the key is absent); its saved mark reaches the open reader through `mergeMark`.
+- `sendMessage` mints a 12-hex `id` for each outgoing attachment that has none and keeps it on the optimistic message; the server stores the file as `{id}_{filename}`, so a just-sent PDF can be opened by id before any reload.
+- `buildMessageBlocks` (`messages/ChatMessageList.tsx`) treats a `document_peek` segment like a `mastery_question`: the text leading into it stays visible as answer text (the follow-through shows the passage after the answer, so the preceding text may be the answer) instead of folding into the process region.
+- `ChatWorkspace` reads `living_document`, forwards live `goto`/`annotate`/`present` reader actions to the panel, and passes `onOpenDocument` / `onOpenDocumentAttachment` to `ChatMessageList` only when the flag is on. Replayed history never dispatches actions, so loading a conversation opens and moves nothing.
+- `forwardReaderAction` is called with `visible` false for a conversation that is not on screen (selected key, or the draft key it was just re-keyed from, differs from the runner key) and for events older than a reload's re-subscribe to a live or parked turn (event `timestamp` earlier than the re-subscribe time minus 1 s). The chat document session drops such actions; the Reading workspace ignores the flag. Known limit: the first-session URL hop (`/chat` to `/chat/<id>`) remounts `ChatWorkspace` and its panel, so a document opened before that hop is closed; peeks survive because they are derived from messages.

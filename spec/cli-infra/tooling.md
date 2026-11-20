@@ -16,6 +16,8 @@ Repository checks, package preparation/export tooling, optional-dependency insta
 - `scripts/export_discord_history.py`.
 - `scripts/export_frontend_contracts.py`.
 - `scripts/install_extras.py`.
+- `scripts/living_document_eval.py`.
+- `scripts/living_document_grounding_bench.py`.
 - `scripts/pb_setup.py`.
 - `scripts/prepare_web_package.py`.
 - `scripts/reading_refresh_figures.py`.
@@ -84,6 +86,9 @@ Repository checks, package preparation/export tooling, optional-dependency insta
 - `[scripts/install_extras.py:missing_requirements]`: `missing_requirements(requirements: list[str])`. The subset not already satisfied in this interpreter.
 - `[scripts/install_extras.py:resolve]`: `resolve(extras: dict[str, list[str]], names: list[str])`. ``(requirements to install, unknown extra names)``.
 - `[scripts/install_extras.py:main]`: `main(argv: list[str] \| None=None)`. 
+- `[scripts/living_document_grounding_bench.py:main]`: `main()`. Deterministic benchmark of the evidence matcher (`deeptutor/reading/evidence.py`) on real PDFs; no model, no server. Usage `python scripts/living_document_grounding_bench.py a.pdf b.pdf [--pages 40] [--json out.json] [--seed 7]`. Per PDF (first N pages, up to 8 quotes per page) `bench` checks that sentences quoted the way a model writes them (`model_style`: one line, line-end hyphens rejoined, ligatures as plain letters, 40 to 220 characters) verify and, for a PDF, come back with rectangles (`geometry_ok`: inside the page, in reading order); that one-number mutants (`mutations`: a decimal point moved, a separator dropped, a digit changed, the quote cut part-way through a number from either side) are rejected unless `genuinely_present` (a regex independent of the matcher says the mutant really is on the page); and runs the same cases through the previous `search.locate_quote` for comparison. It prints a table and a total, optionally writes the JSON report, and exits 1 if any quote fails to verify or any mutant is accepted (2 when no readable PDF is given).
+- `[scripts/living_document_eval.py:dimensions]`: `dimensions(case, turns)`. Per-case attribution for the last turn, stored as `dimensions` on each case: `intent` (`control`|`explicit`), `tools`, `detour`, `reader_actions`, `verified_actions`, `unverified_attempts`, `grounding` (best of `none`|`text`|`located` over reader actions), `match`, `occurrences`, `right_page` (None without an expected page), `by` (`model`|`followthrough`|`none`), `redirected` (the finish guard rejected a finish), `duplicates` (repeated evidence ids), `distinct_targets`, `panel`, `answer_denies`, `contradiction_suspect` (denial phrasing together with a verified action; a manual-review flag, not a verdict). `_dimension_line(d)` prints one `dims ...` line per case.
+- `[scripts/living_document_eval.py:_aggregate]`: `_aggregate(cases)`. Run-level `aggregate`: `cases`; counts of `detour`, `redirected`, `panel`, `answer_denies`, `contradiction_suspect`; sums of `unverified_attempts` and `duplicates`; `ambiguous` (cases with `occurrences` > 1); `right_page_false`; `grounding` and `by` histograms. `scripts/living_document_eval.py` itself runs real chat turns through the in-process app and spends provider quota.
 - `[scripts/pb_setup.py:_require_env]`: `_require_env()`. 
 - `[scripts/pb_setup.py:_get_client]`: `_get_client()`. 
 - `[scripts/pb_setup.py:_existing_collections]`: `_existing_collections(pb)`. 

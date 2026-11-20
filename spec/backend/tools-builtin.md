@@ -153,6 +153,7 @@ All **101** descriptors in `[deeptutor/tools/builtin_specs.py:BUILTIN_TOOL_SPECS
 | `view_figure` | [deeptutor/capabilities/reading/tools.py:ViewFigureTool] |
 | `reader_goto` | [deeptutor/capabilities/reading/tools.py:ReaderGotoTool] |
 | `reader_annotate` | [deeptutor/capabilities/reading/tools.py:ReaderAnnotateTool] |
+| `reader_present` | [deeptutor/capabilities/reading/tools.py:ReaderPresentTool] |
 | `inspect_setup` | [deeptutor/capabilities/setup/tools.py:InspectSetupTool] |
 | `apply_setting` | [deeptutor/capabilities/setup/tools.py:ApplySettingTool] |
 | `request_credential` | [deeptutor/capabilities/setup/tools.py:RequestCredentialTool] |

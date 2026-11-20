@@ -40,7 +40,7 @@ Test layout, runner configuration and shared test infrastructure. Individual tes
 | `multi_user` | 38 |
 | `partners` | 4 |
 | `plugins` | 12 |
-| `reading` | 28 |
+| `reading` | 31 |
 | `runtime` | 33 |
 | `scripts` | 11 |
 | `services` | 369 |
@@ -49,6 +49,12 @@ Test layout, runner configuration and shared test infrastructure. Individual tes
 | `utils` | 10 |
 | `video_learning` | 7 |
 | `visualizers` | 2 |
+
+### Living document grounding tests
+
+- `tests/reading/test_evidence.py`: the matcher (number mutations never verify, cuts part-way through a number are refused, exact versus normalised level, occurrences and whole-word preference, short quotes, CJK, `fold` index mapping, `clean_quote`), `near_miss`, quotes across units, PDF page geometry (rotation, crop box, hyphenated lines, two columns, image markers, no geometry), `verify_quote` (anchor, nearest page and `also_on`), `reader_goto` and `reader_annotate` metadata and saved marks, and real system PDFs (skipped when absent).
+- `tests/reading/test_followthrough.py`: follow-through, the advisory finish guard, the early intent task and the turn ledger (`repeat`).
+- `tests/agents/chat/test_agent_loop.py`: advisory finish instructions (asked only after hard guards decline, never by the forced finish, one redirect per turn).
 
 ### Shared infrastructure and reusable fixtures
 

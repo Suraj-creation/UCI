@@ -130,6 +130,16 @@ The table records surrounding local branch/exception contexts, not a claim that 
 | `except Exception` | `map_error` | [deeptutor/services/llm/factory.py:_complete_with_resolved_config] |
 | `if response.finish_reason == 'error'` | `map_error` | [deeptutor/services/llm/factory.py:_complete_with_resolved_config] |
 
+### Provider request trace (opt-in)
+
+- `deeptutor/services/llm/request_trace.py:trace_provider_request(kind, request, turn_id, session_id)` writes one JSON file per provider request to the directory named by `DEEPTUTOR_PROVIDER_TRACE_DIR`. It is off when the variable is unset.
+- Each file holds `kind`, `turn_id`, `session_id`, `model`, `tool_names`, `tool_choice`, full `tools` and `messages`. Nothing else from the request is copied, so no keys, headers or endpoints; inline `data:` URLs are shortened.
+- It never raises into the caller.
+- Callers:
+  - the answer loop (`AgentLoop._call_llm`, kind `answer_<call_kind>`)
+  - the explore_context pre-pass (kind `explore_context`)
+  - pipeline forced single-function calls, at loop start (kind `loop_start_<function>`) and post loop (kind `post_loop_<function>`)
+
 ## Side Effects
 
 Model calls/discovery issue provider requests; public configuration caches and capability overrides mutate process state. Import-time early setup and explicit initialize_environment can assign OPENAI_* process environment values from resolved settings [deeptutor/services/llm/config.py:_setup_openai_env_vars_early]. No project .env is loaded by this path. Public API calls may cause downstream usage-ledger/cache writes.

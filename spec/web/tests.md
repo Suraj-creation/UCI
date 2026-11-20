@@ -175,6 +175,10 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/chat-autoscroll-layout.spec.tsx`.
 - `web/tests/chat-branch-navigator.spec.tsx`.
 - `web/tests/chat-composer-empty-kb.spec.tsx`.
+- `web/tests/chat-document-peek-answer-visible.spec.tsx`.
+- `web/tests/chat-document-peek-card.spec.tsx`.
+- `web/tests/chat-document-peeks.spec.ts`.
+- `web/tests/chat-document-session.spec.ts`.
 - `web/tests/chat-failed-submission-recovery.spec.tsx`.
 - `web/tests/chat-history-search.spec.tsx`.
 - `web/tests/chat-idle-recovery.test.ts`.
@@ -364,6 +368,7 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/quiz-turn-id.test.ts`.
 - `web/tests/reading-add-invidious.spec.tsx`.
 - `web/tests/reading-age-presentation.spec.tsx`.
+- `web/tests/reading-anchor.test.ts`.
 - `web/tests/reading-annotation-rollback.spec.tsx`.
 - `web/tests/reading-citation-capture.test.ts`.
 - `web/tests/reading-citations.test.ts`.
@@ -381,6 +386,7 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/reading-outline.test.ts`.
 - `web/tests/reading-panel-layout.spec.tsx`.
 - `web/tests/reading-passage-prompts.spec.ts`.
+- `web/tests/reading-peek-frame.test.ts`.
 - `web/tests/reading-position.test.ts`.
 - `web/tests/reading-quiz-persistence.spec.tsx`.
 - `web/tests/reading-quote-locator.test.ts`.
@@ -636,6 +642,16 @@ The BFS test-layout listing contains 397 files:
 - **Vitest:** `tests/selection-learning-layer.spec.tsx` — actions fit the selection (Derive only for a whole formula) and Ask stays; selecting sends nothing and a live reply disables actions with a linked reason; Analogy then Example run in one thread with the latest answer in the window, "Earlier answers in Little Aven: 1" and the side-panel hand-off; a stored thread is continued (its session id is sent) instead of a second one; a failed lookup and a refused turn both show an alert, and Try again repeats the action; Escape order and focus return; a second action while answering is disabled with its reason. `tests/lazy-session-viewer-panel.spec.tsx` covers queueing `prepareSelectionTutorTab` and `revealTab`.
 - **Node:test:** `tests/selection-actions.test.ts` (formula rule, action order, the action in the tutor context but not in the thread key); `tests/learning-content-tokens.test.ts` (every learning-content token pair meets 4.5:1 text / 3:1 non-text in cream, dark, snow and glass, with translucent glass tokens composited over `--popover`/`--card` and over each glass backdrop colour; no prose styling).
 - **Playwright (fixture):** E2E-10 — select a passage (nothing is generated), Analogy in the floating window (the fixture answers with its analogy script only when the server's analogy instruction reached the model), Escape keeps the conversation and reading position, Example on the same passage shows the latest answer with the earlier one counted, one exploration thread with stored labels and `metadata.selection_action`, then "Continue in Little Aven" shows both answers in the side panel and continues the same thread. E2E-10b — at 390×844 the menu and the answer are bottom sheets. The fixture stack sets `DEEPTUTOR_LESSON_SELECTION_ACTIONS=1`, so E2E-3, E2E-4 and E2E-7 reach "Ask Little Aven" through the menu.
+
+### Living document grounding tests
+
+- `reading-anchor.test.ts`: `anchorFrom` reads a tool's anchor, drops malformed or degenerate rects, requires rects (and a locator) for a continuation, the eager reader-action parser passes the anchor through unparsed, and `contiguousBlocks` splits at a column break or a figure.
+- `reading-peek-frame.test.ts`: `peekFrame` for full-width and narrow-column passages, minimum span, edge clamping (left, right, top, bottom), height range, a passage taller than the box, first block only, and the no-rects default.
+- `reading-quote-locator.test.ts`: a quote verified upstream (`prefix: false`) is found whole or not at all.
+- `chat-document-session.spec.ts`: a verified goto or an `open` with an anchor carries `rects`, `continuation` and the evidence id to the reader, an unverified one never does, an event without an anchor still targets page and quote, and a held target keeps its rects for Follow.
+- `chat-document-peeks.spec.ts`: peek de-duplication by anchor id, verified over unverified on one page (and not the reverse), events without anchors keep their count, and peeks without their own offset take their call's offset or keep their place.
+- `chat-document-peek-card.spec.tsx`: the grounding line and its strings, the quote visually hidden only when the passage is located and the page loads, an ambiguous match and a continuation, non-PDF and invalid payloads.
+- `chat-document-peek-answer-visible.spec.tsx`: the text leading into a document peek stays visible as answer text.
 
 ## Depends on / used by
 

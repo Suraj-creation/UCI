@@ -41,6 +41,7 @@ Transport boundary: 51 explicit mounted method/path registrations. The table bel
 | GET | `/api/reading/supported-formats` | `[deeptutor/api/routers/reading.py:supported_formats]` | mount: `require_learning_surface` |
 | GET | `/api/reading/materials` | `[deeptutor/api/routers/reading.py:list_materials]` | mount: `require_learning_surface` |
 | POST | `/api/reading/materials` | `[deeptutor/api/routers/reading.py:upload_material]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
+| POST | `/api/reading/materials/from-attachment` | `[deeptutor/api/routers/reading.py:material_from_attachment]` | mount: `require_learning_surface`; body `{session_id, attachment_id}` (PDF chat attachments only); returns `MaterialDetail`; idempotent by content hash; 404 unknown attachment, 400 non-PDF, 403 learner without upload right (`assert_learning_material(upload=True)`); logic in `[deeptutor/reading/attachments.py:ingest_chat_attachment]` |
 | GET | `/api/reading/materials/{material_id}` | `[deeptutor/api/routers/reading.py:get_material]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | GET | `/api/reading/materials/{material_id}/epub-pairing-candidates` | `[deeptutor/api/routers/reading.py:epub_pairing_candidates]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | GET | `/api/reading/epub-pairings` | `[deeptutor/api/routers/reading.py:epub_pairings]` | mount: `require_learning_surface` |
