@@ -5,9 +5,10 @@ import { PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { Button, Field, InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
 import { EffectRequestForm } from './EffectRequestForm'
 import { EffectReview } from './EffectReview'
+import { EffectRevisionDiff } from './EffectRevisionDiff'
 import U2Section from './U2Section'
 import { useEffectsStrings } from './effectsStrings'
-import { useEffects } from './useEffects'
+import { useEffects, type EffectFocus } from './useEffects'
 import type { Summary } from './model'
 import type { Qualified } from './useAvailability'
 const P = 'responsibilitiesEffects.'
@@ -25,22 +26,33 @@ export function EffectsSection({
   gate,
   record,
   readCurrent,
+  review,
 }: {
   gate: Qualified
   record: Summary
   readCurrent: boolean
+  review?: EffectFocus
 }) {
   const { t } = useTranslation()
   const strings = useEffectsStrings()
-  const controller = useEffects(gate, record, readCurrent)
+  const controller = useEffects(gate, record, readCurrent, review)
   const [form, setForm] = useState<'new' | 'revise' | null>(null)
+  const [compared, setCompared] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
   const { view, detail, status } = controller
-  if (!strings || status === 'hidden') return null
+  if (!strings) return null
+  const pinnedRecovery = !!review && 'attempt' in review
+  const changed = pinnedRecovery ? 'responsibilitiesInbox.changedOperation' : 'responsibilitiesInbox.changedReview'
+  if (status === 'hidden') return review ? <InlineAlert tone="warning">{t(changed)}</InlineAlert> : null
+  const previousAction = !review && readCurrent && !controller.stale && !controller.parentAhead &&
+    detail?.historical && !controller.selectedApproval && detail.action?.action_id === controller.selectedAction
+    ? detail.action : null
+  const reviewMatches = !review || (controller.exact && !controller.stale && !controller.parentAhead && readCurrent)
+  const canInspectPinned = !!review && controller.matchesPinned && !controller.stale && !controller.parentAhead && readCurrent
   return (
     <section
       className="min-w-0 space-y-3 border-t border-border pt-5"
@@ -94,7 +106,7 @@ export function EffectsSection({
           {(view.read_only || gate.availability.read_only) && (
             <InlineAlert>{t(P + 'inspectionOnly')}</InlineAlert>
           )}
-          <Button
+          {!review && <Button
             variant="secondary"
             disabled={
               !controller.writable ||
@@ -105,7 +117,7 @@ export function EffectsSection({
             onClick={() => setForm('new')}
           >
             {t(P + 'newAction')}
-          </Button>
+          </Button>}
           {controller.pending.map(entry => (
             <InlineAlert
               key={entry.command_id}
@@ -145,15 +157,15 @@ export function EffectsSection({
               {t(P + controller.notice)}
             </InlineAlert>
           )}
-          {!view.intents.length && <p className="text-sm">{t(P + 'empty')}</p>}
-          {!!view.intents.length && (
+          {!review && !view.intents.length && <p className="text-sm">{t(P + 'empty')}</p>}
+          {!review && !!view.intents.length && (
             <ul className="flex min-w-0 flex-wrap gap-2" aria-label={t(P + 'actionHistory')}>
               {view.intents.map(item => (
                 <li key={item.intent_id}>
                   <Button
                     variant="secondary"
                     aria-pressed={detail?.intent.intent_id === item.intent_id}
-                    onClick={() => controller.selectIntent(item.intent_id)}
+                    onClick={() => { setCompared(null); controller.selectIntent(item.intent_id) }}
                   >
                     <span className="break-all">{item.target}</span>
                     <StatusChip>{t(P + statusKeys[item.status])}</StatusChip>
@@ -162,19 +174,20 @@ export function EffectsSection({
               ))}
             </ul>
           )}
-          {(detail?.historical || controller.selectedAction || controller.selectedApproval) && (
+          {!review && (detail?.historical || controller.selectedAction || controller.selectedApproval) && (
             <Button
               variant="secondary"
               disabled={controller.busy}
               onClick={() => {
                 setForm(null)
+                setCompared(null)
                 controller.selectHistory(null, null)
               }}
             >
               {t(P + 'returnCurrent')}
             </Button>
           )}
-          {detail && (
+          {!review && detail && (
             <div className="min-w-0 space-y-3">
               <p className="text-xs text-muted-foreground">{t(P + 'historyBounded')}</p>
               {!!detail.action_history.length && (
@@ -185,6 +198,7 @@ export function EffectsSection({
                     value={controller.selectedAction ?? ''}
                     onChange={event => {
                       setForm(null)
+                      setCompared(null)
                       controller.selectHistory(event.target.value || null, null)
                     }}
                   >
@@ -208,6 +222,7 @@ export function EffectsSection({
                     value={controller.selectedApproval ?? ''}
                     onChange={event => {
                       setForm(null)
+                      setCompared(null)
                       controller.selectHistory(
                         controller.selectedAction ?? detail.action?.action_id ?? null,
                         event.target.value || null
@@ -228,17 +243,34 @@ export function EffectsSection({
               )}
             </div>
           )}
-          {detail && (
+          {detail && (reviewMatches || canInspectPinned) && (
             <EffectReview
-              detail={detail}
+              detail={reviewMatches ? detail : { ...detail, historical: true }}
               controller={controller}
               gate={gate}
               record={record}
               now={now}
+              decisionOnly={!!review && !pinnedRecovery}
+              recoveryOnly={pinnedRecovery}
               onRevise={() => setForm('revise')}
             />
           )}
-          {form && (
+          {review && !controller.exact && !controller.stale && !controller.parentAhead && readCurrent && controller.notice !== 'applied' && (
+            <InlineAlert tone="warning">
+              <p>{t(changed)}</p>
+              {'revision' in review && <p className="text-xs">{t(P + 'reviewRevision')} {review.revision}</p>}
+            </InlineAlert>
+          )}
+          {previousAction && detail && (
+            <>
+              <Button variant="secondary" aria-expanded={compared === previousAction.action_id}
+                onClick={() => setCompared(old => old === previousAction.action_id ? null : previousAction.action_id)}>
+                {t(P + 'compareWithCurrent')}
+              </Button>
+              {compared === previousAction.action_id && <EffectRevisionDiff prior={detail} gate={gate} record={record} now={now} />}
+            </>
+          )}
+          {form && reviewMatches && (
             <EffectRequestForm
               gate={gate}
               view={view}

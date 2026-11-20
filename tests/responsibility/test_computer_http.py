@@ -1,6 +1,7 @@
 """N8 through native auth, arbitration, SQLite and a real contained Chromium."""
 
 import asyncio
+from contextlib import ExitStack
 from hashlib import sha256
 import os
 import threading
@@ -202,6 +203,120 @@ async def test_takeover_waits_for_real_profile_cleanup_discards_late_step_and_re
         b"Reading room: Owner reading room\nWindow: afternoon\n"
     )
     assert list(scratch.iterdir()) == []
+
+
+@windows_image
+@pytest.mark.asyncio
+@pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
+async def test_held_windows_file_blocks_takeover_and_retains_original_cleanup(occurrence_surface, monkeypatch):
+    import win32con
+    import win32file
+    import win32job
+
+    from deeptutor.services.responsibility import computer_sandbox
+    from deeptutor.services.responsibility.computer_browser import _Pipe
+
+    client = occurrence_surface.client
+    headers = await reviewed(client)
+    _, parent, _ = await admitted(client, headers)
+    path = parent + "/computer"
+    observed, release = threading.Event(), threading.Event()
+    prior_input_fenced = threading.Event()
+    refuse_profile_delete = threading.Event()
+    runtime_path = path + "/runtime"
+    profile_deleted = []
+    job = None
+    original_open, original_delete = _Pipe.open, computer_sandbox._delete_profile
+
+    def observe_open(pipe):
+        nonlocal job
+        original_open(pipe)
+        job = pipe.job
+        observed.set()
+        assert release.wait(15)
+        try:
+            pipe.fill("Prior holder input", "morning")
+        except computer_sandbox.SandboxError as exc:
+            if str(exc) == "fenced":
+                prior_input_fenced.set()
+            raise
+
+    def observe_profile_delete(name):
+        if refuse_profile_delete.is_set():
+            raise computer_sandbox.SandboxError("injected_profile_delete_failure")
+        original_delete(name)
+        profile_deleted.append(name)
+
+    monkeypatch.setattr(_Pipe, "open", observe_open)
+    monkeypatch.setattr(computer_sandbox, "_delete_profile", observe_profile_delete)
+    await send(client, path, headers, command(await read(client, path, headers), "start"))
+    try:
+        assert await asyncio.to_thread(observed.wait, 12), "the real Chromium page did not open"
+        executing = await wait_run(client, path, headers, "executing", "blank")
+        run_id = executing["run"]["run_id"]
+        held_file = job.scratch / "held-by-test.txt"
+        with ExitStack() as witness:
+            handle = win32job.OpenJobObject(0x0004, False, computer_sandbox._job_name(job.name))  # QUERY
+            witness.callback(handle.Close)
+
+            def active_processes():
+                return win32job.QueryInformationJobObject(
+                    handle, win32job.JobObjectBasicAccountingInformation,
+                )["ActiveProcesses"]
+
+            assert active_processes() > 0
+            with ExitStack() as file_reference:
+                # Share reads and writes without allowing Windows to delete this synthetic file.
+                locked = win32file.CreateFile(
+                    str(held_file), win32con.GENERIC_READ | win32con.GENERIC_WRITE,
+                    win32con.FILE_SHARE_READ | win32con.FILE_SHARE_WRITE,
+                    None, win32con.CREATE_NEW, win32con.FILE_ATTRIBUTE_NORMAL, None,
+                )
+                file_reference.callback(locked.Close)
+                takeover = await send(client, path, headers, command(executing, "takeover", run_id=run_id))
+                release.set()
+                blocked = await wait_run(client, runtime_path, headers, "cleanup_required", "blank")
+                assert active_processes() == 0
+                assert prior_input_fenced.is_set()
+                assert held_file.is_file() and profile_deleted == []
+                assert blocked["run"]["reason"] == "scratch_cleanup_unconfirmed"
+                assert (await read(client, path, headers))["run"]["reason"] == "cleanup_unconfirmed"
+                assert blocked["run"]["mode"] == "agent" and not blocked["can_start"]
+                early_fill = command(blocked, "fill", run_id=run_id, expected_revision=blocked["run"]["revision"],
+                                     draft="Owner reading room", window="morning")
+                await send(client, path, headers, early_fill, 409)
+
+                cancel = command(blocked, "cancel", run_id=run_id)
+                cancel_receipt = await send(client, path, headers, cancel)
+                retrying = await wait_run(client, runtime_path, headers, "stopping")
+                assert retrying["run"]["reason"] == "cleanup_retry_in_progress"
+                assert (await read(client, path, headers))["run"]["reason"] == "owner_cancelled"
+                blocked = await wait_run(client, runtime_path, headers, "cleanup_required", "blank")
+                assert blocked["run"]["reason"] == "scratch_cleanup_unconfirmed"
+                assert blocked["run"]["run_id"] == run_id and not blocked["can_start"]
+                assert await read(client, path + "/commands/" + cancel["command_id"], headers) == cancel_receipt
+                assert (await send(client, path, headers, cancel))["duplicate"]
+
+            refuse_profile_delete.set()
+            await send(client, path, headers, command(blocked, "cancel", run_id=run_id))
+            profile_pending = await wait_run(client, runtime_path, headers, "cleanup_required", "blank")
+            assert active_processes() == 0 and not job.scratch.exists() and profile_deleted == []
+            assert profile_pending["run"]["reason"] == "profile_cleanup_unconfirmed"
+            assert profile_pending["run"]["mode"] == "agent" and not profile_pending["can_start"]
+
+            refuse_profile_delete.clear()
+            await send(client, path, headers, command(profile_pending, "cancel", run_id=run_id))
+            cancelled = await wait_run(client, path, headers, "cancelled", "blank")
+            assert active_processes() == 0 and not job.scratch.exists()
+            assert profile_deleted == [job.name]
+            assert cancelled["run"]["run_id"] == run_id and cancelled["run"]["artifact"] is None
+            assert cancelled["can_start"]
+            assert await read(client, path + "/commands/" + takeover["command_id"], headers) == takeover
+            await send(client, path, headers, early_fill, 409)
+    finally:
+        refuse_profile_delete.clear()
+        release.set()
+
 
 @windows_image
 @pytest.mark.asyncio

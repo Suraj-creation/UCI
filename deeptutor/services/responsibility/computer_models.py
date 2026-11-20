@@ -38,6 +38,9 @@ ComputerCapability = Literal[
     "browser_visual", "desktop_observation", "desktop_input", "terminal", "live_read_only_web",
     "persistent_profile", "profile_handoff", "agent_resume", "hostile_workload_isolation", "workspace_disk_quota",
 ]
+CLEANUP_WITNESS_FAILURES = frozenset({
+    "process_stop_unconfirmed", "scratch_cleanup_unconfirmed", "profile_cleanup_unconfirmed",
+})
 
 
 class _Scoped(StrictModel):

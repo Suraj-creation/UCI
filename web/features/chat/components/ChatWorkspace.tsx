@@ -42,7 +42,10 @@ import type { SelectedRecord } from "@/lib/notebook-selection-types";
 import type { SelectedHistorySession } from "@/components/chat/HistorySessionPicker";
 import type { SelectedQuestionEntry } from "@/components/chat/QuestionBankPicker";
 import ChatComposer, { type ComposerClaim } from "@/components/chat/home/ChatComposer";
-import { ChatMessageList } from "@/features/chat/messages";
+import {
+  LazyChatMessageList,
+  preloadChatMessageList,
+} from "@/features/chat/messages/LazyChatMessageList";
 import { TurnNavigator } from "@/components/chat/home/TurnNavigator";
 import SessionLoadingView from "@/components/chat/home/SessionLoadingView";
 import {
@@ -484,7 +487,7 @@ export default function ChatWorkspace() {
   // Which workspace's files this conversation shares. The list is shared with
   // the sidebar groups and the settings page through one hook, so a workspace
   // created or renamed elsewhere shows up here without a reload.
-  const { workspaces, error: workspaceListError } = useChatWorkspaces();
+  const { workspaces, error: workspaceListError, status: workspaceListStatus } = useChatWorkspaces();
   const { selectWorkspace: handleSelectWorkspace, error: workspaceError, pending: workspacePending } = useWorkspaceBinding(state, configureSession);
   // What the composer's skill / MCP pickers may offer, clipped to what this
   // conversation's workspace already allows.
@@ -907,6 +910,7 @@ export default function ChatWorkspace() {
   // "done" while nothing visibly changes.
   useSetupSync(state.messages);
   const hasMessages = state.messages.length > 0;
+  const [transcriptReady, setTranscriptReady] = useState(false);
   const attachmentProcessing = useMemo(
     () => selectAttachmentProcessing(state.messages, state.isStreaming),
     [state.isStreaming, state.messages],
@@ -1259,6 +1263,7 @@ export default function ChatWorkspace() {
    */
   const startSessionLoad = useCallback(
     (sid: string) => {
+      preloadChatMessageList();
       loadAbortRef.current?.abort();
       const ctrl = new AbortController();
       loadAbortRef.current = ctrl;
@@ -2149,6 +2154,7 @@ export default function ChatWorkspace() {
       const current = () => !claim || (claim.current() && liveEditor.current === editorContext &&
         (!sessionIdParam || sessionIdParam === state.sessionId));
       if (!current()) return false;
+      preloadChatMessageList();
       let explanationIntent: Awaited<ReturnType<typeof prepareQuietStart>> | undefined;
       let inputCurrent: () => boolean;
       const fence = () => {
@@ -2961,7 +2967,8 @@ export default function ChatWorkspace() {
                       data-chat-column="true"
                       className="mx-auto w-full max-w-[960px] space-y-9 px-6"
                     >
-                      <ChatMessageList
+                      <LazyChatMessageList
+                        onReady={setTranscriptReady}
                         messages={state.messages}
                         isStreaming={state.isStreaming}
                         sessionId={state.sessionId}
@@ -3048,7 +3055,7 @@ export default function ChatWorkspace() {
                     </button>
                   ) : null}
                   <TurnNavigator
-                    entries={chatOutline}
+                    entries={transcriptReady ? chatOutline : []}
                     scrollRootRef={messagesContainerRef}
                     onJump={jumpToTurn}
                     onJumpToBottom={resumeFollowingLatest}
@@ -3107,6 +3114,7 @@ export default function ChatWorkspace() {
                 workspaces={workspaces}
                 workspaceId={state.workspaceId || ""}
                 workspaceError={workspaceError || workspaceListError}
+                workspaceListStatus={workspaceListStatus}
                 workspacePending={workspacePending}
                 // Immersive modes own their own material; a workspace binding
                 // there would compete with it, so they get no pill.

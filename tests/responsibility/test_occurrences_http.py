@@ -170,8 +170,45 @@ async def prepare_exact(surface, record, intent_id, headers):
 
 
 @pytest.mark.asyncio
+async def test_pending_fake_notice_review_respects_current_quiet_hours(occurrence_surface):
+    surface = occurrence_surface
+    client = surface.client
+    headers = await reviewed(client)
+    record, parent, _ = await admitted(client, headers)
+    path = parent + '/occurrences'
+    await grant(surface, record, parent, headers, triggers=['event'], quiet=(601, 660))
+    observed = await post(surface, path, headers, await signal(surface, record, path, headers))
+    [work] = (await read(client, path, headers))['occurrences']
+    assert work['occurrence_id'] == observed['occurrence_id']
+    await complete_work(surface.owner, work['run_id'])
+    published = await wait_view(surface, path, headers, lambda value: bool(value['occurrences'][0]['notice']))
+    notice = published['occurrences'][0]['notice']
+    assert notice['state'] == 'available'
+    prepared = await post(surface, path, headers, occurrence_command(
+        record, 'prepare_fake', notice_id=notice['notice_id'], target='test-recipient', audience='test-audience',
+    ))
+    detail, effect_path, _ = await prepare_exact(surface, record, prepared['intent_id'], headers)
+    assert detail['approval']['review_context']
+    [decision] = (await read(client, 'inbox?filter=decisions', headers))['items']
+    assert decision['approval_id'] == detail['approval']['approval_id']
+
+    surface.timeline.now += timedelta(minutes=61)
+    assert (await read(client, 'inbox?filter=decisions', headers))['items'] == []
+    quiet = await read(client, effect_path, headers)
+    assert quiet['action'] == detail['action']
+    assert quiet['approval'] == {**detail['approval'], 'review_context': None}
+
+    surface.timeline.now += timedelta(hours=1)
+    assert (await read(client, 'inbox?filter=decisions', headers))['items'] == [decision]
+    assert (await read(client, effect_path, headers))['approval']['review_context']
+    assert not surface.owner._effects_runtime.receiver._operations
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('occurrence_surface', ['occurrences', 'memory'], indirect=True)
-async def test_two_same_parent_occurrences_and_one_native_exact_fake_send(occurrence_surface):
+async def test_two_same_parent_occurrences_and_one_native_exact_fake_send(occurrence_surface, monkeypatch):
+    from deeptutor.services.responsibility import ledger
+
     surface = occurrence_surface
     client = surface.client
     headers = await reviewed(client)
@@ -198,6 +235,7 @@ async def test_two_same_parent_occurrences_and_one_native_exact_fake_send(occurr
     [first_work] = complete['occurrences']
     notice = first_work['notice']
     assert first_work['work_state'] == 'complete' and notice['state'] == 'deferred'
+    assert (await read(client, 'inbox', headers))['items'] == []
     history = await read(client, parent + '/u2/' + active['run_id'], headers)
     assert len(history['attempts']) == len(history['artifacts']) == 4
     downloaded = await client.get(parent + '/u2/' + active['run_id'] + '/artifacts/decision_report.md', headers=headers)
@@ -209,9 +247,21 @@ async def test_two_same_parent_occurrences_and_one_native_exact_fake_send(occurr
     assert (await client.post(path + '/commands', headers=headers, json=prepare)).status_code == 409
     surface.timeline.now += timedelta(hours=1)
     await wait_view(surface, path, headers, lambda value: value['occurrences'][0]['notice']['state'] == 'available')
+    [published] = (await read(client, 'inbox', headers))['items']
+    assert published == dict(kind='result', responsibility_id=record['responsibility_id'],
+                             scope_version=first_work['scope_version'], occurrence_id=first_work['occurrence_id'],
+                             run_id=first_work['run_id'], notice_id=notice['notice_id'], report=first_work['report'],
+                             available_at=surface.timeline.now.isoformat().replace('+00:00', 'Z'), acknowledged_at=None)
+    assert (await read(client, 'inbox', outsider))['items'] == []
+    assert (await read(client, 'inbox?filter=results', headers))['items'] == [published]
+    assert (await read(client, 'inbox?filter=acknowledged', headers))['items'] == []
     ack = occurrence_command(record, 'acknowledge', notice_id=notice['notice_id'])
     await post(surface, path, headers, ack)
     assert (await read(client, path, headers))['occurrences'][0]['notice']['state'] == 'acknowledged'
+    [acknowledged] = (await read(client, 'inbox', headers))['items']
+    assert acknowledged == {**published, 'acknowledged_at': published['available_at']}
+    assert (await read(client, 'inbox?filter=results', headers))['items'] == []
+    assert (await read(client, 'inbox?filter=acknowledged', headers))['items'] == [acknowledged]
 
     prepared = await post(surface, path, headers, prepare)
     assert (await post(surface, path, headers, prepare))['intent_id'] == prepared['intent_id']
@@ -222,6 +272,12 @@ async def test_two_same_parent_occurrences_and_one_native_exact_fake_send(occurr
     detail, effect_path, effect_commands = await prepare_exact(surface, record, intent_id, headers)
     assert notice['digest'] in detail['action']['payload']['body']
     assert detail['approval']['status'] == 'pending' and not runtime.receiver._operations
+    decision, result = (await read(client, 'inbox', headers))['items']
+    assert decision['approval_id'] == detail['approval']['approval_id'] and result == acknowledged
+    with monkeypatch.context() as bounded:
+        bounded.setattr(ledger, 'INBOX_LIMIT', 1)
+        assert (await read(client, 'inbox', headers))['items'] == [decision]
+        assert (await read(client, 'inbox?filter=acknowledged', headers))['items'] == [acknowledged]
     runtime.receiver.scenario = 'lost_result'
     approval = approve(record, detail)
     approved = await client.post(effect_commands, headers=headers, json=approval)
@@ -258,6 +314,22 @@ async def test_two_same_parent_occurrences_and_one_native_exact_fake_send(occurr
     assert another['run_id'] != active['run_id']
     await complete_work(surface.owner, another['run_id'])
     assert (await read(client, parent, headers))['record'] == record
+
+    surface.timeline.now += timedelta(hours=1)
+    second_published = await wait_view(surface, path, headers, lambda value: any(
+        item['occurrence_id'] == second['occurrence_id'] and item['notice'] and item['notice']['state'] == 'available'
+        for item in value['occurrences']
+    ))
+    second_notice = next(item['notice'] for item in second_published['occurrences']
+                         if item['occurrence_id'] == second['occurrence_id'])
+    await post(surface, path, headers, occurrence_command(record, 'acknowledge', notice_id=second_notice['notice_id']))
+    with monkeypatch.context() as bounded:
+        bounded.setattr(ledger, 'INBOX_LIMIT', 1)
+        page = await read(client, 'inbox?filter=acknowledged', headers)
+        assert page['has_more'] and page['items'][0]['notice_id'] == second_notice['notice_id']
+        assert await read(client, 'inbox?filter=acknowledged&after=' + page['next_after'], headers) == dict(
+            items=[acknowledged], has_more=False, next_after=None, read_only=False,
+        )
 
     await post(surface, path, headers, occurrence_command(record, 'revoke'))
     lookup = command('lookup', intent_id=intent_id, action_id=detail['action']['action_id'], **cut(record))

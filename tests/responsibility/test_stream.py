@@ -84,6 +84,18 @@ async def admit_one(surface):
 
 
 @pytest.mark.asyncio
+async def test_idle_transport_pulse_does_not_advance_the_cursor():
+    from deeptutor.api.routers.responsibilities import _event_frames
+
+    class Idle:
+        async def batches(self, owner, first):
+            yield None
+
+    chunks = [frame async for frame in _event_frames(None, Idle(), None)]
+    assert chunks == [": heartbeat\n\nevent: stream_heartbeat\ndata: {}\n\n"]
+
+
+@pytest.mark.asyncio
 async def test_stream_query_header_cursor_precedence(surface):
     snap = (await surface.client.get("snapshot")).json()
     first = await admit_one(surface)

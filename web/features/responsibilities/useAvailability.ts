@@ -3,21 +3,22 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { SchemaAvailability } from '@/contracts/generated/api'
 import type { AuthStatusState } from '@/hooks/useAuthStatus'
 import { fetchAuthStatus } from '@/lib/auth'
-import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
+import { recoveryPrincipal, recoveryPrincipalSnapshot, RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
+import { RESPONSIBILITY_AVAILABILITY_CHANGED as AVAILABILITY_EVENT } from '@/lib/responsibility-draft'
 import { activeWorkspaceId } from '@/lib/workspace-scope'
-import { readAvailability } from './api'
+import { isAvailabilityBusy, ReadFailure, readAvailability } from './api'
 import { availableFor, reviewedContext, type BrowserOwner } from './model'
 import { watchPendingOwner, clearOtherPrincipals } from './pending'
 
-const AVAILABILITY_EVENT = 'deeptutor:responsibility-availability'
 function subscribePrincipal(fn: () => void) {
   window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, fn)
   return () => window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, fn)
 }
-export function notifyAvailability(owner: BrowserOwner, retry = false) {
+const serverPrincipal = { principal: null, resolution: 'confirmed' } as const
+export function notifyAvailability(owner: BrowserOwner, retry = false, confirmedDenial = true) {
   window.dispatchEvent(
     new CustomEvent(AVAILABILITY_EVENT, {
-      detail: { principal: owner.principal, workspace: owner.workspace, retry },
+      detail: { principal: owner.principal, workspace: owner.workspace, retry, confirmedDenial: !retry && confirmedDenial },
     })
   )
 }
@@ -28,15 +29,17 @@ export interface Qualified {
 }
 type Answer = {
   key: string
-  status: 'unknown' | 'off' | 'ready'
+  status: 'unknown' | 'denied' | 'off' | 'ready'
   qualified?: Qualified
   expired?: boolean
+  workspaceUnavailable?: boolean
 }
 export function useAvailability(auth: AuthStatusState, workspace = activeWorkspaceId()) {
-  const principal = useSyncExternalStore(subscribePrincipal, recoveryPrincipal, () => null)
-  const key = JSON.stringify([principal, workspace])
+  const identity = useSyncExternalStore(subscribePrincipal, recoveryPrincipalSnapshot, () => serverPrincipal)
+  const principal = identity.resolution === 'confirmed' ? identity.principal : null
   const [answer, setAnswer] = useState<Answer | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const key = JSON.stringify([principal, workspace, attempt])
   const { userId, enabled, authenticated, statusAvailable, learningPolicy } = auth
   const policy = !!learningPolicy
   useEffect(() => {
@@ -47,10 +50,10 @@ export function useAvailability(auth: AuthStatusState, workspace = activeWorkspa
       !abort.signal.aborted &&
       recoveryPrincipal() === principal &&
       activeWorkspaceId() === workspace
-    const denied = () => setAnswer({ key, status: 'unknown' })
-    function broadcastDenial() {
+    const unverified = () => setAnswer({ key, status: 'unknown' })
+    function broadcastDenial(confirmedDenial = true) {
       window.dispatchEvent(
-        new CustomEvent(AVAILABILITY_EVENT, { detail: { ...owner, source: abort } })
+        new CustomEvent(AVAILABILITY_EVENT, { detail: { ...owner, source: abort, confirmedDenial } })
       )
     }
     async function load() {
@@ -66,34 +69,46 @@ export function useAvailability(auth: AuthStatusState, workspace = activeWorkspa
         if (attempt > 0 || !statusAvailable || !userId || principal !== 'user:' + userId) {
           const fresh = await fetchAuthStatus()
           if (!current()) return
+          if (!fresh) {
+            unverified()
+            return
+          }
           if (
-            !fresh?.enabled ||
+            !fresh.enabled ||
             !fresh.authenticated ||
             'user:' + fresh.user_id !== principal ||
             fresh.learning_policy
           ) {
-            denied()
+            broadcastDenial()
+            setAnswer({ key, status: 'denied' })
             return
           }
         } else if (!statusAvailable || !enabled || !authenticated || !userId || policy) {
-          denied()
+          broadcastDenial()
+          setAnswer({ key, status: 'denied' })
           return
         }
         const a = await readAvailability(owner, abort.signal)
         if (!current()) return
         if (!availableFor(a, owner)) {
-          broadcastDenial()
+          if (isAvailabilityBusy(a.reason) || a.reason === 'owner_busy' || a.reason === 'native_source_unavailable' || a.available) {
+            unverified()
+            return
+          }
+          const refused = a.reason === 'access_denied' || a.reason === 'scope_denied' || a.reason === 'authentication_required'
+          broadcastDenial(refused)
           setAnswer({
             key,
-            status: 'off',
+            status: refused ? 'denied' : 'off',
             expired: a.reason === 'inspection_expired' || a.reason === 'evaluation_expired',
+            workspaceUnavailable: a.reason === 'workspace_unavailable',
           })
           return
         }
         const until = Date.parse((a.read_only ? a.inspection_until : a.evaluation_expires_at)!)
         const remaining = until - Date.now()
         if (remaining <= 0) {
-          broadcastDenial()
+          broadcastDenial(false)
           setAnswer({ key, status: 'off', expired: true })
           return
         }
@@ -104,10 +119,12 @@ export function useAvailability(auth: AuthStatusState, workspace = activeWorkspa
           qualified: { owner: verifiedOwner, availability: a, current },
         })
         expiry = setTimeout(() => notifyAvailability(owner, true), Math.min(remaining, 2147483647))
-      } catch {
+      } catch (error) {
         if (current()) {
-          broadcastDenial()
-          denied()
+          if (error instanceof ReadFailure && (error.status === 401 || error.status === 403)) {
+            broadcastDenial()
+            setAnswer({ key, status: 'denied' })
+          } else unverified()
         }
       }
     }
@@ -115,18 +132,19 @@ export function useAvailability(auth: AuthStatusState, workspace = activeWorkspa
       if (recoveryPrincipal() === principal) return
       abort.abort()
       clearTimeout(expiry)
-      denied()
+      unverified()
       setAttempt(n => n + 1)
     }
     function invalidated(event: Event) {
       const hint = (
-        event as CustomEvent<BrowserOwner & { retry?: boolean; source?: AbortController }>
+        event as CustomEvent<BrowserOwner & { retry?: boolean; confirmedDenial?: boolean; source?: AbortController }>
       ).detail
       if (hint?.source === abort) return
       if (hint?.workspace !== workspace || hint.principal !== owner.principal) return
       abort.abort()
       clearTimeout(expiry)
-      denied()
+      if (hint.confirmedDenial) setAnswer({ key, status: 'denied' })
+      else unverified()
       if (hint.retry) setAttempt(n => n + 1)
     }
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
@@ -141,15 +159,18 @@ export function useAvailability(auth: AuthStatusState, workspace = activeWorkspa
   }, [principal, workspace, key, userId, enabled, authenticated, statusAvailable, policy, attempt])
   const retry = useCallback(() => {
     if (principal?.startsWith('user:')) notifyAvailability({ principal, workspace }, true)
-    else void fetchAuthStatus()
+    else void fetchAuthStatus({ force: true })
   }, [principal, workspace])
   const visible = answer?.key === key && answer.qualified?.current() ? answer.qualified : null
   return {
     qualified: visible,
     retry,
     expired: answer?.key === key && answer.expired,
+    workspaceUnavailable: answer?.key === key && answer.workspaceUnavailable,
     status: visible
       ? 'ready'
+      : identity.resolution === 'unavailable' || (!statusAvailable && !auth.loading && !principal)
+        ? 'unknown'
       : !principal?.startsWith('user:') || policy
         ? 'off'
         : answer?.key === key && answer.status !== 'ready'

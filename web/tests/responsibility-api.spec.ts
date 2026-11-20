@@ -6,8 +6,10 @@ import {
   readSnapshot,
   readDetail,
 } from '@/features/responsibilities/api'
-import { remember, listPending, clearPrincipal, newId } from '@/features/responsibilities/pending'
-import { availability, commandId, requestId, owner, receipt } from './fixtures/responsibilities'
+import { remember, listPending, forget, clearPrincipal, newId, watchPendingOwner } from '@/features/responsibilities/pending'
+import { fetchAuthStatus } from '@/lib/auth'
+import { recoveryPrincipal, updateRecoveryPrincipal } from '@/lib/recovery-principal'
+import { availability, commandId, requestId, owner, receipt, epoch } from './fixtures/responsibilities'
 const command = {
   protocol_version: '1.0',
   command_id: commandId,
@@ -25,6 +27,62 @@ const command = {
 } as const
 beforeEach(() => sessionStorage.clear())
 afterEach(() => vi.unstubAllGlobals())
+it('keeps a pending command across owner replacement within one store and excludes it from another store', () => {
+  const saved = remember(owner, command, epoch)
+  const replacementOwner = { ...owner, reviewedContext: 'new reviewed owner context for the same store' }
+  expect(listPending(replacementOwner, epoch)).toEqual([saved])
+  expect(listPending(owner, newId())).toEqual([])
+  expect(sessionStorage.length).toBe(1)
+  expect(sessionStorage.key(0)).not.toContain(owner.reviewedContext)
+})
+
+it('keeps an unbound legacy original inspectable without attributing it to a new store', () => {
+  const legacyKey = 'deeptutor.responsibilities.v1.' + encodeURIComponent(owner.principal) + '/' + owner.workspace
+  const saved = { command_id: commandId, request_id: requestId, operation: 'admit', created_at: Date.now() } as const
+  sessionStorage.setItem(legacyKey, JSON.stringify([saved]))
+  const original = listPending(owner, epoch)[0]
+  expect(original).toEqual({ ...saved, legacy: true })
+  expect(sessionStorage.getItem(legacyKey)).toBe(JSON.stringify([saved]))
+  forget(owner, original, epoch)
+  expect(listPending(owner, epoch)).toEqual([])
+  expect(sessionStorage.getItem(legacyKey)).toBeNull()
+})
+
+it('treats only a matching pre-application busy response on the POST as a confirmed refusal', async () => {
+  const busy = (id: string, code = 'queue_full') => Response.json({
+    protocol_version: '1.0', error: { code, message: 'Busy', outcome: 'not_applied', command_id: id },
+  }, { status: 503 })
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(busy(commandId))
+    .mockResolvedValueOnce(busy(requestId))
+    .mockResolvedValueOnce(busy(commandId, 'operation_unfinished'))
+    .mockResolvedValueOnce(busy(commandId)))
+  expect(await commandDisposition(owner, command)).toMatchObject({ kind: 'not_applied', code: 'queue_full' })
+  expect(await commandDisposition(owner, command)).toMatchObject({ kind: 'unknown' })
+  expect(await commandDisposition(owner, command)).toMatchObject({ kind: 'unknown' })
+  expect(await lookupDisposition(owner, remember(owner, command, epoch))).toMatchObject({ kind: 'unknown' })
+})
+
+it('retains recovery IDs across an unverified auth read and clears them on confirmed logout', async () => {
+  const authenticated = { enabled: true, authenticated: true, user_id: 'alice' }
+  updateRecoveryPrincipal(authenticated)
+  watchPendingOwner(owner.principal)
+  const saved = remember(owner, command, epoch)
+  vi.stubGlobal('fetch', vi.fn()
+    .mockRejectedValueOnce(new TypeError('transport failed'))
+    .mockResolvedValueOnce(Response.json(authenticated))
+    .mockRejectedValueOnce(new TypeError('transport failed')))
+  expect(await fetchAuthStatus({ force: true })).toBeNull()
+  expect(recoveryPrincipal()).toBeNull()
+  expect(listPending(owner, epoch)).toEqual([saved])
+  expect(await fetchAuthStatus({ force: true })).toEqual(authenticated)
+  expect(recoveryPrincipal()).toBe(owner.principal)
+  expect(listPending(owner, epoch)).toEqual([saved])
+  expect(await fetchAuthStatus({ force: true })).toBeNull()
+  updateRecoveryPrincipal(null)
+  expect(listPending(owner, epoch)).toEqual([])
+})
+
 it('rechecks an explicit busy availability read without retrying account denial', async () => {
   const busy = {
     ...availability,
@@ -56,16 +114,16 @@ it('losing a POST reply retains only scoped IDs and checks only the original rec
     .mockRejectedValueOnce(new TypeError('lost'))
     .mockResolvedValueOnce(Response.json(receipt()))
   vi.stubGlobal('fetch', fetch)
-  const pending = remember(owner, command)
+  const pending = remember(owner, command, epoch)
   expect(await commandDisposition(owner, command)).toMatchObject({ kind: 'unknown' })
-  expect(listPending(owner)).toEqual([pending])
+  expect(listPending(owner, epoch)).toEqual([pending])
   expect(Object.keys(pending).sort()).toEqual([
     'command_id',
     'created_at',
     'operation',
     'request_id',
   ])
-  expect(listPending({ ...owner, workspace: '' })).toEqual([])
+  expect(listPending({ ...owner, workspace: '' }, epoch)).toEqual([])
   const stored = sessionStorage.getItem(sessionStorage.key(0)!)!
   expect(JSON.parse(stored)).toEqual([pending])
   expect(stored).not.toMatch(/secret title|private goal|criterion/)
@@ -79,7 +137,7 @@ it('losing a POST reply retains only scoped IDs and checks only the original rec
   ])
 })
 it('a legacy absent receipt preserves the original identity', async () => {
-  const pending = remember(owner, command)
+  const pending = remember(owner, command, epoch)
   const error = {
     protocol_version: '1.0',
     error: {
@@ -100,18 +158,18 @@ it('a legacy absent receipt preserves the original identity', async () => {
   expect((await lookupDisposition(owner, pending)).kind).toBe('unknown')
 })
 it('eight-entry cap, storage errors and unavailable crypto fail closed; cleanup is principal-specific', () => {
-  for (let i = 0; i < 8; i++) remember(owner, { ...command, command_id: newId() })
-  expect(() => remember(owner, command)).toThrow('pendingLimit')
-  remember({ ...owner, principal: 'user:bob' }, command)
+  for (let i = 0; i < 8; i++) remember(owner, { ...command, command_id: newId() }, epoch)
+  expect(() => remember(owner, command, epoch)).toThrow('pendingLimit')
+  remember({ ...owner, principal: 'user:bob' }, command, epoch)
   sessionStorage.setItem('unrelated', 'kept')
   clearPrincipal(owner.principal)
-  expect(listPending(owner)).toHaveLength(0)
-  expect(listPending({ ...owner, principal: 'user:bob' })).toHaveLength(1)
+  expect(listPending(owner, epoch)).toHaveLength(0)
+  expect(listPending({ ...owner, principal: 'user:bob' }, epoch)).toHaveLength(1)
   expect(sessionStorage.getItem('unrelated')).toBe('kept')
   vi.spyOn(sessionStorage, 'setItem').mockImplementation(() => {
     throw Error('quota')
   })
-  expect(() => remember(owner, command)).toThrow('storageUnavailable')
+  expect(() => remember(owner, command, epoch)).toThrow('storageUnavailable')
   vi.stubGlobal('crypto', undefined)
   expect(() => newId()).toThrow('randomnessUnavailable')
 })
@@ -141,13 +199,13 @@ it('distinguishes a durable rejection from uncertain transport and never overwri
     result: rejected,
   })
   expect(await commandDisposition(owner, command)).toMatchObject({ kind: 'unknown' })
-  const item = remember(owner, command)
+  const item = remember(owner, command, epoch)
   const get = vi.spyOn(sessionStorage, 'getItem').mockImplementation(() => {
     throw Error('denied')
   })
-  expect(() => remember(owner, { ...command, command_id: requestId })).toThrow('storageUnavailable')
+  expect(() => remember(owner, { ...command, command_id: requestId }, epoch)).toThrow('storageUnavailable')
   get.mockRestore()
-  expect(listPending(owner)).toEqual([item])
+  expect(listPending(owner, epoch)).toEqual([item])
   vi.stubGlobal('crypto', { getRandomValues: (bytes: Uint8Array) => bytes.fill(255) })
   expect(newId()).toBe('ffffffff-ffff-4fff-bfff-ffffffffffff')
 })
@@ -156,7 +214,7 @@ it('refuses context-dependent fetches locally without verified qualification', a
   const unverified = { principal: owner.principal, workspace: owner.workspace }
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
-  const item = remember(unverified, command)
+  const item = remember(unverified, command, epoch)
   expect(await commandDisposition(unverified, command)).toMatchObject({
     kind: 'unknown',
     denied: true,

@@ -1,6 +1,6 @@
 import { withSessionStorage } from '@/shared/storage'
 import { apiFetch } from '@/shared/api/client'
-import { ReadFailure, url } from './api'
+import { ReadFailure, ReadTransportFailure, url } from './api'
 import {
   bool,
   digest,
@@ -78,6 +78,7 @@ type Notice = {
   acknowledged_at: string | null
   fake: Fake | null
 }
+type OccurrenceReport = U2Artifact & { name: 'decision_report.md' }
 export type Occurrence = {
   occurrence_id: string
   policy_revision: number
@@ -88,6 +89,7 @@ export type Occurrence = {
   reason: string | null
   run_id: string | null
   work_state: (typeof workStates)[number] | null
+  report: OccurrenceReport | null
   notice: Notice | null
 }
 type FakeTarget = { target: string; audience: string }
@@ -212,6 +214,9 @@ const occurrence = object<Occurrence>({
   reason: nullable(text()),
   run_id: nullable(uuid),
   work_state: nullable(one(...workStates)),
+  report: nullable(
+    object<OccurrenceReport>({ name: one('decision_report.md'), sha256: digest, bytes: nonnegative })
+  ),
   notice: nullable(notice),
 })
 const isView = object<OccurrencesView>({
@@ -323,15 +328,33 @@ export function occurrenceAccessDenied(error: unknown) {
   return error instanceof ReadFailure && (error.status === 401 || error.status === 403)
 }
 export async function readOccurrences(owner: BrowserOwner, id: string, signal: AbortSignal) {
-  const response = await request(owner, parentPath(id) + '/occurrences', signal)
+  let response: Response
+  try {
+    response = await request(owner, parentPath(id) + '/occurrences', signal)
+  } catch (error) {
+    if (signal.aborted || error instanceof ReadFailure) throw error
+    throw new ReadTransportFailure('occurrence_read_disconnected', { cause: error })
+  }
   if (response.status === 404) return null
-  if (!response.ok) throw new ReadFailure(response.status, 'occurrences_read_failed')
+  if (!response.ok) {
+    let code = 'occurrences_read_failed'
+    try { code = parseError(await response.json()).code } catch { /* An intermediary can return an untyped error. */ }
+    throw new ReadFailure(response.status, code)
+  }
   const value: unknown = await response.json()
   if (
     !isView(value) ||
     value.responsibility_id !== id ||
     !unique(value.occurrences.map(row => row.occurrence_id)) ||
     !unique(value.occurrences.flatMap(row => (row.notice ? [row.notice.notice_id] : []))) ||
+    value.occurrences.some(
+      row =>
+        row.report &&
+        (row.disposition !== 'admitted' ||
+          row.work_state !== 'complete' ||
+          !row.run_id ||
+          (row.notice && row.report.sha256 !== row.notice.digest))
+    ) ||
     !unique(value.fake_targets.map(row => JSON.stringify([row.target, row.audience])))
   )
     return fail()
@@ -409,42 +432,13 @@ export function occurrenceStorage(owner: BrowserOwner, epoch: string | null, id:
   }
 }
 
-const isArtifact = object<U2Artifact>({
-  name: one('decision_report.md', 'comparison.csv', 'sources.jsonl', 'verification.md'),
-  sha256: digest,
-  bytes: nonnegative,
-})
-
 export async function readOccurrenceReport(
   owner: BrowserOwner,
   id: string,
   occurrence: Occurrence,
   signal: AbortSignal
 ) {
-  const run = occurrence.run_id
-  if (!run || occurrence.work_state !== 'complete') return fail()
-  const response = await request(owner, parentPath(id) + '/u2/' + encodeURIComponent(run), signal)
-  if (!response.ok) throw new ReadFailure(response.status, 'u2_history_failed')
-  const history: unknown = await response.json()
-  if (
-    !history ||
-    typeof history !== 'object' ||
-    !('responsibility_id' in history) ||
-    history.responsibility_id !== id ||
-    !('run_id' in history) ||
-    history.run_id !== run ||
-    !('scope_version' in history) ||
-    history.scope_version !== occurrence.scope_version ||
-    !('status' in history) ||
-    history.status !== 'complete' ||
-    !('artifacts' in history) ||
-    !Array.isArray(history.artifacts) ||
-    history.artifacts.length > 4 ||
-    !history.artifacts.every(isArtifact) ||
-    !unique(history.artifacts.map(artifact => artifact.name))
-  )
-    return fail()
-  const report = history.artifacts.find(artifact => artifact.name === 'decision_report.md')
-  if (!report || (occurrence.notice && report.sha256 !== occurrence.notice.digest)) return fail()
-  return readU2Artifact(owner, id, run, report, signal)
+  const { run_id, report } = occurrence
+  if (!run_id || !report) return fail()
+  return readU2Artifact(owner, id, run_id, report, signal)
 }

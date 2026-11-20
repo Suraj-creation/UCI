@@ -12,6 +12,7 @@ import base64
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 import json
 from pathlib import Path
 import platform
@@ -77,6 +78,7 @@ from .handoff_models import (
     WorkerLimits,
 )
 from .lifecycle import admission_fingerprint, command_fingerprint, decide_transition
+from .inbox_models import INBOX_LIMIT, InboxPage, InboxView
 from .models import (
     MAX_INTEGER,
     AcceptedScope,
@@ -96,6 +98,7 @@ from .models import (
     WorkspaceID,
 )
 from .occurrence_config import OccurrenceBinding, PARENT_ATTEMPTS_LIMIT as N6_PARENT_ATTEMPTS_LIMIT
+from .occurrence_models import OccurrenceReport
 from .occurrence_policy import notice_draft
 from .occurrence_schema import N6_PAYLOADS, N6_RECORDS, occurrence_anchor_statements, occurrence_statements
 from .occurrence_store import OccurrenceStore
@@ -1680,6 +1683,11 @@ class SQLiteLedger:
                     "SELECT coalesce(sum(revision),0) FROM n8_runs WHERE account_id=? AND workspace_id=?",
                     (actor.principal_id, actor.workspace_id),
                 )[0][0]
+            if self._memory is not None:
+                result._artifact_access_revision = self._run(
+                    "SELECT count(*) FROM n7_withdrawals WHERE account_id=? AND workspace_id=?",
+                    (actor.principal_id, actor.workspace_id),
+                )[0][0]
             return result
 
     # Planner handoff (schema version 2). Owner thread only. Handoff writes
@@ -3155,16 +3163,35 @@ class SQLiteLedger:
             yield
             self._window_open()
 
-    def u2_view(self, actor, responsibility_id, read_only):
-        self._u2_check(actor)
-        with self._transaction(write=False):
-            return self._u2.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only=read_only)
+    def _u2_delivery(self, key, view, *, current_delivery):
+        if self._memory is None or not view.artifacts:
+            return view
+        artifacts = tuple(artifact for artifact in view.artifacts
+                          if not self._memory.withdrawn(key, view.run_id, artifact.name))
+        if artifacts == view.artifacts:
+            return view
+        verification = view.verification
+        if current_delivery:
+            delivery = "owner_download_partial" if artifacts else "owner_download_withdrawn"
+            verification = verification.model_copy(update={"delivery": delivery})
+        elif not artifacts:
+            # A legacy client only understands an affirmative delivery claim.
+            verification = None
+        return view.model_copy(update={"artifacts": artifacts, "verification": verification})
 
-    def u2_history(self, actor, responsibility_id, run_id, read_only):
+    def u2_view(self, actor, responsibility_id, current_delivery, read_only):
         self._u2_check(actor)
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
         with self._transaction(write=False):
-            return self._u2.history((actor.principal_id, actor.workspace_id, responsibility_id), run_id,
-                                    read_only=read_only)
+            view = self._u2.view(key, read_only=read_only)
+            return self._u2_delivery(key, view, current_delivery=current_delivery)
+
+    def u2_history(self, actor, responsibility_id, run_id, current_delivery, read_only):
+        self._u2_check(actor)
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
+        with self._transaction(write=False):
+            view = self._u2.history(key, run_id, read_only=read_only)
+            return self._u2_delivery(key, view, current_delivery=current_delivery)
 
     def u2_start(self, actor, responsibility_id, command):
         self._u2_check(actor, write=True)
@@ -3188,9 +3215,15 @@ class SQLiteLedger:
         self._u2_check(actor)
         key = (actor.principal_id, actor.workspace_id, responsibility_id)
         with self._transaction(write=False):
-            if self._memory is not None and self._memory.withdrawn(key, run_id, name):
+            artifact = self._current_u2_artifact(key, run_id, name)
+            if artifact is None:
                 raise LedgerError("not_found")
-            return self._u2.artifact(key, run_id, name)
+            return artifact
+
+    def _current_u2_artifact(self, key, run_id, name):
+        if self._memory is not None and self._memory.withdrawn(key, run_id, name):
+            return None
+        return self._u2.artifact(key, run_id, name)
 
     def u2_candidates(self, worker, cursor):
         self._u2_check()
@@ -3448,10 +3481,20 @@ class SQLiteLedger:
             self._handoff_writable()
             self._window_open()
 
+    def _occurrence_report(self, key, run_id):
+        name = 'decision_report.md'
+        artifact = self._current_u2_artifact(key, run_id, name)
+        if artifact is None:
+            return None
+        sha256, body = artifact
+        return OccurrenceReport(name=name, sha256=sha256, bytes=len(body))
+
     def occurrence_view(self, actor, responsibility_id, read_only):
         self._occurrence_check(actor)
+        self._u2_check(actor)
         with self._transaction(write=False):
-            return self._occurrences.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only=read_only)
+            return self._occurrences.view((actor.principal_id, actor.workspace_id, responsibility_id),
+                                          read_only=read_only, report_artifact=self._occurrence_report)
 
     def occurrence_receipt(self, actor, responsibility_id, command_id):
         self._occurrence_check(actor)
@@ -3535,15 +3578,79 @@ class SQLiteLedger:
             self._handoff_writable()
             self._storage_capacity()
 
+    def _inbox_cursor(self, actor, filter_, anchor):
+        fields = ('inbox-order-v1', actor.principal_id, actor.workspace_id, actor.instance_id,
+                  self.store_epoch, filter_, anchor)
+        binding = sha256(json.dumps(fields, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
+        return base64.urlsafe_b64encode(f'{anchor}.{binding}'.encode()).decode().rstrip('=')
+
+    def _inbox_anchor(self, actor, filter_, after):
+        try:
+            if not re.fullmatch(r'[A-Za-z0-9_-]{1,256}', after):
+                raise ValueError()
+            raw = base64.b64decode(after + '=' * (-len(after) % 4), altchars=b'-_', validate=True).decode('ascii')
+            anchor = raw.split('.', 1)[0]
+            if len(anchor) != 36 or after != self._inbox_cursor(actor, filter_, anchor):
+                raise ValueError()
+        except ValueError:
+            raise LedgerError('inbox_cursor_stale') from None
+        return anchor
+
+    def inbox_view(self, actor, filter_, after, read_only, awaiting_completion=()):
+        self._effect_check(actor=actor)
+        if self._occurrences is not None:
+            self._occurrence_check(actor)
+            self._u2_check(actor)
+        with self._transaction(write=False):
+            anchor = self._inbox_anchor(actor, filter_, after) if after is not None else None
+            if filter_ == 'reconciliation':
+                items = tuple(self._effects.inbox_reconciliation(
+                    actor, INBOX_LIMIT + 1, after=anchor, awaiting_completion=awaiting_completion,
+                ))
+            else:
+                if anchor and (read_only if filter_ == 'decisions' else self._occurrences is None):
+                    raise LedgerError('inbox_cursor_stale')
+                decisions = (
+                    self._effects.inbox_decisions(actor, INBOX_LIMIT + 1, after=anchor)
+                    if not read_only and filter_ in (None, 'decisions') else []
+                )
+                remaining = INBOX_LIMIT + 1 - len(decisions)
+                notice_state = {'results': 'available', 'acknowledged': 'acknowledged'}.get(filter_)
+                results = (
+                    self._occurrences.inbox_results(actor, remaining, self._occurrence_report,
+                                                    state=notice_state, after=anchor)
+                    if self._occurrences is not None and remaining and filter_ != 'decisions' else []
+                )
+                items = (*decisions, *results)
+            has_more = len(items) > INBOX_LIMIT
+            if filter_ is None:
+                return InboxView(items=items[:INBOX_LIMIT], read_only=read_only, has_more=has_more)
+            next_after = None
+            if has_more:
+                last = items[INBOX_LIMIT - 1]
+                match last.kind:
+                    case 'decision':
+                        anchor = last.approval_id
+                    case 'result':
+                        anchor = last.notice_id
+                    case 'reconciliation':
+                        anchor = last.attempt_id
+                next_after = self._inbox_cursor(actor, filter_, anchor)
+            return InboxPage(items=items[:INBOX_LIMIT], read_only=read_only, has_more=has_more,
+                             next_after=next_after)
+
     def effect_view(self, actor, responsibility_id):
         self._effect_check(actor=actor)
         with self._transaction(write=False):
             return self._effects.view(actor, responsibility_id, read_only=self.read_only)
 
-    def effect_detail(self, actor, responsibility_id, intent_id, action_id=None, approval_id=None):
+    def effect_detail(self, actor, responsibility_id, intent_id, action_id=None, approval_id=None, *, review_eligibility=False):
         self._effect_check(actor=actor)
         with self._transaction(write=False):
-            return self._effects.detail(actor, responsibility_id, intent_id, action_id=action_id, approval_id=approval_id)
+            detail = self._effects.detail(actor, responsibility_id, intent_id, action_id=action_id, approval_id=approval_id)
+            if review_eligibility:
+                return detail, not self.read_only and self._effects.pending_review_available(actor, detail)
+            return detail
 
     def effect_command(self, actor, responsibility_id, envelope, *, authority=None, owner_refusal=None):
         self._effect_check(actor=actor, write=True)

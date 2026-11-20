@@ -48,7 +48,7 @@ type Verification = {
   mechanical: 'passed'
   substantive: 'fixture_supported' | 'inconclusive'
   human_acceptance: 'not_recorded'
-  delivery: 'owner_download_available'
+  delivery: 'owner_download_available' | 'owner_download_partial' | 'owner_download_withdrawn'
 }
 export type U2View = {
   responsibility_id: string
@@ -119,7 +119,7 @@ const isView = object<U2View>({
       mechanical: one('passed'),
       substantive: one('fixture_supported', 'inconclusive'),
       human_acceptance: one('not_recorded'),
-      delivery: one('owner_download_available'),
+      delivery: one('owner_download_available', 'owner_download_partial', 'owner_download_withdrawn'),
     })
   ),
 })
@@ -152,7 +152,7 @@ function request(owner: BrowserOwner, path: string, signal: AbortSignal, body?: 
 }
 
 export async function readU2(owner: BrowserOwner, responsibility: string, signal: AbortSignal) {
-  const response = await request(owner, path(responsibility), signal)
+  const response = await request(owner, path(responsibility) + '?delivery=current', signal)
   if (response.status === 404) return null
   if (!response.ok) throw new ReadFailure(response.status, 'u2_read_failed')
   const body: unknown = await response.json()
@@ -163,6 +163,10 @@ export async function readU2(owner: BrowserOwner, responsibility: string, signal
     new Set(body.attempts.map(attempt => attempt.stage + ':' + attempt.attempt_no)).size !==
       body.attempts.length
   )
+    return fail()
+  const delivery = body.verification?.delivery
+  if ((delivery === 'owner_download_withdrawn' && body.artifacts.length !== 0) ||
+    (delivery === 'owner_download_partial' && (!body.artifacts.length || body.artifacts.length === artifactNames.length)))
     return fail()
   return body
 }

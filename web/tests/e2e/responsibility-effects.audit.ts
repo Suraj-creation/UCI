@@ -378,10 +378,18 @@ test('exact test review survives lost completion and restart without resending',
     await page.getByRole('dialog').getByRole('button', { name: 'Accept and track', exact: true }).click()
     const result = await settleParent(await response, parentPosts.at(-1)!, page.getByRole('dialog'))
     expect(result.record?.state).toBe('waiting')
-    if (!(await page.getByRole('heading', { name: label, exact: true }).isVisible())) {
-      await page.getByRole('link', { name: 'View ' + label, exact: true }).click()
+    const heading = page.getByRole('heading', { name: label, exact: true })
+    const entry = page.getByRole('link', { name: 'View ' + label, exact: true })
+    const selected = () => new URL(page.url()).searchParams.get('responsibility') === result.record!.responsibility_id
+    await expect(heading.or(entry).first()).toBeVisible()
+    if (!(await heading.isVisible()) && !selected()) {
+      // The matching receipt can navigate while the old list is still visible.
+      // On narrow screens the detail then replaces the list entry.
+      await entry.click({ timeout: 5_000 }).catch((error: Error) => {
+        if (error.name !== 'TimeoutError' || !selected()) throw error
+      })
     }
-    await expect(page.getByRole('heading', { name: label, exact: true })).toBeVisible()
+    await expect(heading).toBeVisible()
     await expect(effects.getByRole('button', { name: 'Prepare a test action', exact: true })).toBeEnabled()
     return result.record!.responsibility_id
   }
@@ -503,6 +511,32 @@ test('exact test review survives lost completion and restart without resending',
     await capture('exact-message-context', fact('Native account'))
     await capture('exact-message-review')
     log('N4-APR01/UI01 exact full review', { account: account.uid, workspace: ws, action: message.action, approval: message.approval })
+    await test.step('Inbox opens the exact current review in the authorized workspace without deciding', async () => {
+      const original = page.url()
+      const before = { effect: effectPosts.length, parent: parentPosts.length }
+      await page.getByRole('link', { name: 'Inbox', exact: true }).click()
+      const inbox = page.getByRole('region', { name: 'Inbox', exact: true })
+      const link = inbox.getByRole('link', { name: 'Review action', exact: true })
+      await expect(link).toHaveCount(1)
+      const destination = new URL((await link.getAttribute('href'))!, owned.origin)
+      expect(Object.fromEntries(destination.searchParams)).toMatchObject({
+        responsibility: messageParent, view: 'review', intent: messageIntent, action: message.action!.action_id,
+        approval: message.approval!.approval_id, revision: String(message.approval!.review_revision), dt_workspace: ws,
+      })
+      await link.click()
+      await expect(page).toHaveURL(destination.href)
+      await expect(review.getByTestId('effect-full-content')).toHaveText(body, { useInnerText: false })
+      await expect(effects.getByRole('button', { name: 'Approve and run test action', exact: true })).toBeEnabled()
+      await capture('inbox-exact-review', review)
+      await page.goBack()
+      await expect(inbox).toBeVisible()
+      await page.goBack()
+      await expect(page).toHaveURL(original)
+      await expect(effects.getByRole('button', { name: 'Approve and run test action', exact: true })).toBeEnabled()
+      expect(effectPosts).toHaveLength(before.effect)
+      expect(parentPosts).toHaveLength(before.parent)
+      log('exact Inbox linkage without a decision', { ...binding(message), approval: message.approval!.approval_id })
+    })
     arm('effects-scenario', 'lost_result')
     const approved = await effectClick('Approve and run test action')
     await expect(effects.getByText('The original test effect is unknown. No confirmation of success or failure is available.', { exact: true })).toBeVisible()
@@ -525,6 +559,18 @@ test('exact test review survives lost completion and restart without resending',
     expect(effectPosts).toHaveLength(posts)
     const restarted = await detail(messageParent, messageIntent)
     expect(restarted.attempt).toEqual(unknown.attempt)
+    await page.getByRole('link', { name: 'Inbox', exact: true }).click()
+    const inbox = page.getByRole('region', { name: 'Inbox', exact: true })
+    await inbox.getByRole('button', { name: 'Needs reconciliation', exact: true }).click()
+    const originalRow = inbox.getByRole('listitem').filter({ hasText: 'Exact message · ' + info.project.name })
+    const originalOperation = originalRow.getByRole('link', { name: 'View original operation', exact: true })
+    await expect(originalRow.getByText('Outcome unknown', { exact: true })).toBeVisible()
+    expect(new URL((await originalOperation.getAttribute('href'))!, owned.origin).searchParams.get('attempt')).toBe(unknown.attempt!.attempt_id)
+    await capture('durable-inbox-after-owner-restart', originalRow)
+    await originalOperation.click()
+    await expect(effects.getByRole('button', { name: 'Check original outcome', exact: true })).toBeEnabled()
+    await expect(effects.getByRole('button', { name: 'Prepare a test action', exact: true })).toHaveCount(0)
+    expect(effectPosts).toHaveLength(posts)
     const checked = await effectClick('Check original outcome')
     await expect(effects.getByText('The original test effect is confirmed successful by the test receiver.', { exact: true })).toBeVisible()
     const confirmed = await detail(messageParent, messageIntent)
@@ -538,6 +584,15 @@ test('exact test review survives lost completion and restart without resending',
     expect((await parentDetail(messageParent)).record.state).toBe('waiting')
     log('N4-REC01/CRASH01 original lookup without resend', { before, after, unknown: unknown.attempt, confirmed: confirmed.attempt, lookups: confirmed.lookups })
     await capture('original-confirmed', effects.getByRole('region', { name: 'Original test operation outcome', exact: true }))
+    const refreshedInbox = page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname.endsWith('/inbox') && url.searchParams.get('filter') === 'reconciliation' &&
+        response.request().method() === 'GET' && response.ok()
+    })
+    await page.getByRole('link', { name: 'Back to Inbox', exact: true }).click()
+    await refreshedInbox
+    await expect(originalOperation).toHaveCount(0)
+    await page.locator('[data-feature-page]').getByRole('link', { name: 'Responsibilities', exact: true }).click()
     unlinkSync(flag('effects-scenario'))
 
     const documentParent = await admit('Versioned document · ' + info.project.name)

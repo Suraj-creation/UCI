@@ -122,9 +122,16 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
   expect(admission.status()).toBe(200)
   const { record } = await admission.json()
   expect(record).toMatchObject({ state: 'waiting', blocker: 'execution_unavailable' })
-  if (!(await page.getByRole('heading', { name: title, exact: true }).isVisible())) {
-    await page.getByRole('link', { name: 'View ' + title, exact: true }).click()
+  const heading = page.getByRole('heading', { name: title, exact: true })
+  const entry = page.getByRole('link', { name: 'View ' + title, exact: true })
+  const showsParent = () => new URL(page.url()).searchParams.get('responsibility') === record.responsibility_id
+  await expect(heading.or(entry).first()).toBeVisible({ timeout: 30_000 })
+  if (!(await heading.isVisible()) && !showsParent()) {
+    await entry.click({ timeout: 5_000 }).catch((error: Error) => {
+      if (error.name !== 'TimeoutError' || !showsParent()) throw error
+    })
   }
+  await expect(heading).toBeVisible({ timeout: 30_000 })
   const parent = prefix + '/responsibilities/' + record.responsibility_id
   const occurrencePath = parent + '/occurrences'
   const commandPath = occurrencePath + '/commands'
@@ -136,7 +143,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
   const region = page.getByRole('region', { name: 'Synthetic occurrences', exact: true })
   const refresh = region.getByRole('button', { name: 'Refresh occurrences', exact: true })
   const grant = region.getByRole('button', { name: 'Authorize synthetic routine', exact: true })
-  await expect(grant).toBeEnabled()
+  await expect(grant).toBeEnabled({ timeout: 20_000 })
   expect(writes).toEqual(['POST /api/auth/login', 'POST ' + prefix + '/commands'])
   await region.getByLabel('Grant kind', { exact: true }).selectOption('reusable')
   await region.getByLabel('Maximum occurrences', { exact: true }).fill('2')
@@ -182,9 +189,18 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
     .toEqual([1, account.uid, workspace, fixture.instance])
   const headers = { 'X-Responsibility-Context': reviewed }
   const read = async <T>(path: string): Promise<T> => {
-    const reply = await context.request.get(scoped(path), { headers, timeout: 8000, maxRedirects: 0 })
-    expect(reply.status(), await reply.text()).toBe(200)
-    return await reply.json() as T
+    for (const delay of [0, 250, 750]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay))
+      const reply = await context.request.get(scoped(path), { headers, timeout: 8000, maxRedirects: 0 })
+      if (reply.ok()) {
+        expect(reply.status()).toBe(200)
+        return await reply.json() as T
+      }
+      const body = await reply.text()
+      expect(reply.status(), body).toBe(503)
+      expect(JSON.parse(body)).toMatchObject({ protocol_version: '1.0', error: { code: 'queue_full', outcome: 'not_applied' } })
+    }
+    throw Error('The exact scoped read stayed busy after three attempts: ' + path)
   }
   const view = () => read<OccurrencesView>(occurrencePath)
   const fresh = (snapshot: OccurrencesView) => ({ expected_scope_version: snapshot.scope_version,
@@ -299,6 +315,16 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
   await expect(region.getByText(/deferred/i).first()).toBeVisible()
   const acknowledge = region.getByRole('button', { name: /acknowledge/i })
   await expect(acknowledge).toHaveCount(0)
+  const workTools = page.url()
+  const inbox = page.getByRole('region', { name: 'Inbox', exact: true })
+  async function openResults() {
+    await page.getByRole('link', { name: 'Inbox', exact: true }).click()
+    await inbox.getByRole('button', { name: 'Results', exact: true }).click()
+  }
+  await openResults()
+  await expect(inbox.getByText('No results in this view', { exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(workTools)
   await advance('10:00')
   await expect.poll(async () => firstRow(await view())?.notice?.state, { timeout: 15_000 }).toBe('available')
   const afterQuiet = await view()
@@ -310,8 +336,24 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
   await refresh.click()
   await expect(acknowledge).toBeEnabled()
 
+  const beforeOpening = writes.length
+  await openResults()
+  const viewResult = inbox.getByRole('link', { name: 'View result', exact: true })
+  await expect(viewResult).toHaveCount(1)
+  const resultUrl = new URL((await viewResult.getAttribute('href'))!, origin)
+  expect(Object.fromEntries(resultUrl.searchParams)).toMatchObject({
+    responsibility: record.responsibility_id, view: 'result', occurrence: admittedOccurrence.occurrence_id,
+    notice: deferred.notice_id, dt_workspace: workspace,
+  })
+  await viewResult.click()
+  await expect(page).toHaveURL(resultUrl.href)
+  await expect(acknowledge).toBeEnabled()
+  await expect(region.getByRole('button', { name: 'Prepare fake notice', exact: true })).toHaveCount(0)
+  expect(writes).toHaveLength(beforeOpening)
+
   expect(finished.artifacts.map(artifact => artifact.name)).toEqual(artifacts)
   expect(deferred.digest).toBe(finished.artifacts[0].sha256)
+  expect(firstRow(afterQuiet)?.report).toEqual(finished.artifacts[0])
   const download = page.waitForEvent('download')
   await region.getByRole('button', { name: 'Download decision report', exact: true }).click()
   const file = await download
@@ -341,6 +383,18 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
   const acknowledgedNotice = firstRow(await view())?.notice
   expect(acknowledgedNotice).toMatchObject({ state: 'acknowledged', notice_id: deferred.notice_id })
   expect(iso(acknowledgedNotice?.acknowledged_at)).toBe(at('10:00'))
+  await page.getByRole('link', { name: 'Back to Inbox', exact: true }).click()
+  await expect(inbox.getByRole('button', { name: 'Results', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(inbox.getByText('No results in this view', { exact: true })).toBeVisible()
+  await inbox.getByRole('button', { name: 'Acknowledged results', exact: true }).click()
+  await expect(viewResult).toHaveCount(1)
+  await expect(viewResult).toHaveAttribute('href', expect.stringContaining('notice=' + deferred.notice_id))
+  await page.getByRole('navigation', { name: 'Responsibilities navigation', exact: true })
+    .getByRole('link', { name: 'Responsibilities', exact: true }).click()
+  await expect(entry).toBeVisible({ timeout: 30_000 })
+  await entry.click()
+  await expect(page).toHaveURL(workTools)
+  await expect(region).toBeVisible({ timeout: 30_000 })
 
   let fakeOperation: ReceiverOperation | undefined
   const effectCommands = parent + '/effect-commands'

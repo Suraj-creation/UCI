@@ -271,6 +271,7 @@ function authState(status: AuthStatus): AuthStatusState {
     authenticated: status.authenticated,
     isAdmin: status.role === "admin",
     userId: text(status.user_id) ? status.user_id : null,
+    username: status.username,
     statusAvailable: true,
     loading: false,
     learningPolicy: status.learning_policy

@@ -86,7 +86,7 @@ This contract owns 61 eligible files, including nested modules/assets listed bel
 | `web/lib/chat-import/types.ts` | `ImportSource`, `SessionRef`, `ProjectGroup`, `AgentScope`, `SelectionUnit`, `SelectGroup`, `ScanResult`, `NormalizedMessage`, `NormalizedSession`, `ImportScanErrorCode`, `ImportScanError` |
 | `web/lib/chat-launch-intent.ts` | `ChatLaunchIntent`, `readChatLaunchIntent` |
 | `web/lib/chat-markdown-note.ts` | `ChatMarkdownNoteInput`, `SavedChatMarkdownNote`, `ChatMarkdownNoteDraft`, `EMPTY_CHAT_MARKDOWN_NOTE_DRAFT`, `loadChatMarkdownNoteDraft`, `saveChatMarkdownNoteDraft`, `ChatMarkdownNoteStore`, `isChatMarkdownNoteDirty`, `persistChatMarkdownNote`, `reconcileChatMarkdownNoteAfterSave` |
-| `web/lib/chat-outline.ts` | `ChatOutlineEntry`, `turnAnchorKey`, `plainTextPreview`, `buildChatOutline`, `scrollToChatTurn` |
+| `web/lib/chat-outline.ts` | `ChatOutlineEntry`, `getModeBadgeLabel`, `turnAnchorKey`, `plainTextPreview`, `buildChatOutline`, `scrollToChatTurn` |
 | `web/lib/chat-resend.ts` | `isFailedTurnVisible`, `decideFailedTurnReplay` |
 | `web/lib/composer-keyboard.ts` | `KeyboardSubmitEventLike`, `isImeComposing`, `shouldSubmitOnEnter` |
 | `web/lib/conversation-notebook-save.ts` | `ConversationNotebookSaveOptions`, `buildConversationNotebookSave` |

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import OccurrencesSection from '@/features/responsibilities/OccurrencesSection'
 import { ensureEffectsStrings } from '@/features/responsibilities/effectsStrings'
 import { readOccurrences } from '@/features/responsibilities/occurrenceApi'
+import { artifactAccessChanged } from '@/features/responsibilities/stream'
 import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
 import {
   availability,
@@ -213,6 +214,7 @@ const occurrence = (fake: object | null = null) => ({
   disposition: 'admitted',
   reason: null,
   run_id: null,
+  report: null,
   work_state: 'complete',
   notice: {
     notice_id: commandId,
@@ -371,17 +373,10 @@ it('downloads the owner decision report only after checking the run binding, man
   fetchMock.mockImplementation(async url => {
     const route = new URL(url, window.location.origin).pathname
     if (route.endsWith('/artifacts/decision_report.md')) return new Response(content)
-    if (route.endsWith('/u2/' + run))
-      return Response.json({
-        responsibility_id: parentId,
-        run_id: run,
-        scope_version: 1,
-        status: 'complete',
-        artifacts: [report],
-      })
+    expect(route).toBe(path)
     return view({
       policy: policy(),
-      occurrences: [{ ...row, run_id: run, notice: { ...row.notice, digest } }],
+      occurrences: [{ ...row, run_id: run, report, notice: { ...row.notice, digest } }],
     })
   })
   render(tree())
@@ -398,6 +393,148 @@ it('downloads the owner decision report only after checking the run binding, man
   for (const [, request] of fetchMock.mock.calls) {
     expect(new Headers(request.headers).get('X-Responsibility-Context')).toBe(owner.reviewedContext)
   }
+})
+
+it('withholds a stale report across a scoped invalidation and keeps its acknowledged notice', async () => {
+  const bytes = 'fixture decision report'
+  const digest = createHash('sha256').update(bytes).digest('hex')
+  const run = '00000000-0000-4000-8000-000000000042'
+  const row = occurrence()
+  const completed = {
+    ...row,
+    run_id: run,
+    report: { name: 'decision_report.md', sha256: digest, bytes: bytes.length },
+    notice: { ...row.notice, digest, state: 'acknowledged', acknowledged_at: stamp },
+  }
+  let answerDownload!: (response: Response) => void
+  let answerRefresh!: (response: Response) => void
+  let invalidated = false
+  vi.stubGlobal('crypto', webcrypto)
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  fetchMock.mockImplementation(async url => {
+    const route = new URL(url, window.location.origin).pathname
+    if (route.endsWith('/artifacts/decision_report.md'))
+      return new Promise(resolve => { answerDownload = resolve })
+    expect(route).toBe(path)
+    if (invalidated) return new Promise(resolve => { answerRefresh = resolve })
+    return view({ occurrences: [completed] })
+  })
+  render(tree())
+  const download = await screen.findByRole('button', { name: 'Download decision report' })
+  const invalidate = (context: string) =>
+    act(() => window.dispatchEvent(new CustomEvent(artifactAccessChanged, { detail: context })))
+  invalidate('foreign-context')
+  expect(download).toBeEnabled()
+  fireEvent.click(download)
+  await waitFor(() => expect(answerDownload).toBeDefined())
+  invalidated = true
+  invalidate(owner.reviewedContext)
+  await waitFor(() => expect(answerRefresh).toBeDefined())
+  const artifactRequest = fetchMock.mock.calls.find(([url]) =>
+    new URL(url, window.location.origin).pathname.endsWith('/artifacts/decision_report.md')
+  )
+  expect(artifactRequest?.[1].signal?.aborted).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Download decision report' })).toBeNull()
+  expect(screen.getByText('Notice acknowledged')).toBeInTheDocument()
+  await act(async () => answerDownload(new Response(bytes)))
+  expect(click).not.toHaveBeenCalled()
+
+  const staleRefresh = answerRefresh
+  invalidate(owner.reviewedContext)
+  expect(answerRefresh).toBe(staleRefresh)
+  await act(async () => staleRefresh(view({ occurrences: [completed] })))
+  await waitFor(() => expect(answerRefresh).not.toBe(staleRefresh))
+  expect(screen.queryByRole('button', { name: 'Download decision report' })).toBeNull()
+  await act(async () => answerRefresh(view({ occurrences: [{ ...completed, report: null }] })))
+  expect(screen.queryByRole('button', { name: 'Download decision report' })).toBeNull()
+  expect(screen.getByText('Decision report access was withdrawn.')).toBeInTheDocument()
+  expect(screen.getByText('Notice acknowledged')).toBeInTheDocument()
+  expect(posts()).toHaveLength(0)
+  click.mockRestore()
+})
+
+it.each([
+  {
+    name: 'a busy canonical read',
+    failure: async () => Response.json({
+      protocol_version: '1.0',
+      error: { code: 'queue_full', message: 'Queue full.', outcome: 'not_applied' },
+    }, { status: 503 }),
+    delays: [1_000, 2_000, 4_000],
+  },
+  {
+    name: 'a read timeout',
+    failure: async () => { throw new DOMException('Read timed out.', 'TimeoutError') },
+    delays: [1_000, 2_000, 4_000],
+  },
+  {
+    name: 'a confirmed read failure',
+    failure: async () => Response.json({
+      protocol_version: '1.0',
+      error: { code: 'storage_integrity_unavailable', message: 'Report unavailable.', outcome: 'not_applied' },
+    }, { status: 503 }),
+    delays: [],
+  },
+])('bounds occurrence repair after $name and offers a fresh read', async ({ failure, delays }) => {
+  const row = occurrence()
+  const report = { name: 'decision_report.md', sha256: row.notice.digest, bytes: 42 }
+  const completed = {
+    ...row,
+    run_id: '00000000-0000-4000-8000-000000000042',
+    report,
+    notice: { ...row.notice, state: 'acknowledged', acknowledged_at: stamp },
+  }
+  let withdrawn = false
+  let failing = false
+  fetchMock.mockImplementation(async (url, options) => {
+    expect(new URL(url, window.location.origin).pathname).toBe(path)
+    expect(options.method).toBe('GET')
+    if (failing) return failure()
+    return view({ occurrences: [{ ...completed, report: withdrawn ? null : report }] })
+  })
+  render(tree())
+  expect(await screen.findByRole('button', { name: 'Download decision report' })).toBeEnabled()
+  withdrawn = true
+  failing = true
+
+  vi.useFakeTimers()
+  try {
+    await act(async () => { window.dispatchEvent(new CustomEvent(artifactAccessChanged, { detail: owner.reviewedContext })) })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    for (const [index, delay] of delays.entries()) {
+      expect(screen.getByText('Access changed. Checking decision reports.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Download decision report' })).toBeNull()
+      await act(async () => { await vi.advanceTimersByTimeAsync(delay) })
+      expect(fetchMock).toHaveBeenCalledTimes(index + 3)
+    }
+    expect(screen.getByText('Current decision report access could not be checked.')).toBeInTheDocument()
+    expect(screen.getByText('Notice acknowledged')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Download decision report' })).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+    expect(fetchMock).toHaveBeenCalledTimes(2 + delays.length)
+
+    failing = false
+    await act(async () => { fireEvent.click(button('Check available downloads')) })
+    expect(fetchMock).toHaveBeenCalledTimes(3 + delays.length)
+    expect(screen.getByText('Decision report access was withdrawn.')).toBeInTheDocument()
+    expect(screen.getByText('Notice acknowledged')).toBeInTheDocument()
+    expect(posts()).toHaveLength(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('rejects a report that does not match its occurrence notice', async () => {
+  fetchMock.mockResolvedValueOnce(view({
+    occurrences: [{
+      ...occurrence(),
+      run_id: parentId,
+      report: { name: 'decision_report.md', sha256: 'b'.repeat(64), bytes: 42 },
+    }],
+  }))
+  await expect(readOccurrences(owner, parentId, new AbortController().signal)).rejects.toThrow(
+    'invalid_responsibility_protocol'
+  )
 })
 
 it.each([

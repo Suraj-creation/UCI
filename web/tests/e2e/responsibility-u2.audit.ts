@@ -113,9 +113,10 @@ test('U2 specialists resume through owner restart without repeating an accepted 
   expect(admission.status()).toBe(200)
   const { record } = await admission.json()
   expect(record).toMatchObject({ state: 'waiting', blocker: 'execution_unavailable' })
-  if (!(await page.getByRole('heading', { name: title, exact: true }).isVisible())) {
-    await page.getByRole('link', { name: 'View ' + title, exact: true }).click()
-  }
+  await expect(page).toHaveURL(url => url.pathname === '/responsibilities'
+    && url.searchParams.get('responsibility') === record.responsibility_id
+    && url.searchParams.get('dt_workspace') === new URLSearchParams(workspaceQuery).get('dt_workspace'))
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 
   const studyPath = prefix + '/responsibilities/' + record.responsibility_id + '/u2'
   const commandPath = studyPath + '/commands'

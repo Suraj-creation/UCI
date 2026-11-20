@@ -26,6 +26,7 @@ import {
 } from './memoryApi'
 import type { Summary } from './model'
 import { newId } from './pending'
+import { artifactAccessChanged } from './stream'
 import { readU2Artifact } from './u2Api'
 import type { Qualified } from './useAvailability'
 
@@ -416,6 +417,8 @@ function MemoryPanel({ gate, record, writeDisabled }: Props) {
       if (outcome === 'confirmed') {
         setEditor(null)
         channel.current?.postMessage('changed')
+        if (recovery.operation === 'withdraw')
+          window.dispatchEvent(new CustomEvent(artifactAccessChanged, { detail: owner.reviewedContext }))
       }
       await load(signal, offset)
       if (!signal.aborted && current()) setNotice(outcome)

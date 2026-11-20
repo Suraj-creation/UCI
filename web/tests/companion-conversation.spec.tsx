@@ -532,9 +532,8 @@ describe("presentation hint", () => {
 
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(editor()).toBeVisible();
-    expect(ui.router.replace).toHaveBeenCalledExactlyOnceWith(
-      "/chat?dt_workspace=builtinGeneral&keep=1", { scroll: false },
-    );
+    expect(window.location.search).toBe("?dt_workspace=builtinGeneral&keep=1");
+    expect(ui.router.replace).not.toHaveBeenCalled();
   });
 
   it("does not reopen on re-render after the user closes it, even while the URL still carries the hint", async () => {
@@ -543,7 +542,8 @@ describe("presentation hint", () => {
     await closePanel();
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    // The router has not applied the replacement yet: the hint is still there.
+    // Reintroduce the same hint on the current document after it was consumed.
+    window.history.replaceState(null, "", HINT);
     await act(async () => { harness.rerender(); });
     await settle(20);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -551,7 +551,7 @@ describe("presentation hint", () => {
 
     await navigate("/chat?dt_workspace=builtinGeneral&keep=1");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(ui.router.replace).toHaveBeenCalledTimes(1);
+    expect(ui.router.replace).not.toHaveBeenCalled();
   });
 });
 
@@ -1973,9 +1973,8 @@ describe("StrictMode", () => {
     await mountApp("/chat?companion=open&dt_workspace=builtinGeneral&keep=1", true, true);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(editor()).toBeVisible();
-    expect(ui.router.replace).toHaveBeenCalledExactlyOnceWith(
-      "/chat?dt_workspace=builtinGeneral&keep=1", { scroll: false },
-    );
+    expect(window.location.search).toBe("?dt_workspace=builtinGeneral&keep=1");
+    expect(ui.router.replace).not.toHaveBeenCalled();
     await closePanel();
     await settle(1_000);
     expect(screen.queryByRole("dialog")).toBeNull();

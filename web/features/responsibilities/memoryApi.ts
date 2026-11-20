@@ -10,7 +10,7 @@ import type {
   SchemaReview as Review,
 } from '@/contracts/generated/api'
 import { apiFetch } from '@/shared/api/client'
-import { ReadFailure, url } from './api'
+import { isAvailabilityBusy, ReadFailure, url } from './api'
 import {
   bool,
   digest,
@@ -206,11 +206,28 @@ export async function readMemory(
   offset: number,
   signal: AbortSignal
 ) {
-  const reply = await request(owner, id, '?artifact_offset=' + offset, signal)
-  if (!reply.ok) throw new ReadFailure(reply.status, 'memory_read_failed')
-  const value: unknown = await reply.json()
-  if (!view(value) || value.responsibility_id !== id) return fail()
-  return value
+  const path = '?artifact_offset=' + offset
+  async function read() {
+    const reply = await request(owner, id, path, signal)
+    if (!reply.ok) {
+      let code = 'memory_read_failed'
+      if (reply.status === 503) {
+        try { code = parseError(await reply.json()).code } catch { /* Unknown responses are not retried. */ }
+      }
+      throw new ReadFailure(reply.status, code)
+    }
+    const value: unknown = await reply.json()
+    if (!view(value) || value.responsibility_id !== id) return fail()
+    return value
+  }
+  for (const delay of [150, 350]) {
+    try { return await read() } catch (error) {
+      if (!(error instanceof ReadFailure && error.status === 503 && isAvailabilityBusy(error.code))) throw error
+    }
+    await new Promise(resolve => setTimeout(resolve, delay))
+    signal.throwIfAborted()
+  }
+  return read()
 }
 
 export async function recallMemory(

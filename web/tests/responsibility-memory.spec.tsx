@@ -4,6 +4,7 @@ import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import MemorySection from '@/features/responsibilities/MemorySection'
+import { artifactAccessChanged } from '@/features/responsibilities/stream'
 import messages from '@/locales/en/app.json'
 import {
   availability,
@@ -16,7 +17,7 @@ import {
 
 const i18n = createInstance()
 const fetchMock = vi.fn<(url: string, options: RequestInit) => Promise<Response>>()
-const view = (reviews: unknown[] = []) =>
+const view = (reviews: unknown[] = [], artifacts: unknown[] = []) =>
   Response.json({
     responsibility_id: parentId,
     scope_version: 1,
@@ -24,7 +25,7 @@ const view = (reviews: unknown[] = []) =>
     pending_review_cleanup: 0,
     reviews,
     memories: [],
-    artifacts: [],
+    artifacts,
     next_artifact_offset: null,
   })
 
@@ -56,6 +57,20 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+it('retries the identical memory read after an explicit owner queue refusal', async () => {
+  fetchMock
+    .mockResolvedValueOnce(Response.json({
+      protocol_version: '1.0',
+      error: { code: 'queue_full', message: 'Queue full.', outcome: 'not_applied' },
+    }, { status: 503 }))
+    .mockResolvedValueOnce(view())
+  render(panel())
+  expect(await screen.findByRole('button', { name: 'Propose a memory' })).toBeEnabled()
+  expect(fetchMock.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
+    [fetchMock.mock.calls[0][0], 'GET'], [fetchMock.mock.calls[0][0], 'GET'],
+  ])
 })
 
 it('requires a separate deliberate approval for the exact server review', async () => {
@@ -209,6 +224,65 @@ it('keeps the durable disposition and a refresh control when the follow-up read 
   expect(await screen.findByText('Memory change confirmed.')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Refresh memory' })).toBeEnabled()
   expect(screen.queryByText(preview.text)).toBeNull()
+})
+
+it('invalidates report access when a lost withdrawal receipt is recovered', async () => {
+  const artifact = {
+    run_id: commandId,
+    name: 'decision_report.md',
+    sha256: 'a'.repeat(64),
+    bytes: 42,
+    scope_version: 1,
+    occurrence_id: null,
+    notice_id: null,
+    published_at: stamp,
+    attempt_no: 1,
+    checkpoint_sha256: 'b'.repeat(64),
+    intact: true,
+  }
+  let committed: { command_id: string } | undefined
+  let refresh!: (response: Response) => void
+  fetchMock.mockImplementation(async (path, options) => {
+    if (options.method === 'POST') {
+      committed = JSON.parse(String(options.body))
+      throw new Error('lost response')
+    }
+    if (committed && path.includes('/commands/' + committed.command_id)) {
+      return Response.json({
+        command_id: committed.command_id,
+        subject_id: commandId,
+        committed_at: stamp,
+        operation: 'withdraw',
+        duplicate: false,
+      })
+    }
+    if (committed)
+      return new Promise(resolve => {
+        refresh = resolve
+      })
+    return view([], [{ ...artifact, withdrawn: false }])
+  })
+  const seen: unknown[] = []
+  const listener = (event: Event) => seen.push((event as CustomEvent).detail)
+  window.addEventListener(artifactAccessChanged, listener)
+  try {
+    render(panel())
+    fireEvent.click(await screen.findByText('Retained artifacts'))
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw artifact access' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(refresh).toBeDefined())
+    expect(seen).toEqual([])
+    refresh(view([], [{ ...artifact, withdrawn: true }]))
+    const check = await screen.findByRole('button', { name: 'Check original result' })
+    await waitFor(() => expect(check).toBeEnabled())
+    fireEvent.click(check)
+    await waitFor(() => expect(seen).toEqual([owner.reviewedContext]))
+    refresh(view([], [{ ...artifact, withdrawn: true }]))
+    expect(await screen.findByText('Memory change confirmed.')).toBeVisible()
+    expect(fetchMock.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(1)
+  } finally {
+    window.removeEventListener(artifactAccessChanged, listener)
+  }
 })
 
 it('matches a recall hit to the authenticated owner ID from availability', async () => {

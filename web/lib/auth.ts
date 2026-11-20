@@ -95,7 +95,7 @@ export function fetchAuthStatus(options?: { force?: boolean }): Promise<AuthStat
       .then((status) => {
         if (generation !== authGeneration) return null;
         if (status !== null) setRuntimeAuthEnabled(Boolean(status.enabled));
-        updateRecoveryPrincipal(status);
+        updateRecoveryPrincipal(status, status === null ? "unavailable" : "confirmed");
         cachedAuthStatus = {
           value: status,
           // Retry unavailable backends quickly; stable answers can be shared

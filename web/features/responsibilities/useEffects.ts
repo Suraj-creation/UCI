@@ -5,6 +5,7 @@ import { effectDisposition, readEffectDetail, readEffects } from './effectsApi'
 import {
   acceptEffectView,
   parentMatches,
+  reviewCurrent,
   type EffectCommand,
   type EffectDetail,
   type EffectsView,
@@ -20,6 +21,10 @@ import { newId } from './pending'
 import type { Summary } from './model'
 import { notifyAvailability, type Qualified } from './useAvailability'
 const FLOOR = 2000
+type EffectIdentity = { intent: string; action: string; approval: string }
+export type ExactEffectReview = EffectIdentity & { revision: number }
+export type ExactEffectAttempt = EffectIdentity & { attempt: string }
+export type EffectFocus = ExactEffectReview | ExactEffectAttempt
 type State = {
   status: 'loading' | 'ready' | 'hidden'
   view: EffectsView | null
@@ -34,8 +39,8 @@ const initial: State = {
   stale: false,
   parentAhead: false,
 }
-export function useEffects(gate: Qualified, record: Summary, readCurrent: boolean) {
-  const key = JSON.stringify([gate.owner, record.responsibility_id])
+export function useEffects(gate: Qualified, record: Summary, readCurrent: boolean, review?: EffectFocus) {
+  const key = JSON.stringify([gate.owner, record.responsibility_id, review ?? null])
   const [state, setState] = useState<{ key: string; value: State } | null>(null)
   const [selection, setSelection] = useState<{
     key: string
@@ -57,9 +62,10 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
   const lock = useRef(false),
     refresh = useRef<(() => void) | null>(null)
   const lastStart = useRef<{ key: string; at: number } | null>(null)
-  const selected = selection?.key === key ? selection.id : null
-  const selectedAction = selection?.key === key ? selection.actionId : null
-  const selectedApproval = selection?.key === key ? selection.approvalId : null
+  const selected = review?.intent ?? (selection?.key === key ? selection.id : null)
+  const selectedAction = review?.action ?? (selection?.key === key ? selection.actionId : null)
+  const selectedApproval = review?.approval ?? (selection?.key === key ? selection.approvalId : null)
+  const pinned = !!review
   useEffect(() => {
     gateRef.current = gate
     known.current = record
@@ -131,10 +137,9 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
           return
         }
         view = accepted.view
-        const id =
-          selected && view.intents.some(i => i.intent_id === selected)
-            ? selected
-            : view.intents[0]?.intent_id
+        const id = selected && view.intents.some(i => i.intent_id === selected)
+          ? selected
+          : pinned ? null : view.intents[0]?.intent_id
         if (id) {
           const candidate = await readEffectDetail(
             gateRef.current.owner,
@@ -165,6 +170,11 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
         })
       } catch (error) {
         if (!live()) return
+        if (pinned && error instanceof ReadFailure && error.status === 404) {
+          stopped = true
+          publish({ ...initial, status: 'hidden' })
+          return
+        }
         const denied =
           error instanceof ReadFailure &&
           (error.status === 401 || error.status === 403 || error.status === 404)
@@ -190,11 +200,25 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
       clearTimeout(timer)
       refresh.current = null
     }
-  }, [key, selected, selectedAction, selectedApproval, record.responsibility_id])
+  }, [key, pinned, selected, selectedAction, selectedApproval, record.responsibility_id])
   useEffect(() => {
     refresh.current?.()
   }, [record])
   const value = state?.key === key ? state.value : initial
+  const pinnedAttempt = review && 'attempt' in review ? review.attempt : null
+  const matchesPinned = !review || (
+    value.detail?.intent.intent_id === review.intent &&
+    value.detail.action?.action_id === review.action &&
+    value.detail.approval?.approval_id === review.approval &&
+    ('attempt' in review
+      ? value.detail.attempt?.attempt_id === review.attempt
+      : value.detail.approval.review_revision === review.revision)
+  )
+  const exact = !review || (matchesPinned && !!value.detail && !value.detail.historical &&
+    (!!pinnedAttempt || reviewCurrent(value.detail, gate.owner, record, Date.now())))
+  const attempt = value.detail?.attempt
+  const unresolvedAttempt = !!attempt && (attempt.outcome === 'unknown' || attempt.outcome === 'conflicted' ||
+    attempt.usage_state !== 'final' || attempt.stop_state !== 'stopped')
   const unresolved = pending.filter(p => p.target_id === record.responsibility_id)
   const writable =
     !busy &&
@@ -206,6 +230,8 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
     !value.stale &&
     !value.parentAhead &&
     !value.detail?.historical &&
+    exact &&
+    (!pinnedAttempt || unresolvedAttempt) &&
     !!value.view &&
     !value.view.read_only &&
     parentMatches(value.view.parent, record)
@@ -249,6 +275,12 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
     return reply.kind === 'result' && reply.result.outcome === 'applied'
   }
   async function submit(command: EffectCommand) {
+    if (review) {
+      if ('attempt' in review) {
+        if (command.operation !== 'lookup' || command.intent_id !== review.intent || command.action_id !== review.action ||
+          shown.current.detail?.attempt?.attempt_id !== review.attempt) return false
+      } else if (command.operation !== 'approve' && command.operation !== 'reject') return false
+    }
     if (
       lock.current ||
       !writable ||
@@ -293,6 +325,8 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
   }
   return {
     ...value,
+    exact,
+    matchesPinned,
     pending: unresolved,
     storageFailed,
     busy,

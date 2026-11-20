@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import json
+import logging
 import os
 from pathlib import Path
 import queue
@@ -61,6 +62,7 @@ class OwnerError(RuntimeError):
 _registry_lock = threading.Lock()
 _registry = {}
 _CONTROL_WAKE = object()
+_log = logging.getLogger(__name__)
 
 
 class _Lifetime:
@@ -237,6 +239,7 @@ class ResponsibilityOwner:
         self._discovery = {}
         self._hellos = {}  # worker_id -> monotonic time of its last registered hello
         self._next_sweep = None
+        self._reported_sweep_failures = set()
 
     @property
     def handoff_enabled(self) -> bool:
@@ -549,7 +552,7 @@ class ResponsibilityOwner:
                 trusted_scope=scope,
                 owner_incarnation=self._incarnation,
             )
-            if (job.action.startswith(("u2_", "occurrence_", "memory_", "computer_"))
+            if (job.action.startswith(("u2_", "occurrence_", "memory_", "computer_", "inbox_"))
                     and job.reviewed_context is None):
                 raise AccessError("scope_denied")
             if job.reviewed_context is not None:
@@ -585,8 +588,11 @@ class ResponsibilityOwner:
                 leases = self._leases.snapshot(self._monotonic()) if self._leases else {}
                 args = (*args, leases, readonly)
             elif job.action in {"responsibility_accounting", "u2_view", "u2_history", "occurrence_view", "memory_view",
-                                "computer_view"}:
+                                "computer_view", "inbox_view"}:
                 args = (*args, readonly)
+            if job.action == "inbox_view" and job.args[0] == "reconciliation":
+                dispatcher = self._effects_runtime.dispatcher if self._effects_runtime is not None else None
+                args = (*args, dispatcher.pending_completions() if dispatcher is not None else ())
             if job.action in {"computer_view", "computer_command"}:
                 args = (*args, self._computer_runtime is not None and self._computer_runtime.available)
             with self._ledger_context():
@@ -788,27 +794,37 @@ class ResponsibilityOwner:
         """Close lapsed leases as a worker-budget job, only while writable."""
         if self._next_sweep is None or self._monotonic() < self._next_sweep:
             return
+        if datetime.now(UTC) >= datetime.fromisoformat(self.profile.authority.evaluation_expires_at):
+            self._next_sweep = None  # Normal retirement follows the pinned cutoff.
+            return
         with self._mutex:
             limits = self._registration.limits
             if self._closing or self._worker_pending >= limits.worker_commands_in_flight:
                 return  # the queued worker job runs first; the sweep follows it
             self._worker_pending += 1
+        phase = "authority"
         try:
             with CONTROL.operation(self, timeout=self.profile.limits["queue_wait_ms"] / 1000):
                 current, _ = read_profile(qualify_storage(self._home))
-                if self._terminal or current.authority != self.profile.authority:
+                if self._terminal:
                     return
+                if current.authority != self.profile.authority:
+                    raise ProfileError("profile_binding_mismatch")
                 self._check_registration(current)
                 if current.read_only(self.mode):
                     return
+                phase = "lease_snapshot"
                 now = self._monotonic()
                 expired, leased = self._leases.expired(now), self._leases.snapshot(now)
                 with self._ledger_context():
                     try:
+                        phase = "memory_expiry"
                         if self._memory_binding is not None and self._ledger.expire_memory():
                             self._ledger.checkpoint()
+                        phase = "effect_witnesses"
                         if self._effects_runtime is not None:
                             self._effects_runtime.sweep()
+                        phase = "lease_settlement"
                         # An open attempt of this incarnation without a lease
                         # (its grant was lost after the commit) is swept too.
                         stranded = frozenset(
@@ -819,9 +835,11 @@ class ResponsibilityOwner:
                             closed = self._ledger.sweep_expired(expired, dict(self._renewals))
                             self._drop(closed)
                             self._ledger.checkpoint()
+                        phase = "u2_recovery"
                         if self._u2_binding is not None:
                             if self._sweep_u2():
                                 self._ledger.checkpoint()
+                        phase = "occurrence_recovery"
                         if self._occurrence_binding is not None and self._sweep_occurrences():
                             self._ledger.checkpoint()
                     finally:
@@ -829,8 +847,23 @@ class ResponsibilityOwner:
                             self._terminal = True
                             with self._mutex:
                                 self._reason = "owner_closed"
-        except Exception:
-            pass  # best effort; the next sweep or worker write closes it
+        except ControlBusy:
+            pass  # Expected contention is distinct from a recurring maintenance incident.
+        except Exception as exc:
+            if phase not in self._reported_sweep_failures:
+                self._reported_sweep_failures.add(phase)
+                if isinstance(exc, (AccessError, ProfileError)):
+                    reason = "authority_unavailable"
+                elif isinstance(exc, LedgerError):
+                    reason = "ledger_unavailable"
+                else:
+                    reason = "internal_failure"
+                _log.warning("AVEN maintenance blocked phase=%s reason=%s", phase, reason)
+        else:
+            if self._reported_sweep_failures:
+                _log.info("AVEN maintenance sweep completed after failures phases=%s",
+                          ",".join(sorted(self._reported_sweep_failures)))
+                self._reported_sweep_failures.clear()
         finally:
             with self._mutex:
                 self._worker_pending -= 1
@@ -936,6 +969,9 @@ class ResponsibilityOwner:
     async def snapshot(self, proof, reviewed_context=None):
         return await self._submit("snapshot", proof, reviewed_context=reviewed_context)
 
+    async def inbox(self, proof, reviewed_context, filter_=None, after=None):
+        return await self._submit("inbox_view", proof, filter_, after, reviewed_context=reviewed_context)
+
     async def detail(self, proof, responsibility_id, before=None, limit=None, reviewed_context=None):
         return await self._submit(
             "detail", proof, responsibility_id, before, limit, reviewed_context=reviewed_context
@@ -972,11 +1008,13 @@ class ResponsibilityOwner:
         return await self._submit("effect_result", proof, responsibility_id, command_id, reserved=True,
                                   reviewed_context=reviewed_context)
 
-    async def u2_view(self, proof, responsibility_id, reviewed_context):
-        return await self._submit("u2_view", proof, responsibility_id, reviewed_context=reviewed_context)
+    async def u2_view(self, proof, responsibility_id, reviewed_context, *, current_delivery=False):
+        return await self._submit("u2_view", proof, responsibility_id, current_delivery,
+                                  reviewed_context=reviewed_context)
 
-    async def u2_history(self, proof, responsibility_id, run_id, reviewed_context):
-        return await self._submit("u2_history", proof, responsibility_id, run_id, reviewed_context=reviewed_context)
+    async def u2_history(self, proof, responsibility_id, run_id, reviewed_context, *, current_delivery=False):
+        return await self._submit("u2_history", proof, responsibility_id, run_id, current_delivery,
+                                  reviewed_context=reviewed_context)
 
     async def u2_start(self, proof, responsibility_id, command, reviewed_context):
         return await self._submit("u2_start", proof, responsibility_id, command, write=True, reviewed_context=reviewed_context)

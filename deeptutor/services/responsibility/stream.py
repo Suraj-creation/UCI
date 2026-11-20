@@ -15,6 +15,7 @@ class StreamError(RuntimeError):
 
 
 COMPUTER_CHANGED = object()
+ARTIFACT_ACCESS_CHANGED = object()
 
 
 @dataclass(eq=False)
@@ -31,6 +32,7 @@ class Subscription:
         heartbeat = loop.time() + limits["heartbeat_s"]
         batch = first
         computer_revision = None
+        artifact_revision = None
         while not self.closed.is_set() and loop.time() < self.deadline:
             if batch.events:
                 yield batch
@@ -42,6 +44,10 @@ class Subscription:
             if revision is not None and revision != computer_revision:
                 yield COMPUTER_CHANGED
             computer_revision = revision
+            revision = batch._artifact_access_revision
+            if revision is not None and revision != artifact_revision and (revision or artifact_revision is not None):
+                yield ARTIFACT_ACCESS_CHANGED
+            artifact_revision = revision
             if not batch.has_more:
                 delay = min(self.poll_interval, self.deadline - loop.time())
                 try:

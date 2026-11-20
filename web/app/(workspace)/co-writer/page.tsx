@@ -13,7 +13,6 @@ import {
   type CoWriterDocumentSummary,
 } from "@/lib/co-writer-api";
 import { notifyCoWriterChanged } from "@/lib/co-writer-events";
-import { CO_WRITER_SAMPLE_TEMPLATE } from "./sampleTemplate";
 import Tooltip from "@/shared/ui/Tooltip";
 
 function relativeTime(seconds: number): string {
@@ -67,9 +66,10 @@ export default function CoWriterHomePage() {
       setCreating(true);
       setError("");
       try {
-        const document = await createCoWriterDocument({
-          content: withTemplate ? CO_WRITER_SAMPLE_TEMPLATE : "",
-        });
+        const content = withTemplate
+          ? (await import("./sampleTemplate")).CO_WRITER_SAMPLE_TEMPLATE
+          : "";
+        const document = await createCoWriterDocument({ content });
         notifyCoWriterChanged();
         router.push(`/co-writer/${document.id}`);
       } catch (err) {

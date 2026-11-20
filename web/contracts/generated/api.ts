@@ -7500,6 +7500,23 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/responsibilities/v1/inbox": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Inbox */
+    readonly get: operations["responsibility_v1_inbox_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/responsibilities/v1/responsibilities/{id}": {
     readonly parameters: {
       readonly query?: never;
@@ -15317,6 +15334,132 @@ export interface components {
       /** Chapters */
       readonly chapters: readonly components["schemas"]["ChapterImport"][];
     };
+    /** InboxDecision */
+    readonly InboxDecision: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Approval Id */
+      readonly approval_id: string;
+      /** Audience */
+      readonly audience: string | null;
+      /** Available At */
+      readonly available_at: string;
+      /** Expires At */
+      readonly expires_at: string;
+      /** Intent Id */
+      readonly intent_id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly kind: "decision";
+      /**
+       * Operation
+       * @enum {string}
+       */
+      readonly operation: "message.send" | "document.update";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /** Review Revision */
+      readonly review_revision: number;
+      /** Scope Version */
+      readonly scope_version: number;
+      /** Target */
+      readonly target: string;
+    };
+    /** InboxPage */
+    readonly InboxPage: {
+      /** Has More */
+      readonly has_more: boolean;
+      /** Items */
+      readonly items: readonly (
+        | components["schemas"]["InboxDecision"]
+        | components["schemas"]["InboxResult"]
+        | components["schemas"]["InboxReconciliation"]
+      )[];
+      /** Next After */
+      readonly next_after: string | null;
+      /** Read Only */
+      readonly read_only: boolean;
+    };
+    /** InboxReconciliation */
+    readonly InboxReconciliation: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Approval Id */
+      readonly approval_id: string;
+      /** Attempt Id */
+      readonly attempt_id: string;
+      /** Available At */
+      readonly available_at: string;
+      /** Intent Id */
+      readonly intent_id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly kind: "reconciliation";
+      /**
+       * Operation
+       * @enum {string}
+       */
+      readonly operation: "message.send" | "document.update";
+      /**
+       * Outcome
+       * @enum {string}
+       */
+      readonly outcome: "unknown" | "succeeded" | "failed" | "conflicted";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /** Scope Version */
+      readonly scope_version: number;
+      /**
+       * Stop State
+       * @enum {string}
+       */
+      readonly stop_state: "unknown" | "stopped" | "conflicted";
+      /**
+       * Usage State
+       * @enum {string}
+       */
+      readonly usage_state: "unknown" | "final" | "conflicted";
+    };
+    /** InboxResult */
+    readonly InboxResult: {
+      /** Acknowledged At */
+      readonly acknowledged_at: string | null;
+      /** Available At */
+      readonly available_at: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly kind: "result";
+      /** Notice Id */
+      readonly notice_id: string;
+      /** Occurrence Id */
+      readonly occurrence_id: string;
+      readonly report: components["schemas"]["OccurrenceReport"] | null;
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /** Run Id */
+      readonly run_id: string;
+      /** Scope Version */
+      readonly scope_version: number;
+    };
+    /** InboxView */
+    readonly InboxView: {
+      /** Has More */
+      readonly has_more: boolean;
+      /** Items */
+      readonly items: readonly (
+        | components["schemas"]["InboxDecision"]
+        | components["schemas"]["InboxResult"]
+        | components["schemas"]["InboxReconciliation"]
+      )[];
+      /** Read Only */
+      readonly read_only: boolean;
+    };
     /**
      * IndexingLLMSelectionRequest
      * @description Secret-free catalog identity for an empty LightRAG knowledge base.
@@ -17120,6 +17263,7 @@ export interface components {
       readonly policy_revision: number;
       /** Reason */
       readonly reason: string | null;
+      readonly report: components["schemas"]["OccurrenceReport"] | null;
       /** Run Id */
       readonly run_id: string | null;
       /** Scope Version */
@@ -17183,6 +17327,18 @@ export interface components {
         | "prepare_fake";
       /** Policy Id */
       readonly policy_id: string | null;
+    };
+    /** OccurrenceReport */
+    readonly OccurrenceReport: {
+      /** Bytes */
+      readonly bytes: number;
+      /**
+       * Name
+       * @constant
+       */
+      readonly name: "decision_report.md";
+      /** Sha256 */
+      readonly sha256: string;
     };
     /** OccurrenceView */
     readonly OccurrenceView: {
@@ -20100,9 +20256,12 @@ export interface components {
       /**
        * Delivery
        * @default owner_download_available
-       * @constant
+       * @enum {string}
        */
-      readonly delivery: "owner_download_available";
+      readonly delivery:
+        | "owner_download_available"
+        | "owner_download_partial"
+        | "owner_download_withdrawn";
       /**
        * Human Acceptance
        * @default not_recorded
@@ -21303,6 +21462,12 @@ export type SchemaImportedMessage = components["schemas"]["ImportedMessage"];
 export type SchemaImportedSession = components["schemas"]["ImportedSession"];
 export type SchemaImportFromBookRequest =
   components["schemas"]["ImportFromBookRequest"];
+export type SchemaInboxDecision = components["schemas"]["InboxDecision"];
+export type SchemaInboxPage = components["schemas"]["InboxPage"];
+export type SchemaInboxReconciliation =
+  components["schemas"]["InboxReconciliation"];
+export type SchemaInboxResult = components["schemas"]["InboxResult"];
+export type SchemaInboxView = components["schemas"]["InboxView"];
 export type SchemaIndexingLlmSelectionRequest =
   components["schemas"]["IndexingLLMSelectionRequest"];
 export type SchemaInitModulesRequest =
@@ -21429,6 +21594,7 @@ export type SchemaOccurrenceEnvelope =
   components["schemas"]["OccurrenceEnvelope"];
 export type SchemaOccurrenceReceipt =
   components["schemas"]["OccurrenceReceipt"];
+export type SchemaOccurrenceReport = components["schemas"]["OccurrenceReport"];
 export type SchemaOccurrenceView = components["schemas"]["OccurrenceView"];
 export type SchemaOrganizeNotesRequest =
   components["schemas"]["OrganizeNotesRequest"];
@@ -38364,7 +38530,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38455,7 +38621,7 @@ export interface operations {
             | components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38540,7 +38706,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38623,7 +38789,95 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_inbox_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly after?: string | null;
+        readonly dt_workspace?: string;
+        readonly filter?:
+          ("decisions" | "results" | "acknowledged" | "reconciliation") | null;
+      };
+      readonly header: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+        /** @description Required deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context": string;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json":
+            | components["schemas"]["InboxPage"]
+            | components["schemas"]["InboxView"];
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38710,7 +38964,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38797,7 +39051,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38890,7 +39144,7 @@ export interface operations {
             | components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38976,7 +39230,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39061,7 +39315,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39149,7 +39403,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39234,7 +39488,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39319,7 +39573,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39408,7 +39662,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39494,7 +39748,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39580,7 +39834,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39685,7 +39939,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39771,7 +40025,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39860,7 +40114,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39946,7 +40200,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40035,7 +40289,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40120,7 +40374,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40209,7 +40463,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40295,7 +40549,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40318,6 +40572,7 @@ export interface operations {
   readonly responsibility_v1_u2_get: {
     readonly parameters: {
       readonly query?: {
+        readonly delivery?: "current" | null;
         readonly dt_workspace?: string;
       };
       readonly header: {
@@ -40380,7 +40635,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40403,6 +40658,7 @@ export interface operations {
   readonly responsibility_v1_u2_history_get: {
     readonly parameters: {
       readonly query?: {
+        readonly delivery?: "current" | null;
         readonly dt_workspace?: string;
       };
       readonly header: {
@@ -40466,7 +40722,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40559,7 +40815,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40655,7 +40911,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40741,7 +40997,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40824,7 +41080,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;

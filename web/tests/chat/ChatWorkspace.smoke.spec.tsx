@@ -82,8 +82,8 @@ vi.mock('next/navigation', async importOriginal => {
 vi.mock('next/dynamic', async () => {
   const { createElement, lazy, Suspense } = await import('react')
   return { default: (loader: () => Promise<unknown>) => {
-    // Keep heavy pickers out; exercise the real deferred Interactive controls and lesson player.
-    if (!/InteractiveLessonControls|QuietLessonPlayer/.test(String(loader))) return () => null
+    // Exercise the deferred transcript and lesson controls with heavy pickers stubbed.
+    if (!/ChatMessageList|InteractiveLessonControls|QuietLessonPlayer/.test(String(loader))) return () => null
     const Loaded = lazy(async () => ({ default: await loader() as React.ComponentType<object> }))
     return (props: object) => createElement(Suspense, { fallback: null }, createElement(Loaded, props))
   } }
@@ -193,7 +193,7 @@ vi.mock('@/components/chat/home/ChatComposer', () => ({
   },
 }))
 
-vi.mock('@/features/chat/messages', () => ({
+vi.mock('@/features/chat/messages/ChatMessageList', () => ({
   ChatMessageList: (props: {
     messages: MessageItem[]
     isStreaming: boolean
@@ -419,7 +419,7 @@ describe('ChatWorkspace smoke', () => {
     })
     view.rerender(<ChatWorkspace />)
 
-    expect(screen.getByTestId('message-list')).toHaveAttribute('data-streaming', 'true')
+    expect(await screen.findByTestId('message-list')).toHaveAttribute('data-streaming', 'true')
     expect(
       within(screen.getByTestId('message-list')).getByText('Explain photosynthesis')
     ).toBeInTheDocument()
@@ -503,7 +503,7 @@ describe('ChatWorkspace smoke', () => {
     await act(async () => { view.rerender(<PageRoute />) })
     expect(window.location.pathname).toBe('/chat/quiet-session')
     expect(screen.getByRole('group', { name: 'Quiet lesson' })).toBe(liveOwner)
-    expect(liveOwner.compareDocumentPosition(screen.getByTestId('message-list')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(liveOwner.compareDocumentPosition(await screen.findByTestId('message-list')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByTestId('message-list')).not.toContainElement(liveOwner)
     expect(fixture.composerProps?.quietMode).toBe(true)
 
@@ -541,7 +541,7 @@ describe('ChatWorkspace smoke', () => {
       "Couldn't reach the server. Please check your connection and retry."
     )
     // The unsent row renders as part of the transcript, marked by its flag.
-    expect(fixture.listProps?.messages.at(-1)?.failedSubmission).toBe(true)
+    await waitFor(() => expect(fixture.listProps?.messages.at(-1)?.failedSubmission).toBe(true))
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Resend' }))

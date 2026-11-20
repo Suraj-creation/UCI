@@ -21,6 +21,7 @@ export class ReadFailure extends Error {
     super(code)
   }
 }
+export class ReadTransportFailure extends Error {}
 function condition(owner: BrowserOwner) {
   if (!owner.reviewedContext) throw new ReadFailure(403, 'scope_denied')
   return { 'X-Responsibility-Context': owner.reviewedContext }
@@ -31,18 +32,35 @@ export async function get<T>(
   parse: (v: unknown) => T,
   signal?: AbortSignal
 ) {
-  const res = await apiFetch(url(owner, path), {
-    method: 'GET',
-    headers: path === '/availability' ? undefined : condition(owner),
-    cache: 'no-store',
-    credentials: 'include',
-    skipAuthRedirect: true,
-    signal,
-  })
+  const target = url(owner, path)
+  const headers = path === '/availability' ? undefined : condition(owner)
+  let res: Response
+  try {
+    res = await apiFetch(target, {
+      method: 'GET', headers, cache: 'no-store', credentials: 'include', skipAuthRedirect: true, signal,
+    })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new ReadTransportFailure('responsibility_read_disconnected', { cause: error })
+  }
   if (res.status === 401 || res.status === 403) throw new ReadFailure(res.status, 'access_denied')
-  const body: unknown = await res.json()
-  if (!res.ok) throw new ReadFailure(res.status, parseError(body).code)
-  return parse(body)
+  let text: string
+  try {
+    text = await res.text()
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new ReadTransportFailure('responsibility_read_disconnected', { cause: error })
+  }
+  try {
+    const body: unknown = JSON.parse(text)
+    if (!res.ok) throw new ReadFailure(res.status, parseError(body).code)
+    return parse(body)
+  } catch (error) {
+    // A proxy can return its own HTML/plain-text response when the owner is down.
+    if (res.status >= 500 && !(error instanceof ReadFailure))
+      throw new ReadTransportFailure('responsibility_read_disconnected', { cause: error })
+    throw error
+  }
 }
 const availabilityBusy = new Set([
   'queue_full',
@@ -90,9 +108,11 @@ export type Disposition =
   | { kind: 'result'; result: SchemaCommandResult }
   | { kind: 'unknown'; denied?: boolean }
   | { kind: 'not_applied'; code: string; denied?: boolean }
+type ReceiptIdentity = Pick<Pending, 'operation' | 'command_id' | 'target_id'>
+const beforeDispatchBusy = new Set(['queue_full', 'queue_expired', 'control_busy'])
 async function disposition(
   owner: BrowserOwner,
-  original: Pick<Pending, 'operation' | 'command_id' | 'target_id'>,
+  original: ReceiptIdentity,
   env?: SchemaCommandEnvelope,
   signal?: AbortSignal
 ): Promise<Disposition> {
@@ -132,7 +152,8 @@ async function disposition(
       error.outcome !== 'not_applied'
     )
       return { kind: 'unknown', denied }
-    if (env && res.status >= 400 && res.status < 500)
+    const confirmedBusy = res.status === 503 && error.command_id === original.command_id && beforeDispatchBusy.has(error.code)
+    if (env && (confirmedBusy || (res.status >= 400 && res.status < 500)))
       return { kind: 'not_applied', code: error.code, denied }
   } catch (error) {
     if (error instanceof ReadFailure && error.status === 403) denied = true
@@ -156,6 +177,6 @@ export function commandDisposition(
     signal
   )
 }
-export function lookupDisposition(owner: BrowserOwner, pending: Pending, signal?: AbortSignal) {
-  return disposition(owner, pending, undefined, signal)
+export function lookupDisposition(owner: BrowserOwner, original: ReceiptIdentity, signal?: AbortSignal) {
+  return disposition(owner, original, undefined, signal)
 }

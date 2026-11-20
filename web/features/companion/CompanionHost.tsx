@@ -16,6 +16,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import PartnerAvatar from "@/components/partners/PartnerAvatar";
+import { WorkspaceScopeLabel } from "@/components/workspaces/WorkspaceScopeLabel";
 import type { AuthStatusState } from "@/hooks/useAuthStatus";
 import {
   recoveryPrincipal,
@@ -387,6 +388,12 @@ function EligibleHost({
             size="sm"
             className="max-h-[calc(100dvh-2rem)] pb-[env(safe-area-inset-bottom)] [&>header_button]:min-h-11 [&>header_button]:min-w-11"
           >
+            <div className="mb-3 space-y-1 rounded-lg border border-border px-3 py-2 text-sm">
+              <p className="font-medium">{t("New conversation")}</p>
+              <p className="text-muted-foreground [overflow-wrap:anywhere]">
+                <WorkspaceScopeLabel workspace={access.companion.requestedWorkspace} />
+              </p>
+            </div>
             <p className="text-sm leading-6 text-muted-foreground">
               {t("companion.handoffDescription")}
             </p>

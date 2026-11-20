@@ -77,6 +77,8 @@ export function EffectReview({
   record,
   now,
   onRevise,
+  decisionOnly = false,
+  recoveryOnly = false,
 }: {
   detail: EffectDetail
   controller: EffectsController
@@ -84,6 +86,8 @@ export function EffectReview({
   record: Summary
   now: number
   onRevise: () => void
+  decisionOnly?: boolean
+  recoveryOnly?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const a = d.action,
@@ -94,6 +98,7 @@ export function EffectReview({
   const runnable =
     !d.historical && c.writable && !!c.view?.provider_available && !c.view?.provider_quarantined
   const decision =
+    !recoveryOnly &&
     runnable &&
     a?.payload.store_epoch === gate.availability.store_epoch &&
     reviewCurrent(d, gate.owner, record, now)
@@ -223,7 +228,7 @@ export function EffectReview({
             <Button variant="secondary" disabled={!decision} onClick={() => act('reject')}>
               {t(P + 'rejectAction')}
             </Button>
-            {(!r || r.status !== 'pending' || expired || !r.review_context) && (
+            {!decisionOnly && !recoveryOnly && (!r || r.status !== 'pending' || expired || !r.review_context) && (
               <Button
                 variant="secondary"
                 disabled={
@@ -272,7 +277,7 @@ export function EffectReview({
               {t(P + lookupKeys[l.state])} · {format(l.requested_at)}
             </p>
           ))}
-          {!d.historical && (
+          {!d.historical && !decisionOnly && (
             <>
               <Button
                 variant="secondary"
@@ -298,7 +303,7 @@ export function EffectReview({
           )}
         </section>
       )}
-      {!d.historical && (
+      {!d.historical && !decisionOnly && !recoveryOnly && (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
             {!attempt && (

@@ -8,6 +8,7 @@ import { ReadFailure } from './api'
 import { useEffectsStrings } from './effectsStrings'
 import type { Summary } from './model'
 import { forgetU2, newId, readU2Original, rememberU2, type U2Original } from './pending'
+import { artifactAccessChanged } from './stream'
 import { readU2, readU2Artifact, u2Disposition, type U2Artifact, type U2View } from './u2Api'
 import type { Qualified } from './useAvailability'
 
@@ -16,10 +17,20 @@ type Props = {
   record: Summary
   readCurrent: boolean
   startDisabled: boolean
+  showUnavailable?: boolean
 }
+type Ready = { kind: 'ready'; view: U2View; checkedAt: number }
 type Read =
-  | { kind: 'loading' | 'hidden' | 'failed' | 'mismatch' }
-  | { kind: 'ready'; view: U2View; checkedAt: number }
+  | { kind: 'loading' | 'hidden' | 'unavailable' | 'failed' | 'mismatch' }
+  | { kind: 'checkingAccess' | 'accessFailed'; previous: Ready | null }
+  | Ready
+type Loaded = { view: U2View; saved: U2Original | null }
+type ReadWatch = {
+  signal: AbortSignal
+  view: U2View | null
+  load: () => Promise<Loaded | undefined>
+  hide: () => void
+}
 const statusLabels = {
   not_started: 'Not started',
   queued: 'Queued',
@@ -44,6 +55,7 @@ const notices = {
   downloadFailed: 'The artifact could not be downloaded. Refresh the study and try again.',
 } as const
 const prefix = 'responsibilitiesU2.'
+const accessRetryDelays = [1_000, 2_000, 4_000]
 
 function saveBlob(blob: Blob, name: U2Artifact['name']) {
   const href = URL.createObjectURL(blob)
@@ -77,13 +89,13 @@ export default function U2Section(props: Props) {
   return <U2Panel key={key} {...props} />
 }
 
-function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
+function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: Props) {
   const { owner, current, availability } = gate
   const { responsibility_id: id, scope_version: scope, control_version: control } = record
   const epoch = availability.store_epoch
   const { t } = useTranslation()
   const strings = useEffectsStrings()
-  const lifetime = useRef<AbortController | null>(null)
+  const monitor = useRef<ReadWatch | null>(null)
   const activeRequest = useRef<AbortSignal | null>(null)
   const freshness = useRef(0)
   const [read, setRead] = useState<Read>({ kind: 'loading' })
@@ -100,19 +112,69 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
     record.blocker === 'execution_unavailable'
 
   const live = useCallback((signal: AbortSignal) => !signal.aborted && current(), [current])
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      if (!live(signal)) return
+
+  useLayoutEffect(() => {
+    const lifetime = new AbortController()
+    const watch: ReadWatch = { signal: lifetime.signal, view: null, load, hide }
+    monitor.current = watch
+    let request: { controller: AbortController; result: Promise<Loaded | undefined> } | undefined
+    let latest: Ready | null = null
+    let initial = true
+    let generation = 0
+    let accessUnconfirmed = false
+    let repairAttempt: number | null = null
+    let retryDelay = 0
+    let timer: number | undefined
+    let resumeRead = false
+
+    function clearRead() {
+      window.clearTimeout(timer)
+      timer = undefined
+      request?.controller.abort()
+      request = undefined
+    }
+
+    function hide(kind: 'hidden' | 'unavailable' = 'hidden') {
+      lifetime.abort()
+      clearRead()
+      watch.view = null
+      latest = null
+      setRead({ kind })
+      setOriginal(null)
+    }
+
+    function load() {
+      if (!live(watch.signal) || timer !== undefined) return Promise.resolve(undefined)
+      if (document.hidden) {
+        resumeRead = true
+        return Promise.resolve(undefined)
+      }
+      if (request) return request.result
+      resumeRead = false
+      if (accessUnconfirmed) setRead({ kind: 'checkingAccess', previous: latest })
+      const controller = new AbortController()
+      const result = requestView(controller, generation)
+      request = { controller, result }
+      return result
+    }
+
+    async function requestView(controller: AbortController, version: number) {
+      const visibleRead = () => !controller.signal.aborted && live(watch.signal) && !document.hidden
       try {
-        const view = await readU2(owner, id, signal)
-        if (!live(signal)) return
+        const view = await readU2(owner, id, controller.signal)
+        if (!visibleRead()) return
         if (!view) {
-          setRead({ kind: 'hidden' })
-          setOriginal(null)
+          hide(initial ? 'unavailable' : 'hidden')
           return
         }
+        if (version !== generation) return
+        initial = false
         const matches = view.scope_version === scope && view.control_version === control
-        setRead(matches ? { kind: 'ready', view, checkedAt: Date.now() } : { kind: 'mismatch' })
+        repairAttempt = null
+        accessUnconfirmed = false
+        latest = matches ? { kind: 'ready', view, checkedAt: Date.now() } : null
+        watch.view = latest?.view ?? null
+        setRead(latest ?? { kind: 'mismatch' })
         try {
           const saved = readU2Original(owner, epoch, id)
           setOriginal(saved)
@@ -122,45 +184,99 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
           setStorageFailed(true)
         }
       } catch (error) {
-        if (!live(signal)) return
+        if (!visibleRead()) return
         if (denied(error)) {
-          setRead({ kind: 'hidden' })
-          setOriginal(null)
-        } else setRead({ kind: 'failed' })
+          hide()
+          return
+        }
+        if (version !== generation) return
+        const nextDelay = repairAttempt === null ? undefined : accessRetryDelays[repairAttempt]
+        if (nextDelay !== undefined) retryDelay = nextDelay
+        else {
+          watch.view = null
+          repairAttempt = null
+          setRead(accessUnconfirmed ? { kind: 'accessFailed', previous: latest } : { kind: 'failed' })
+        }
+      } finally {
+        if (request?.controller === controller) {
+          request = undefined
+          scheduleRepair()
+        }
       }
-    },
-    [control, epoch, id, live, owner, scope]
-  )
+    }
 
-  useLayoutEffect(() => {
-    const abort = new AbortController()
-    lifetime.current = abort
+    function scheduleRepair() {
+      if (repairAttempt === null || !live(watch.signal) || document.hidden || request || timer !== undefined) return
+      if (retryDelay === 0) void load()
+      else timer = window.setTimeout(() => {
+        timer = undefined
+        retryDelay = 0
+        if (repairAttempt !== null) repairAttempt += 1
+        scheduleRepair()
+      }, retryDelay)
+    }
+
     const boundary = () => {
-      if (current()) return
-      abort.abort()
-      setRead({ kind: 'hidden' })
-      setOriginal(null)
+      if (!current()) hide()
     }
+    const changed = (event: Event) => {
+      if (!live(watch.signal) || (event as CustomEvent).detail !== owner.reviewedContext) return
+      freshness.current += 1
+      generation += 1
+      accessUnconfirmed = true
+      watch.view = null
+      if (repairAttempt === null) {
+        repairAttempt = 0
+        retryDelay = 0
+        setRead({ kind: 'checkingAccess', previous: latest })
+      }
+      scheduleRepair()
+    }
+    const visibility = () => {
+      if (!live(watch.signal)) return
+      if (document.hidden) {
+        freshness.current += 1
+        if (request) resumeRead = true
+        clearRead()
+      } else if (repairAttempt !== null) scheduleRepair()
+      else if (resumeRead) void load()
+    }
+
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
-    void load(abort.signal)
+    window.addEventListener('popstate', boundary)
+    window.addEventListener(artifactAccessChanged, changed)
+    document.addEventListener('visibilitychange', visibility)
+    setRead({ kind: 'loading' })
+    setOriginal(null)
+    setBusy(false)
+    void load()
     return () => {
-      abort.abort()
+      lifetime.abort()
+      clearRead()
+      monitor.current = null
       window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
+      window.removeEventListener('popstate', boundary)
+      window.removeEventListener(artifactAccessChanged, changed)
+      document.removeEventListener('visibilitychange', visibility)
     }
-  }, [current, load])
+  }, [control, current, epoch, id, live, owner, scope])
 
   useLayoutEffect(() => {
     freshness.current += 1
   }, [readCurrent, writableParent])
 
-  async function work(action: (signal: AbortSignal) => Promise<unknown>) {
-    const signal = lifetime.current?.signal
-    if (!signal || !live(signal) || activeRequest.current === signal) return
+  async function work(action: (watch: ReadWatch) => Promise<unknown>, expectedView?: U2View) {
+    const watch = monitor.current
+    if (
+      !watch || !live(watch.signal) || activeRequest.current === watch.signal || document.hidden ||
+      (expectedView && watch.view !== expectedView)
+    ) return
+    const { signal } = watch
     activeRequest.current = signal
     setBusy(true)
     setNotice(null)
     try {
-      await action(signal)
+      await action(watch)
     } finally {
       if (activeRequest.current === signal) {
         activeRequest.current = null
@@ -169,15 +285,15 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
     }
   }
 
-  async function settle(saved: U2Original, signal: AbortSignal, action: 'start' | 'retry' | 'lookup') {
+  async function settle(saved: U2Original, watch: ReadWatch, action: 'start' | 'retry' | 'lookup') {
+    const { signal } = watch
     const result = await u2Disposition(owner, id, saved, signal, action !== 'lookup')
     if (!live(signal)) return
     if (result === 'denied') {
-      setRead({ kind: 'hidden' })
-      setOriginal(null)
+      watch.hide()
     } else if (result === 'refused' && action === 'retry') {
       setNotice('retryRefused')
-      await load(signal)
+      await watch.load()
     } else if (result !== 'unresolved') {
       try {
         forgetU2(owner, epoch, id, saved.command_id)
@@ -187,12 +303,21 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
       }
       if (result === 'confirmed' && saved.scope_version === scope) setConfirmed(true)
       setNotice(result)
-      await load(signal)
+      await watch.load()
     }
   }
 
   if (!strings || !current() || read.kind === 'loading' || read.kind === 'hidden') return null
+  if (read.kind === 'unavailable') {
+    return showUnavailable && readCurrent ? (
+      <p role="status" className="text-sm text-muted-foreground">
+        {t('responsibilities.outputsUnavailable', 'No outputs are available for this responsibility.')}
+      </p>
+    ) : null
+  }
   const view = read.kind === 'ready' ? read.view : null
+  const accessNeedsCheck = read.kind === 'checkingAccess' || read.kind === 'accessFailed'
+  const observed = accessNeedsCheck ? read.previous : read.kind === 'ready' ? read : null
   const inspection = availability.read_only || !!view?.read_only
   const canSubmit =
     view?.status === 'not_started' &&
@@ -211,8 +336,8 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
   }
 
   function start() {
-    if (!canStart || !writeWindowOpen()) return
-    void work(async signal => {
+    if (!view || !canStart || !writeWindowOpen()) return
+    void work(async watch => {
       let saved: U2Original
       try {
         const command = { command_id: newId(), scope_version: scope, control_version: control }
@@ -223,17 +348,17 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
         setStorageFailed(true)
         return
       }
-      await settle(saved, signal, 'start')
-    })
+      await settle(saved, watch, 'start')
+    }, view)
   }
 
   function retry(saved: U2Original) {
-    if (!canRetry || !writeWindowOpen()) return
-    void work(async signal => {
+    if (!view || !canRetry || !writeWindowOpen()) return
+    void work(async watch => {
       const revision = freshness.current
-      const fresh = await load(signal)
+      const fresh = await watch.load()
       if (
-        !live(signal) ||
+        !live(watch.signal) ||
         freshness.current !== revision ||
         !writeWindowOpen() ||
         !fresh ||
@@ -245,27 +370,25 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
         fresh.saved.control_version !== saved.control_version
       )
         return
-      await settle(saved, signal, 'retry')
-    })
+      await settle(saved, watch, 'retry')
+    }, view)
   }
 
   function download(artifact: U2Artifact) {
     if (!view?.run_id || !readCurrent || busy) return
     const run = view.run_id
-    void work(async signal => {
+    void work(async watch => {
       const revision = freshness.current
-      const stillCurrent = () => live(signal) && freshness.current === revision
+      const stillCurrent = () => live(watch.signal) && freshness.current === revision && !document.hidden
       try {
-        const blob = await readU2Artifact(owner, id, run, artifact, signal)
+        const blob = await readU2Artifact(owner, id, run, artifact, watch.signal)
         if (stillCurrent()) saveBlob(blob, artifact.name)
       } catch (error) {
         if (!stillCurrent()) return
-        if (denied(error)) {
-          setRead({ kind: 'hidden' })
-          setOriginal(null)
-        } else setNotice('downloadFailed')
+        if (denied(error)) watch.hide()
+        else setNotice('downloadFailed')
       }
-    })
+    }, view)
   }
 
   const title = t(prefix + 'title', 'U2 learning-resource study')
@@ -273,8 +396,8 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
     <section className="min-w-0 space-y-3 border-t border-border pt-5" aria-label={title}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className={PAGE_SECTION_TITLE_CLASS}>{title}</h3>
-        <Button variant="secondary" disabled={busy} onClick={() => void work(load)}>
-          {t(prefix + 'refresh', 'Refresh U2')}
+        <Button variant="secondary" disabled={busy || read.kind === 'checkingAccess'} onClick={() => void work(watch => watch.load())}>
+          {accessNeedsCheck ? t(prefix + 'refreshAccess') : t(prefix + 'refresh', 'Refresh U2')}
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">{t(prefix + 'description')}</p>
@@ -285,6 +408,10 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
         <InlineAlert tone="warning">
           {t(prefix + 'stale', 'Refresh after the responsibility view catches up.')}
         </InlineAlert>
+      ) : read.kind === 'checkingAccess' ? (
+        <p role="status" className="text-sm text-muted-foreground">{t(prefix + 'checkingAccess')}</p>
+      ) : read.kind === 'accessFailed' ? (
+        <InlineAlert tone="warning">{t(prefix + 'accessFailed')}</InlineAlert>
       ) : read.kind === 'failed' ? (
         <InlineAlert tone="warning">
           {t(prefix + 'readFailed', 'The U2 study could not be loaded.')}
@@ -308,7 +435,7 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
             <Button
               variant="secondary"
               disabled={busy}
-              onClick={() => void work(signal => settle(original, signal, 'lookup'))}
+              onClick={() => void work(watch => settle(original, watch, 'lookup'))}
             >
               {t('responsibilities.checkReceipt', 'Check saved result')}
             </Button>
@@ -325,8 +452,8 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
           {t(prefix + 'start', 'Start U2 study')}
         </Button>
       )}
-      {read.kind === 'ready' && readCurrent && (
-        <StudyDetails view={read.view} checkedAt={read.checkedAt} busy={busy} download={download} />
+      {observed && readCurrent && (
+        <StudyDetails view={observed.view} checkedAt={observed.checkedAt} accessCurrent={!!view} busy={busy} download={download} />
       )}
     </section>
   )
@@ -335,11 +462,13 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
 function StudyDetails({
   view,
   checkedAt,
+  accessCurrent,
   busy,
   download,
 }: {
   view: U2View
   checkedAt: number
+  accessCurrent: boolean
   busy: boolean
   download: (artifact: U2Artifact) => void
 }) {
@@ -365,11 +494,15 @@ function StudyDetails({
         : t(prefix + 'inconclusive', 'Inconclusive'),
     ],
     [t(prefix + 'acceptance', 'Human acceptance'), t(prefix + 'notRecorded', 'Not recorded')],
-    [
-      t(prefix + 'delivery', 'Delivery'),
-      t(prefix + 'downloadAvailable', 'Owner download available; nothing sent externally'),
-    ],
   ]
+  if (verification && verificationRows && accessCurrent) {
+    const delivery = verification.delivery === 'owner_download_withdrawn'
+      ? t(prefix + 'downloadsWithdrawn', 'All downloads were withdrawn.')
+      : verification.delivery === 'owner_download_partial'
+        ? t(prefix + 'downloadsPartial', 'Some downloads were withdrawn.')
+        : t(prefix + 'downloadAvailable', 'Owner download available; nothing sent externally')
+    verificationRows.push([t(prefix + 'delivery', 'Delivery'), delivery])
+  }
   return (
     <>
       <div className="space-y-1 text-sm" role="status">
@@ -457,7 +590,7 @@ function StudyDetails({
           </dl>
         </>
       )}
-      {view.run_id && !!view.artifacts.length && (
+      {accessCurrent && view.run_id && !!view.artifacts.length && (
         <>
           <h4 className="text-sm font-medium">{t(prefix + 'artifacts', 'Owner artifacts')}</h4>
           <ul className="space-y-2">

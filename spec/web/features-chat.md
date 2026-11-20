@@ -143,7 +143,7 @@ Quiet transport alone is not proof of a failed turn: `[web/lib/chat-idle-recover
 
 Chat feature owns the state adapter, workspace/message/trace presentation and validated durable v2 turn transport. The feature coordinates persisted sessions with live event reduction.
 
-`ChatMessageList` keeps answer text, submission controls and speech ownership eager. Trace presentation, usage details, source-reference trees and credential/Partner draft cards load through explicit dynamic boundaries when their matching message metadata renders them. The eager transcript imports its small fold primitives directly rather than through the full activity presentation barrel. This shared boundary also applies to the Reading companion; it does not defer coordinator/context creation, renderer receipts, admission or playback synchronization.
+Within the transcript, answer text, submission controls and speech ownership stay eager. Trace presentation, usage details, source-reference trees and credential/Partner draft cards load through explicit dynamic boundaries when their matching message metadata renders them. The transcript imports the small fold primitives directly. Chat and Mastery load the transcript in a separate client chunk, with session reads and the first Chat send warming the download. The scroll containers and chat runtime stay mounted while it loads. Turn navigation becomes available when the transcript commits. The Reading companion imports the transcript eagerly.
 
 ### Explanation ownership foundation (I1, 2026-10-31)
 
@@ -208,7 +208,7 @@ flags are activated by this slice.
 
 ## Key files
 
-This contract owns 32 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
+This contract owns 33 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
 
 | Source file | Declared boundary |
 | --- | --- |
@@ -226,6 +226,7 @@ This contract owns 32 eligible files, including nested modules/assets listed bel
 | `web/features/chat/controllers/reply-language-save.ts` | `waitForReplyLanguageSave` |
 | `web/features/chat/controllers/useChatRouteSession.ts` | `routeSessionId`, `shouldRevalidateCachedSession`, `useChatRouteSession` |
 | `web/features/chat/index.ts` | Re-export facade |
+| `web/features/chat/messages/LazyChatMessageList.tsx` | `LazyChatMessageList`, `preloadChatMessageList` |
 | `web/features/chat/messages/ChatMessageList.tsx` | `getModeBadgeLabel`, `GeneratedFileCards`, `AssistantMessage`, `RoughActionButton`, `CopyActionButton`, `PlayAudioButton`, `UserMessage`, `ChatMessageList` |
 | `web/features/chat/messages/UsageFooter.tsx` | `UsageFooter` |
 | `web/features/chat/messages/index.ts` | Re-export facade |

@@ -58,6 +58,55 @@ def test_failed_profile_creation_does_not_delete_an_unowned_profile(tmp_path, mo
     assert not job.scratch.exists()
 
 
+def test_inaccessible_scratch_never_counts_as_removed(tmp_path, monkeypatch):
+    from deeptutor.services.responsibility import computer_sandbox
+
+    job_id = uuid4()
+    scratch = tmp_path / job_id.hex
+    scratch.mkdir()
+    original_lstat = os.lstat
+
+    def deny_scratch(path, *args, **kwargs):
+        if path == str(scratch) or path == scratch:
+            raise PermissionError("fixture scratch inspection denied")
+        return original_lstat(path, *args, **kwargs)
+
+    def delete_unchecked_profile(_):
+        pytest.fail("Profile cleanup must wait for confirmed scratch removal")
+
+    monkeypatch.setattr(os, "lstat", deny_scratch)
+    monkeypatch.setattr(computer_sandbox, "_delete_profile", delete_unchecked_profile)
+    with pytest.raises(computer_sandbox.SandboxError, match="scratch_cleanup_unconfirmed"):
+        computer_sandbox.recover_job(scratch, job_id)
+
+
+def test_existing_job_name_is_quarantined_without_cleanup(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    import win32job
+
+    from deeptutor.services.responsibility import computer_sandbox
+    from deeptutor.services.responsibility.computer_browser import run_browser_step
+
+    job_id = uuid4()
+    name = computer_sandbox._job_name(computer_sandbox._name(job_id))
+    existing = win32job.CreateJobObject(None, name)
+
+    def unexpected_cleanup(_):
+        pytest.fail("A conflicting Job or AppContainer profile must be left untouched")
+
+    monkeypatch.setattr(computer_sandbox, "_stop_job", unexpected_cleanup)
+    monkeypatch.setattr(computer_sandbox, "_delete_profile", unexpected_cleanup)
+    try:
+        assignment = SimpleNamespace(job_id=str(job_id), action="open")
+        result = run_browser_step(tmp_path / "unused.exe", tmp_path, assignment,
+                                  permit=None, cancelled=lambda: False)
+        assert not result.cleaned and not result.succeeded and result.artifact is None
+        assert result.reason == "job_identity_conflict"
+    finally:
+        existing.Close()
+
+
 def test_appcontainer_denies_host_file_and_loopback_and_reaps_job(tmp_path, monkeypatch):
     import shutil
 

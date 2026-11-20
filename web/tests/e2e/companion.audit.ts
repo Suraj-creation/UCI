@@ -1,6 +1,6 @@
 import {
   expect as baseExpect, test,
-  type APIRequestContext, type Locator, type Page, type TestInfo,
+  type APIRequestContext, type Frame as BrowserFrame, type Locator, type Page, type Request as BrowserRequest, type TestInfo,
 } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -36,7 +36,7 @@ const EXPECTED_MUTATIONS = new Set([
 // Paths served by routers the fixture really mounts. Anything else under /api is a legacy shell
 // read the fixture does not serve: FastAPI answers it with exactly {"detail":"Not Found"}.
 const MOUNTED = /^\/api\/(auth|settings|sessions|voice|responsibilities|task-board|evaluation-)/
-type Failure = { phase: string; method: string; path: string; status: number; detail: string }
+type Failure = { phase: string; method: string; path: string; status: number; detail: string; auditedCapability?: true }
 const key = (f: Failure) => `${f.phase}: ${f.method} ${f.path} ${f.status}${f.detail ? ' ' + f.detail : ''}`
 // Candidate only: it is proven unrouted below by probing the path (FastAPI's exact unrouted body).
 const isLegacyUnrouted = (f: Failure) => f.method === 'GET' && !MOUNTED.test(f.path) && f.status === 404
@@ -59,6 +59,7 @@ const EXPECTED_LEGACY = new Set([
 // the longest streak of consecutive 503 answers are reported per project. This guard only detects a loop.
 const RUNAWAY_GUARD = 50
 const BOB_REASON = 'The workspace is no longer registered for this user.'
+const SESSION_CAPABILITIES_PATH = '/api/sessions/capabilities'
 
 async function read<T = Json>(api: APIRequestContext, url: string): Promise<T> {
   const response = await api.get(url, { maxRedirects: 0 })
@@ -128,6 +129,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   const failures: Failure[] = []
   const projectionAnswers: number[] = [] // status of every companion-projection answer, in arrival order
   let phase = 'alice'
+  let bobNavigated = false
   const consoleKinds: Record<string, number> = {}
   const voice: string[] = []
   const canonical: { events: number; commands: number; availability: number } = { events: 0, commands: 0, availability: 0 }
@@ -136,11 +138,18 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   let consoleErrors = 0
   const probes = new Set<string>()
   const denied = (url: string) => { if (!probes.has(url)) external.push(url) }
+  const auditedCapabilities = new WeakSet<BrowserRequest>()
+  const scopedCapabilityRead = (method: string, url: URL) =>
+    method === 'GET' && url.pathname === SESSION_CAPABILITIES_PATH &&
+    url.searchParams.size === 1 && url.searchParams.get('dt_workspace') === ws
   const observe = (target: Page) => {
     target.on('request', req => {
       const url = new URL(req.url())
       if (['http:', 'https:'].includes(url.protocol) && url.origin !== owned.origin) denied(url.href)
       if (!url.pathname.startsWith('/api/')) return
+      if (target === page && phase === 'bob' && bobNavigated && scopedCapabilityRead(req.method(), url) &&
+        !req.isNavigationRequest() && req.frame().url() === new URL(chatUrl(sessionId), owned).href)
+        auditedCapabilities.add(req)
       ledger.push({ method: req.method(), path: url.pathname, query: Object.fromEntries(url.searchParams) })
       if (req.method() !== 'GET') mutations.push(req.method() + ' ' + url.pathname)
       if (url.pathname.startsWith('/api/voice')) voice.push(req.method() + ' ' + url.pathname)
@@ -158,7 +167,13 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         const body = await response.json()
         detail = String(body?.detail ?? body?.error?.code ?? '').slice(0, 80)
       } catch { /* not JSON */ }
-      failures.push({ phase, method: response.request().method(), path: url.pathname, status: response.status(), detail })
+      const request = response.request()
+      const auditedCapability = auditedCapabilities.has(request)
+      failures.push({
+        phase: auditedCapability ? 'bob' : phase,
+        method: request.method(), path: url.pathname, status: response.status(), detail,
+        ...(auditedCapability ? { auditedCapability: true } : {}),
+      })
     })
     target.on('pageerror', error => pageErrors.push(error.message.slice(0, 200)))
     target.on('console', message => {
@@ -201,17 +216,18 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   await network.send('Network.enable')
   // Why does Bob's page ask for Alice's data at all? Record the document and initiator of every
   // Bob-phase sessions/responsibilities request, and whether it came after the audit's own navigation.
-  const bobTrace: { path: string; document: string; initiator: string; frame: string; afterAuditNavigation: boolean }[] = []
-  let bobNavigated = false
+  const bobTrace: { path: string; document: string; initiator: string; frame: string; afterAuditNavigation: boolean; scopedCapabilityRead: boolean }[] = []
   network.on('Network.requestWillBeSent', event => {
     if (phase !== 'bob') return
     const url = new URL(event.request.url)
     if (!/^\/api\/(sessions|responsibilities)/.test(url.pathname)) return
     const top = event.initiator.stack?.callFrames?.[0]
+    const document = new URL(event.documentURL)
     bobTrace.push({
-      path: url.pathname, document: new URL(event.documentURL).pathname, initiator: event.initiator.type,
+      path: url.pathname, document: document.pathname, initiator: event.initiator.type,
       frame: top ? `${top.functionName || '(anonymous)'} ${new URL(top.url, owned).pathname}:${top.lineNumber}` : '',
       afterAuditNavigation: bobNavigated,
+      scopedCapabilityRead: scopedCapabilityRead(event.request.method, url) && document.searchParams.get('dt_workspace') === ws,
     })
   })
   await network.send('Network.setBlockedURLs', { urlPatterns: [
@@ -385,7 +401,10 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         expect(options.status()).toBe(401)
         expect((await options.text()).includes(fixture.companion.reply)).toBe(false)
       } finally { await anonymous.dispose() }
-      await page.goto(chatUrl(), { waitUntil: 'domcontentloaded' })
+      const anonymousRoute = new URL(chatUrl(), owned).href
+      const loginDocument = await page.goto(anonymousRoute, { waitUntil: 'domcontentloaded' })
+      expect(loginDocument?.request().redirectedFrom()?.url(), 'the proxy redirects the private document before hydration')
+        .toBe(anonymousRoute)
       await expect(page).toHaveURL(/\/login/)
       // The sign-in form is the positive readiness signal; only then is "no launcher" meaningful.
       const form = page.getByLabel('Email or username')
@@ -430,9 +449,23 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       log('settings handoff', { launchers: 1, socketsOpened: sockets.length })
     })
 
-    await test.step('utility route offers the same single launcher and handoff', async () => {
-      await page.goto('/profile?dt_workspace=' + ws, { waitUntil: 'domcontentloaded' })
-      await ensureLauncher()
+    await test.step('scoped Profile hydrates and offers the same single launcher and handoff', async () => {
+      const profileUrl = new URL('/profile?dt_workspace=' + ws, owned).href
+      const started = performance.now()
+      const response = await page.goto(profileUrl, { waitUntil: 'domcontentloaded' })
+      expect(response?.status()).toBe(200)
+      await expect(page).toHaveURL(profileUrl)
+      const loaded = performance.now()
+      log('profile document', { loadMs: Math.round(loaded - started) })
+      await Promise.all([
+        expect(page.locator('main').getByText(fixture.alice.username, { exact: true }).first(),
+          'native Profile content after hydration').toBeVisible({ timeout: 25_000 }).then(() => {
+          log('profile content ready', { hydrationMs: Math.round(performance.now() - loaded) })
+        }),
+        ensureLauncher().then(() => {
+          log('profile launcher ready', { hydrationMs: Math.round(performance.now() - loaded) })
+        }),
+      ])
       await expect(launcher()).toHaveCount(1)
       await launcher().click()
       await expect(panel().getByRole('button', { name: 'Open conversation', exact: true })).toBeVisible()
@@ -608,13 +641,72 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       log('native rows', { user: 1, assistant: 1, sessionStatus: detail.status })
     })
 
+    await test.step('an explicitly selected reply opens the scoped review without submitting a command', async () => {
+      await openPanel()
+      const startsBefore = starts(sockets).length
+      const draftWritesBefore = (await draftOps()).length
+      const destinations: URL[] = []
+      const observeDestination = (frame: BrowserFrame) => {
+        if (frame === page.mainFrame()) destinations.push(new URL(frame.url()))
+      }
+      page.on('framenavigated', observeDestination)
+      try {
+        await panel().getByRole('button', { name: 'Use this reply as a starting point', exact: true }).click()
+        const review = page.getByRole('dialog', { name: 'Review and accept', exact: true })
+        await expect(review).toBeVisible()
+        await expect(page).toHaveURL(new URL('/responsibilities?dt_workspace=' + ws, owned).href)
+        await expect(review.getByText(`Workspace ${wsName}`, { exact: true })).toBeVisible()
+        await expect(review.getByText(`Owner account ${fixture.alice.username}`, { exact: true })).toBeVisible()
+        await expect(review.getByText(/^From the conversation “.+”$/)).toBeVisible()
+        await expect(review.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused()
+        await expect(review.getByRole('textbox', { name: 'Outcome', exact: true })).toHaveValue('')
+        await expect(review.getByRole('button', { name: 'Accept and track', exact: true })).toBeDisabled()
+        const reply = review.getByText(fixture.companion.reply, { exact: true })
+        await expect(reply).toBeHidden()
+        await capture('review-blank', review)
+        await review.getByText('Selected reply', { exact: true }).click()
+        await expect(reply).toBeVisible()
+        await capture('review-selected-reply', reply)
+        const hinted = destinations.find(url => url.pathname === '/responsibilities' && url.searchParams.has('draft'))
+        if (!hinted) throw new Error('The review route did not receive an opaque draft hint')
+        expect([...hinted.searchParams.keys()].sort()).toEqual(['draft', 'dt_workspace'])
+        expect(hinted.searchParams.get('draft')).toMatch(UUID_V4)
+        expect(hinted.searchParams.get('dt_workspace')).toBe(ws)
+        expect(hinted.hash).toBe('')
+        expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])))
+          .not.toContain(fixture.companion.reply)
+        expect(await draftOps()).toHaveLength(draftWritesBefore)
+        expect(canonical.commands).toBe(0)
+        expect(starts(sockets)).toHaveLength(startsBefore)
+        await review.getByRole('button', { name: 'Close', exact: true }).last().click()
+        await expect(review).toHaveCount(0)
+        await page.goBack()
+        await expect(page).toHaveURL(new URL(chatUrl(sessionId), owned).href)
+        await ensureLauncher()
+        await expect(review).toHaveCount(0)
+        await expect(panel()).toHaveCount(0)
+        log('selected reply review', { scoped: true, blankOutcome: true, opaqueHint: true, commands: canonical.commands })
+      } finally {
+        page.off('framenavigated', observeDestination)
+      }
+    })
+
     await test.step('the responsibility link opens only the route-owned surface; no canonical command', async () => {
       await openPanel()
       const eventsBefore = canonical.events
-      await panel().getByRole('link', { name: 'View tracked responsibilities' }).click()
-      await expect(page).toHaveURL(new RegExp(`/responsibilities\\?dt_workspace=${ws}`))
+      const destination = '/responsibilities?dt_workspace=' + ws
+      const tracking = panel().getByRole('link', { name: 'View tracked responsibilities' })
+      await expect(tracking).toHaveAttribute('href', destination)
+      const started = performance.now()
+      await tracking.click()
+      await expect(page).toHaveURL(new URL(destination, owned).href)
+      log('tracking destination', { transitionMs: Math.round(performance.now() - started) })
+      await expect(page.getByRole('heading', { name: 'Responsibilities', exact: true, level: 1 })).toBeVisible()
+      await expect(panel()).toHaveCount(0)
+      await expect.poll(() => canonical.events, { message: 'responsibility feed opens at the destination' })
+        .toBeGreaterThan(eventsBefore)
       expect(canonical.commands).toBe(0)
-      log('tracking link followed', { eventsOnPanel: eventsBefore, commands: canonical.commands })
+      log('tracking link followed', { eventsOnPanel: eventsBefore, eventsAfter: canonical.events, commands: canonical.commands })
       await page.goBack()
       await expect(page).toHaveURL(new RegExp(`/chat/${sessionId}`))
       await ensureLauncher()
@@ -629,9 +721,35 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await expect(draftBox()).toHaveValue('private panel draft')
       await closeButton().click()
       await page.goto(chatUrl(), { waitUntil: 'domcontentloaded' })
-      await page.getByRole('button', { name: 'Conversation workspace' }).click()
-      await page.getByRole('menuitemradio', { name: otherName }).click()
-      await expect(page).toHaveURL(new RegExp('dt_workspace=' + other), { timeout: 90_000 })
+      await page.evaluate(() => {
+        const trace: { event: string; saves?: (string | null)[] }[] = []
+        Object.assign(window, { __avenWorkspaceSwitchTrace: trace })
+        window.addEventListener('click', event => {
+          if (event.target instanceof Element && event.target.closest('[role="menuitemradio"]')) {
+            trace.push({ event: 'menu click' })
+          }
+        }, true)
+        window.addEventListener('deeptutor:before-workspace-switch', event => {
+          const pending = (event as CustomEvent<Promise<void>[]>).detail
+          const entry: (typeof trace)[number] = { event: 'draft persistence' }
+          trace.push(entry)
+          queueMicrotask(() => {
+            void Promise.allSettled(pending).then(results => {
+              entry.saves = results.map(result => result.status === 'fulfilled' ? null :
+                result.reason instanceof Error ? result.reason.message.slice(0, 100) : 'Draft save rejected')
+            })
+          })
+        })
+        window.addEventListener('deeptutor:workspace-switch-error', () => { trace.push({ event: 'switch refused' }) })
+      })
+      try {
+        await page.getByRole('button', { name: 'Conversation workspace' }).click()
+        await page.getByRole('menuitemradio', { name: otherName }).click()
+        await expect(page).toHaveURL(new RegExp('dt_workspace=' + other), { timeout: 90_000 })
+      } finally {
+        log('workspace switch persistence', { trace: await page.evaluate(() =>
+          (window as unknown as { __avenWorkspaceSwitchTrace?: unknown }).__avenWorkspaceSwitchTrace).catch(() => null) })
+      }
       await openPanel()
       await expect(draftBox()).toHaveValue('')
       await closeButton().click()
@@ -667,6 +785,49 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         }
         const boxes: Record<string, Box> = {}
         const dialog = (await panel().boundingBox())!
+        const checkSharedLayout = async (position: string) => {
+          const controls = Object.entries(targets)
+          const elements = await Promise.all(controls.map(async ([name, control]) => {
+            const element = await control.elementHandle()
+            if (!element) throw Error(`${label} after ${position}: ${name} is missing`)
+            return element
+          }))
+          try {
+            // All rectangles must describe the same layout. A scrolled control
+            // can extend behind the header while its overflow clips that part.
+            const visible = await page.evaluate(elements => elements.map(element => {
+              const rect = element.getBoundingClientRect()
+              let left = Math.max(0, rect.left), right = Math.min(innerWidth, rect.right)
+              let top = Math.max(0, rect.top), bottom = Math.min(innerHeight, rect.bottom)
+              for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+                const { overflowX, overflowY } = getComputedStyle(parent)
+                if (overflowX === 'visible' && overflowY === 'visible') continue
+                const boundary = parent.getBoundingClientRect()
+                const x = boundary.left + parent.clientLeft, y = boundary.top + parent.clientTop
+                if (overflowX !== 'visible') {
+                  left = Math.max(left, x)
+                  right = Math.min(right, x + parent.clientWidth)
+                }
+                if (overflowY !== 'visible') {
+                  top = Math.max(top, y)
+                  bottom = Math.min(bottom, y + parent.clientHeight)
+                }
+              }
+              return left < right && top < bottom ? { x: left, y: top, width: right - left, height: bottom - top } : null
+            }), elements)
+            for (const [index, first] of visible.entries()) {
+              if (!first) continue
+              for (const [offset, second] of visible.slice(index + 1).entries()) {
+                if (!second) continue
+                expect(intersects(first, second),
+                  `${label} after ${position}: ${controls[index][0]} overlaps ${controls[index + offset + 1][0]}`).toBe(false)
+              }
+            }
+          } finally {
+            await Promise.all(elements.map(element => element.dispose()))
+          }
+        }
+        if (label === 'project') await checkSharedLayout('opening the dialog')
         // The dialog body scrolls at short heights. Bring each control into view, then
         // require it to lie inside the dialog and to own the point at its centre.
         for (const [name, locator] of Object.entries(targets)) {
@@ -681,6 +842,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
             const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
             return !!top && (top === el || el.contains(top))
           }), `${label}: ${name} owns its centre point`).toBe(true)
+          if (label === 'project') await checkSharedLayout(`showing ${name}`)
         }
         for (const name of ['close', 'send']) {
           expect(boxes[name].width, `${label} ${name} width`).toBeGreaterThanOrEqual(43.99)
@@ -690,12 +852,6 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         expect(dialog.x + dialog.width).toBeLessThanOrEqual(size.width + 0.5)
         expect(dialog.y + dialog.height).toBeLessThanOrEqual(size.height + 0.5)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-        if (label === 'project') {
-          // Unscrolled full layout: no two controls overlap.
-          const names = Object.keys(boxes)
-          for (const [i, first] of names.entries()) for (const second of names.slice(i + 1))
-            expect(intersects(boxes[first], boxes[second]), `${label}: ${first} overlaps ${second}`).toBe(false)
-        }
         await capture('layout-' + label, panel())
         rows.push({ label, size, dialog, close: boxes.close, send: boxes.send, launcher: launcherBox })
         await draftBox().fill('')
@@ -970,6 +1126,23 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
     })
 
     await test.step('account switch and back: another account neither sees nor changes a saved draft', async () => {
+      const queryProjection = async (workspace: string) => {
+        const request = () => api.get('/api/settings/llm-options?companion_workspace=' + encodeURIComponent(workspace),
+          { maxRedirects: 0 })
+        let response = await request()
+        const statuses = [response.status()]
+        // This direct, read-only oracle shares the native account-policy lock
+        // with the newly hydrated shell. Bound the same busy reply as the UI.
+        for (const delay of [300, 1000]) {
+          if (response.status() !== 503) break
+          expect(await response.json()).toEqual({ detail: 'Account policy unavailable.' })
+          await new Promise(resolve => setTimeout(resolve, delay))
+          response = await request()
+          statuses.push(response.status())
+        }
+        log('direct projection oracle', { scoped: workspace !== '', statuses })
+        return response
+      }
       const aliceKey = draftKey(fixture.alice, ws)
       await page.goto(chatUrl(), { waitUntil: 'domcontentloaded' })
       await expect(pageComposer()).toBeVisible({ timeout: 90_000 })
@@ -985,7 +1158,9 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       // Bob: no assignment, so no launcher on his own workspace, and nothing of Alice's content.
       await login(fixture.bob, '/chat')
       await page.goto('/chat', { waitUntil: 'domcontentloaded' })
-      const bobProjection = await read(api, '/api/settings/llm-options?companion_workspace=')
+      const bobResponse = await queryProjection('')
+      expect(bobResponse.status()).toBe(200)
+      const bobProjection = await bobResponse.json()
       expect(bobProjection.companion.chatAllowed).toBe(false)
       expect(bobProjection.options).toEqual([])
       // Native lock screen for an account without a model assignment: no composer, no launcher.
@@ -1011,15 +1186,20 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(bobTrace.filter(t => t.path.includes(sessionId))).toEqual([])
       await capture('bob-locked', page.getByText("Your account doesn't have an LLM model assigned yet."))
       expect((await savedDrafts()).rows).toEqual(before)
-      for (const route of [`/api/sessions/${sessionId}?dt_workspace=${ws}`, `/api/sessions?dt_workspace=${ws}`,
-        `/api/settings/llm-options?companion_workspace=${ws}`]) {
+      for (const route of [`/api/sessions/${sessionId}?dt_workspace=${ws}`, `/api/sessions?dt_workspace=${ws}`]) {
         const denial = await api.get(route, { maxRedirects: 0 })
         expect([403, 404], route).toContain(denial.status())
         const denialText = await denial.text()
         expect(denialText).not.toContain(text)
         // The oracle for the page-side details below: the real routes' own answers to Bob.
-        if (route.startsWith('/api/sessions')) expect(JSON.parse(denialText).detail, route).toBe(BOB_REASON)
+        expect(JSON.parse(denialText).detail, route).toBe(BOB_REASON)
       }
+      const capabilityDenial = await api.get(SESSION_CAPABILITIES_PATH + '?dt_workspace=' + encodeURIComponent(ws), { maxRedirects: 0 })
+      expect(capabilityDenial.status()).toBe(404)
+      expect(await capabilityDenial.json()).toEqual({ detail: BOB_REASON })
+      const deniedProjection = await queryProjection(ws)
+      expect([403, 404]).toContain(deniedProjection.status())
+      expect(await deniedProjection.text()).not.toContain(text)
       // The oracle for Bob's availability denial: what the real route answers him for Alice's workspace.
       const availabilityProbe = await api.get(`/api/responsibilities/v1/availability?dt_workspace=${ws}`, { maxRedirects: 0 })
       expect(availabilityProbe.status()).toBe(403)
@@ -1065,15 +1245,21 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       // body); (b) the projection 503, retried by the page and gated by its longest streak (below 3); (c) a capped legacy 400;
       // (d) Bob's denials when the audit navigates him to Alice's conversation: GET /api/sessions 404,
       // GET /api/sessions/<alice's id> 404 (both with the verbatim native reason) and the availability
-      // 403 (detail equal to what the real route answers him), each bounded. Everything else fails the run.
+      // 403 (detail equal to what the real route answers him), each bounded. The session capabilities
+      // denial also requires the exact foreign query, audited route initiator and native denial body.
+      // Everything else fails the run.
       await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 300))) // plumbing: let in-flight response bodies be read
       const shellBusy = failures.filter(isResources400).length
       const bobList = (f: Failure) => EXPECTED_DENIALS.has(`${f.phase}: ${f.method} ${f.path} ${f.status}`)
       const bobDetail = (f: Failure) => f.phase === 'bob' && f.method === 'GET' && f.status === 404 && f.path === `/api/sessions/${sessionId}`
       const bobAvailability = (f: Failure) => f.phase === 'bob' && f.method === 'GET' && f.status === 403
         && f.path === '/api/responsibilities/v1/availability'
+      const capabilityInitiations = bobTrace.filter(t => t.scopedCapabilityRead && t.afterAuditNavigation &&
+        t.document === `/chat/${sessionId}` && t.initiator === 'script')
+      const bobCapabilities = (f: Failure) => f.auditedCapability === true && f.status === 404 &&
+        f.detail === BOB_REASON && capabilityInitiations.length > 0
       const explained = (f: Failure) => (isLegacyUnrouted(f) && EXPECTED_LEGACY.has(f.path)) || isProjection503(f)
-        || isResources400(f) || bobList(f) || bobDetail(f) || bobAvailability(f)
+        || isResources400(f) || bobList(f) || bobDetail(f) || bobAvailability(f) || bobCapabilities(f)
       // Prove, per distinct path, that the legacy candidates are really unrouted: the exact FastAPI body.
       const legacyPaths = [...new Set(failures.filter(isLegacyUnrouted).map(f => f.path))].sort()
       const unrouted: Record<string, string> = {}
@@ -1082,7 +1268,9 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         unrouted[legacy] = probe.status() + ' ' + (await probe.text())
         expect(unrouted[legacy], legacy).toBe('404 {"detail":"Not Found"}')
       }
-      const bobDenials = failures.filter(f => bobList(f) || bobDetail(f) || bobAvailability(f))
+      const bobDenials = failures.filter(f => bobList(f) || bobDetail(f) || bobAvailability(f) || bobCapabilities(f))
+      expect(failures.filter(bobCapabilities).length, 'denials traced to the audited capabilities read')
+        .toBeLessThanOrEqual(capabilityInitiations.length)
       // A body the browser could no longer read (the page navigated away) has an empty detail; a readable
       // detail must equal the oracle. Unreadable ones are counted and reported.
       const unreadable = bobDenials.filter(f => f.detail === '').length
@@ -1126,6 +1314,68 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         consoleErrors, consoleKinds: Object.entries(consoleKinds).sort((x, y) => y[1] - x[1]).slice(0, 8),
         transientProjection503: projection503(), longestProjection503Streak: longest503Streak(), transientWorkspaceResources400: shellBusy, reloadRecoveries: 0,
       })
+    })
+
+    await test.step('one deliberate draft acceptance opens its native receipt and returns to the source chat', async () => {
+      const prior = canonical.commands
+      phase = 'alice'
+      await signOut()
+      await login(fixture.alice, chatUrl(sessionId))
+      await openPanel()
+      await panel().getByRole('button', { name: 'Draft a responsibility', exact: true }).click()
+      const scope = page.getByRole('dialog', { name: 'Review and accept', exact: true })
+      await expect(scope.getByText('Tracking only', { exact: true })).toBeVisible()
+      const title = 'Coworker handoff · ' + project
+      await scope.getByLabel('Title', { exact: true }).fill(title)
+      await scope.getByLabel('Outcome', { exact: true }).fill('Write a concise reading summary')
+      await scope.getByLabel('Criterion 1', { exact: true }).fill('Cite two examples from the chapter')
+      expect(canonical.commands).toBe(prior)
+      const acceptance = page.waitForResponse(response => new URL(response.url()).pathname === '/api/responsibilities/v1/commands' && response.request().method() === 'POST')
+      await scope.getByRole('button', { name: 'Accept and track', exact: true }).click()
+      const response = await acceptance
+      const command = response.request().postDataJSON()
+      expect(command.command).toMatchObject({ operation: 'admit', accept_tracking: true, scope: { title, execution_policy: 'tracking_only' } })
+      const heading = page.getByRole('heading', { name: title, exact: true })
+      if (!response.ok()) {
+        expect(response.status()).toBe(503)
+        expect((await response.json()).error).toMatchObject({ command_id: command.command_id, outcome: 'unknown' })
+        const resolve = scope.getByRole('button', { name: 'Check saved result', exact: true })
+        await expect(heading.or(resolve).first()).toBeVisible({ timeout: 35_000 })
+        if (!(await heading.isVisible()) && await resolve.isEnabled()) {
+          await resolve.click({ timeout: 5_000 }).catch((error: Error) => {
+            if (error.name !== 'TimeoutError' || !new URL(page.url()).searchParams.has('responsibility')) throw error
+          })
+        }
+      }
+      await expect(heading).toBeVisible({ timeout: 35_000 })
+      const opened = new URL(page.url())
+      expect(opened.searchParams.get('view')).toBe('overview')
+      expect(opened.searchParams.get('dt_workspace')).toBe(ws)
+      const headers = await response.request().allHeaders()
+      const receipt = await api.get(`/api/responsibilities/v1/commands/${command.command_id}?dt_workspace=${ws}`, {
+        headers: { 'X-Responsibility-Context': headers['x-responsibility-context'] },
+      })
+      expect(receipt.status()).toBe(200)
+      expect(await receipt.json()).toMatchObject({ command_id: command.command_id, outcome: 'applied', record: {
+        responsibility_id: opened.searchParams.get('responsibility'), title, state: 'waiting', blocker: 'execution_unavailable',
+      } })
+      expect(canonical.commands).toBe(prior + 1)
+      await page.getByRole('link', { name: 'Activity', exact: true }).click()
+      const openReceipt = page.getByRole('button', { name: 'Open original receipt', exact: true })
+      await expect(openReceipt).toBeEnabled()
+      await openReceipt.click()
+      await expect(page.getByText('Original receipt confirmed', { exact: true })).toBeVisible()
+      await expect(page.getByText(command.command_id, { exact: true })).toBeVisible()
+      expect(canonical.commands).toBe(prior + 1)
+      const source = page.getByRole('link', { name: 'Return to conversation', exact: true })
+      await expect(source).toHaveAttribute('href', chatUrl(sessionId))
+      await capture('draft-tracking-confirmed', heading)
+      await source.click()
+      await expect(page).toHaveURL(new URL(chatUrl(sessionId), owned.origin).href)
+      await expect(launcher()).toBeVisible()
+      expect(external).toEqual([])
+      expect(voice).toEqual([])
+      log('native draft accepted once', { parent: opened.searchParams.get('responsibility'), command: command.command_id, source: sessionId })
     })
   } catch (error) {
     await capture('failure', null).catch(() => {})

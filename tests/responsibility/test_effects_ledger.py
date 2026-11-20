@@ -373,6 +373,10 @@ def test_conflicting_stop_restores_slot_after_another_parent_uses_it_and_quarant
     assert not env.ledger.effect_record_evidence(one)
     second = admitted(env, "u_bob")
     assert env.ledger.effect_record_evidence(fact(env, first, stopped=False))
+    inbox = env.ledger.inbox_view(first.actor, "reconciliation", None, False)
+    assert [(row.attempt_id, row.outcome, row.stop_state) for row in inbox.items] == [
+        (first.admission.attempt_id, "succeeded", "conflicted")
+    ]
     payer = sql(env.ledger, "SELECT slots_held,quarantined FROM effect_combined_payers WHERE payer_id='p_shared'")
     assert payer == [(2, 1)]
     assert sql(env.ledger, "SELECT count(*) FROM effect_budget_incidents")[0][0] == 1

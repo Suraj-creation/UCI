@@ -135,7 +135,7 @@ The static inventory contains **62 page files** and **2 route-handler files (3 m
 | `/avatar-preview` | `[web/app/(utility)/avatar-preview/page.tsx:AvatarPreview]` | Avatar preview gallery. |
 | `/chat` | `[web/app/(workspace)/chat/page.tsx:ChatPage]` | New chat workspace. |
 | `/chat/[sessionId]` | `[web/app/(workspace)/chat/[sessionId]/page.tsx:ChatSessionPage]` | Same chat workspace with route-selected session. |
-| `/co-writer` | `[web/app/(workspace)/co-writer/page.tsx:CoWriterHomePage]` | Document shelf and creation/import. |
+| `/co-writer` | `[web/app/(workspace)/co-writer/page.tsx:CoWriterHomePage]` | Document shelf and creation/import. The sample template loads when selected. |
 | `/co-writer/[docId]` | `[web/app/(workspace)/co-writer/[docId]/page.tsx:CoWriterPage]` | Client CoWriterWorkspace using useParams; array docId takes the first value and absent docId becomes empty. |
 | `/courses` | `[web/app/(utility)/courses/page.tsx:CoursesPage]` | Course shelf. |
 | `/courses/[courseId]` | `[web/app/(utility)/courses/[courseId]/page.tsx:CourseDetailPage]` | Course detail/resources/syllabus and course-scoped navigation. |
@@ -201,6 +201,7 @@ The static inventory contains **62 page files** and **2 route-handler files (3 m
 ### Layout, compatibility and proxy boundaries
 
 - `(workspace)` mounts task sync, capability access, Suspense, keyed workspace runtime, chat runtime, reading provider and workspace sidebar/AppShell. `(utility)` mounts capability access and UtilitySidebar/AppShell. `(settings)` has capability gating and an independent settings provider/navigation subtree. `(auth)` centers its children; `(admin)` supplies only the visual shell. These layout names do not imply backend authorization.
+- Workspace switches wait for draft persistence and any composer transfer. A scope change within the fresh `/chat` page adds the destination URL to browser history and lets `WorkspaceRuntimeBoundary` recreate the scoped clients from the new query. Switches to a different page use the App Router.
 - `[web/next.config.js:nextConfig]` declares `/` → `/chat` temporary redirect; `/mastery/:pathId/study` and `/mastery/:pathId/study/:sessionId` → learning mastery sessions with 301; each legacy `/books/:path*`, `/mastery/:path*`, `/reading/:path*`, `/watching/:path*` maps to `/learning/<surface>/:path*` with 301. The root page retains a fallback redirect.
 - `[web/lib/proxy-policy.ts:isRetiredPagePath]` returns true for exact `/partners/groups`, which Proxy answers 404 before `[partnerId]` can consume `groups`. `/auth/callback` rewrites to `/api/auth/openai-codex/callback` preserving search.
 - `[web/proxy.ts:proxy]` rewrites backend paths before checking page cookies. Invalid cookie redirects preserve pathname/query as `next` and delete a present invalid cookie; fragments are restored by the client safe-return helpers because the server cannot read them.

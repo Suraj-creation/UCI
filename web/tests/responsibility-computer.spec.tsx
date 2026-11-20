@@ -128,7 +128,7 @@ it('waits for confirmed takeover and generates only after the server saves the f
   fetchMock.mockImplementation(async (_path, request) => {
     if (request.method === 'GET') return view(run)
     const { command_id, command } = posted(request)
-    if (command.operation === 'takeover') run = { ...agentRun, status: 'stopping' }
+    if (command.operation === 'takeover') run = { ...agentRun, status: 'stopping', reason: 'owner_takeover' }
     if (command.operation === 'fill')
       run = {
         ...ownerRun,
@@ -143,11 +143,17 @@ it('waits for confirmed takeover and generates only after the server saves the f
   })
   render(panel())
   await tick()
-  fireEvent.click(button('Take over'))
+  const takeOver = button('Take over')
+  takeOver.focus()
+  fireEvent.click(takeOver)
   await tick()
+  expect(screen.getByText('Takeover request saved.')).toBeVisible()
   expect(screen.getByText('Stopping')).toBeVisible()
+  expect(screen.getByText('The runtime is still confirming that computer input has stopped.')).toBeVisible()
   expect(screen.queryByLabelText('Report draft')).toBeNull()
   expect(screen.queryByText('Owner control confirmed')).toBeNull()
+  expect(takeOver).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Computer supervision' })).toHaveFocus()
   const [path, takeover] = posts()[0]
   expect(path).toBe(
     '/api/responsibilities/v1/responsibilities/' +
@@ -166,6 +172,7 @@ it('waits for confirmed takeover and generates only after the server saves the f
   await tick(2_000)
   const draft = screen.getByLabelText('Report draft')
   expect(screen.getByText('Owner control confirmed')).toBeVisible()
+  expect(screen.queryByText('The runtime is still confirming that computer input has stopped.')).toBeNull()
   expect(draft).toHaveValue('North reading room')
   expect(screen.getByLabelText('Reading window')).toHaveValue('morning')
   fireEvent.change(draft, { target: { value: 'Invalid / draft' } })
@@ -332,12 +339,56 @@ it('offers explicit cleanup through cancel only in a writable view', async () =>
   })
   render(panel())
   expect(await screen.findByText('Cleanup required')).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'Retry cleanup' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Retry cleanup and cancel run' })).toBeNull()
   readOnly = false
   fireEvent.click(button('Refresh run'))
-  fireEvent.click(await findButton('Retry cleanup'))
-  expect(await screen.findByText('Command confirmed.')).toBeVisible()
+  const cleanup = await findButton('Retry cleanup and cancel run')
+  expect(cleanup).toHaveAccessibleDescription(/cancels this run once cleanup is confirmed/i)
+  fireEvent.click(cleanup)
+  expect(await screen.findByText('Cancellation request saved.')).toBeVisible()
   expect(posted(posts()[0][1]).command).toEqual({ ...version, operation: 'cancel', run_id: runId })
+})
+
+it('shows confirmed cleanup witnesses and recovers a lost cancellation response by its original ID', async () => {
+  let run = { ...agentRun, status: 'cleanup_required', reason: 'profile_cleanup_unconfirmed' }
+  let cancelId = ''
+  let receiptAvailable = false
+  fetchMock.mockImplementation(async (path, request) => {
+    if (request.method === 'POST') {
+      const { command_id, command } = posted(request)
+      expect(command.operation).toBe('cancel')
+      cancelId = command_id
+      run = { ...run, status: 'stopping', reason: 'cleanup_retry_in_progress' }
+      throw Error('cleanup response lost')
+    }
+    if (path.includes('/commands/')) {
+      expect(path).toContain('/commands/' + cancelId + '?')
+      return receiptAvailable ? receipt(cancelId, 'cancel') : new Response(null, { status: 503 })
+    }
+    return view(run)
+  })
+  render(panel())
+  expect(await screen.findByText(/Job stop and scratch cleanup confirmed/i)).toBeVisible()
+  expect(screen.getByText(/Profile cleanup is unconfirmed/i)).toBeVisible()
+  expect(screen.queryByLabelText('Report draft')).toBeNull()
+  const retry = button('Retry cleanup and cancel run')
+  retry.focus()
+  fireEvent.click(retry)
+  const refresh = button('Refresh run')
+  refresh.focus()
+  expect(await screen.findByText('Cleanup retry in progress')).toBeVisible()
+  expect(retry).not.toBeInTheDocument()
+  expect(refresh).toHaveFocus()
+  const lookup = await findButton('Check cancellation receipt')
+  expect(screen.queryByLabelText('Report draft')).toBeNull()
+  expect(screen.queryByText('Owner control confirmed')).toBeNull()
+  run = { ...run, status: 'cancelled', reason: 'owner_cancelled' }
+  receiptAvailable = true
+  fireEvent.click(lookup)
+  expect(await screen.findByText('Cancellation request saved.')).toBeVisible()
+  expect(await screen.findByText('Cancelled', { exact: true })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Check cancellation receipt' })).toBeNull()
+  expect(posts()).toHaveLength(1)
 })
 
 it('verifies downloaded bytes and withdraws access through the reviewed run command', async () => {
@@ -402,6 +453,7 @@ it('keeps cancellation available when a takeover has no original receipt', async
   render(panel())
   fireEvent.click(await findButton('Take over'))
   expect(await findButton('Check original receipt')).toBeVisible()
+  expect(screen.getByText('The takeover result is unknown. Check the original receipt.')).toBeVisible()
   await waitFor(() => expect(button('Cancel run')).toBeEnabled())
   fireEvent.click(button('Cancel run'))
   expect(await screen.findByText('Cancelled', { exact: true })).toBeVisible()

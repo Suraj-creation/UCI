@@ -244,6 +244,7 @@ export default memo(function ChatComposer({
   workspaceId = "",
   onSelectWorkspace,
   workspaceError = "",
+  workspaceListStatus,
   workspacePending = false,
   spaceMenuOpen,
   hasMessages,
@@ -370,6 +371,7 @@ export default memo(function ChatComposer({
   workspaceId?: string;
   onSelectWorkspace?: (workspaceId: string) => void;
   workspaceError?: string;
+  workspaceListStatus?: import("@/hooks/useChatWorkspaces").WorkspaceCatalogStatus;
   workspacePending?: boolean;
   spaceMenuOpen: boolean;
   hasMessages: boolean;
@@ -1613,6 +1615,7 @@ export default memo(function ChatComposer({
                     disabled={isStreaming || workspacePending}
                     readOnly={hasMessages}
                     error={workspaceError}
+                    catalogStatus={workspaceListStatus}
                   />
                 ) : null}
 

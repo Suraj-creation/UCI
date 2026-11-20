@@ -237,6 +237,7 @@ class ChangeEnvelope(StrictModel):
 
 class ChangeBatch(StrictModel):
     _computer_revision: int | None = PrivateAttr(default=None)
+    _artifact_access_revision: int | None = PrivateAttr(default=None)
     events: tuple[ChangeEnvelope, ...]
     head_seq: NonnegativeInteger
     has_more: StrictBool
