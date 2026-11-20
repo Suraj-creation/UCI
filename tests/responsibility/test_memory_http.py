@@ -221,6 +221,58 @@ async def test_occurrence_download_and_ack_are_evidence_until_exact_promotion(oc
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('occurrence_surface', ['memory'], indirect=True)
+async def test_u2_current_and_history_project_withdrawn_downloads(occurrence_surface):
+    surface = occurrence_surface
+    client = surface.client
+    headers = await reviewed(client)
+    record, parent, _ = await admitted(client, headers)
+    u2 = parent + '/u2'
+    memory = parent + '/memory'
+    started = await client.post(u2 + '/commands', headers=headers, json=dict(
+        command_id=str(uuid4()), expected_scope_version=record['scope_version'],
+        expected_control_version=record['control_version'],
+    ))
+    assert started.status_code == 200, started.text
+    run = started.json()['run_id']
+    await complete_work(surface.owner, run)
+    originals = (await read(client, u2, headers))['artifacts']
+    assert len(originals) == 4
+    proof = proof_for(surface, 0)
+    snapshot = await read(client, 'snapshot', headers)
+    cursor = snapshot['cursor']
+    assert (await surface.owner.changes(proof, cursor))._artifact_access_revision == 0
+    for index, item in enumerate(originals):
+        source = {key: item[key] for key in ('name', 'sha256')}
+        await send(client, memory, headers, command('withdraw', source=dict(kind='artifact', run_id=run, **source)))
+        artifact = u2 + '/' + run + '/artifacts/' + item['name']
+        assert (await client.get(artifact, headers=headers)).status_code == 404
+        for endpoint in (u2, u2 + '/' + run):
+            current = await read(client, endpoint + '?delivery=current', headers)
+            assert current['status'] == 'complete'
+            assert current['artifacts'] == originals[index + 1:]
+            assert current['verification']['mechanical'] == 'passed'
+            expected = 'owner_download_partial' if current['artifacts'] else 'owner_download_withdrawn'
+            assert current['verification']['delivery'] == expected
+            legacy = await read(client, endpoint, headers)
+            assert legacy['artifacts'] == current['artifacts']
+            if legacy['artifacts']:
+                assert legacy['verification']['delivery'] == 'owner_download_available'
+            else:
+                assert legacy['verification'] is None
+    index = (await read(client, memory, headers))['artifacts']
+    assert {(a['name'], a['sha256']) for a in index if a['withdrawn']} == {
+        (a['name'], a['sha256']) for a in originals
+    }
+    changes = await surface.owner.changes(proof, cursor)
+    assert changes._artifact_access_revision == 4
+    assert changes.events == () and changes.next_cursor == cursor
+    await surface.restart()
+    preserved = await read(client, u2 + '/' + run + '?delivery=current', headers)
+    assert preserved['artifacts'] == [] and preserved['verification']['delivery'] == 'owner_download_withdrawn'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('occurrence_surface', ['memory'], indirect=True)
 async def test_manual_n5_result_and_pending_review_survive_confirmed_owner_replacement(occurrence_surface):
     from deeptutor.services.responsibility.access import AccessError
     from deeptutor.services.responsibility.memory_models import MemoryEnvelope

@@ -5999,6 +5999,8 @@
   "responsibilitiesMemory.reviewCleanup": "Propositions expirées en attente de nettoyage",
   "responsibilitiesMemory.sha256": "SHA-256",
   "responsibilitiesMemory.dismissCheck": "Fermer le suivi du résultat",
+  "responsibilitiesU2.downloadsPartial": "Certains téléchargements ont été retirés.",
+  "responsibilitiesU2.downloadsWithdrawn": "Tous les téléchargements ont été retirés.",
   "responsibilitiesComputer.title": "Supervision de l’ordinateur",
   "responsibilitiesComputer.focus": "Afficher la supervision seule",
   "responsibilitiesComputer.fixture": "Fiche de la salle de lecture hors ligne",

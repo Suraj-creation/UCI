@@ -32,6 +32,7 @@ export default defineConfig({
         "**/e2e/turn-lifecycle.audit.ts",
         "**/e2e/multi-worker-turns.audit.ts",
         "**/e2e/responsibility-lifecycle.audit.ts",
+        "**/e2e/responsibility-continuity.audit.ts",
         "**/e2e/companion.audit.ts",
         "**/e2e/planning-handoff.audit.ts",
         "**/e2e/responsibility-accounting.audit.ts",
@@ -56,6 +57,11 @@ export default defineConfig({
       name: "responsibilities-mobile",
       testMatch: "**/e2e/responsibility-lifecycle.audit.ts",
       use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "native-continuity",
+      testMatch: "**/e2e/responsibility-continuity.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce", ...browserLaunch },
     },
     {
       name: "handoff-desktop",

@@ -58,6 +58,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('retries the identical memory read after an explicit owner queue refusal', async () => {
+  fetchMock
+    .mockResolvedValueOnce(Response.json({
+      protocol_version: '1.0',
+      error: { code: 'queue_full', message: 'Queue full.', outcome: 'not_applied' },
+    }, { status: 503 }))
+    .mockResolvedValueOnce(view())
+  render(panel())
+  expect(await screen.findByRole('button', { name: 'Propose a memory' })).toBeEnabled()
+  expect(fetchMock.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
+    [fetchMock.mock.calls[0][0], 'GET'], [fetchMock.mock.calls[0][0], 'GET'],
+  ])
+})
+
 it('requires a separate deliberate approval for the exact server review', async () => {
   const digest = 'a'.repeat(64)
   const text = 'Keep the exact   spacing.'

@@ -100,7 +100,7 @@ export function ConfirmControl({
         <p className="text-sm">{t('responsibilities.' + operation + 'Explanation')}</p>
       )}
       {changed && <InlineAlert tone="warning">{t('responsibilities.versionConflict')}</InlineAlert>}
-      {lifecycle.notice && (
+      {lifecycle.notice && !(changed && lifecycle.notice === 'versionConflict') && (
         <InlineAlert tone="warning">{t('responsibilities.' + lifecycle.notice)}</InlineAlert>
       )}
     </Dialog>

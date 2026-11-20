@@ -1,6 +1,6 @@
 # AVEN programme ledger
 
-Last updated: 2026-11-20 (N9 Scenario C supervision extension). Branch `work`. This ledger records status and sequencing; it replaces neither owner decisions nor linked evidence. Historical results remain historical; broader qualification blockers are explicit.
+Last updated: 2026-11-20 (production gap audit and native continuity). Branch `work`. This ledger records status and sequencing; it replaces neither owner decisions nor linked evidence. Historical results remain historical; broader qualification blockers are explicit.
 
 ## 1. Current state
 
@@ -19,6 +19,7 @@ Last updated: 2026-11-20 (N9 Scenario C supervision extension). Branch `work`. T
 | N8 Scenario C follow-up | One approved live GET and exact offline Chromium inspection exercised by an operator probe. The saved UCI Cloud configuration lacks verified lifecycle, egress and profile-custody evidence for AVEN. | [Runtime qualification supplement](../implementation/slice_08_runtime_qualification.md) |
 | N8 profile custody follow-up | A local operator probe preserves a synthetic Chromium profile across three stop-confirmed jobs and verifies a fixed terminal read of the exported report. Product handback and native desktop qualification remain open. | [Alternative runtime and profile qualification](../implementation/slice_08_profile_qualification.md) |
 | N9 Scenario C extension | Native qualification-based worksheet admission, original-job stop and recovery hardening, and scoped owner controls. Whole Scenario C remains open. | [Design](../implementation/slice_09_design.md) · [Verification](../implementation/slice_09_results.md) · [Handoff](../implementation/slice_09_qualification.md) |
+| Native continuity and production gap audit | Same-account desktop and phone web continuity exercised on one parent, with bounded reconnect and durable stale-command rejection. Current artifact views honor withdrawal and the owner logs maintenance faults. Whole G and production release remain open. | [Gap audit and evidence](../implementation/production_gap_audit_2026-11-20.md) |
 | N9 and operations | Planned. N7 includes a qualified local inspection cut. | §3–4 |
 | Evidence recovery | All five continuation/Slice 2/Slice 3 archives are tracked and CRC-verified; extracted `.superpowers/` evidence stays ignored | [N3 results](../implementation/slice_03_results.md) |
 
@@ -49,7 +50,7 @@ Status values: **Done** (implemented, reviewed, evidence recorded), **Designed**
 | Isolated computer, browser, files, takeover | CAP-05, C | **Implemented in the closed Windows worksheet evaluation** with qualification-based selection and protected owner recovery. Live web, native desktop, terminal and persistent-profile handback remain outside product qualification. | [N8 results](../implementation/slice_08_results.md) · [N9 qualification](../implementation/slice_09_qualification.md) |
 | Proactive schedules, events, attention | CAP-07, E, D09 | **Implemented in the closed fixture**; live monitoring, external delivery and whole E/F qualification remain open | N6 — [results](#n6-closed-occurrences-and-delivery--2026-11-19) |
 | Governed memory and artifact lifecycle | D11/D12, GF-08 | **Implemented in the closed fixture** with exact owner approval, scoped recall, correction, expiry, deletion and withdrawal | [N7 results](../implementation/slice_07_results.md) |
-| Authenticated multi-surface continuity | CAP-08, G, D13 | Not started | N9 |
+| Authenticated multi-surface continuity | CAP-08, G, D13 | Native desktop and phone web exercised against one canonical parent. Linked CLI/SDK or IM selection, operation qualification and independent revocation remain open. | [Native continuity](../implementation/production_gap_audit_2026-11-20.md#native-browser-evidence) |
 | Backup, restore, monitoring, rollout | D14, OPS rows | Not started | Operations |
 
 Acceptance scenarios A–G remain **not run** as whole scenarios. The slice results above identify the scoped checks that were executed; the [Slice 1 acceptance delta](../acceptance_plan.md#slice-1-implementation-delta--2026-11-12) remains historical.

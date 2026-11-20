@@ -5620,6 +5620,8 @@
   "responsibilitiesMemory.reviewCleanup": "Expired proposals awaiting cleanup",
   "responsibilitiesMemory.sha256": "SHA-256",
   "responsibilitiesMemory.dismissCheck": "Dismiss recovery check",
+  "responsibilitiesU2.downloadsPartial": "Some downloads were withdrawn.",
+  "responsibilitiesU2.downloadsWithdrawn": "All downloads were withdrawn.",
   "responsibilitiesComputer.title": "Computer supervision",
   "responsibilitiesComputer.focus": "Focus on computer supervision",
   "responsibilitiesComputer.fixture": "Offline Reading Room worksheet",

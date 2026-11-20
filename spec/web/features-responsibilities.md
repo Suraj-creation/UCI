@@ -90,6 +90,10 @@ The six effects bundles currently have 148 matching keys and the six accounting 
 
 `memoryApi.ts` checks closed responses and sends the existing reviewed native context. Command recovery stores only the operation, command ID, and subject ID in tab-local session storage. Memory text, source bytes, review hashes, and recall queries stay out of browser storage. The panel revalidates on foreground and same-scope tab changes and clears expired content. The [N7 design](../egm/persistent-personal-agent/implementation/slice_07_design.md) describes the retained classes and evaluation boundary.
 
+## Native reconnect and artifact access
+
+The Responsibilities feed keeps the last observed cut visible with writes disabled while a lost HTTP transport or gateway response is being repaired. A current snapshot can restore versioned HTTP controls during ordinary stream backoff. Explicit access loss clears the view. An idle heartbeat resets the reconnect budget and arms silence detection. A scoped `artifact_access_changed` hint invalidates the U2 download view and refreshes the canonical access projection. U2 keeps completion and verification visible when the current delivery state is partial or withdrawn. [Continuity and verification record](../egm/persistent-personal-agent/implementation/production_gap_audit_2026-11-20.md)
+
 ## Computer supervision on a selected responsibility
 
 The lazy `ComputerSection.tsx` panel shows the level-8 worksheet run, confirmed stage and controller, stop or cleanup status, recent actions and any downloadable report. Its focus link retains native scope and responsibility controls while suspending the other detailed panels' reads. Takeover shows owner controls after the canonical read confirms them. The owner can fill the bounded worksheet, generate a report, withdraw access, or cancel. No worker context or browser control endpoint is sent to the page.

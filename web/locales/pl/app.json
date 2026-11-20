@@ -5636,6 +5636,8 @@
   "responsibilitiesMemory.reviewCleanup": "Wygasłe propozycje oczekują na usunięcie",
   "responsibilitiesMemory.sha256": "SHA-256",
   "responsibilitiesMemory.dismissCheck": "Zamknij sprawdzanie wyniku",
+  "responsibilitiesU2.downloadsPartial": "Dostęp do części plików został wycofany.",
+  "responsibilitiesU2.downloadsWithdrawn": "Dostęp do wszystkich plików został wycofany.",
   "responsibilitiesComputer.title": "Nadzór nad komputerem",
   "responsibilitiesComputer.focus": "Przejdź do nadzoru komputera",
   "responsibilitiesComputer.fixture": "Arkusz czytelni w trybie offline",

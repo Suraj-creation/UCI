@@ -5620,6 +5620,8 @@
   "responsibilitiesMemory.reviewCleanup": "等待清理的过期提议",
   "responsibilitiesMemory.sha256": "SHA-256",
   "responsibilitiesMemory.dismissCheck": "关闭结果检查",
+  "responsibilitiesU2.downloadsPartial": "部分下载已撤回。",
+  "responsibilitiesU2.downloadsWithdrawn": "所有下载均已撤回。",
   "responsibilitiesComputer.title": "计算机监督",
   "responsibilitiesComputer.focus": "专注于计算机监督",
   "responsibilitiesComputer.fixture": "离线阅览室工作表",

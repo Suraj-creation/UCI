@@ -5620,6 +5620,8 @@
   "responsibilitiesMemory.reviewCleanup": "Abgelaufene Vorschläge mit ausstehender Bereinigung",
   "responsibilitiesMemory.sha256": "SHA-256",
   "responsibilitiesMemory.dismissCheck": "Ergebnisprüfung schließen",
+  "responsibilitiesU2.downloadsPartial": "Einige Downloads wurden zurückgezogen.",
+  "responsibilitiesU2.downloadsWithdrawn": "Alle Downloads wurden zurückgezogen.",
   "responsibilitiesComputer.title": "Computer überwachen",
   "responsibilitiesComputer.focus": "Computeraufsicht fokussieren",
   "responsibilitiesComputer.fixture": "Offline-Arbeitsblatt für den Lesesaal",

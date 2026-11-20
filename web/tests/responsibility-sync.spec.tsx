@@ -12,6 +12,7 @@ import { useLifecycle } from '@/features/responsibilities/useLifecycle'
 import { remember, listPending } from '@/features/responsibilities/pending'
 import { afterEach, expect, it, vi } from 'vitest'
 import { watchFeed } from '@/features/responsibilities/stream'
+import { readAvailability } from '@/features/responsibilities/api'
 import {
   availability,
   change,
@@ -86,6 +87,7 @@ function setup() {
   const current = vi.fn(() => true)
   const publish = vi.fn()
   const status = vi.fn()
+  const invalidateRead = vi.fn()
   const feed = watchFeed({
     owner,
     availability,
@@ -94,9 +96,9 @@ function setup() {
     verify,
     publish,
     status,
-    invalidateRead: vi.fn(),
+    invalidateRead,
   })
-  return { read, verify, current, publish, status, feed }
+  return { read, verify, current, publish, status, invalidateRead, feed }
 }
 it('subscribes from the snapshot cut, ignores duplicates and repairs gaps without late events or capacity leaks', async () => {
   const h = setup()
@@ -153,6 +155,47 @@ it('retries a busy availability probe without reopening the stream or reading a 
   await vi.advanceTimersByTimeAsync(2000)
   expect(Source.all).toHaveLength(2)
   expect(h.read).toHaveBeenCalledTimes(2)
+  h.feed.close()
+})
+
+it.each(['offline', 'gateway'])('preserves the cut through a %s availability failure and reconnects', async kind => {
+  const h = setup()
+  const fetch = vi.fn()
+  if (kind === 'offline') fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  else fetch.mockResolvedValueOnce(new Response('Internal Server Error', { status: 500 }))
+  fetch.mockResolvedValueOnce(Response.json(availability))
+  vi.stubGlobal('fetch', fetch)
+  h.verify.mockImplementation(() => readAvailability(owner))
+  await flush()
+  Source.all[0].dispatchEvent(new Event('error'))
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(h.status.mock.calls.at(-1)?.[0]).toBe('repairing')
+  expect(h.invalidateRead).toHaveBeenCalled()
+  expect(h.publish).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(Source.all).toHaveLength(2)
+  expect(h.publish).toHaveBeenCalledTimes(2)
+  h.feed.close()
+})
+
+it('uses authenticated idle heartbeats to keep quiet streams reconnectable and detect silence', async () => {
+  const h = setup()
+  await flush()
+  for (let i = 0; i < 5; i++) {
+    const source = Source.all.at(-1)!
+    source.dispatchEvent(new Event('open'))
+    source.dispatchEvent(new MessageEvent('stream_heartbeat', { data: '{}' }))
+    source.dispatchEvent(new Event('error'))
+    await vi.advanceTimersByTimeAsync(1000)
+  }
+  expect(Source.all).toHaveLength(6)
+  const quiet = Source.all.at(-1)!
+  quiet.dispatchEvent(new Event('open'))
+  quiet.dispatchEvent(new MessageEvent('stream_heartbeat', { data: '{}' }))
+  await vi.advanceTimersByTimeAsync(45_000)
+  expect(quiet.closed).toBe(true)
+  expect(h.status.mock.calls.at(-1)?.[0]).toBe('repairing')
+  expect(h.invalidateRead).toHaveBeenCalled()
   h.feed.close()
 })
 it('a stale generation and denied probes cannot open or publish a stream', async () => {

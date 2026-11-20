@@ -922,7 +922,7 @@ class U2Controls:
 
 
 def browser(python, env, home, companion=False, handoff=False, accounting=False, effects=False, u2=False, *,
-            n6=False, n7=False, n8=False):
+            n6=False, n7=False, n8=False, continuity=False):
     browser_cache = None
     n7 = n7 or n8
     n6 = n6 or n7
@@ -949,7 +949,8 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
     # Only the explicit opt-in phase starts the separate companion fixture mode.
     fixture_args = ["--mode", "companion"] if companion else []
-    projects = (("n8-desktop", "n8-mobile") if n8 else ("n7-desktop", "n7-mobile") if n7 else
+    projects = (("native-continuity",) if continuity else
+                ("n8-desktop", "n8-mobile") if n8 else ("n7-desktop", "n7-mobile") if n7 else
                 ("n6-desktop", "n6-mobile") if n6 else
                 ("u2-desktop", "u2-mobile") if u2 else
                 ("effects-desktop", "effects-mobile") if effects else
@@ -1050,7 +1051,7 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         next_env = dict(env, **overrides, NODE_OPTIONS=f"--max-old-space-size={heap}",
                         DEEPTUTOR_API_BASE_URL=backend_base,
                         NEXT_PUBLIC_API_BASE=backend_base, BACKEND_PORT=str(backend_port))
-        if companion or effects:
+        if companion or effects or continuity:
             # No network at all: an empty mock table makes next/font skip its Google
             # Fonts download and use the fallback font.
             offline_fonts = home / "offline-fonts.cjs"
@@ -1063,7 +1064,7 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         warm_pages(frontend_base, fixture, [
             "/chat?dt_workspace=" + fixture["workspaces"][0], "/settings", "/memory",
                 "/responsibilities?dt_workspace=" + fixture["workspaces"][0]] if companion else None,
-                login_timeout=60 if n6 else 15)
+                login_timeout=60 if n6 or continuity else 15)
         if u2 and not n8:
             controls = U2Controls(python, home)
             stack.callback(controls.close)
@@ -1126,7 +1127,9 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             for top in report["suites"]:
                 for name, values in counters(top):
                     print("Companion counters", name, json.dumps(values), flush=True)
-        if playwright.returncode or stats["expected"] != 2 or any(stats[k] for k in ("flaky", "skipped", "unexpected")):
+        required_journeys = 1 if continuity else 2
+        if (playwright.returncode or stats["expected"] != required_journeys
+                or any(stats[k] for k in ("flaky", "skipped", "unexpected"))):
             raise RuntimeError(f"Browser acceptance failed. Inspect {result}")
         if controls:
             controls.verify()
@@ -1318,7 +1321,7 @@ def main():
     p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser",
                                        "handoff-browser", "accounting-browser", *HANDOFF_PHASES, "handoff",
                                        *ACCOUNTING_PHASES, *EFFECTS_PHASES, "effects-browser", "u2-browser", "n6-browser",
-                                       "n7-browser", "n8-native", "n8-browser"],
+                                       "n7-browser", "n8-native", "n8-browser", "continuity-browser"],
                    required=True)
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
@@ -1348,7 +1351,8 @@ def main():
         if a.phase.startswith("n8-"):
             env["N8_TEST_CHROMIUM"] = windows_fixture_browser(env)
         if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser", "accounting-browser",
-                       "effects-browser", "u2-browser", "n6-browser", "n7-browser", "n8-native", "n8-browser"):
+                       "effects-browser", "u2-browser", "n6-browser", "n7-browser", "n8-native", "n8-browser",
+                       "continuity-browser"):
             preflight(python, env)
         base = "tests/responsibility/"
         if a.phase == "model":
@@ -1387,6 +1391,8 @@ def main():
                   "--confcutdir=" + base, "--require-qualified-storage")
         elif a.phase == "n8-browser":
             browser(python, env, home, n8=True)
+        elif a.phase == "continuity-browser":
+            browser(python, env, home, continuity=True)
         else:
             browser(python, env, home, a.phase == "companion-browser")
 

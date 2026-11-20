@@ -21,6 +21,7 @@ export class ReadFailure extends Error {
     super(code)
   }
 }
+export class ReadTransportFailure extends Error {}
 function condition(owner: BrowserOwner) {
   if (!owner.reviewedContext) throw new ReadFailure(403, 'scope_denied')
   return { 'X-Responsibility-Context': owner.reviewedContext }
@@ -31,18 +32,35 @@ export async function get<T>(
   parse: (v: unknown) => T,
   signal?: AbortSignal
 ) {
-  const res = await apiFetch(url(owner, path), {
-    method: 'GET',
-    headers: path === '/availability' ? undefined : condition(owner),
-    cache: 'no-store',
-    credentials: 'include',
-    skipAuthRedirect: true,
-    signal,
-  })
+  const target = url(owner, path)
+  const headers = path === '/availability' ? undefined : condition(owner)
+  let res: Response
+  try {
+    res = await apiFetch(target, {
+      method: 'GET', headers, cache: 'no-store', credentials: 'include', skipAuthRedirect: true, signal,
+    })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new ReadTransportFailure('responsibility_read_disconnected', { cause: error })
+  }
   if (res.status === 401 || res.status === 403) throw new ReadFailure(res.status, 'access_denied')
-  const body: unknown = await res.json()
-  if (!res.ok) throw new ReadFailure(res.status, parseError(body).code)
-  return parse(body)
+  let text: string
+  try {
+    text = await res.text()
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new ReadTransportFailure('responsibility_read_disconnected', { cause: error })
+  }
+  try {
+    const body: unknown = JSON.parse(text)
+    if (!res.ok) throw new ReadFailure(res.status, parseError(body).code)
+    return parse(body)
+  } catch (error) {
+    // A proxy can return its own HTML/plain-text response when the owner is down.
+    if (res.status >= 500 && !(error instanceof ReadFailure))
+      throw new ReadTransportFailure('responsibility_read_disconnected', { cause: error })
+    throw error
+  }
 }
 const availabilityBusy = new Set([
   'queue_full',

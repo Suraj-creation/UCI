@@ -19526,9 +19526,12 @@ export interface components {
       /**
        * Delivery
        * @default owner_download_available
-       * @constant
+       * @enum {string}
        */
-      readonly delivery: "owner_download_available";
+      readonly delivery:
+        | "owner_download_available"
+        | "owner_download_partial"
+        | "owner_download_withdrawn";
       /**
        * Human Acceptance
        * @default not_recorded
@@ -39707,6 +39710,7 @@ export interface operations {
   readonly responsibility_v1_u2_get: {
     readonly parameters: {
       readonly query?: {
+        readonly delivery?: "current" | null;
         readonly dt_workspace?: string;
       };
       readonly header: {
@@ -39792,6 +39796,7 @@ export interface operations {
   readonly responsibility_v1_u2_history_get: {
     readonly parameters: {
       readonly query?: {
+        readonly delivery?: "current" | null;
         readonly dt_workspace?: string;
       };
       readonly header: {

@@ -332,6 +332,12 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
   )
   const originalUrl = await native(parent + '/u2/' + run + '/artifacts/decision_report.md')
   expect(originalUrl.status()).toBe(mobile ? 200 : 404)
+  if (!mobile) {
+    await expect(page.getByText('Some downloads were withdrawn.', { exact: true })).toBeVisible({ timeout: 25_000 })
+    await expect(button('Download decision_report.md')).toHaveCount(0)
+    await expect(button('Download comparison.csv')).toBeEnabled()
+    await expect(page.getByText(/Mechanical checks/)).toBeVisible()
+  }
 
   // The rejection commits at the owner. Its response is lost to the browser.
   await control('Propose a memory').click()

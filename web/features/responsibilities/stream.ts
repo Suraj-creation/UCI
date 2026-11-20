@@ -1,5 +1,5 @@
 import type { SchemaAvailability, SchemaSnapshot } from '@/contracts/generated/api'
-import { isAvailabilityBusy, ReadFailure, url } from './api'
+import { isAvailabilityBusy, ReadFailure, ReadTransportFailure, url } from './api'
 import {
   acceptSnapshot,
   applyChange,
@@ -11,6 +11,8 @@ import {
 } from './model'
 
 export type FeedStatus = 'loading' | 'ready' | 'repairing' | 'stale' | 'unavailable'
+export const artifactAccessChanged = 'deeptutor:responsibility-artifact-access-changed'
+const silenceLimitMs = 45_000 // The supported owner sends an idle heartbeat every 15 seconds.
 interface FeedOptions {
   owner: BrowserOwner
   availability: SchemaAvailability
@@ -26,13 +28,16 @@ export function watchFeed(options: FeedOptions) {
   let cut: SchemaSnapshot | null = null
   let source: EventSource | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
+  let silence: ReturnType<typeof setTimeout> | undefined
   let abort: AbortController | null = null
   let generation = 0,
     attempts = 0,
+    heartbeatObserved = false,
     stopped = false
   function disconnect() {
     generation++
     clearTimeout(timer)
+    clearTimeout(silence)
     abort?.abort()
     source?.close()
     source = null
@@ -50,6 +55,7 @@ export function watchFeed(options: FeedOptions) {
     disconnect()
     if (stopped || !isCurrent()) return
     if (attempts === 3) {
+      options.invalidateRead()
       status('stale')
       return
     }
@@ -66,6 +72,11 @@ export function watchFeed(options: FeedOptions) {
     if (!alive(version)) return
     abort = new AbortController()
     const signal = abort.signal
+    function watchSilence() {
+      if (!heartbeatObserved) return
+      clearTimeout(silence)
+      silence = setTimeout(() => { if (alive(version)) repair(true) }, silenceLimitMs)
+    }
     if (probe) {
       options.invalidateRead()
       try {
@@ -86,7 +97,8 @@ export function watchFeed(options: FeedOptions) {
         }
       } catch (error) {
         if (!alive(version)) return
-        if (error instanceof ReadFailure && error.status === 503 && isAvailabilityBusy(error.code)) repair()
+        if (error instanceof ReadTransportFailure ||
+          (error instanceof ReadFailure && error.status === 503 && isAvailabilityBusy(error.code))) repair()
         else unavailable()
         return
       }
@@ -111,7 +123,16 @@ export function watchFeed(options: FeedOptions) {
         withCredentials: true,
       })
       source.addEventListener('open', () => {
-        if (alive(version)) status('ready')
+        if (alive(version)) {
+          status('ready')
+          watchSilence()
+        }
+      })
+      source.addEventListener('stream_heartbeat', e => {
+        if (!alive(version) || (e as MessageEvent<string>).data !== '{}') return
+        heartbeatObserved = true
+        attempts = 0
+        watchSilence()
       })
       source.addEventListener('responsibility_changed', e => {
         if (!alive(version) || !cut) return
@@ -124,6 +145,7 @@ export function watchFeed(options: FeedOptions) {
             cut = next
             publish(next)
             attempts = 0
+            watchSilence()
           }
         } catch {
           repair(true)
@@ -141,6 +163,10 @@ export function watchFeed(options: FeedOptions) {
       })
       source.addEventListener('computer_changed', () => {
         if (alive(version)) window.dispatchEvent(new Event('deeptutor:responsibility-computer-changed'))
+      })
+      source.addEventListener('artifact_access_changed', e => {
+        if (alive(version) && (e as MessageEvent<string>).data === '{}')
+          window.dispatchEvent(new CustomEvent(artifactAccessChanged, { detail: owner.reviewedContext }))
       })
       // Close this instance before scheduling repair. Its browser-native reconnect
       // cannot race our fresh current-auth snapshot and cursor.

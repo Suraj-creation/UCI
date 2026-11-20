@@ -91,6 +91,20 @@ const check = () => screen.getByRole('button', { name: 'Check saved result' })
 const retryName = 'Retry saved start'
 const retry = () => screen.getByRole('button', { name: retryName })
 const download = () => screen.getByRole('button', { name: 'Download comparison.csv' })
+
+it('shows verification and disables delivery when the completed study has no downloadable files', async () => {
+  fetchMock.mockResolvedValue(view({
+    status: 'complete', run_id: runId, verification: {
+      mechanical: 'passed', substantive: 'fixture_supported', human_acceptance: 'not_recorded',
+      delivery: 'owner_download_withdrawn',
+    },
+  }))
+  render(tree())
+  expect(await screen.findByText('All downloads were withdrawn.')).toBeVisible()
+  expect(screen.getByText(/Mechanical checks/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: /^Download / })).toBeNull()
+  expect(new URL(fetchMock.mock.calls[0][0], 'http://localhost').searchParams.get('delivery')).toBe('current')
+})
 const postCalls = () => fetchMock.mock.calls.filter(([, options]) => options.method === 'POST')
 
 function tree(overrides: Partial<React.ComponentProps<typeof U2Section>> = {}) {

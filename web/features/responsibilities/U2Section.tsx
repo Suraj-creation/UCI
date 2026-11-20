@@ -8,6 +8,7 @@ import { ReadFailure } from './api'
 import { useEffectsStrings } from './effectsStrings'
 import type { Summary } from './model'
 import { forgetU2, newId, readU2Original, rememberU2, type U2Original } from './pending'
+import { artifactAccessChanged } from './stream'
 import { readU2, readU2Artifact, u2Disposition, type U2Artifact, type U2View } from './u2Api'
 import type { Qualified } from './useAvailability'
 
@@ -18,7 +19,7 @@ type Props = {
   startDisabled: boolean
 }
 type Read =
-  | { kind: 'loading' | 'hidden' | 'failed' | 'mismatch' }
+  | { kind: 'loading' | 'checking' | 'hidden' | 'failed' | 'mismatch' }
   | { kind: 'ready'; view: U2View; checkedAt: number }
 const statusLabels = {
   not_started: 'Not started',
@@ -86,6 +87,7 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
   const lifetime = useRef<AbortController | null>(null)
   const activeRequest = useRef<AbortSignal | null>(null)
   const freshness = useRef(0)
+  const readVersion = useRef(0)
   const [read, setRead] = useState<Read>({ kind: 'loading' })
   const [original, setOriginal] = useState<U2Original | null>(null)
   const [storageFailed, setStorageFailed] = useState(false)
@@ -103,9 +105,11 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
   const load = useCallback(
     async (signal: AbortSignal) => {
       if (!live(signal)) return
+      const version = ++readVersion.current
+      const currentRead = () => live(signal) && version === readVersion.current
       try {
         const view = await readU2(owner, id, signal)
-        if (!live(signal)) return
+        if (!currentRead()) return
         if (!view) {
           setRead({ kind: 'hidden' })
           setOriginal(null)
@@ -122,7 +126,7 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
           setStorageFailed(true)
         }
       } catch (error) {
-        if (!live(signal)) return
+        if (!currentRead()) return
         if (denied(error)) {
           setRead({ kind: 'hidden' })
           setOriginal(null)
@@ -141,13 +145,21 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
       setRead({ kind: 'hidden' })
       setOriginal(null)
     }
+    const changed = (event: Event) => {
+      if (!live(abort.signal) || (event as CustomEvent).detail !== owner.reviewedContext) return
+      freshness.current++
+      setRead(previous => previous.kind === 'hidden' ? previous : { kind: 'checking' })
+      void load(abort.signal)
+    }
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
+    window.addEventListener(artifactAccessChanged, changed)
     void load(abort.signal)
     return () => {
       abort.abort()
       window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
+      window.removeEventListener(artifactAccessChanged, changed)
     }
-  }, [current, load])
+  }, [current, live, load, owner.reviewedContext])
 
   useLayoutEffect(() => {
     freshness.current += 1
@@ -285,6 +297,8 @@ function U2Panel({ gate, record, readCurrent, startDisabled }: Props) {
         <InlineAlert tone="warning">
           {t(prefix + 'stale', 'Refresh after the responsibility view catches up.')}
         </InlineAlert>
+      ) : read.kind === 'checking' ? (
+        <p role="status" className="text-sm text-muted-foreground">{t('responsibilities.reconciling')}</p>
       ) : read.kind === 'failed' ? (
         <InlineAlert tone="warning">
           {t(prefix + 'readFailed', 'The U2 study could not be loaded.')}
@@ -367,7 +381,11 @@ function StudyDetails({
     [t(prefix + 'acceptance', 'Human acceptance'), t(prefix + 'notRecorded', 'Not recorded')],
     [
       t(prefix + 'delivery', 'Delivery'),
-      t(prefix + 'downloadAvailable', 'Owner download available; nothing sent externally'),
+      verification.delivery === 'owner_download_withdrawn'
+        ? t(prefix + 'downloadsWithdrawn', 'All downloads were withdrawn.')
+        : verification.delivery === 'owner_download_partial'
+          ? t(prefix + 'downloadsPartial', 'Some downloads were withdrawn.')
+          : t(prefix + 'downloadAvailable', 'Owner download available; nothing sent externally'),
     ],
   ]
   return (

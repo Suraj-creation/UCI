@@ -5636,6 +5636,8 @@
   "responsibilitiesMemory.reviewCleanup": "Прострочені пропозиції очікують очищення",
   "responsibilitiesMemory.sha256": "SHA-256",
   "responsibilitiesMemory.dismissCheck": "Закрити перевірку результату",
+  "responsibilitiesU2.downloadsPartial": "Доступ до частини завантажень відкликано.",
+  "responsibilitiesU2.downloadsWithdrawn": "Доступ до всіх завантажень відкликано.",
   "responsibilitiesComputer.title": "Нагляд за комп’ютером",
   "responsibilitiesComputer.focus": "Відкрити окремий перегляд нагляду",
   "responsibilitiesComputer.fixture": "Автономна форма читальної зали",

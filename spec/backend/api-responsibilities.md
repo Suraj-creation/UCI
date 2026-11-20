@@ -17,6 +17,8 @@ Commands accept no extra fields, duplicate JSON keys, nonfinite JSON, oversized 
 
 SSE emits `responsibility_changed` with `id` equal to the intact canonical cursor and ChangeEnvelope in data, `access_lost` with generic protocol data, and heartbeat comments. Both query/header cursors are independently validated in current scope; backward header or retained gaps require a snapshot. Replay is ordered, bounded and scoped. Limits: 2 streams/UID, 32 total, 250ms poll, 15s heartbeat, 300s lifetime, 50 events/262144 bytes per batch. Registry reserves before headers. No database transaction, G or activity lease survives into a network send. One receive consumer watches disconnect even on ASGI 2.4; send failure, disconnect, cancellation, timeout and shutdown release capacity. A previously authorized in-flight batch may finish disclosure; storage failure closes without inventing progress, and a backpressured peer may miss closure. HTTP operations remain usable independently of an open SSE socket.
 
+`stream_heartbeat` accompanies each idle heartbeat comment. On level 7 or later, `artifact_access_changed` signals the current scoped artifact access on connection and when its withdrawal set changes. Both named hints have data `{}` and no event ID. They leave canonical cursors and owner authority in the existing reads and commands.
+
 Generated OpenAPI adds exactly six paths and 21 schemas to the previous 560 paths/356 schemas; generated frontend DTOs own wire shape. Turn-v2 artifacts stay byte-identical. There is no lifecycle websocket command route, SDK execution surface or provider dispatch. Final scope qualification is in [results](../egm/persistent-personal-agent/implementation/slice_01_results.md); final whole-slice review remains pending.
 
 
@@ -79,6 +81,10 @@ Public audit sequences and revisions are scoped to the selected parent. Accounti
 The private listener's qualified topology is explicitly one worker/reload off and one already verified registered loopback socket. Its application-owned startup passes that same socket to `asyncio.create_server` with Uvicorn's loaded h11 protocol, server state and LifespanOff state, then retains the same `servers`/`started` fields for the unchanged Uvicorn shutdown. This avoids the library's irrelevant multiworker Windows-version probe without changing bind addresses, socket-sharing, signals, protocol bytes, HMAC, sequence or native authority. The deterministic platform-probe denial/exact-port-rebind regression and old/new listener/wire tests pass65 cases; actual native process/browser oracles remain independent gates. No platform emulation, cache warmup or audit exemption is used.
 
 N4 browser disposition handling accepts a native positive preapplication refusal only from the strict recognized-code/protocol shape, current qualified owner and exact submitted command ID, including a503 explicitly marked not_applied. Intrinsically uncertain reasons, missing-ID5xx, malformed/uncorrelated bodies and original-GET absence stay unknown. The sole no-ID predispatch exception is native422 invalid_request/not_applied from bounded body parsing. No status alone authorizes retry; any new attempt is an explicit human action. Unknown delivery is inspected through the original ID with read-only UI commands and never reposted. Existing parent transport semantics and all old API response contracts remain unchanged.
+
+### Current U2 artifact access
+
+Current and historical U2 reads list only currently downloadable files. With `?delivery=current`, a completed run keeps verification and reports `owner_download_available`, `owner_download_partial`, or `owner_download_withdrawn`. The default shape retains the prior delivery value when at least one artifact is available and omits the optional verification object when every download was withdrawn. N7 retains immutable provenance; the original withdrawn URL returns 404.
 
 ## Governed memory and artifact lifecycle
 

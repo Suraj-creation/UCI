@@ -1680,6 +1680,11 @@ class SQLiteLedger:
                     "SELECT coalesce(sum(revision),0) FROM n8_runs WHERE account_id=? AND workspace_id=?",
                     (actor.principal_id, actor.workspace_id),
                 )[0][0]
+            if self._memory is not None:
+                result._artifact_access_revision = self._run(
+                    "SELECT count(*) FROM n7_withdrawals WHERE account_id=? AND workspace_id=?",
+                    (actor.principal_id, actor.workspace_id),
+                )[0][0]
             return result
 
     # Planner handoff (schema version 2). Owner thread only. Handoff writes
@@ -3155,16 +3160,35 @@ class SQLiteLedger:
             yield
             self._window_open()
 
-    def u2_view(self, actor, responsibility_id, read_only):
-        self._u2_check(actor)
-        with self._transaction(write=False):
-            return self._u2.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only=read_only)
+    def _u2_delivery(self, key, view, *, current_delivery):
+        if self._memory is None or not view.artifacts:
+            return view
+        artifacts = tuple(artifact for artifact in view.artifacts
+                          if not self._memory.withdrawn(key, view.run_id, artifact.name))
+        if artifacts == view.artifacts:
+            return view
+        verification = view.verification
+        if current_delivery:
+            delivery = "owner_download_partial" if artifacts else "owner_download_withdrawn"
+            verification = verification.model_copy(update={"delivery": delivery})
+        elif not artifacts:
+            # A legacy client only understands an affirmative delivery claim.
+            verification = None
+        return view.model_copy(update={"artifacts": artifacts, "verification": verification})
 
-    def u2_history(self, actor, responsibility_id, run_id, read_only):
+    def u2_view(self, actor, responsibility_id, current_delivery, read_only):
         self._u2_check(actor)
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
         with self._transaction(write=False):
-            return self._u2.history((actor.principal_id, actor.workspace_id, responsibility_id), run_id,
-                                    read_only=read_only)
+            view = self._u2.view(key, read_only=read_only)
+            return self._u2_delivery(key, view, current_delivery=current_delivery)
+
+    def u2_history(self, actor, responsibility_id, run_id, current_delivery, read_only):
+        self._u2_check(actor)
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
+        with self._transaction(write=False):
+            view = self._u2.history(key, run_id, read_only=read_only)
+            return self._u2_delivery(key, view, current_delivery=current_delivery)
 
     def u2_start(self, actor, responsibility_id, command):
         self._u2_check(actor, write=True)

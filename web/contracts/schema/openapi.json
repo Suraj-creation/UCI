@@ -18465,8 +18465,12 @@
         "additionalProperties": false,
         "properties": {
           "delivery": {
-            "const": "owner_download_available",
             "default": "owner_download_available",
+            "enum": [
+              "owner_download_available",
+              "owner_download_partial",
+              "owner_download_withdrawn"
+            ],
             "title": "Delivery",
             "type": "string"
           },
@@ -58933,6 +58937,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "delivery",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "current",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Delivery"
+            }
+          },
+          {
             "in": "header",
             "name": "Authorization",
             "required": false,
@@ -59436,6 +59457,23 @@
               "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
               "title": "Run Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "delivery",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "current",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Delivery"
             }
           },
           {

@@ -31,7 +31,7 @@ from deeptutor.services.responsibility.models import (
     UUID4String,
 )
 from deeptutor.services.responsibility.owner import OwnerError
-from deeptutor.services.responsibility.stream import COMPUTER_CHANGED
+from deeptutor.services.responsibility.stream import ARTIFACT_ACCESS_CHANGED, COMPUTER_CHANGED
 from deeptutor.services.workspace.models import WorkspaceError
 
 _STATUS = {
@@ -407,8 +407,12 @@ async def _event_frames(owner, subscription, first):
         async for batch in subscription.batches(owner, first):
             if batch is COMPUTER_CHANGED:
                 yield "event: computer_changed\ndata: {}\n\n"
+            elif batch is ARTIFACT_ACCESS_CHANGED:
+                yield "event: artifact_access_changed\ndata: {}\n\n"
             elif batch is None:
-                yield ": heartbeat\n\n"
+                # Keep the legacy comment and provide an observable pulse with
+                # no event ID or payload that can advance the cursor.
+                yield ": heartbeat\n\nevent: stream_heartbeat\ndata: {}\n\n"
             else:
                 for event in batch.events:
                     yield f"event: responsibility_changed\nid: {event.cursor}\ndata: {event.model_dump_json()}\n\n"

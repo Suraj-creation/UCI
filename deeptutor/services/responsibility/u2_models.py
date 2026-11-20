@@ -70,7 +70,9 @@ class U2Verification(StrictModel):
     mechanical: Literal['passed'] = 'passed'
     substantive: Substantive
     human_acceptance: Literal['not_recorded'] = 'not_recorded'
-    delivery: Literal['owner_download_available'] = 'owner_download_available'
+    delivery: Literal['owner_download_available', 'owner_download_partial', 'owner_download_withdrawn'] = (
+        'owner_download_available'
+    )
 
 
 class U2RunState(StrictModel):
