@@ -11,7 +11,16 @@ import type {
 import {
   TurnRuntimeClient,
   type RuntimeConnectionState,
+  type TurnRuntimeClientOptions,
 } from "./TurnRuntimeClient";
+
+type UnifiedTurnOptions = Pick<TurnRuntimeClientOptions,
+  "expectedSubmissionId" | "expectedSessionId" | "expectedTurnId" |
+  "expectedExecutionKind" | "isCurrentScope" | "url"> & {
+  scope?: { principal: string; rawWorkspace: string; workspace: string };
+  acceptsStream?: (event: StreamEvent | { type: "active_turn_info"; turn_id?: string }) => boolean;
+  onGenerationLost?: () => void;
+};
 
 const STREAM_TYPES = new Set<StreamEventType>([
   "stage_start",
@@ -47,6 +56,7 @@ function toStreamEvent(event: ServerEvent): StreamEvent | null {
     const terminal = new Set([
       "start_turn_rejected", "regenerate_rejected", "invalid_command",
       "invalid_json", "unsupported_protocol_version", "unknown_message_type",
+      "active_turn_conflict",
     ]).has(event.error_code);
     return {
       type: "error",
@@ -58,6 +68,7 @@ function toStreamEvent(event: ServerEvent): StreamEvent | null {
       timestamp: Date.now() / 1000,
       metadata: {
         reason: event.error_code,
+        client_submission_id: event.client_submission_id,
         retryable: event.retryable,
         turn_terminal: terminal,
         ...(terminal ? { status: "failed" } : {}),
@@ -95,10 +106,10 @@ export class UnifiedTurnClient {
   private connectionState: RuntimeConnectionState = "idle";
   private closeNotified = false;
 
-  constructor(onEvent: (event: StreamEvent) => void, onClose?: () => void, scope?: {
-    principal: string; rawWorkspace: string; workspace: string;
-  }, acceptsStream?: (event: StreamEvent | { type: "active_turn_info"; turn_id?: string }) => boolean, onGenerationLost?: () => void) {
+  constructor(onEvent: (event: StreamEvent) => void, onClose?: () => void, options: UnifiedTurnOptions = {}) {
+    const { scope, acceptsStream, onGenerationLost, ...expected } = options;
     this.runtime = new TurnRuntimeClient({
+      ...expected,
       ...(scope ? { url: "/ws?" + new URLSearchParams({
         dt_workspace: scope.rawWorkspace,
         expected_principal: scope.principal,

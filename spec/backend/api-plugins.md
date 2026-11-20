@@ -41,18 +41,18 @@ Five explicit catch-all method registrations (GET/POST/PUT/PATCH/DELETE) dispatc
 
 - `[deeptutor/api/routers/plugins.py:list_extensions]`: `list_extensions() -> dict[str, Any]`.
 - `[deeptutor/api/routers/plugins.py:redirect_plugin_frontend_page]`: `redirect_plugin_frontend_page(request: Request) -> RedirectResponse`.
-- `[deeptutor/api/routers/plugins.py:get_plugin_frontend_page]`: `get_plugin_frontend_page(request: Request) -> FileResponse`. Imported DeepTutor calls: `load_frontend_page_manifest`, `resolve_frontend_page_asset`.
-- `[deeptutor/api/routers/plugins.py:get_plugin_frontend_asset]`: `get_plugin_frontend_asset(request: Request) -> FileResponse`. Imported DeepTutor calls: `load_frontend_page_manifest`, `resolve_frontend_page_asset`.
-- `[deeptutor/api/routers/plugins.py:plugin_catalog]`: `plugin_catalog()`. Imported DeepTutor calls: `load_catalog`.
+- `[deeptutor/api/routers/plugins.py:get_plugin_frontend_page]`: `get_plugin_frontend_page(request: Request) -> FileResponse`. Imported AVEN calls: `load_frontend_page_manifest`, `resolve_frontend_page_asset`.
+- `[deeptutor/api/routers/plugins.py:get_plugin_frontend_asset]`: `get_plugin_frontend_asset(request: Request) -> FileResponse`. Imported AVEN calls: `load_frontend_page_manifest`, `resolve_frontend_page_asset`.
+- `[deeptutor/api/routers/plugins.py:plugin_catalog]`: `plugin_catalog()`. Imported AVEN calls: `load_catalog`.
 - `[deeptutor/api/routers/plugins.py:plugin_state]`: `plugin_state()`.
 - `[deeptutor/api/routers/plugins.py:plugin_info]`: `plugin_info(plugin_id: str)`.
 - `[deeptutor/api/routers/plugins.py:approve_plugin]`: `approve_plugin(plugin_id: str, payload: ApprovalRequest)`.
 - `[deeptutor/api/routers/plugins.py:enable_plugin]`: `enable_plugin(plugin_id: str)`.
 - `[deeptutor/api/routers/plugins.py:disable_plugin]`: `disable_plugin(plugin_id: str)`.
-- `[deeptutor/api/routers/plugins.py:install_plugin]`: `install_plugin(plugin_id: str, payload: InstallRequest)`. Imported DeepTutor calls: `CatalogInstallManager`, `PluginLifecycleManager`.
-- `[deeptutor/api/routers/plugins.py:rollback_plugin]`: `rollback_plugin(plugin_id: str)`. Imported DeepTutor calls: `PluginLifecycleManager`.
-- `[deeptutor/api/routers/plugins.py:uninstall_plugin]`: `uninstall_plugin(plugin_id: str)`. Imported DeepTutor calls: `PluginLifecycleManager`.
-- `[deeptutor/api/routers/plugins.py:dispatch_plugin_route]`: `async dispatch_plugin_route(request: Request) -> Response`. Imported DeepTutor calls: `PluginWorkerHttpRoute`.
+- `[deeptutor/api/routers/plugins.py:install_plugin]`: `install_plugin(plugin_id: str, payload: InstallRequest)`. Imported AVEN calls: `CatalogInstallManager`, `PluginLifecycleManager`.
+- `[deeptutor/api/routers/plugins.py:rollback_plugin]`: `rollback_plugin(plugin_id: str)`. Imported AVEN calls: `PluginLifecycleManager`.
+- `[deeptutor/api/routers/plugins.py:uninstall_plugin]`: `uninstall_plugin(plugin_id: str)`. Imported AVEN calls: `PluginLifecycleManager`.
+- `[deeptutor/api/routers/plugins.py:dispatch_plugin_route]`: `async dispatch_plugin_route(request: Request) -> Response`. Imported AVEN calls: `PluginWorkerHttpRoute`.
 
 ### Local schema / class surface
 
@@ -61,7 +61,7 @@ Five explicit catch-all method registrations (GET/POST/PUT/PATCH/DELETE) dispatc
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.auth`, `deeptutor.plugins.catalog`, `deeptutor.plugins.distribution`, `deeptutor.plugins.frontend`, `deeptutor.plugins.lifecycle`, `deeptutor.plugins.manifest`, `deeptutor.plugins.registry`, `deeptutor.plugins.runtime`.
+- Direct AVEN imports: `deeptutor.api.routers.auth`, `deeptutor.plugins.catalog`, `deeptutor.plugins.distribution`, `deeptutor.plugins.frontend`, `deeptutor.plugins.lifecycle`, `deeptutor.plugins.manifest`, `deeptutor.plugins.registry`, `deeptutor.plugins.runtime`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/plugins`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

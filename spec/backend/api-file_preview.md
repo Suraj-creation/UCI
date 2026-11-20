@@ -24,7 +24,7 @@ Transport boundary: 2 explicit mounted method/path registrations. The table belo
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.knowledge`, `deeptutor.api.routers.outputs`, `deeptutor.api.routers.workspace`, `deeptutor.api.utils.http_headers`, `deeptutor.multi_user.learning_access`, `deeptutor.multi_user.paths`, `deeptutor.services.office_preview`, `deeptutor.services.storage`, `deeptutor.services.workspace`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.knowledge`, `deeptutor.services.workspace.models`.
+- Direct AVEN imports: `deeptutor.api.routers.knowledge`, `deeptutor.api.routers.outputs`, `deeptutor.api.routers.workspace`, `deeptutor.api.utils.http_headers`, `deeptutor.multi_user.learning_access`, `deeptutor.multi_user.paths`, `deeptutor.services.office_preview`, `deeptutor.services.storage`, `deeptutor.services.workspace`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.knowledge`, `deeptutor.services.workspace.models`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/file-preview`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

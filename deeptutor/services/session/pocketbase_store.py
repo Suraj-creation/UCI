@@ -625,6 +625,34 @@ class PocketBaseSessionStore:
             return []
 
     @_captured_store_context
+    async def list_child_sessions(self, parent_session_id: str) -> list[dict[str, Any]]:
+        """Direct children (``preferences.parent_session_id``), newest first, capped at 500."""
+        uid = _current_user_id()
+
+        def _list():
+            query_params = {
+                "sort": "-session_updated_at,session_id",
+                "filter": _workspace_filter(
+                    f'user_id="{uid}" && deleted_at = null'
+                    f" && preferences_json.parent_session_id={json.dumps(parent_session_id)}"
+                ),
+            }
+            return list(
+                _pb().collection("sessions").get_list(1, 500, query_params=query_params).items
+            )
+
+        try:
+            records = await asyncio.to_thread(_list)
+            return [
+                self._session_record_to_dict(r)
+                for r in records
+                if not _to_float(getattr(r, "deleted_at", None)) and _in_workspace(r)
+            ]
+        except Exception as exc:
+            logger.warning(f"list_child_sessions failed: {exc}")
+            return []
+
+    @_captured_store_context
     async def search_sessions(
         self,
         query: str,

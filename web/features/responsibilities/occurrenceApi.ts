@@ -1,3 +1,4 @@
+import { withSessionStorage } from '@/shared/storage'
 import { apiFetch } from '@/shared/api/client'
 import { ReadFailure, url } from './api'
 import {
@@ -390,7 +391,7 @@ export function occurrenceStorage(owner: BrowserOwner, epoch: string | null, id:
     '/' +
     id
   function read() {
-    const raw = window.sessionStorage.getItem(key)
+    const raw = withSessionStorage(storage => storage.getItem(key))
     if (raw === null) return null
     const value: unknown = JSON.parse(raw)
     if (!isOriginal(value)) return fail()
@@ -400,10 +401,10 @@ export function occurrenceStorage(owner: BrowserOwner, epoch: string | null, id:
     read,
     remember(original: OriginalOccurrenceCommand) {
       if (!isOriginal(original) || read()) return fail()
-      window.sessionStorage.setItem(key, JSON.stringify(original))
+      withSessionStorage(storage => storage.setItem(key, JSON.stringify(original)))
     },
     forget(id: string) {
-      if (read()?.command_id === id) window.sessionStorage.removeItem(key)
+      if (read()?.command_id === id) withSessionStorage(storage => storage.removeItem(key))
     },
   }
 }

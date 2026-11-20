@@ -91,9 +91,10 @@ describe('mastery teaching beside a question', () => {
     const completed = [...live, event('done', { status: 'completed' })]
     rerender(conversation(completed, false))
     await assertTeaching()
-    expect(screen.getByText(preamble.trim()).closest('.opacity-0')).not.toBeNull()
+    // The fold is part of the lazily loaded trace (next/dynamic): wait for it.
+    expect((await screen.findByText(preamble.trim())).closest('.opacity-0')).not.toBeNull()
     if (extraTool) {
-      expect(screen.getByText('Record mastery grade').closest('.opacity-0')).not.toBeNull()
+      expect((await screen.findByText('Record mastery grade')).closest('.opacity-0')).not.toBeNull()
     }
 
     // Reload serves semantic events plus saved prose, without content deltas.
@@ -101,10 +102,11 @@ describe('mastery teaching beside a question', () => {
     expect(preview.some((item) => item.type === 'content')).toBe(false)
     rerender(conversation(preview, false))
     await assertTeaching()
-    expect(screen.getByText(preamble.trim()).closest('.opacity-0')).not.toBeNull()
+    // The fold is part of the lazily loaded trace (next/dynamic): wait for it.
+    expect((await screen.findByText(preamble.trim())).closest('.opacity-0')).not.toBeNull()
   })
 
-  it('still folds commentary before an ordinary clarification card', () => {
+  it('still folds commentary before an ordinary clarification card', async () => {
     const events = lessonEvents(false, false)
     events[events.length - 1] = event('tool_result', {
       tool_call_id: 'quiz',
@@ -113,7 +115,7 @@ describe('mastery teaching beside a question', () => {
       },
     })
     render(conversation([...events, event('done', { status: 'completed' })], false))
-    expect(screen.getByText(teaching).closest('.opacity-0')).not.toBeNull()
-    expect(screen.getByText('Which chapter should I check?').closest('.opacity-0')).toBeNull()
+    expect((await screen.findByText(teaching)).closest('.opacity-0')).not.toBeNull()
+    expect((await screen.findByText('Which chapter should I check?')).closest('.opacity-0')).toBeNull()
   })
 })

@@ -536,7 +536,7 @@ def _loaded_uvicorn_app(app: FastAPI, **kwargs: Any) -> Any:
 @requires_guard
 @pytest.mark.asyncio
 async def test_uvicorn_with_no_proxy_headers_keeps_guard_identity(monkeypatch) -> None:
-    """The launch flag DeepTutor already passes keeps the socket peer as identity.
+    """The launch flag AVEN already passes keeps the socket peer as identity.
 
     With ``FORWARDED_ALLOW_IPS=*`` and the flag in place, rotating X-Forwarded-For
     values from one peer must not give the attacker a fresh rate-limit window.

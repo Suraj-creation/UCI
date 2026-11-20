@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event, Timer, get_ident
 from types import SimpleNamespace
 
+from fastapi import WebSocket
 import pytest
 
 from deeptutor.api.routers import settings as settings_router
@@ -182,3 +185,139 @@ async def test_web_search_reports_enabled_but_not_configured(
     assert web_search.enabled is True  # saved composer preference
     assert web_search.available is False  # runtime can actually execute it
     assert web_search.unavailable_reason == "search_provider_not_configured"
+
+
+def test_slow_tool_payload_does_not_block_websocket_and_retains_request_scope(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    from fastapi import Depends, FastAPI
+    from fastapi.testclient import TestClient
+
+    from deeptutor import capabilities
+    from deeptutor.core.tool_protocol import ToolDefinition, ToolPromptHints
+    from deeptutor.multi_user import tool_access
+    from deeptutor.multi_user.context import get_current_user, reset_current_user, set_current_user
+    from deeptutor.multi_user.models import CurrentUser, UserScope
+    from deeptutor.services.workspace.context import (
+        WorkspaceScope,
+        current_workspace_id,
+        workspace_context,
+    )
+
+    entered, released = Event(), Event()
+    worker_threads: list[int] = []
+    user = CurrentUser(
+        "fixture-user", "fixture", "user", UserScope("user", "fixture-user", tmp_path)
+    )
+    scope = WorkspaceScope("fixture-workspace", tmp_path, tmp_path / "content")
+
+    def assert_scope() -> None:
+        worker_threads.append(get_ident())
+        assert get_current_user() == user
+        assert current_workspace_id() == scope.workspace_id
+
+    def enabled_tools():
+        assert_scope()
+        return ["web_search", "reason"]
+
+    def allowed_tools():
+        assert_scope()
+        return {"web_search"}
+
+    class SlowTool:
+        name = "web_search"
+
+        def __init__(self) -> None:
+            assert_scope()
+
+        def get_definition(self):
+            assert_scope()
+            return ToolDefinition(name=self.name, description="Search fixture")
+
+        def get_prompt_hints(self, language="en"):
+            assert_scope()
+            entered.set()
+            assert released.wait(10), "tool hints were not released"
+            return ToolPromptHints(short_description=f"fixture-{language}")
+
+    class RestrictedTool(SlowTool):
+        name = "reason"
+
+    monkeypatch.setattr(tools_router, "BUILTIN_TOOL_TYPES", [SlowTool, RestrictedTool])
+    monkeypatch.setattr(tools_router, "COMING_SOON_TOOL_TYPES", [])
+    monkeypatch.setattr(tools_router, "get_enabled_optional_tools", enabled_tools)
+    monkeypatch.setattr(tool_access, "allowed_optional_tools", allowed_tools)
+    monkeypatch.setattr(capabilities, "capability_tool_owners", lambda: {"web_search": "fixture"})
+    monkeypatch.setattr(
+        tools_router, "tool_description_i18n", lambda _name, text: {"en": text, "zh": text}
+    )
+    monkeypatch.setattr(
+        tools_router, "resolve_search_runtime_config", lambda: SimpleNamespace(provider="none")
+    )
+
+    async def request_scope():
+        token = set_current_user(user)
+        try:
+            with workspace_context(scope):
+                yield
+        finally:
+            reset_current_user(token)
+
+    app = FastAPI()
+    app.include_router(
+        tools_router.router, prefix="/api/tools", dependencies=[Depends(request_scope)]
+    )
+
+    @app.websocket("/ws")
+    async def socket(ws: WebSocket) -> None:
+        await ws.accept()
+        await ws.send_json({"listing_pending": not released.is_set(), "loop_thread": get_ident()})
+        await ws.close()
+
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as requests:
+        listing = requests.submit(client.get, "/api/tools")
+        assert entered.wait(10), "tool payload did not start"
+        watchdog = Timer(3, released.set)
+        watchdog.start()
+        try:
+            with client.websocket_connect("/ws") as ws:
+                heartbeat = ws.receive_json()
+                assert heartbeat["listing_pending"] is True
+                assert worker_threads and all(
+                    thread != heartbeat["loop_thread"] for thread in worker_threads
+                )
+        finally:
+            released.set()
+            watchdog.cancel()
+        response = listing.result(timeout=10)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["enabled_optional_tools"] == ["reason", "web_search"]
+    assert len(body["tools"]) == 1
+    assert body["tools"][0] == {
+        "name": "web_search",
+        "description": "Search fixture",
+        "description_i18n": {"en": "Search fixture", "zh": "Search fixture"},
+        "parameters": [],
+        "hints": {
+            language: {
+                "short_description": f"fixture-{language}",
+                "when_to_use": "",
+                "input_format": "",
+                "guideline": "",
+                "note": "",
+                "phase": "",
+                "aliases": [],
+            }
+            for language in ("en", "zh")
+        },
+        "aliases": tools_router._collect_aliases_for("web_search"),
+        "toggleable": True,
+        "enabled": True,
+        "coming_soon": False,
+        "capability": "fixture",
+        "available": False,
+        "unavailable_reason": "search_provider_not_configured",
+    }

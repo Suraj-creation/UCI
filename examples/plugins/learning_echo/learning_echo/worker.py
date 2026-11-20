@@ -1,7 +1,7 @@
 """JSON worker protocol for the Learning Echo example.
 
 The host launches this module with the plugin venv interpreter. It reads one
-request, returns one JSON response, and never imports DeepTutor host modules.
+request, returns one JSON response, and never imports AVEN host modules.
 """
 
 from __future__ import annotations

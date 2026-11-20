@@ -1,6 +1,6 @@
-# DeepTutor EGM preparation plan
+# AVEN EGM preparation plan
 
-Prepared: 2026-10-29 (Asia/Calcutta). Repository: `C:\Users\Govin\Desktop\deeptutor\DeepTutor`. Source HEAD: `a31d82624c27d75f4e771d4fcb78dce16470b383`.
+Prepared: 2026-10-29 (Asia/Calcutta). Repository: `C:\Users\Govin\Desktop\deeptutor\AVEN`. Source HEAD: `a31d82624c27d75f4e771d4fcb78dce16470b383`.
 
 ## Status and approved depth
 

@@ -1,4 +1,4 @@
-"""LlamaIndex embedding adapter backed by DeepTutor's embedding service."""
+"""LlamaIndex embedding adapter backed by AVEN's embedding service."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def _config_fingerprint(config: EmbeddingConfig) -> tuple[Any, ...]:
 
 
 class CustomEmbedding(BaseEmbedding):
-    """Custom LlamaIndex embedding adapter for DeepTutor embedding providers."""
+    """Custom LlamaIndex embedding adapter for AVEN embedding providers."""
 
     _client: Any = PrivateAttr()
     _logger: Any = PrivateAttr()
@@ -205,7 +205,7 @@ def current_embedding():
 
 
 def configure_llamaindex_settings(logger=None) -> None:
-    """Configure LlamaIndex globals for DeepTutor's current embedding config."""
+    """Configure LlamaIndex globals for AVEN's current embedding config."""
     embedding_cfg = get_embedding_config()
 
     current = (

@@ -1133,7 +1133,7 @@ export interface paths {
     };
     /**
      * List Registered Capabilities
-     * @description Describe every turn capability the deployment can execute.
+     * @description Describe capabilities off the event loop: plugin discovery reads package files.
      */
     readonly get: operations["list_registered_capabilities_api_capabilities_registered_get"];
     readonly put?: never;
@@ -3388,7 +3388,7 @@ export interface paths {
     readonly put?: never;
     /**
      * Pair Device
-     * @description Pair a new MN4 device. Requires a DeepTutor session.
+     * @description Pair a new MN4 device. Requires a AVEN session.
      *
      *     Returns a one-time token the Add-on stores and presents on every sync.
      */
@@ -6870,7 +6870,7 @@ export interface paths {
      * @description Download the material with its annotations applied.
      *
      *     ``pdf`` writes real PDF annotations into a copy of the original, so the
-     *     export keeps working outside DeepTutor; ``markdown`` returns the marks as
+     *     export keeps working outside AVEN; ``markdown`` returns the marks as
      *     text, which is what every non-PDF format gets.
      */
     readonly get: operations["export_api_reading_materials__material_id__export_get"];
@@ -7998,6 +7998,66 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/sessions/{session_id}/explorations": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /**
+     * List Session Explorations
+     * @description Selection Tutor threads anchored to this session (spec/egm/design_draft.md TP3.2).
+     */
+    readonly get: operations["list_session_explorations_api_sessions__session_id__explorations_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/sessions/{session_id}/learning-experience": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    /**
+     * Update Learning Experience
+     * @description Replace only the bounded checkpoint namespace under the store's CAS.
+     */
+    readonly patch: operations["update_learning_experience_api_sessions__session_id__learning_experience_patch"];
+    readonly trace?: never;
+  };
+  readonly "/api/sessions/{session_id}/lesson-mode": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    /**
+     * Update Session Lesson Mode
+     * @description Per-conversation lesson opt-in (owner decision OD1). Ignored unless the reader flag is on.
+     */
+    readonly patch: operations["update_session_lesson_mode_api_sessions__session_id__lesson_mode_patch"];
+    readonly trace?: never;
+  };
   readonly "/api/sessions/{session_id}/messages/{message_id}": {
     readonly parameters: {
       readonly query?: never;
@@ -8208,6 +8268,26 @@ export interface paths {
      * @description Resolve admission atomically before an edited retry is sent.
      */
     readonly post: operations["replace_submission_api_sessions_submission_replacement_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/sessions/submission-settlement": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Settle Submission
+     * @description Fence obsolete admission before observing its terminal/lease evidence.
+     */
+    readonly post: operations["settle_submission_api_sessions_submission_settlement_post"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -9953,7 +10033,7 @@ export interface paths {
      * Hub Catalog
      * @description Proxy a skill hub's public catalog for the in-app browser.
      *
-     *     The web "Import from EduHub" panel renders these rows in DeepTutor's own
+     *     The web "Import from EduHub" panel renders these rows in AVEN's own
      *     UI — no embedded iframe, no login — so users can browse, search, and
      *     one-click download skills. Returns ``web_url`` (the hub's site origin) so
      *     the panel can offer a "view on EduHub" link out.
@@ -10441,7 +10521,7 @@ export interface paths {
      * @description Send a message straight to a connected subagent and stream its run.
      *
      *     This is the sidebar's "talk to the agent directly" path: it resumes the same
-     *     live session DeepTutor consults (shared via the cross-turn registry, keyed by
+     *     live session AVEN consults (shared via the cross-turn registry, keyed by
      *     chat session + connection), so the agent keeps full context. Streams the
      *     native run as newline-delimited JSON, in the same channel shape the chat WS
      *     uses, so the sidebar transcript renders it identically.
@@ -10506,7 +10586,7 @@ export interface paths {
     };
     /**
      * Get Memory Usage
-     * @description Resident memory of the running DeepTutor process tree.
+     * @description Resident memory of the running AVEN process tree.
      *
      *     Deliberately separate from ``/status``: that snapshot resolves the LLM,
      *     embedding and search configs and is fetched once per settings mount, while
@@ -11260,6 +11340,26 @@ export interface paths {
     readonly get: operations["list_visualizers_api_visualizers_list_get"];
     readonly put?: never;
     readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/voice/narration": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Narration To Speech
+     * @description Fresh source/model authorization brackets synthesis and media validation.
+     */
+    readonly post: operations["narration_to_speech_api_voice_narration_post"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -12976,6 +13076,57 @@ export interface components {
       /** Trace Count */
       readonly trace_count: number;
     };
+    /** CheckpointBatch */
+    readonly CheckpointBatch: {
+      /** Contentrevision */
+      readonly contentRevision: string;
+      /** Displayedunitids */
+      readonly displayedUnitIds: readonly string[];
+      /** Messageid */
+      readonly messageId: string;
+      /** Sessionid */
+      readonly sessionId: string;
+      /** Turnid */
+      readonly turnId: string;
+      /**
+       * Unitcontract
+       * @constant
+       */
+      readonly unitContract: "lu1";
+    };
+    /** CheckpointNarration */
+    readonly CheckpointNarration: {
+      /** Complete */
+      readonly complete: boolean;
+      /**
+       * Deliveryrole
+       * @enum {string}
+       */
+      readonly deliveryRole: "full" | "recap" | "clarification";
+      /** Id */
+      readonly id: string;
+      /** Revision */
+      readonly revision: string;
+      /** Scriptdigest */
+      readonly scriptDigest: string;
+      readonly speechReceipt?:
+        components["schemas"]["NarrationSpeechReceipt"] | null;
+      /** Targetrevision */
+      readonly targetRevision: string;
+      readonly wholeDelivery?:
+        components["schemas"]["CheckpointWholeDelivery"] | null;
+    };
+    /** CheckpointSource */
+    readonly CheckpointSource: {
+      /** Messageid */
+      readonly messageId: string;
+      /** Revision */
+      readonly revision: string;
+      /** Sessionid */
+      readonly sessionId: string;
+      /** Unitid */
+      readonly unitId: string;
+    };
     /** CheckpointSummary */
     readonly CheckpointSummary: {
       /** Bytes */
@@ -12991,6 +13142,54 @@ export interface components {
       readonly kind: "progress" | "plan_proposal";
       /** Seq */
       readonly seq: number;
+    };
+    /** CheckpointTarget */
+    readonly CheckpointTarget: {
+      /** Key */
+      readonly key: string;
+      /**
+       * Kind
+       * @constant
+       */
+      readonly kind: "home_unit";
+      /** Revision */
+      readonly revision: string;
+      readonly source: components["schemas"]["CheckpointSource"];
+    };
+    /** CheckpointUnit */
+    readonly CheckpointUnit: {
+      readonly narration: components["schemas"]["CheckpointNarration"] | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      readonly state: "not_started" | "started" | "completed" | "uncertain";
+      readonly target: components["schemas"]["CheckpointTarget"];
+    };
+    /** CheckpointWholeDelivery */
+    readonly CheckpointWholeDelivery: {
+      /** Attemptid */
+      readonly attemptId: string;
+      /**
+       * Coverage
+       * @constant
+       */
+      readonly coverage: "whole";
+      /**
+       * Naturalend
+       * @constant
+       */
+      readonly naturalEnd: true;
+      /**
+       * Startedfromzero
+       * @constant
+       */
+      readonly startedFromZero: true;
+      /**
+       * Unskipped
+       * @constant
+       */
+      readonly unskipped: true;
     };
     /** CodexOAuthCallbackPayload */
     readonly CodexOAuthCallbackPayload: {
@@ -14592,6 +14791,133 @@ export interface components {
        */
       readonly retryable: boolean;
     };
+    /**
+     * ExplanationIntent
+     * @description Opt-in admission ownership; it does not activate lesson/audio behavior.
+     */
+    readonly ExplanationIntent: {
+      /** Epoch */
+      readonly epoch: number;
+      /** Experience Id */
+      readonly experience_id: string;
+      /** Intent Id */
+      readonly intent_id: string;
+    };
+    /**
+     * ExplanationRequest
+     * @description Stored target references only: source text is always resolved server-side.
+     */
+    readonly ExplanationRequest: {
+      /**
+       * Answer Branch Leaf Message Id
+       * @default null
+       */
+      readonly answer_branch_leaf_message_id: number | null;
+      /**
+       * Answer Message Id
+       * @default null
+       */
+      readonly answer_message_id: number | null;
+      /**
+       * Answer Revision
+       * @default null
+       */
+      readonly answer_revision: string | null;
+      /**
+       * Answer Turn Id
+       * @default null
+       */
+      readonly answer_turn_id: string | null;
+      /** Branch Leaf Message Id */
+      readonly branch_leaf_message_id: number;
+      /**
+       * Delivery Role
+       * @default full
+       * @enum {string}
+       */
+      readonly delivery_role: "full" | "recap" | "clarification";
+      /** Language */
+      readonly language: string;
+      /**
+       * Prompt Version
+       * @default narration-v1
+       * @constant
+       */
+      readonly prompt_version: "narration-v1";
+      /** Question Message Id */
+      readonly question_message_id: number;
+      /** Source Message Id */
+      readonly source_message_id: number;
+      /** Source Revision */
+      readonly source_revision: string;
+      /**
+       * Source Session Id
+       * @default null
+       */
+      readonly source_session_id: string | null;
+      /**
+       * Target Kind
+       * @default home_unit
+       * @enum {string}
+       */
+      readonly target_kind: "home_unit" | "exploration_answer";
+      /** Unit Hash */
+      readonly unit_hash: string;
+      /** Unit Id */
+      readonly unit_id: string;
+      /**
+       * V
+       * @default 1
+       * @constant
+       */
+      readonly v: 1;
+    };
+    /** ExplorationAnchor */
+    readonly ExplorationAnchor: {
+      /**
+       * Depth
+       * @default 1
+       */
+      readonly depth: number;
+      /**
+       * Quote
+       * @default
+       */
+      readonly quote: string;
+      /**
+       * Root Session Id
+       * @default
+       */
+      readonly root_session_id: string;
+      /** Source Message Id */
+      readonly source_message_id?: number | null;
+      /** Unit Contract */
+      readonly unit_contract?: string | null;
+      /** Unit Hash */
+      readonly unit_hash?: string | null;
+      /** Unit Id */
+      readonly unit_id?: string | null;
+    };
+    /** ExplorationThread */
+    readonly ExplorationThread: {
+      readonly anchor: components["schemas"]["ExplorationAnchor"];
+      /** Anchor State */
+      readonly anchor_state: string;
+      /**
+       * Message Count
+       * @default 0
+       */
+      readonly message_count: number;
+      /** Session Id */
+      readonly session_id: string;
+      /**
+       * Title
+       * @default
+       */
+      readonly title: string;
+      /** Updated At */
+      readonly updated_at?: number | null;
+    };
     /** ExportDocxRequest */
     readonly ExportDocxRequest: {
       /**
@@ -15303,6 +15629,108 @@ export interface components {
       readonly status?: string | null;
       /** User Note */
       readonly user_note?: string | null;
+    };
+    /** LearningExperienceCheckpoint */
+    readonly LearningExperienceCheckpoint: {
+      readonly batch: components["schemas"]["CheckpointBatch"] | null;
+      /** Experience Id */
+      readonly experience_id: string;
+      /**
+       * Mode
+       * @enum {string}
+       */
+      readonly mode: "quiet" | "interactive" | "default";
+      /** Return Unit */
+      readonly return_unit: string | null;
+      /** Revision */
+      readonly revision: number;
+      /** Units */
+      readonly units: readonly components["schemas"]["CheckpointUnit"][];
+      /**
+       * V
+       * @constant
+       */
+      readonly v: 1;
+    };
+    /** LearningExperienceDraft */
+    readonly LearningExperienceDraft: {
+      readonly batch: components["schemas"]["CheckpointBatch"] | null;
+      /** Experience Id */
+      readonly experience_id: string;
+      /**
+       * Mode
+       * @enum {string}
+       */
+      readonly mode: "quiet" | "interactive" | "default";
+      /** Return Unit */
+      readonly return_unit: string | null;
+      /** Units */
+      readonly units: readonly components["schemas"]["CheckpointUnit"][];
+      /**
+       * V
+       * @constant
+       */
+      readonly v: 1;
+    };
+    /** LearningExperienceWrite */
+    readonly LearningExperienceWrite: {
+      readonly checkpoint: components["schemas"]["LearningExperienceDraft"];
+      /** Expected Revision */
+      readonly expected_revision: number;
+    };
+    /**
+     * LessonContinue
+     * @description The learner pressed Continue under this stretch (spec/egm design TP4.4).
+     *
+     *     Ignored unless ``lesson_experience.generation`` is on. The id is opaque:
+     *     SQLite rowids are integers, PocketBase ids are strings.
+     */
+    readonly LessonContinue: {
+      /** Stretch Message Id */
+      readonly stretch_message_id: number | string;
+    };
+    /** LessonExperienceFlags */
+    readonly LessonExperienceFlags: {
+      /**
+       * Explainer
+       * @default false
+       */
+      readonly explainer: boolean;
+      /**
+       * Explorations
+       * @default false
+       */
+      readonly explorations: boolean;
+      /**
+       * Figures
+       * @default false
+       */
+      readonly figures: boolean;
+      /**
+       * Generation
+       * @default false
+       */
+      readonly generation: boolean;
+      /**
+       * Interactive
+       * @default false
+       */
+      readonly interactive: boolean;
+      /**
+       * Quiet
+       * @default false
+       */
+      readonly quiet: boolean;
+      /**
+       * Reader
+       * @default false
+       */
+      readonly reader: boolean;
+      /**
+       * Selection Actions
+       * @default false
+       */
+      readonly selection_actions: boolean;
     };
     /**
      * LightRagConfigUpdate
@@ -16313,6 +16741,80 @@ export interface components {
     readonly MoveRecordRequest: {
       /** Target Notebook Id */
       readonly target_notebook_id: string;
+    };
+    /** NarrationAudioEnvelope */
+    readonly NarrationAudioEnvelope: {
+      /** Audio Base64 */
+      readonly audio_base64: string;
+      /** Media Type */
+      readonly media_type: string;
+      readonly receipt: components["schemas"]["NarrationSpeechReceipt"];
+    };
+    /**
+     * NarrationSpeechReceipt
+     * @description Evidence for accepted synthesis input, without an acoustic quality claim.
+     */
+    readonly NarrationSpeechReceipt: {
+      /** Audio Sha256 */
+      readonly audio_sha256: string;
+      /**
+       * Coverage
+       * @default whole
+       * @constant
+       */
+      readonly coverage: "whole";
+      /** Effective Budget */
+      readonly effective_budget: number;
+      /** Media Type */
+      readonly media_type: string;
+      /** Narration Revision */
+      readonly narration_revision: string;
+      /**
+       * Preparation Policy
+       * @default spoken_prose_v1
+       * @constant
+       */
+      readonly preparation_policy: "spoken_prose_v1";
+      /**
+       * Preparation Version
+       * @default 1
+       * @constant
+       */
+      readonly preparation_version: 1;
+      /** Prepared Script Chars */
+      readonly prepared_script_chars: number;
+      /** Prepared Script Sha256 */
+      readonly prepared_script_sha256: string;
+      /** Raw Script Chars */
+      readonly raw_script_chars: number;
+      /** Raw Script Sha256 */
+      readonly raw_script_sha256: string;
+      /** Target Revision */
+      readonly target_revision: string;
+      /**
+       * Truncated
+       * @default false
+       * @constant
+       */
+      readonly truncated: false;
+      /**
+       * V
+       * @default 1
+       * @constant
+       */
+      readonly v: 1;
+    };
+    /**
+     * NarrationSpeechRequest
+     * @description Only an admitted result reference is accepted, never browser-authored prose.
+     */
+    readonly NarrationSpeechRequest: {
+      /** Expected Script Revision */
+      readonly expected_script_revision: string;
+      /** Expected Target Revision */
+      readonly expected_target_revision: string;
+      /** Narration Turn Id */
+      readonly narration_turn_id: string;
     };
     /** NetworkSettingsUpdate */
     readonly NetworkSettingsUpdate: {
@@ -18329,6 +18831,11 @@ export interface components {
       /** Session Key */
       readonly session_key: string;
     };
+    /** SessionLessonModeRequest */
+    readonly SessionLessonModeRequest: {
+      /** Enabled */
+      readonly enabled: boolean;
+    };
     /**
      * SessionOrganizationRequest
      * @description User-controlled organization metadata stored with the conversation.
@@ -18360,6 +18867,34 @@ export interface components {
     };
     /** SessionStoreCapabilities */
     readonly SessionStoreCapabilities: {
+      /**
+       * Atomic Submission Retirement
+       * @default false
+       */
+      readonly atomic_submission_retirement: boolean;
+      /**
+       * Explanation Narration
+       * @default false
+       */
+      readonly explanation_narration: boolean;
+      /**
+       * Grounded Exploration Anchors
+       * @default false
+       */
+      readonly grounded_exploration_anchors: boolean;
+      /**
+       * Learning Experience Cas
+       * @default false
+       */
+      readonly learning_experience_cas: boolean;
+      readonly lesson_experience?: components["schemas"]["LessonExperienceFlags"];
+      /** Selection Actions */
+      readonly selection_actions?: readonly string[];
+      /**
+       * Strict Narration
+       * @default false
+       */
+      readonly strict_narration: boolean;
       /** Submission Replacement */
       readonly submission_replacement: boolean;
     };
@@ -18644,6 +19179,27 @@ export interface components {
       readonly turn: {
         readonly [key: string]: unknown;
       };
+    };
+    /** SubmissionSettlementRequest */
+    readonly SubmissionSettlementRequest: {
+      /** Retirement Id */
+      readonly retirement_id: string;
+      /** Session Id */
+      readonly session_id?: string | null;
+      /** Submission Id */
+      readonly submission_id: string;
+    };
+    /** SubmissionSettlementResponse */
+    readonly SubmissionSettlementResponse: {
+      /**
+       * Disposition
+       * @enum {string}
+       */
+      readonly disposition: "waiting" | "settled" | "fenced_unadmitted";
+      /** Session Id */
+      readonly session_id: string;
+      /** Turn Id */
+      readonly turn_id?: string | null;
     };
     /** SupplementRequest */
     readonly SupplementRequest: {
@@ -19031,7 +19587,7 @@ export interface components {
      * TopicSourceKind
      * @description What a learner may point a mastery goal at.
      *
-     *     Everything DeepTutor already holds for them is fair game: their library
+     *     Everything AVEN already holds for them is fair game: their library
      *     (``BOOK``), their notes (``NOTEBOOK``), an indexed corpus or one document
      *     inside it (``KNOWLEDGE_BASE`` / ``FILE``), and — added with the mastery
      *     goal rework — the working history that shows what they have actually been
@@ -19195,6 +19751,12 @@ export interface components {
        * @default null
        */
       readonly course_id: string | null;
+      /** @default null */
+      readonly explanation_intent:
+        components["schemas"]["ExplanationIntent"] | null;
+      /** @default null */
+      readonly explanation_request:
+        components["schemas"]["ExplanationRequest"] | null;
       /**
        * Followup Question Context
        * @default null
@@ -19211,6 +19773,18 @@ export interface components {
        * @default null
        */
       readonly language: string | null;
+      /**
+       * Learning Mode
+       * @default null
+       */
+      readonly learning_mode: ("quiet" | "interactive") | null;
+      /** @default null */
+      readonly lesson_continue: components["schemas"]["LessonContinue"] | null;
+      /**
+       * Lesson Start
+       * @default false
+       */
+      readonly lesson_start: boolean;
       /** @default null */
       readonly llm_selection: components["schemas"]["LLMSelection"] | null;
       /** @default null */
@@ -20521,8 +21095,16 @@ export type SchemaChatResponseTimeoutUpdate =
   components["schemas"]["ChatResponseTimeoutUpdate"];
 export type SchemaChatStarterSettingsUpdate =
   components["schemas"]["ChatStarterSettingsUpdate"];
+export type SchemaCheckpointBatch = components["schemas"]["CheckpointBatch"];
+export type SchemaCheckpointNarration =
+  components["schemas"]["CheckpointNarration"];
+export type SchemaCheckpointSource = components["schemas"]["CheckpointSource"];
 export type SchemaCheckpointSummary =
   components["schemas"]["CheckpointSummary"];
+export type SchemaCheckpointTarget = components["schemas"]["CheckpointTarget"];
+export type SchemaCheckpointUnit = components["schemas"]["CheckpointUnit"];
+export type SchemaCheckpointWholeDelivery =
+  components["schemas"]["CheckpointWholeDelivery"];
 export type SchemaCodexOAuthCallbackPayload =
   components["schemas"]["CodexOAuthCallbackPayload"];
 export type SchemaCodexReasoningEffortUpdate =
@@ -20670,6 +21252,14 @@ export type SchemaEntryUpdateRequest =
 export type SchemaEpubPairingRequest =
   components["schemas"]["EpubPairingRequest"];
 export type SchemaErrorEnvelope = components["schemas"]["ErrorEnvelope"];
+export type SchemaExplanationIntent =
+  components["schemas"]["ExplanationIntent"];
+export type SchemaExplanationRequest =
+  components["schemas"]["ExplanationRequest"];
+export type SchemaExplorationAnchor =
+  components["schemas"]["ExplorationAnchor"];
+export type SchemaExplorationThread =
+  components["schemas"]["ExplorationThread"];
 export type SchemaExportDocxRequest =
   components["schemas"]["ExportDocxRequest"];
 export type SchemaFakeNoticeView = components["schemas"]["FakeNoticeView"];
@@ -20744,6 +21334,15 @@ export type SchemaLearningCaptureCreateRequest =
   components["schemas"]["LearningCaptureCreateRequest"];
 export type SchemaLearningCaptureUpdateRequest =
   components["schemas"]["LearningCaptureUpdateRequest"];
+export type SchemaLearningExperienceCheckpoint =
+  components["schemas"]["LearningExperienceCheckpoint"];
+export type SchemaLearningExperienceDraft =
+  components["schemas"]["LearningExperienceDraft"];
+export type SchemaLearningExperienceWrite =
+  components["schemas"]["LearningExperienceWrite"];
+export type SchemaLessonContinue = components["schemas"]["LessonContinue"];
+export type SchemaLessonExperienceFlags =
+  components["schemas"]["LessonExperienceFlags"];
 export type SchemaLightRagConfigUpdate =
   components["schemas"]["LightRagConfigUpdate"];
 export type SchemaLightRagIndexingSelection =
@@ -20805,6 +21404,12 @@ export type SchemaMoveBlockRequest = components["schemas"]["MoveBlockRequest"];
 export type SchemaMoveFilePayload = components["schemas"]["MoveFilePayload"];
 export type SchemaMoveRecordRequest =
   components["schemas"]["MoveRecordRequest"];
+export type SchemaNarrationAudioEnvelope =
+  components["schemas"]["NarrationAudioEnvelope"];
+export type SchemaNarrationSpeechReceipt =
+  components["schemas"]["NarrationSpeechReceipt"];
+export type SchemaNarrationSpeechRequest =
+  components["schemas"]["NarrationSpeechRequest"];
 export type SchemaNetworkSettingsUpdate =
   components["schemas"]["NetworkSettingsUpdate"];
 export type SchemaNotebookCaptureRequest =
@@ -20970,6 +21575,8 @@ export type SchemaSessionHandoffCreateRequest =
 export type SchemaSessionHandoffExchangeRequest =
   components["schemas"]["SessionHandoffExchangeRequest"];
 export type SchemaSessionKeyBody = components["schemas"]["SessionKeyBody"];
+export type SchemaSessionLessonModeRequest =
+  components["schemas"]["SessionLessonModeRequest"];
 export type SchemaSessionOrganizationRequest =
   components["schemas"]["SessionOrganizationRequest"];
 export type SchemaSessionRenameRequest =
@@ -21017,6 +21624,10 @@ export type SchemaSubmissionReplacementRequest =
   components["schemas"]["SubmissionReplacementRequest"];
 export type SchemaSubmissionReplacementResponse =
   components["schemas"]["SubmissionReplacementResponse"];
+export type SchemaSubmissionSettlementRequest =
+  components["schemas"]["SubmissionSettlementRequest"];
+export type SchemaSubmissionSettlementResponse =
+  components["schemas"]["SubmissionSettlementResponse"];
 export type SchemaSupplementRequest =
   components["schemas"]["SupplementRequest"];
 export type SchemaSupportedFileTypesInfo =
@@ -37753,7 +38364,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -37844,7 +38455,7 @@ export interface operations {
             | components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -37929,7 +38540,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38012,7 +38623,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38099,7 +38710,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38186,7 +38797,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38279,7 +38890,7 @@ export interface operations {
             | components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38365,7 +38976,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38450,7 +39061,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38538,7 +39149,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38623,7 +39234,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38708,7 +39319,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38797,7 +39408,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38883,7 +39494,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -38969,7 +39580,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39074,7 +39685,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39160,7 +39771,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39249,7 +39860,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39335,7 +39946,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39424,7 +40035,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39509,7 +40120,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39598,7 +40209,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39684,7 +40295,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39769,7 +40380,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39855,7 +40466,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -39948,7 +40559,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40044,7 +40655,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40130,7 +40741,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40213,7 +40824,7 @@ export interface operations {
           readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
         };
       };
-      /** @description Unprocessable Content */
+      /** @description Unprocessable Entity */
       readonly 422: {
         headers: {
           readonly [name: string]: unknown;
@@ -40433,6 +41044,119 @@ export interface operations {
     readonly requestBody: {
       readonly content: {
         readonly "application/json": components["schemas"]["BranchSelectionRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly list_session_explorations_api_sessions__session_id__explorations_get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": readonly components["schemas"]["ExplorationThread"][];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly update_learning_experience_api_sessions__session_id__learning_experience_patch: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["LearningExperienceWrite"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["LearningExperienceCheckpoint"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly update_session_lesson_mode_api_sessions__session_id__lesson_mode_patch: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["SessionLessonModeRequest"];
       };
     };
     readonly responses: {
@@ -40884,6 +41608,43 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["SubmissionReplacementResponse"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly settle_submission_api_sessions_submission_settlement_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["SubmissionSettlementRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["SubmissionSettlementResponse"];
         };
       };
       /** @description Validation Error */
@@ -47691,6 +48452,43 @@ export interface operations {
           readonly "application/json": {
             readonly [key: string]: unknown;
           };
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly narration_to_speech_api_voice_narration_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["NarrationSpeechRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["NarrationAudioEnvelope"];
         };
       };
       /** @description Validation Error */

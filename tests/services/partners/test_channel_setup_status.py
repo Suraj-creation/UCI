@@ -4,6 +4,10 @@ from typing import Any
 
 import pytest
 
+# Channel SDKs come from the optional `partners` extra; skip when it is not installed.
+pytest.importorskip("slack_sdk")
+pytest.importorskip("telegram")
+
 from deeptutor.partners.bus.queue import MessageBus
 from deeptutor.partners.channels.discord import DiscordChannel, DiscordConfig
 from deeptutor.partners.channels.email import EmailChannel, EmailConfig

@@ -5,7 +5,7 @@ SQLite-backed unified chat session store.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 import json
@@ -40,6 +40,12 @@ from deeptutor.utils.secret_files import ensure_private_directory, ensure_privat
 
 from .ask_user_trace import select_ask_user_events
 from .event_preview import MAX_TRACE_PREVIEW_EVENTS, compact_trace_preview
+from .learning_experience import (
+    MAX_SAFE_REVISION,
+    CheckpointConflict,
+    LearningExperienceCheckpoint,
+    LearningExperienceDraft,
+)
 from .provider_response_state import redact_private_message_metadata
 from .search import bounded_search_excerpt, normalize_search_query
 from .workspace_preferences import upgrade_workspace_preferences
@@ -546,6 +552,10 @@ class SQLiteSessionStore:
         Logical timestamps stay unchanged.
         """
 
+        # The database writer lock must precede every whole-preference read.
+        # Schema initialization can already own a transaction; do not nest it.
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
         migrated = 0
         rows = conn.execute("SELECT id, preferences_json, deleted_at FROM sessions").fetchall()
         for row in rows:
@@ -1234,6 +1244,78 @@ class SQLiteSessionStore:
     ) -> str:
         return await self._run(self._reserve_submission_sync, submission_id, digest, session_id)
 
+    def _retire_submission_sync(
+        self, submission_id: str, retirement_id: str, session_id: str | None
+    ) -> dict[str, Any]:
+        """Fence one immutable submission without following an edit or changing history."""
+        from deeptutor.services.workspace.context import get_workspace_scope
+
+        scope = get_workspace_scope()
+        workspace_id = scope.workspace_id if scope is not None else ""
+        fence = f"retired:{retirement_id}"
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            prior = conn.execute(
+                "SELECT * FROM turn_submissions WHERE client_submission_id=?", (submission_id,)
+            ).fetchone()
+            if prior is not None:
+                if prior["workspace_id"] != workspace_id:
+                    raise RuntimeError("The submission belongs to another workspace.")
+                if session_id and prior["session_id"] != session_id:
+                    raise RuntimeError("The submission belongs to another conversation.")
+                session_id = str(prior["session_id"])
+                if prior["superseded_by"]:
+                    # Legacy edit ids share this column's namespace. When a
+                    # matching marker names a reservation, its provenance is
+                    # ambiguous: fail closed without following that row.
+                    replacement = conn.execute(
+                        "SELECT 1 FROM turn_submissions "
+                        "WHERE client_submission_id=? AND client_submission_id!=?",
+                        (fence, submission_id),
+                    ).fetchone()
+                    if prior["superseded_by"] != fence or replacement is not None:
+                        raise RuntimeError(
+                            "This submission was already superseded by another edit or retirement."
+                        )
+            if session_id:
+                session = conn.execute(
+                    "SELECT preferences_json, deleted_at FROM sessions WHERE id=?", (session_id,)
+                ).fetchone()
+                if session is None or session["deleted_at"] is not None:
+                    raise RuntimeError("Conversation not found in this workspace.")
+                if (
+                    str(_json_loads(session["preferences_json"], {}).get("workspace_id") or "")
+                    != workspace_id
+                ):
+                    raise RuntimeError("The conversation belongs to another workspace.")
+            else:
+                session_id = str(self._insert_session(conn)["id"])
+            if prior is None:
+                conn.execute(
+                    "INSERT INTO turn_submissions "
+                    "(client_submission_id, workspace_id, request_digest, session_id, superseded_by) "
+                    "VALUES (?, ?, '', ?, ?)",
+                    (submission_id, workspace_id, session_id, fence),
+                )
+            elif not prior["superseded_by"]:
+                conn.execute(
+                    "UPDATE turn_submissions SET superseded_by=? WHERE client_submission_id=?",
+                    (fence, submission_id),
+                )
+            return {
+                "session_id": session_id,
+                "turn_id": str(prior["turn_id"])
+                if prior is not None and prior["turn_id"]
+                else None,
+            }
+
+    async def retire_submission(
+        self, submission_id: str, retirement_id: str, session_id: str | None = None
+    ) -> dict[str, Any]:
+        return await self._run(
+            self._retire_submission_sync, submission_id, retirement_id, session_id
+        )
+
     def _replace_submission_sync(
         self, original_id: str, replacement_id: str, digest: str, session_id: str | None
     ) -> dict[str, Any]:
@@ -1374,6 +1456,7 @@ class SQLiteSessionStore:
                     s.title,
                     s.created_at,
                     s.updated_at,
+                    s.deleted_at,
                     s.compressed_summary,
                     s.summary_up_to_msg_id,
                     s.preferences_json,
@@ -1381,7 +1464,7 @@ class SQLiteSessionStore:
                         (
                             SELECT t.status
                             FROM turns t
-                            WHERE t.session_id = s.id
+                            WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
                             ORDER BY t.updated_at DESC
                             LIMIT 1
                         ),
@@ -1391,7 +1474,7 @@ class SQLiteSessionStore:
                         (
                             SELECT t.id
                             FROM turns t
-                            WHERE t.session_id = s.id
+                            WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
                               AND t.status IN ('queued', 'running', 'waiting_input')
                             ORDER BY t.updated_at DESC
                             LIMIT 1
@@ -1402,7 +1485,7 @@ class SQLiteSessionStore:
                         (
                             SELECT t.capability
                             FROM turns t
-                            WHERE t.session_id = s.id
+                            WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
                             ORDER BY t.updated_at DESC
                             LIMIT 1
                         ),
@@ -1464,6 +1547,8 @@ class SQLiteSessionStore:
         owner_id: str = "",
         fencing_token: int = 0,
         submission_id: str | None = None,
+        preference_patch: dict[str, Any] | None = None,
+        guarded_admission: bool = False,
     ) -> dict[str, Any]:
         now = time.time()
         resolved_turn_id = turn_id or f"turn_{int(now * 1000)}_{uuid.uuid4().hex[:10]}"
@@ -1473,15 +1558,38 @@ class SQLiteSessionStore:
                 # Serialize the active-turn check and insert across processes.
                 conn.execute("BEGIN IMMEDIATE")
                 session = conn.execute(
-                    "SELECT id FROM sessions WHERE id = ?", (session_id,)
+                    "SELECT id, preferences_json, deleted_at FROM sessions WHERE id = ?",
+                    (session_id,),
                 ).fetchone()
                 if session is None:
                     raise ValueError(f"Session not found: {session_id}")
+                if guarded_admission and not submission_id:
+                    raise RuntimeError("Explainer submission must be reserved before admission.")
                 if submission_id:
                     reservation = conn.execute(
                         "SELECT * FROM turn_submissions WHERE client_submission_id=?",
                         (submission_id,),
                     ).fetchone()
+                    if guarded_admission:
+                        from deeptutor.services.workspace.context import get_workspace_scope
+
+                        if reservation is None:
+                            raise RuntimeError(
+                                "Explainer submission must be reserved before admission."
+                            )
+                        scope = get_workspace_scope()
+                        workspace_id = scope.workspace_id if scope is not None else ""
+                        preferences = _json_loads(session["preferences_json"], {})
+                        if (
+                            reservation["workspace_id"] != workspace_id
+                            or str(preferences.get("workspace_id") or "") != workspace_id
+                        ):
+                            raise RuntimeError("The submission belongs to another workspace.")
+                        if session["deleted_at"] is not None:
+                            raise RuntimeError("Conversation not found in this workspace.")
+                        if preference_patch and "workspace_id" in preference_patch:
+                            if str(preference_patch["workspace_id"] or "") != workspace_id:
+                                raise RuntimeError("The conversation belongs to another workspace.")
                     if reservation is not None and reservation["superseded_by"]:
                         raise RuntimeError("This submission was superseded by an edited message.")
                     if reservation is not None and reservation["session_id"] != session_id:
@@ -1542,7 +1650,16 @@ class SQLiteSessionStore:
                         "UPDATE turn_submissions SET turn_id=? WHERE client_submission_id=? AND session_id=?",
                         (resolved_turn_id, submission_id, session_id),
                     )
+                if guarded_admission and preference_patch:
+                    self._merge_session_preferences(
+                        conn, session_id, preference_patch, guarded_admission=True
+                    )
         except sqlite3.IntegrityError as exc:
+            if guarded_admission and getattr(exc, "sqlite_errorcode", None) not in {
+                sqlite3.SQLITE_CONSTRAINT_UNIQUE,
+                sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY,
+            }:
+                raise
             # The partial unique index wins races where another process inserts
             # after our read but before our insert.
             raise ActiveTurnConflict(f"Session already has an active turn: {session_id}") from exc
@@ -1583,6 +1700,100 @@ class SQLiteSessionStore:
             owner_id,
             fencing_token,
             submission_id,
+        )
+
+    async def begin_explainer_turn(
+        self,
+        session_id: str,
+        capability: str = "",
+        *,
+        turn_id: str | None = None,
+        owner_id: str = "",
+        fencing_token: int = 0,
+        submission_id: str,
+        preference_patch: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Admit a reserved explainer and its preference patch in one transaction."""
+        return await self._run(
+            self._begin_turn_sync,
+            session_id,
+            capability,
+            turn_id,
+            owner_id,
+            fencing_token,
+            submission_id,
+            preference_patch,
+            True,
+        )
+
+    def _run_explainer_admission_effect_sync(
+        self,
+        session_id: str,
+        submission_id: str,
+        turn_id: str,
+        owner_id: str,
+        fencing_token: int,
+        effect: Callable[[], None],
+    ) -> None:
+        from deeptutor.services.workspace.context import get_workspace_scope
+
+        if not owner_id or fencing_token <= 0:
+            raise RuntimeError("An explainer dependency write requires owned admission.")
+        with self._connect() as conn:
+            # The separate local dependency database cannot enforce this turn's
+            # fencing token. Serialize its bounded write with session retirement
+            # and admission instead; lease expiry cannot open a newer lane while
+            # the old native callback is still running.
+            conn.execute("BEGIN IMMEDIATE")
+            session = conn.execute(
+                "SELECT preferences_json, deleted_at FROM sessions WHERE id=?", (session_id,)
+            ).fetchone()
+            reservation = conn.execute(
+                "SELECT * FROM turn_submissions WHERE client_submission_id=?", (submission_id,)
+            ).fetchone()
+            turn = conn.execute("SELECT * FROM turns WHERE id=?", (turn_id,)).fetchone()
+            scope = get_workspace_scope()
+            workspace_id = scope.workspace_id if scope is not None else ""
+            if (
+                session is None
+                or session["deleted_at"] is not None
+                or reservation is None
+                or turn is None
+                or reservation["session_id"] != session_id
+                or reservation["turn_id"] != turn_id
+                or reservation["superseded_by"]
+                or reservation["workspace_id"] != workspace_id
+                or str(_json_loads(session["preferences_json"], {}).get("workspace_id") or "")
+                != workspace_id
+                or turn["session_id"] != session_id
+                or turn["status"] not in {"queued", "running", "waiting_input"}
+                or turn["owner_id"] != owner_id
+                or int(turn["fencing_token"] or 0) != fencing_token
+            ):
+                raise RuntimeError("The explainer admission no longer owns this dependency write.")
+            # Only known synchronous local writers belong here. They must not
+            # re-enter the session database or perform network/provider work.
+            # Their separate commits are not rolled back by this transaction.
+            effect()
+
+    async def run_explainer_admission_effect(
+        self,
+        session_id: str,
+        *,
+        submission_id: str,
+        turn_id: str,
+        owner_id: str,
+        fencing_token: int,
+        effect: Callable[[], None],
+    ) -> None:
+        await self._run(
+            self._run_explainer_admission_effect_sync,
+            session_id,
+            submission_id,
+            turn_id,
+            owner_id,
+            fencing_token,
+            effect,
         )
 
     async def create_turn(
@@ -1657,6 +1868,7 @@ class SQLiteSessionStore:
                 SELECT t.*, 0 AS last_seq
                 FROM turns t
                 WHERE t.session_id = ? AND t.status = 'failed'
+                  AND t.capability != 'explanation_narration'
                   AND t.assistant_message_id IS NULL
                 ORDER BY t.created_at, t.id
                 """,
@@ -2206,6 +2418,15 @@ class SQLiteSessionStore:
         """Merge agent attribution from a re-import into an existing session's
         ``preferences.import`` block, leaving everything else untouched. Returns
         whether anything changed (so the caller can skip a needless write)."""
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+        current = conn.execute(
+            "SELECT preferences_json FROM sessions WHERE id = ?", (session_id,)
+        ).fetchone()
+        if current is None:
+            return False
+        # Never merge a caller's pre-transaction snapshot over a newer CAS.
+        current_prefs_json = current["preferences_json"]
         incoming_import = (incoming_prefs or {}).get("import") or {}
         if not incoming_import:
             return False
@@ -2240,6 +2461,7 @@ class SQLiteSessionStore:
         messages: list[dict[str, Any]],
     ) -> dict[str, Any]:
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             existing = conn.execute(
                 "SELECT preferences_json FROM sessions WHERE id = ?", (session_id,)
             ).fetchone()
@@ -2270,7 +2492,19 @@ class SQLiteSessionStore:
                     compressed_summary, summary_up_to_msg_id, preferences_json
                 ) VALUES (?, ?, ?, ?, '', 0, ?)
                 """,
-                (session_id, safe_title, created_at, updated_at, _json_dumps(preferences or {})),
+                (
+                    session_id,
+                    safe_title,
+                    created_at,
+                    updated_at,
+                    _json_dumps(
+                        {
+                            key: value
+                            for key, value in (preferences or {}).items()
+                            if key != "learning_experience"
+                        }
+                    ),
+                ),
             )
             prev_id: int | None = None
             count = 0
@@ -2912,18 +3146,18 @@ class SQLiteSessionStore:
             s.preferences_json,
             COUNT(CASE WHEN m.role != 'system' THEN 1 END) AS message_count,
             COALESCE(
-                (SELECT t.status FROM turns t WHERE t.session_id = s.id
+                (SELECT t.status FROM turns t WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
                  ORDER BY t.updated_at DESC LIMIT 1),
                 'idle'
             ) AS status,
             COALESCE(
-                (SELECT t.id FROM turns t WHERE t.session_id = s.id
+                (SELECT t.id FROM turns t WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
                     AND t.status IN ('queued', 'running', 'waiting_input')
                  ORDER BY t.updated_at DESC LIMIT 1),
                 ''
             ) AS active_turn_id,
             COALESCE(
-                (SELECT t.capability FROM turns t WHERE t.session_id = s.id
+                (SELECT t.capability FROM turns t WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
                  ORDER BY t.updated_at DESC LIMIT 1),
                 ''
             ) AS capability,
@@ -3015,6 +3249,22 @@ class SQLiteSessionStore:
             ).fetchall()
         return [self._session_summary_payload(row) for row in rows]
 
+    def _list_child_sessions_sync(self, parent_session_id: str) -> list[dict[str, Any]]:
+        where = (
+            self._WHERE_NATIVE
+            + "\n            AND json_extract(s.preferences_json, '$.parent_session_id') = ?\n"
+        )
+        with self._connect() as conn:
+            rows = conn.execute(
+                self._SESSION_SUMMARY_SQL.format(where=where),
+                (parent_session_id, 500, 0),
+            ).fetchall()
+        return [self._session_summary_payload(row) for row in rows]
+
+    async def list_child_sessions(self, parent_session_id: str) -> list[dict[str, Any]]:
+        """Direct children (``preferences.parent_session_id``), newest first, capped at 500."""
+        return await self._run(self._list_child_sessions_sync, parent_session_id)
+
     def _list_imported_sessions_sync(
         self,
         limit: int = 50,
@@ -3099,18 +3349,18 @@ class SQLiteSessionStore:
                     s.preferences_json,
                     COUNT(CASE WHEN m.role != 'system' THEN 1 END) AS message_count,
                     COALESCE(
-                        (SELECT t.status FROM turns t WHERE t.session_id = s.id
+                        (SELECT t.status FROM turns t WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
                          ORDER BY t.updated_at DESC LIMIT 1),
                         'idle'
                     ) AS status,
                     COALESCE(
-                        (SELECT t.id FROM turns t WHERE t.session_id = s.id
+                        (SELECT t.id FROM turns t WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
                          AND t.status IN ('queued', 'running', 'waiting_input')
                          ORDER BY t.updated_at DESC LIMIT 1),
                         ''
                     ) AS active_turn_id,
                     COALESCE(
-                        (SELECT t.capability FROM turns t WHERE t.session_id = s.id
+                        (SELECT t.capability FROM turns t WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
                          ORDER BY t.updated_at DESC LIMIT 1),
                         ''
                     ) AS capability,
@@ -3188,31 +3438,123 @@ class SQLiteSessionStore:
     async def update_summary(self, session_id: str, summary: str, up_to_msg_id: int | str) -> bool:
         return await self._run(self._update_summary_sync, session_id, summary, int(up_to_msg_id))
 
+    def _merge_session_preferences(
+        self,
+        conn: sqlite3.Connection,
+        session_id: str,
+        preferences: dict[str, Any],
+        *,
+        guarded_admission: bool = False,
+    ) -> bool:
+        """Merge through the caller's transaction without committing it."""
+        current = conn.execute(
+            "SELECT preferences_json FROM sessions WHERE id = ?", (session_id,)
+        ).fetchone()
+        if current is None:
+            return False
+        existing = _json_loads(current["preferences_json"], {})
+        patch = dict(preferences or {})
+        # Only the dedicated CAS path may create, clear or replace this object.
+        # Keep even an unknown future version byte-for-value readable.
+        patch.pop("learning_experience", None)
+        if guarded_admission:
+            if "exploration_anchor" in existing:
+                patch.pop("exploration_anchor", None)
+            if "workspace_dependencies" in patch:
+                previous = existing.get("workspace_dependencies") or {}
+                incoming = patch["workspace_dependencies"] or {}
+                dependencies = dict(previous)
+                for key in (
+                    "notebook_references",
+                    "history_references",
+                    "book_references",
+                    "reading_references",
+                    "question_notebook_references",
+                    "knowledge_bases",
+                ):
+                    values = list(previous.get(key) or [])
+                    for value in (
+                        list(existing.get(key) or [])
+                        + list(patch.get(key) or [])
+                        + list(incoming.get(key) or [])
+                    ):
+                        if value not in values:
+                            values.append(value)
+                    dependencies[key] = values
+                patch["workspace_dependencies"] = dependencies
+        merged = upgrade_workspace_preferences({**existing, **patch})
+        cur = conn.execute(
+            """
+            UPDATE sessions
+            SET preferences_json = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (_json_dumps(merged), time.time(), session_id),
+        )
+        return cur.rowcount > 0
+
     def _update_session_preferences_sync(
         self, session_id: str, preferences: dict[str, Any]
     ) -> bool:
         with self._connect() as conn:
-            current = conn.execute(
-                "SELECT preferences_json FROM sessions WHERE id = ?",
-                (session_id,),
+            conn.execute("BEGIN IMMEDIATE")
+            return self._merge_session_preferences(conn, session_id, preferences)
+
+    def _compare_and_swap_learning_experience_sync(
+        self, session_id: str, expected_revision: int, checkpoint: dict[str, Any]
+    ) -> dict[str, Any]:
+        from pydantic import ValidationError
+
+        from deeptutor.services.workspace.context import get_workspace_scope
+
+        if type(expected_revision) is not int or not 0 <= expected_revision <= MAX_SAFE_REVISION:
+            raise ValueError("Invalid expected checkpoint revision")
+        draft = LearningExperienceDraft.model_validate(checkpoint)
+        if draft.batch is not None and draft.batch.sessionId != session_id:
+            raise ValueError("Checkpoint batch belongs to another session")
+        scope = get_workspace_scope()
+        workspace_id = scope.workspace_id if scope is not None else ""
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT preferences_json, deleted_at FROM sessions WHERE id=?", (session_id,)
             ).fetchone()
-            if current is None:
-                return False
-            merged = {
-                **_json_loads(current["preferences_json"], {}),
-                **(preferences or {}),
-            }
-            merged = upgrade_workspace_preferences(merged)
-            cur = conn.execute(
-                """
-                UPDATE sessions
-                SET preferences_json = ?, updated_at = ?
-                WHERE id = ?
-                """,
-                (_json_dumps(merged), time.time(), session_id),
+            if row is None or row["deleted_at"] is not None:
+                raise KeyError("Session not found")
+            prefs = _json_loads(row["preferences_json"], {})
+            if not isinstance(prefs, dict) or str(prefs.get("workspace_id") or "") != workspace_id:
+                raise KeyError("Session not found")
+            revision = 0
+            if "learning_experience" in prefs:
+                try:
+                    revision = LearningExperienceCheckpoint.model_validate(
+                        prefs["learning_experience"]
+                    ).revision
+                except (ValidationError, TypeError, ValueError) as exc:
+                    raise CheckpointConflict(None, invalid=True) from exc
+            if revision == MAX_SAFE_REVISION:
+                raise CheckpointConflict(None, invalid=True)
+            if expected_revision != revision:
+                raise CheckpointConflict(revision)
+            accepted = LearningExperienceCheckpoint.model_validate(
+                {**draft.model_dump(), "revision": revision + 1}
+            ).model_dump()
+            prefs["learning_experience"] = accepted
+            conn.execute(
+                "UPDATE sessions SET preferences_json=?, updated_at=? WHERE id=?",
+                (_json_dumps(prefs), time.time(), session_id),
             )
-            conn.commit()
-        return cur.rowcount > 0
+            return accepted
+
+    async def compare_and_swap_learning_experience(
+        self, session_id: str, expected_revision: int, checkpoint: dict[str, Any]
+    ) -> dict[str, Any]:
+        return await self._run(
+            self._compare_and_swap_learning_experience_sync,
+            session_id,
+            expected_revision,
+            checkpoint,
+        )
 
     async def update_session_preferences(
         self, session_id: str, preferences: dict[str, Any]
@@ -3225,7 +3567,11 @@ class SQLiteSessionStore:
             return None
         session["messages"] = await self.get_messages(session_id)
         redact_private_message_metadata(session["messages"])
-        session["active_turns"] = await self.list_active_turns(session_id)
+        session["active_turns"] = [
+            turn
+            for turn in await self.list_active_turns(session_id)
+            if turn.get("capability") != "explanation_narration"
+        ]
         return session
 
     # ── Notebook entries ──────────────────────────────────────────────

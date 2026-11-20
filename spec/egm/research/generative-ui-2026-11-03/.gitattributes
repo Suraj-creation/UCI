@@ -1,0 +1,4 @@
+# Keep historical evidence bytes and recorded hashes across Git checkouts.
+.gitattributes text eol=lf
+verification-results.json -text
+goldfish-review-1/review-input-hashes.json -text

@@ -1,4 +1,4 @@
-"""Linking a chat-channel account to a DeepTutor account.
+"""Linking a chat-channel account to a AVEN account.
 
 The point of a link is that a channel message stops being anonymous: it lands
 in the sender's own thread pool instead of the partner's shared one, and the

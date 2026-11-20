@@ -11,8 +11,8 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 | File | Role |
 | --- | --- |
 | [deeptutor/__init__.py](../../deeptutor/__init__.py) | Package exports/initialization. |
-| [deeptutor/__main__.py](../../deeptutor/__main__.py) | Run DeepTutor CLI via ``python -m deeptutor``. |
-| [deeptutor/__version__.py](../../deeptutor/__version__.py) | Single source of truth for the DeepTutor version. |
+| [deeptutor/__main__.py](../../deeptutor/__main__.py) | Run AVEN CLI via ``python -m deeptutor``. |
+| [deeptutor/__version__.py](../../deeptutor/__version__.py) | Single source of truth for the AVEN version. |
 | [deeptutor/response_languages.py](../../deeptutor/response_languages.py) | Public response-language options used by Settings and API adapters. |
 
 ## Interface

@@ -4,6 +4,19 @@
 
 Provider runtimes convert the common messages/tools/reasoning/usage model to concrete APIs. Runtime construction lazily selects the SDK backend; a bounded event-loop-keyed pool owns reusable HTTP clients. Shared retry/error/compatibility code governs both agentic and service calls.
 
+OpenAI-compatible and Azure completion/streaming paths resolve the SDK's lazy
+`chat.completions.create` or `responses.create` resource in a worker thread.
+The inherited dispatch passes a required explicit wire-resource label into key
+rotation. Copilot selects Responses input normalization from that label, without
+rereading or comparing cached SDK resource instances: concurrent cold lookups
+can return distinct wrappers. Chat requests never warm an unused Responses
+resource just to identify their transport.
+Cold resource access can synchronously import SDK filesystem modules. Only that
+method lookup is offloaded: the SDK async request, stream consumption, callbacks,
+usage accounting and existing retry/key rotation remain on the caller's event
+loop. Cancellation while lookup is pending prevents the request from starting;
+the resource-initialization thread may finish without issuing a request.
+
 ## Key files
 
 Every source file owned by this contract is listed below; nested packages are included. Paths are repository-relative.
@@ -27,7 +40,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/llm/provider_core/codebuddy_models.py` | Model catalog lookup for CodeBuddy. |
 | `deeptutor/services/llm/provider_core/codebuddy_provider.py` | CodeBuddy Agent SDK provider. |
 | `deeptutor/services/llm/provider_core/github_copilot_provider.py` | GitHub Copilot provider backed by a persisted GitHub device login. |
-| `deeptutor/services/llm/provider_core/openai_codex_provider.py` | OpenAI Codex Responses provider backed by DeepTutor's private OAuth service. |
+| `deeptutor/services/llm/provider_core/openai_codex_provider.py` | OpenAI Codex Responses provider backed by AVEN's private OAuth service. |
 | `deeptutor/services/llm/provider_core/openai_compat_provider.py` | OpenAI-compatible provider for all non-Anthropic LLM APIs. |
 | `deeptutor/services/llm/provider_core/openai_responses/__init__.py` | Shared helpers for Responses API providers. |
 | `deeptutor/services/llm/provider_core/openai_responses/converters.py` | Convert Chat Completions messages/tools to Responses API format. |
@@ -71,6 +84,8 @@ The following selectors identify implementation owners. Signatures retain source
 - `build_openai_http_client(**kwargs: Any) -> httpx.AsyncClient | None` — [deeptutor/services/llm/openai_http_client.py:build_openai_http_client]. Build a custom SDK httpx client when DISABLE_SSL_VERIFY is enabled.
 - `openai_client_kwargs(**httpx_kwargs: Any) -> dict[str, httpx.AsyncClient]` — [deeptutor/services/llm/openai_http_client.py:openai_client_kwargs]. Return kwargs to pass into ``AsyncOpenAI`` for custom HTTP behavior.
 - `openai_sdk_client_kwargs(*, api_key: str | None, base_url: str | None, extra_headers: dict[str, str] | None=None, spec: 'ProviderSpec | None'=None, disable_ssl_verify: bool | None=None, sdk_max_retries: int | None=None, session_affinity: bool=True) -> dict[str, Any]` — [deeptutor/services/llm/openai_http_client.py:openai_sdk_client_kwargs]. Constructor kwargs for ``AsyncOpenAI`` / ``AsyncAzureOpenAI``.
+- `OpenAISDKResource = Literal["chat.completions", "responses"]` — [deeptutor/services/llm/openai_http_client.py:OpenAISDKResource]. Explicit wire identity shared by lazy resource lookup and provider-specific request normalization.
+- `async resolve_openai_sdk_create(client: Any, resource: OpenAISDKResource) -> Callable[..., Awaitable[Any]]` — [deeptutor/services/llm/openai_http_client.py:resolve_openai_sdk_create]. Resolve the SDK's lazy create method off-loop without starting a request.
 - `build_isolated_provider(config: LLMConfig) -> LLMProvider` — [deeptutor/services/llm/provider_factory.py:build_isolated_provider]. Build an unpooled provider without mutating process-global provider env.
 - `get_runtime_provider(config: LLMConfig | None=None) -> LLMProvider` — [deeptutor/services/llm/provider_factory.py:get_runtime_provider]. Return a small event-loop-local pool entry for the supplied config.
 - `async close_runtime_provider_pool() -> None` — [deeptutor/services/llm/provider_factory.py:close_runtime_provider_pool]. Close every pooled SDK client during shutdown or config reload.

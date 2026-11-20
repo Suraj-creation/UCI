@@ -238,6 +238,11 @@ def build_openai_client(config: LLMClientConfig) -> Any:
     handle itself owns an HTTP connection pool, so reusing it is both faster
     and prevents a new allocator/socket high-water mark on every turn.
     """
+    from deeptutor.testing import turn_fixture
+
+    if turn_fixture.is_enabled():
+        return turn_fixture.build_client()
+
     from deeptutor.services.llm.metrics import instrument_client
 
     disable_ssl_verify = bool(load_system_settings()["disable_ssl_verify"])

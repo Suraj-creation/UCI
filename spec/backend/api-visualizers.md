@@ -24,17 +24,17 @@ Transport boundary: 7 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/visualizers.py:list_visualizers]`: `async list_visualizers() -> dict[str, object]`. Imported DeepTutor calls: `get_visualizer_registry`.
-- `[deeptutor/api/routers/visualizers.py:install_bundled]`: `async install_bundled(visualizer_id: str) -> dict[str, object]`. Imported DeepTutor calls: `get_visualizer_registry`.
-- `[deeptutor/api/routers/visualizers.py:enable_visualizer]`: `async enable_visualizer(visualizer_id: str) -> dict[str, str]`. Imported DeepTutor calls: `get_visualizer_registry`.
-- `[deeptutor/api/routers/visualizers.py:disable_visualizer]`: `async disable_visualizer(visualizer_id: str) -> dict[str, str]`. Imported DeepTutor calls: `get_visualizer_registry`.
-- `[deeptutor/api/routers/visualizers.py:uninstall_visualizer]`: `async uninstall_visualizer(visualizer_id: str) -> dict[str, str]`. Imported DeepTutor calls: `get_visualizer_registry`.
-- `[deeptutor/api/routers/visualizers.py:import_visualizer]`: `async import_visualizer(file: UploadFile=File(...)) -> dict[str, object]`. Install one declarative ``visualizer.json`` + iframe bundle zip. Imported DeepTutor calls: `get_visualizer_registry`.
-- `[deeptutor/api/routers/visualizers.py:get_visualizer_asset]`: `async get_visualizer_asset(visualizer_id: str, asset_path: str) -> FileResponse`. Imported DeepTutor calls: `get_visualizer_registry`.
+- `[deeptutor/api/routers/visualizers.py:list_visualizers]`: `async list_visualizers() -> dict[str, object]`. Imported AVEN calls: `get_visualizer_registry`.
+- `[deeptutor/api/routers/visualizers.py:install_bundled]`: `async install_bundled(visualizer_id: str) -> dict[str, object]`. Imported AVEN calls: `get_visualizer_registry`.
+- `[deeptutor/api/routers/visualizers.py:enable_visualizer]`: `async enable_visualizer(visualizer_id: str) -> dict[str, str]`. Imported AVEN calls: `get_visualizer_registry`.
+- `[deeptutor/api/routers/visualizers.py:disable_visualizer]`: `async disable_visualizer(visualizer_id: str) -> dict[str, str]`. Imported AVEN calls: `get_visualizer_registry`.
+- `[deeptutor/api/routers/visualizers.py:uninstall_visualizer]`: `async uninstall_visualizer(visualizer_id: str) -> dict[str, str]`. Imported AVEN calls: `get_visualizer_registry`.
+- `[deeptutor/api/routers/visualizers.py:import_visualizer]`: `async import_visualizer(file: UploadFile=File(...)) -> dict[str, object]`. Install one declarative ``visualizer.json`` + iframe bundle zip. Imported AVEN calls: `get_visualizer_registry`.
+- `[deeptutor/api/routers/visualizers.py:get_visualizer_asset]`: `async get_visualizer_asset(visualizer_id: str, asset_path: str) -> FileResponse`. Imported AVEN calls: `get_visualizer_registry`.
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.visualizers.registry`, `deeptutor.visualizers.store`.
+- Direct AVEN imports: `deeptutor.visualizers.registry`, `deeptutor.visualizers.store`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/visualizers`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

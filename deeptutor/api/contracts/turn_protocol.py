@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from deeptutor.app.contracts import TurnRequest
+from deeptutor.app.contracts import NarrationResult, TurnRequest
 
 PROTOCOL_VERSION: Literal["2.0"] = "2.0"
 MINIMUM_WEB_PROTOCOL_VERSION: Literal["2.0"] = "2.0"
@@ -75,6 +75,7 @@ class SubscribeTurnCommand(WireModel):
     type: Literal["subscribe_turn"] = "subscribe_turn"
     turn_id: str = Field(min_length=1)
     after_seq: int = Field(default=0, ge=0)
+    execution_kind: Literal["conversation", "explanation_narration"] = "conversation"
     protocol_version: Literal["2.0"]
 
 
@@ -89,6 +90,7 @@ class ResumeTurnCommand(WireModel):
     type: Literal["resume_from"] = "resume_from"
     turn_id: str = Field(min_length=1)
     seq: int = Field(default=0, ge=0)
+    execution_kind: Literal["conversation", "explanation_narration"] = "conversation"
     protocol_version: Literal["2.0"]
 
 
@@ -192,6 +194,7 @@ class ActiveTurnInfo(WireModel):
     turn_id: str = ""
     status: TurnQueryState | Literal["none"] = "none"
     owner_id: str = ""
+    execution_kind: Literal["conversation", "explanation_narration"] = "conversation"
     protocol_version: Literal["2.0"] = PROTOCOL_VERSION
 
 
@@ -218,6 +221,8 @@ class ProtocolErrorEvent(WireModel):
     retryable: bool = False
     session_id: str = ""
     turn_id: str = ""
+    client_submission_id: str = ""
+    execution_kind: Literal["conversation", "explanation_narration"] = "conversation"
     protocol_version: Literal["2.0"] = PROTOCOL_VERSION
 
 
@@ -285,6 +290,7 @@ class TurnProtocolDocument(WireModel):
     session_summary: SessionSummary
     session_detail: SessionDetail
     error: ErrorEnvelope
+    narration_result: NarrationResult
 
 
 __all__ = [

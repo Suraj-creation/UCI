@@ -27,7 +27,7 @@ Transport boundary: 2 explicit mounted method/path registrations. The table belo
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.auth`, `deeptutor.multi_user.context`, `deeptutor.multi_user.partner_access`, `deeptutor.multi_user.paths`, `deeptutor.services.auth`, `deeptutor.services.partners.scope`, `deeptutor.services.path_service`, `deeptutor.services.workspace.context`.
+- Direct AVEN imports: `deeptutor.api.routers.auth`, `deeptutor.multi_user.context`, `deeptutor.multi_user.partner_access`, `deeptutor.multi_user.paths`, `deeptutor.services.auth`, `deeptutor.services.partners.scope`, `deeptutor.services.path_service`, `deeptutor.services.workspace.context`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/files/outputs`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

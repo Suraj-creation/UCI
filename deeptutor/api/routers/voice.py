@@ -2,8 +2,9 @@
 
 These are thin HTTP surfaces over :mod:`deeptutor.services.voice`. Config comes
 from the admin-managed model catalog (``services.tts`` / ``services.stt``), so
-voice uses shared infrastructure like embedding/search. The optional companion
-guard additionally checks current chat access before dispatching a voice call.
+Ordinary voice uses shared infrastructure. Companion requests can additionally
+validate the current chat selection. Derived narration checks current Quiet
+policy, source access and model grants before and after synthesis.
 """
 
 from __future__ import annotations
@@ -12,17 +13,19 @@ import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, Header, HTTPException, Response, UploadFile, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from deeptutor.services.config import get_model_catalog_service
 from deeptutor.services.voice import (
     SpeechInputLimitError,
     VoiceProviderError,
+    synthesize_narration,
     synthesize_speech,
     transcribe_audio,
 )
 from deeptutor.services.voice.audio import _parse_pcm_content_type, _pcm16_to_wav
 from deeptutor.services.voice.base import VoiceProviderTimeout
+from deeptutor.services.voice.preparation import NarrationAudioEnvelope, NarrationPreparationError
 from deeptutor.services.voice.selection import companion_chat_access
 from deeptutor.services.workspace.context import get_workspace_scope
 
@@ -40,6 +43,64 @@ class TTSRequest(BaseModel):
     text: str = Field(..., min_length=1)
     voice: str | None = None
     format: str | None = None
+
+
+class NarrationSpeechRequest(BaseModel):
+    """Only an admitted result reference is accepted, never browser-authored prose."""
+
+    model_config = ConfigDict(extra="forbid")
+    narration_turn_id: str = Field(min_length=1, max_length=100)
+    expected_target_revision: str = Field(min_length=1, max_length=256)
+    expected_script_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def _turn_application_service():
+    from deeptutor.app.container import get_application_container
+
+    return get_application_container().turns
+
+
+@router.post("/narration", response_model=NarrationAudioEnvelope)
+async def narration_to_speech(
+    payload: NarrationSpeechRequest, response: Response
+) -> NarrationAudioEnvelope:
+    """Fresh source/model authorization brackets synthesis and media validation."""
+    try:
+        service = _turn_application_service()
+        expected = {
+            "expected_target_revision": payload.expected_target_revision,
+            "expected_script_revision": payload.expected_script_revision,
+        }
+        result = await service.get_narration_result(payload.narration_turn_id, **expected)
+        if result.finish_reason != "stop":
+            raise ValueError("The narration has no known complete finish.")
+        envelope = await synthesize_narration(
+            result.script,
+            narration_revision=result.narration_revision,
+            target_revision=result.target_revision,
+        )
+        await service.get_narration_result(payload.narration_turn_id, **expected)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Narration result not found.") from exc
+    except NarrationPreparationError as exc:
+        raise HTTPException(
+            status_code=400 if exc.code == "invalid_budget" else 422,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except VoiceProviderTimeout as exc:
+        from deeptutor.services.voice.preview import narration_failure_detail
+
+        raise HTTPException(status_code=504, detail=narration_failure_detail(exc)) from exc
+    except VoiceProviderError as exc:
+        from deeptutor.services.voice.preview import narration_failure_detail
+
+        raise HTTPException(status_code=502, detail=narration_failure_detail(exc)) from exc
+    response.headers["Cache-Control"] = "no-store"
+    return envelope
 
 
 _VoiceSelection = Annotated[str | None, Header(alias="X-DeepTutor-Voice-Selection")]

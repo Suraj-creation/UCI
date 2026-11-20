@@ -441,7 +441,7 @@ async def test_credential_tool_rejects_an_unknown_service(isolated_settings: Pat
     [
         "把界面语言切成中文",
         "界面换成英文吧",
-        "帮我配置一下 DeepTutor",
+        "帮我配置一下 AVEN",
         "能不能换个解析引擎",
         "我想改用别的嵌入模型",
         "switch the chat model to something faster",
@@ -704,7 +704,7 @@ def test_setup_jobs_are_never_listed_twice(isolated_settings: Path) -> None:
 
 
 def test_system_block_names_the_installs_gaps(isolated_settings: Path) -> None:
-    context = UnifiedContext(user_message="帮我配置一下 DeepTutor")
+    context = UnifiedContext(user_message="帮我配置一下 AVEN")
 
     block = SetupCapability().system_block(context, language="zh", prompts={})
 

@@ -205,6 +205,7 @@ async def test_failed_reaction_delete_retains_receipt_for_retry() -> None:
 
 @pytest.mark.asyncio
 async def test_streaming_card_replies_and_cleans_only_finalized_answer() -> None:
+    pytest.importorskip("lark_oapi")  # Feishu SDK, optional `partners` extra
     channel = _channel()
     channel._working_reactions["om_user"] = ("reaction-1", time.monotonic())
     channel._stream_update_text_sync = MagicMock(return_value=True)

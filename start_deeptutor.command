@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# Double-click launcher for DeepTutor on macOS.
-# Keep the terminal open while DeepTutor is running so Ctrl+C stops both
+# Double-click launcher for AVEN on macOS.
+# Keep the terminal open while AVEN is running so Ctrl+C stops both
 # the backend and frontend managed by `deeptutor start`.
 
 set -u
@@ -19,7 +19,7 @@ elif command -v python3 >/dev/null 2>&1; then
     PYTHON="$(command -v python3)"
 fi
 
-echo "Starting DeepTutor..."
+echo "Starting AVEN..."
 echo "Workspace: $PROJECT_DIR"
 
 if [ -n "$PYTHON" ] && "$PYTHON" -c 'import deeptutor_cli.main' >/dev/null 2>&1; then
@@ -31,7 +31,7 @@ if command -v deeptutor >/dev/null 2>&1; then
 fi
 
 if [ -n "$PYTHON" ]; then
-    echo "Error: DeepTutor Python dependencies are not installed for: $PYTHON"
+    echo "Error: AVEN Python dependencies are not installed for: $PYTHON"
     echo "Run this once, then double-click this file again:"
     echo "  \"$PYTHON\" -m pip install -e \"$PROJECT_DIR\""
     echo "  (cd \"$PROJECT_DIR/web\" && npm ci --legacy-peer-deps)"
@@ -39,6 +39,6 @@ if [ -n "$PYTHON" ]; then
 fi
 
 echo "Error: Python 3 or the 'deeptutor' command was not found."
-echo "Install DeepTutor and its dependencies, then double-click this file again."
+echo "Install AVEN and its dependencies, then double-click this file again."
 echo "See README.md for installation instructions."
 exit 1

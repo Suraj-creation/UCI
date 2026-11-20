@@ -1,0 +1,313 @@
+[32m2026-10-30 12:56:23.003[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 12:56:36.656[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 2/9), retrying in 10.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 12:56:53.887[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:01:37.386[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:02:45.677[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:02:59.556[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 2/9), retrying in 10.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:03:29.032[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+[32m2026-10-30 13:03:58.361[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:03:58.380[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: connection error.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:04:39.268[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:05:09.112[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:05:14.457[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:05:24.546[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 2/9), retrying in 10.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:06:03.203[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:06:30.186[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:06:30.195[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:07:22.317[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+[32m2026-10-30 13:07:49.649[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:08:31.792[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:09:22.577[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+[32m2026-10-30 13:10:46.323[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:10:55.934[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:12:14.562[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:12:14.580[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: connection error.[0m
+[32m2026-10-30 13:12:43.494[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:13:30.080[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:13:44.388[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:14:03.733[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 2/9), retrying in 10.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:14:03.743[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:14:33.513[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 3/9), retrying in 20.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 2/3); retrying: Connection error.
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 1/3); retrying: Connection error.
+provider stream failed before output (attempt 1/3); retrying: Connection error.
+[32m2026-10-30 13:17:42.478[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+[32m2026-10-30 13:17:58.536[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:18:10.884[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+provider stream failed before output (attempt 1/3); retrying: Request timed out.
+provider stream failed before output (attempt 2/3); retrying: Request timed out.
+[32m2026-10-30 13:18:58.902[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+[32m2026-10-30 13:19:51.111[0m | [33m[1mWARNING [0m | [36mdeeptutor.services.llm.provider_core.base[0m:[36m_call_with_retry[0m:[36m430[0m - [33m[1mLLM transient error (attempt 1/9), retrying in 5.0s: error calling azure openai: request timed out.[0m
+{
+  "label": "e1-explicit-start",
+  "request_extra": {},
+  "lesson_mode": true,
+  "model": {
+    "provider": "azure_openai",
+    "model": "gpt-4.1-mini"
+  },
+  "dataset_version": 1,
+  "ids": "all",
+  "contexts": "fresh,in_lesson",
+  "reps": 1,
+  "explicit_start": true,
+  "prompt_version": "0faaa92b23a7",
+  "flags": {
+    "reader": true,
+    "generation": true
+  },
+  "turn_timeout_s": 240,
+  "started_epoch": 1793345176,
+  "finished_epoch": 1793346616,
+  "initial_errors": 1,
+  "reruns": 1,
+  "errors_after_rerun": 0,
+  "activation": [
+    {
+      "expected": "ambiguous_ordinary",
+      "lang": "en",
+      "context": "fresh",
+      "n": 8,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ambiguous_ordinary",
+      "lang": "en",
+      "context": "in_lesson",
+      "n": 8,
+      "activated": 1,
+      "rate": 0.125,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ambiguous_ordinary",
+      "lang": "zh",
+      "context": "fresh",
+      "n": 2,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ambiguous_ordinary",
+      "lang": "zh",
+      "context": "in_lesson",
+      "n": 2,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "lesson",
+      "lang": "de",
+      "context": "fresh",
+      "n": 1,
+      "activated": 1,
+      "rate": 1.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "lesson",
+      "lang": "de",
+      "context": "in_lesson",
+      "n": 1,
+      "activated": 1,
+      "rate": 1.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "lesson",
+      "lang": "en",
+      "context": "fresh",
+      "n": 14,
+      "activated": 12,
+      "rate": 0.857,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "lesson",
+      "lang": "en",
+      "context": "in_lesson",
+      "n": 14,
+      "activated": 14,
+      "rate": 1.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "lesson",
+      "lang": "pl",
+      "context": "fresh",
+      "n": 1,
+      "activated": 1,
+      "rate": 1.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "lesson",
+      "lang": "pl",
+      "context": "in_lesson",
+      "n": 1,
+      "activated": 1,
+      "rate": 1.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "lesson",
+      "lang": "zh",
+      "context": "fresh",
+      "n": 4,
+      "activated": 4,
+      "rate": 1.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "lesson",
+      "lang": "zh",
+      "context": "in_lesson",
+      "n": 4,
+      "activated": 4,
+      "rate": 1.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ordinary",
+      "lang": "de",
+      "context": "fresh",
+      "n": 1,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ordinary",
+      "lang": "de",
+      "context": "in_lesson",
+      "n": 1,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ordinary",
+      "lang": "en",
+      "context": "fresh",
+      "n": 14,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ordinary",
+      "lang": "en",
+      "context": "in_lesson",
+      "n": 14,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ordinary",
+      "lang": "pl",
+      "context": "fresh",
+      "n": 1,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ordinary",
+      "lang": "pl",
+      "context": "in_lesson",
+      "n": 1,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ordinary",
+      "lang": "zh",
+      "context": "fresh",
+      "n": 4,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    },
+    {
+      "expected": "ordinary",
+      "lang": "zh",
+      "context": "in_lesson",
+      "n": 4,
+      "activated": 0,
+      "rate": 0.0,
+      "evidence": "insufficient_evidence"
+    }
+  ],
+  "first_content": {
+    "lesson": {
+      "n": 40,
+      "median_s": 9.3,
+      "p90_s": 17.212,
+      "evidence": "insufficient_evidence"
+    },
+    "ordinary": {
+      "n": 40,
+      "median_s": 11.656,
+      "p90_s": 19.962,
+      "evidence": "insufficient_evidence"
+    },
+    "ambiguous_ordinary": {
+      "n": 20,
+      "median_s": 10.572,
+      "p90_s": 19.847,
+      "evidence": "insufficient_evidence"
+    }
+  },
+  "first_content_all": {
+    "n": 100,
+    "median_s": 10.442,
+    "p90_s": 19.825,
+    "evidence": "insufficient_evidence"
+  }
+}

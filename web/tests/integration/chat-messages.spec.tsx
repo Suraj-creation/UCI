@@ -41,7 +41,7 @@ describe('chat message feature', () => {
   // sent message used to print that ref verbatim — while the composer chip
   // for the same resource showed its readable name. The label now resolves
   // through the selection catalog, falling back to the ref when unmapped.
-  it('labels sent-message KB references with the catalog name, not the raw ref', () => {
+  it('labels sent-message KB references with the catalog name, not the raw ref', async () => {
     const renderWithKb = (kb: string[], kbDisplayNames?: Record<string, string>) =>
       render(
         <ChatMessageList
@@ -65,13 +65,13 @@ describe('chat message feature', () => {
       )
     // Identity is preserved: an unmapped ref still renders, as itself.
     renderWithKb(['account:kb:legacy_kb'])
-    expect(screen.getByText('account:kb:legacy_kb')).toBeVisible()
+    expect(await screen.findByText('account:kb:legacy_kb')).toBeVisible()
 
     const { unmount } = renderWithKb(
       ['workspace:ws-1:kb:example_kb'],
       { 'workspace:ws-1:kb:example_kb': 'example_kb' },
     )
-    expect(screen.getByText('example_kb')).toBeVisible()
+    expect(await screen.findByText('example_kb')).toBeVisible()
     expect(screen.queryByText('workspace:ws-1:kb:example_kb')).toBeNull()
     unmount()
   })
@@ -136,7 +136,7 @@ describe('chat message feature', () => {
   // meant the reader watched the answer arrive dressed as reasoning.
   //
   // Placement is structural now: whatever is being written is the answer.
-  it('streams the closing answer outside the fold, not inside it', () => {
+  it('streams the closing answer outside the fold, not inside it', async () => {
     const event = (
       type: StreamEvent['type'],
       metadata: Record<string, unknown>,
@@ -195,6 +195,7 @@ describe('chat message feature', () => {
 
     )
 
+    await screen.findByText('Let me look that up.')
     const fold = container.querySelector('div.grid')
     expect(fold).not.toBeNull()
     expect(fold!.contains(screen.getByText('Let me look that up.'))).toBe(true)

@@ -1,14 +1,71 @@
 # API: sessions
 
+## Staged Interactive policy (2026-11-02)
+
+The effective Interactive capability uses `interactive_policy_enabled(store)`.
+It requires the same guarded/grounded teaching interfaces and mode-specific flags.
+The owner's local availability amendment removes the unconditional false hold;
+supported SQLite stores can advertise both audio modes independently.
+Trusted mode resolution supports an explicitly started or matching root experience
+in either mode; cross-mode claims, workspace modes and unsupported stores fail
+closed. Checkpoint CAS, settlement and source scope rules are unchanged. All seven
+lesson features default on; explicit false settings still apply. Microphone
+consent and unmeasured S-VOICE qualification remain distinct from availability.
+
+### Audio capability contracts (I4, updated 2026-11-02)
+
+The uncached capabilities response includes `explanation_narration` and
+`strict_narration` codec support on grounded stores with the required atomic
+interfaces. All seven lesson settings now default true; effective
+Quiet also requires generation/reader/exploration/action flags and I2/I3 store
+support. Interactive uses its independent mode flag with the same common gates.
+Microphone permission remains explicit and physical qualification remains separate.
+
+`learning_mode=quiet` is an explicit guarded lesson-start request. Later guarded
+turns resolve the same experience from the validated root checkpoint, including
+existing anchored tutor contexts. Ordinary legacy turns retain their previous
+prompt and preference behavior. Mode persistence remains the dedicated CAS
+endpoint; request preparation never writes the protected namespace.
+
+Approved user snapshots retain historical `learningMode` and `explanationIntent`
+for client hydration and retained retries. Legacy Resend/Regenerate does not
+replay the old admission identity: it re-reads the server's original user row
+and the current root CAS to decide concise presentation. Explicit exit or an
+invalid/mismatched history returns ordinary presentation without another user
+row; I2's new-question admission restrictions remain unchanged.
+
 ## Overview
 
 Unified session history API.
 
-Transport boundary: 18 explicit mounted method/path registrations. The table below composes application and router prefixes and records declared dependencies separately from local policy/scope calls. Those helper names identify code to follow; they are not additional blanket permissions. See the [API index](api-index.md) for shared auth semantics and [startup/lifecycle](api-main.md).
+Transport boundary: 20 explicit mounted method/path registrations. The table below composes application and router prefixes and records declared dependencies separately from local policy/scope calls. Those helper names identify code to follow; they are not additional blanket permissions. See the [API index](api-index.md) for shared auth semantics and [startup/lifecycle](api-main.md).
 
 ### Durable conversation adapters
 
 These HTTP handlers delegate session/message/branch/submission/resource-reference operations to the scoped application/store layer. The application service is the admission boundary for starting/replacing/regenerating durable turns; a session read or WebSocket subscription is not an implicit ownership claim. Account/content-workspace state and archived-session semantics belong to the session/workspace implementations. Preserve omitted request fields when passing continuation payloads to the application service.
+
+### Submission retirement and settlement (I2, 2026-10-31)
+
+`POST /api/sessions/submission-settlement` precedes dynamic session routes and
+delegates to the existing scoped application writer. The strict request is
+`{submission_id, retirement_id, session_id?}`; identifiers are 1–100 characters.
+The response is `{disposition, session_id, turn_id?}`, where disposition is
+`waiting`, `settled` or `fenced_unadmitted`. The last value fences an absent turn
+but does **not** prove a pre-begin lease was released. `settled` requires a terminal
+admitted turn and no known-turn lease, including natural completion when cancel
+is refused. Callers retain current input and poll stable retirement identity.
+
+Unsupported stores return 501; incompatible binding/fence returns 409. Existing
+authenticated learning-surface, writer and workspace rules apply. Capability
+`atomic_submission_retirement` is false unless the configured store implements
+retirement, guarded begin and the admitted-dependency transaction gate. This
+storage capability does not enable a Quiet/Interactive UI or audio.
+
+### Checkpoint compare-and-swap (I3, 2026-10-31)
+
+`PATCH /api/sessions/{session_id}/learning-experience` takes the strict body `{expected_revision,checkpoint}`. The checkpoint draft omits revision; the response is the accepted checkpoint with its incremented revision. The optional `learning_experience_cas` capability advertises the dedicated protected-namespace store operation; unsupported stores return 501. It does not enable an audio mode.
+
+The bounded schema and actual writer transaction belong to `services/session/learning_experience.py` and `SQLiteSessionStore.compare_and_swap_learning_experience`, documented in [session stores](services/session-stores.md). An absent checkpoint has revision zero. Stale CAS returns 409 with `detail:{code:"checkpoint_conflict",current_revision:N}`. Invalid/unsupported existing state returns 409 with `detail:{code:"invalid_checkpoint",current_revision:null}` and stays readable. Schema/root-binding errors return 422; missing, recycled or out-of-workspace sessions return 404. The existing authenticated learning-surface and request workspace activity/archive checks apply. Generic preference APIs cannot write this reserved object. Explicit mode exit also uses CAS. Saved state grants no playback authority, and restoration is paused after source/evidence validation.
 
 ## Key files
 
@@ -19,6 +76,8 @@ These HTTP handlers delegate session/message/branch/submission/resource-referenc
 | Method / protocol | Mounted path | Handler | Auth / authorization evidence |
 | --- | --- | --- | --- |
 | GET | `/api/sessions/capabilities` | `[deeptutor/api/routers/sessions.py:session_store_capabilities]` | mount: `require_learning_surface` |
+| POST | `/api/sessions/submission-settlement` | `[deeptutor/api/routers/sessions.py:settle_submission]` | mount: `require_learning_surface`; application `workspace_writer` and scoped store validation |
+| PATCH | `/api/sessions/{session_id}/learning-experience` | `[deeptutor/api/routers/sessions.py:update_learning_experience]` | mount: `require_learning_surface`; transactional workspace validation and request activity/archive guard |
 | POST | `/api/sessions/submission-replacement` | `[deeptutor/api/routers/sessions.py:replace_submission]` | mount: `require_learning_surface` |
 | GET | `/api/sessions` | `[deeptutor/api/routers/sessions.py:list_sessions]` | mount: `require_learning_surface` |
 | GET | `/api/sessions/search` | `[deeptutor/api/routers/sessions.py:search_sessions]` | mount: `require_learning_surface` |
@@ -39,24 +98,24 @@ These HTTP handlers delegate session/message/branch/submission/resource-referenc
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/sessions.py:session_store_capabilities]`: `async session_store_capabilities()`. Expose operations the configured store can perform atomically. Imported DeepTutor calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:session_store_capabilities]`: `async session_store_capabilities()`. Expose operations the configured store can perform atomically. Imported AVEN calls: `get_session_store`. The response also carries `lesson_experience: {explorations, reader, generation, selection_actions, explainer, quiet, interactive, figures}`, from `lesson_flags()` (`figures` is default off and is reported true only while `reader` is also on), and `grounded_exploration_anchors`, which is false for stores without integer ids and branch paths, i.e. PocketBase (spec/egm/design_draft.md TP3.6). `selection_actions: list[str]` (Slice 2, spec/egm/concepts_brief_slice2.md) lists the learning-action ids the server accepts now: `available_selection_actions()` when the store is grounded, else `[]`; it is empty unless both `selection_actions` and `explorations` are on.
 - `[deeptutor/api/routers/sessions.py:replace_submission]`: `async replace_submission(body: SubmissionReplacementRequest)`. Resolve admission atomically before an edited retry is sent.
-- `[deeptutor/api/routers/sessions.py:list_sessions]`: `async list_sessions(limit: int=Query(default=50, ge=1, le=200), offset: int=Query(default=0, ge=0), workspace_id: str \| None=Query(default=None), all_workspaces: bool=False)`. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/sessions.py:search_sessions]`: `async search_sessions(q: str=Query(..., min_length=1, max_length=MAX_SEARCH_QUERY_CHARS), limit: int=Query(default=50, ge=1, le=100), offset: int=Query(default=0, ge=0), all_workspaces: bool=False)`. Search titles and persisted user/assistant messages for a literal term. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/sessions.py:list_recycle_bin]`: `async list_recycle_bin(limit: int=Query(default=50, ge=1, le=200), offset: int=Query(default=0, ge=0))`. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/sessions.py:migrate_watching_session]`: `async migrate_watching_session(session_id: str)`. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/sessions.py:get_session]`: `async get_session(session_id: str)`. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/sessions.py:get_message_events]`: `async get_message_events(session_id: str, message_id: str, after_seq: int=Query(default=0, ge=0), limit: int=Query(default=500, ge=1, le=1000))`. Imported DeepTutor calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:list_sessions]`: `async list_sessions(limit: int=Query(default=50, ge=1, le=200), offset: int=Query(default=0, ge=0), workspace_id: str \| None=Query(default=None), all_workspaces: bool=False)`. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:search_sessions]`: `async search_sessions(q: str=Query(..., min_length=1, max_length=MAX_SEARCH_QUERY_CHARS), limit: int=Query(default=50, ge=1, le=100), offset: int=Query(default=0, ge=0), all_workspaces: bool=False)`. Search titles and persisted user/assistant messages for a literal term. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:list_recycle_bin]`: `async list_recycle_bin(limit: int=Query(default=50, ge=1, le=200), offset: int=Query(default=0, ge=0))`. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:migrate_watching_session]`: `async migrate_watching_session(session_id: str)`. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:get_session]`: `async get_session(session_id: str)`. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:get_message_events]`: `async get_message_events(session_id: str, message_id: str, after_seq: int=Query(default=0, ge=0), limit: int=Query(default=500, ge=1, le=1000))`. Imported AVEN calls: `get_session_store`.
 - `[deeptutor/api/routers/sessions.py:get_session_ask_hint]`: `async get_session_ask_hint(session_id: str) -> dict[str, Any]`. One line the user is likely to type next, for the home composer placeholder.
-- `[deeptutor/api/routers/sessions.py:rename_session]`: `async rename_session(session_id: str, payload: SessionRenameRequest)`. Imported DeepTutor calls: `ReadingCatalogStore`, `get_session_store`.
-- `[deeptutor/api/routers/sessions.py:update_session_reply_language]`: `async update_session_reply_language(session_id: str, payload: SessionReplyLanguageRequest)`. Fix this conversation's reply language, or return to the account default. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/sessions.py:update_session_organization]`: `async update_session_organization(session_id: str, payload: SessionOrganizationRequest, request: Request=None)`. Imported DeepTutor calls: `get_session_store`, `list_all_sessions_snapshot`, `validate_parent_assignment`.
-- `[deeptutor/api/routers/sessions.py:delete_session]`: `async delete_session(session_id: str)`. Imported DeepTutor calls: `get_session_store`, `list_all_sessions_snapshot`.
-- `[deeptutor/api/routers/sessions.py:restore_session]`: `async restore_session(session_id: str)`. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/sessions.py:purge_session]`: `async purge_session(session_id: str)`. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/sessions.py:update_branch_selection]`: `async update_branch_selection(session_id: str, payload: BranchSelectionRequest)`. Imported DeepTutor calls: `get_sqlite_session_store`.
-- `[deeptutor/api/routers/sessions.py:delete_turn_by_message]`: `async delete_turn_by_message(session_id: str, message_id: int)`. Imported DeepTutor calls: `get_attachment_store`, `get_sqlite_session_store`.
-- `[deeptutor/api/routers/sessions.py:record_quiz_results]`: `async record_quiz_results(session_id: str, payload: QuizResultsRequest)`. Imported DeepTutor calls: `get_sqlite_session_store`.
+- `[deeptutor/api/routers/sessions.py:rename_session]`: `async rename_session(session_id: str, payload: SessionRenameRequest)`. Imported AVEN calls: `ReadingCatalogStore`, `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:update_session_reply_language]`: `async update_session_reply_language(session_id: str, payload: SessionReplyLanguageRequest)`. Fix this conversation's reply language, or return to the account default. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:update_session_organization]`: `async update_session_organization(session_id: str, payload: SessionOrganizationRequest, request: Request=None)`. Imported AVEN calls: `get_session_store`, `list_all_sessions_snapshot`, `validate_parent_assignment`.
+- `[deeptutor/api/routers/sessions.py:delete_session]`: `async delete_session(session_id: str)`. Imported AVEN calls: `get_session_store`, `list_all_sessions_snapshot`.
+- `[deeptutor/api/routers/sessions.py:restore_session]`: `async restore_session(session_id: str)`. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:purge_session]`: `async purge_session(session_id: str)`. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:update_branch_selection]`: `async update_branch_selection(session_id: str, payload: BranchSelectionRequest)`. Imported AVEN calls: `get_sqlite_session_store`.
+- `[deeptutor/api/routers/sessions.py:delete_turn_by_message]`: `async delete_turn_by_message(session_id: str, message_id: int)`. Imported AVEN calls: `get_attachment_store`, `get_sqlite_session_store`.
+- `[deeptutor/api/routers/sessions.py:record_quiz_results]`: `async record_quiz_results(session_id: str, payload: QuizResultsRequest)`. Imported AVEN calls: `get_sqlite_session_store`.
 
 ### Local schema / class surface
 
@@ -83,9 +142,17 @@ These rules come from class-validator bodies as well as Field declarations. Cond
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.workspace`, `deeptutor.app.container`, `deeptutor.core.turn_request`, `deeptutor.learning.storage`, `deeptutor.reading.catalog_store`, `deeptutor.response_languages`, `deeptutor.services.chat_hints`, `deeptutor.services.courses`, `deeptutor.services.session`, `deeptutor.services.session.organization`, `deeptutor.services.session.provider_response_state`, `deeptutor.services.session.search`, `deeptutor.services.storage.attachment_store`, `deeptutor.services.task_board`, `deeptutor.services.workspace`, `deeptutor.services.workspace.activity`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.navigation`, `deeptutor.services.workspace.session_move`, `deeptutor.video_learning.reading_migration`, `deeptutor.video_learning.service`.
+- Direct AVEN imports: `deeptutor.api.routers.workspace`, `deeptutor.app.container`, `deeptutor.core.turn_request`, `deeptutor.learning.storage`, `deeptutor.reading.catalog_store`, `deeptutor.response_languages`, `deeptutor.services.chat_hints`, `deeptutor.services.courses`, `deeptutor.services.session`, `deeptutor.services.session.organization`, `deeptutor.services.session.provider_response_state`, `deeptutor.services.session.search`, `deeptutor.services.storage.attachment_store`, `deeptutor.services.task_board`, `deeptutor.services.workspace`, `deeptutor.services.workspace.activity`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.navigation`, `deeptutor.services.workspace.session_move`, `deeptutor.video_learning.reading_migration`, `deeptutor.video_learning.service`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/sessions`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
+
+### Explorations (PR1)
+
+- `GET /api/sessions/{session_id}/explorations` (`[deeptutor/api/routers/sessions.py:list_session_explorations]`, response `list[ExplorationThread]`).
+  - It returns 404 for an unknown session, and `[]` when `lesson_experience.explorations` is off.
+  - Otherwise it calls `[deeptutor/services/session/explorations.py:list_explorations]`. That returns the direct `selection_tutor` children carrying `preferences.exploration_anchor`, each with an `anchor_state` of `source_present`, `source_deleted`, `ungrounded` or `source_unverified`.
+  - The server never reports a thread as confirmed `ok`. For `source_present`, the browser decides between `ok` and `off_branch` from the path it renders.
+- `PATCH /api/sessions/{session_id}/lesson-mode` (body `{"enabled": bool}`, PR2) writes `preferences.lesson_mode` and returns `{session}`; 404 for an unknown session. The server ignores the preference unless `lesson_experience.reader` is on (owner decision OD1: per-session, internal only).
 
 ## Invariants
 

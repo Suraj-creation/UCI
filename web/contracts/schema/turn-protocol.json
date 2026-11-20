@@ -3,6 +3,15 @@
     "ActiveTurnInfo": {
       "additionalProperties": false,
       "properties": {
+        "execution_kind": {
+          "default": "conversation",
+          "enum": [
+            "conversation",
+            "explanation_narration"
+          ],
+          "title": "Execution Kind",
+          "type": "string"
+        },
         "owner_id": {
           "default": "",
           "title": "Owner Id",
@@ -216,6 +225,188 @@
       "title": "ErrorEnvelope",
       "type": "object"
     },
+    "ExplanationIntent": {
+      "additionalProperties": false,
+      "description": "Opt-in admission ownership; it does not activate lesson/audio behavior.",
+      "properties": {
+        "epoch": {
+          "minimum": 1,
+          "title": "Epoch",
+          "type": "integer"
+        },
+        "experience_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Experience Id",
+          "type": "string"
+        },
+        "intent_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Intent Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "experience_id",
+        "intent_id",
+        "epoch"
+      ],
+      "title": "ExplanationIntent",
+      "type": "object"
+    },
+    "ExplanationRequest": {
+      "additionalProperties": false,
+      "description": "Stored target references only: source text is always resolved server-side.",
+      "properties": {
+        "answer_branch_leaf_message_id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answer Branch Leaf Message Id"
+        },
+        "answer_message_id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answer Message Id"
+        },
+        "answer_revision": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answer Revision"
+        },
+        "answer_turn_id": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answer Turn Id"
+        },
+        "branch_leaf_message_id": {
+          "exclusiveMinimum": 0,
+          "title": "Branch Leaf Message Id",
+          "type": "integer"
+        },
+        "delivery_role": {
+          "default": "full",
+          "enum": [
+            "full",
+            "recap",
+            "clarification"
+          ],
+          "title": "Delivery Role",
+          "type": "string"
+        },
+        "language": {
+          "maxLength": 30,
+          "minLength": 1,
+          "title": "Language",
+          "type": "string"
+        },
+        "prompt_version": {
+          "const": "narration-v1",
+          "default": "narration-v1",
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "question_message_id": {
+          "exclusiveMinimum": 0,
+          "title": "Question Message Id",
+          "type": "integer"
+        },
+        "source_message_id": {
+          "exclusiveMinimum": 0,
+          "title": "Source Message Id",
+          "type": "integer"
+        },
+        "source_revision": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Source Revision",
+          "type": "string"
+        },
+        "source_session_id": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Session Id"
+        },
+        "target_kind": {
+          "default": "home_unit",
+          "enum": [
+            "home_unit",
+            "exploration_answer"
+          ],
+          "title": "Target Kind",
+          "type": "string"
+        },
+        "unit_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Unit Hash",
+          "type": "string"
+        },
+        "unit_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Unit Id",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_message_id",
+        "source_revision",
+        "unit_id",
+        "unit_hash",
+        "branch_leaf_message_id",
+        "question_message_id",
+        "language"
+      ],
+      "title": "ExplanationRequest",
+      "type": "object"
+    },
     "LLMSelection": {
       "additionalProperties": false,
       "properties": {
@@ -233,6 +424,28 @@
         "model_id"
       ],
       "title": "LLMSelection",
+      "type": "object"
+    },
+    "LessonContinue": {
+      "additionalProperties": false,
+      "description": "The learner pressed Continue under this stretch (spec/egm design TP4.4).\n\nIgnored unless ``lesson_experience.generation`` is on. The id is opaque:\nSQLite rowids are integers, PocketBase ids are strings.",
+      "properties": {
+        "stretch_message_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Stretch Message Id"
+        }
+      },
+      "required": [
+        "stretch_message_id"
+      ],
+      "title": "LessonContinue",
       "type": "object"
     },
     "MasteryCardAnswer": {
@@ -288,6 +501,116 @@
         "question_id"
       ],
       "title": "MasteryCardSkip",
+      "type": "object"
+    },
+    "NarrationModelBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "model_id": {
+          "title": "Model Id",
+          "type": "string"
+        },
+        "profile_id": {
+          "title": "Profile Id",
+          "type": "string"
+        },
+        "reasoning_effort": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reasoning Effort"
+        }
+      },
+      "required": [
+        "profile_id",
+        "model_id"
+      ],
+      "title": "NarrationModelBinding",
+      "type": "object"
+    },
+    "NarrationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "delivery_role": {
+          "enum": [
+            "full",
+            "recap",
+            "clarification"
+          ],
+          "title": "Delivery Role",
+          "type": "string"
+        },
+        "finish_reason": {
+          "const": "stop",
+          "title": "Finish Reason",
+          "type": "string"
+        },
+        "language": {
+          "title": "Language",
+          "type": "string"
+        },
+        "model_binding": {
+          "$ref": "#/$defs/NarrationModelBinding"
+        },
+        "narration_revision": {
+          "title": "Narration Revision",
+          "type": "string"
+        },
+        "narration_turn_id": {
+          "title": "Narration Turn Id",
+          "type": "string"
+        },
+        "prompt_version": {
+          "const": "narration-v1",
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "script": {
+          "title": "Script",
+          "type": "string"
+        },
+        "script_hash": {
+          "title": "Script Hash",
+          "type": "string"
+        },
+        "target_revision": {
+          "title": "Target Revision",
+          "type": "string"
+        },
+        "usage": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Usage",
+          "type": "object"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "narration_turn_id",
+        "target_revision",
+        "narration_revision",
+        "delivery_role",
+        "script",
+        "script_hash",
+        "language",
+        "prompt_version",
+        "model_binding",
+        "finish_reason",
+        "usage"
+      ],
+      "title": "NarrationResult",
       "type": "object"
     },
     "NotebookReference": {
@@ -428,9 +751,23 @@
     "ProtocolErrorEvent": {
       "additionalProperties": false,
       "properties": {
+        "client_submission_id": {
+          "default": "",
+          "title": "Client Submission Id",
+          "type": "string"
+        },
         "error_code": {
           "minLength": 1,
           "title": "Error Code",
+          "type": "string"
+        },
+        "execution_kind": {
+          "default": "conversation",
+          "enum": [
+            "conversation",
+            "explanation_narration"
+          ],
+          "title": "Execution Kind",
           "type": "string"
         },
         "message": {
@@ -579,6 +916,15 @@
     "ResumeTurnCommand": {
       "additionalProperties": false,
       "properties": {
+        "execution_kind": {
+          "default": "conversation",
+          "enum": [
+            "conversation",
+            "explanation_narration"
+          ],
+          "title": "Execution Kind",
+          "type": "string"
+        },
         "protocol_version": {
           "const": "2.0",
           "title": "Protocol Version",
@@ -933,6 +1279,28 @@
           "default": null,
           "title": "Course Id"
         },
+        "explanation_intent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanationIntent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "explanation_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanationRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "followup_question_context": {
           "anyOf": [
             {
@@ -971,6 +1339,38 @@
           ],
           "default": null,
           "title": "Language"
+        },
+        "learning_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "quiet",
+                "interactive"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Learning Mode"
+        },
+        "lesson_continue": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LessonContinue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lesson_start": {
+          "default": false,
+          "title": "Lesson Start",
+          "type": "boolean"
         },
         "llm_selection": {
           "anyOf": [
@@ -1534,6 +1934,15 @@
           "title": "After Seq",
           "type": "integer"
         },
+        "execution_kind": {
+          "default": "conversation",
+          "enum": [
+            "conversation",
+            "explanation_narration"
+          ],
+          "title": "Execution Kind",
+          "type": "string"
+        },
         "protocol_version": {
           "const": "2.0",
           "title": "Protocol Version",
@@ -1877,6 +2286,9 @@
       "title": "Minimum Web Protocol Version",
       "type": "string"
     },
+    "narration_result": {
+      "$ref": "#/$defs/NarrationResult"
+    },
     "protocol_version": {
       "const": "2.0",
       "default": "2.0",
@@ -1919,7 +2331,8 @@
     "runtime_status",
     "session_summary",
     "session_detail",
-    "error"
+    "error",
+    "narration_result"
   ],
   "title": "TurnProtocolDocument",
   "type": "object"

@@ -1,3 +1,4 @@
+import { withSessionStorage } from '@/shared/storage'
 import type {
   SchemaArtifactReference as ArtifactReference,
   SchemaMemoryEnvelope as Envelope,
@@ -138,7 +139,7 @@ export function recoveryKey(owner: BrowserOwner, epoch: string | null, id: strin
 
 export function savedRecovery(key: string): Recovery | null {
   try {
-    const value: unknown = JSON.parse(window.sessionStorage.getItem(key) ?? 'null')
+    const value: unknown = JSON.parse(withSessionStorage(storage => storage.getItem(key)) ?? 'null')
     return isRecovery(value) ? value : null
   } catch {
     return null
@@ -147,8 +148,8 @@ export function savedRecovery(key: string): Recovery | null {
 
 export function saveRecovery(key: string, value: Recovery | null) {
   try {
-    if (value) window.sessionStorage.setItem(key, JSON.stringify(value))
-    else window.sessionStorage.removeItem(key)
+    if (value) withSessionStorage(storage => storage.setItem(key, JSON.stringify(value)))
+    else withSessionStorage(storage => storage.removeItem(key))
   } catch {
     // Restricted browser storage still permits in-page receipt recovery.
   }

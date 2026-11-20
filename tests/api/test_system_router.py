@@ -58,7 +58,7 @@ def _update_result() -> VersionCheckResult:
         current_version="1.6.1",
         release=ReleaseInfo(
             version="1.7.0",
-            name="DeepTutor 1.7",
+            name="AVEN 1.7",
             published_at="2026-08-30T00:00:00Z",
             url="https://github.com/HKUDS/DeepTutor/releases/tag/v1.7.0",
             excerpt="A stable release.",

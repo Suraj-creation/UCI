@@ -1,0 +1,74 @@
+{
+  "v": 1,
+  "type": "deliberate instrumented exact-source diagnostic; not a teaching journey",
+  "authority": "Broad user instruction to fix remaining I8 tasks; coordinator authorizes one new information-gathering operation. No claim of explicit numeric user approval.",
+  "approvedNewLogicalStarts": 1,
+  "priorLogicalStarts": 19,
+  "approvedCumulativeLogicalStarts": 20,
+  "priorWireAttempts": 44,
+  "cumulativeOriginalOutputBaseline": 0,
+  "priorSettledOutputTokens": 4815,
+  "cumulativeAccountOutputTokenStop": 30000,
+  "noAutomaticOuterReruns": true,
+  "explicitResumeActions": 1,
+  "requiredSilentRestoreMs": 4200,
+  "target": {
+    "topic": "L10",
+    "rootSessionId": "unified_1793540771943_62340505",
+    "sourceMessageId": 18,
+    "sourceSHA256": "b3688315db9b67eec4b387bb7fda5d94c7461d52fe24d659722819d6f5a32fa2",
+    "questionMessageId": 17,
+    "unit": {
+      "id": "1-89e244dd",
+      "start": 0,
+      "end": 747,
+      "kind": "section"
+    },
+    "exactOriginalRequest": {
+      "v": 1,
+      "source_message_id": 18,
+      "source_revision": "b3688315db9b67eec4b387bb7fda5d94c7461d52fe24d659722819d6f5a32fa2",
+      "unit_id": "1-89e244dd",
+      "unit_hash": "89e244dde6043febd91cc0bab3ef8a1ffcff492f53ec67ccc984a6af05c958b9",
+      "branch_leaf_message_id": 18,
+      "question_message_id": 17,
+      "language": "en",
+      "prompt_version": "narration-v1",
+      "delivery_role": "full"
+    },
+    "failedDerivedTurnId": "turn_63f457e6b09c44868d18e779390f9542"
+  },
+  "instrumentation": {
+    "endpoint": "/__i8__/format-status",
+    "mode": "faithful-completion-receipt-observer",
+    "maxReceipts": 2,
+    "maxTurns": 1,
+    "sourceSHA256": "e7088c6a043e8f7952ce53abffa5de57cc7d2e48e4ad71bee6eb1cd07ee22ab3",
+    "modulePath": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\i8_format_diagnostic_server.py",
+    "privateCaptureReadByProbe": false
+  },
+  "frozenSummarySHA256": "da73d554c81de2935f95eb10c7e9a4328f2730c51720d52dbdcab9e8b9034a57",
+  "priorLinks": {
+    "quality-real-20261101": {
+      "run-plan.json": "e9253bbd78e8ffe23378e803ba4e8f99f3b2700e2bc87b33522e5f78662b0b15",
+      "manifest.json": "ad493e3606d6344f582ce2b3a73514bc1455cfc9d1912e1f572ef34d4599643d",
+      "usage-after-stop.json": "05700b54080c49263ee0c6b3bcc86c69c9f7164108d978daff6520b74cacaeef"
+    },
+    "quality-real-busy-fixed": {
+      "run-plan.json": "3a69f6c9759f1288590ef38817f6d95c0cf58b2af22382e4e88cea3ad0ee110e",
+      "manifest.json": "cee1f7890f547e318e2c72a5a82620c904cfbfe859aaac6487d7006932259adb",
+      "usage-after-stop.json": "98a0a479caf0345c5f46fa846936079e08d7adc68ae5dcef6fa0a0eb2f4879af"
+    },
+    "quality-real-continuation": {
+      "run-plan.json": "9315501ae32b1f12ac572ad7df92ee4c280916501d3b3e995826d15307335fd0",
+      "manifest.json": "b6956f088dd71f39fa3a3fc343146d1d118596a5d6184706db99b32ca60a27b8",
+      "usage-after-stop.json": "c34a31ecec19d4906b5ef6d9ecb997090e45b6ffb0e24ee85f6ea5c306b8e8ac"
+    }
+  },
+  "codeSHA256": {
+    "probe-format.mjs": "013784e788d607056bd8ba8617b5bd39d495d4e240ca88c00aa5e493707bddae",
+    "browser-common.mjs": "c7745a075d807fa6f6051777d13d018c231b652d7c45a018cf36cbde9cdc02ef",
+    "continuation-accounting.mjs": "4e14a0cecf72fb321a4709a418bb9af03f212dd2ea1c8916336b393df48ef6f1"
+  },
+  "transport": "declared silent PCM/native Audio; no physical speech or quality-pass claim"
+}

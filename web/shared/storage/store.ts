@@ -14,6 +14,11 @@ export interface StorageLike {
   key(index: number): string | null;
 }
 
+/** Run a session storage operation and let the caller handle storage failures. */
+export function withSessionStorage<T>(operation: (storage: StorageLike) => T): T {
+  return operation(window.sessionStorage);
+}
+
 export interface StorageEventLike {
   key: string | null;
   newValue: string | null;

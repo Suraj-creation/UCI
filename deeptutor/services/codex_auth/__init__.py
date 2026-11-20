@@ -1,4 +1,4 @@
-"""Independent OpenAI Codex OAuth support for DeepTutor."""
+"""Independent OpenAI Codex OAuth support for AVEN."""
 
 from .contracts import (
     CatalogSnapshot,

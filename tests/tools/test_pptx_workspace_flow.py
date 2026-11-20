@@ -16,7 +16,9 @@ from deeptutor.tools.workspace import WorkspacePresentTool
 
 def test_pptx_skill_teaches_only_unified_exec_and_logical_output_paths() -> None:
     root = Path(__file__).parents[2]
-    skill = (root / "deeptutor" / "skills" / "builtin" / "pptx" / "SKILL.md").read_text()
+    skill = (root / "deeptutor" / "skills" / "builtin" / "pptx" / "SKILL.md").read_text(
+        encoding="utf-8"
+    )
 
     for removed_tool in ("code_execution", "run_code", "code_execute"):
         assert removed_tool not in skill
@@ -35,8 +37,8 @@ def test_pptx_skill_teaches_only_unified_exec_and_logical_output_paths() -> None
 def test_pptx_dependency_is_packaged_for_pip_source_and_docker_runner() -> None:
     root = Path(__file__).parents[2]
 
-    assert '"python-pptx>=1.0.0"' in (root / "pyproject.toml").read_text()
-    assert "python-pptx" in (root / "Dockerfile.runner").read_text()
+    assert '"python-pptx>=1.0.0"' in (root / "pyproject.toml").read_text(encoding="utf-8")
+    assert "python-pptx" in (root / "Dockerfile.runner").read_text(encoding="utf-8")
 
 
 @pytest.mark.asyncio
@@ -90,13 +92,13 @@ async def test_real_pptx_exec_stays_in_outputs_and_is_presented(
             "import zipfile\n"
             "prs = Presentation()\n"
             "slide = prs.slides.add_slide(prs.slide_layouts[0])\n"
-            "slide.shapes.title.text = 'DeepTutor PPTX smoke test'\n"
+            "slide.shapes.title.text = 'AVEN PPTX smoke test'\n"
             "slide.placeholders[1].text = 'Generated through unified exec'\n"
             "path = 'deeptutor_smoke.pptx'\n"
             "prs.save(path)\n"
             "reopened = Presentation(path)\n"
             "assert len(reopened.slides) == 1\n"
-            "assert reopened.slides[0].shapes.title.text == 'DeepTutor PPTX smoke test'\n"
+            "assert reopened.slides[0].shapes.title.text == 'AVEN PPTX smoke test'\n"
             "with zipfile.ZipFile(path) as package:\n"
             "    assert 'ppt/presentation.xml' in package.namelist()\n"
             "print('verified deeptutor_smoke.pptx')\n"
@@ -185,5 +187,5 @@ async def test_real_pptx_exec_stays_in_outputs_and_is_presented(
         }
     ]
     await fill_preview_text(preview_attachments)
-    assert "DeepTutor PPTX smoke test" in preview_attachments[0]["extracted_text"]
+    assert "AVEN PPTX smoke test" in preview_attachments[0]["extracted_text"]
     assert "Verified revision" in preview_attachments[0]["extracted_text"]

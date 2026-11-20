@@ -34,12 +34,34 @@ export type ClientSubmissionId = string | null;
 export type ConsultPartnerId = string | null;
 export type Content = string;
 export type CourseId = string | null;
+export type Epoch = number;
+export type ExperienceId = string;
+export type IntentId = string;
+export type AnswerBranchLeafMessageId = number | null;
+export type AnswerMessageId = number | null;
+export type AnswerRevision = string | null;
+export type AnswerTurnId = string | null;
+export type BranchLeafMessageId = number;
+export type DeliveryRole = "full" | "recap" | "clarification";
+export type Language = string;
+export type PromptVersion = "narration-v1";
+export type QuestionMessageId = number;
+export type SourceMessageId = number;
+export type SourceRevision = string;
+export type SourceSessionId = string | null;
+export type TargetKind = "home_unit" | "exploration_answer";
+export type UnitHash = string;
+export type UnitId = string;
+export type V = 1;
 export type FollowupQuestionContext = {
   [k: string]: unknown;
 } | null;
 export type HistoryReferences = string[];
 export type KnowledgeBases = string[];
-export type Language = string | null;
+export type Language1 = string | null;
+export type LearningMode = ("quiet" | "interactive") | null;
+export type StretchMessageId = number | string;
+export type LessonStart = boolean;
 export type ModelId = string;
 export type ProfileId = string;
 export type Answers = {
@@ -95,6 +117,7 @@ export type Type1 = "message" | "start_turn";
 export type WorkspaceId = string | null;
 export type WorkspaceMode = string | null;
 export type AfterSeq = number;
+export type ExecutionKind = "conversation" | "explanation_narration";
 export type ProtocolVersion1 = "2.0";
 export type TurnId = string;
 export type Type2 = "subscribe_turn";
@@ -102,6 +125,7 @@ export type AfterSeq1 = number;
 export type ProtocolVersion2 = "2.0";
 export type SessionId1 = string;
 export type Type3 = "subscribe_session";
+export type ExecutionKind1 = "conversation" | "explanation_narration";
 export type ProtocolVersion3 = "2.0";
 export type Seq = number;
 export type TurnId1 = string;
@@ -140,6 +164,19 @@ export type ErrorCode = string;
 export type Message = string;
 export type Retryable = boolean;
 export type MinimumWebProtocolVersion = "2.0";
+export type DeliveryRole1 = "full" | "recap" | "clarification";
+export type FinishReason = "stop";
+export type Language2 = string;
+export type ModelId1 = string;
+export type ProfileId1 = string;
+export type ReasoningEffort = string | null;
+export type NarrationRevision = string;
+export type NarrationTurnId = string;
+export type PromptVersion1 = "narration-v1";
+export type Script = string;
+export type ScriptHash = string;
+export type TargetRevision = string;
+export type V1 = 1;
 export type ProtocolVersion11 = "2.0";
 export type CoordinationMode = "memory" | "redis";
 export type LeaderHealthy = boolean | null;
@@ -189,6 +226,7 @@ export type StreamEventType =
   | "session_meta"
   | "wait_for_input"
   | "done";
+export type ExecutionKind2 = "conversation" | "explanation_narration";
 export type OwnerId = string;
 export type ProtocolVersion14 = "2.0";
 export type Status = TurnQueryState | "none";
@@ -218,7 +256,9 @@ export type Message1 = string;
 export type ProtocolVersion16 = "2.0";
 export type TurnId8 = string;
 export type Type14 = "command_ack";
+export type ClientSubmissionId1 = string;
 export type ErrorCode2 = string;
+export type ExecutionKind3 = "conversation" | "explanation_narration";
 export type Message2 = string;
 export type ProtocolVersion17 = "2.0";
 export type Retryable1 = boolean;
@@ -268,6 +308,7 @@ export interface TurnProtocolDocument {
   client_command: ClientCommand;
   error: ErrorEnvelope;
   minimum_web_protocol_version?: MinimumWebProtocolVersion;
+  narration_result: NarrationResult;
   protocol_version?: ProtocolVersion11;
   runtime_status: RuntimeStatus;
   server_event: ServerEvent;
@@ -289,10 +330,15 @@ export interface StartTurnCommand {
   consult_partner_id?: ConsultPartnerId;
   content: Content;
   course_id?: CourseId;
+  explanation_intent?: ExplanationIntent | null;
+  explanation_request?: ExplanationRequest | null;
   followup_question_context?: FollowupQuestionContext;
   history_references?: HistoryReferences;
   knowledge_bases?: KnowledgeBases;
-  language?: Language;
+  language?: Language1;
+  learning_mode?: LearningMode;
+  lesson_continue?: LessonContinue | null;
+  lesson_start?: LessonStart;
   llm_selection?: LLMSelection | null;
   mastery_answer?: MasteryCardAnswer | null;
   mastery_path_id?: MasteryPathId;
@@ -352,6 +398,53 @@ export interface BookReference {
 }
 export interface Config {
   [k: string]: unknown;
+}
+/**
+ * Opt-in admission ownership; it does not activate lesson/audio behavior.
+ *
+ * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
+ * via the `definition` "ExplanationIntent".
+ */
+export interface ExplanationIntent {
+  epoch: Epoch;
+  experience_id: ExperienceId;
+  intent_id: IntentId;
+}
+/**
+ * Stored target references only: source text is always resolved server-side.
+ *
+ * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
+ * via the `definition` "ExplanationRequest".
+ */
+export interface ExplanationRequest {
+  answer_branch_leaf_message_id?: AnswerBranchLeafMessageId;
+  answer_message_id?: AnswerMessageId;
+  answer_revision?: AnswerRevision;
+  answer_turn_id?: AnswerTurnId;
+  branch_leaf_message_id: BranchLeafMessageId;
+  delivery_role?: DeliveryRole;
+  language: Language;
+  prompt_version?: PromptVersion;
+  question_message_id: QuestionMessageId;
+  source_message_id: SourceMessageId;
+  source_revision: SourceRevision;
+  source_session_id?: SourceSessionId;
+  target_kind?: TargetKind;
+  unit_hash: UnitHash;
+  unit_id: UnitId;
+  v?: V;
+}
+/**
+ * The learner pressed Continue under this stretch (spec/egm design TP4.4).
+ *
+ * Ignored unless ``lesson_experience.generation`` is on. The id is opaque:
+ * SQLite rowids are integers, PocketBase ids are strings.
+ *
+ * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
+ * via the `definition` "LessonContinue".
+ */
+export interface LessonContinue {
+  stretch_message_id: StretchMessageId;
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
@@ -431,6 +524,7 @@ export interface TimedMediaViewport {
  */
 export interface SubscribeTurnCommand {
   after_seq?: AfterSeq;
+  execution_kind?: ExecutionKind;
   protocol_version: ProtocolVersion1;
   turn_id: TurnId;
   type?: Type2;
@@ -450,6 +544,7 @@ export interface SubscribeSessionCommand {
  * via the `definition` "ResumeTurnCommand".
  */
 export interface ResumeTurnCommand {
+  execution_kind?: ExecutionKind1;
   protocol_version: ProtocolVersion3;
   seq?: Seq;
   turn_id: TurnId1;
@@ -548,6 +643,36 @@ export interface ErrorEnvelope {
 }
 /**
  * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
+ * via the `definition` "NarrationResult".
+ */
+export interface NarrationResult {
+  delivery_role: DeliveryRole1;
+  finish_reason: FinishReason;
+  language: Language2;
+  model_binding: NarrationModelBinding;
+  narration_revision: NarrationRevision;
+  narration_turn_id: NarrationTurnId;
+  prompt_version: PromptVersion1;
+  script: Script;
+  script_hash: ScriptHash;
+  target_revision: TargetRevision;
+  usage: Usage;
+  v?: V1;
+}
+/**
+ * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
+ * via the `definition` "NarrationModelBinding".
+ */
+export interface NarrationModelBinding {
+  model_id: ModelId1;
+  profile_id: ProfileId1;
+  reasoning_effort?: ReasoningEffort;
+}
+export interface Usage {
+  [k: string]: number;
+}
+/**
+ * This interface was referenced by `TurnProtocolDocument`'s JSON-Schema
  * via the `definition` "RuntimeStatus".
  */
 export interface RuntimeStatus {
@@ -590,6 +715,7 @@ export interface Metadata {
  * via the `definition` "ActiveTurnInfo".
  */
 export interface ActiveTurnInfo {
+  execution_kind?: ExecutionKind2;
   owner_id?: OwnerId;
   protocol_version?: ProtocolVersion14;
   status?: Status;
@@ -623,7 +749,9 @@ export interface CommandAckEvent {
  * via the `definition` "ProtocolErrorEvent".
  */
 export interface ProtocolErrorEvent {
+  client_submission_id?: ClientSubmissionId1;
   error_code: ErrorCode2;
+  execution_kind?: ExecutionKind3;
   message: Message2;
   protocol_version?: ProtocolVersion17;
   retryable?: Retryable1;

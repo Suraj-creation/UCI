@@ -1,6 +1,6 @@
 # Source visuals in knowledge bases
 
-DeepTutor can retain extracted source images when a PDF or EPUB parser emits
+AVEN can retain extracted source images when a PDF or EPUB parser emits
 image files. The KB stores verified parser-extracted PNG, JPEG, GIF, or WebP
 bytes with a deterministic asset ID, document hash, parser identity, source
 locator, caption and nearby text. Structured parser blocks also preserve a page
@@ -136,7 +136,7 @@ image or arbitrary prose answer.
 
 ## Token estimates for image requests
 
-When the provider returns usage, DeepTutor uses those reported counters. When
+When the provider returns usage, AVEN uses those reported counters. When
 usage is absent, the conversation statistics are marked as estimates. The
 fallback counts serialized text at roughly 3.5 characters per token and adds
 1,024 tokens per structured image block. It excludes image URLs and Base64

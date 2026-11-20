@@ -1,0 +1,246 @@
+{
+  "v": 1,
+  "experimentVersion": "remaining-three-partial-evaluation-with-faithful-observer",
+  "approvedLogicalOperations": 18,
+  "existingHardLogicalCeiling": 44,
+  "outputTokenStop": 30000,
+  "provenance": {
+    "allStages": "Initial TCP ordinary source completed (119 output plus8 title); its first derived start was rejected before admission, with historical reason uncaptured. Post-busy-fix TCP/photosynthesis completed; Bayes and vectors failed strict preparation; Bayes explicit Resume and vector instrumented diagnostic also failed. Final selected math/code journeys are fresh sources after the prompt-boundary fix, not recovery of those prior sources. The first post-JSON-fix fresh Bayes attempt also failed strict preparation; it is carried incomplete. This remaining-only experiment attempts vectors/recursion/SQL once each; missing rich scripts or journeys remain unrateable, never a six-topic quality pass.",
+    "L05": {
+      "acceptedStage": "post-busy-fix experiment, carried unchanged",
+      "earlierExperimentIncomplete": true,
+      "cleanOverallFirstAttempt": false
+    },
+    "L13": {
+      "acceptedStage": "post-busy-fix experiment, carried unchanged"
+    },
+    "L06": {
+      "acceptedStage": "no accepted rich journey: latest post-JSON-fix Bayes incomplete, carried unchanged",
+      "cleanOverallFirstAttempt": false,
+      "priorFailures": [
+        {
+          "turnId": "turn_4980c592f1894338b6bbd928ac320aa3",
+          "classification": "unsupported_format",
+          "source": "read-only exact application-message replay"
+        },
+        {
+          "turnId": "turn_9648a9f0cbdb412880112b7cb5a78867",
+          "classification": "unsupported_format",
+          "explicitResumeActions": 1,
+          "silentRestoreMs": 4210
+        }
+      ],
+      "noExactOldSourceRecoveryClaim": true,
+      "latestFailure": {
+        "rootSessionId": "unified_1793542639268_ea7a3a88",
+        "sourceMessageId": 20,
+        "sourceSHA256": "9c7415309ddcf04edb62e4f02e258b27e1c5d7464566cf9d66d1ad0eae5f0cfc",
+        "turnId": "turn_4cc6f49e37984d66b4f5c1bfb487cbe5",
+        "classification": "unsupported_format"
+      }
+    },
+    "L10": {
+      "acceptedStage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence",
+      "cleanOverallFirstAttempt": false,
+      "priorFailures": [
+        {
+          "turnId": "turn_63f457e6b09c44868d18e779390f9542",
+          "classification": "unsupported_format",
+          "source": "read-only exact application-message replay"
+        },
+        {
+          "turnId": "turn_a3e9767b4c774c4e8b992ed155b2d82b",
+          "classification": "unsupported_format",
+          "diagnosticOnly": true,
+          "explicitResumeActions": 1,
+          "silentRestoreMs": 4300
+        }
+      ],
+      "noExactOldSourceRecoveryClaim": true
+    },
+    "L07": {
+      "acceptedStage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence"
+    },
+    "L14": {
+      "acceptedStage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence"
+    }
+  },
+  "productionSHA256": {
+    "deeptutor/capabilities/lesson/explainer.py": "23f959461a173ac0dee786597d6bf2fb1e6dee01a0593385614553c49dcc1e30",
+    "deeptutor/capabilities/lesson/prompts/en/narration.md": "4faf8c961fce814e6d48b0861062b38e5a73ae73a0509a6457049b63584be72b",
+    "deeptutor/capabilities/lesson/prompts/zh/narration.md": "3957433e8d7bf579839ba242918fd9c77cd09cc7400660a2950afe7df77b2e4e",
+    "tests/capabilities/test_narration_prompt_boundary.py": "5ebc98ea7a56e08ab04eeee1ce5e011a5ed7739e0eba67128e8f1da8abc8bd55",
+    "spec/backend/capabilities-lesson.md": "587748932da1c6c5d92fbe0771dbd15505553e3420d066122ef3edc8efab21ff"
+  },
+  "approvedCumulativeLogicalOperations": 40,
+  "priorLogicalStarts": 22,
+  "observedLogicalStartsCumulative": 40,
+  "observedWireAttemptsCumulative": 93,
+  "priorExperiment": {
+    "originalDirectory": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\frozen-real-partials-20261101",
+    "settledDirectory": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\frozen-real-final-partial",
+    "evidenceHashes": {
+      "frozen-real-partials-20261101/summary.json": "da73d554c81de2935f95eb10c7e9a4328f2730c51720d52dbdcab9e8b9034a57",
+      "frozen-real-partials-20261101/quality-real-20261101/harness-at-start/browser-common.mjs": "18d075a897085bb0bbccef19a9ff4ed8c4c4598a5d1ecb73ecc5886f86493963",
+      "frozen-real-partials-20261101/quality-real-20261101/harness-at-start/collect-quality.mjs": "d2d3f45ac014a7aa01c4c65568ff8d538299c03778d3d5b06823c0237101e52b",
+      "frozen-real-partials-20261101/quality-real-20261101/harness-at-start/i8_transport_fixture.py": "e3adb0ed5309654064c3512d082c5244e9147954cbcc8fb4d0acefa97c58a177",
+      "frozen-real-partials-20261101/quality-real-20261101/harness-at-start/verification.json": "189b12f092d64faf59c5e3c0a71cbc6180a88bde7314e842518d9df964f352b4",
+      "frozen-real-partials-20261101/quality-real-20261101/L05-failure.png": "4f737557154d311446be03a0a3dcb4f1413dcf5e88d797262b3db9bc36198d8b",
+      "frozen-real-partials-20261101/quality-real-20261101/L05-home-debug.json": "19179d95d236840d7eb502afdb281cf15ac80cd3f5e0fd3ebf75baa861ad4b38",
+      "frozen-real-partials-20261101/quality-real-20261101/L05-home.png": "3fc7e6f19e1961492a7caeb1302bda6ba08bce7121ac2557e408b55ba3233988",
+      "frozen-real-partials-20261101/quality-real-20261101/L05.json": "d0c83e3af559c0a5c500b27f74506de7f0e2a92c8508b404cf3544c006bd152d",
+      "frozen-real-partials-20261101/quality-real-20261101/manifest.json": "ad493e3606d6344f582ce2b3a73514bc1455cfc9d1912e1f572ef34d4599643d",
+      "frozen-real-partials-20261101/quality-real-20261101/run-plan.json": "e9253bbd78e8ffe23378e803ba4e8f99f3b2700e2bc87b33522e5f78662b0b15",
+      "frozen-real-partials-20261101/quality-real-20261101/usage-after-stop.json": "05700b54080c49263ee0c6b3bcc86c69c9f7164108d978daff6520b74cacaeef",
+      "frozen-real-partials-20261101/quality-real-20261101/usage-baseline.json": "ddd94181532eb17b743959b22dbe8f3b7e8f76308188168db65c3f5bab968e5f",
+      "frozen-real-partials-20261101/quality-real-20261101/usage-latest.json": "191ed7f96eb01f8c0f774792f663fc6095f0c6641ebad840806f08883bebaf90",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/harness-at-start/browser-common.mjs": "5e92744f6dc2d5448cc18313d7f23d5a18ad0a3f45d2982d946a46153db4af2a",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/harness-at-start/collect-quality.mjs": "dc604268e2b1d9f526dc3b588e2d4d5eea0e8e7c73871d2c618b8d4864dae78b",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/harness-at-start/i8_transport_fixture.py": "e3adb0ed5309654064c3512d082c5244e9147954cbcc8fb4d0acefa97c58a177",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/harness-at-start/verification.json": "4376d2d3add9d624aa991bc1fdd339ec4df713d283a5c8c00137cfc0cd90d776",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L05-home-debug.json": "f012586be3ba7f86013e908b3df99fc1010dca35291a8f2ca4ec2c078e621430",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L05-home.png": "edbf315ac654c84b2e0266a52ae89e19aaa9171be1954d8cda46b527f361a4d2",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L05.json": "43e5871559f85e6de7f02deb337d957a6a5bfd621e82a7a040e64c22db63f5eb",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L06-derived-error-replay.json": "c8527ff7be2c144311a3b126377fff35cda2c6c5e1c0ba1a77af7f81f168a88d",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L06-failure.png": "d4a09443f8026c00b684bbf04477b531e803f0d4e41c53775e1152dd3abb8143",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L06-home-debug.json": "befbe823f52a095b5cdf8b711a760282a16b192ca780f89173c5699b8febe7c5",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L06-home.png": "40039bc038d8a9250c399fbfb40db6797297dc1822b1cb0394583e8b65bfcb75",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L06.json": "29b0365b15d70e05b1324c8223e86a438255a1410794e2a7188e9d448b1de903",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L13-home-debug.json": "61cc21692d9e1c10b63fe10d30983f65ed4789f36037205d27a4a0a3f620c3c0",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L13-home.png": "2af3fa9cc7d35e7fbfa380ae82b26cde4372016d1f91054ba7ffc2050900404b",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/L13.json": "0284145159f8f2d4c299eab1967612114335f3ad1985ef8ad944a704085c2923",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/manifest.json": "cee1f7890f547e318e2c72a5a82620c904cfbfe859aaac6487d7006932259adb",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/run-plan.json": "3a69f6c9759f1288590ef38817f6d95c0cf58b2af22382e4e88cea3ad0ee110e",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/usage-after-stop.json": "98a0a479caf0345c5f46fa846936079e08d7adc68ae5dcef6fa0a0eb2f4879af",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/usage-baseline.json": "ddd94181532eb17b743959b22dbe8f3b7e8f76308188168db65c3f5bab968e5f",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/usage-entry-snapshot.json": "7d2f77478019a7e6f8adc4c36e5ef638acb95d05a1c2d17d90abdd54ecbc5f1c",
+      "frozen-real-partials-20261101/quality-real-busy-fixed/usage-latest.json": "4ad9dcc709848a896c37bf6d27ee17aa442f179cf58f9333ff8945dd73300607",
+      "frozen-real-partials-20261101/quality-real-continuation/harness-at-start/browser-common.mjs": "c7745a075d807fa6f6051777d13d018c231b652d7c45a018cf36cbde9cdc02ef",
+      "frozen-real-partials-20261101/quality-real-continuation/harness-at-start/collect-quality.mjs": "09025fedca58d28486e2775f0ccecb2806054d769f19e50000d3efa06b621376",
+      "frozen-real-partials-20261101/quality-real-continuation/harness-at-start/continuation-accounting.mjs": "4e14a0cecf72fb321a4709a418bb9af03f212dd2ea1c8916336b393df48ef6f1",
+      "frozen-real-partials-20261101/quality-real-continuation/harness-at-start/i8_transport_fixture.py": "e3adb0ed5309654064c3512d082c5244e9147954cbcc8fb4d0acefa97c58a177",
+      "frozen-real-partials-20261101/quality-real-continuation/harness-at-start/verification.json": "4972ec57f847cbdc981793de695bba17ef6bd3a762cb2ffc0fa8725dfb923205",
+      "frozen-real-partials-20261101/quality-real-continuation/L05.json": "43e5871559f85e6de7f02deb337d957a6a5bfd621e82a7a040e64c22db63f5eb",
+      "frozen-real-partials-20261101/quality-real-continuation/L06-failure.png": "9b75b81a6ac5cba0ac1e84375bcff8d6ef0b9e7e4355d9910db2d4acd26d9b99",
+      "frozen-real-partials-20261101/quality-real-continuation/L06-home-debug.json": "a5e109aaa61b07d448dee852d51daf2e857cc28e650a5fb7c266843629896583",
+      "frozen-real-partials-20261101/quality-real-continuation/L06-home.png": "1c7059d4af3ab069c9bf1fd1d149e6f7263ce600654a125cab97f631936175b2",
+      "frozen-real-partials-20261101/quality-real-continuation/L06.json": "ace013d6b4c6ab4f0a0f0aa4fcc2ff017c9719f1261ed0d5dd03c6fddf5bed28",
+      "frozen-real-partials-20261101/quality-real-continuation/L10-derived-error-replay.json": "ebcad04e66a922b3df33b487550bad3bf36cda2b08b22f42f9aa7b556684abdc",
+      "frozen-real-partials-20261101/quality-real-continuation/L10-failure.png": "a24bfc8265c4809651ec4a65ea7e9865cff70b1a855239298c10824c7eb5924e",
+      "frozen-real-partials-20261101/quality-real-continuation/L10-home-debug.json": "7826eb28a667c75664376db75dd479b0f22e61e32f826b0be69d838182235317",
+      "frozen-real-partials-20261101/quality-real-continuation/L10-home.png": "4d5c52bdb7a0a84e824a36b1d7d4a6a1afd61877e18471bf77d1b0d302d0b72a",
+      "frozen-real-partials-20261101/quality-real-continuation/L10.json": "f73a8750c7c959746c04d0782a4fc9034e2cbdacf1ac78105556004308a76085",
+      "frozen-real-partials-20261101/quality-real-continuation/L13.json": "0284145159f8f2d4c299eab1967612114335f3ad1985ef8ad944a704085c2923",
+      "frozen-real-partials-20261101/quality-real-continuation/manifest.json": "b6956f088dd71f39fa3a3fc343146d1d118596a5d6184706db99b32ca60a27b8",
+      "frozen-real-partials-20261101/quality-real-continuation/run-plan.json": "9315501ae32b1f12ac572ad7df92ee4c280916501d3b3e995826d15307335fd0",
+      "frozen-real-partials-20261101/quality-real-continuation/usage-after-stop.json": "c34a31ecec19d4906b5ef6d9ecb997090e45b6ffb0e24ee85f6ea5c306b8e8ac",
+      "frozen-real-partials-20261101/quality-real-continuation/usage-baseline.json": "ddd94181532eb17b743959b22dbe8f3b7e8f76308188168db65c3f5bab968e5f",
+      "frozen-real-partials-20261101/quality-real-continuation/usage-entry-snapshot.json": "0dbf48f7177885cc7c5a9ad157a331e8a1b1f92cdf36bf7f5ca2b3e7f721989f",
+      "frozen-real-partials-20261101/quality-real-continuation/usage-latest.json": "2138a4b668bfe05ded6d08e7b9f826c4d4176ebe69c574e32354c2fb6df06869",
+      "frozen-format-diagnostic-vector/summary.json": "4846f08faa14700180992ce641cdb40ea2d4de92af8b0bba7ead324db4c9b983",
+      "frozen-format-diagnostic-vector/diagnostic.json": "efee47e12078fd0ecb1615a9b2189e99e893844cddd25ed58563548f2cb92f12",
+      "frozen-format-diagnostic-vector/manifest.json": "8df75204274e5b50dfbdf2b6e800ccdebb30177cc14b2726d129d3c864fcf1d8",
+      "frozen-format-diagnostic-vector/preflight.json": "ff1c76c6df9fc80a02b46be04c0f099eca5ff287f6b6dadcd5dc905c71bade9c",
+      "frozen-format-diagnostic-vector/run-plan.json": "d7c04fa82ca16c82a023e025a8aaecb40d9c561bf167c466ca56f78baa318690",
+      "frozen-format-diagnostic-vector/usage-after-stop.json": "beec582401111552dcf565026135f89e52efcb2fcedb32431039012b5e723985",
+      "frozen-format-diagnostic-vector/usage-baseline.json": "ddd94181532eb17b743959b22dbe8f3b7e8f76308188168db65c3f5bab968e5f",
+      "frozen-format-diagnostic-vector/usage-entry-snapshot.json": "651eec0f5680b8a12c4312a92b3a7c79ea46c72b806141243abfea8ff0d6d5c6",
+      "frozen-format-diagnostic-vector/harness-at-start/probe-format.mjs": "013784e788d607056bd8ba8617b5bd39d495d4e240ca88c00aa5e493707bddae",
+      "frozen-format-diagnostic-vector/harness-at-start/browser-common.mjs": "c7745a075d807fa6f6051777d13d018c231b652d7c45a018cf36cbde9cdc02ef",
+      "frozen-format-diagnostic-vector/harness-at-start/continuation-accounting.mjs": "4e14a0cecf72fb321a4709a418bb9af03f212dd2ea1c8916336b393df48ef6f1",
+      "frozen-format-diagnostic-vector/harness-at-start/i8_format_diagnostic_server.py": "e7088c6a043e8f7952ce53abffa5de57cc7d2e48e4ad71bee6eb1cd07ee22ab3",
+      "frozen-real-final-partial/summary.json": "62c98ed1ffd42773f03ab0f8ba11872da8d56b78feb393a4df9d4be412251b0a",
+      "frozen-real-final-partial/harness-at-start/collect-final-quality.mjs": "7f652bdb3c632595107a64aabff7e75cafa296e93c7890dc4545edef561a4a78",
+      "frozen-real-final-partial/harness-at-start/final-accounting.mjs": "7bf1ecee284da8daefcf5e1f393f667d4cf5ba00db863314ae3001f5f8a7cdbd",
+      "frozen-real-final-partial/harness-at-start/prepare-final-review.mjs": "3dd99382614314f2b6f56f520b60b04ce235811d598d4b9274d0e95f6c081f98",
+      "frozen-real-final-partial/harness-at-start/browser-common.mjs": "c7745a075d807fa6f6051777d13d018c231b652d7c45a018cf36cbde9cdc02ef",
+      "frozen-real-final-partial/harness-at-start/i8_transport_fixture.py": "e3adb0ed5309654064c3512d082c5244e9147954cbcc8fb4d0acefa97c58a177",
+      "frozen-real-final-partial/production/deeptutor/capabilities/lesson/explainer.py": "23f959461a173ac0dee786597d6bf2fb1e6dee01a0593385614553c49dcc1e30",
+      "frozen-real-final-partial/production/deeptutor/capabilities/lesson/prompts/en/narration.md": "4faf8c961fce814e6d48b0861062b38e5a73ae73a0509a6457049b63584be72b",
+      "frozen-real-final-partial/production/deeptutor/capabilities/lesson/prompts/zh/narration.md": "3957433e8d7bf579839ba242918fd9c77cd09cc7400660a2950afe7df77b2e4e",
+      "frozen-real-final-partial/production/tests/capabilities/test_narration_prompt_boundary.py": "5ebc98ea7a56e08ab04eeee1ce5e011a5ed7739e0eba67128e8f1da8abc8bd55",
+      "frozen-real-final-partial/production/spec/backend/capabilities-lesson.md": "587748932da1c6c5d92fbe0771dbd15505553e3420d066122ef3edc8efab21ff",
+      "frozen-real-final-partial/L05.json": "43e5871559f85e6de7f02deb337d957a6a5bfd621e82a7a040e64c22db63f5eb",
+      "frozen-real-final-partial/L06-failure.png": "b5589d2bb0de7452d35d8e12b0bd9a430b6df3a61d3aa2babffcc124e0870072",
+      "frozen-real-final-partial/L06-home-debug.json": "52d0f95f7464b2ac70a6499a61e27ec8e7d452a4b1cb6e1727643cb9e9b0a968",
+      "frozen-real-final-partial/L06-home.png": "9c6db23abbedb8f94816d82fc4835c7d3faafb2385edec05bb6cc5fc22d6a6f9",
+      "frozen-real-final-partial/L06.json": "078f84496344b87af2b11a5eed640a00b3301779b67eca48766937eb8bad1e4d",
+      "frozen-real-final-partial/L13.json": "0284145159f8f2d4c299eab1967612114335f3ad1985ef8ad944a704085c2923",
+      "frozen-real-final-partial/manifest.json": "b6323833e454a699848d6bebc1aeeaaaec8d71f2b497d05c41a484dc4691d809",
+      "frozen-real-final-partial/run-plan.json": "7f377c379607e9831eff5767adb07caadf8b26b5d588a75ebcb40bd1940d63be",
+      "frozen-real-final-partial/usage-after-stop.json": "1e774ccd7be57e19607d36677308ebac61ab4980987097f426c69d46e84028d4",
+      "frozen-real-final-partial/usage-baseline.json": "ddd94181532eb17b743959b22dbe8f3b7e8f76308188168db65c3f5bab968e5f",
+      "frozen-real-final-partial/usage-entry-snapshot.json": "d3848e09b067286e8442c607b98507173141c0d88e4e387028291bed9391607f",
+      "frozen-real-final-partial/usage-latest.json": "155141127ddf6375d8da5893bf3382a8238b6038aa71a6e5f9b9a62ae80744d0"
+    },
+    "logicalStarts": 22,
+    "wireAttempts": 51,
+    "accountedOutputTokens": 5796
+  },
+  "observedNewTurnOutputTokens": 4309,
+  "noOuterReruns": true,
+  "physicalDelivery": "not evaluated",
+  "observedAccountOutputTokens": 10150,
+  "accountUsageIncludesTitles": true,
+  "contentMode": "real",
+  "independentReview": "pending",
+  "excludedBackgroundTasks": [
+    "chat_starters",
+    "chat_ask_hint"
+  ],
+  "titles": "Real and included in cumulative account usage",
+  "usageComplete": true,
+  "carriedTopics": [
+    {
+      "id": "L05",
+      "status": "collected",
+      "originalJSONSHA256": "43e5871559f85e6de7f02deb337d957a6a5bfd621e82a7a040e64c22db63f5eb",
+      "directory": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\frozen-real-final-partial"
+    },
+    {
+      "id": "L13",
+      "status": "collected",
+      "originalJSONSHA256": "0284145159f8f2d4c299eab1967612114335f3ad1985ef8ad944a704085c2923",
+      "directory": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\frozen-real-final-partial"
+    },
+    {
+      "id": "L06",
+      "status": "incomplete",
+      "originalJSONSHA256": "078f84496344b87af2b11a5eed640a00b3301779b67eca48766937eb8bad1e4d",
+      "directory": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\frozen-real-final-partial"
+    }
+  ],
+  "journeys": [
+    {
+      "id": "L05",
+      "status": "collected",
+      "stage": "post-busy-fix experiment, carried unchanged"
+    },
+    {
+      "id": "L13",
+      "status": "collected",
+      "stage": "post-busy-fix experiment, carried unchanged"
+    },
+    {
+      "id": "L06",
+      "status": "incomplete",
+      "error": "Provider/protocol failure; no automatic rerun",
+      "stage": "no accepted rich journey: latest post-JSON-fix Bayes incomplete, carried unchanged"
+    },
+    {
+      "id": "L10",
+      "status": "collected",
+      "stage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence"
+    },
+    {
+      "id": "L07",
+      "status": "collected",
+      "stage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence"
+    },
+    {
+      "id": "L14",
+      "status": "collected",
+      "stage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence"
+    }
+  ]
+}

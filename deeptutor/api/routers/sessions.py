@@ -9,14 +9,19 @@ import logging
 import re
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, Field, field_validator
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from deeptutor.core.turn_request import TurnRequest
 from deeptutor.learning.storage import LearningStore
 from deeptutor.reading.catalog_store import ReadingCatalogStore
 from deeptutor.response_languages import validate_reply_language_override
 from deeptutor.services.session import get_session_store, get_sqlite_session_store
+from deeptutor.services.session.learning_experience import (
+    CheckpointConflict,
+    LearningExperienceCheckpoint,
+    LearningExperienceWrite,
+)
 from deeptutor.services.session.organization import (
     list_all_sessions_snapshot,
     validate_parent_assignment,
@@ -39,16 +44,133 @@ def _turn_application_service():
     return get_application_container().turns
 
 
+class LessonExperienceFlags(BaseModel):
+    explorations: bool = False
+    reader: bool = False
+    generation: bool = False
+    selection_actions: bool = False
+    explainer: bool = False
+    quiet: bool = False
+    interactive: bool = False
+    # Typed lesson figures: opt-in, and only reported while the reader is on.
+    figures: bool = False
+
+
 class SessionStoreCapabilities(BaseModel):
     submission_replacement: bool
+    atomic_submission_retirement: bool = False
+    learning_experience_cas: bool = False
+    explanation_narration: bool = False
+    strict_narration: bool = False
+    lesson_experience: LessonExperienceFlags = Field(default_factory=LessonExperienceFlags)
+    # False on stores without integer message ids and branch paths (PocketBase):
+    # unit-anchored exploration writes are refused there (design TP3.6 / OD7).
+    grounded_exploration_anchors: bool = False
+    # Learning-action ids the server accepts now. Empty unless the flag and
+    # explorations are on and the store can verify a selection's source.
+    selection_actions: list[str] = Field(default_factory=list)
 
 
 @router.get("/capabilities", response_model=SessionStoreCapabilities)
-async def session_store_capabilities():
+async def session_store_capabilities(response: Response = None):
     """Expose operations the configured store can perform atomically."""
-    return SessionStoreCapabilities(
-        submission_replacement=callable(getattr(get_session_store(), "replace_submission", None))
+    from deeptutor.services.config.runtime_settings import lesson_flags
+    from deeptutor.services.session.explorations import supports_grounded_anchors
+    from deeptutor.services.session.learning_mode import (
+        interactive_policy_enabled,
+        quiet_policy_enabled,
     )
+    from deeptutor.services.session.selection_actions import available_selection_actions
+
+    store = get_session_store()
+    grounded = supports_grounded_anchors(store)
+    if response is not None:
+        response.headers["Cache-Control"] = "no-store"
+    narration_supported = grounded and all(
+        callable(getattr(store, name, None))
+        for name in (
+            "reserve_submission",
+            "submission_turn",
+            "get_message_path",
+            "get_events",
+            "get_turn",
+            "begin_turn",
+            "retire_submission",
+            "compare_and_swap_learning_experience",
+        )
+    )
+    base = lesson_flags()
+    flags = {
+        **base,
+        "quiet": narration_supported and quiet_policy_enabled(store),
+        "interactive": narration_supported and interactive_policy_enabled(store),
+        # Figures hang off lesson units, which exist only with the reader.
+        "figures": bool(base.get("figures")) and bool(base.get("reader")),
+    }
+    return SessionStoreCapabilities(
+        submission_replacement=callable(getattr(store, "replace_submission", None)),
+        atomic_submission_retirement=(
+            callable(getattr(store, "retire_submission", None))
+            and callable(getattr(store, "begin_explainer_turn", None))
+            and callable(getattr(store, "run_explainer_admission_effect", None))
+        ),
+        learning_experience_cas=callable(
+            getattr(store, "compare_and_swap_learning_experience", None)
+        ),
+        explanation_narration=narration_supported,
+        strict_narration=narration_supported,
+        lesson_experience=LessonExperienceFlags(**flags),
+        grounded_exploration_anchors=grounded,
+        selection_actions=available_selection_actions() if grounded else [],
+    )
+
+
+class SubmissionSettlementRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    submission_id: str = Field(min_length=1, max_length=100)
+    retirement_id: str = Field(min_length=1, max_length=100)
+    session_id: str | None = Field(default=None, min_length=1, max_length=100)
+
+
+class SubmissionSettlementResponse(BaseModel):
+    disposition: Literal["waiting", "settled", "fenced_unadmitted"]
+    session_id: str
+    turn_id: str | None = None
+
+
+@router.post("/submission-settlement", response_model=SubmissionSettlementResponse)
+async def settle_submission(body: SubmissionSettlementRequest):
+    """Fence obsolete admission before observing its terminal/lease evidence."""
+    try:
+        return await _turn_application_service().settle_submission(
+            body.submission_id, body.retirement_id, body.session_id
+        )
+    except NotImplementedError as exc:
+        raise HTTPException(status_code=501, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.patch("/{session_id}/learning-experience", response_model=LearningExperienceCheckpoint)
+async def update_learning_experience(session_id: str, body: LearningExperienceWrite):
+    """Replace only the bounded checkpoint namespace under the store's CAS."""
+    operation = getattr(get_session_store(), "compare_and_swap_learning_experience", None)
+    if not callable(operation):
+        raise HTTPException(status_code=501, detail="Checkpoint CAS is unsupported")
+    try:
+        return await operation(session_id, body.expected_revision, body.checkpoint.model_dump())
+    except CheckpointConflict as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": exc.code,
+                "current_revision": exc.current_revision,
+            },
+        ) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Session not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 class SubmissionReplacementRequest(BaseModel):
@@ -471,6 +593,40 @@ async def get_message_events(
     return trace
 
 
+class ExplorationAnchor(BaseModel):
+    source_message_id: int | None = None
+    quote: str = ""
+    unit_contract: str | None = None
+    unit_id: str | None = None
+    unit_hash: str | None = None
+    root_session_id: str = ""
+    depth: int = 1
+
+
+class ExplorationThread(BaseModel):
+    session_id: str
+    title: str = ""
+    message_count: int = 0
+    updated_at: float | None = None
+    anchor: ExplorationAnchor
+    # source_present | source_deleted | ungrounded | source_unverified
+    anchor_state: str
+
+
+@router.get("/{session_id}/explorations", response_model=list[ExplorationThread])
+async def list_session_explorations(session_id: str):
+    """Selection Tutor threads anchored to this session (spec/egm/design_draft.md TP3.2)."""
+    from deeptutor.services.config.runtime_settings import lesson_flags
+    from deeptutor.services.session.explorations import list_explorations
+
+    store = get_session_store()
+    if await store.get_session(session_id) is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if not lesson_flags()["explorations"]:
+        return []
+    return await list_explorations(store, session_id)
+
+
 @router.get("/{session_id}/ask-hint")
 async def get_session_ask_hint(session_id: str) -> dict[str, Any]:
     """One line the user is likely to type next, for the home composer placeholder."""
@@ -506,6 +662,23 @@ async def update_session_reply_language(session_id: str, payload: SessionReplyLa
     )
     session = await store.get_session(session_id)
     if not updated or session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return {"session": session}
+
+
+class SessionLessonModeRequest(BaseModel):
+    enabled: bool
+
+
+@router.patch("/{session_id}/lesson-mode")
+async def update_session_lesson_mode(session_id: str, payload: SessionLessonModeRequest):
+    """Per-conversation lesson opt-in (owner decision OD1). Ignored unless the reader flag is on."""
+    store = get_session_store()
+    if await store.get_session(session_id) is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    await store.update_session_preferences(session_id, {"lesson_mode": payload.enabled})
+    session = await store.get_session(session_id)
+    if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
     return {"session": session}
 

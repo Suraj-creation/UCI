@@ -45,6 +45,7 @@ from deeptutor.services.cli_apps.paths import (
     executable_path,
     install_log_path,
     runtime_dir,
+    venv_python,
 )
 from deeptutor.services.cli_apps.state import (
     InstalledApp,
@@ -206,7 +207,7 @@ def _steps(entry: CliAppEntry, env_dir) -> list[tuple[list[str], dict[str, str]]
             ([sys.executable, "-m", "venv", str(env_dir)], base),
             (
                 [
-                    str(env_dir / "bin" / "python"),
+                    str(venv_python(env_dir)),
                     "-m",
                     "pip",
                     "install",
@@ -240,7 +241,18 @@ def _clean_env() -> dict[str, str]:
     Passing the app's whole environment would hand a third-party ``setup.py``
     every provider API key the process holds.
     """
-    keep = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR")
+    keep = (
+        "PATH",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "TMPDIR",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "SYSTEMROOT",
+        "TEMP",
+        "TMP",
+    )  # last three: Windows needs them for sockets/tempfiles
     env = {key: os.environ[key] for key in keep if key in os.environ}
     env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
     # Proxy settings are deployment infrastructure, not app state: an install

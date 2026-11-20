@@ -26,8 +26,10 @@ from deeptutor.services.cli_apps.paths import (
     abi_stamp,
     app_dir,
     bin_dir,
+    executable_path,
     install_log_path,
     runtime_dir,
+    venv_python,
 )
 from deeptutor.services.cli_apps.state import load_installed
 
@@ -78,20 +80,11 @@ class _Recorder:
 
     @staticmethod
     def _create_entry_point(argv: list[str]) -> None:
-        for token in argv:
-            path = Path(token)
-            if path.name in {"venv", "node"}:
-                (path / "bin").mkdir(parents=True, exist_ok=True)
-                (path / "bin" / "cli-anything-demo").write_text("#!/bin/sh\n", encoding="utf-8")
-                return
-        # `pip install` addresses the venv through its own python.
-        for token in argv:
-            if token.endswith("/bin/python"):
-                Path(token).parent.mkdir(parents=True, exist_ok=True)
-                (Path(token).parent / "cli-anything-demo").write_text(
-                    "#!/bin/sh\n", encoding="utf-8"
-                )
-                return
+        runtime = AppRuntime.NODE if "npm" in argv[0] else AppRuntime.PYTHON
+        # `pip install` runs through the venv's own python; npm through --prefix.
+        executable = executable_path("demo", runtime, "cli-anything-demo")
+        executable.parent.mkdir(parents=True, exist_ok=True)
+        executable.write_text("#!/bin/sh\n", encoding="utf-8")
 
 
 @pytest.fixture
@@ -112,7 +105,7 @@ def test_a_python_app_gets_its_own_venv_and_the_pinned_requirement(run: _Recorde
     venv = runtime_dir("demo", AppRuntime.PYTHON)
     assert run.calls[0][1:] == ["-m", "venv", str(venv)]
     # Installed with the venv's own python, so no global pip is involved.
-    assert run.calls[1][0] == str(venv / "bin" / "python")
+    assert run.calls[1][0] == str(venv_python(venv))
     assert run.calls[1][-1] == entry.install.target
 
 
@@ -201,7 +194,7 @@ def test_a_failed_update_puts_the_working_install_back(monkeypatch: pytest.Monke
     shebang pointing at a directory that no longer exists."""
     monkeypatch.setattr("deeptutor.services.cli_apps.installer._run", _Recorder())
     assert asyncio.run(install_app(_entry())).ok
-    executable = bin_dir("demo", AppRuntime.PYTHON) / "cli-anything-demo"
+    executable = executable_path("demo", AppRuntime.PYTHON, "cli-anything-demo")
     executable.write_text("#!/bin/sh\necho original\n", encoding="utf-8")
 
     monkeypatch.setattr("deeptutor.services.cli_apps.installer._run", _Recorder(fail_at=1))

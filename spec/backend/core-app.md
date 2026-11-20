@@ -1,5 +1,14 @@
 # Application service and Python SDK
 
+## Staged Interactive request schema (2026-11-02)
+
+`core/turn_request.py` recognizes the distinct `interactive` literal alongside
+`quiet`. Existing explanation-intent/new-submission validation is unchanged.
+The inherited app/wire contracts do not duplicate field definitions. Effective
+application policy checks current mode flags and store support. Local Interactive
+availability follows the owner amendment; physical qualification remains
+unmeasured. A schema parse is neither microphone consent nor admission authorization.
+
 ## Overview
 
 The application package is the durable adapter boundary shared by WebSocket, CLI and Python SDK. `DeepTutorApp` uses an `ApplicationContainer`; `TurnApplicationService` validates requests, admits and resumes durable turns, replays event cursors and submits cancellation or user-input commands. The container owns scoped stores, runtime instances, coordinator lifecycle, recovery and startup migrations.
@@ -14,10 +23,31 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 | [deeptutor/app/container.py](../../deeptutor/app/container.py) | Process-level dependency container and scoped runtime registry. |
 | [deeptutor/app/contracts.py](../../deeptutor/app/contracts.py) | Public re-exports for backend-owned, adapter-neutral turn contracts. |
 | [deeptutor/app/engine.py](../../deeptutor/app/engine.py) | Compatibility re-export for the runtime-owned turn engine. |
-| [deeptutor/app/facade.py](../../deeptutor/app/facade.py) | Stable application-layer facade for DeepTutor entry points. |
+| [deeptutor/app/facade.py](../../deeptutor/app/facade.py) | Stable application-layer facade for AVEN entry points. |
 | [deeptutor/app/service.py](../../deeptutor/app/service.py) | One application service used by WebSocket, CLI, and Python SDK adapters. |
 
 ## Interface
+
+### I4 derived narration (default off)
+
+`start_turn` recognizes the typed `explanation_request` before ordinary
+reservation/preferences/dependency writers. It requires an existing scoped
+session and stable submission ID with `persist_user_message=false`; it never
+creates a conversation. Replay revalidates the originally admitted model grant.
+
+`subscribe_turn(turn_id, after_seq=0, *, execution_kind="conversation")` reads
+the stored immutable capability once, excludes mismatched purpose and normalizes
+every live/replayed/synthesized event's `metadata.execution_kind`. Derived clients
+explicitly subscribe to their known job with `explanation_narration`. Session
+subscriptions and active-turn observations remain ordinary. Filtering is not
+controlled by feature flags, including worker-loss ERROR/DONE without SESSION.
+
+`get_narration_result(narration_turn_id, *, expected_target_revision,
+expected_script_revision)` returns a typed frozen `NarrationResult` only for a
+completed derived turn with exactly one admitted SESSION and RESULT. It checks
+hashes, role/language/prompt/model binding, fresh source/branch/anchor validity,
+current model grants and the current Quiet policy/CAS root before returning.
+Strict speech invokes it before and after synthesis.
 
 - `class StoreProvider()` [deeptutor/app/container.py:StoreProvider].
 - `get(self) -> SessionStoreProtocol` [deeptutor/app/container.py:StoreProvider.get].

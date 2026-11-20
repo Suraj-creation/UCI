@@ -43,30 +43,30 @@ Transport boundary: 26 explicit mounted method/path registrations. The table bel
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/video_learning.py:get_video_learning_settings]`: `async get_video_learning_settings() -> dict[str, Any]`. Imported DeepTutor calls: `load_video_learning_settings`.
-- `[deeptutor/api/routers/video_learning.py:update_video_learning_settings]`: `async update_video_learning_settings(payload: VideoLearningSettingsRequest) -> dict[str, Any]`. Imported DeepTutor calls: `save_video_learning_settings`.
-- `[deeptutor/api/routers/video_learning.py:test_invidious]`: `async test_invidious(payload: VideoLearningSettingsRequest) -> dict[str, Any]`. Imported DeepTutor calls: `test_invidious_connection`.
-- `[deeptutor/api/routers/video_learning.py:authorize_invidious_account]`: `async authorize_invidious_account() -> dict[str, str]`. Imported DeepTutor calls: `current_owner_id`, `invidious_account.begin_invidious_account_authorization`, `invidious_account.invidious_redirect_uri`.
-- `[deeptutor/api/routers/video_learning.py:invidious_account_callback]`: `async invidious_account_callback(token: str='', state: str='') -> RedirectResponse`. Imported DeepTutor calls: `current_owner_id`, `invidious_account.authorization_failure_code`, `invidious_account.complete_invidious_account_authorization`.
-- `[deeptutor/api/routers/video_learning.py:browse_invidious]`: `async browse_invidious(kind: str, q: str=Query(default='', max_length=500), page: int=Query(default=1, ge=1, le=1000), playlist_id: str=Query(default='', max_length=100)) -> JSONResponse`. Imported DeepTutor calls: `current_owner_id`, `invidious_account.browse_invidious`.
-- `[deeptutor/api/routers/video_learning.py:get_invidious_account_status]`: `async get_invidious_account_status() -> dict[str, Any]`. Imported DeepTutor calls: `current_owner_id`, `invidious_account.invidious_account_status`.
-- `[deeptutor/api/routers/video_learning.py:disconnect_invidious_account]`: `async disconnect_invidious_account() -> dict[str, Any]`. Imported DeepTutor calls: `current_owner_id`, `invidious_account.disconnect_invidious_account`.
-- `[deeptutor/api/routers/video_learning.py:resolve_video]`: `async resolve_video(payload: ResolveRequest) -> dict[str, Any]`. Imported DeepTutor calls: `TimedMediaError`, `resolve_material`.
-- `[deeptutor/api/routers/video_learning.py:get_video_material]`: `async get_video_material(material_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `material_with_playback`.
-- `[deeptutor/api/routers/video_learning.py:refresh_video_transcript]`: `async refresh_video_transcript(material_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `refresh_invidious_transcript`.
-- `[deeptutor/api/routers/video_learning.py:save_video_progress]`: `async save_video_progress(material_id: str, payload: ProgressRequest) -> dict[str, float]`. Imported DeepTutor calls: `get_timed_media_store`.
-- `[deeptutor/api/routers/video_learning.py:list_video_notes]`: `async list_video_notes(material_id: str) -> list[dict[str, Any]]`. Imported DeepTutor calls: `video_notes.get_notebook_manager`, `video_notes.list_notes`.
-- `[deeptutor/api/routers/video_learning.py:export_video_notes]`: `async export_video_notes(material_id: str) -> Response`. Imported DeepTutor calls: `video_notes.export_notes`, `video_notes.get_notebook_manager`.
-- `[deeptutor/api/routers/video_learning.py:create_video_note]`: `async create_video_note(material_id: str, payload: CreateVideoNoteRequest) -> dict[str, Any]`. Imported DeepTutor calls: `video_notes.create_note`, `video_notes.get_notebook_manager`.
-- `[deeptutor/api/routers/video_learning.py:update_video_note]`: `async update_video_note(material_id: str, note_id: str, payload: UpdateVideoNoteRequest) -> dict[str, Any]`. Imported DeepTutor calls: `video_notes.get_notebook_manager`, `video_notes.update_note`.
-- `[deeptutor/api/routers/video_learning.py:delete_video_note]`: `async delete_video_note(material_id: str, note_id: str) -> dict[str, str]`. Imported DeepTutor calls: `video_notes.delete_note`, `video_notes.get_notebook_manager`.
-- `[deeptutor/api/routers/video_learning.py:list_video_marks]`: `async list_video_marks(material_id: str) -> list[dict[str, Any]]`. Imported DeepTutor calls: `get_timed_media_store`, `marks_list`.
-- `[deeptutor/api/routers/video_learning.py:get_video_mark]`: `async get_video_mark(material_id: str, mark_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `get_mark`, `get_timed_media_store`.
-- `[deeptutor/api/routers/video_learning.py:create_video_mark]`: `async create_video_mark(material_id: str, payload: MarkCreateRequest) -> dict[str, Any]`. Imported DeepTutor calls: `create_mark`, `get_timed_media_store`.
-- `[deeptutor/api/routers/video_learning.py:update_video_mark]`: `async update_video_mark(material_id: str, mark_id: str, payload: MarkPatchRequest) -> dict[str, Any]`. Imported DeepTutor calls: `get_timed_media_store`, `update_mark`.
-- `[deeptutor/api/routers/video_learning.py:delete_video_mark]`: `async delete_video_mark(material_id: str, mark_id: str) -> dict[str, bool]`. Imported DeepTutor calls: `delete_mark`, `get_timed_media_store`.
-- `[deeptutor/api/routers/video_learning.py:suggest_video_marks]`: `async suggest_video_marks(material_id: str, payload: MarkSuggestionRequest) -> dict[str, Any]`. Imported DeepTutor calls: `get_timed_media_store`, `suggest_marks`.
-- `[deeptutor/api/routers/video_learning.py:get_video_subtitles]`: `async get_video_subtitles(material_id: str) -> Response`. Imported DeepTutor calls: `get_timed_media_store`.
+- `[deeptutor/api/routers/video_learning.py:get_video_learning_settings]`: `async get_video_learning_settings() -> dict[str, Any]`. Imported AVEN calls: `load_video_learning_settings`.
+- `[deeptutor/api/routers/video_learning.py:update_video_learning_settings]`: `async update_video_learning_settings(payload: VideoLearningSettingsRequest) -> dict[str, Any]`. Imported AVEN calls: `save_video_learning_settings`.
+- `[deeptutor/api/routers/video_learning.py:test_invidious]`: `async test_invidious(payload: VideoLearningSettingsRequest) -> dict[str, Any]`. Imported AVEN calls: `test_invidious_connection`.
+- `[deeptutor/api/routers/video_learning.py:authorize_invidious_account]`: `async authorize_invidious_account() -> dict[str, str]`. Imported AVEN calls: `current_owner_id`, `invidious_account.begin_invidious_account_authorization`, `invidious_account.invidious_redirect_uri`.
+- `[deeptutor/api/routers/video_learning.py:invidious_account_callback]`: `async invidious_account_callback(token: str='', state: str='') -> RedirectResponse`. Imported AVEN calls: `current_owner_id`, `invidious_account.authorization_failure_code`, `invidious_account.complete_invidious_account_authorization`.
+- `[deeptutor/api/routers/video_learning.py:browse_invidious]`: `async browse_invidious(kind: str, q: str=Query(default='', max_length=500), page: int=Query(default=1, ge=1, le=1000), playlist_id: str=Query(default='', max_length=100)) -> JSONResponse`. Imported AVEN calls: `current_owner_id`, `invidious_account.browse_invidious`.
+- `[deeptutor/api/routers/video_learning.py:get_invidious_account_status]`: `async get_invidious_account_status() -> dict[str, Any]`. Imported AVEN calls: `current_owner_id`, `invidious_account.invidious_account_status`.
+- `[deeptutor/api/routers/video_learning.py:disconnect_invidious_account]`: `async disconnect_invidious_account() -> dict[str, Any]`. Imported AVEN calls: `current_owner_id`, `invidious_account.disconnect_invidious_account`.
+- `[deeptutor/api/routers/video_learning.py:resolve_video]`: `async resolve_video(payload: ResolveRequest) -> dict[str, Any]`. Imported AVEN calls: `TimedMediaError`, `resolve_material`.
+- `[deeptutor/api/routers/video_learning.py:get_video_material]`: `async get_video_material(material_id: str) -> dict[str, Any]`. Imported AVEN calls: `material_with_playback`.
+- `[deeptutor/api/routers/video_learning.py:refresh_video_transcript]`: `async refresh_video_transcript(material_id: str) -> dict[str, Any]`. Imported AVEN calls: `refresh_invidious_transcript`.
+- `[deeptutor/api/routers/video_learning.py:save_video_progress]`: `async save_video_progress(material_id: str, payload: ProgressRequest) -> dict[str, float]`. Imported AVEN calls: `get_timed_media_store`.
+- `[deeptutor/api/routers/video_learning.py:list_video_notes]`: `async list_video_notes(material_id: str) -> list[dict[str, Any]]`. Imported AVEN calls: `video_notes.get_notebook_manager`, `video_notes.list_notes`.
+- `[deeptutor/api/routers/video_learning.py:export_video_notes]`: `async export_video_notes(material_id: str) -> Response`. Imported AVEN calls: `video_notes.export_notes`, `video_notes.get_notebook_manager`.
+- `[deeptutor/api/routers/video_learning.py:create_video_note]`: `async create_video_note(material_id: str, payload: CreateVideoNoteRequest) -> dict[str, Any]`. Imported AVEN calls: `video_notes.create_note`, `video_notes.get_notebook_manager`.
+- `[deeptutor/api/routers/video_learning.py:update_video_note]`: `async update_video_note(material_id: str, note_id: str, payload: UpdateVideoNoteRequest) -> dict[str, Any]`. Imported AVEN calls: `video_notes.get_notebook_manager`, `video_notes.update_note`.
+- `[deeptutor/api/routers/video_learning.py:delete_video_note]`: `async delete_video_note(material_id: str, note_id: str) -> dict[str, str]`. Imported AVEN calls: `video_notes.delete_note`, `video_notes.get_notebook_manager`.
+- `[deeptutor/api/routers/video_learning.py:list_video_marks]`: `async list_video_marks(material_id: str) -> list[dict[str, Any]]`. Imported AVEN calls: `get_timed_media_store`, `marks_list`.
+- `[deeptutor/api/routers/video_learning.py:get_video_mark]`: `async get_video_mark(material_id: str, mark_id: str) -> dict[str, Any]`. Imported AVEN calls: `get_mark`, `get_timed_media_store`.
+- `[deeptutor/api/routers/video_learning.py:create_video_mark]`: `async create_video_mark(material_id: str, payload: MarkCreateRequest) -> dict[str, Any]`. Imported AVEN calls: `create_mark`, `get_timed_media_store`.
+- `[deeptutor/api/routers/video_learning.py:update_video_mark]`: `async update_video_mark(material_id: str, mark_id: str, payload: MarkPatchRequest) -> dict[str, Any]`. Imported AVEN calls: `get_timed_media_store`, `update_mark`.
+- `[deeptutor/api/routers/video_learning.py:delete_video_mark]`: `async delete_video_mark(material_id: str, mark_id: str) -> dict[str, bool]`. Imported AVEN calls: `delete_mark`, `get_timed_media_store`.
+- `[deeptutor/api/routers/video_learning.py:suggest_video_marks]`: `async suggest_video_marks(material_id: str, payload: MarkSuggestionRequest) -> dict[str, Any]`. Imported AVEN calls: `get_timed_media_store`, `suggest_marks`.
+- `[deeptutor/api/routers/video_learning.py:get_video_subtitles]`: `async get_video_subtitles(material_id: str) -> Response`. Imported AVEN calls: `get_timed_media_store`.
 - `[deeptutor/api/routers/video_learning.py:stream_video]`: `async stream_video(material_id: str, format_id: str, request: Request)`.
 
 ### Local schema / class surface
@@ -84,7 +84,7 @@ Transport boundary: 26 explicit mounted method/path registrations. The table bel
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.multi_user.paths`, `deeptutor.services.notebook.service`, `deeptutor.video_learning`.
+- Direct AVEN imports: `deeptutor.multi_user.paths`, `deeptutor.services.notebook.service`, `deeptutor.video_learning`.
 - Used by `[deeptutor/api/main.py:app]` through `settings_router` at `/api/settings/video-learning`, `router` at `/api/video-learning`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

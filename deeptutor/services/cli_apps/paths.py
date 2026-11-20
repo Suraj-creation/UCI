@@ -69,7 +69,19 @@ def runtime_dir(app_id: str, runtime: AppRuntime) -> Path:
 
 
 def bin_dir(app_id: str, runtime: AppRuntime) -> Path:
-    return runtime_dir(app_id, runtime) / "bin"
+    """Where console scripts land: ``bin`` (POSIX), ``Scripts`` (Windows venv),
+    or the npm prefix itself (Windows npm puts shims in the prefix root)."""
+    root = runtime_dir(app_id, runtime)
+    if os.name != "nt":
+        return root / "bin"
+    return root if runtime is AppRuntime.NODE else root / "Scripts"
+
+
+def venv_python(env_dir: Path) -> Path:
+    """The interpreter inside a venv created at *env_dir*."""
+    if os.name == "nt":
+        return env_dir / "Scripts" / "python.exe"
+    return env_dir / "bin" / "python"
 
 
 def executable_path(app_id: str, runtime: AppRuntime, entry_point: str) -> Path:
@@ -81,7 +93,10 @@ def executable_path(app_id: str, runtime: AppRuntime, entry_point: str) -> Path:
     """
     if ENTRY_POINT_RE.match(entry_point) is None:
         raise ValueError(f"Unusable CLI app entry point {entry_point!r}")
-    return bin_dir(app_id, runtime) / entry_point
+    path = bin_dir(app_id, runtime) / entry_point
+    if os.name == "nt":  # pip writes name.exe, npm writes name.cmd
+        path = path.with_name(entry_point + (".cmd" if runtime is AppRuntime.NODE else ".exe"))
+    return path
 
 
 def install_log_path(app_id: str) -> Path:
@@ -122,6 +137,7 @@ __all__ = [
     "abi_stamp",
     "app_dir",
     "bin_dir",
+    "venv_python",
     "cli_apps_root",
     "ensure_root",
     "executable_path",

@@ -90,7 +90,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 - `class MasteryInteraction(BaseModel)` [deeptutor/learning/models.py:MasteryInteraction] — A persisted question/answer transaction for a mastery path.
 - `class MasteryEvent(BaseModel)` [deeptutor/learning/models.py:MasteryEvent] — Committed path event consumed by recovery and future live UIs.
 - `class MasteryPathLease(BaseModel)` [deeptutor/learning/models.py:MasteryPathLease] — The one active mutating turn allowed for a mastery path.
-- `class TopicSourceKind(str, Enum)` [deeptutor/learning/models.py:TopicSourceKind] — What a learner may point a mastery goal at. Everything DeepTutor already holds for them is fair game: their library (``BOOK``), their notes (``NOTEBOOK``), an indexed corpus or one document inside it (``KNOWLEDGE_BASE`` / ``FILE``), and — added with the mastery goal rework — the working history t...
+- `class TopicSourceKind(str, Enum)` [deeptutor/learning/models.py:TopicSourceKind] — What a learner may point a mastery goal at. Everything AVEN already holds for them is fair game: their library (``BOOK``), their notes (``NOTEBOOK``), an indexed corpus or one document inside it (``KNOWLEDGE_BASE`` / ``FILE``), and — added with the mastery goal rework — the working history t...
 - `class TopicSource(BaseModel)` [deeptutor/learning/models.py:TopicSource] — One ordered source selected while designing a learning topic.
 - `class TopicMetadata(BaseModel)` [deeptutor/learning/models.py:TopicMetadata] — Product-level identity around the deterministic learning aggregate.
 - `class MasteryTopic(BaseModel)` [deeptutor/learning/models.py:MasteryTopic].

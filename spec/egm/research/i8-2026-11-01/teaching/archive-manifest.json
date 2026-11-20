@@ -1,0 +1,332 @@
+{
+  "v": 1,
+  "type": "safe immutable teaching corpus + PARTIAL reviewer packets + failed-experiment provenance",
+  "scope": "Six selected topic JSONs; unchanged frozen partial packets; numeric metadata; safe historical app journals and hash chains. No reviewer outputs copied.",
+  "credentialAndAudioQuarantineScan": {
+    "filesScanned": 49,
+    "findings": 0,
+    "fieldsChecked": [
+      "apikey",
+      "authorization",
+      "proxyauthorization",
+      "accesstoken",
+      "refreshtoken",
+      "clientsecret",
+      "password",
+      "secret",
+      "credentials",
+      "secretaccesskey",
+      "awssecretaccesskey",
+      "audiobase64",
+      "videobase64",
+      "imagebase64"
+    ],
+    "tokenAndDataURIPatternsChecked": true,
+    "nonemptyPayloadsAllowed": false,
+    "valuesPrinted": false
+  },
+  "originalFrozenPartialSummarySHA256": "f805f43a4538f99be9078ee6259368131666b913927e69d001fc1231d9202dad",
+  "packetManifestSHA256": "8bcd7c883a57247dac3ac1cf1f592433957345300e33905eaa84fea45145630f",
+  "files": [
+    {
+      "file": "corpus/L05.json",
+      "sha256": "43e5871559f85e6de7f02deb337d957a6a5bfd621e82a7a040e64c22db63f5eb",
+      "bytes": 193706,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/L05.json"
+    },
+    {
+      "file": "corpus/L13.json",
+      "sha256": "0284145159f8f2d4c299eab1967612114335f3ad1985ef8ad944a704085c2923",
+      "bytes": 194374,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/L13.json"
+    },
+    {
+      "file": "corpus/L06.json",
+      "sha256": "078f84496344b87af2b11a5eed640a00b3301779b67eca48766937eb8bad1e4d",
+      "bytes": 111130,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/L06.json"
+    },
+    {
+      "file": "corpus/L10.json",
+      "sha256": "51e1bf8d7d3ebc892a2a176f577c5f0a3ad7a86223da09d946f6452fa96c9c60",
+      "bytes": 195713,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/L10.json"
+    },
+    {
+      "file": "corpus/L07.json",
+      "sha256": "8bbd3c7c9fe95c4303e2d113c59e273481e59351bd0ce4fe4d63107d42cf3ab4",
+      "bytes": 192261,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/L07.json"
+    },
+    {
+      "file": "corpus/L14.json",
+      "sha256": "fcb6a9d33f149570c5e3b5f1f362fc76b1ae7c524391a7f605a179aca03c3d75",
+      "bytes": 197375,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/L14.json"
+    },
+    {
+      "file": "reviewer-packets/L05.md",
+      "sha256": "d5253771d3dba8cf8d8a0d27a9775489e510363050a5a726949eca82c6e071c5",
+      "bytes": 9819,
+      "sourceArtifact": "frozen-teaching-partial-v1/reviewer-packets/L05.md"
+    },
+    {
+      "file": "reviewer-packets/L06.md",
+      "sha256": "ae68cee5f06e90442ed6f5b0363d5c1a0eb0bc9c7277475ea6ce762b69bb46b6",
+      "bytes": 3999,
+      "sourceArtifact": "frozen-teaching-partial-v1/reviewer-packets/L06.md"
+    },
+    {
+      "file": "reviewer-packets/L07.md",
+      "sha256": "f46cd0f5b5c6a4164d0a78ce93f95101091ba22703116172890a589340fe1cd3",
+      "bytes": 7868,
+      "sourceArtifact": "frozen-teaching-partial-v1/reviewer-packets/L07.md"
+    },
+    {
+      "file": "reviewer-packets/L10.md",
+      "sha256": "4c695db30003dec933d3a59335c76bb700d69ea7852160fceef1e263742e39b5",
+      "bytes": 9628,
+      "sourceArtifact": "frozen-teaching-partial-v1/reviewer-packets/L10.md"
+    },
+    {
+      "file": "reviewer-packets/L13.md",
+      "sha256": "6087fdf6249b0db90cbf633bca23ffa412862b5e3615170095cd1f264b6e5cbe",
+      "bytes": 8975,
+      "sourceArtifact": "frozen-teaching-partial-v1/reviewer-packets/L13.md"
+    },
+    {
+      "file": "reviewer-packets/L14.md",
+      "sha256": "e7c4f6809ac1655e018f30fb729bfb13951bfce5de0233b2ef940b5a987e6a42",
+      "bytes": 8717,
+      "sourceArtifact": "frozen-teaching-partial-v1/reviewer-packets/L14.md"
+    },
+    {
+      "file": "reviewer-packets/packet-manifest.json",
+      "sha256": "8bcd7c883a57247dac3ac1cf1f592433957345300e33905eaa84fea45145630f",
+      "bytes": 25930,
+      "sourceArtifact": "frozen-teaching-partial-v1/reviewer-packets/packet-manifest.json"
+    },
+    {
+      "file": "reviewer-packets/REVIEW-INSTRUCTIONS.md",
+      "sha256": "ef68cd878f20d77fd963baa4ac956b9121358a3564bb46d11fd75006d5eed1ad",
+      "bytes": 1896,
+      "sourceArtifact": "frozen-teaching-partial-v1/reviewer-packets/REVIEW-INSTRUCTIONS.md"
+    },
+    {
+      "file": "reviewer-packets/review-score-template.json",
+      "sha256": "9b072a5ac6b7ec558724d1caffdf5f68ccc7e6863042ff84b023777c54833709",
+      "bytes": 2715,
+      "sourceArtifact": "frozen-teaching-partial-v1/reviewer-packets/review-score-template.json"
+    },
+    {
+      "file": "metadata/run-plan.json",
+      "sha256": "03c5ffff722e9fe5b9f8702fcb88586c2ba4dd3f2686009de035be350d865cd1",
+      "bytes": 24310,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/run-plan.json"
+    },
+    {
+      "file": "metadata/manifest.json",
+      "sha256": "045a5974667c525ad0a93663c6c2999285cb1dbe0a22810604b5dc483bfaf7c3",
+      "bytes": 20046,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/manifest.json"
+    },
+    {
+      "file": "metadata/usage-baseline.json",
+      "sha256": "ddd94181532eb17b743959b22dbe8f3b7e8f76308188168db65c3f5bab968e5f",
+      "bytes": 49109,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/usage-baseline.json"
+    },
+    {
+      "file": "metadata/usage-entry-snapshot.json",
+      "sha256": "501a27dd5c862494db29334f3bca48f1634f4e1ffc92489e52a7c4d88a493a20",
+      "bytes": 50279,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/usage-entry-snapshot.json"
+    },
+    {
+      "file": "metadata/usage-after-stop.json",
+      "sha256": "0dd39f8adca9cfd225180f6f0c1fb212728308397620b6507dcb51ef07a1348c",
+      "bytes": 50290,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/usage-after-stop.json"
+    },
+    {
+      "file": "metadata/receipt-observer-before.json",
+      "sha256": "7bf55b6de55be5904213ccceca998bdd48e6f6bff0a01116ed12f1df66ba53c1",
+      "bytes": 191,
+      "sourceArtifact": "frozen-teaching-partial-v1/corpus/receipt-observer-before.json"
+    },
+    {
+      "file": "provenance/frozen-real-partials-20261101-summary.json",
+      "sha256": "da73d554c81de2935f95eb10c7e9a4328f2730c51720d52dbdcab9e8b9034a57",
+      "bytes": 25393,
+      "sourceArtifact": "frozen-real-partials-20261101/summary.json"
+    },
+    {
+      "file": "provenance/frozen-format-diagnostic-vector-summary.json",
+      "sha256": "4846f08faa14700180992ce641cdb40ea2d4de92af8b0bba7ead324db4c9b983",
+      "bytes": 3100,
+      "sourceArtifact": "frozen-format-diagnostic-vector/summary.json"
+    },
+    {
+      "file": "provenance/frozen-real-final-partial-summary.json",
+      "sha256": "62c98ed1ffd42773f03ab0f8ba11872da8d56b78feb393a4df9d4be412251b0a",
+      "bytes": 9405,
+      "sourceArtifact": "frozen-real-final-partial/summary.json"
+    },
+    {
+      "file": "provenance/frozen-teaching-partial-v1-summary.json",
+      "sha256": "f805f43a4538f99be9078ee6259368131666b913927e69d001fc1231d9202dad",
+      "bytes": 15780,
+      "sourceArtifact": "frozen-teaching-partial-v1/summary.json"
+    },
+    {
+      "file": "provenance/initial-real/run-plan.json",
+      "sha256": "e9253bbd78e8ffe23378e803ba4e8f99f3b2700e2bc87b33522e5f78662b0b15",
+      "bytes": 4541,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-20261101/run-plan.json"
+    },
+    {
+      "file": "provenance/initial-real/manifest.json",
+      "sha256": "ad493e3606d6344f582ce2b3a73514bc1455cfc9d1912e1f572ef34d4599643d",
+      "bytes": 618,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-20261101/manifest.json"
+    },
+    {
+      "file": "provenance/initial-real/usage-baseline.json",
+      "sha256": "ddd94181532eb17b743959b22dbe8f3b7e8f76308188168db65c3f5bab968e5f",
+      "bytes": 49109,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-20261101/usage-baseline.json"
+    },
+    {
+      "file": "provenance/initial-real/usage-after-stop.json",
+      "sha256": "05700b54080c49263ee0c6b3bcc86c69c9f7164108d978daff6520b74cacaeef",
+      "bytes": 50210,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-20261101/usage-after-stop.json"
+    },
+    {
+      "file": "provenance/initial-real/L05.json",
+      "sha256": "d0c83e3af559c0a5c500b27f74506de7f0e2a92c8508b404cf3544c006bd152d",
+      "bytes": 86483,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-20261101/L05.json"
+    },
+    {
+      "file": "provenance/post-busy-fix/run-plan.json",
+      "sha256": "3a69f6c9759f1288590ef38817f6d95c0cf58b2af22382e4e88cea3ad0ee110e",
+      "bytes": 6329,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-busy-fixed/run-plan.json"
+    },
+    {
+      "file": "provenance/post-busy-fix/manifest.json",
+      "sha256": "cee1f7890f547e318e2c72a5a82620c904cfbfe859aaac6487d7006932259adb",
+      "bytes": 1584,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-busy-fixed/manifest.json"
+    },
+    {
+      "file": "provenance/post-busy-fix/usage-after-stop.json",
+      "sha256": "98a0a479caf0345c5f46fa846936079e08d7adc68ae5dcef6fa0a0eb2f4879af",
+      "bytes": 50277,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-busy-fixed/usage-after-stop.json"
+    },
+    {
+      "file": "provenance/post-busy-fix/L06.json",
+      "sha256": "29b0365b15d70e05b1324c8223e86a438255a1410794e2a7188e9d448b1de903",
+      "bytes": 106475,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-busy-fixed/L06.json"
+    },
+    {
+      "file": "provenance/post-busy-fix/L06-derived-error-replay.json",
+      "sha256": "c8527ff7be2c144311a3b126377fff35cda2c6c5e1c0ba1a77af7f81f168a88d",
+      "bytes": 832,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-busy-fixed/L06-derived-error-replay.json"
+    },
+    {
+      "file": "provenance/continuation/run-plan.json",
+      "sha256": "9315501ae32b1f12ac572ad7df92ee4c280916501d3b3e995826d15307335fd0",
+      "bytes": 8868,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-continuation/run-plan.json"
+    },
+    {
+      "file": "provenance/continuation/manifest.json",
+      "sha256": "b6956f088dd71f39fa3a3fc343146d1d118596a5d6184706db99b32ca60a27b8",
+      "bytes": 4466,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-continuation/manifest.json"
+    },
+    {
+      "file": "provenance/continuation/usage-after-stop.json",
+      "sha256": "c34a31ecec19d4906b5ef6d9ecb997090e45b6ffb0e24ee85f6ea5c306b8e8ac",
+      "bytes": 50279,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-continuation/usage-after-stop.json"
+    },
+    {
+      "file": "provenance/continuation/L06.json",
+      "sha256": "ace013d6b4c6ab4f0a0f0aa4fcc2ff017c9719f1261ed0d5dd03c6fddf5bed28",
+      "bytes": 105462,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-continuation/L06.json"
+    },
+    {
+      "file": "provenance/continuation/L10.json",
+      "sha256": "f73a8750c7c959746c04d0782a4fc9034e2cbdacf1ac78105556004308a76085",
+      "bytes": 108028,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-continuation/L10.json"
+    },
+    {
+      "file": "provenance/continuation/L10-derived-error-replay.json",
+      "sha256": "ebcad04e66a922b3df33b487550bad3bf36cda2b08b22f42f9aa7b556684abdc",
+      "bytes": 1060,
+      "sourceArtifact": "frozen-real-partials-20261101/quality-real-continuation/L10-derived-error-replay.json"
+    },
+    {
+      "file": "provenance/instrumented-vector/run-plan.json",
+      "sha256": "d7c04fa82ca16c82a023e025a8aaecb40d9c561bf167c466ca56f78baa318690",
+      "bytes": 3377,
+      "sourceArtifact": "frozen-format-diagnostic-vector/run-plan.json"
+    },
+    {
+      "file": "provenance/instrumented-vector/manifest.json",
+      "sha256": "8df75204274e5b50dfbdf2b6e800ccdebb30177cc14b2726d129d3c864fcf1d8",
+      "bytes": 627,
+      "sourceArtifact": "frozen-format-diagnostic-vector/manifest.json"
+    },
+    {
+      "file": "provenance/instrumented-vector/diagnostic.json",
+      "sha256": "efee47e12078fd0ecb1615a9b2189e99e893844cddd25ed58563548f2cb92f12",
+      "bytes": 19134,
+      "sourceArtifact": "frozen-format-diagnostic-vector/diagnostic.json"
+    },
+    {
+      "file": "provenance/instrumented-vector/usage-after-stop.json",
+      "sha256": "beec582401111552dcf565026135f89e52efcb2fcedb32431039012b5e723985",
+      "bytes": 50279,
+      "sourceArtifact": "frozen-format-diagnostic-vector/usage-after-stop.json"
+    },
+    {
+      "file": "provenance/post-json-bayes-stop/run-plan.json",
+      "sha256": "7f377c379607e9831eff5767adb07caadf8b26b5d588a75ebcb40bd1940d63be",
+      "bytes": 19711,
+      "sourceArtifact": "frozen-real-final-partial/run-plan.json"
+    },
+    {
+      "file": "provenance/post-json-bayes-stop/manifest.json",
+      "sha256": "b6323833e454a699848d6bebc1aeeaaaec8d71f2b497d05c41a484dc4691d809",
+      "bytes": 15252,
+      "sourceArtifact": "frozen-real-final-partial/manifest.json"
+    },
+    {
+      "file": "provenance/post-json-bayes-stop/usage-after-stop.json",
+      "sha256": "1e774ccd7be57e19607d36677308ebac61ab4980987097f426c69d46e84028d4",
+      "bytes": 50279,
+      "sourceArtifact": "frozen-real-final-partial/usage-after-stop.json"
+    },
+    {
+      "file": "provenance/post-json-bayes-stop/L06.json",
+      "sha256": "078f84496344b87af2b11a5eed640a00b3301779b67eca48766937eb8bad1e4d",
+      "bytes": 111130,
+      "sourceArtifact": "frozen-real-final-partial/L06.json"
+    },
+    {
+      "file": "evaluation-status.json",
+      "sha256": "e5a0cab17a6ca413f577091df605ebce94b11ae3193c3f88cc1da0de180bb193",
+      "bytes": 1489,
+      "sourceArtifact": "new coordinator status; not a model output"
+    }
+  ]
+}

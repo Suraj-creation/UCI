@@ -1,9 +1,11 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLayoutEffect, useState } from 'react'
 
 import { initI18n } from '@/i18n/init'
 import type { ChatState, MessageItem } from '@/features/chat/ChatStateAdapter'
 import type { StreamEvent } from '@/features/chat/model/protocol'
+import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
 
 initI18n('en')
 
@@ -48,6 +50,7 @@ const fixture = vi.hoisted(() => ({
     setCourseId: vi.fn(),
   },
   routeSessionId: null as string | null,
+  router: { push: vi.fn(), replace: vi.fn() },
   composerProps: null as Record<string, unknown> | null,
   listProps: null as {
     messages: MessageItem[]
@@ -64,7 +67,7 @@ vi.mock('@/features/chat/ChatStateAdapter', () => ({
 vi.mock('@/features/chat/controllers/useChatRouteSession', () => ({
   useChatRouteSession: () => ({
     sessionId: fixture.routeSessionId,
-    router: { push: vi.fn(), replace: vi.fn() },
+    router: fixture.router,
   }),
 }))
 
@@ -76,11 +79,15 @@ vi.mock('next/navigation', async importOriginal => {
   }
 })
 
-vi.mock('next/dynamic', () => ({
-  // ChatWorkspace mounts pickers/modals off-screen via next/dynamic; a null
-  // stub keeps their trees out of the smoke run without touching the shell.
-  default: () => () => null,
-}))
+vi.mock('next/dynamic', async () => {
+  const { createElement, lazy, Suspense } = await import('react')
+  return { default: (loader: () => Promise<unknown>) => {
+    // Keep heavy pickers out; exercise the real deferred Interactive controls and lesson player.
+    if (!/InteractiveLessonControls|QuietLessonPlayer/.test(String(loader))) return () => null
+    const Loaded = lazy(async () => ({ default: await loader() as React.ComponentType<object> }))
+    return (props: object) => createElement(Suspense, { fallback: null }, createElement(Loaded, props))
+  } }
+})
 
 vi.mock('@/features/capabilities/useCapabilityCatalog', () => ({
   useCapabilityCatalog: () => ({
@@ -141,6 +148,9 @@ vi.mock('@/lib/courses-api', () => ({
 
 vi.mock('@/lib/session-api', () => ({
   fetchSessionAskHint: vi.fn(async () => ''),
+  getLessonCapabilities: vi.fn(async () => ({
+    explorations: false, reader: false, generation: false, grounded_exploration_anchors: false,
+  })),
   updateSessionOrganization: vi.fn(async () => ({})),
 }))
 
@@ -282,10 +292,29 @@ function applyState(patch: Partial<ChatState>) {
 describe('ChatWorkspace smoke', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    fixture.router.replace.mockReset()
+    updateRecoveryPrincipal(null)
+    window.history.replaceState(null, '', '/chat')
     fixture.routeSessionId = null
     fixture.composerProps = null
     fixture.listProps = null
     fixture.adapter.state = emptyChatState()
+  })
+
+  it('recovers lesson controls after a failed startup check without starting a lesson', async () => {
+    const { getLessonCapabilities } = await import('@/lib/session-api')
+    vi.mocked(getLessonCapabilities).mockRejectedValueOnce(new TypeError('offline')).mockResolvedValue({
+      explorations: true, reader: true, generation: true, grounded_exploration_anchors: true,
+      explainer: true, quiet: true, atomic_retirement: true, guarded_admission: true,
+      checkpoint_cas: true, explanation_narration: true, strict_narration: true,
+    })
+    const view = renderWorkspace()
+    await act(async () => {})
+    expect(fixture.composerProps?.onSendQuietLesson).toBeUndefined()
+    fireEvent(window, new Event('online'))
+    await waitFor(() => expect(fixture.composerProps?.onSendQuietLesson).toBeTypeOf('function'))
+    expect(fixture.adapter.sendMessage).not.toHaveBeenCalled()
+    view.unmount()
   })
 
   it('renders the empty draft home and bootstraps a new session', async () => {
@@ -329,6 +358,49 @@ describe('ChatWorkspace smoke', () => {
       undefined,
       []
     )
+    view.unmount()
+  })
+
+  it('offers Interactive in Home, sends its actual mode, and leaves listening off until explicitly enabled', async () => {
+    const { getLessonCapabilities } = await import('@/lib/session-api')
+    vi.mocked(getLessonCapabilities).mockResolvedValue({
+      explorations: true, reader: true, generation: true, grounded_exploration_anchors: true,
+      explainer: true, quiet: true, interactive: true, atomic_retirement: true, guarded_admission: true,
+      checkpoint_cas: true, explanation_narration: true, strict_narration: true,
+    })
+    updateRecoveryPrincipal({ enabled: false, authenticated: false })
+    const view = renderWorkspace()
+    await waitFor(() => expect(fixture.composerProps?.onSendInteractiveLesson).toBeTypeOf('function'))
+    expect(fixture.composerProps?.showLearningModes).toBe(true)
+    await act(async () => {
+      await (fixture.composerProps?.onSendInteractiveLesson as (text: string) => Promise<unknown>)('Teach me fractions')
+    })
+    expect(fixture.adapter.sendMessage.mock.calls.at(-1)?.[5]).toMatchObject({ lessonStart: true, learningMode: 'interactive' })
+    // The lesson player loads on demand (next/dynamic), so wait for it.
+    expect(await screen.findByRole('group', { name: 'Interactive lesson' })).toBeInTheDocument()
+    expect(await screen.findByText('Microphone off')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enable listening' })).toBeDisabled()
+    expect(fixture.composerProps?.quietMode).toBe(true)
+    view.unmount()
+  })
+
+  it('cancels an initial Interactive start if the learner changes mode during fresh authorization', async () => {
+    const { getLessonCapabilities } = await import('@/lib/session-api')
+    const caps = { explorations: true, reader: true, generation: true, grounded_exploration_anchors: true,
+      explainer: true, quiet: true, interactive: true, atomic_retirement: true, guarded_admission: true,
+      checkpoint_cas: true, explanation_narration: true, strict_narration: true }
+    vi.mocked(getLessonCapabilities).mockResolvedValue(caps)
+    updateRecoveryPrincipal({ enabled: false, authenticated: false })
+    const view = renderWorkspace()
+    await waitFor(() => expect(fixture.composerProps?.onSendInteractiveLesson).toBeTypeOf('function'))
+    let resolve!: (value: typeof caps) => void
+    vi.mocked(getLessonCapabilities).mockImplementationOnce(() => new Promise(yes => { resolve = yes }))
+    let starting!: Promise<unknown>
+    await act(async () => { starting = (fixture.composerProps?.onSendInteractiveLesson as (text: string) => Promise<unknown>)('Fractions') })
+    act(() => { (fixture.composerProps?.onLearningModeChange as () => void)() })
+    await act(async () => { resolve(caps); await starting })
+    expect(fixture.adapter.sendMessage).not.toHaveBeenCalled()
+    expect(screen.queryByRole('group', { name: 'Interactive lesson' })).toBeNull()
     view.unmount()
   })
 
@@ -395,6 +467,54 @@ describe('ChatWorkspace smoke', () => {
     view.unmount()
   })
 
+  it('keeps the live Quiet owner when its first server session is named, but stays silent after a remount', async () => {
+    const { getLessonCapabilities } = await import('@/lib/session-api')
+    vi.mocked(getLessonCapabilities).mockResolvedValue({
+      explorations: true, reader: true, generation: true, grounded_exploration_anchors: true,
+      explainer: true, quiet: true, atomic_retirement: true, guarded_admission: true,
+      checkpoint_cas: true, explanation_narration: true, strict_narration: true,
+    })
+    updateRecoveryPrincipal({ enabled: false, authenticated: false })
+    let navigate!: () => void
+    function PageRoute() {
+      const [route, setRoute] = useState(0)
+      useLayoutEffect(() => { navigate = () => setRoute(value => value + 1) }, [])
+      return <ChatWorkspace key={route} />
+    }
+    fixture.router.replace.mockImplementation((url: string) => {
+      window.history.replaceState(null, '', url)
+      fixture.routeSessionId = decodeURIComponent(new URL(url, window.location.origin).pathname.split('/')[2] || '') || null
+      navigate()
+    })
+    const view = render(<PageRoute />)
+    await waitFor(() => expect(fixture.composerProps?.onSendQuietLesson).toBeTypeOf('function'))
+    await act(async () => {
+      await (fixture.composerProps?.onSendQuietLesson as (content: string) => Promise<unknown>)('Teach me TCP')
+    })
+    const liveOwner = await screen.findByRole('group', { name: 'Quiet lesson' })
+    expect(liveOwner.compareDocumentPosition(screen.getByTestId('composer')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('composer')).not.toContainElement(liveOwner)
+    const intent = fixture.adapter.sendMessage.mock.calls.at(-1)?.[5]?.explanationIntent
+    expect(intent).toMatchObject({ experience_id: expect.any(String), intent_id: expect.any(String) })
+    applyState({ sessionKey: 'quiet-session', sessionId: 'quiet-session', isStreaming: true,
+      messages: [{ id: -1, role: 'user', content: 'Teach me TCP', requestSnapshot: {
+        learningMode: 'quiet', explanationIntent: intent,
+      } as MessageItem['requestSnapshot'] }] })
+    await act(async () => { view.rerender(<PageRoute />) })
+    expect(window.location.pathname).toBe('/chat/quiet-session')
+    expect(screen.getByRole('group', { name: 'Quiet lesson' })).toBe(liveOwner)
+    expect(liveOwner.compareDocumentPosition(screen.getByTestId('message-list')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('message-list')).not.toContainElement(liveOwner)
+    expect(fixture.composerProps?.quietMode).toBe(true)
+
+    view.unmount()
+    fixture.routeSessionId = 'quiet-session'
+    render(<PageRoute />)
+    await act(async () => {})
+    expect(screen.queryByRole('group', { name: 'Quiet lesson' })).toBeNull()
+    expect(fixture.composerProps?.quietMode).toBe(false)
+  })
+
   it('shows the submission-failure banner and resends from it', async () => {
     const view = renderWorkspace()
     await waitFor(() => expect(fixture.adapter.newSession).toHaveBeenCalled())
@@ -457,5 +577,84 @@ describe('ChatWorkspace smoke', () => {
     })
     await waitFor(() => expect(fixture.adapter.loadSession).toHaveBeenCalledTimes(2))
     view.unmount()
+  })
+  it('sends a lesson Continue turn through sendMessage with the stretch id', async () => {
+    const { getLessonCapabilities } = await import('@/lib/session-api')
+    vi.mocked(getLessonCapabilities).mockResolvedValueOnce({
+      explorations: false, reader: false, generation: true, grounded_exploration_anchors: false,
+    })
+    fixture.routeSessionId = 's1'
+    applyState({
+      sessionId: 's1',
+      lessonMode: true,
+      messages: [
+        { id: 1, role: 'user', content: 'teach me', parentMessageId: null },
+        { id: 2, role: 'assistant', content: 'A. Next: B', parentMessageId: 1, lesson: { stretch: true, next: 'B' } },
+      ],
+    })
+    renderWorkspace()
+    await waitFor(() =>
+      expect(fixture.listProps).toMatchObject({ lessonGeneration: true, lessonMode: true }),
+    )
+    act(() => {
+      ;(fixture.listProps as unknown as { onContinueLesson: (id: number) => void }).onContinueLesson(2)
+    })
+    expect(fixture.adapter.sendMessage).toHaveBeenCalledWith(
+      'Continue the lesson.',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { lessonContinue: { stretchMessageId: 2 } },
+    )
+  })
+  describe('Teach me this step by step', () => {
+    async function mount(generation: boolean, patch: Partial<ChatState> = {}) {
+      const { getLessonCapabilities } = await import('@/lib/session-api')
+      vi.mocked(getLessonCapabilities).mockResolvedValue({
+        explorations: false, reader: false, generation, grounded_exploration_anchors: false,
+      })
+      applyState(patch)
+      renderWorkspace()
+      // Let the capabilities read settle.
+      await act(async () => {})
+      await waitFor(() => expect(fixture.composerProps).not.toBeNull())
+    }
+    const lessonStart = () =>
+      (fixture.composerProps as { onSendLessonStart?: (content: string) => void }).onSendLessonStart
+
+    it('is offered only with the generation flag on, in ordinary chat', async () => {
+      await mount(true)
+      expect(lessonStart()).toBeTypeOf('function')
+    })
+
+    it('is not offered without the generation flag', async () => {
+      await mount(false)
+      expect(lessonStart()).toBeUndefined()
+    })
+
+    it('is not offered in mastery or immersive reading workspace modes', async () => {
+      await mount(true, { workspaceMode: 'mastery_path' })
+      expect(lessonStart()).toBeUndefined()
+      cleanup()
+      await mount(true, { workspaceMode: 'immersive_reading' })
+      expect(lessonStart()).toBeUndefined()
+    })
+
+    it('sends through sendMessage with lessonStart, while a normal Send omits it', async () => {
+      await mount(true)
+      await act(async () => {
+        lessonStart()?.('Teach me slope')
+      })
+      await waitFor(() => expect(fixture.adapter.sendMessage).toHaveBeenCalledTimes(1))
+      expect(fixture.adapter.sendMessage.mock.calls[0][0]).toBe('Teach me slope')
+      expect(fixture.adapter.sendMessage.mock.calls[0][5]).toMatchObject({ lessonStart: true })
+
+      fixture.adapter.sendMessage.mockClear()
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+      })
+      expect(fixture.adapter.sendMessage.mock.calls[0][5]).not.toHaveProperty('lessonStart')
+    })
   })
 })

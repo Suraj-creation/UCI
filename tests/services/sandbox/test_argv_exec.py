@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import shlex
+import sys
 
 import pytest
 
@@ -41,6 +42,11 @@ HOSTILE_ARGS = [
     "&& touch /tmp/pwned",
     "|tee /tmp/pwned",
 ]
+
+
+_PRINT_ARG = "import sys; print(sys.argv[1])"
+#: Bytes, not text: Windows' text-mode stdout would rewrite LF as CRLF.
+_WRITE_ARG = "import sys; sys.stdout.buffer.write(sys.argv[1].encode())"
 
 
 def test_of_argv_derives_the_shell_form() -> None:
@@ -128,22 +134,23 @@ def test_the_sidecar_sends_both_spellings() -> None:
 def test_the_local_backend_passes_a_hostile_argument_through_untouched(argument: str) -> None:
     """The argument arrives as data. Nothing expands, splits, or executes."""
     backend = RestrictedSubprocessBackend()
-    request = ExecRequest.of_argv(
-        ["/usr/bin/env", "python3", "-c", "import sys; print(sys.argv[1], end='')", argument]
-    )
+    request = ExecRequest.of_argv([sys.executable, "-c", _WRITE_ARG, argument])
     result = asyncio.run(backend.exec(request))
 
     assert result.error == ""
     assert result.stdout == argument
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="the shell fallback is a POSIX-quoted string run by a Linux runner image; "
+    "the Windows local backend executes shell strings through PowerShell",
+)
 @pytest.mark.parametrize("argument", HOSTILE_ARGS)
 def test_the_shell_fallback_is_quoted_well_enough_to_be_equivalent(argument: str) -> None:
     """The compatibility path has to be *correct*, not merely present: on an old
     runner image this string is what actually executes."""
-    request = ExecRequest.of_argv(
-        ["/usr/bin/env", "python3", "-c", "import sys; print(sys.argv[1], end='')", argument]
-    )
+    request = ExecRequest.of_argv([sys.executable, "-c", _WRITE_ARG, argument])
     # Exactly what a pre-argv runner does with the payload: shell out to it.
     backend = RestrictedSubprocessBackend()
     via_shell = asyncio.run(backend.exec(ExecRequest(command=request.command)))
@@ -160,7 +167,7 @@ def test_the_runner_prefers_argv_over_the_shell_string() -> None:
     result = runner_server.execute(
         {
             "command": "/bin/echo shell-form",
-            "argv": ["/bin/echo", "argv-form"],
+            "argv": [sys.executable, "-c", _PRINT_ARG, "argv-form"],
             "limits": {"timeout_s": 10},
         }
     )
@@ -177,7 +184,7 @@ def test_the_runner_does_not_expand_a_hostile_argv_element() -> None:
     result = runner_server.execute(
         {
             "command": "unused",
-            "argv": ["/bin/echo", "$HOME; rm -rf /"],
+            "argv": [sys.executable, "-c", _PRINT_ARG, "$HOME; rm -rf /"],
             "limits": {"timeout_s": 10},
         }
     )

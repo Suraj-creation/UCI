@@ -1,0 +1,7 @@
+{
+  "binding": "azure_openai",
+  "model": "gpt-4.1-mini",
+  "api_version": "2025-04-01-preview",
+  "client_class": "AsyncAzureOpenAI",
+  "wire_api": "auto"
+}

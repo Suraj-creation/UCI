@@ -1,7 +1,7 @@
 """Auth boundary of the MarginNote 4 device bridge.
 
 ``/sync`` and ``/heartbeat`` are the only endpoints in the app reachable
-without a DeepTutor session — a paired device presents
+without a AVEN session — a paired device presents
 ``Authorization: MarginNote <device_id>:<token>`` instead. Two properties of
 that boundary are pinned here because both were wrong when the bridge landed:
 

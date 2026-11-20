@@ -22,7 +22,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/subagent/hermes.py` | Hermes Agent backend — drive ``hermes chat`` through its quiet contract. |
 | `deeptutor/services/subagent/hermes_remote.py` | Connected Agents backend for a remote Hermes Agent gateway. |
 | `deeptutor/services/subagent/hermes_remote_client.py` | Small authenticated HTTP/SSE client for a Hermes Agent gateway. |
-| `deeptutor/services/subagent/hermes_remote_events.py` | Map Hermes gateway lifecycle events onto DeepTutor event channels. |
+| `deeptutor/services/subagent/hermes_remote_events.py` | Map Hermes gateway lifecycle events onto AVEN event channels. |
 | `deeptutor/services/subagent/images.py` | Materialize image attachments to files so a subagent CLI can ingest them. |
 | `deeptutor/services/subagent/kimi.py` | Kimi CLI backend — drive the local ``kimi`` CLI in headless print mode. |
 | `deeptutor/services/subagent/models.py` | Backend option discovery — the synced model + reasoning-effort lists. |
@@ -33,7 +33,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/subagent/partner_group.py` | Bridge chat consultation to the native, approval-aware Group session. |
 | `deeptutor/services/subagent/process.py` | Stream a child process's stdout/stderr line-by-line as it runs. |
 | `deeptutor/services/subagent/registry.py` | Backend registry — the single place that knows which subagents exist. |
-| `deeptutor/services/subagent/sessions.py` | Persistent subagent session ids — continuity across DeepTutor turns. |
+| `deeptutor/services/subagent/sessions.py` | Persistent subagent session ids — continuity across AVEN turns. |
 | `deeptutor/services/subagent/types.py` | Value types for the subagent driver layer. |
 
 ## Interface
@@ -165,7 +165,7 @@ The common consult contract awaits every on_event callback for backpressure and 
 ## Invariants
 
 - Backend registration and model options must agree; runtime driver lookup uses the registry.
-- Backend session identifiers remain distinct from durable DeepTutor turn ids.
+- Backend session identifiers remain distinct from durable AVEN turn ids.
 - Cancellation/process errors retain their connector boundary instead of making every process exit a successful answer.
 
 

@@ -22,11 +22,11 @@ The actual main mount applies learning-surface authentication; the module's old 
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/attachments.py:get_attachment]`: `async get_attachment(session_id: str, attachment_id: str, filename: str)`. Serve a previously uploaded chat attachment. Imported DeepTutor calls: `get_attachment_store`.
+- `[deeptutor/api/routers/attachments.py:get_attachment]`: `async get_attachment(session_id: str, attachment_id: str, filename: str)`. Serve a previously uploaded chat attachment. Imported AVEN calls: `get_attachment_store`.
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.utils.http_headers`, `deeptutor.services.storage`.
+- Direct AVEN imports: `deeptutor.api.utils.http_headers`, `deeptutor.services.storage`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/files/attachments`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

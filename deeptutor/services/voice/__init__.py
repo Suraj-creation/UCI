@@ -8,6 +8,8 @@ Settings catalog UI.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 from typing import Any
 
 from deeptutor.services.voice.base import (
@@ -19,6 +21,12 @@ from deeptutor.services.voice.base import (
     synthesize_with_timeout,
 )
 from deeptutor.services.voice.config import STTConfig, TTSConfig
+from deeptutor.services.voice.preparation import (
+    NarrationAudioEnvelope,
+    NarrationSpeechReceipt,
+    prepare_narration,
+    validate_narration_audio,
+)
 
 
 def get_tts_adapter(name: str) -> BaseTTSAdapter:
@@ -89,6 +97,41 @@ async def synthesize_speech(
     return await synthesize_with_timeout(adapter, prepared, config)
 
 
+async def synthesize_narration(
+    script: str, *, narration_revision: str, target_revision: str
+) -> NarrationAudioEnvelope:
+    """Synthesize the exact whole spoken script under one resolved TTS config."""
+    from deeptutor.services.config.provider_runtime import resolve_tts_runtime_config
+
+    config = resolve_tts_runtime_config()
+    prepared = prepare_narration(script, configured_max_input_chars=config.max_input_chars)
+    if prepared.raw_script_sha256 != narration_revision:
+        raise ValueError("The narration script revision changed.")
+    if config.adapter == "gemini" and config.instructions:
+        raise VoiceProviderError(
+            "Remove Gemini voice instructions for strict narration; this adapter prepends them to the spoken script."
+        )
+    adapter = get_tts_adapter(config.adapter)
+    audio, media_type = await synthesize_with_timeout(adapter, prepared.text, config)
+    audio, media_type = await validate_narration_audio(
+        audio, media_type, prepared_script_chars=prepared.prepared_script_chars
+    )
+    receipt = NarrationSpeechReceipt(
+        narration_revision=narration_revision,
+        target_revision=target_revision,
+        raw_script_sha256=prepared.raw_script_sha256,
+        raw_script_chars=prepared.raw_script_chars,
+        prepared_script_sha256=prepared.prepared_script_sha256,
+        prepared_script_chars=prepared.prepared_script_chars,
+        effective_budget=prepared.effective_budget,
+        audio_sha256=hashlib.sha256(audio).hexdigest(),
+        media_type=media_type,
+    )
+    return NarrationAudioEnvelope(
+        audio_base64=base64.b64encode(audio).decode("ascii"), media_type=media_type, receipt=receipt
+    )
+
+
 async def transcribe_audio(
     audio: bytes,
     *,
@@ -138,6 +181,7 @@ __all__ = [
     "TTSConfig",
     "STTConfig",
     "synthesize_speech",
+    "synthesize_narration",
     "transcribe_audio",
     "transcribe_audio_cues",
     "strip_markdown_for_speech",

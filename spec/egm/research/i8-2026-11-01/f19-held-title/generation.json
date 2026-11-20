@@ -1,0 +1,3733 @@
+{
+  "content": "SCRIPTED",
+  "media": "silent PCM/native Audio at 4x; no acoustic claim",
+  "starts": [
+    {
+      "workspace_id": null,
+      "content": "Teach me recursion. [[e2e:explainer-two-concepts]]",
+      "client_submission_id": "60927aeb-f1e8-4c3a-9b79-bbe02e21f54f",
+      "capability": null,
+      "session_id": null,
+      "tools": [],
+      "knowledge_bases": [],
+      "language": "en",
+      "config": {
+        "_resource_reuse": {
+          "attachments": false,
+          "books": false,
+          "reading": false,
+          "notebooks": false,
+          "chat_history": false,
+          "my_agents": false,
+          "question_bank": false,
+          "memory": false,
+          "knowledge": true,
+          "persona": true,
+          "agent": true,
+          "partner": true,
+          "partner_group": true,
+          "skills": true,
+          "mcp": true
+        },
+        "_persistent_knowledge_bases": []
+      },
+      "attachments": [],
+      "notebook_references": [],
+      "history_references": [],
+      "partner_group_references": [],
+      "question_notebook_references": [],
+      "book_references": [],
+      "reading_references": [],
+      "memory_references": [],
+      "skills": [],
+      "mcp": [],
+      "persona": "",
+      "llm_selection": {
+        "profile_id": "ci-llm-profile",
+        "model_id": "ci-llm-model"
+      },
+      "workspace_mode": "",
+      "mastery_path_id": null,
+      "mastery_session_mode": null,
+      "mastery_path_lease_managed": false,
+      "mastery_answer": null,
+      "mastery_skip": null,
+      "reading_material_id": null,
+      "reading_material_revision": null,
+      "reading_workspace_id": null,
+      "reading_viewport": null,
+      "timed_media_id": null,
+      "timed_media_viewport": null,
+      "course_id": null,
+      "persist_user_message": true,
+      "regenerate": false,
+      "regenerated_from_message_id": null,
+      "superseded_turn_id": null,
+      "followup_question_context": null,
+      "selection_tutor_context": null,
+      "subagent_consult_budget": null,
+      "auto_route": null,
+      "lesson_start": true,
+      "learning_mode": "quiet",
+      "explanation_intent": {
+        "experience_id": "92a75001-9312-4db3-ad38-0c797c99ae3a",
+        "intent_id": "85a14de9-c71e-4543-b13f-33986aa57706",
+        "epoch": 1
+      },
+      "type": "start_turn",
+      "protocol_version": "2.0"
+    },
+    {
+      "workspace_id": "",
+      "content": "Explain the displayed concept.",
+      "client_submission_id": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "capability": "explanation_narration",
+      "session_id": "unified_1793539002751_a0732230",
+      "tools": [],
+      "knowledge_bases": [],
+      "language": null,
+      "config": {},
+      "attachments": [],
+      "notebook_references": [],
+      "history_references": [],
+      "partner_group_references": [],
+      "question_notebook_references": [],
+      "book_references": [],
+      "reading_references": [],
+      "memory_references": [],
+      "skills": [],
+      "mcp": [],
+      "persona": null,
+      "llm_selection": null,
+      "workspace_mode": null,
+      "mastery_path_id": null,
+      "mastery_session_mode": null,
+      "mastery_path_lease_managed": false,
+      "mastery_answer": null,
+      "mastery_skip": null,
+      "reading_material_id": null,
+      "reading_material_revision": null,
+      "reading_workspace_id": null,
+      "reading_viewport": null,
+      "timed_media_id": null,
+      "timed_media_viewport": null,
+      "course_id": null,
+      "persist_user_message": false,
+      "regenerate": false,
+      "regenerated_from_message_id": null,
+      "superseded_turn_id": null,
+      "followup_question_context": null,
+      "selection_tutor_context": null,
+      "subagent_consult_budget": null,
+      "auto_route": null,
+      "explanation_request": {
+        "v": 1,
+        "source_message_id": 22,
+        "source_revision": "38dac22669e0d2033594fcfbf11d741f7a4372269acccc245353a9e2313bb6bc",
+        "unit_id": "1-89ccbe65",
+        "unit_hash": "89ccbe65b0b7b0fa8adb69144e445a159c08cfe5cff4125ad122ded4196840ba",
+        "branch_leaf_message_id": 22,
+        "question_message_id": 21,
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "delivery_role": "full"
+      },
+      "type": "start_turn",
+      "protocol_version": "2.0"
+    },
+    {
+      "workspace_id": "",
+      "content": "Explain the displayed concept.",
+      "client_submission_id": "51812642-961c-4db8-bff1-3e9db5da2815",
+      "capability": "explanation_narration",
+      "session_id": "unified_1793539002751_a0732230",
+      "tools": [],
+      "knowledge_bases": [],
+      "language": null,
+      "config": {},
+      "attachments": [],
+      "notebook_references": [],
+      "history_references": [],
+      "partner_group_references": [],
+      "question_notebook_references": [],
+      "book_references": [],
+      "reading_references": [],
+      "memory_references": [],
+      "skills": [],
+      "mcp": [],
+      "persona": null,
+      "llm_selection": null,
+      "workspace_mode": null,
+      "mastery_path_id": null,
+      "mastery_session_mode": null,
+      "mastery_path_lease_managed": false,
+      "mastery_answer": null,
+      "mastery_skip": null,
+      "reading_material_id": null,
+      "reading_material_revision": null,
+      "reading_workspace_id": null,
+      "reading_viewport": null,
+      "timed_media_id": null,
+      "timed_media_viewport": null,
+      "course_id": null,
+      "persist_user_message": false,
+      "regenerate": false,
+      "regenerated_from_message_id": null,
+      "superseded_turn_id": null,
+      "followup_question_context": null,
+      "selection_tutor_context": null,
+      "subagent_consult_budget": null,
+      "auto_route": null,
+      "explanation_request": {
+        "v": 1,
+        "source_message_id": 22,
+        "source_revision": "38dac22669e0d2033594fcfbf11d741f7a4372269acccc245353a9e2313bb6bc",
+        "unit_id": "2-96ec1065",
+        "unit_hash": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "branch_leaf_message_id": 22,
+        "question_message_id": 21,
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "delivery_role": "full"
+      },
+      "type": "start_turn",
+      "protocol_version": "2.0"
+    },
+    {
+      "type": "start_turn",
+      "content": "Give an analogy",
+      "client_submission_id": "3aabcd77-b82e-40ff-bb67-48ecde7c07d8",
+      "tools": [],
+      "capability": "chat",
+      "knowledge_bases": [],
+      "session_id": null,
+      "attachments": [],
+      "language": "en",
+      "selection_tutor_context": {
+        "action": "analogy",
+        "selected_text": "A base case answers directly and stops the recursive calls.",
+        "parent_session_id": "unified_1793539002751_a0732230",
+        "source_message_id": 22,
+        "source_message_text": "A recursive call solves a smaller version of the same problem.\n\nA base case answers directly and stops the recursive calls.\n\nNext: how the call stack remembers pending calls.",
+        "source_message_role": "assistant",
+        "unit_contract": "lu1",
+        "unit_id": "2-96ec1065",
+        "unit_hash": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7"
+      },
+      "persona": "",
+      "llm_selection": null,
+      "learning_mode": "quiet",
+      "explanation_intent": {
+        "experience_id": "92a75001-9312-4db3-ad38-0c797c99ae3a",
+        "intent_id": "d3ccc0e6-3cdf-4950-acfc-fb3bb8beb93d",
+        "epoch": 6
+      },
+      "protocol_version": "2.0"
+    },
+    {
+      "workspace_id": "",
+      "content": "Explain the displayed concept.",
+      "client_submission_id": "25da6561-7131-48ef-b96e-63d42ed106ca",
+      "capability": "explanation_narration",
+      "session_id": "unified_1793539015826_012837d3",
+      "tools": [],
+      "knowledge_bases": [],
+      "language": null,
+      "config": {},
+      "attachments": [],
+      "notebook_references": [],
+      "history_references": [],
+      "partner_group_references": [],
+      "question_notebook_references": [],
+      "book_references": [],
+      "reading_references": [],
+      "memory_references": [],
+      "skills": [],
+      "mcp": [],
+      "persona": null,
+      "llm_selection": null,
+      "workspace_mode": null,
+      "mastery_path_id": null,
+      "mastery_session_mode": null,
+      "mastery_path_lease_managed": false,
+      "mastery_answer": null,
+      "mastery_skip": null,
+      "reading_material_id": null,
+      "reading_material_revision": null,
+      "reading_workspace_id": null,
+      "reading_viewport": null,
+      "timed_media_id": null,
+      "timed_media_viewport": null,
+      "course_id": null,
+      "persist_user_message": false,
+      "regenerate": false,
+      "regenerated_from_message_id": null,
+      "superseded_turn_id": null,
+      "followup_question_context": null,
+      "selection_tutor_context": null,
+      "subagent_consult_budget": null,
+      "auto_route": null,
+      "explanation_request": {
+        "v": 1,
+        "target_kind": "exploration_answer",
+        "source_session_id": "unified_1793539002751_a0732230",
+        "source_message_id": 22,
+        "source_revision": "38dac22669e0d2033594fcfbf11d741f7a4372269acccc245353a9e2313bb6bc",
+        "unit_id": "2-96ec1065",
+        "unit_hash": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "branch_leaf_message_id": 22,
+        "question_message_id": 23,
+        "answer_message_id": 24,
+        "answer_turn_id": "turn_1793539015950_0d6c74c3a1",
+        "answer_revision": "d9f9df874a3d39ce8e99c2c51436836eb0524ed31c145e43bca955b2cd7219e7",
+        "answer_branch_leaf_message_id": 24,
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "delivery_role": "clarification"
+      },
+      "type": "start_turn",
+      "protocol_version": "2.0"
+    },
+    {
+      "type": "start_turn",
+      "content": "Show one worked example, preserving the base case.",
+      "tools": [],
+      "capability": "chat",
+      "knowledge_bases": [],
+      "session_id": "unified_1793539015826_012837d3",
+      "attachments": [],
+      "language": "en",
+      "config": {
+        "_resource_reuse": {
+          "attachments": false,
+          "books": false,
+          "reading": false,
+          "notebooks": false,
+          "chat_history": false,
+          "my_agents": false,
+          "question_bank": false,
+          "memory": false,
+          "knowledge": true,
+          "persona": true,
+          "agent": true,
+          "partner": true,
+          "partner_group": true,
+          "skills": true,
+          "mcp": true
+        },
+        "_persistent_knowledge_bases": []
+      },
+      "selection_tutor_context": {
+        "selected_text": "A base case answers directly and stops the recursive calls.",
+        "parent_session_id": "unified_1793539002751_a0732230",
+        "source_message_id": 22,
+        "source_message_text": "A recursive call solves a smaller version of the same problem.\n\nA base case answers directly and stops the recursive calls.\n\nNext: how the call stack remembers pending calls.",
+        "source_message_role": "assistant",
+        "unit_contract": "lu1",
+        "unit_id": "2-96ec1065",
+        "unit_hash": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7"
+      },
+      "notebook_references": [],
+      "history_references": [],
+      "book_references": [],
+      "question_notebook_references": [],
+      "persona": "",
+      "llm_selection": {
+        "profile_id": "ci-llm-profile",
+        "model_id": "ci-llm-model"
+      },
+      "learning_mode": "quiet",
+      "explanation_intent": {
+        "experience_id": "92a75001-9312-4db3-ad38-0c797c99ae3a",
+        "intent_id": "e4ba3bb9-026b-4a94-9a14-92076cbbcbfa",
+        "epoch": 7
+      },
+      "client_submission_id": "4a056338-a9a0-4029-8cc9-bf8c337dfa0b",
+      "protocol_version": "2.0"
+    },
+    {
+      "workspace_id": "",
+      "content": "Explain the displayed concept.",
+      "client_submission_id": "b4761338-1602-4530-8671-444366fa323a",
+      "capability": "explanation_narration",
+      "session_id": "unified_1793539015826_012837d3",
+      "tools": [],
+      "knowledge_bases": [],
+      "language": null,
+      "config": {},
+      "attachments": [],
+      "notebook_references": [],
+      "history_references": [],
+      "partner_group_references": [],
+      "question_notebook_references": [],
+      "book_references": [],
+      "reading_references": [],
+      "memory_references": [],
+      "skills": [],
+      "mcp": [],
+      "persona": null,
+      "llm_selection": null,
+      "workspace_mode": null,
+      "mastery_path_id": null,
+      "mastery_session_mode": null,
+      "mastery_path_lease_managed": false,
+      "mastery_answer": null,
+      "mastery_skip": null,
+      "reading_material_id": null,
+      "reading_material_revision": null,
+      "reading_workspace_id": null,
+      "reading_viewport": null,
+      "timed_media_id": null,
+      "timed_media_viewport": null,
+      "course_id": null,
+      "persist_user_message": false,
+      "regenerate": false,
+      "regenerated_from_message_id": null,
+      "superseded_turn_id": null,
+      "followup_question_context": null,
+      "selection_tutor_context": null,
+      "subagent_consult_budget": null,
+      "auto_route": null,
+      "explanation_request": {
+        "v": 1,
+        "target_kind": "exploration_answer",
+        "source_session_id": "unified_1793539002751_a0732230",
+        "source_message_id": 22,
+        "source_revision": "38dac22669e0d2033594fcfbf11d741f7a4372269acccc245353a9e2313bb6bc",
+        "unit_id": "2-96ec1065",
+        "unit_hash": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "branch_leaf_message_id": 22,
+        "question_message_id": 25,
+        "answer_message_id": 26,
+        "answer_turn_id": "turn_1793539019069_472642c82a",
+        "answer_revision": "f0e0b766ca18aa368e51da46be692108886463cdae5e304bdfe1feda32c1ba74",
+        "answer_branch_leaf_message_id": 26,
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "delivery_role": "clarification"
+      },
+      "type": "start_turn",
+      "protocol_version": "2.0"
+    },
+    {
+      "workspace_id": "",
+      "content": "Explain the displayed concept.",
+      "client_submission_id": "a95e44d0-7e42-48fc-9346-a17ec38b7707",
+      "capability": "explanation_narration",
+      "session_id": "unified_1793539002751_a0732230",
+      "tools": [],
+      "knowledge_bases": [],
+      "language": null,
+      "config": {},
+      "attachments": [],
+      "notebook_references": [],
+      "history_references": [],
+      "partner_group_references": [],
+      "question_notebook_references": [],
+      "book_references": [],
+      "reading_references": [],
+      "memory_references": [],
+      "skills": [],
+      "mcp": [],
+      "persona": null,
+      "llm_selection": null,
+      "workspace_mode": null,
+      "mastery_path_id": null,
+      "mastery_session_mode": null,
+      "mastery_path_lease_managed": false,
+      "mastery_answer": null,
+      "mastery_skip": null,
+      "reading_material_id": null,
+      "reading_material_revision": null,
+      "reading_workspace_id": null,
+      "reading_viewport": null,
+      "timed_media_id": null,
+      "timed_media_viewport": null,
+      "course_id": null,
+      "persist_user_message": false,
+      "regenerate": false,
+      "regenerated_from_message_id": null,
+      "superseded_turn_id": null,
+      "followup_question_context": null,
+      "selection_tutor_context": null,
+      "subagent_consult_budget": null,
+      "auto_route": null,
+      "explanation_request": {
+        "v": 1,
+        "source_message_id": 22,
+        "source_revision": "38dac22669e0d2033594fcfbf11d741f7a4372269acccc245353a9e2313bb6bc",
+        "unit_id": "2-96ec1065",
+        "unit_hash": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "branch_leaf_message_id": 22,
+        "question_message_id": 21,
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "delivery_role": "recap"
+      },
+      "type": "start_turn",
+      "protocol_version": "2.0"
+    },
+    {
+      "workspace_id": "",
+      "content": "Explain the displayed concept.",
+      "client_submission_id": "f68d423b-f913-4565-93e2-d98707e40889",
+      "capability": "explanation_narration",
+      "session_id": "unified_1793539002751_a0732230",
+      "tools": [],
+      "knowledge_bases": [],
+      "language": null,
+      "config": {},
+      "attachments": [],
+      "notebook_references": [],
+      "history_references": [],
+      "partner_group_references": [],
+      "question_notebook_references": [],
+      "book_references": [],
+      "reading_references": [],
+      "memory_references": [],
+      "skills": [],
+      "mcp": [],
+      "persona": null,
+      "llm_selection": null,
+      "workspace_mode": null,
+      "mastery_path_id": null,
+      "mastery_session_mode": null,
+      "mastery_path_lease_managed": false,
+      "mastery_answer": null,
+      "mastery_skip": null,
+      "reading_material_id": null,
+      "reading_material_revision": null,
+      "reading_workspace_id": null,
+      "reading_viewport": null,
+      "timed_media_id": null,
+      "timed_media_viewport": null,
+      "course_id": null,
+      "persist_user_message": false,
+      "regenerate": false,
+      "regenerated_from_message_id": null,
+      "superseded_turn_id": null,
+      "followup_question_context": null,
+      "selection_tutor_context": null,
+      "subagent_consult_budget": null,
+      "auto_route": null,
+      "explanation_request": {
+        "v": 1,
+        "source_message_id": 22,
+        "source_revision": "38dac22669e0d2033594fcfbf11d741f7a4372269acccc245353a9e2313bb6bc",
+        "unit_id": "2-96ec1065",
+        "unit_hash": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "branch_leaf_message_id": 22,
+        "question_message_id": 21,
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "delivery_role": "full"
+      },
+      "type": "start_turn",
+      "protocol_version": "2.0"
+    },
+    {
+      "content": "Continue the lesson.",
+      "client_submission_id": "87f0ec08-bd71-47f3-8e80-a97821ddaef2",
+      "capability": null,
+      "session_id": "unified_1793539002751_a0732230",
+      "tools": [],
+      "knowledge_bases": [],
+      "language": "en",
+      "config": {},
+      "attachments": [],
+      "notebook_references": [],
+      "history_references": [],
+      "partner_group_references": [],
+      "question_notebook_references": [],
+      "book_references": [],
+      "reading_references": [],
+      "memory_references": [],
+      "skills": [],
+      "mcp": [],
+      "persona": "",
+      "llm_selection": {
+        "profile_id": "ci-llm-profile",
+        "model_id": "ci-llm-model"
+      },
+      "workspace_mode": "",
+      "mastery_path_id": null,
+      "mastery_session_mode": null,
+      "mastery_path_lease_managed": false,
+      "mastery_answer": null,
+      "mastery_skip": null,
+      "reading_material_id": null,
+      "reading_material_revision": null,
+      "reading_workspace_id": null,
+      "reading_viewport": null,
+      "timed_media_id": null,
+      "timed_media_viewport": null,
+      "parent_message_id": 22,
+      "course_id": null,
+      "persist_user_message": true,
+      "regenerate": false,
+      "regenerated_from_message_id": null,
+      "superseded_turn_id": null,
+      "followup_question_context": null,
+      "selection_tutor_context": null,
+      "subagent_consult_budget": null,
+      "auto_route": null,
+      "learning_mode": "quiet",
+      "explanation_intent": {
+        "experience_id": "92a75001-9312-4db3-ad38-0c797c99ae3a",
+        "intent_id": "continue-1793539034498",
+        "epoch": 10
+      },
+      "lesson_continue": {
+        "stretch_message_id": 22
+      },
+      "type": "start_turn",
+      "protocol_version": "2.0"
+    },
+    {
+      "workspace_id": "",
+      "content": "Explain the displayed concept.",
+      "client_submission_id": "513a94b0-b6fc-4271-ac5c-9d6c12bf43cf",
+      "capability": "explanation_narration",
+      "session_id": "unified_1793539002751_a0732230",
+      "tools": [],
+      "knowledge_bases": [],
+      "language": null,
+      "config": {},
+      "attachments": [],
+      "notebook_references": [],
+      "history_references": [],
+      "partner_group_references": [],
+      "question_notebook_references": [],
+      "book_references": [],
+      "reading_references": [],
+      "memory_references": [],
+      "skills": [],
+      "mcp": [],
+      "persona": null,
+      "llm_selection": null,
+      "workspace_mode": null,
+      "mastery_path_id": null,
+      "mastery_session_mode": null,
+      "mastery_path_lease_managed": false,
+      "mastery_answer": null,
+      "mastery_skip": null,
+      "reading_material_id": null,
+      "reading_material_revision": null,
+      "reading_workspace_id": null,
+      "reading_viewport": null,
+      "timed_media_id": null,
+      "timed_media_viewport": null,
+      "course_id": null,
+      "persist_user_message": false,
+      "regenerate": false,
+      "regenerated_from_message_id": null,
+      "superseded_turn_id": null,
+      "followup_question_context": null,
+      "selection_tutor_context": null,
+      "subagent_consult_budget": null,
+      "auto_route": null,
+      "explanation_request": {
+        "v": 1,
+        "source_message_id": 28,
+        "source_revision": "4800ded8ab734f0431edf7e8494663b9aa86a6427a7f1f67a0157f792b0ac2ca",
+        "unit_id": "1-72a39848",
+        "unit_hash": "72a3984809e06134853b9e721175a6cd9e6967a522195327936f85e40a1be086",
+        "branch_leaf_message_id": 28,
+        "question_message_id": 27,
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "delivery_role": "full"
+      },
+      "type": "start_turn",
+      "protocol_version": "2.0"
+    }
+  ],
+  "logicalStarts": 11,
+  "wireAttempts": [
+    {
+      "at": 1793539002731,
+      "sequence": 1,
+      "clientSubmissionId": "60927aeb-f1e8-4c3a-9b79-bbe02e21f54f",
+      "sessionId": null,
+      "executionKind": "conversation",
+      "payloadSHA256": "4308c7b7513707aa67117a6b56a4645a3a935af489badd58ef01424d4bf7e44a",
+      "attempt": 1
+    },
+    {
+      "at": 1793539005096,
+      "sequence": 3,
+      "clientSubmissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "9613cfc0336fc157b6b36ef142dc16c9137f3f91bb3d0b1aa201e08d8e8f5b6b",
+      "attempt": 1
+    },
+    {
+      "at": 1793539005316,
+      "sequence": 5,
+      "clientSubmissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "9613cfc0336fc157b6b36ef142dc16c9137f3f91bb3d0b1aa201e08d8e8f5b6b",
+      "attempt": 2
+    },
+    {
+      "at": 1793539005562,
+      "sequence": 7,
+      "clientSubmissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "9613cfc0336fc157b6b36ef142dc16c9137f3f91bb3d0b1aa201e08d8e8f5b6b",
+      "attempt": 3
+    },
+    {
+      "at": 1793539006034,
+      "sequence": 9,
+      "clientSubmissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "9613cfc0336fc157b6b36ef142dc16c9137f3f91bb3d0b1aa201e08d8e8f5b6b",
+      "attempt": 4
+    },
+    {
+      "at": 1793539006909,
+      "sequence": 11,
+      "clientSubmissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "9613cfc0336fc157b6b36ef142dc16c9137f3f91bb3d0b1aa201e08d8e8f5b6b",
+      "attempt": 5
+    },
+    {
+      "at": 1793539013258,
+      "sequence": 13,
+      "clientSubmissionId": "51812642-961c-4db8-bff1-3e9db5da2815",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "0a44ef238b31beaec568ffb60bba8bbd6eab88a8838da8ac47cbab2a1cf4faa2",
+      "attempt": 1
+    },
+    {
+      "at": 1793539015816,
+      "sequence": 15,
+      "clientSubmissionId": "3aabcd77-b82e-40ff-bb67-48ecde7c07d8",
+      "sessionId": null,
+      "executionKind": "conversation",
+      "payloadSHA256": "7af6d60b213c792d58c96c2494a427d2b5a8cbf47010e2b56002523445b0e801",
+      "attempt": 1
+    },
+    {
+      "at": 1793539017095,
+      "sequence": 17,
+      "clientSubmissionId": "25da6561-7131-48ef-b96e-63d42ed106ca",
+      "sessionId": "unified_1793539015826_012837d3",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "1d6308d40496e790160c66c645457f454045e5bc6118c2ccde93d6f98bf1f8f2",
+      "attempt": 1
+    },
+    {
+      "at": 1793539018928,
+      "sequence": 19,
+      "clientSubmissionId": "4a056338-a9a0-4029-8cc9-bf8c337dfa0b",
+      "sessionId": "unified_1793539015826_012837d3",
+      "executionKind": "conversation",
+      "payloadSHA256": "7a433e5ce6df92111513e6c41a8ce9d8762509af2d2536e453296b8311d1371c",
+      "attempt": 1
+    },
+    {
+      "at": 1793539019685,
+      "sequence": 21,
+      "clientSubmissionId": "b4761338-1602-4530-8671-444366fa323a",
+      "sessionId": "unified_1793539015826_012837d3",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "83c96db4fafa050212e24d602f69d6645aa1efec3f5b0e7aa85688462dac8524",
+      "attempt": 1
+    },
+    {
+      "at": 1793539021911,
+      "sequence": 23,
+      "clientSubmissionId": "a95e44d0-7e42-48fc-9346-a17ec38b7707",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "5e958036450a66c99bb9f2c366f772357378698183fdb48ea9b3763756d366bf",
+      "attempt": 1
+    },
+    {
+      "at": 1793539027747,
+      "sequence": 25,
+      "clientSubmissionId": "f68d423b-f913-4565-93e2-d98707e40889",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "d08f5d32130276b469842769bc9c0844a3acd2c3c7bdede45ed553429e96d98e",
+      "attempt": 1
+    },
+    {
+      "at": 1793539034851,
+      "sequence": 27,
+      "clientSubmissionId": "87f0ec08-bd71-47f3-8e80-a97821ddaef2",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "conversation",
+      "payloadSHA256": "5537ed86242ed4f72486c626c8d66639aaa445e7e92da088752589c91169270f",
+      "attempt": 1
+    },
+    {
+      "at": 1793539035927,
+      "sequence": 29,
+      "clientSubmissionId": "513a94b0-b6fc-4271-ac5c-9d6c12bf43cf",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "f82d6260ad7fac6049bdbe0f8a29241dca85f388aef08d41e53f0f9efd165c8f",
+      "attempt": 1
+    }
+  ],
+  "busyAdmissions": [
+    {
+      "at": 1793539005162,
+      "sequence": 4,
+      "clientSubmissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "9613cfc0336fc157b6b36ef142dc16c9137f3f91bb3d0b1aa201e08d8e8f5b6b",
+      "attempt": 1,
+      "reason": "active_turn_conflict",
+      "turnId": "",
+      "retryable": true
+    },
+    {
+      "at": 1793539005345,
+      "sequence": 6,
+      "clientSubmissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "9613cfc0336fc157b6b36ef142dc16c9137f3f91bb3d0b1aa201e08d8e8f5b6b",
+      "attempt": 2,
+      "reason": "active_turn_conflict",
+      "turnId": "",
+      "retryable": true
+    },
+    {
+      "at": 1793539005615,
+      "sequence": 8,
+      "clientSubmissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "9613cfc0336fc157b6b36ef142dc16c9137f3f91bb3d0b1aa201e08d8e8f5b6b",
+      "attempt": 3,
+      "reason": "active_turn_conflict",
+      "turnId": "",
+      "retryable": true
+    },
+    {
+      "at": 1793539006085,
+      "sequence": 10,
+      "clientSubmissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "sessionId": "unified_1793539002751_a0732230",
+      "executionKind": "explanation_narration",
+      "payloadSHA256": "9613cfc0336fc157b6b36ef142dc16c9137f3f91bb3d0b1aa201e08d8e8f5b6b",
+      "attempt": 4,
+      "reason": "active_turn_conflict",
+      "turnId": "",
+      "retryable": true
+    }
+  ],
+  "admissions": [
+    {
+      "at": 1793539002952,
+      "sequence": 2,
+      "clientSubmissionId": "60927aeb-f1e8-4c3a-9b79-bbe02e21f54f",
+      "turnId": "turn_1793539002817_b585222970"
+    },
+    {
+      "at": 1793539006994,
+      "sequence": 12,
+      "clientSubmissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "turnId": "turn_afb95344011f4713b6929ea49ceeb559"
+    },
+    {
+      "at": 1793539013354,
+      "sequence": 14,
+      "clientSubmissionId": "51812642-961c-4db8-bff1-3e9db5da2815",
+      "turnId": "turn_e413a15604fd42e3a71316db4b480a77"
+    },
+    {
+      "at": 1793539016067,
+      "sequence": 16,
+      "clientSubmissionId": "3aabcd77-b82e-40ff-bb67-48ecde7c07d8",
+      "turnId": "turn_1793539015950_0d6c74c3a1"
+    },
+    {
+      "at": 1793539017315,
+      "sequence": 18,
+      "clientSubmissionId": "25da6561-7131-48ef-b96e-63d42ed106ca",
+      "turnId": "turn_28460e859a5847c5a753e698c8c66111"
+    },
+    {
+      "at": 1793539019143,
+      "sequence": 20,
+      "clientSubmissionId": "4a056338-a9a0-4029-8cc9-bf8c337dfa0b",
+      "turnId": "turn_1793539019069_472642c82a"
+    },
+    {
+      "at": 1793539019849,
+      "sequence": 22,
+      "clientSubmissionId": "b4761338-1602-4530-8671-444366fa323a",
+      "turnId": "turn_d46cde3cdc7a44a58039ff33a200e5e5"
+    },
+    {
+      "at": 1793539022037,
+      "sequence": 24,
+      "clientSubmissionId": "a95e44d0-7e42-48fc-9346-a17ec38b7707",
+      "turnId": "turn_82375b0c6e3544679ec7689dfa7765f4"
+    },
+    {
+      "at": 1793539027843,
+      "sequence": 26,
+      "clientSubmissionId": "f68d423b-f913-4565-93e2-d98707e40889",
+      "turnId": "turn_e94177c4867f4bfc99c48fa9ef0dd5d5"
+    },
+    {
+      "at": 1793539035002,
+      "sequence": 28,
+      "clientSubmissionId": "87f0ec08-bd71-47f3-8e80-a97821ddaef2",
+      "turnId": "turn_1793539034869_ba77ff17c4"
+    },
+    {
+      "at": 1793539036018,
+      "sequence": 30,
+      "clientSubmissionId": "513a94b0-b6fc-4271-ac5c-9d6c12bf43cf",
+      "turnId": "turn_c7b47147a7b748a9b46aa159ba9911a8"
+    }
+  ],
+  "turns": [
+    {
+      "id": "turn_1793539002817_b585222970",
+      "sessionId": "unified_1793539002751_a0732230",
+      "submissionId": "60927aeb-f1e8-4c3a-9b79-bbe02e21f54f",
+      "done": {
+        "status": "completed",
+        "user_message_id": 21,
+        "assistant_message_id": 22,
+        "lesson_units": {
+          "v": "lu1",
+          "status": "ok",
+          "reason": null,
+          "units": [
+            {
+              "id": "1-89ccbe65",
+              "start": 0,
+              "end": 62,
+              "kind": "paragraph"
+            },
+            {
+              "id": "2-96ec1065",
+              "start": 64,
+              "end": 123,
+              "kind": "paragraph"
+            },
+            {
+              "id": "3-91ecd7ed",
+              "start": 125,
+              "end": 174,
+              "kind": "next"
+            }
+          ]
+        },
+        "lesson": {
+          "stretch": true,
+          "next": "how the call stack remembers pending calls."
+        },
+        "execution_kind": "conversation"
+      }
+    },
+    {
+      "id": "turn_afb95344011f4713b6929ea49ceeb559",
+      "sessionId": "unified_1793539002751_a0732230",
+      "submissionId": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+      "result": {
+        "v": 1,
+        "narration_turn_id": "turn_afb95344011f4713b6929ea49ceeb559",
+        "target_revision": "89ccbe65b0b7b0fa8adb69144e445a159c08cfe5cff4125ad122ded4196840ba",
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "delivery_role": "full",
+        "script": "A recursive call reduces the problem. The base case stops it. This scripted narration tests transport, not teaching quality.",
+        "script_hash": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "model_binding": {
+          "profile_id": "ci-llm-profile",
+          "model_id": "ci-llm-model",
+          "reasoning_effort": null
+        },
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130
+        }
+      },
+      "done": {
+        "execution_kind": "explanation_narration",
+        "status": "completed",
+        "usage_summary": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "duration_seconds": 0.00004160002572461963,
+          "total_calls": 1,
+          "cache_reported_calls": 0,
+          "cache_input_tokens": 0,
+          "cache_hit_rate": null,
+          "ttft_seconds": null,
+          "ttft_calls": 0,
+          "generation_seconds": 0,
+          "timed_completion_tokens": 0,
+          "tokens_per_second": null,
+          "estimated_calls": 0,
+          "call_details": [
+            {
+              "call_id": "4c345d9e5a4f4bf78fb0e9d2eced23f8",
+              "prompt_tokens": 100,
+              "completion_tokens": 30,
+              "total_tokens": 130,
+              "model": "e2e-narration",
+              "provider": "fixture",
+              "status": "completed",
+              "estimated": false,
+              "duration_seconds": 0.00004160002572461963,
+              "ttft_seconds": null,
+              "generation_seconds": null,
+              "tokens_per_second": null,
+              "cache_hit_rate": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "turn_e413a15604fd42e3a71316db4b480a77",
+      "sessionId": "unified_1793539002751_a0732230",
+      "submissionId": "51812642-961c-4db8-bff1-3e9db5da2815",
+      "result": {
+        "v": 1,
+        "narration_turn_id": "turn_e413a15604fd42e3a71316db4b480a77",
+        "target_revision": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "delivery_role": "full",
+        "script": "A recursive call reduces the problem. The base case stops it. This scripted narration tests transport, not teaching quality.",
+        "script_hash": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "model_binding": {
+          "profile_id": "ci-llm-profile",
+          "model_id": "ci-llm-model",
+          "reasoning_effort": null
+        },
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130
+        }
+      },
+      "done": {
+        "execution_kind": "explanation_narration",
+        "status": "completed",
+        "usage_summary": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "duration_seconds": 0.00003589998232200742,
+          "total_calls": 1,
+          "cache_reported_calls": 0,
+          "cache_input_tokens": 0,
+          "cache_hit_rate": null,
+          "ttft_seconds": null,
+          "ttft_calls": 0,
+          "generation_seconds": 0,
+          "timed_completion_tokens": 0,
+          "tokens_per_second": null,
+          "estimated_calls": 0,
+          "call_details": [
+            {
+              "call_id": "a1192cff4eab4377a24bcf2c2b9a63ae",
+              "prompt_tokens": 100,
+              "completion_tokens": 30,
+              "total_tokens": 130,
+              "model": "e2e-narration",
+              "provider": "fixture",
+              "status": "completed",
+              "estimated": false,
+              "duration_seconds": 0.00003589998232200742,
+              "ttft_seconds": null,
+              "generation_seconds": null,
+              "tokens_per_second": null,
+              "cache_hit_rate": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "turn_1793539015950_0d6c74c3a1",
+      "sessionId": "unified_1793539015826_012837d3",
+      "submissionId": "3aabcd77-b82e-40ff-bb67-48ecde7c07d8",
+      "done": {
+        "status": "completed",
+        "user_message_id": 23,
+        "assistant_message_id": 24,
+        "lesson_units": {
+          "v": "lu1",
+          "status": "ok",
+          "reason": null,
+          "units": [
+            {
+              "id": "1-009320c4",
+              "start": 0,
+              "end": 202,
+              "kind": "paragraph"
+            }
+          ]
+        },
+        "execution_kind": "conversation"
+      }
+    },
+    {
+      "id": "turn_28460e859a5847c5a753e698c8c66111",
+      "sessionId": "unified_1793539015826_012837d3",
+      "submissionId": "25da6561-7131-48ef-b96e-63d42ed106ca"
+    },
+    {
+      "id": "turn_1793539019069_472642c82a",
+      "sessionId": "unified_1793539015826_012837d3",
+      "submissionId": "4a056338-a9a0-4029-8cc9-bf8c337dfa0b",
+      "done": {
+        "status": "completed",
+        "user_message_id": 25,
+        "assistant_message_id": 26,
+        "lesson_units": {
+          "v": "lu1",
+          "status": "ok",
+          "reason": null,
+          "units": [
+            {
+              "id": "1-386c748b",
+              "start": 0,
+              "end": 53,
+              "kind": "paragraph"
+            }
+          ]
+        },
+        "execution_kind": "conversation"
+      }
+    },
+    {
+      "id": "turn_d46cde3cdc7a44a58039ff33a200e5e5",
+      "sessionId": "unified_1793539015826_012837d3",
+      "submissionId": "b4761338-1602-4530-8671-444366fa323a",
+      "result": {
+        "v": 1,
+        "narration_turn_id": "turn_d46cde3cdc7a44a58039ff33a200e5e5",
+        "target_revision": "f0e0b766ca18aa368e51da46be692108886463cdae5e304bdfe1feda32c1ba74",
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "delivery_role": "clarification",
+        "script": "A recursive call reduces the problem. The base case stops it. This scripted narration tests transport, not teaching quality.",
+        "script_hash": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "model_binding": {
+          "profile_id": "ci-llm-profile",
+          "model_id": "ci-llm-model",
+          "reasoning_effort": null
+        },
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130
+        }
+      },
+      "done": {
+        "execution_kind": "explanation_narration",
+        "status": "completed",
+        "usage_summary": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "duration_seconds": 0.000026500027161091566,
+          "total_calls": 1,
+          "cache_reported_calls": 0,
+          "cache_input_tokens": 0,
+          "cache_hit_rate": null,
+          "ttft_seconds": null,
+          "ttft_calls": 0,
+          "generation_seconds": 0,
+          "timed_completion_tokens": 0,
+          "tokens_per_second": null,
+          "estimated_calls": 0,
+          "call_details": [
+            {
+              "call_id": "935d8a204a4941cc8611d233dcfdb117",
+              "prompt_tokens": 100,
+              "completion_tokens": 30,
+              "total_tokens": 130,
+              "model": "e2e-narration",
+              "provider": "fixture",
+              "status": "completed",
+              "estimated": false,
+              "duration_seconds": 0.000026500027161091566,
+              "ttft_seconds": null,
+              "generation_seconds": null,
+              "tokens_per_second": null,
+              "cache_hit_rate": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "turn_82375b0c6e3544679ec7689dfa7765f4",
+      "sessionId": "unified_1793539002751_a0732230",
+      "submissionId": "a95e44d0-7e42-48fc-9346-a17ec38b7707",
+      "result": {
+        "v": 1,
+        "narration_turn_id": "turn_82375b0c6e3544679ec7689dfa7765f4",
+        "target_revision": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "delivery_role": "recap",
+        "script": "A recursive call reduces the problem. The base case stops it. This scripted narration tests transport, not teaching quality.",
+        "script_hash": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "model_binding": {
+          "profile_id": "ci-llm-profile",
+          "model_id": "ci-llm-model",
+          "reasoning_effort": null
+        },
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130
+        }
+      },
+      "done": {
+        "execution_kind": "explanation_narration",
+        "status": "completed",
+        "usage_summary": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "duration_seconds": 0.000027399975806474686,
+          "total_calls": 1,
+          "cache_reported_calls": 0,
+          "cache_input_tokens": 0,
+          "cache_hit_rate": null,
+          "ttft_seconds": null,
+          "ttft_calls": 0,
+          "generation_seconds": 0,
+          "timed_completion_tokens": 0,
+          "tokens_per_second": null,
+          "estimated_calls": 0,
+          "call_details": [
+            {
+              "call_id": "461a4165cdbc4dc7b2e6258e55cb087b",
+              "prompt_tokens": 100,
+              "completion_tokens": 30,
+              "total_tokens": 130,
+              "model": "e2e-narration",
+              "provider": "fixture",
+              "status": "completed",
+              "estimated": false,
+              "duration_seconds": 0.000027399975806474686,
+              "ttft_seconds": null,
+              "generation_seconds": null,
+              "tokens_per_second": null,
+              "cache_hit_rate": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "turn_e94177c4867f4bfc99c48fa9ef0dd5d5",
+      "sessionId": "unified_1793539002751_a0732230",
+      "submissionId": "f68d423b-f913-4565-93e2-d98707e40889",
+      "result": {
+        "v": 1,
+        "narration_turn_id": "turn_e94177c4867f4bfc99c48fa9ef0dd5d5",
+        "target_revision": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "delivery_role": "full",
+        "script": "A recursive call reduces the problem. The base case stops it. This scripted narration tests transport, not teaching quality.",
+        "script_hash": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "model_binding": {
+          "profile_id": "ci-llm-profile",
+          "model_id": "ci-llm-model",
+          "reasoning_effort": null
+        },
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130
+        }
+      },
+      "done": {
+        "execution_kind": "explanation_narration",
+        "status": "completed",
+        "usage_summary": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "duration_seconds": 0.000022099993657320738,
+          "total_calls": 1,
+          "cache_reported_calls": 0,
+          "cache_input_tokens": 0,
+          "cache_hit_rate": null,
+          "ttft_seconds": null,
+          "ttft_calls": 0,
+          "generation_seconds": 0,
+          "timed_completion_tokens": 0,
+          "tokens_per_second": null,
+          "estimated_calls": 0,
+          "call_details": [
+            {
+              "call_id": "9751d7b8e5254020b9251caae7bde944",
+              "prompt_tokens": 100,
+              "completion_tokens": 30,
+              "total_tokens": 130,
+              "model": "e2e-narration",
+              "provider": "fixture",
+              "status": "completed",
+              "estimated": false,
+              "duration_seconds": 0.000022099993657320738,
+              "ttft_seconds": null,
+              "generation_seconds": null,
+              "tokens_per_second": null,
+              "cache_hit_rate": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "turn_1793539034869_ba77ff17c4",
+      "sessionId": "unified_1793539002751_a0732230",
+      "submissionId": "87f0ec08-bd71-47f3-8e80-a97821ddaef2",
+      "done": {
+        "status": "completed",
+        "user_message_id": 27,
+        "assistant_message_id": 28,
+        "lesson_units": {
+          "v": "lu1",
+          "status": "ok",
+          "reason": null,
+          "units": [
+            {
+              "id": "1-72a39848",
+              "start": 0,
+              "end": 138,
+              "kind": "section"
+            },
+            {
+              "id": "2-1978af51",
+              "start": 140,
+              "end": 161,
+              "kind": "next"
+            }
+          ]
+        },
+        "lesson": {
+          "stretch": true,
+          "next": "tail recursion."
+        },
+        "execution_kind": "conversation"
+      }
+    },
+    {
+      "id": "turn_c7b47147a7b748a9b46aa159ba9911a8",
+      "sessionId": "unified_1793539002751_a0732230",
+      "submissionId": "513a94b0-b6fc-4271-ac5c-9d6c12bf43cf",
+      "result": {
+        "v": 1,
+        "narration_turn_id": "turn_c7b47147a7b748a9b46aa159ba9911a8",
+        "target_revision": "72a3984809e06134853b9e721175a6cd9e6967a522195327936f85e40a1be086",
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "delivery_role": "full",
+        "script": "A recursive call reduces the problem. The base case stops it. This scripted narration tests transport, not teaching quality.",
+        "script_hash": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "language": "en",
+        "prompt_version": "narration-v1",
+        "model_binding": {
+          "profile_id": "ci-llm-profile",
+          "model_id": "ci-llm-model",
+          "reasoning_effort": null
+        },
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130
+        }
+      },
+      "done": {
+        "execution_kind": "explanation_narration",
+        "status": "completed",
+        "usage_summary": {
+          "prompt_tokens": 100,
+          "completion_tokens": 30,
+          "total_tokens": 130,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "duration_seconds": 0.000026600027922540903,
+          "total_calls": 1,
+          "cache_reported_calls": 0,
+          "cache_input_tokens": 0,
+          "cache_hit_rate": null,
+          "ttft_seconds": null,
+          "ttft_calls": 0,
+          "generation_seconds": 0,
+          "timed_completion_tokens": 0,
+          "tokens_per_second": null,
+          "estimated_calls": 0,
+          "call_details": [
+            {
+              "call_id": "004b8052df994d43ad1ef53abb2bdc3f",
+              "prompt_tokens": 100,
+              "completion_tokens": 30,
+              "total_tokens": 130,
+              "model": "e2e-narration",
+              "provider": "fixture",
+              "status": "completed",
+              "estimated": false,
+              "duration_seconds": 0.000026600027922540903,
+              "ttft_seconds": null,
+              "generation_seconds": null,
+              "tokens_per_second": null,
+              "cache_hit_rate": null
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "settlements": [
+    {
+      "status": 200,
+      "request": {
+        "submission_id": "cb4f4d9d-1419-40ce-a316-1c5ebfae5678",
+        "retirement_id": "4d02bdfd-1706-437e-97dd-d3afe69f2dee",
+        "session_id": "unified_1793539002751_a0732230"
+      },
+      "receipt": {
+        "disposition": "settled",
+        "session_id": "unified_1793539002751_a0732230",
+        "turn_id": "turn_afb95344011f4713b6929ea49ceeb559"
+      }
+    },
+    {
+      "status": 200,
+      "request": {
+        "submission_id": "51812642-961c-4db8-bff1-3e9db5da2815",
+        "retirement_id": "64f64877-dcdb-423e-ab50-43bbf96d1faa",
+        "session_id": "unified_1793539002751_a0732230"
+      },
+      "receipt": {
+        "disposition": "settled",
+        "session_id": "unified_1793539002751_a0732230",
+        "turn_id": "turn_e413a15604fd42e3a71316db4b480a77"
+      }
+    },
+    {
+      "status": 200,
+      "request": {
+        "submission_id": "25da6561-7131-48ef-b96e-63d42ed106ca",
+        "retirement_id": "9d22a862-835f-4f82-b418-e1c75e510b69",
+        "session_id": "unified_1793539015826_012837d3"
+      },
+      "receipt": {
+        "disposition": "waiting",
+        "session_id": "unified_1793539015826_012837d3",
+        "turn_id": "turn_28460e859a5847c5a753e698c8c66111"
+      }
+    },
+    {
+      "status": 200,
+      "request": {
+        "submission_id": "25da6561-7131-48ef-b96e-63d42ed106ca",
+        "retirement_id": "9d22a862-835f-4f82-b418-e1c75e510b69",
+        "session_id": "unified_1793539015826_012837d3"
+      },
+      "receipt": {
+        "disposition": "settled",
+        "session_id": "unified_1793539015826_012837d3",
+        "turn_id": "turn_28460e859a5847c5a753e698c8c66111"
+      }
+    },
+    {
+      "status": 200,
+      "request": {
+        "submission_id": "3aabcd77-b82e-40ff-bb67-48ecde7c07d8",
+        "retirement_id": "15eaecb0-2e63-4622-a280-2019cbc2b214",
+        "session_id": "unified_1793539015826_012837d3"
+      },
+      "receipt": {
+        "disposition": "settled",
+        "session_id": "unified_1793539015826_012837d3",
+        "turn_id": "turn_1793539015950_0d6c74c3a1"
+      }
+    },
+    {
+      "status": 200,
+      "request": {
+        "submission_id": "4a056338-a9a0-4029-8cc9-bf8c337dfa0b",
+        "retirement_id": "c83adf8b-367b-46d4-a9d8-51f9723b07a7",
+        "session_id": "unified_1793539015826_012837d3"
+      },
+      "receipt": {
+        "disposition": "settled",
+        "session_id": "unified_1793539015826_012837d3",
+        "turn_id": "turn_1793539019069_472642c82a"
+      }
+    },
+    {
+      "status": 200,
+      "request": {
+        "submission_id": "b4761338-1602-4530-8671-444366fa323a",
+        "retirement_id": "3d85e874-0ce4-4610-a07d-5f5d50d6574b",
+        "session_id": "unified_1793539015826_012837d3"
+      },
+      "receipt": {
+        "disposition": "settled",
+        "session_id": "unified_1793539015826_012837d3",
+        "turn_id": "turn_d46cde3cdc7a44a58039ff33a200e5e5"
+      }
+    },
+    {
+      "status": 200,
+      "request": {
+        "submission_id": "a95e44d0-7e42-48fc-9346-a17ec38b7707",
+        "retirement_id": "3b7976ae-83d6-4181-b84f-733fab34ebee",
+        "session_id": "unified_1793539002751_a0732230"
+      },
+      "receipt": {
+        "disposition": "settled",
+        "session_id": "unified_1793539002751_a0732230",
+        "turn_id": "turn_82375b0c6e3544679ec7689dfa7765f4"
+      }
+    },
+    {
+      "status": 200,
+      "request": {
+        "submission_id": "f68d423b-f913-4565-93e2-d98707e40889",
+        "retirement_id": "99566b87-e1f6-49ff-bb4e-24bc8ed4695d",
+        "session_id": "unified_1793539002751_a0732230"
+      },
+      "receipt": {
+        "disposition": "settled",
+        "session_id": "unified_1793539002751_a0732230",
+        "turn_id": "turn_e94177c4867f4bfc99c48fa9ef0dd5d5"
+      }
+    }
+  ],
+  "speech": [
+    {
+      "status": 200,
+      "request": {
+        "narration_turn_id": "turn_afb95344011f4713b6929ea49ceeb559",
+        "expected_target_revision": "89ccbe65b0b7b0fa8adb69144e445a159c08cfe5cff4125ad122ded4196840ba",
+        "expected_script_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34"
+      },
+      "receipt": {
+        "v": 1,
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "target_revision": "89ccbe65b0b7b0fa8adb69144e445a159c08cfe5cff4125ad122ded4196840ba",
+        "raw_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "raw_script_chars": 124,
+        "prepared_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "prepared_script_chars": 124,
+        "preparation_policy": "spoken_prose_v1",
+        "preparation_version": 1,
+        "effective_budget": 3000,
+        "coverage": "whole",
+        "truncated": false,
+        "audio_sha256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3",
+        "media_type": "audio/wav"
+      },
+      "decodedAudioSHA256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3"
+    },
+    {
+      "status": 200,
+      "request": {
+        "narration_turn_id": "turn_e413a15604fd42e3a71316db4b480a77",
+        "expected_target_revision": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "expected_script_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34"
+      },
+      "receipt": {
+        "v": 1,
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "target_revision": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "raw_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "raw_script_chars": 124,
+        "prepared_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "prepared_script_chars": 124,
+        "preparation_policy": "spoken_prose_v1",
+        "preparation_version": 1,
+        "effective_budget": 3000,
+        "coverage": "whole",
+        "truncated": false,
+        "audio_sha256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3",
+        "media_type": "audio/wav"
+      },
+      "decodedAudioSHA256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3"
+    },
+    {
+      "status": 200,
+      "request": {
+        "narration_turn_id": "turn_d46cde3cdc7a44a58039ff33a200e5e5",
+        "expected_target_revision": "f0e0b766ca18aa368e51da46be692108886463cdae5e304bdfe1feda32c1ba74",
+        "expected_script_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34"
+      },
+      "receipt": {
+        "v": 1,
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "target_revision": "f0e0b766ca18aa368e51da46be692108886463cdae5e304bdfe1feda32c1ba74",
+        "raw_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "raw_script_chars": 124,
+        "prepared_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "prepared_script_chars": 124,
+        "preparation_policy": "spoken_prose_v1",
+        "preparation_version": 1,
+        "effective_budget": 3000,
+        "coverage": "whole",
+        "truncated": false,
+        "audio_sha256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3",
+        "media_type": "audio/wav"
+      },
+      "decodedAudioSHA256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3"
+    },
+    {
+      "status": 200,
+      "request": {
+        "narration_turn_id": "turn_82375b0c6e3544679ec7689dfa7765f4",
+        "expected_target_revision": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "expected_script_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34"
+      },
+      "receipt": {
+        "v": 1,
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "target_revision": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "raw_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "raw_script_chars": 124,
+        "prepared_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "prepared_script_chars": 124,
+        "preparation_policy": "spoken_prose_v1",
+        "preparation_version": 1,
+        "effective_budget": 3000,
+        "coverage": "whole",
+        "truncated": false,
+        "audio_sha256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3",
+        "media_type": "audio/wav"
+      },
+      "decodedAudioSHA256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3"
+    },
+    {
+      "status": 200,
+      "request": {
+        "narration_turn_id": "turn_e94177c4867f4bfc99c48fa9ef0dd5d5",
+        "expected_target_revision": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "expected_script_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34"
+      },
+      "receipt": {
+        "v": 1,
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "target_revision": "96ec1065e3eb680a4b14f3f11a6c3cfaa696006b03a0a1e05d23938d4e286dc7",
+        "raw_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "raw_script_chars": 124,
+        "prepared_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "prepared_script_chars": 124,
+        "preparation_policy": "spoken_prose_v1",
+        "preparation_version": 1,
+        "effective_budget": 3000,
+        "coverage": "whole",
+        "truncated": false,
+        "audio_sha256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3",
+        "media_type": "audio/wav"
+      },
+      "decodedAudioSHA256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3"
+    },
+    {
+      "status": 200,
+      "request": {
+        "narration_turn_id": "turn_c7b47147a7b748a9b46aa159ba9911a8",
+        "expected_target_revision": "72a3984809e06134853b9e721175a6cd9e6967a522195327936f85e40a1be086",
+        "expected_script_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34"
+      },
+      "receipt": {
+        "v": 1,
+        "narration_revision": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "target_revision": "72a3984809e06134853b9e721175a6cd9e6967a522195327936f85e40a1be086",
+        "raw_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "raw_script_chars": 124,
+        "prepared_script_sha256": "2344f46dce68a148490d33109997e25670eebb9ee75581bade11838f8d760f34",
+        "prepared_script_chars": 124,
+        "preparation_policy": "spoken_prose_v1",
+        "preparation_version": 1,
+        "effective_budget": 3000,
+        "coverage": "whole",
+        "truncated": false,
+        "audio_sha256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3",
+        "media_type": "audio/wav"
+      },
+      "decodedAudioSHA256": "cefe45b0c941084dfdaebce63b3e6b3ffee756334276589bbd5a33e4ebd85db3"
+    }
+  ],
+  "policy": [
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793538980211,
+      "status": 200,
+      "finishedAt": 1793538987030,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539002439,
+      "status": 200,
+      "finishedAt": 1793539002469,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539005017,
+      "status": 200,
+      "finishedAt": 1793539005069,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539006476,
+      "status": 200,
+      "finishedAt": 1793539006587,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539007109,
+      "status": 200,
+      "finishedAt": 1793539007119,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539007446,
+      "status": 200,
+      "finishedAt": 1793539007481,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539008473,
+      "status": 200,
+      "finishedAt": 1793539008495,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539010478,
+      "status": 200,
+      "finishedAt": 1793539010519,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539012477,
+      "status": 200,
+      "finishedAt": 1793539012498,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539013142,
+      "status": 200,
+      "finishedAt": 1793539013166,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539013472,
+      "status": 200,
+      "finishedAt": 1793539013497,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539013778,
+      "status": 200,
+      "finishedAt": 1793539013816,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539014467,
+      "status": 200,
+      "finishedAt": 1793539014498,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539015594,
+      "status": 200,
+      "finishedAt": 1793539015633,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539016479,
+      "status": 200,
+      "finishedAt": 1793539016517,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539017060,
+      "status": 200,
+      "finishedAt": 1793539017082,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539018476,
+      "status": 200,
+      "finishedAt": 1793539018498,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539018702,
+      "status": 200,
+      "finishedAt": 1793539018726,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539019632,
+      "status": 200,
+      "finishedAt": 1793539019684,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539020183,
+      "status": 200,
+      "finishedAt": 1793539020185,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539020484,
+      "status": 200,
+      "finishedAt": 1793539020529,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539020736,
+      "status": 200,
+      "finishedAt": 1793539020822,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539021676,
+      "status": 200,
+      "finishedAt": 1793539021742,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539022177,
+      "status": 200,
+      "finishedAt": 1793539022195,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539022492,
+      "status": 200,
+      "finishedAt": 1793539022544,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539022539,
+      "status": 200,
+      "finishedAt": 1793539022585,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539024476,
+      "status": 200,
+      "finishedAt": 1793539024497,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539026476,
+      "status": 200,
+      "finishedAt": 1793539026496,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539027670,
+      "status": 200,
+      "finishedAt": 1793539027685,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539027962,
+      "status": 200,
+      "finishedAt": 1793539027983,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539028195,
+      "status": 200,
+      "finishedAt": 1793539028222,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539028477,
+      "status": 200,
+      "finishedAt": 1793539028498,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539030504,
+      "status": 200,
+      "finishedAt": 1793539030527,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539032472,
+      "status": 200,
+      "finishedAt": 1793539032495,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539034473,
+      "status": 200,
+      "finishedAt": 1793539034550,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539035846,
+      "status": 200,
+      "finishedAt": 1793539035923,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539036145,
+      "status": 200,
+      "finishedAt": 1793539036163,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539036448,
+      "status": 200,
+      "finishedAt": 1793539036538,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539036538,
+      "status": 200,
+      "finishedAt": 1793539036573,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539037749,
+      "status": 200,
+      "finishedAt": 1793539038258,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539040473,
+      "status": 200,
+      "finishedAt": 1793539040502,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    },
+    {
+      "pathname": "/api/sessions/capabilities",
+      "method": "GET",
+      "startedAt": 1793539042478,
+      "status": 200,
+      "finishedAt": 1793539042501,
+      "response": {
+        "lessonExperience": {
+          "explorations": true,
+          "reader": true,
+          "generation": true,
+          "selection_actions": true,
+          "explainer": true,
+          "quiet": true,
+          "interactive": false
+        },
+        "submissionReplacement": true,
+        "atomicRetirement": true,
+        "checkpointCAS": true,
+        "explanationNarration": true,
+        "strictNarration": true
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539004754,
+      "request": {
+        "expectedRevision": 0,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": null,
+          "units": []
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539004930,
+      "response": {
+        "revision": 1,
+        "mode": "quiet",
+        "batchMessageId": null,
+        "units": []
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539004942,
+      "request": {
+        "expectedRevision": 1,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "not_started",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "not_started",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539005003,
+      "response": {
+        "revision": 2,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "not_started",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "not_started",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539007762,
+      "request": {
+        "expectedRevision": 2,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "started",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "not_started",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539007764,
+      "response": {
+        "revision": 3,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "started",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "not_started",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539013102,
+      "request": {
+        "expectedRevision": 3,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "not_started",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539013132,
+      "response": {
+        "revision": 4,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "not_started",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539014044,
+      "request": {
+        "expectedRevision": 4,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "started",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539014056,
+      "response": {
+        "revision": 5,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "started",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539015287,
+      "request": {
+        "expectedRevision": 5,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "uncertain",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539015335,
+      "response": {
+        "revision": 6,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "uncertain",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539015441,
+      "request": {
+        "expectedRevision": 6,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "uncertain",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539015558,
+      "response": {
+        "revision": 7,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "uncertain",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539018227,
+      "request": {
+        "expectedRevision": 7,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "uncertain",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539018382,
+      "response": {
+        "revision": 8,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "uncertain",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539021557,
+      "request": {
+        "expectedRevision": 8,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "uncertain",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539021664,
+      "response": {
+        "revision": 9,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "uncertain",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539028327,
+      "request": {
+        "expectedRevision": 9,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "started",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539028347,
+      "response": {
+        "revision": 10,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "started",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539033378,
+      "request": {
+        "expectedRevision": 10,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539033397,
+      "response": {
+        "revision": 11,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539034520,
+      "request": {
+        "expectedRevision": 11,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "22",
+          "units": [
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "1-89ccbe65"
+            },
+            {
+              "state": "completed",
+              "sourceMessageId": "22",
+              "unitId": "2-96ec1065"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539034552,
+      "response": {
+        "revision": 12,
+        "mode": "quiet",
+        "batchMessageId": "22",
+        "units": [
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "1-89ccbe65"
+          },
+          {
+            "state": "completed",
+            "sourceMessageId": "22",
+            "unitId": "2-96ec1065"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539035580,
+      "request": {
+        "expectedRevision": 12,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "28",
+          "units": [
+            {
+              "state": "not_started",
+              "sourceMessageId": "28",
+              "unitId": "1-72a39848"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539035834,
+      "response": {
+        "revision": 13,
+        "mode": "quiet",
+        "batchMessageId": "28",
+        "units": [
+          {
+            "state": "not_started",
+            "sourceMessageId": "28",
+            "unitId": "1-72a39848"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539036649,
+      "request": {
+        "expectedRevision": 13,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "28",
+          "units": [
+            {
+              "state": "started",
+              "sourceMessageId": "28",
+              "unitId": "1-72a39848"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539036675,
+      "response": {
+        "revision": 14,
+        "mode": "quiet",
+        "batchMessageId": "28",
+        "units": [
+          {
+            "state": "started",
+            "sourceMessageId": "28",
+            "unitId": "1-72a39848"
+          }
+        ]
+      }
+    },
+    {
+      "pathname": "/api/sessions/unified_1793539002751_a0732230/learning-experience",
+      "method": "PATCH",
+      "startedAt": 1793539036750,
+      "request": {
+        "expectedRevision": 14,
+        "checkpoint": {
+          "mode": "quiet",
+          "batchMessageId": "28",
+          "units": [
+            {
+              "state": "uncertain",
+              "sourceMessageId": "28",
+              "unitId": "1-72a39848"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "finishedAt": 1793539036783,
+      "response": {
+        "revision": 15,
+        "mode": "quiet",
+        "batchMessageId": "28",
+        "units": [
+          {
+            "state": "uncertain",
+            "sourceMessageId": "28",
+            "unitId": "1-72a39848"
+          }
+        ]
+      }
+    }
+  ],
+  "excludedBackgroundTasks": [
+    "chat_starters",
+    "chat_ask_hint"
+  ],
+  "fixtureStates": {
+    "before": {
+      "v": 1,
+      "isolated": true,
+      "scripted": true,
+      "interactive": false,
+      "transport": "silent-pcm-native-audio",
+      "narration_calls": 0,
+      "narration_generations": [],
+      "pending_narration": 0,
+      "tts_calls": 0,
+      "next_narration_delay_ms": 0,
+      "title_tail_hold_ms": 1800,
+      "pending_title_tails": 0,
+      "title_tail_holds": [],
+      "excluded_background_tasks": [
+        "chat_starters",
+        "chat_ask_hint"
+      ],
+      "background_fixture_calls": {
+        "chat_starters": 0,
+        "chat_ask_hint": 0
+      }
+    },
+    "afterInitialAB": {
+      "v": 1,
+      "isolated": true,
+      "scripted": true,
+      "interactive": false,
+      "transport": "silent-pcm-native-audio",
+      "narration_calls": 2,
+      "narration_generations": [
+        {
+          "session_id": "unified_1793539002751_a0732230",
+          "turn_id": "turn_afb95344011f4713b6929ea49ceeb559"
+        },
+        {
+          "session_id": "unified_1793539002751_a0732230",
+          "turn_id": "turn_e413a15604fd42e3a71316db4b480a77"
+        }
+      ],
+      "pending_narration": 0,
+      "tts_calls": 2,
+      "next_narration_delay_ms": 0,
+      "title_tail_hold_ms": 1800,
+      "pending_title_tails": 0,
+      "title_tail_holds": [
+        {
+          "session_id": "unified_1793539002751_a0732230",
+          "turn_id": "turn_1793539002817_b585222970",
+          "started_at_ms": 1793539004473,
+          "released_at_ms": 1793539006282
+        }
+      ],
+      "excluded_background_tasks": [
+        "chat_starters",
+        "chat_ask_hint"
+      ],
+      "background_fixture_calls": {
+        "chat_starters": 1,
+        "chat_ask_hint": 1
+      }
+    },
+    "afterTeaching": {
+      "v": 1,
+      "isolated": true,
+      "scripted": true,
+      "interactive": false,
+      "transport": "silent-pcm-native-audio",
+      "narration_calls": 6,
+      "narration_generations": [
+        {
+          "session_id": "unified_1793539002751_a0732230",
+          "turn_id": "turn_afb95344011f4713b6929ea49ceeb559"
+        },
+        {
+          "session_id": "unified_1793539002751_a0732230",
+          "turn_id": "turn_e413a15604fd42e3a71316db4b480a77"
+        },
+        {
+          "session_id": "unified_1793539015826_012837d3",
+          "turn_id": "turn_28460e859a5847c5a753e698c8c66111"
+        },
+        {
+          "session_id": "unified_1793539015826_012837d3",
+          "turn_id": "turn_d46cde3cdc7a44a58039ff33a200e5e5"
+        },
+        {
+          "session_id": "unified_1793539002751_a0732230",
+          "turn_id": "turn_82375b0c6e3544679ec7689dfa7765f4"
+        },
+        {
+          "session_id": "unified_1793539002751_a0732230",
+          "turn_id": "turn_e94177c4867f4bfc99c48fa9ef0dd5d5"
+        }
+      ],
+      "pending_narration": 0,
+      "tts_calls": 5,
+      "next_narration_delay_ms": 0,
+      "title_tail_hold_ms": 1800,
+      "pending_title_tails": 0,
+      "title_tail_holds": [
+        {
+          "session_id": "unified_1793539002751_a0732230",
+          "turn_id": "turn_1793539002817_b585222970",
+          "started_at_ms": 1793539004473,
+          "released_at_ms": 1793539006282
+        }
+      ],
+      "excluded_background_tasks": [
+        "chat_starters",
+        "chat_ask_hint"
+      ],
+      "background_fixture_calls": {
+        "chat_starters": 1,
+        "chat_ask_hint": 1
+      }
+    }
+  },
+  "initialResources": {
+    "readyAt": 1793539002210,
+    "finiteInitialAPIResources": [
+      {
+        "pathname": "/api/settings/ui",
+        "startedAt": 1793538979323,
+        "status": 200,
+        "finishedAt": 1793538979351
+      },
+      {
+        "pathname": "/api/settings",
+        "startedAt": 1793538979501,
+        "status": 200,
+        "finishedAt": 1793538979563
+      },
+      {
+        "pathname": "/api/task-board",
+        "startedAt": 1793538979501,
+        "status": 200,
+        "finishedAt": 1793538980212
+      },
+      {
+        "pathname": "/api/auth/status",
+        "startedAt": 1793538980210,
+        "status": 200,
+        "finishedAt": 1793538986429
+      },
+      {
+        "pathname": "/api/system/update",
+        "startedAt": 1793538980210,
+        "status": 200,
+        "finishedAt": 1793538989863
+      },
+      {
+        "pathname": "/api/settings/workspace/registrations",
+        "startedAt": 1793538980210,
+        "status": 200,
+        "finishedAt": 1793538986572
+      },
+      {
+        "pathname": "/api/sessions",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538986773
+      },
+      {
+        "pathname": "/api/courses",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538986551
+      },
+      {
+        "pathname": "/api/mastery-paths/topics/index",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538986768
+      },
+      {
+        "pathname": "/api/reading/workspaces/index",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538986773
+      },
+      {
+        "pathname": "/api/partners",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538986773
+      },
+      {
+        "pathname": "/api/partner-groups",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538986895
+      },
+      {
+        "pathname": "/api/dashboard/suggestions",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538986990
+      },
+      {
+        "pathname": "/api/capabilities/registered",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793539001580
+      },
+      {
+        "pathname": "/api/sessions/capabilities",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538987030
+      },
+      {
+        "pathname": "/api/settings/workspace/registrations",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538989198
+      },
+      {
+        "pathname": "/api/settings/workspace/resources",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538988947
+      },
+      {
+        "pathname": "/api/settings/llm-options",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538987545
+      },
+      {
+        "pathname": "/api/settings/chat-attachments",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538987545
+      },
+      {
+        "pathname": "/api/knowledge-bases/list",
+        "startedAt": 1793538980211,
+        "status": 200,
+        "finishedAt": 1793538988947
+      },
+      {
+        "pathname": "/api/tools",
+        "startedAt": 1793538980212,
+        "status": 200,
+        "finishedAt": 1793538989957
+      },
+      {
+        "pathname": "/api/subagents/settings",
+        "startedAt": 1793538980212,
+        "status": 200,
+        "finishedAt": 1793538989198
+      }
+    ],
+    "strategy": "Normal finite GET fetch/XHR completion +500ms quiet +2RAFs; task-board SSE excluded"
+  },
+  "beforeReload": {
+    "media": [
+      {
+        "type": "play",
+        "id": 1,
+        "at": 29035.30000001192,
+        "currentTime": 0,
+        "duration": null
+      },
+      {
+        "type": "pause",
+        "id": 1,
+        "at": 34632.5,
+        "currentTime": 20,
+        "duration": 20
+      },
+      {
+        "type": "ended",
+        "id": 1,
+        "at": 34647.30000001192,
+        "currentTime": 20,
+        "duration": 20,
+        "played": [
+          [
+            0,
+            20
+          ]
+        ]
+      },
+      {
+        "type": "play",
+        "id": 2,
+        "at": 35365,
+        "currentTime": 0,
+        "duration": null
+      },
+      {
+        "type": "pause",
+        "id": 2,
+        "at": 36766,
+        "currentTime": 4.294479,
+        "duration": 20
+      },
+      {
+        "type": "play",
+        "id": 3,
+        "at": 42360.200000047684,
+        "currentTime": 0,
+        "duration": null
+      },
+      {
+        "type": "pause",
+        "id": 3,
+        "at": 43082.10000002384,
+        "currentTime": 2.238727,
+        "duration": 20
+      },
+      {
+        "type": "play",
+        "id": 4,
+        "at": 44078.30000001192,
+        "currentTime": 0,
+        "duration": null
+      },
+      {
+        "type": "pause",
+        "id": 4,
+        "at": 49203.700000047684,
+        "currentTime": 20,
+        "duration": 20
+      },
+      {
+        "type": "ended",
+        "id": 4,
+        "at": 49217.90000003576,
+        "currentTime": 20,
+        "duration": 20,
+        "played": [
+          [
+            0,
+            20
+          ]
+        ]
+      },
+      {
+        "type": "play",
+        "id": 5,
+        "at": 49794.90000003576,
+        "currentTime": 0,
+        "duration": null
+      },
+      {
+        "type": "pause",
+        "id": 5,
+        "at": 54906,
+        "currentTime": 20,
+        "duration": 20
+      },
+      {
+        "type": "ended",
+        "id": 5,
+        "at": 54921.5,
+        "currentTime": 20,
+        "duration": 20,
+        "played": [
+          [
+            0,
+            20
+          ]
+        ]
+      },
+      {
+        "type": "play",
+        "id": 6,
+        "at": 58044,
+        "currentTime": 0,
+        "duration": null
+      },
+      {
+        "type": "pause",
+        "id": 6,
+        "at": 58281.5,
+        "currentTime": 0.276879,
+        "duration": 20
+      }
+    ],
+    "submissions": [
+      {
+        "at": 39741.90000003576,
+        "player": {
+          "id": 2,
+          "paused": true,
+          "ended": false,
+          "currentTime": 4.294563,
+          "duration": 20
+        }
+      }
+    ],
+    "micCalls": 0,
+    "quietStatus": [
+      {
+        "at": 204.10000002384186,
+        "wall": 1793538978655,
+        "pathname": "/chat",
+        "present": false,
+        "status": null,
+        "resumeDisabled": null
+      },
+      {
+        "at": 24019.700000047684,
+        "wall": 1793539002471,
+        "pathname": "/chat",
+        "present": true,
+        "status": "Quiet lesson",
+        "resumeDisabled": true
+      },
+      {
+        "at": 24542.30000001192,
+        "wall": 1793539002994,
+        "pathname": "/chat/unified_1793539002751_a0732230",
+        "present": true,
+        "status": "Quiet lesson",
+        "resumeDisabled": true
+      },
+      {
+        "at": 26228.80000001192,
+        "wall": 1793539004680,
+        "pathname": "/chat/unified_1793539002751_a0732230",
+        "present": true,
+        "status": "Quiet lesson",
+        "resumeDisabled": false
+      }
+    ]
+  },
+  "currentDocument": {
+    "media": [],
+    "submissions": [],
+    "micCalls": 0,
+    "quietStatus": [
+      {
+        "at": 170.39999997615814,
+        "wall": 1793539037031,
+        "pathname": "/chat/unified_1793539002751_a0732230",
+        "present": false,
+        "status": null,
+        "resumeDisabled": null
+      },
+      {
+        "at": 1631.8999999761581,
+        "wall": 1793539038492,
+        "pathname": "/chat/unified_1793539002751_a0732230",
+        "present": true,
+        "status": "Quiet lesson",
+        "resumeDisabled": true
+      },
+      {
+        "at": 1641.199999988079,
+        "wall": 1793539038502,
+        "pathname": "/chat/unified_1793539002751_a0732230",
+        "present": true,
+        "status": "Quiet lesson",
+        "resumeDisabled": false
+      }
+    ]
+  }
+}

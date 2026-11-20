@@ -1,0 +1,28 @@
+{
+  "turnId": "turn_4980c592f1894338b6bbd928ac320aa3",
+  "operation": "read-only subscribe_turn replay; no start_turn/resume_from",
+  "events": [
+    {
+      "type": "session",
+      "turnId": "turn_4980c592f1894338b6bbd928ac320aa3",
+      "seq": 1,
+      "executionKind": "explanation_narration"
+    },
+    {
+      "type": "error",
+      "turnId": "turn_4980c592f1894338b6bbd928ac320aa3",
+      "seq": 2,
+      "executionKind": "explanation_narration",
+      "status": "failed",
+      "applicationCode": "unsupported_format",
+      "applicationMessage": "Rewrite the complete explanation as spoken prose, including every reasoning step."
+    },
+    {
+      "type": "done",
+      "turnId": "turn_4980c592f1894338b6bbd928ac320aa3",
+      "seq": 3,
+      "executionKind": "explanation_narration",
+      "status": "failed"
+    }
+  ]
+}

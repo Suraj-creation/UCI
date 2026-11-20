@@ -54,6 +54,8 @@ class LLMResponse:
     reasoning_content: str | None = None
     thinking_blocks: list[dict[str, Any]] | None = None
     provider_specific_fields: dict[str, Any] = field(default_factory=dict)
+    # Additive evidence for strict consumers; legacy adapters may synthesize stop.
+    reported_finish_reason: str | None = None
 
     @property
     def has_tool_calls(self) -> bool:

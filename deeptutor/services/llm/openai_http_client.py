@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Awaitable, Callable
 import logging
+from operator import attrgetter
 import os
 import threading
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 import uuid
 
 import httpx
@@ -22,11 +25,20 @@ logger = logging.getLogger(__name__)
 # endpoint is theirs, whatever binding the profile was typed under.
 OPENROUTER_ATTRIBUTION_HEADERS: dict[str, str] = {
     "HTTP-Referer": "https://github.com/HKUDS/DeepTutor",
-    "X-OpenRouter-Title": "DeepTutor",
+    "X-OpenRouter-Title": "AVEN",
 }
 
 _warning_lock = threading.Lock()
 _warning_logged = False
+
+OpenAISDKResource = Literal["chat.completions", "responses"]
+
+
+async def resolve_openai_sdk_create(
+    client: Any, resource: OpenAISDKResource
+) -> Callable[..., Awaitable[Any]]:
+    """Resolve lazy SDK resources off-loop; callers await the request on-loop."""
+    return await asyncio.to_thread(attrgetter(f"{resource}.create"), client)
 
 
 def disable_ssl_verify_enabled() -> bool:
@@ -126,7 +138,7 @@ def openai_sdk_client_kwargs(
 ) -> dict[str, Any]:
     """Constructor kwargs for ``AsyncOpenAI`` / ``AsyncAzureOpenAI``.
 
-    The one place that decides what every OpenAI-SDK client DeepTutor builds
+    The one place that decides what every OpenAI-SDK client AVEN builds
     looks like on the wire: default headers (session affinity, OpenRouter
     attribution, the profile's extra headers), the SDK retry budget, and the
     TLS-verification bypass. ``disable_ssl_verify=None`` reads the system
@@ -160,9 +172,11 @@ def openai_sdk_client_kwargs(
 
 __all__ = [
     "OPENROUTER_ATTRIBUTION_HEADERS",
+    "OpenAISDKResource",
     "build_openai_http_client",
     "disable_ssl_verify_enabled",
     "openai_client_kwargs",
     "openai_sdk_client_kwargs",
+    "resolve_openai_sdk_create",
     "sanitize_invalid_ssl_env",
 ]

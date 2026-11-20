@@ -1,0 +1,105 @@
+{
+  "contentMode": "real",
+  "ids": [
+    "L05",
+    "L13",
+    "L06",
+    "L10",
+    "L07",
+    "L14"
+  ],
+  "status": "started",
+  "modelPreflight": {
+    "selection": {
+      "profile_id": "i8-azure",
+      "model_id": "i8-teacher"
+    },
+    "provider": "azure_openai",
+    "model": "gpt-4.1-mini"
+  },
+  "approvedLogicalOperations": 36,
+  "cumulativeAccountOutputTokenStop": 30000,
+  "noOuterReruns": true,
+  "approvedCumulativeLogicalOperations": 38,
+  "priorExperiment": {
+    "directory": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-20261101",
+    "logicalStarts": 2,
+    "wireAttempts": 2,
+    "accountedOutputTokens": 127,
+    "turnOutputTokens": 119,
+    "evidenceHashes": {
+      "manifest.json": "ad493e3606d6344f582ce2b3a73514bc1455cfc9d1912e1f572ef34d4599643d",
+      "run-plan.json": "e9253bbd78e8ffe23378e803ba4e8f99f3b2700e2bc87b33522e5f78662b0b15",
+      "usage-baseline.json": "ddd94181532eb17b743959b22dbe8f3b7e8f76308188168db65c3f5bab968e5f",
+      "usage-after-stop.json": "05700b54080c49263ee0c6b3bcc86c69c9f7164108d978daff6520b74cacaeef",
+      "L05.json": "d0c83e3af559c0a5c500b27f74506de7f0e2a92c8508b404cf3544c006bd152d"
+    }
+  },
+  "budgetAdjustment": {
+    "authority": "Existing broad user instruction to continue I8 and fix remaining tasks; coordinator authorizes this bounded post-fix experiment. No claim of user approval of the numeric 38.",
+    "rationale": "The original 36-start figure was the experiment plan, not a separate user-imposed maximum. Preserve the stopped two-start partial and run one deliberate complete six-topic sample after the proven fix, review, scripted held-title journey and readiness gates.",
+    "originalExperimentLogicalStarts": 36,
+    "stoppedPriorLogicalStarts": 2,
+    "newExperimentLogicalStarts": 36,
+    "cumulativeLogicalStarts": 38,
+    "cumulativeAccountOutputTokenStop": 30000,
+    "originalUsageBaselineRetained": true,
+    "priorAccountOutputTokensRetained": 127,
+    "furtherAutomaticOuterReruns": false
+  },
+  "excludedBackgroundTasks": [
+    "chat_starters",
+    "chat_ask_hint"
+  ],
+  "titles": "Original provider-backed path; retained and counted",
+  "fixedRequests": [
+    {
+      "id": "L05",
+      "area": "prose",
+      "initial": "Teach me how TCP works from the ground up, including the handshake, sequence numbers and congestion control.\nFor this first stretch teach only ONE foundational concept. Use exactly one heading and exactly one paragraph, with any notation inline. Do not use lists, fenced code or display math; keep the visual reference under 900 characters. End with a Next: line and wait for Continue. Do not call tools.",
+      "firstClarification": "Give an analogy",
+      "secondClarification": "Trace one small transfer and explain what happens when one segment is lost."
+    },
+    {
+      "id": "L13",
+      "area": "prose",
+      "initial": "Teach me how photosynthesis works at the level of a first-year biology course, one concept at a time.\nFor this first stretch teach only ONE foundational concept. Use exactly one heading and exactly one paragraph, with any notation inline. Do not use lists, fenced code or display math; keep the visual reference under 900 characters. End with a Next: line and wait for Continue. Do not call tools.",
+      "firstClarification": "Give an analogy",
+      "secondClarification": "Walk through a concrete example connecting light capture to sugar production."
+    },
+    {
+      "id": "L06",
+      "area": "mathematics",
+      "initial": "Teach me Bayes' theorem properly: derive it, explain each term, and build intuition with an example.\nFor this first stretch teach only ONE foundational concept. Use exactly one heading and exactly one paragraph, with any notation inline. Do not use lists, fenced code or display math; keep the visual reference under 900 characters. End with a Next: line and wait for Continue. Do not call tools.",
+      "firstClarification": "Give an analogy",
+      "secondClarification": "Work a numerical example and distinguish the prior, likelihood and posterior."
+    },
+    {
+      "id": "L10",
+      "area": "mathematics",
+      "initial": "Walk me through linear algebra for machine learning one step at a time, starting with vectors.\nFor this first stretch teach only ONE foundational concept. Use exactly one heading and exactly one paragraph, with any notation inline. Do not use lists, fenced code or display math; keep the visual reference under 900 characters. End with a Next: line and wait for Continue. Do not call tools.",
+      "firstClarification": "Give an analogy",
+      "secondClarification": "Work a two-dimensional vector example, explaining each operation."
+    },
+    {
+      "id": "L07",
+      "area": "code",
+      "initial": "Teach me recursion from first principles, one step at a time.\nFor this first stretch teach only ONE foundational concept. Use exactly one heading and exactly one paragraph, with any notation inline. Do not use lists, fenced code or display math; keep the visual reference under 900 characters. End with a Next: line and wait for Continue. Do not call tools.",
+      "firstClarification": "Give an analogy",
+      "secondClarification": "Trace factorial of three, including the base case and returning calls."
+    },
+    {
+      "id": "L14",
+      "area": "code",
+      "initial": "Teach me SQL joins from first principles so I can write them confidently.\nFor this first stretch teach only ONE foundational concept. Use exactly one heading and exactly one paragraph, with any notation inline. Do not use lists, fenced code or display math; keep the visual reference under 900 characters. End with a Next: line and wait for Continue. Do not call tools.",
+      "firstClarification": "Give an analogy",
+      "secondClarification": "Use two tiny tables to show an inner join and a left join, including an unmatched row."
+    }
+  ],
+  "codeSHA256": {
+    "collect-quality.mjs": "dc604268e2b1d9f526dc3b588e2d4d5eea0e8e7c73871d2c618b8d4864dae78b",
+    "browser-common.mjs": "5e92744f6dc2d5448cc18313d7f23d5a18ad0a3f45d2982d946a46153db4af2a",
+    "i8_transport_fixture.py": "e3adb0ed5309654064c3512d082c5244e9147954cbcc8fb4d0acefa97c58a177"
+  },
+  "callMetricMeaning": "Reported completion measurements; not an independent HTTP-dispatch or billable-call count"
+}

@@ -8,10 +8,13 @@ out-of-tree plugin, and a stock install used to offer the room anyway.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event, Timer
+
 import pytest
 
 try:
-    from fastapi import FastAPI
+    from fastapi import FastAPI, WebSocket
     from fastapi.testclient import TestClient
 except Exception:  # pragma: no cover
     FastAPI = None
@@ -89,3 +92,41 @@ def test_plugin_capabilities_are_reported(client, monkeypatch) -> None:
     assert "whisper_visitor" in names
     descriptor = next(item for item in descriptors if item["id"] == "whisper_visitor")
     assert descriptor["config_schema"] == {"type": "object"}
+
+
+def test_slow_capability_discovery_does_not_block_websocket_accept(monkeypatch) -> None:
+    """Plugin filesystem discovery must not starve unrelated turn connections."""
+    from deeptutor.api.routers import capabilities
+    from deeptutor.runtime.registry import capability_registry as registry_module
+
+    entered = Event()
+    released = Event()
+
+    def slow_manifests():
+        entered.set()
+        # A watchdog makes the broken event-loop-blocking implementation finish.
+        assert released.wait(10), "discovery was not released"
+        return []
+
+    monkeypatch.setattr(registry_module.get_capability_registry(), "get_manifests", slow_manifests)
+    app = FastAPI()
+    app.include_router(capabilities.router, prefix="/api/capabilities")
+
+    @app.websocket("/ws")
+    async def socket(ws: WebSocket) -> None:
+        await ws.accept()
+        await ws.send_json({"discovery_pending": not released.is_set()})
+        await ws.close()
+
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as requests:
+        discovery = requests.submit(client.get, "/api/capabilities/registered")
+        assert entered.wait(10), "capability discovery did not start"
+        watchdog = Timer(3, released.set)
+        watchdog.start()
+        try:
+            with client.websocket_connect("/ws") as ws:
+                assert ws.receive_json() == {"discovery_pending": True}
+        finally:
+            released.set()
+            watchdog.cancel()
+        assert discovery.result(timeout=10).json() == {"capabilities": []}

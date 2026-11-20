@@ -39,7 +39,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `ClawHubProvider` — [deeptutor/services/skill/hub.py:ClawHubProvider]. ClawHub registry over its public read-only HTTP API.
 - `ClawHubProvider.__init__(self, name: str='clawhub', *, base_url: str=_CLAWHUB_BASE_URL, client: httpx.Client | None=None) -> None` — [deeptutor/services/skill/hub.py:ClawHubProvider.__init__].
 - `ClawHubProvider.search(self, query: str, *, limit: int=10) -> list[HubSkillRef]` — [deeptutor/services/skill/hub.py:ClawHubProvider.search].
-- `CommandProvider` — [deeptutor/services/skill/hub.py:CommandProvider]. Generic fetch-by-command provider for registries without a public API.
+- `CommandProvider` — [deeptutor/services/skill/hub.py:CommandProvider]. Generic fetch-by-command provider for registries without a public API. `fetch` raises `HubError` for a non-zero exit, a command that cannot be started, or a timeout, and removes its temporary directory in every failure case.
 - `CommandProvider.__init__(self, name: str, *, fetch_cmd: str) -> None` — [deeptutor/services/skill/hub.py:CommandProvider.__init__].
 - `CommandProvider.search(self, query: str, *, limit: int=10) -> list[HubSkillRef]` — [deeptutor/services/skill/hub.py:CommandProvider.search].
 - `default_hub() -> str` — [deeptutor/services/skill/hub.py:default_hub]. The hub used when a ref carries no ``<hub>:`` prefix.

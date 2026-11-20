@@ -29,14 +29,14 @@ Configuration/authorization/test/catalog operations resolve current_owner_id and
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/space_mcp.py:list_servers]`: `async list_servers() -> dict[str, Any]`. This surface's servers, in the same shape the admin registry returns. Imported DeepTutor calls: `configured_fields`, `current_owner_id`, `get_mcp_manager`, `load_user_mcp_config`, `oauth.oauth_state`.
-- `[deeptutor/api/routers/space_mcp.py:upsert_server]`: `async upsert_server(name: str, payload: ServerPayload) -> dict[str, Any]`. Imported DeepTutor calls: `assert_name_available`, `current_owner_id`, `get_mcp_manager`, `store_secrets`.
-- `[deeptutor/api/routers/space_mcp.py:remove_server]`: `async remove_server(name: str) -> dict[str, Any]`. Imported DeepTutor calls: `current_owner_id`, `delete_secrets`, `delete_user_server`, `get_mcp_manager`, `oauth.forget`.
-- `[deeptutor/api/routers/space_mcp.py:authorize_server]`: `async authorize_server(name: str, request: Request) -> dict[str, Any]`. Begin an OAuth consent for one of the caller's servers. Imported DeepTutor calls: `current_owner_id`, `describe_connect_failure`, `load_user_mcp_config`, `oauth.begin_authorization`, `oauth.oauth_redirect_uri`, `t`.
-- `[deeptutor/api/routers/space_mcp.py:oauth_callback]`: `async oauth_callback(code: str='', state: str='', error: str='', error_description: str='') -> Response`. Where the authorization server sends the browser back. Imported DeepTutor calls: `oauth.complete_authorization`, `t`.
-- `[deeptutor/api/routers/space_mcp.py:test_server]`: `async test_server(name: str, payload: ServerPayload) -> dict[str, Any]`. Probe a definition before saving it. Imported DeepTutor calls: `current_owner_id`, `probe_server`.
-- `[deeptutor/api/routers/space_mcp.py:get_catalog]`: `async get_catalog(q: str='', category: str='', tier: str='', cursor: str='', limit: int=30) -> dict[str, Any]`. Imported DeepTutor calls: `category_counts`, `current_owner_id`, `load_user_mcp_config`, `search_catalog`.
-- `[deeptutor/api/routers/space_mcp.py:install_catalog_entry]`: `async install_catalog_entry(entry_id: str, payload: InstallPayload) -> dict[str, Any]`. Imported DeepTutor calls: `assert_name_available`, `build_server_config`, `current_owner_id`, `get_entry`, `get_mcp_manager`, `store_secrets`, `t`.
+- `[deeptutor/api/routers/space_mcp.py:list_servers]`: `async list_servers() -> dict[str, Any]`. This surface's servers, in the same shape the admin registry returns. Imported AVEN calls: `configured_fields`, `current_owner_id`, `get_mcp_manager`, `load_user_mcp_config`, `oauth.oauth_state`.
+- `[deeptutor/api/routers/space_mcp.py:upsert_server]`: `async upsert_server(name: str, payload: ServerPayload) -> dict[str, Any]`. Imported AVEN calls: `assert_name_available`, `current_owner_id`, `get_mcp_manager`, `store_secrets`.
+- `[deeptutor/api/routers/space_mcp.py:remove_server]`: `async remove_server(name: str) -> dict[str, Any]`. Imported AVEN calls: `current_owner_id`, `delete_secrets`, `delete_user_server`, `get_mcp_manager`, `oauth.forget`.
+- `[deeptutor/api/routers/space_mcp.py:authorize_server]`: `async authorize_server(name: str, request: Request) -> dict[str, Any]`. Begin an OAuth consent for one of the caller's servers. Imported AVEN calls: `current_owner_id`, `describe_connect_failure`, `load_user_mcp_config`, `oauth.begin_authorization`, `oauth.oauth_redirect_uri`, `t`.
+- `[deeptutor/api/routers/space_mcp.py:oauth_callback]`: `async oauth_callback(code: str='', state: str='', error: str='', error_description: str='') -> Response`. Where the authorization server sends the browser back. Imported AVEN calls: `oauth.complete_authorization`, `t`.
+- `[deeptutor/api/routers/space_mcp.py:test_server]`: `async test_server(name: str, payload: ServerPayload) -> dict[str, Any]`. Probe a definition before saving it. Imported AVEN calls: `current_owner_id`, `probe_server`.
+- `[deeptutor/api/routers/space_mcp.py:get_catalog]`: `async get_catalog(q: str='', category: str='', tier: str='', cursor: str='', limit: int=30) -> dict[str, Any]`. Imported AVEN calls: `category_counts`, `current_owner_id`, `load_user_mcp_config`, `search_catalog`.
+- `[deeptutor/api/routers/space_mcp.py:install_catalog_entry]`: `async install_catalog_entry(entry_id: str, payload: InstallPayload) -> dict[str, Any]`. Imported AVEN calls: `assert_name_available`, `build_server_config`, `current_owner_id`, `get_entry`, `get_mcp_manager`, `store_secrets`, `t`.
 
 ### Local schema / class surface
 
@@ -45,7 +45,7 @@ Configuration/authorization/test/catalog operations resolve current_owner_id and
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.multi_user.paths`, `deeptutor.services.i18n`, `deeptutor.services.mcp`, `deeptutor.services.mcp.catalog`, `deeptutor.services.mcp.manager`, `deeptutor.services.mcp.secrets`, `deeptutor.services.mcp.user_config`.
+- Direct AVEN imports: `deeptutor.multi_user.paths`, `deeptutor.services.i18n`, `deeptutor.services.mcp`, `deeptutor.services.mcp.catalog`, `deeptutor.services.mcp.manager`, `deeptutor.services.mcp.secrets`, `deeptutor.services.mcp.user_config`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/space/mcp`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

@@ -18,11 +18,11 @@ Transport boundary: 1 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/learning_journal.py:overview]`: `overview()`. Imported DeepTutor calls: `get_learning_journal_store`.
+- `[deeptutor/api/routers/learning_journal.py:overview]`: `overview()`. Imported AVEN calls: `get_learning_journal_store`.
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.services.learning_journal`.
+- Direct AVEN imports: `deeptutor.services.learning_journal`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/learning-journal`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

@@ -26,15 +26,15 @@ Transport boundary: 9 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/subagents.py:detect_subagents]`: `async detect_subagents()`. Report which local and remote agent backends are usable. Imported DeepTutor calls: `detect_all`.
+- `[deeptutor/api/routers/subagents.py:detect_subagents]`: `async detect_subagents()`. Report which local and remote agent backends are usable. Imported AVEN calls: `detect_all`.
 - `[deeptutor/api/routers/subagents.py:backend_options]`: `async backend_options()`. Synced model + reasoning-effort options per backend (settings page sync).
 - `[deeptutor/api/routers/subagents.py:sync_backend]`: `async sync_backend(kind: str)`. Re-pull one backend's model catalog (the settings "sync" button).
-- `[deeptutor/api/routers/subagents.py:list_connections]`: `async list_connections()`. List the current user's connected subagents. Imported DeepTutor calls: `account_kb_manager`.
-- `[deeptutor/api/routers/subagents.py:create_connection]`: `async create_connection(payload: ConnectSubagentRequest)`. Connect a local or remote subagent as a selectable KB. Imported DeepTutor calls: `account_kb_manager`, `assert_path_allowed`, `list_backend_kinds`.
-- `[deeptutor/api/routers/subagents.py:delete_connection]`: `async delete_connection(name: str)`. Disconnect a subagent (removes the pointer KB; touches no files). Imported DeepTutor calls: `account_kb_manager`.
-- `[deeptutor/api/routers/subagents.py:message_connection]`: `async message_connection(name: str, payload: SubagentMessageRequest)`. Send a message straight to a connected subagent and stream its run. Imported DeepTutor calls: `account_kb_manager`, `load_subagent_settings`.
-- `[deeptutor/api/routers/subagents.py:get_settings]`: `async get_settings()`. Read the consult budget and per-backend run config. Imported DeepTutor calls: `load_subagent_settings`.
-- `[deeptutor/api/routers/subagents.py:update_settings]`: `async update_settings(payload: SubagentSettingsPayload)`. Update the subagent settings (admin-gated; deployment-wide). Imported DeepTutor calls: `load_subagent_settings`, `save_subagent_settings`, `settings_from_dict`.
+- `[deeptutor/api/routers/subagents.py:list_connections]`: `async list_connections()`. List the current user's connected subagents. Imported AVEN calls: `account_kb_manager`.
+- `[deeptutor/api/routers/subagents.py:create_connection]`: `async create_connection(payload: ConnectSubagentRequest)`. Connect a local or remote subagent as a selectable KB. Imported AVEN calls: `account_kb_manager`, `assert_path_allowed`, `list_backend_kinds`.
+- `[deeptutor/api/routers/subagents.py:delete_connection]`: `async delete_connection(name: str)`. Disconnect a subagent (removes the pointer KB; touches no files). Imported AVEN calls: `account_kb_manager`.
+- `[deeptutor/api/routers/subagents.py:message_connection]`: `async message_connection(name: str, payload: SubagentMessageRequest)`. Send a message straight to a connected subagent and stream its run. Imported AVEN calls: `account_kb_manager`, `load_subagent_settings`.
+- `[deeptutor/api/routers/subagents.py:get_settings]`: `async get_settings()`. Read the consult budget and per-backend run config. Imported AVEN calls: `load_subagent_settings`.
+- `[deeptutor/api/routers/subagents.py:update_settings]`: `async update_settings(payload: SubagentSettingsPayload)`. Update the subagent settings (admin-gated; deployment-wide). Imported AVEN calls: `load_subagent_settings`, `save_subagent_settings`, `settings_from_dict`.
 
 ### Local schema / class surface
 
@@ -44,7 +44,7 @@ Transport boundary: 9 explicit mounted method/path registrations. The table belo
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.auth`, `deeptutor.knowledge.kb_types`, `deeptutor.multi_user.knowledge_access`, `deeptutor.services.rag.linked_kb`, `deeptutor.services.subagent`, `deeptutor.services.subagent.models`, `deeptutor.services.subagent.sessions`.
+- Direct AVEN imports: `deeptutor.api.routers.auth`, `deeptutor.knowledge.kb_types`, `deeptutor.multi_user.knowledge_access`, `deeptutor.services.rag.linked_kb`, `deeptutor.services.subagent`, `deeptutor.services.subagent.models`, `deeptutor.services.subagent.sessions`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/subagents`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

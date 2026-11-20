@@ -1,5 +1,36 @@
 # services/config
 
+## Explicit local learning availability (2026-11-02)
+
+All seven lesson flags default true, including Interactive, under the owner's
+[local availability amendment](../../egm/interactive_20261102_local_availability.md).
+Normalization and explicit false overrides remain respected. Effective policy
+also requires the guarded store interfaces. Availability does not claim acoustic
+qualification or grant microphone permission. STT and TTS remain separate services;
+successful TTS does not establish STT readiness.
+
+## Azure narration binding (2026-11-02)
+
+`TTS_PROVIDERS.azure_realtime` explicitly selects the output-only Azure Realtime
+adapter and `gpt-realtime` model hints. The existing `azure_openai` HTTP speech
+binding remains unchanged. This is a TTS profile choice, independent of Azure's
+chat deployment and all Interactive release gates. Project `.env` credentials
+remain intentionally ignored by automatic runtime loading; active selections
+are applied through the existing Settings catalog service.
+
+### Supported lesson defaults (2026-11-02)
+
+`lesson_experience` defaults explorations, reader, generation, selection actions,
+explainer, Quiet and Interactive to true. Effective availability still requires
+the guarded store contracts. The corresponding `DEEPTUTOR_LESSON_EXPLAINER`,
+`DEEPTUTOR_LESSON_QUIET` and `DEEPTUTOR_LESSON_INTERACTIVE` process overrides
+retain explicit deployment disables. Normalization applies each feature's
+default to missing fields and preserves explicit false. Effective request/capability
+checks still require the matching store and narration contracts; Interactive
+remains unavailable without its later S-VOICE gate. Availability does not start
+audio or microphone capture automatically. Per-conversation lesson mode,
+explicit Quiet intent and supported host/capability scope still apply.
+
 ## Overview
 
 Configuration separates canonical JSON runtime settings/model catalog from agent/pipeline YAML budgets. Catalog connections/profiles/models normalize provider identity, protocol, capability overrides and service selections; runtime resolvers return typed provider configurations to callers. Readiness/spec/probe helpers are production services, including config/test_runner.py.
@@ -22,18 +53,20 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/config/model_catalog.py` | Defines `_is_secret_field`, `_redact_secret_value`, `_redact_profile`, `redact_catalog_secrets`, `_restore_secret_value`, `_restore_profile_secrets`, `restore_catalog_secrets`, `_service_shell`, `_search_shell`, `_normalize_model_capabilities`, `_normalize_profile_api_format`, `_connection_base_url_for`. |
 | `deeptutor/services/config/origins.py` | Defines `_raw_origin_items`, `normalize_origin`, `normalize_origins`. |
 | `deeptutor/services/config/provider_links.py` | Provider references layered over legacy profiles, preserving all model IDs. |
-| `deeptutor/services/config/provider_runtime.py` | Nanobot-style normalized runtime configuration for DeepTutor. |
+| `deeptutor/services/config/provider_runtime.py` | Nanobot-style normalized runtime configuration for AVEN. |
 | `deeptutor/services/config/readiness.py` | Value-free capability readiness matrix for the Settings overview. |
 | `deeptutor/services/config/runtime_settings.py` | Defines `_coerce_bool`, `_coerce_int`, `_coerce_clamped_int`, `_coerce_port`, `_coerce_origins`, `_deepcopy_default`, `_json_object`, `_string`, `_host_list`, `_string_or_list`, `RuntimeSettingsService`, `_bool_env`. |
 | `deeptutor/services/config/settings_draft.py` | Unapplied settings, held off the runtime path. |
 | `deeptutor/services/config/settings_presets.py` | Value-free named Settings presets. |
 | `deeptutor/services/config/settings_profile.py` | Value-free Settings profile export and review-only import diff. |
-| `deeptutor/services/config/settings_spec.py` | Machine-readable description of what a DeepTutor install can be told to be. |
+| `deeptutor/services/config/settings_spec.py` | Machine-readable description of what a AVEN install can be told to be. |
 | `deeptutor/services/config/test_runner.py` | Defines `_redact`, `_coerce_int`, `_coerce_float`, `TestRun`, `ConfigTestRunner`, `get_config_test_runner`. |
 
 ## Interface
 
 RuntimeSettingsService loads/saves normalized system/auth/integration/parser/RAG settings. ModelCatalogService manages connections and service profiles; secret redaction returns masks and restore uses the same profile identity. Typed resolve_*_runtime_config functions select LLM/embedding/search/voice/media configurations. Settings specs/readiness describe value-free status, and ConfigTestRunner executes selected diagnostics. Agent params come from agents.yaml; main.yaml owns runtime behavior. Loader runtime path injection uses PathService instead of editable YAML path values.
+
+`STT_PROVIDERS["gemini"]` selects the native `gemini` adapter, defaults to `gemini-3.5-transcribe` and `https://generativelanguage.googleapis.com/v1beta`, and declares base64 JSON input. Linked Gemini connections resolve through the existing STT catalog/facade path. Settings provider options and connection service targets derive from this registry, so Gemini STT support reaches the existing provider capability UI without a separate registry.
 
 The following selectors identify implementation owners. Signatures retain source defaults and annotations; class entries identify construction/value boundaries.
 
@@ -201,6 +234,13 @@ The canonical catalog/runtime-service settings are JSON, but agent budgets and l
 
 - Direct internal import boundaries: `deeptutor.multi_user.context`, `deeptutor.multi_user.knowledge_access`, `deeptutor.multi_user.paths`, `deeptutor.multi_user.personal_models`, `deeptutor.runtime.coordination.redis`, `deeptutor.runtime.home`, `deeptutor.services.embedding.client`, `deeptutor.services.embedding.config`, `deeptutor.services.file_io`, `deeptutor.services.imagegen`, `deeptutor.services.imagegen.config`, `deeptutor.services.keypool`, `deeptutor.services.llm`, `deeptutor.services.llm.capabilities`, `deeptutor.services.llm.config`, `deeptutor.services.llm.context_window`, `deeptutor.services.llm.factory`, `deeptutor.services.llm.openai_http_client`, `deeptutor.services.llm.utils`, `deeptutor.services.model_selection`, `deeptutor.services.model_selection.runtime`, `deeptutor.services.model_selection.tasks`, `deeptutor.services.parsing.engines._install`, `deeptutor.services.parsing.engines.docling.remote`, `deeptutor.services.parsing.engines.factory`, `deeptutor.services.parsing.engines.tika.remote`, `deeptutor.services.path_service`, `deeptutor.services.prompt.language`, `deeptutor.services.provider_registry`, `deeptutor.services.rag.embedding_binding`, `deeptutor.services.rag.factory`, `deeptutor.services.rag.preflight`, `deeptutor.services.settings.interface_settings`, `deeptutor.services.settings.provider_probe`, `deeptutor.services.setup.init`, `deeptutor.services.videogen`, `deeptutor.services.videogen.config`, `deeptutor.services.voice`, `deeptutor.services.voice.config`, `deeptutor.services.voice.options`, `deeptutor.tools.builtin`, `deeptutor.utils.config_manager`, `deeptutor.video_learning`, `deeptutor.visualizers.registry`.
 - Observed consumers (static absolute imports): `deeptutor_cli/config_cmd.py`, `deeptutor_cli/init_cmd.py`, `deeptutor_cli/init_wizard.py`, `deeptutor_cli/main.py`, `deeptutor_cli/setup_config.py`, `deeptutor/agents/base_agent.py`, `deeptutor/api/main.py`, `deeptutor/api/run_server.py`, `deeptutor/api/security_guard.py`, `deeptutor/app/container.py`, `deeptutor/knowledge/add_documents.py`, `deeptutor/knowledge/initializer.py`, `deeptutor/knowledge/manager.py`, `deeptutor/learning/prompts.py`, `deeptutor/logging/config.py`, `deeptutor/multi_user/model_access.py`, `deeptutor/multi_user/personal_models.py`, `deeptutor/reading/captions.py`, `deeptutor/reading/ingestion.py`, `deeptutor/runtime/cache_reset.py`, `deeptutor/runtime/launcher.py`, `deeptutor/services/auth.py`, `deeptutor/services/doctor.py`, `deeptutor/services/pocketbase_client.py`, `deeptutor/tools/brainstorm.py`, `deeptutor/tools/reason.py`, `deeptutor/tools/tex_chunker.py`, `deeptutor/utils/config_manager.py`, `deeptutor/utils/document_extractor.py`, `deeptutor/agents/_shared/tool_runtime.py`, `deeptutor/agents/loop/pipeline.py`, `deeptutor/agents/question/capability.py`, `deeptutor/agents/question/pipeline.py`, `deeptutor/agents/research/capability.py`, `deeptutor/agents/research/pipeline.py`, `deeptutor/agents/visualize/capability.py`, `deeptutor/api/routers/auth.py`, `deeptutor/api/routers/capabilities_settings.py`, `deeptutor/api/routers/co_writer.py`, `deeptutor/api/routers/knowledge.py`, `deeptutor/api/routers/multi_user.py`, `deeptutor/api/routers/partners.py`, `deeptutor/api/routers/question.py`, `deeptutor/api/routers/quiz_judge.py`, `deeptutor/api/routers/settings.py`, `deeptutor/api/routers/system.py`, `deeptutor/api/routers/tools.py`, `deeptutor/capabilities/audio_overview/pipeline.py`, `deeptutor/capabilities/explore_context/explorer.py`, `deeptutor/capabilities/setup/access.py`, `deeptutor/capabilities/setup/apply.py`, `deeptutor/capabilities/setup/binding.py`, `deeptutor/capabilities/setup/jobs.py`, `deeptutor/capabilities/setup/tools.py`, `deeptutor/capabilities/solve/capability.py`, `deeptutor/runtime/agentic/client.py`, `deeptutor/services/codex_auth/service.py`, `deeptutor/services/embedding/client.py`, `deeptutor/services/embedding/config.py`, `deeptutor/services/embedding/request_options.py`, `deeptutor/services/imagegen/__init__.py`, `deeptutor/services/llm/cloud_provider.py`, `deeptutor/services/llm/config.py`, `deeptutor/services/llm/image_description.py`, `deeptutor/services/llm/openai_http_client.py`, `deeptutor/services/model_selection/llm.py`, `deeptutor/services/model_selection/runtime.py`, `deeptutor/services/model_selection/tasks.py`, `deeptutor/services/parsing/service.py`, `deeptutor/services/partners/commands.py`, `deeptutor/services/prompt/manager.py`, `deeptutor/services/rag/embedding_binding.py`, `deeptutor/services/rag/factory.py`, `deeptutor/services/rag/preflight.py`, `deeptutor/services/rag/query_rewrite.py`, `deeptutor/services/search/__init__.py`, `deeptutor/services/search/base.py`, `deeptutor/services/session/__init__.py`, `deeptutor/services/session/attachment_parsing.py`, `deeptutor/services/session/source_inventory.py`, `deeptutor/services/settings/provider_edit.py`, `deeptutor/services/settings/provider_probe.py`, `deeptutor/services/settings/registry_edit.py`, `deeptutor/services/settings/service_preview.py`, `deeptutor/services/setup/init.py`, `deeptutor/services/storage/attachment_store.py`, `deeptutor/services/videogen/__init__.py`, `deeptutor/services/voice/__init__.py`, `deeptutor/services/voice/discovery.py`, `deeptutor/services/voice/preview.py`, `deeptutor/tools/question/question_extractor.py`, `deeptutor/services/embedding/adapters/dashscope_native.py`, `deeptutor/services/embedding/adapters/gemini.py`, `deeptutor/services/parsing/engines/factory.py`, `deeptutor/services/search/providers/__init__.py`, `deeptutor/services/session/turns/request_preparer.py`, `deeptutor/services/parsing/engines/docling/config.py`, `deeptutor/services/parsing/engines/liteparse/config.py`, `deeptutor/services/parsing/engines/markitdown/config.py`, `deeptutor/services/parsing/engines/mineru/config.py`, `deeptutor/services/parsing/engines/pymupdf4llm/config.py`, `deeptutor/services/parsing/engines/tika/config.py`, `deeptutor/services/rag/pipelines/graphrag/compatibility.py`, `deeptutor/services/rag/pipelines/graphrag/config.py`, `deeptutor/services/rag/pipelines/graphrag/provider.py`, `deeptutor/services/rag/pipelines/ima/config.py`, `deeptutor/services/rag/pipelines/lightrag/config.py`, `deeptutor/services/rag/pipelines/lightrag/indexing_policy.py`, `deeptutor/services/rag/pipelines/lightrag/roles.py`, `deeptutor/services/rag/pipelines/llamaindex/config.py`, `deeptutor/services/rag/pipelines/llamaindex/document_loader.py`, `deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py`, `deeptutor/services/rag/pipelines/pageindex/client.py`, `deeptutor/services/rag/pipelines/pageindex/config.py`, `deeptutor/services/rag/pipelines/pageindex/pipeline.py`.
+
+### Lesson experience flags (spec/egm/design_draft.md TP12)
+
+- **Setting.** `DEFAULT_SYSTEM_SETTINGS["lesson_experience"]` defaults `explorations`, `reader`, `generation`, `selection_actions`, `explainer`, `quiet` and `interactive` to `True` (see "Supported lesson defaults" above) and `figures` to `False`, normalised per key with `_coerce_bool` in `_normalize_system`, so a settings file that lacks a key takes that key's default. `selection_actions` (Slice 2, learning actions on a selection) takes effect only together with `explorations`. `figures` (typed lesson figures, contract `fig1`) is opt-in; `/api/sessions/capabilities` reports it only while `reader` is on.
+- **Env overrides:** `DEEPTUTOR_LESSON_EXPLORATIONS`, `DEEPTUTOR_LESSON_READER`, `DEEPTUTOR_LESSON_GENERATION`, `DEEPTUTOR_LESSON_SELECTION_ACTIONS`, `DEEPTUTOR_LESSON_EXPLAINER`, `DEEPTUTOR_LESSON_QUIET`, `DEEPTUTOR_LESSON_INTERACTIVE` and `DEEPTUTOR_LESSON_FIGURES`.
+- **Reader.** `[deeptutor/services/config/runtime_settings.py:lesson_flags]` reads the booleans at call time, so no restart is needed.
+- **Admin view.** `lesson_experience` is listed in `settings_profile._SYSTEM_FIELDS`.
 
 ## Invariants
 

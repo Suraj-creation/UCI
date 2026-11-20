@@ -17,12 +17,12 @@ Transport boundary: 2 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/question.py:websocket_mimic_generate]`: `async websocket_mimic_generate(websocket: WebSocket)`. WebSocket endpoint for mimic exam paper question generation. Imported DeepTutor calls: `DocumentValidator.validate_file`, `DocumentValidator.validate_upload_safety`, `ProcessLogEvent`, `bind_log_context`, `capture_process_logs`, `current_log_context`, `format_exception_message`.
-- `[deeptutor/api/routers/question.py:websocket_question_generate]`: `async websocket_question_generate(websocket: WebSocket)`. Imported DeepTutor calls: `TaskIDManager.get_instance`, `bind_log_context`, `capture_process_logs`, `format_exception_message`, `get_path_service`, `get_response_language`.
+- `[deeptutor/api/routers/question.py:websocket_mimic_generate]`: `async websocket_mimic_generate(websocket: WebSocket)`. WebSocket endpoint for mimic exam paper question generation. Imported AVEN calls: `DocumentValidator.validate_file`, `DocumentValidator.validate_upload_safety`, `ProcessLogEvent`, `bind_log_context`, `capture_process_logs`, `current_log_context`, `format_exception_message`.
+- `[deeptutor/api/routers/question.py:websocket_question_generate]`: `async websocket_question_generate(websocket: WebSocket)`. Imported AVEN calls: `TaskIDManager.get_instance`, `bind_log_context`, `capture_process_logs`, `format_exception_message`, `get_path_service`, `get_response_language`.
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.agents.question`, `deeptutor.api.routers.auth`, `deeptutor.api.utils.task_id_manager`, `deeptutor.logging`, `deeptutor.multi_user.context`, `deeptutor.services.config`, `deeptutor.services.llm.config`, `deeptutor.services.path_service`, `deeptutor.services.settings.interface_settings`, `deeptutor.tools.question`, `deeptutor.utils.document_validator`, `deeptutor.utils.error_utils`.
+- Direct AVEN imports: `deeptutor.agents.question`, `deeptutor.api.routers.auth`, `deeptutor.api.utils.task_id_manager`, `deeptutor.logging`, `deeptutor.multi_user.context`, `deeptutor.services.config`, `deeptutor.services.llm.config`, `deeptutor.services.path_service`, `deeptutor.services.settings.interface_settings`, `deeptutor.tools.question`, `deeptutor.utils.document_validator`, `deeptutor.utils.error_utils`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/question`, `ws_router` at `/ws/questions`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

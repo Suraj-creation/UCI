@@ -1,8 +1,127 @@
 # Web test layout
 
+## Interactive candidate regressions (2026-11-02)
+
+New suites: `interactive-voice-intent.spec.ts`, `interactive-voice-capture.spec.ts`,
+`interactive-browser-capture.spec.ts`, `interactive-voice.spec.tsx`,
+`interactive-question-routing.spec.ts`, and `interactive-voice-controls.spec.tsx`.
+They exercise immutable onset/source/templates, finite PCM/pre-roll/endpoint/WAV,
+the actual worklet transport, pending permission/background/device teardown,
+repeated/typed supersession, late routing and ambiguous handoff, explicit controls,
+accessible status and editable text recovery. Controlled media and HTTP are not
+physical voice evidence.
+
+The shared Quiet pipeline now also mounts the real `InteractiveLessonControls` through
+real client/ledger/checkpoint/narration/player code with controlled STT, WebSocket,
+HTTP and Audio. It verifies immediate local stop before STT, original source,
+concise answer, richer speech, completed A/unfinished B return, and no next batch.
+It also verifies refused routing followed by explicit Use as text through the
+original source. Adapter cases require same-ID admission after a projection
+failure and preserve the complete frozen template. Home/composer regressions
+cover visible choices, actual mode propagation, no implicit mic, selector/capability
+cancellation, unmount during policy, and restoration of ordinary dictation.
+Little Aven additionally tests repeated interruption of an admitted streaming I2
+question against a strict retirement-UUID fixture. Policy tests include microphone
+revocation across epochs and cancelled foreground checks. Existing Quiet,
+ordinary recorder/autoplay, source and checkpoint suites remain compatibility
+checks. Actual commands/results and unverified gates belong in the dated EGM
+implementation report; test presence alone is not a pass.
+
+## Temporary policy recovery and default discovery (2026-11-02)
+
+`explainer-policy.spec.ts` distinguishes definitive denial from deadline/network
+failure, keeps Retry explicit, preserves the target, rejects obsolete responses,
+and prevents overlapping background polls. `lesson-capabilities.spec.ts` checks
+fresh transport errors versus explicit denial and fail-closed cached discovery.
+Player tests verify accessible Retry and specific connection/persistence copy.
+Supported feature defaults and explicit disable overrides are covered by the
+backend runtime-settings and learning-mode tests.
+
+## Quiet lesson player (2026-11-02)
+
+`explainer-speech-failures.spec.ts`, the shared playback tests, bridge tests and
+player tests cover safe synthesis-code propagation, browser autoplay denial,
+actionable recovery copy and preservation of incomplete concept progress.
+Backend route cases reject upstream-secret echo and distinguish credit
+exhaustion from rate limiting. Real provider/playback evidence is recorded
+separately in `spec/egm/quiet_audio_verification_20261102.md`.
+
+`tests/quiet-lesson-player.spec.tsx` covers mutually exclusive playback actions,
+preparation versus playing, failure retry/text recovery, coordinator resume
+guards, stop/exit callbacks and completion without implicit batch advance.
+These rendered tests do not establish provider synthesis or audible playback.
+
+## Conversational explainer progress tests (I3, 2026-10-31)
+
+`web/tests/explanation-coordinator.test.ts` adds deterministic current-batch
+progress/return and checkpoint-model cases to the I1 ownership regressions.
+The isolated model run passed **29 tests** after its test-first failures were
+resolved. Commands executed from `web/` were:
+
+```powershell
+node node_modules/typescript/bin/tsc tests/explanation-coordinator.test.ts --outDir dist/i3-model --module CommonJS --target ES2022 --strict --esModuleInterop --skipLibCheck
+node --test dist/i3-model/tests/explanation-coordinator.test.js
+```
+
+Coverage includes completed live A/unfinished B; question retention through
+close; automatic clarification return; recap followed by full missing teaching;
+pause/stop/failure exceptions; missing source recovery; explicit Continue;
+bounded checkpoint parsing; pre-batch mode/default exit; paused restoration;
+invalid/unknown restoration; stale checkpoint owners; write failure and recovery;
+conflicts blocking Resume/new activation; and revision preservation on an
+explicit replacement experience in the same root session; and explicit mode
+exit revoking local teaching while retaining the default-mode checkpoint.
+
+These are pure-model tests with injected renderer/narration/playback evidence.
+They do not establish database CAS, rendered UI integration or real-media
+behavior. Root verification reports the separate persistence/client/bridge
+checks and final aggregate counts. Persisted completed states deliberately
+downgrade to uncertain on reload until I4 supplies durable whole-speech evidence;
+matching narration metadata alone is insufficient.
+
 ## Overview
 
 Names/layout and runner configuration only. Test implementations were not read or executed, and filenames do not establish behavioral coverage.
+
+### Explanation ownership tests (I1, 2026-10-31)
+
+For the later retirement/retention suite, see
+[S-ADMIT/I2](../egm/conversational_explainer_i2_admission_proof.md) and its linked
+implementation report. New client files are `retained-input.test.ts`,
+`submission-settlement-client.test.ts`, `explainer-followup-admission.spec.tsx`,
+`explainer-input.spec.tsx` and `explainer-followup-input.spec.tsx`. They use actual
+ledger/controller/composer code with injected transport/storage outcomes rather
+than real provider/audio activity. The deterministic runtime-client suite also
+adds expected-submission/session/turn and scope-replay fencing.
+
+I2 final verification (2026-10-31): full Node suite **1,433 passed**, targeted
+single-worker rendered suite **13 files / 150 passed**, backend proof/compatibility
+**63 passed**, and API/schema-export **29 passed**. Type/contract/architecture/
+lint/localization checks passed. The full rendered UI sweep, production build
+and real media/provider gates were not run; modes remain disabled.
+
+This dated addition describes implementation tests, separate from the historical
+test-layout inventory below.
+
+- `tests/explanation-coordinator.test.ts` runs with Node:test. It covers default-off
+  behavior; reverse preparation/narration/synthesis/player callbacks; exact source
+  and job identity; persisted renderer readiness; newest retained input and
+  duplicate admission; view-only handoff; pause/stop/revocation/restore; uncertain
+  progress and recap; full versus partial delivery; and explicit Continue only.
+- `tests/explanation-bridge.spec.tsx` runs with Vitest/jsdom and the real model and
+  provider. Injected fake ports cover synchronous stop/abort, reversed results,
+  stale errors, unmount/port replacement, StrictMode, cancellation errors,
+  reentrant selection and a typed interruption during simulated playback.
+- These tests validate local ownership with fake receipts/media. They do not
+  prove durable input retention, backend retirement, strict TTS, physical audio
+  cutoff or Interactive Mode microphone/voice behavior. Those gates remain in
+  [the implementation design](../egm/conversational_explainer_implementation_design_v1.md).
+- Verification: all 15 coordinator tests and 12 bridge tests passed. The full
+  Node runner passed 1,390 tests; the final one-worker bridge/Home/selection/
+  read-aloud/math regression run passed 34 tests across five files. Broader
+  rendered sweeps were interrupted after timeouts under memory pressure and
+  are not claimed green. Commands and limits are in the
+  [I1 implementation report](../egm/conversational_explainer_i1_implementation.md).
 
 ## Key files
 
@@ -446,7 +565,77 @@ The BFS test-layout listing contains 397 files:
 
 - `[web/scripts/run-node-tests.mjs:collectTests]` recursively collects sorted compiled `.test.js` names; `[web/scripts/run-node-tests.mjs:run]` exits on failed child process. The script first clears `dist/node-tests`, compiles tsconfig.node-tests and invokes Node test runner with the alias register.
 - `[web/vitest.config.mts:webRoot]` anchors the `@` alias. The default config uses jsdom at http://localhost/, setup file `tests/setup/rendered.ts`, `tests/**/*.spec.ts`/tsx include and clear/restore mocks.
-- `[web/playwright.config.ts:SERIAL_MODE]` maps PW_SERIAL=1 to one worker/nonparallel mode. Config forbids only in CI, retries twice in CI, HTML/list reporting, first-retry traces and environment-derived base URL. Projects: ui-audit; critical-turns; multi-worker-turns-desktop/mobile; epub-reader-chromium/webkit.
+- `[web/playwright.config.ts:SERIAL_MODE]` maps PW_SERIAL=1 to one worker/nonparallel mode. Config forbids only in CI, retries twice in CI, HTML/list reporting, first-retry traces and environment-derived base URL. Projects: ui-audit; critical-turns; multi-worker-turns-desktop/mobile; epub-reader-chromium/webkit. Project `lesson-journeys` (`tests/e2e/lesson-journeys.audit.ts`) runs on the deterministic model fixture: `node scripts/e2e-fixture-stack.mjs` creates a temporary `DEEPTUTOR_HOME`, starts the backend on loopback with `DEEPTUTOR_TURN_E2E_FIXTURE=1` and the Next dev server, runs the project, then tears everything down. The spec is skipped unless the variable is `1`, and `ui-audit` ignores it.
+
+### Lesson experience tests (PR1)
+
+- **Node:test:** `tests/selection-tutor.test.ts`, covering the unit fields, key stability and `findExplorationForSelection`.
+- **Vitest:** `tests/selection-tutor-reattach.spec.tsx`. Reopening the same selection, including after a remount, reuses the existing `followupSessionId` with no duplicate; the `off_branch` and `source_deleted` banners render correctly.
+- **Playwright `lesson-journeys`, through `scripts/e2e-fixture-stack.mjs`, with the explorations flag on inside the throwaway stack only:**
+  - smoke;
+  - E2E-1: `turn_status=completed`;
+  - E2E-4: after a reload, the same thread is reopened, exactly one thread exists, `source_present`, and the lesson keeps one reply;
+  - E2E-6: a cancelled reply is stored partially with `turn_status=cancelled`.
+
+### Lesson reader tests (PR2)
+
+- **Vitest:** `tests/lesson-units-render.spec.tsx` (units render with `data-unit-id`; malformed and `fallback` metadata render whole; no explore button on `next`; explore disabled while streaming; roving focus; AT16 text equality; `ChatMessageList` uses units only when `lessonReader` is set). `tests/lesson-units-reconcile.spec.tsx` (match keeps DOM nodes, differing ids rebuild, focus follows the offset, no explore from provisional units). `tests/lesson-figures.test.ts` (node: the shared fixture (132 cases) against the TypeScript validator, wrap and width rules, pinned layout, overlap and bounds invariants, text version). `tests/lesson-figures-render.spec.tsx` (flag-off DOM identical, figure inside its unit with name and description, text version equals description, keyboard, no action controls, invalid and malformed records, streaming, whole-message fallback, selection guard). `tests/lesson-figures-failure.spec.tsx` (a failed lazy load drops the figure and keeps every unit). `tests/lesson-figures-roles.spec.tsx` (role outlines, role words once in the text version, key, legacy figures unchanged, stepped roles never move). `tests/lesson-figures-lanes.spec.tsx` (lanes and lifelines, arrow direction, participants and "sends ... to" sentences in order, three actors, step reveal keeps unrevealed messages out of the DOM and moves nothing, Ask offers actors and shown messages and anchors to the revealing unit, invalid record keeps the lesson). The node suite pins role outlines, the lanes layout and its no-overlap invariants. `tests/figure-steps.test.ts` (node: `deriveFigureStep` table: reading mode, start at step 1, one step per clip, pause and stop keep the step, no going back, completed shows all, other message ignored). `tests/lesson-figures-steps.spec.tsx` (a fake coordinator drives steps 1 to 3: nodes, edges, highlights, step text and live-region politeness, text version; positions never move; invalid steps fall back to static).
+- `scripts/e2e-fixture-stack.mjs` also sets `DEEPTUTOR_LESSON_READER` (default `1`) in the throwaway stack.
+
+### Nested tutor tests (PR2)
+
+- **Vitest:** `tests/selection-tutor-nested.spec.tsx`, using the real `SessionViewerPanel` with the composer stubbed to print its parent and source ids. It checks:
+  - the breadcrumb chain;
+  - a nested open uses the tutor child session as `parentSessionId` and the reply id as the source;
+  - Back returns to the parent tab;
+  - Explore is hidden at depth 3;
+  - Return to lesson calls `focus()` on the root passage's `[data-unit-id]` element and leaves the tab open.
+- `tests/selection-tutor-reattach.spec.tsx` now queries "Close tab" with `hidden: true`, because the panel is `aria-hidden` for its first two animation frames, which made the test flaky.
+
+### Lesson Continue tests (PR3)
+
+- **Vitest:** `tests/lesson-continue.spec.tsx`.
+  - Continue shows only under the last marked stretch with a next, and calls `onContinueLesson` with the reply id.
+  - It is hidden when the generation flag or lesson mode is off, a turn is active, `next` is null or empty, the reply is not a stretch or not persisted, or the stretch is no longer the last assistant message.
+  - A `lessonContinue` user row renders as a divider that keeps the id attributes.
+- `tests/chat/ChatWorkspace.smoke.spec.tsx` checks that `onContinueLesson(2)` calls `sendMessage("Continue the lesson.", ..., {lessonContinue: {stretchMessageId: 2}})`.
+- **Node:test:** `tests/start-turn-input.test.ts` checks the `lesson_continue` mapping.
+- `scripts/e2e-fixture-stack.mjs` also sets `DEEPTUTOR_LESSON_GENERATION` (default `1`).
+
+### Lesson journeys and the fixture stack (2026-10-30)
+
+- **`scripts/e2e-fixture-stack.mjs`**
+  - Readiness: the backend's `/health/live` and the web's `/chat` must both answer 200 (a dev server with a broken cache answers `/chat` with 404).
+  - Each run uses a throwaway Next build dir, `web/.next-e2e` (`DEEPTUTOR_NEXT_DIST_DIR`), removed at start and at teardown, so a cache the dev server was killed while writing cannot serve `/chat` as 404 on the next run. The developer's `.next` is never touched. Because Next rewrites the checked-in `next-env.d.ts` and `tsconfig.json` for its dist dir, the stack snapshots both, gives the dev server a throwaway `tsconfig.deeptutor-e2e-<pid>.json` (`DEEPTUTOR_NEXT_TSCONFIG`, as `scripts/build.mjs` does) and restores both at teardown.
+  - E2E-9: "Teach me this step by step" from a new chat: a double click sends one turn, the "Step-by-step lesson" label shows, `preferences.lesson_mode` is persisted, the reply is a marked stretch with units and Continue without a reload, and a following typed question stays ordinary.
+  - Server output is always drained into `test-results/fixture-logs/{backend,web}.log`; the last 40 lines of each are printed when a run fails. `E2E_VERBOSE=1` also echoes them live. An undrained pipe used to block the backend mid-run.
+  - Playwright runs through async `spawn` (not `spawnSync`, which stopped draining the pipes) with `--workers=1`.
+  - Free memory is logged at start, with servers up, and at the end.
+  - Teardown asks the process trees to exit and force-kills only those still running after 5 s.
+- **`tests/e2e/lesson-journeys.audit.ts`**
+  - A `beforeEach`/`afterEach` pair records browser console errors, page errors, failed requests and HTTP 5xx responses, and attaches and prints them only for a failed journey.
+  - E2E-7: Ask Little Aven right after the first reply's navigation and right after a reload, with no settle wait; the thread has the right source anchor and is reopened, not duplicated.
+  - E2E-8: in lesson mode a direct answer has no `metadata.lesson` and no Continue; a stretch has both.
+  - E2E-6b also checks on screen that the cancelled partial never disappears and settles into stored units with its real id.
+- **Vitest:** `selection-tutor-reattach.spec.tsx` covers a stalled thread lookup (the tab opens after `TUTOR_LOOKUP_WAIT_MS`, then adopts the existing thread); `lesson-units-reconcile.spec.tsx` covers node reuse on a rebuild and an unchanged unit keeping its text node.
+
+### Lesson-start tests (PR3)
+
+- **Vitest:** `tests/lesson-start.spec.tsx`.
+  - The composer button: hidden without the handler, disabled when empty or streaming, and exactly one lesson-start call on a double click with the composer cleared.
+  - The adapter:
+    - `lesson_start` is sent and local `lessonMode` becomes true, including after the draft is bound to its session id;
+    - an ordinary send carries no `lesson_start`;
+    - a failed lesson-start submission keeps `lesson_start` on retry.
+  - The "Step-by-step lesson" label on a user row.
+- `tests/chat/ChatWorkspace.smoke.spec.tsx` covers the button gating (generation flag, mastery and reading modes) and that `sendMessage` gets `{lessonStart: true}` while a normal Send omits it.
+- **Node:test:** `tests/start-turn-input.test.ts` checks the `lesson_start` mapping.
+
+### Learning-action tests (Slice 2, spec/egm/concepts_brief_slice2.md)
+
+- **Vitest:** `tests/selection-learning-layer.spec.tsx` — actions fit the selection (Derive only for a whole formula) and Ask stays; selecting sends nothing and a live reply disables actions with a linked reason; Analogy then Example run in one thread with the latest answer in the window, "Earlier answers in Little Aven: 1" and the side-panel hand-off; a stored thread is continued (its session id is sent) instead of a second one; a failed lookup and a refused turn both show an alert, and Try again repeats the action; Escape order and focus return; a second action while answering is disabled with its reason. `tests/lazy-session-viewer-panel.spec.tsx` covers queueing `prepareSelectionTutorTab` and `revealTab`.
+- **Node:test:** `tests/selection-actions.test.ts` (formula rule, action order, the action in the tutor context but not in the thread key); `tests/learning-content-tokens.test.ts` (every learning-content token pair meets 4.5:1 text / 3:1 non-text in cream, dark, snow and glass, with translucent glass tokens composited over `--popover`/`--card` and over each glass backdrop colour; no prose styling).
+- **Playwright (fixture):** E2E-10 — select a passage (nothing is generated), Analogy in the floating window (the fixture answers with its analogy script only when the server's analogy instruction reached the model), Escape keeps the conversation and reading position, Example on the same passage shows the latest answer with the earlier one counted, one exploration thread with stored labels and `metadata.selection_action`, then "Continue in Little Aven" shows both answers in the side panel and continues the same thread. E2E-10b — at 390×844 the menu and the answer are bottom sheets. The fixture stack sets `DEEPTUTOR_LESSON_SELECTION_ACTIONS=1`, so E2E-3, E2E-4 and E2E-7 reach "Ask Little Aven" through the menu.
 
 ## Depends on / used by
 
@@ -521,3 +710,185 @@ The existing accounting model/section tests now cover `setup` separately from sh
 New focused suites are `web/tests/responsibility-effects-model.spec.ts`, `responsibility-effects-section.spec.tsx` and `responsibility-combined-accounting.spec.tsx`, with independent `fixtures/responsibility-effects.ts`. They cover closed typed parsing, exact decimal arithmetic and source conservation, permission-version inspectability, contextual inert review/decisions, stale suppression and opaque-ID original recovery; the existing v1.0 accounting suite remains a regression gate. `e2e/responsibility-effects.audit.ts` and the `effects-desktop`/`effects-mobile` Playwright projects exercise the real native backend and Windows harness, with desktop/Pixel 7 separated by synthetic payer/account. Pass counts, screenshots, failures and actual scope belong to [N4 results](../egm/persistent-personal-agent/implementation/slice_04_results.md), not to this file inventory.
 
 The current four-suite focused gate contains 32 cases: complete inert historical payload/permission/digest and original decisions; bounded history and selected consumed-review attribution; current-selection refresh and stale historical reply suppression; zero-call neutral evidence wording across six locales; 101/200/201 catalogue bounds; planning-held slot totals/four-unit attribution; remaining-within-allowance and generic shared-capacity privacy. The recorded scoped run passed in 21.24 seconds, followed by scoped TypeScript, ESLint and locale parity/audit checks. This does not qualify the two real-backend browser cases, full frontend check/build or unchanged route budgets; those remain separately pending.
+
+## I4 deterministic narration and Quiet tests
+
+New focused suites exercise the real pure coordinator/receipt code and rendered
+bridge boundaries with deterministic external media/network adapters:
+
+- `explainer-speech-playback.spec.ts`: replacement, delayed requests/play promises,
+  zero start, strict continuous ranges, natural end, seeking, short audio and errors.
+- `explainer-narration-audio.spec.ts`: raw/prepared identity, decoded SHA-256,
+  base64/media/budget bounds and receipt rejection before playback.
+- `explainer-delivery-proof.spec.ts`: strict synthesis/attempt evidence,
+  conservative paused restoration and explicit exit after policy revocation.
+- `explainer-purpose.spec.ts`: ordinary/derived isolation and negotiated recovery
+  directly into ERROR/DONE without SESSION.
+- `explainer-policy.spec.ts`: fresh boundary authorization, request deadline,
+  foreground polling bound, fail-closed revocation and no automatic resume.
+- `explainer-render-ready.spec.tsx`: only committed authoritative settled concepts
+  report display, with `next`, provisional and fallback paths excluded.
+- `explainer-checkpoint-owner.spec.tsx`: deferred serialized CAS across identical
+  prebatch drafts owned by different intents.
+- `explainer-checkpoint-budget.spec.ts`: a fully verified 128-unit live batch whose
+  receipt checkpoint exceeds 64 KiB retains progress and reports unavailable.
+- `explainer-quiet-foundation.spec.tsx`: explicit binding, known default revision,
+  historical-batch fencing, latest input, failed/stale retirement and delayed digest.
+- `explainer-quiet-pipeline.spec.tsx`: actual `LessonUnits` commit through real
+  derived runtime/ledger, strict speech validation and sequential concept delivery,
+  using fake WebSocket/fetch/audio adapters rather than live providers.
+- `explainer-autoplay-compatibility.spec.tsx`: global on/off × session unset/off/on
+  × ordinary/legacy/Quiet/unsupported Interactive, preference preservation and
+  consumed concise replies after mode exit.
+- `explainer-recorder-exclusion.spec.tsx`: an old ordinary microphone permission
+  cannot construct a recorder once Quiet revokes it.
+
+Existing I1–I3 coordinator/bridge/checkpoint fixtures now carry simulated strict
+receipts and exact attempt proofs where playback is intended to complete. These
+fixtures establish deterministic delivery accounting, not provider pronunciation,
+physical audio output or teaching quality.
+
+## I5 focused evidence
+
+New `explainer-little-aven.spec.tsx` exercises the actual coordinator/bridge with
+the I2 ledger/pump and controlled history/admission/settlement ports. It covers
+unknown A then B/C, exact displayed-answer narration, same-batch return, stale
+scope/target reads and failed drain after mode exit. It uses no real media.
+
+Existing reattach tests add strict failure, gated automatic expansion/retry,
+history reuse and persisted pending-turn observation. Existing settlement tests
+add cross-passage child binding and drain-without-replacement uncertainty.
+Existing Quiet/follow-up/nested/selection/lazy-viewer tests are reused. Actual
+executed commands and results belong to the I5 EGM implementation report; this
+inventory alone does not assert passing tests or release/media evidence.
+
+## I6 focused handoff evidence
+
+Existing Little Aven integration tests add exact-job floating/panel handoff,
+matching-action reverse presentation, stopped-view recovery and inactive-window
+isolation from a later Quiet run. Existing selection-layer tests add stale account
+preparation and readable text after narration failure, and check duplicate clicks.
+The existing Quiet two-concept pipeline now traverses a guarded floating answer,
+strict derived narration/audio receipt, same-player promotion, recap/full return
+and completion without a next batch. It uses real clients/coordinator/CAS/receipt
+code with controlled WebSocket/HTTP/media adapters; it is not acoustic or live
+provider evidence. Its lazy floating view is explicitly held until the child
+answer completes, proving narration does not start before display. The fixture
+awaits that real module's load and React commit before the narration wait, so
+cold module transformation is not charged to the pipeline's assertion deadline.
+All narration, receipt, handoff and progress assertions retain their original
+timeouts. Actual commands/results belong to the I6 EGM report.
+
+## I7 bounded recorder evidence
+
+`voice-recorder.spec.tsx` uses controlled permission, media and HTTP adapters to
+check cancelled late permission, aborted STT with obsolete success/failure after
+a newer recording, permission-denial recovery and ordinary transcript delivery,
+and unmount without uploading a discarded clip. The existing Quiet recorder
+exclusion, playback, autoplay, policy and shared pipeline tests remain reusable.
+These are simulated lifecycle checks, not real microphone, provider, hands-free,
+echo or acoustic evidence. S-VOICE status belongs to the I7 EGM spike report.
+
+## I8 viewer activation regression
+
+`selection-answer-focus.spec.tsx` models a real browser's refusal to focus hidden
+nodes, reproducing the desktop floating window's initial hidden placement
+commit. Under StrictMode it requires focus after visible placement, preserves
+outside focus across repositioning, and checks immediate mobile-sheet focus.
+Mobile-to-desktop cases model transient-hidden subtree focus loss and require
+inside/outside focus to survive the breakpoint without hiding or refocusing.
+The existing selection learning layer suite retains dismissal/return coverage.
+
+`selection-tutor-reattach.spec.tsx` renders the real panel under StrictMode and
+delivers its first selection request through the imperative ref, matching a lazy
+panel's queued action. The existing stored answer must open after effect replay,
+and a lookup resolved after actual unmount must not load history or send a turn.
+
+`ChatWorkspace.smoke.spec.tsx` starts the real Quiet foundation through the
+composer and models App Router's first-session remount. Binding the first server
+ID must preserve the live Quiet controls and owner; an actual later remount with
+the stored request intent must remain silent. `chat-route-session.spec.tsx`
+checks pathname changes while route parameters are stale, return to `/chat`,
+encoded session IDs and rejection of malformed or non-chat paths.
+
+`explainer-workspace-delivery.spec.tsx` sends normal SESSION/content/result/DONE
+frames through the real runtime, adapter, ChatWorkspace, ChatMessageList and
+LessonUnits. Only a completed, persisted displayed root may write a checkpoint
+and start exact-source derived narration; failed/cancelled roots remain text.
+Missing, empty and unknown DONE status also remain text even when RESULT says
+completed, preserving the distinction from ordinary runtime fallback status.
+A stale terminal cannot replace the current assistant's terminal identity. The
+fixture supplies no message-history DONE or synthetic render-ready receipt.
+
+`explainer-narration-retirement.spec.ts` exercises Home narration, repeated
+explicit retirement and subsequent child narration against a strict per-submit
+retirement-ID fence. The existing full Quiet pipeline uses the same conflict
+rule, so a second retirement ID cannot silently pass its mocked HTTP boundary.
+
+## Lesson figure browser journey
+
+`tests/e2e/figure-journeys.audit.ts` is a separate Playwright project
+(`figure-journeys`), excluded from the general UI audit. Run from `web/` with
+`node scripts/e2e-fixture-stack.mjs --figures`. The flag turns
+`DEEPTUTOR_LESSON_FIGURES` on inside the throwaway stack and runs
+`tests/e2e/fixtures/figure-seed.py`. That script seeds two stored lessons
+through `deeptutor.testing.figure_seed`: the stepped roles flow
+`valid_steps_with_roles` and the stepped exchange `valid_lanes_steps_tcp`, both
+from the shared validator fixture. It passes their session ids to Playwright in
+`E2E_FIGURE_SESSIONS`. No model call draws a figure, and the spec is skipped
+without the variable.
+
+The nine cases check:
+- **Keyboard stepping:** Tab to "Step through", then Enter through steps 1 to 3 and back to the complete figure. Focus stays on Next, and the node counts per step are 3, 4, 6.
+- **Exchange and Ask:** arrow direction from sender to recipient, the text version, and an Ask question that reaches the Little Aven thread outside the figure.
+- **Small screens:** at 320, 768 and 1280 px, no page-level horizontal scroll, and every figure button, summary, select and textarea is at least 44 x 44 px (A11Y-7).
+- **Contrast:** at least 4.5:1 for the drawing (all `currentColor`), the text version and the step status, in the light, dark, snow and glass themes (A11Y-5). Backgrounds are composited from computed styles, ignoring backdrop blur.
+
+## F19 opt-in Quiet browser journey
+
+`tests/e2e/explainer-journeys.audit.ts` is a separate, default-off Playwright
+project, excluded from the general UI audit. Run from `web/` with
+`node scripts/e2e-fixture-stack.mjs --explainer`. Its two scripted cases submit a
+typed question during derived generation or native playback after floating
+promotion. Both complete Home A, interrupt B, preserve the child thread/player
+through promotion, Close back to recap then full B, and require explicit Continue
+before another concise batch. They check exact source/answer identities and
+hashes, strict synthesis receipts, per-submit retirement identity, persisted
+whole progress, silent reload and zero microphone calls. Evidence is attached
+to the Playwright result on both success and failure.
+
+The test-only `fixtures/explainer-server.py` refuses missing opt-in switches,
+non-temporary homes and missing local nonce before importing the application.
+It scripts only the existing model/completion/TTS ports; it does not supply
+display, completion or delivery receipts. The browser uses native Audio with
+silent PCM at 4x, making this control/transport evidence, not acoustic delivery,
+pronunciation or teaching-quality evidence. Run results remain pending until
+the opt-in command actually executes; file presence alone establishes no pass.
+The fixture explicitly excludes background starter-chip and ask-hint tasks
+through a context-local wrapper of the existing task scope and `llm.complete`;
+it delegates every other scope, including title work, unchanged. These two
+non-teaching exclusions are reported by fixture status and checked by the
+journey, while ordinary/typed narration content remains as declared above.
+Before explicit Quiet start, the browser waits up to 30 seconds for finite
+initial GET fetch/XHR API requests, excluding task-board SSE, followed by a
+500 ms quiet window and two animation frames. It does not relax the live
+two-second policy deadline or four-second revocation bound. Evidence records
+normal policy/checkpoint request start, response, completion/failure and bounded
+status fields, plus public Quiet status/Resume state changes. These observers
+make policy disarm distinguishable from checkpoint failure without private
+coordinator callbacks or manufactured authorization/delivery proof.
+
+The scripted backend also holds the marked root's existing post-DONE title
+hook for 1,800 ms before delegating the normal fixture fallback, with one wrapper
+per runtime. It leaves lease/fencing behavior untouched. The permanent journey
+requires an actual correlated retryable pre-admission `active_turn_conflict`,
+then the application's same-ID/same-canonical-payload retry. Before interruption,
+Home A/B requires exactly two logical starts and two completion calls, with one
+admitted turn each. Later canceled requests may remain unadmitted or stop before
+the completion port; each admitted ID still has at most one turn/call, while a
+completed derived turn requires its matching call. Call identity is read from
+the existing usage context; Continue/Stop is outside the exact initial budget.
+Wire attempts, logical starts, admitted turns and fixture completion records are
+separate, so busy cannot hide another failure. Other protocol/generation
+errors remain fatal. No held-title pass is claimed until the strengthened
+browser cases execute against the final client artifact.

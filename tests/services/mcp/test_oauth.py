@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 import stat
 
@@ -57,6 +58,7 @@ def test_the_store_is_outside_every_sandbox_mounted_tree(roots: Path) -> None:
     assert not path.is_relative_to(roots / "user" / "workspace")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX mode bits are not authoritative")
 def test_the_store_file_is_owner_only(roots: Path) -> None:
     asyncio.run(_store("u_ada", "notion"))
     path = oauth._store_path("u_ada", "notion")
@@ -269,4 +271,4 @@ def test_the_client_registration_declares_exactly_one_redirect(monkeypatch) -> N
         f"https://x.example{oauth.CALLBACK_PATH}"
     ]
     assert "refresh_token" in metadata.grant_types, "without it every session needs re-consent"
-    assert metadata.client_name == "DeepTutor"
+    assert metadata.client_name == "AVEN"

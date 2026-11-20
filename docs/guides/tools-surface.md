@@ -1,4 +1,4 @@
-# DeepTutor `tools` 工具面全景导读
+# AVEN `tools` 工具面全景导读
 
 - 基线：origin/dev @ `fe003ddce`（v1.6.12）。
 - 范围：`deeptutor/tools/` 全部顶层模块 + `vision/` 子包 + `builtin/` 注册集 + 与 `deeptutor/capabilities/` 的调用关系 + `tests/tools/` 覆盖对照。

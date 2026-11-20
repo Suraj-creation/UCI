@@ -6,6 +6,20 @@ The public LLM service resolves catalog/scoped configuration, builds a unified c
 
 ## Key files
 
+### I4 additive completion receipt
+
+`factory.complete_with_config_receipt(config, prompt, **kwargs)` returns a frozen
+`CompletionReceipt(content, finish_reason, usage)`. Existing `complete` and
+`complete_with_config` callers still receive strings. Duplicated hidden reasoning
+is excluded from visible content. Strict consumers accept only reported `stop`.
+
+Provider `LLMResponse.reported_finish_reason` is additive and defaults to unknown;
+it does not reuse legacy `finish_reason="stop"` fallbacks. OpenAI-compatible chat
+and assembled chunks, Anthropic, native Responses output and OpenAI/Azure SDK
+Responses streams preserve actual terminal evidence. Missing/unknown evidence is
+not upgraded to success. Codex and CodeBuddy currently lack this strict evidence
+seam and fail narration closed; their ordinary completion behavior is unchanged.
+
 Every source file owned by this contract is listed below; nested packages are included. Paths are repository-relative.
 
 | File | Source role |

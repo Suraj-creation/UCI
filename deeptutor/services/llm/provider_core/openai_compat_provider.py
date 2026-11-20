@@ -27,7 +27,11 @@ from deeptutor.services.llm.capabilities import (
     is_forced_tool_choice_disabled_at_runtime,
 )
 from deeptutor.services.llm.exceptions import LLMConfigError
-from deeptutor.services.llm.openai_http_client import openai_sdk_client_kwargs
+from deeptutor.services.llm.openai_http_client import (
+    OpenAISDKResource,
+    openai_sdk_client_kwargs,
+    resolve_openai_sdk_create,
+)
 from deeptutor.services.llm.provider_core.base import LLMProvider, LLMResponse, ToolCallRequest
 from deeptutor.services.llm.provider_core.openai_responses import (
     ToolArgsDeltaHook,
@@ -227,7 +231,10 @@ class OpenAICompatProvider(LLMProvider):
             getattr(exc, "response", None), "status_code", None
         )
 
-    async def _create_with_key_rotation(self, create, kwargs: dict[str, Any]) -> Any:
+    async def _create_with_key_rotation(
+        self, create, kwargs: dict[str, Any], *, resource: OpenAISDKResource
+    ) -> Any:
+        """Keep explicit wire identity available to provider-specific normalization."""
         if not self._key_pool:
             return await create(**kwargs)
         api_key = self._key_pool.next()
@@ -364,7 +371,7 @@ class OpenAICompatProvider(LLMProvider):
         sanitized = LLMProvider._sanitize_request_messages(prepared, _ALLOWED_MSG_KEYS)
         if responses_api:
             # Responses function calls use the provider-issued ``call_id`` as
-            # a protocol identity. The converter splits DeepTutor's compound
+            # a protocol identity. The converter splits AVEN's compound
             # ``call_id|item_id`` form itself; hashing it here would make the
             # later function_call_output point at a different call than the
             # replayed native function_call item.
@@ -607,7 +614,11 @@ class OpenAICompatProvider(LLMProvider):
         if model_name in self._responses_without_message_status_models:
             request_body = self._responses_body_without_input_message_status(body) or body
         try:
-            return await self._create_with_key_rotation(self._client.responses.create, request_body)
+            return await self._create_with_key_rotation(
+                await resolve_openai_sdk_create(self._client, "responses"),
+                request_body,
+                resource="responses",
+            )
         except Exception as exc:
             item_index = self._rejected_input_item_status_index(exc)
             if item_index is None:
@@ -616,7 +627,11 @@ class OpenAICompatProvider(LLMProvider):
             if retry_body is None:
                 raise
             self._responses_without_message_status_models.add(model_name)
-            return await self._create_with_key_rotation(self._client.responses.create, retry_body)
+            return await self._create_with_key_rotation(
+                await resolve_openai_sdk_create(self._client, "responses"),
+                retry_body,
+                resource="responses",
+            )
 
     @staticmethod
     def _should_fallback_from_responses_error(exc: Exception) -> bool:
@@ -863,6 +878,7 @@ class OpenAICompatProvider(LLMProvider):
             content=content,
             tool_calls=tool_calls,
             finish_reason=finish_reason or "stop",
+            reported_finish_reason=finish_reason,
             usage=usage,
             reasoning_content=reasoning_content,
         )
@@ -873,6 +889,7 @@ class OpenAICompatProvider(LLMProvider):
         reasoning_parts: list[str] = []
         tc_bufs: dict[int, dict[str, Any]] = {}
         finish_reason = "stop"
+        reported_finish_reason = None
         usage: dict[str, int] = {}
 
         def _accum_tc(tc: Any, idx_hint: int) -> None:
@@ -919,6 +936,7 @@ class OpenAICompatProvider(LLMProvider):
             choice = chunk.choices[0]
             if choice.finish_reason:
                 finish_reason = choice.finish_reason
+                reported_finish_reason = choice.finish_reason
             delta = choice.delta
             if delta and delta.content:
                 content_parts.append(delta.content)
@@ -945,6 +963,7 @@ class OpenAICompatProvider(LLMProvider):
                 for b in tc_bufs.values()
             ],
             finish_reason=finish_reason,
+            reported_finish_reason=reported_finish_reason,
             usage=usage,
             reasoning_content=reasoning_content,
         )
@@ -1036,7 +1055,9 @@ class OpenAICompatProvider(LLMProvider):
             try:
                 return self._parse(
                     await self._create_with_key_rotation(
-                        self._client.chat.completions.create, request_kwargs
+                        await resolve_openai_sdk_create(self._client, "chat.completions"),
+                        request_kwargs,
+                        resource="chat.completions",
                     )
                 )
             except Exception as exc:
@@ -1049,7 +1070,9 @@ class OpenAICompatProvider(LLMProvider):
                     retry_kwargs.pop("response_format", None)
                     return self._parse(
                         await self._create_with_key_rotation(
-                            self._client.chat.completions.create, retry_kwargs
+                            await resolve_openai_sdk_create(self._client, "chat.completions"),
+                            retry_kwargs,
+                            resource="chat.completions",
                         )
                     )
                 raise
@@ -1137,6 +1160,7 @@ class OpenAICompatProvider(LLMProvider):
 
                     native_output_items: list[dict[str, Any]] = []
                     native_citations: list[dict[str, Any]] = []
+                    terminal_evidence: dict[str, str] = {}
 
                     def _collect_provider_event(
                         kind: str,
@@ -1159,6 +1183,7 @@ class OpenAICompatProvider(LLMProvider):
                         on_reasoning_delta=on_reasoning_delta,
                         on_provider_event=_collect_provider_event,
                         on_tool_args_delta=on_tool_args_delta,
+                        terminal_evidence=terminal_evidence,
                     )
                     if not any(item.get("type") == "reasoning" for item in native_output_items):
                         native_output_items = [
@@ -1171,6 +1196,7 @@ class OpenAICompatProvider(LLMProvider):
                         content=content or None,
                         tool_calls=tool_calls,
                         finish_reason=finish_reason,
+                        reported_finish_reason=terminal_evidence.get("finish_reason"),
                         usage=usage,
                         reasoning_content=reasoning_content,
                         provider_specific_fields=(
@@ -1196,7 +1222,9 @@ class OpenAICompatProvider(LLMProvider):
                 request_kwargs["stream_options"] = {"include_usage": True}
             try:
                 stream = await self._create_with_key_rotation(
-                    self._client.chat.completions.create, request_kwargs
+                    await resolve_openai_sdk_create(self._client, "chat.completions"),
+                    request_kwargs,
+                    resource="chat.completions",
                 )
             except Exception as exc:
                 if request_kwargs.get(
@@ -1207,7 +1235,9 @@ class OpenAICompatProvider(LLMProvider):
                     retry_kwargs = dict(request_kwargs)
                     retry_kwargs.pop("response_format", None)
                     stream = await self._create_with_key_rotation(
-                        self._client.chat.completions.create, retry_kwargs
+                        await resolve_openai_sdk_create(self._client, "chat.completions"),
+                        retry_kwargs,
+                        resource="chat.completions",
                     )
                 else:
                     raise

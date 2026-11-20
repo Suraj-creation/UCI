@@ -33,10 +33,10 @@ Transport boundary: 12 explicit mounted method/path registrations. The table bel
 - `[deeptutor/api/routers/skills.py:create_tag]`: `async create_tag(payload: CreateTagRequest) -> dict[str, str]`.
 - `[deeptutor/api/routers/skills.py:rename_tag]`: `async rename_tag(tag: str, payload: RenameTagRequest) -> dict[str, str]`.
 - `[deeptutor/api/routers/skills.py:delete_tag]`: `async delete_tag(tag: str) -> dict[str, str]`.
-- `[deeptutor/api/routers/skills.py:list_skills]`: `async list_skills() -> dict[str, list[dict[str, object]]]`. Imported DeepTutor calls: `assigned_skill_infos`, `get_current_user`.
+- `[deeptutor/api/routers/skills.py:list_skills]`: `async list_skills() -> dict[str, list[dict[str, object]]]`. Imported AVEN calls: `assigned_skill_infos`, `get_current_user`.
 - `[deeptutor/api/routers/skills.py:hub_catalog]`: `async hub_catalog(hub: str='eduhub', q: str='', limit: int=50) -> dict[str, object]`. Proxy a skill hub's public catalog for the in-app browser.
 - `[deeptutor/api/routers/skills.py:hub_detail]`: `async hub_detail(slug: str, hub: str='eduhub') -> dict[str, object]`. Full metadata + SKILL.md body for one hub skill (browser detail view).
-- `[deeptutor/api/routers/skills.py:get_skill]`: `async get_skill(name: str) -> dict[str, object]`. Imported DeepTutor calls: `assigned_skill_detail`, `assigned_skill_ids`, `get_current_user`.
+- `[deeptutor/api/routers/skills.py:get_skill]`: `async get_skill(name: str) -> dict[str, object]`. Imported AVEN calls: `assigned_skill_detail`, `assigned_skill_ids`, `get_current_user`.
 - `[deeptutor/api/routers/skills.py:create_skill]`: `async create_skill(payload: CreateSkillRequest) -> dict[str, object]`.
 - `[deeptutor/api/routers/skills.py:install_skill]`: `async install_skill(payload: InstallSkillRequest) -> dict[str, object]`. Import a hub skill (e.g. from EduHub) into the caller's own skill layer.
 - `[deeptutor/api/routers/skills.py:update_skill]`: `async update_skill(name: str, payload: UpdateSkillRequest) -> dict[str, object]`.
@@ -52,7 +52,7 @@ Transport boundary: 12 explicit mounted method/path registrations. The table bel
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.multi_user.context`, `deeptutor.multi_user.skill_access`, `deeptutor.services.skill`, `deeptutor.services.skill.hub`, `deeptutor.services.skill.runtime`, `deeptutor.services.skill.service`.
+- Direct AVEN imports: `deeptutor.multi_user.context`, `deeptutor.multi_user.skill_access`, `deeptutor.services.skill`, `deeptutor.services.skill.hub`, `deeptutor.services.skill.runtime`, `deeptutor.services.skill.service`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/skills`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

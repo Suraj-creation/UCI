@@ -352,10 +352,12 @@ it('keeps a late native no-apply proof unresolved after the qualified owner beco
       )
     )
   )
-  first.unmount()
-  live = true
-  mount()
-  await flush()
+  await act(async () => {
+    first.unmount()
+    live = true
+    mount()
+    await vi.advanceTimersByTimeAsync(0)
+  })
   expect(screen.getByText(word('receiptPending'))).toBeTruthy()
   expect(screen.getByRole('button', { name: word('newAction') })).toBeDisabled()
   expect(posts).toHaveLength(1)

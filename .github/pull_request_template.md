@@ -1,5 +1,5 @@
 <!--
-Thank you for contributing to DeepTutor! 🚀
+Thank you for contributing to AVEN! 🚀
 
 ⚠️ BASE BRANCH: set it to `dev`, not `main`.
 GitHub preselects `main` for you and it is almost never right — `main` only

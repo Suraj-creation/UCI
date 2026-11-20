@@ -1,4 +1,4 @@
-# DeepTutor CLI command contracts
+# AVEN CLI command contracts
 
 ## Overview
 
@@ -6,14 +6,14 @@ The Typer entry point exposes one-shot durable capability turns, an interactive 
 
 ## Key files
 
-- `deeptutor_cli/__init__.py` — DeepTutor CLI
+- `deeptutor_cli/__init__.py` — AVEN CLI
 - `deeptutor_cli/__main__.py` — Allow running as ``python -m deeptutor_cli`` or ``deeptutor``.
 - `deeptutor_cli/_tool_result.py` — Tool-result truncation and on-demand expansion buffer for the CLI.
 - `deeptutor_cli/book.py` — ``deeptutor book ...`` CLI commands for the new BookEngine.
 - `deeptutor_cli/chat.py` — Interactive chat REPL.
 - `deeptutor_cli/common.py` — Shared CLI helpers.
 - `deeptutor_cli/config_cmd.py` — CLI Config Command
-- `deeptutor_cli/doctor.py` — Setup diagnostics for the DeepTutor CLI.
+- `deeptutor_cli/doctor.py` — Setup diagnostics for the AVEN CLI.
 - `deeptutor_cli/init_cmd.py` — Interactive runtime settings initializer.
 - `deeptutor_cli/init_wizard.py` — Interactive setup helpers used by ``deeptutor init``.
 - `deeptutor_cli/kb.py` — CLI Knowledge Base Command
@@ -144,7 +144,7 @@ The Typer entry point exposes one-shot durable capability turns, an interactive 
 - `[deeptutor_cli/config_cmd.py:register.config_apply]`: Apply LLM, embedding, search, and port configuration without prompts. Direct operation calls: `'.'.join`, `SetupConfig.model_validate`, `apply_setup`, `exc.errors`, `file.read_text`, `getattr`, `json.dumps`, `json.loads`, `map`, `prepare_profiles`, `prepare_system`, `select_runtime_home`, `typer.Exit`. Explicit failures: `typer.Exit(code=2)`.
 - `[deeptutor_cli/config_cmd.py:register.config_providers]`: List supported setup providers and their defaults as JSON. Direct operation calls: `json.dumps`, `provider_options`.
 - `[deeptutor_cli/config_cmd.py:register.config_show]`: Show current configuration. Direct operation calls: `json.dumps`, `load_config_with_main`, `load_system_settings`, `main_cfg.get`, `main_cfg.get('system', {}).get`, `main_cfg.get('tools', {}).keys`, `resolve_embedding_runtime_config`, `resolve_llm_runtime_config`, `resolve_search_runtime_config`, `select_runtime_home`.
-- `[deeptutor_cli/doctor.py:register.doctor]`: Check whether DeepTutor is ready to start a session. Direct operation calls: `_render_rich`, `asyncio.run`, `json.dumps`, `report.to_dict`, `run_diagnostics`, `run_runtime_diagnostics`, `typer.BadParameter`, `typer.Exit`. Explicit failures: `typer.BadParameter("must be 'rich' or 'json'", param_hint='--format')`; `typer.BadParameter("must be 'runtime'", param_hint='target')`; `typer.Exit(code=1)`.
+- `[deeptutor_cli/doctor.py:register.doctor]`: Check whether AVEN is ready to start a session. Direct operation calls: `_render_rich`, `asyncio.run`, `json.dumps`, `report.to_dict`, `run_diagnostics`, `run_runtime_diagnostics`, `typer.BadParameter`, `typer.Exit`. Explicit failures: `typer.BadParameter("must be 'rich' or 'json'", param_hint='--format')`; `typer.BadParameter("must be 'runtime'", param_hint='target')`; `typer.Exit(code=1)`.
 - `[deeptutor_cli/init_cmd.py:register.init_command]`: Create or update data/user/settings for this workspace. Direct operation calls: `run_init`.
 - `[deeptutor_cli/kb.py:register.kb_add]`: Add documents to an existing knowledge base. Direct operation calls: `_collect_documents`, `_get_kb_manager`, `add_documents`, `asyncio.run`, `mgr.list_knowledge_bases`, `typer.Exit`. Explicit failures: `typer.Exit(code=1)`.
 - `[deeptutor_cli/kb.py:register.kb_add_github_source]`: Add a GitHub repo as a Markdown document source for a KB. Direct operation calls: `_get_kb_manager`, `json.dumps`, `mgr.add_github_source`, `mgr.list_knowledge_bases`, `typer.Exit`. Explicit failures: `typer.Exit(code=1)`.
@@ -187,7 +187,7 @@ The Typer entry point exposes one-shot durable capability turns, an interactive 
 - `[deeptutor_cli/plugin.py:register.plugin_uninstall]`: Remove a managed plugin, its environments, artifacts, and state. Direct operation calls: `PluginLifecycleManager`, `PluginLifecycleManager().uninstall`, `typer.Exit`. Explicit failures: `typer.Exit(code=1)`.
 - `[deeptutor_cli/provider_cmd.py:register.provider_login]`: Authenticate or validate provider access. Direct operation calls: `_login_codebuddy`, `_login_github_copilot`, `_login_openai_codex`, `maybe_run`, `provider.strip`, `provider.strip().lower`, `provider.strip().lower().replace`, `typer.BadParameter`. Explicit failures: `typer.BadParameter(f'Unknown provider `{provider}`. Supported: openai-codex, github-copilot, codebuddy')`.
 - `[deeptutor_cli/main.py:run_capability]`: Run any capability in a single turn (agent-first entry point). Direct operation calls: `DeepTutorApp`, `build_turn_request`, `maybe_run`, `run_turn_and_render`.
-- `[deeptutor_cli/main.py:serve]`: Start the DeepTutor API server. Direct operation calls: `asyncio.WindowsProactorEventLoopPolicy`, `asyncio.set_event_loop_policy`, `get_backend_port`, `get_ws_max_size`, `load_system_settings`, `load_system_settings().get`, `max`, `set_mode`, `typer.Exit`, `uvicorn.run`. Explicit failures: `typer.Exit(code=1)`; `typer.Exit(code=2)`.
+- `[deeptutor_cli/main.py:serve]`: Start the AVEN API server. Direct operation calls: `asyncio.WindowsProactorEventLoopPolicy`, `asyncio.set_event_loop_policy`, `get_backend_port`, `get_ws_max_size`, `load_system_settings`, `load_system_settings().get`, `max`, `set_mode`, `typer.Exit`, `uvicorn.run`. Explicit failures: `typer.Exit(code=1)`; `typer.Exit(code=2)`. With `DEEPTUTOR_TURN_E2E_FIXTURE=1` it exits unless `--host` is loopback (`refuse_unsafe_bind`, [testing](../backend/testing.md)).
 - `[deeptutor_cli/session_cmd.py:register.delete_session]`: Move a session to the recycle bin (soft delete, recoverable). Direct operation calls: `_delete_session`, `maybe_run`.
 - `[deeptutor_cli/session_cmd.py:register.list_sessions]`: List existing sessions. Direct operation calls: `_list_sessions`, `maybe_run`.
 - `[deeptutor_cli/session_cmd.py:register.open_session]`: Enter the interactive chat REPL with an existing session. Direct operation calls: `ChatState`, `_chat_repl`, `maybe_run`.
@@ -202,8 +202,8 @@ The Typer entry point exposes one-shot durable capability turns, an interactive 
 - `[deeptutor_cli/skill.py:register.skill_search]`: Search a skill hub. Direct operation calls: `', '.join`, `(hub or default_hub()).strip`, `(hub or default_hub()).strip().lower`, `Table`, `default_hub`, `get_hub_provider`, `get_hub_provider(target).search`, `typer.Exit`. Explicit failures: `typer.Exit(code=1)`.
 - `[deeptutor_cli/skill.py:register.skill_update]`: 维护已发布技能：列出我的技能 → 选一个 → 回退旧版本，或发布新版本。 Direct operation calls: `(hub or default_hub()).strip`, `(hub or default_hub()).strip().lower`, `Option`, `_resolve_token`, `_summary_table`, `callable`, `chosen.get`, `collect_classification`, `default_hub`, `get_hub_provider`, `getattr`, `lister`, `next`, `preflight_skill_dir`, `publish_to_hub`, `s.get`, `select_one`, `sys.stdin.isatty`, `tag_setter`, `typer.Exit`, `typer.confirm`, `typer.prompt`, `typer.prompt('新版本的 skill 目录路径').strip`, `typer.prompt(f"\n新版本号 version (semver，当前 latest = {current or '-'})").strip`. Explicit failures: `typer.Exit(code=0)`; `typer.Exit(code=1)`.
 - `[deeptutor_cli/main.py:start]`: Launch backend + frontend together. Source installs default to production. Direct operation calls: `start_web`.
-- `[deeptutor_cli/main.py:stop]`: Stop a DeepTutor launcher started with ``--detach``. Direct operation calls: `stop_web`, `typer.Exit`. Explicit failures: `typer.Exit(code=1)`.
-- `[deeptutor_cli/workspace_cmd.py:register.reset]`: Return to DeepTutor's default content workspace. Direct operation calls: `get_content_workspace_service`, `get_content_workspace_service().set_workspace`, `typer.BadParameter`, `typer.echo`. Explicit failures: `typer.BadParameter(str(exc))`.
+- `[deeptutor_cli/main.py:stop]`: Stop a AVEN launcher started with ``--detach``. Direct operation calls: `stop_web`, `typer.Exit`. Explicit failures: `typer.Exit(code=1)`.
+- `[deeptutor_cli/workspace_cmd.py:register.reset]`: Return to AVEN's default content workspace. Direct operation calls: `get_content_workspace_service`, `get_content_workspace_service().set_workspace`, `typer.BadParameter`, `typer.echo`. Explicit failures: `typer.BadParameter(str(exc))`.
 - `[deeptutor_cli/workspace_cmd.py:register.set_workspace]`: Use FOLDER as the active content workspace. Direct operation calls: `get_content_workspace_service`, `get_content_workspace_service().set_workspace`, `typer.BadParameter`, `typer.echo`. Explicit failures: `typer.BadParameter(str(exc))`.
 - `[deeptutor_cli/workspace_cmd.py:register.show]`: Show the active content workspace. Direct operation calls: `get_content_workspace_service`, `get_content_workspace_service().describe_current`, `typer.echo`.
 

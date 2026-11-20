@@ -10,14 +10,14 @@ Every source file owned by this contract is listed below; nested packages are in
 
 | File | Source role |
 | --- | --- |
-| `deeptutor/services/codex_auth/__init__.py` | Independent OpenAI Codex OAuth support for DeepTutor. |
+| `deeptutor/services/codex_auth/__init__.py` | Independent OpenAI Codex OAuth support for AVEN. |
 | `deeptutor/services/codex_auth/catalog.py` | Account-scoped live model catalog for Codex OAuth. |
 | `deeptutor/services/codex_auth/client_version.py` | Read only the official CLI package metadata, never CLI code or OAuth state. |
 | `deeptutor/services/codex_auth/constants.py` | Audited OpenAI Codex compatibility constants. |
 | `deeptutor/services/codex_auth/contracts.py` | Data contracts shared by the independent Codex OAuth components. |
 | `deeptutor/services/codex_auth/oauth.py` | PKCE, loopback callback, and HTTP operations for Codex OAuth. |
 | `deeptutor/services/codex_auth/service.py` | Codex OAuth orchestration and managed model-catalog integration. |
-| `deeptutor/services/codex_auth/storage.py` | Private, generation-safe storage for DeepTutor Codex credentials. |
+| `deeptutor/services/codex_auth/storage.py` | Private, generation-safe storage for AVEN Codex credentials. |
 
 ## Interface
 
@@ -60,7 +60,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `CodexOAuthService.__init__(self, store: CodexCredentialStore, catalog: CodexModelCatalog, model_catalog: ModelCatalogService, *, oauth_client: CodexOAuthClient | None=None, callback_factory: Callable[[str], Awaitable[Any]] | None=None, clock: Callable[[], float]=time.time, callback_forward_port: int=3782) -> None` — [deeptutor/services/codex_auth/service.py:CodexOAuthService.__init__].
 - `get_codex_oauth_service() -> CodexOAuthService` — [deeptutor/services/codex_auth/service.py:get_codex_oauth_service].
 - `async deliver_codex_oauth_callback(code: str | None, state: str | None, error: str | None) -> None` — [deeptutor/services/codex_auth/service.py:deliver_codex_oauth_callback]. Hand a browser OAuth callback to whichever login is awaiting it.
-- `CodexCredentialStore` — [deeptutor/services/codex_auth/storage.py:CodexCredentialStore]. Store credentials only below DeepTutor's explicitly supplied user root.
+- `CodexCredentialStore` — [deeptutor/services/codex_auth/storage.py:CodexCredentialStore]. Store credentials only below AVEN's explicitly supplied user root.
 - `CodexCredentialStore.__init__(self, user_root: Path) -> None` — [deeptutor/services/codex_auth/storage.py:CodexCredentialStore.__init__].
 
 

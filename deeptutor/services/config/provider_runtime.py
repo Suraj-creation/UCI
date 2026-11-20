@@ -1,4 +1,4 @@
-"""Nanobot-style normalized runtime configuration for DeepTutor."""
+"""Nanobot-style normalized runtime configuration for AVEN."""
 
 from __future__ import annotations
 
@@ -380,6 +380,13 @@ TTS_PROVIDERS: dict[str, VoiceProviderSpec] = {
         auth_style=AUTH_API_KEY_HEADER,
         default_model="tts-1",
     ),
+    "azure_realtime": VoiceProviderSpec(
+        label="Azure Realtime narration",
+        default_api_base="",
+        auth_style=AUTH_API_KEY_HEADER,
+        adapter="azure_realtime",
+        default_model="gpt-realtime",
+    ),
     "vllm": VoiceProviderSpec(
         label="vLLM / Local",
         default_api_base="http://localhost:8000/v1",
@@ -394,6 +401,13 @@ TTS_PROVIDERS: dict[str, VoiceProviderSpec] = {
 }
 
 STT_PROVIDERS: dict[str, VoiceProviderSpec] = {
+    "gemini": VoiceProviderSpec(
+        label="Google Gemini",
+        default_api_base="https://generativelanguage.googleapis.com/v1beta",
+        adapter="gemini",
+        request_style=STT_BASE64_JSON,
+        default_model="gemini-3.5-transcribe",
+    ),
     "volcengine_speech": VoiceProviderSpec(
         label="Volcengine Speech (Doubao)",
         default_api_base="https://openspeech.bytedance.com/api/v3",
@@ -851,7 +865,7 @@ def resolve_llm_runtime_config(
 
     ``service_name`` selects which catalog service supplies the profile and
     model. It is ``llm`` for everything the user drives; the ``task`` service
-    is the same shape and stands in for it on the calls DeepTutor makes on its
+    is the same shape and stands in for it on the calls AVEN makes on its
     own. The provider pool it falls back to stays the LLM one either way —
     a task profile that names a bare model still resolves against the
     credentials configured for chat.

@@ -1,0 +1,19 @@
+{
+  "status": "diagnostic-captured",
+  "diagnosticOnly": true,
+  "priorLogicalStarts": 19,
+  "newLogicalStarts": 1,
+  "cumulativeLogicalStarts": 20,
+  "priorWireAttempts": 44,
+  "newWireAttempts": 1,
+  "cumulativeWireAttempts": 45,
+  "originalOutputBaseline": 0,
+  "cumulativeAccountOutputTokens": 5278,
+  "cumulativeAccountOutputTokenStop": 30000,
+  "explicitResumeActions": 1,
+  "terminalStatus": "failed",
+  "admittedTurnId": "turn_a3e9767b4c774c4e8b992ed155b2d82b",
+  "noAutomaticOuterReruns": true,
+  "qualityPass": false,
+  "frozenPriorSummarySHA256": "da73d554c81de2935f95eb10c7e9a4328f2730c51720d52dbdcab9e8b9034a57"
+}

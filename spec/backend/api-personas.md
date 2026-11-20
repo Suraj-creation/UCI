@@ -22,11 +22,11 @@ Transport boundary: 5 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/personas.py:list_personas]`: `async list_personas() -> dict[str, list[dict[str, object]]]`. Imported DeepTutor calls: `get_persona_service`.
-- `[deeptutor/api/routers/personas.py:get_persona]`: `async get_persona(name: str) -> dict[str, object]`. Imported DeepTutor calls: `get_persona_service`, `t`.
-- `[deeptutor/api/routers/personas.py:create_persona]`: `async create_persona(payload: CreatePersonaRequest) -> dict[str, object]`. Imported DeepTutor calls: `get_persona_service`, `t`.
-- `[deeptutor/api/routers/personas.py:update_persona]`: `async update_persona(name: str, payload: UpdatePersonaRequest) -> dict[str, object]`. Imported DeepTutor calls: `get_persona_service`, `t`.
-- `[deeptutor/api/routers/personas.py:delete_persona]`: `async delete_persona(name: str) -> dict[str, str]`. Imported DeepTutor calls: `get_persona_service`, `t`.
+- `[deeptutor/api/routers/personas.py:list_personas]`: `async list_personas() -> dict[str, list[dict[str, object]]]`. Imported AVEN calls: `get_persona_service`.
+- `[deeptutor/api/routers/personas.py:get_persona]`: `async get_persona(name: str) -> dict[str, object]`. Imported AVEN calls: `get_persona_service`, `t`.
+- `[deeptutor/api/routers/personas.py:create_persona]`: `async create_persona(payload: CreatePersonaRequest) -> dict[str, object]`. Imported AVEN calls: `get_persona_service`, `t`.
+- `[deeptutor/api/routers/personas.py:update_persona]`: `async update_persona(name: str, payload: UpdatePersonaRequest) -> dict[str, object]`. Imported AVEN calls: `get_persona_service`, `t`.
+- `[deeptutor/api/routers/personas.py:delete_persona]`: `async delete_persona(name: str) -> dict[str, str]`. Imported AVEN calls: `get_persona_service`, `t`.
 
 ### Local schema / class surface
 
@@ -35,7 +35,7 @@ Transport boundary: 5 explicit mounted method/path registrations. The table belo
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.multi_user.paths`, `deeptutor.services.i18n`, `deeptutor.services.persona`.
+- Direct AVEN imports: `deeptutor.multi_user.paths`, `deeptutor.services.i18n`, `deeptutor.services.persona`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

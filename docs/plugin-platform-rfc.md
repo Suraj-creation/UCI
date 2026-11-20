@@ -1,4 +1,4 @@
-# DeepTutor Plugin Platform RFC (Phase C and Catalog E)
+# AVEN Plugin Platform RFC (Phase C and Catalog E)
 
 Status: accepted implementation slice
 Schema: `deeptutor.plugin/v1`
@@ -6,7 +6,7 @@ Last reviewed: 2026-09-08
 
 ## Problem
 
-DeepTutor already has several isolated extension mechanisms: capability
+AVEN already has several isolated extension mechanisms: capability
 plugins, loop capabilities, Reading extensions, tools, and the newer
 visualizer catalog. Third-party developers cannot describe one package with
 one identity, compatibility matrix, permission disclosure, artifact pin, and
@@ -103,7 +103,7 @@ file is static JSON and must be readable without importing the plugin.
 
 The manifest parser rejects unknown fields. This is deliberate: the root file
 is a public compatibility contract, and silently accepting misspelled fields
-would make plugin behavior depend on the DeepTutor release.
+would make plugin behavior depend on the AVEN release.
 
 ### Extension types
 
@@ -131,7 +131,7 @@ Persistence schemas declare a packaged JSON file and named operations. App
 connectors declare named operations. Unknown fields remain invalid for every
 extension type.
 
-Built-in DeepTutor IDs always win. A plugin cannot replace a built-in
+Built-in AVEN IDs always win. A plugin cannot replace a built-in
 capability, tool, Reading action, or visualizer by reusing its ID.
 
 `dependencies` is an explicit, ordered closure. Requirements must be PEP 508
@@ -152,7 +152,7 @@ It never calls `entry_point.load()` and never imports third-party code.
 | `approval-required` | Installed and compatible, but its exact permission snapshot has not been approved |
 | `enabled` | Installed, compatible, and not locally disabled |
 | `disabled` | Installed and locally disabled |
-| `incompatible` | Installed, but its DeepTutor or API contract is not supported |
+| `incompatible` | Installed, but its AVEN or API contract is not supported |
 | `broken` | Manifest unreadable/invalid, duplicate ID, or cannot be represented |
 | `deprecated` | Catalog or review metadata marks the plugin obsolete |
 
@@ -216,7 +216,7 @@ and version resolution do not make a live third-party registry request:
   versions must match the catalog string, deprecated versions require an
   explicit flag, and hidden rows are never returned.
 
-The initial snapshot is intentionally empty. DeepTutor maintainers must not
+The initial snapshot is intentionally empty. AVEN maintainers must not
 invent third-party plugins to seed it. Real entries are added only with source
 review, artifact pinning, and recorded reviewers.
 
@@ -251,7 +251,7 @@ history and restores the prior environment. Uninstall removes the managed state,
 artifacts, environments, and local enable/disable entry for that plugin.
 
 Managed Tool and Capability extensions use a worker module entry point such as
-`learning_echo.worker`. DeepTutor launches that module with the plugin venv
+`learning_echo.worker`. AVEN launches that module with the plugin venv
 interpreter, exchanges one JSON request and response over stdin/stdout, and
 rejects worker declarations whose permission snapshot exceeds the approved
 manifest. Existing Python entry-point extensions continue to load classes or
@@ -309,7 +309,7 @@ response headers. The entry document uses same-origin resource policy while
 declared assets use `Cross-Origin-Resource-Policy: cross-origin`; the sandboxed
 document has an opaque origin, so same-origin asset policy would block its own
 packaged scripts. This gives static plugin UI a browser execution context
-without injecting untrusted code into DeepTutor's frontend bundle. It is not a
+without injecting untrusted code into AVEN's frontend bundle. It is not a
 signature system and does not remove the need for plugin review.
 
 ## Trust and compatibility
@@ -340,8 +340,8 @@ closure and CSP sandbox rather than the visualizer runtime.
 
 Direct Chrome extension reuse is out of scope. A future compatibility layer can
 target a narrow subset, but it must translate a Chrome extension into a typed
-DeepTutor extension declaration and a review record. It must not import Chrome
-background/service-worker code into DeepTutor or hand browser-level authority
+AVEN extension declaration and a review record. It must not import Chrome
+background/service-worker code into AVEN or hand browser-level authority
 to a Python plugin. Marketplace distribution remains based on Python packages;
 Chrome-specific assets may ship as resources inside such a package.
 
