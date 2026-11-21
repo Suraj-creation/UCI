@@ -1,0 +1,166 @@
+name: OpenSRE CI Triage
+
+# OpenSRE (https://github.com/tracer-cloud/opensre) reads failed GitHub Actions
+# runs, traces the cause and, when asked, pushes a fix for review.
+#
+# - Automatic: after a failed "Tests" or "Repository Hygiene" run, produce a
+#   read-only diagnosis in the job summary. Nothing is pushed.
+# - Manual: "Run workflow" with a PR number and mode "fix" lets OpenSRE push a
+#   repair commit to that PR's branch. OpenSRE refuses fork PRs and protected
+#   branches such as main.
+#
+# Setup (repository Settings -> Secrets and variables -> Actions):
+#   variable OPENSRE_ENABLED = true           (turns the workflow on)
+#   variable OPENSRE_LLM_PROVIDER             (e.g. anthropic; default anthropic)
+#   secret   OPENSRE_LLM_API_KEY              (key for that provider)
+#   secret   OPENSRE_GITHUB_TOKEN             (optional; fine-grained PAT with
+#            Actions read and, for fix mode, Contents + Pull requests write.
+#            Falls back to the workflow GITHUB_TOKEN.)
+
+on:
+  workflow_run:
+    workflows: ["Tests", "Repository Hygiene"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number to diagnose or fix"
+        required: true
+        type: number
+      mode:
+        description: "analyze = read-only diagnosis; fix = push a repair commit to the PR branch"
+        required: true
+        default: analyze
+        type: choice
+        options: [analyze, fix]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: opensre-${{ github.event.workflow_run.head_branch || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  diagnose:
+    name: Diagnose failed CI with OpenSRE (read-only)
+    # Skip fork PRs: their logs are untrusted input for an agent holding a token.
+    if: >-
+      vars.OPENSRE_ENABLED == 'true' && (
+        (github.event_name == 'workflow_dispatch' && inputs.mode == 'analyze') ||
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.conclusion == 'failure' &&
+         github.event.workflow_run.head_repository.full_name == github.repository)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: &opensre_env
+      OPENSRE_NO_TELEMETRY: "1"
+      LLM_PROVIDER: ${{ vars.OPENSRE_LLM_PROVIDER || 'anthropic' }}
+      ANTHROPIC_API_KEY: ${{ (vars.OPENSRE_LLM_PROVIDER == '' || vars.OPENSRE_LLM_PROVIDER == 'anthropic') && secrets.OPENSRE_LLM_API_KEY || '' }}
+      OPENAI_API_KEY: ${{ vars.OPENSRE_LLM_PROVIDER == 'openai' && secrets.OPENSRE_LLM_API_KEY || '' }}
+      GH_TOKEN: ${{ secrets.OPENSRE_GITHUB_TOKEN || github.token }}
+      GITHUB_TOKEN: ${{ secrets.OPENSRE_GITHUB_TOKEN || github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      PR_NUMBER: ${{ inputs.pr_number || github.event.workflow_run.pull_requests[0].number }}
+
+    steps:
+      - name: Check that the failed run executed any step
+        id: executed
+        run: |
+          set -euo pipefail
+          if [ -z "${RUN_ID:-}" ]; then
+            echo "jobs_with_steps=manual" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Jobs that fail before their first step (for example an Actions
+          # billing or spending-limit block) have no steps and no log.
+          ran=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '[.jobs[] | select((.steps // []) | length > 0)] | length')
+          echo "jobs_with_steps=$ran" >> "$GITHUB_OUTPUT"
+          if [ "$ran" = "0" ]; then
+            {
+              echo "## OpenSRE triage skipped"
+              echo ""
+              echo "No job in [the failed run]($RUN_URL) executed a step. This is"
+              echo "usually an Actions billing or spending-limit block: fix it under"
+              echo "Settings -> Billing and plans, then re-run the failed workflow."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Install OpenSRE
+        if: steps.executed.outputs.jobs_with_steps != '0'
+        run: |
+          set -euo pipefail
+          curl -fsSL https://install.opensre.com | bash -s -- -gh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Diagnose
+        if: steps.executed.outputs.jobs_with_steps != '0'
+        run: |
+          set -euo pipefail
+          opensre --version
+          if [ -n "${PR_NUMBER:-}" ]; then
+            target="$REPO#$PR_NUMBER"
+          else
+            target="$REPO branch $HEAD_BRANCH (run $RUN_ID)"
+          fi
+          prompt="Diagnose the failing CI checks on $target. Read the failed job logs, name the root cause of each failing job, say whether it is caused by CI infrastructure or by code, and propose the smallest fix. Do not push anything."
+          opensre ask "$prompt" | tee opensre-diagnosis.md
+          {
+            echo "## OpenSRE diagnosis for $target"
+            echo ""
+            cat opensre-diagnosis.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload diagnosis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opensre-diagnosis
+          path: opensre-diagnosis.md
+          if-no-files-found: ignore
+
+  fix:
+    name: Fix failing PR checks with OpenSRE
+    # Manual only: this job can push a commit to the PR branch.
+    if: vars.OPENSRE_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.mode == 'fix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: write
+    env: *opensre_env
+
+    steps:
+      - name: Install OpenSRE
+        run: |
+          set -euo pipefail
+          curl -fsSL https://install.opensre.com | bash -s -- -gh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Fix failing checks
+        run: |
+          set -euo pipefail
+          opensre --version
+          opensre ask --allowed-tool fix_github_pr_ci \
+            "fix failing checks on $REPO#$PR_NUMBER" | tee opensre-fix.md
+          {
+            echo "## OpenSRE fix attempt for $REPO#$PR_NUMBER"
+            echo ""
+            cat opensre-fix.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload fix report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opensre-fix
+          path: opensre-fix.md
+          if-no-files-found: ignore
