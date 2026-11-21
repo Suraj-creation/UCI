@@ -47,7 +47,7 @@ type Monitor = {
   refresh: (invalidate?: boolean) => void
   hide: () => void
 }
-type Notice = 'confirmed' | 'refused' | 'downloadFailed'
+type Notice = 'confirmed' | 'takeoverSaved' | 'cancelSaved' | 'refused' | 'downloadFailed'
 
 const prefix = 'responsibilitiesComputer.'
 const runChanged = 'deeptutor:responsibility-computer-changed'
@@ -184,6 +184,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
   const stopKey = storageKey + '/stop'
   const { t, i18n } = useTranslation()
   const titleId = useId()
+  const cleanupHelpId = useId()
   const monitor = useRef<Monitor | null>(null)
   const [read, setRead] = useState<Read>({ kind: 'loading' })
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -359,7 +360,10 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
       } catch {
         setStorageFailed(true)
       }
-      setNotice(result)
+      setNotice(
+        result === 'confirmed' && original.operation === 'takeover' ? 'takeoverSaved'
+          : result === 'confirmed' && original.operation === 'cancel' ? 'cancelSaved' : result
+      )
     }
     watch.refresh(true)
   }
@@ -442,6 +446,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
   if (!current() || read.kind === 'hidden' || read.kind === 'loading') return null
   const ownerForm = read.kind === 'checking' ? read.form : editableRun(view)
   const artifact = run?.status === 'completed' ? run.artifact : null
+  const showCleanupAction = !inspection && run && cleanupNeeded(run) && canCancel(run)
   const date = (value: string) => new Date(value).toLocaleString(i18n.language)
   return (
     <section aria-labelledby={titleId} className="min-w-0 space-y-3 border-t border-border pt-5">
@@ -469,13 +474,13 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
       )}
       {storageFailed && <InlineAlert tone="warning">{t(prefix + 'storageFailed')}</InlineAlert>}
       {notice && (
-        <InlineAlert tone={notice === 'confirmed' ? 'success' : 'warning'}>
+        <InlineAlert tone={notice === 'refused' || notice === 'downloadFailed' ? 'warning' : 'success'}>
           {t(prefix + notice)}
         </InlineAlert>
       )}
       {(recoverForward || recoverStop) && (view || read.kind === 'failed') && (
         <InlineAlert tone="warning">
-          <p>{t(prefix + 'unresolved')}</p>
+          <p>{t(prefix + (recoverForward?.operation === 'takeover' ? 'takeoverUnresolved' : 'unresolved'))}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {recoverForward && (
               <Button variant="secondary" className={buttonClass}
@@ -515,6 +520,9 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
             {run?.in_flight && (
               <span className="text-muted-foreground">{t(prefix + 'action.' + run.in_flight)}</span>
             )}
+            {run?.status === 'stopping' && (
+              <p className="w-full text-muted-foreground">{t(prefix + 'awaitingStop')}</p>
+            )}
           </div>
           {!inspection && (
             <div className="flex flex-wrap gap-2 empty:hidden">
@@ -541,12 +549,18 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
                   variant="secondary"
                   className={buttonClass}
                   disabled={!stoppable}
+                  aria-describedby={showCleanupAction ? cleanupHelpId : undefined}
                   onClick={() => submit({ operation: 'cancel', run_id: run.run_id })}
                 >
                   {t(prefix + (cleanupNeeded(run) ? 'retryCleanup' : 'cancel'))}
                 </Button>
               )}
             </div>
+          )}
+          {showCleanupAction && (
+            <p id={cleanupHelpId} className="text-sm text-muted-foreground">
+              {t(prefix + 'cleanupCancels')}
+            </p>
           )}
         </>
       )}

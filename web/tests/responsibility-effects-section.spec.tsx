@@ -70,6 +70,8 @@ beforeEach(async () => {
     interpolation: { escapeValue: false },
   })
   await ensureEffectsStrings(language, 'en')
+  // Dialog autofocus can open the close button's lazy tooltip during a timer flush.
+  await import('@/shared/ui/TooltipLayer')
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
   })
@@ -683,14 +685,21 @@ it('inspects complete old action and decision history without commands, then fre
   })
   expect(screen.queryByRole('button', { name: word('approveRun') })).toBeNull()
   await flush(2000)
+  const review = within(screen.getByTestId('effect-review'))
   expect(
-    screen.getByText(messagePayload().body, { exact: true, normalizer: value => value })
+    review.getByText(messagePayload().body, { exact: true, normalizer: value => value })
   ).toBeTruthy()
-  expect(screen.getByText('a'.repeat(64))).toBeTruthy()
-  expect(screen.getByText('One test message')).toBeTruthy()
-  expect(screen.getByText(word('decisionApproved'))).toBeTruthy()
-  expect(screen.getByText(word('reviewInvalidated'))).toBeTruthy()
-  expect(screen.getByText(word('historicalNote'))).toBeTruthy()
+  expect(review.getByText('a'.repeat(64))).toBeTruthy()
+  expect(review.getByText('One test message')).toBeTruthy()
+  expect(review.getByText(word('decisionApproved'))).toBeTruthy()
+  expect(review.getByText(word('reviewInvalidated'))).toBeTruthy()
+  expect(review.getByText(word('historicalNote'))).toBeTruthy()
+  expect(screen.queryByRole('region', { name: word('diffTitle') })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: word('compareWithCurrent') }))
+  await flush()
+  const diff = within(screen.getByRole('region', { name: word('diffTitle') }))
+  expect(diff.getByText('Current complete content')).toBeTruthy()
+  expect(diff.getByText(messagePayload().body, { exact: true, normalizer: value => value })).toBeTruthy()
   for (const key of [
     'approveRun',
     'rejectAction',
@@ -708,6 +717,7 @@ it('inspects complete old action and decision history without commands, then fre
   })
   await flush(2000)
   expect(screen.getByText(word('decisionRejected'))).toBeTruthy()
+  expect(screen.queryByRole('region', { name: word('diffTitle') })).toBeNull()
   expect(screen.queryByRole('region', { name: word('outcomeTitle') })).toBeNull()
   expect(posts).toHaveLength(0)
   fireEvent.click(screen.getByRole('button', { name: word('returnCurrent') }))

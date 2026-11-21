@@ -552,7 +552,7 @@ class ResponsibilityOwner:
                 trusted_scope=scope,
                 owner_incarnation=self._incarnation,
             )
-            if (job.action.startswith(("u2_", "occurrence_", "memory_", "computer_"))
+            if (job.action.startswith(("u2_", "occurrence_", "memory_", "computer_", "inbox_"))
                     and job.reviewed_context is None):
                 raise AccessError("scope_denied")
             if job.reviewed_context is not None:
@@ -588,7 +588,7 @@ class ResponsibilityOwner:
                 leases = self._leases.snapshot(self._monotonic()) if self._leases else {}
                 args = (*args, leases, readonly)
             elif job.action in {"responsibility_accounting", "u2_view", "u2_history", "occurrence_view", "memory_view",
-                                "computer_view"}:
+                                "computer_view", "inbox_view"}:
                 args = (*args, readonly)
             if job.action in {"computer_view", "computer_command"}:
                 args = (*args, self._computer_runtime is not None and self._computer_runtime.available)
@@ -965,6 +965,9 @@ class ResponsibilityOwner:
 
     async def snapshot(self, proof, reviewed_context=None):
         return await self._submit("snapshot", proof, reviewed_context=reviewed_context)
+
+    async def inbox(self, proof, reviewed_context, filter_=None, after=None):
+        return await self._submit("inbox_view", proof, filter_, after, reviewed_context=reviewed_context)
 
     async def detail(self, proof, responsibility_id, before=None, limit=None, reviewed_context=None):
         return await self._submit(

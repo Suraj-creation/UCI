@@ -8,6 +8,7 @@ Implementation contract, 2026-11-12. Owns `deeptutor/api/routers/responsibilitie
 | POST | `/commands` | Strict CommandEnvelope v1; applied 200 or canonical rejected 409, immutable original result. |
 | GET | `/commands/{command_id}` | Authorized original disposition; actual absence is 404/not_applied. Every failed lookup, including auth/scope/source/storage failure, has unknown disposition. |
 | GET | `/snapshot` | Complete bounded scoped cut and opaque cursor. |
+| GET | `/inbox` | Current exact decision and owner result references for a reviewed native account and workspace. |
 | GET | `/responsibilities/{id}` | Current accepted scope/record and descending paginated history; history_limit default 50, range 1–100; positive history_before. |
 | GET | `/events` | Required query cursor, optional Last-Event-ID; detached real SSE. |
 
@@ -85,6 +86,18 @@ N4 browser disposition handling accepts a native positive preapplication refusal
 ### Current U2 artifact access
 
 Current and historical U2 reads list only currently downloadable files. With `?delivery=current`, a completed run keeps verification and reports `owner_download_available`, `owner_download_partial`, or `owner_download_withdrawn`. The default shape retains the prior delivery value when at least one artifact is available and omits the optional verification object when every download was withdrawn. N7 retains immutable provenance; the original withdrawn URL returns 404.
+
+`GET /api/responsibilities/v1/responsibilities/{responsibility_id}/occurrences` includes a nullable `report` manifest on each occurrence. An available manifest identifies `decision_report.md`, its SHA-256 and its length. The row supplies the immutable producing run and scope version. The same scoped withdrawal and artifact checks serve the original U2 download. Withdrawal clears the report manifest while preserving completion and the notice, including its acknowledgment.
+
+## Scoped Inbox
+
+`GET /api/responsibilities/v1/inbox` requires native auth and the exact `X-Responsibility-Context` for the selected account, workspace, instance and store epoch. Level 4 and later support the decision projection, with occurrence results available at level 6 and later. The owner rechecks current scope and reads the projection in one read-only transaction. The response contains `read_only`, `items` and `has_more`. There are at most 50 rows and no cross-scope counts, action payloads, review contexts or detached authority tokens.
+
+Decision rows refer to the current prepared intent, action, approval and review revision. They include the operation, target and nullable audience from the current scoped permission. Current parent and permission versions, pending disposition, approver, expiry and any linked occurrence policy must still match. Decisions sort by earliest expiry and approval ID. The exact review destination verifies current private authority and supplies the complete consequence-bearing review. Read-only mode omits active decisions.
+
+Result rows use the original N6 occurrence, producing scope version, U2 run, notice ID and availability and acknowledgment timestamps. Only available and acknowledged notices appear. Results follow decisions and sort by newest availability and notice ID. `report` is a nullable manifest from the same verified report and withdrawal checks as the occurrence view. The existing N6 acknowledgment command on the exact notice records acknowledgment. Inbox reads leave the original review, notice and acknowledgment untouched.
+
+Filtered Inbox reads accept `filter=decisions`, `filter=results` for available results, or `filter=acknowledged` for acknowledged results. Each returns the same 50-row bound for that filter and `next_after` when another page exists. Pass this value unchanged as `after` with the same filter. The cursor is bound to the account, workspace, instance, store epoch, filter and order version, and the read transaction verifies its current row before seeking after that row. A malformed, foreign or retired anchor returns `409 inbox_cursor_stale` so the client can restart from the first page. An `after` supplied without a filter is invalid. Unfiltered reads keep the combined response shape.
 
 ## Governed memory and artifact lifecycle
 

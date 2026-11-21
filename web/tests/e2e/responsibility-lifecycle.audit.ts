@@ -355,11 +355,18 @@ test('retains native scoped tracking, receipts and feed across process restart',
     await page.reload({ waitUntil: 'domcontentloaded' })
     await pending
     await expect(page.getByText(lost, { exact: true })).toBeVisible()
+    // Keep the fault armed until the owner can explicitly check the receipt.
+    const checkSaved = button('Check saved result')
+    await ready(checkSaved)
     await capture('unknown')
-    unlinkSync(flag('cut-lookup'))
     const resolved = page.waitForResponse(r => new URL(r.url()).pathname === prefix + '/commands/' + lost && r.status() === 200)
-    await button('Check saved result').click()
-    const paused: SchemaCommandResult = await (await resolved).json()
+    unlinkSync(flag('cut-lookup'))
+    // A concurrent automatic lookup can remove the button after the release.
+    // In either path the exact successful GET and unchanged POST count are required.
+    const [recovered] = await Promise.all([resolved, checkSaved.click({ timeout: 5_000 }).catch(error => {
+      if (error.name !== 'TimeoutError') throw error
+    })])
+    const paused: SchemaCommandResult = await recovered.json()
     expect(paused.record?.state).toBe('paused')
     expect(paused.command_id).toBe(lost)
     receipts.push(paused)

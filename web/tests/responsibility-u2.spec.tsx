@@ -6,6 +6,7 @@ import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import U2Section from '@/features/responsibilities/U2Section'
 import { ensureEffectsStrings } from '@/features/responsibilities/effectsStrings'
+import { artifactAccessChanged } from '@/features/responsibilities/stream'
 import { readU2 } from '@/features/responsibilities/u2Api'
 import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
 import { availability, commandId, epoch, owner, parentId, stamp, summary } from './fixtures/responsibilities'
@@ -142,6 +143,118 @@ afterEach(() => {
   updateRecoveryPrincipal(null)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+const invalidateAccess = (context = owner.reviewedContext) =>
+  window.dispatchEvent(new CustomEvent(artifactAccessChanged, { detail: context }))
+const tick = (ms = 0) => act(async () => vi.advanceTimersByTimeAsync(ms))
+
+it('clears stale download access immediately and coalesces a burst into scoped read repair', async () => {
+  vi.useFakeTimers()
+  let reply!: (result: Response) => void
+  fetchMock
+    .mockResolvedValueOnce(complete())
+    .mockImplementationOnce(async () => new Promise(resolve => { reply = resolve }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(view({
+      status: 'complete',
+      run_id: runId,
+      artifacts: [{ ...artifact, name: 'decision_report.md' }],
+      verification: {
+        mechanical: 'passed', substantive: 'fixture_supported', human_acceptance: 'not_recorded',
+        delivery: 'owner_download_partial',
+      },
+    }))
+  render(tree())
+  await tick()
+  expect(download()).toBeEnabled()
+  act(() => { invalidateAccess('another-context') })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  act(() => { invalidateAccess(); invalidateAccess(); invalidateAccess() })
+  expect(screen.queryByRole('button', { name: 'Download comparison.csv' })).toBeNull()
+  expect(screen.getByText('Fixture-supported')).toBeVisible()
+  expect(screen.queryByText('Owner download available; nothing sent externally')).toBeNull()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+
+  await act(async () => reply(complete()))
+  expect(screen.queryByRole('button', { name: 'Download comparison.csv' })).toBeNull()
+  await tick(1_000)
+  expect(screen.getByRole('button', { name: 'Download decision_report.md' })).toBeEnabled()
+  expect(screen.getByText('Some downloads were withdrawn.')).toBeVisible()
+  expect(fetchMock).toHaveBeenCalledTimes(4)
+  for (const [url, request] of fetchMock.mock.calls) {
+    const address = new URL(url, location.origin)
+    expect(address.pathname).toBe(path)
+    expect(address.searchParams.get('delivery')).toBe('current')
+    expect(address.searchParams.get('dt_workspace')).toBe(owner.workspace)
+    expect(new Headers(request.headers).get('X-Responsibility-Context')).toBe(owner.reviewedContext)
+    expect(request.method).toBe('GET')
+  }
+})
+
+it('stops automatic access checks after the retry budget and offers an explicit read-only refresh', async () => {
+  vi.useFakeTimers()
+  fetchMock.mockResolvedValueOnce(complete()).mockImplementation(async () => new Response(null, { status: 503 }))
+  render(tree())
+  await tick()
+  act(() => { invalidateAccess() })
+  await tick(60_000)
+  expect(fetchMock).toHaveBeenCalledTimes(5)
+  expect(screen.getByText('Download access could not be confirmed.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /^Download / })).toBeNull()
+  expect(screen.getByText('Fixture-supported')).toBeVisible()
+  fetchMock.mockResolvedValueOnce(complete())
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh download access' }))
+  await tick()
+  expect(download()).toBeEnabled()
+  expect(fetchMock).toHaveBeenCalledTimes(6)
+  expect(postCalls()).toHaveLength(0)
+})
+
+it.each([401, 403, 404])('pauses access repair when hidden and stops it after a %s response', async status => {
+  vi.useFakeTimers()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  fetchMock
+    .mockResolvedValueOnce(complete())
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response(null, { status }))
+  render(tree())
+  await tick()
+  act(() => { invalidateAccess() })
+  await tick()
+  act(() => {
+    hidden.mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await tick(60_000)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('button', { name: /^Download / })).toBeNull()
+  act(() => {
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await tick(60_000)
+  act(() => { invalidateAccess() })
+  await tick(60_000)
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+  expect(screen.queryByRole('heading', { name: 'U2 learning-resource study' })).toBeNull()
+})
+
+it('requires the parent view to catch up if access repair finds a newer scope', async () => {
+  vi.useFakeTimers()
+  fetchMock
+    .mockResolvedValueOnce(complete())
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(view({ scope_version: 2 }))
+  render(tree())
+  await tick()
+  act(() => { invalidateAccess() })
+  await tick(60_000)
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+  expect(screen.getByText('Refresh after the responsibility view catches up.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /^Download / })).toBeNull()
+  expect(screen.queryByText('Fixture-supported')).toBeNull()
 })
 
 it('identifies the retained-source study in the selected language', async () => {
@@ -159,6 +272,25 @@ it('hides the U2 section for a plain 404', async () => {
   })
   expect(fetchMock).toHaveBeenCalledTimes(1)
   expect(screen.queryByRole('heading', { name: 'U2 learning-resource study' })).toBeNull()
+})
+
+it('gives the dedicated Outputs view a generic fallback on its first absent projection', async () => {
+  fetchMock.mockResolvedValue(new Response(null, { status: 404 }))
+  render(tree({ showUnavailable: true }))
+  expect(await screen.findByText('No outputs are available for this responsibility.')).toBeVisible()
+  expect(screen.queryByRole('heading', { name: 'U2 learning-resource study' })).toBeNull()
+})
+
+it.each([401, 403, 404])('clears previously confirmed content on a %s without showing the initial fallback', async status => {
+  vi.useFakeTimers()
+  fetchMock.mockResolvedValueOnce(complete()).mockResolvedValueOnce(new Response(null, { status }))
+  render(tree({ showUnavailable: true }))
+  await tick()
+  expect(download()).toBeVisible()
+  act(() => { invalidateAccess() })
+  await tick()
+  expect(screen.queryByText('No outputs are available for this responsibility.')).toBeNull()
+  expect(screen.queryByText('Fixture-supported')).toBeNull()
 })
 
 it('does not display a late U2 read from the previous selection', async () => {

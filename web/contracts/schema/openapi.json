@@ -8056,6 +8056,271 @@
         "title": "ImportedSession",
         "type": "object"
       },
+      "InboxDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "approval_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "available_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Available At",
+            "type": "string"
+          },
+          "expires_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "decision",
+            "title": "Kind",
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "message.send",
+              "document.update"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "review_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Review Revision",
+            "type": "integer"
+          },
+          "scope_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "target": {
+            "pattern": "^test-[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "responsibility_id",
+          "scope_version",
+          "intent_id",
+          "action_id",
+          "approval_id",
+          "review_revision",
+          "operation",
+          "target",
+          "audience",
+          "available_at",
+          "expires_at"
+        ],
+        "title": "InboxDecision",
+        "type": "object"
+      },
+      "InboxPage": {
+        "additionalProperties": false,
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "decision": "#/components/schemas/InboxDecision",
+                  "result": "#/components/schemas/InboxResult"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/InboxDecision"
+                },
+                {
+                  "$ref": "#/components/schemas/InboxResult"
+                }
+              ]
+            },
+            "maxItems": 50,
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "read_only",
+          "has_more",
+          "next_after"
+        ],
+        "title": "InboxPage",
+        "type": "object"
+      },
+      "InboxResult": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "available_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Available At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "result",
+            "title": "Kind",
+            "type": "string"
+          },
+          "notice_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Notice Id",
+            "type": "string"
+          },
+          "occurrence_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Occurrence Id",
+            "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccurrenceReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "run_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scope_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Scope Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "responsibility_id",
+          "scope_version",
+          "occurrence_id",
+          "run_id",
+          "notice_id",
+          "available_at",
+          "acknowledged_at",
+          "report"
+        ],
+        "title": "InboxResult",
+        "type": "object"
+      },
+      "InboxView": {
+        "additionalProperties": false,
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "decision": "#/components/schemas/InboxDecision",
+                  "result": "#/components/schemas/InboxResult"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/InboxDecision"
+                },
+                {
+                  "$ref": "#/components/schemas/InboxResult"
+                }
+              ]
+            },
+            "maxItems": 50,
+            "title": "Items",
+            "type": "array"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "read_only",
+          "has_more"
+        ],
+        "title": "InboxView",
+        "type": "object"
+      },
       "IndexingLLMSelectionRequest": {
         "description": "Secret-free catalog identity for an empty LightRAG knowledge base.",
         "properties": {
@@ -11474,6 +11739,16 @@
             ],
             "title": "Reason"
           },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccurrenceReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "run_id": {
             "anyOf": [
               {
@@ -11536,6 +11811,7 @@
           "reason",
           "run_id",
           "work_state",
+          "report",
           "notice"
         ],
         "title": "OccurrenceEntry",
@@ -11679,6 +11955,34 @@
           "intent_id"
         ],
         "title": "OccurrenceReceipt",
+        "type": "object"
+      },
+      "OccurrenceReport": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "name": {
+            "const": "decision_report.md",
+            "title": "Name",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sha256",
+          "bytes"
+        ],
+        "title": "OccurrenceReport",
         "type": "object"
       },
       "OccurrenceView": {
@@ -55811,6 +56115,192 @@
           }
         },
         "summary": "Events",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/inbox": {
+      "get": {
+        "operationId": "responsibility_v1_inbox_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "decisions",
+                    "results",
+                    "acknowledged"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Filter"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/InboxPage"
+                    },
+                    {
+                      "$ref": "#/components/schemas/InboxView"
+                    }
+                  ],
+                  "title": "Response Responsibility V1 Inbox Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Inbox",
         "tags": [
           "responsibilities"
         ]

@@ -22,6 +22,7 @@ from .effects_models import (
 )
 from .effects_schema import EFFECT_PAYLOADS, EFFECT_RECORDS
 from .handoff_models import HandoffParentCut
+from .inbox_models import InboxDecision
 from .models import MAX_INTEGER
 
 INTENT = ("intent_id", "account_id", "workspace_id", "responsibility_id", "request_id", "request_fingerprint",
@@ -772,6 +773,54 @@ class EffectStore:
             intent["intent_id"], "original_lookup_completed" if accepted else "original_lookup_unknown",
             "owner", "owner", lookup_id, self._now())
         return True
+
+    def inbox_decisions(self, actor, limit, *, after=None):
+        now = _date(self._now())
+        if now >= _date(self.profile_expiry):
+            if after is not None:
+                raise self._error("inbox_cursor_stale")
+            return []
+        linked = "EXISTS(SELECT 1 FROM n6_effect_links n WHERE n.intent_id=i.intent_id)" if self._notice_refusal else "0"
+        query = f"""SELECT i.responsibility_id,r.scope_version,i.intent_id,a.action_id,
+                p.approval_id,p.review_revision,p.created_at,p.expires_at,{linked},
+                g.operation,g.target,g.audience
+            FROM effect_intents i
+            JOIN responsibilities r USING(account_id,workspace_id,responsibility_id)
+            JOIN effect_actions a ON a.intent_id=i.intent_id AND a.generation=i.generation
+            JOIN effect_permissions g ON g.permission_id=i.permission_id AND g.intent_id=i.intent_id
+                AND (g.account_id,g.workspace_id,g.responsibility_id)=(i.account_id,i.workspace_id,i.responsibility_id)
+            JOIN effect_approvals p ON p.action_id=a.action_id
+            WHERE i.account_id=? AND i.workspace_id=? AND p.intended_approver=i.account_id
+                AND i.status='prepared' AND p.status='pending' AND p.expires_at>?
+                AND r.state='waiting' AND r.blocker='execution_unavailable'
+                AND p.parent_record_version=r.record_version AND p.parent_scope_version=r.scope_version
+                AND p.parent_control_version=r.control_version AND p.permission_version=g.version
+                AND g.forward_active=1 AND g.scope_version=r.scope_version
+                AND NOT EXISTS(SELECT 1 FROM effect_attempts t WHERE t.intent_id=i.intent_id)"""
+        params = (actor.principal_id, actor.workspace_id, now.isoformat())
+        seek = None
+        if after is not None:
+            anchor = self._run(query + " AND p.approval_id=?", (*params, after))
+            if not anchor or (anchor[0][8] and self._notice_refusal(anchor[0][2])):
+                raise self._error("inbox_cursor_stale")
+            seek = (anchor[0][7], after)
+
+        decisions = []
+        while True:
+            page = self._run(query + (" AND (p.expires_at,p.approval_id)>(?,?)" if seek else "")
+                + " ORDER BY p.expires_at,p.approval_id LIMIT ?", (*params, *(seek or ()), limit))
+            for (rid, scope, intent, action, approval, revision, created, expires, is_linked,
+                 operation, target, audience) in page:
+                if is_linked and self._notice_refusal(intent):
+                    continue
+                decisions.append(InboxDecision(kind="decision", responsibility_id=rid, scope_version=scope, intent_id=intent,
+                    action_id=action, approval_id=approval, review_revision=revision, available_at=created,
+                    expires_at=expires, operation=operation, target=target, audience=audience))
+                if len(decisions) == limit:
+                    return decisions
+            if len(page) < limit:
+                return decisions
+            seek = (page[-1][7], page[-1][4])
 
     def view(self, actor, responsibility_id, *, read_only=False):
         key = (actor.principal_id, actor.workspace_id, responsibility_id)

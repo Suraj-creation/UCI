@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 from .effects import canonical_json
 from .effects_models import ACTION_ADAPTER
+from .inbox_models import InboxResult
 from .occurrence_models import (
     FakeTarget,
     OccurrenceEnvelope,
@@ -50,7 +51,7 @@ _RECEIPT = 'SELECT ' + ','.join(_RECEIPT_FIELDS) + ',responsibility_id,fingerpri
 _STARTED = 'EXISTS (SELECT 1 FROM u2_attempts t WHERE t.run_id=u.run_id)'
 _OCCURRENCE = ('SELECT o.occurrence_id,o.policy_revision,o.scope_version,o.slot_at,o.trigger,o.disposition,'
                f'o.reason,u.run_id,u.status,o.policy_id,u.deadline_at,u.reason,{_STARTED} FROM n6_occurrences o '
-               'LEFT JOIN u2_runs u USING(occurrence_id)')
+               'LEFT JOIN u2_runs u USING(occurrence_id,account_id,workspace_id,responsibility_id,scope_version)')
 _LINKED_NOTICE = ('SELECT o.account_id,o.workspace_id,o.responsibility_id,o.policy_id,o.scope_version,'
                   'n.state,l.policy_revision,l.control_version,i.account_id,i.workspace_id,i.responsibility_id,'
                   'n.account_id,l.notice_id,n.digest,l.destination_json,l.digest,i.generation,v.canonical_json,'
@@ -175,7 +176,7 @@ class OccurrenceStore:
             return None
         return f'policy_{state}'
 
-    def view(self, key, *, read_only):
+    def view(self, key, *, read_only, report_artifact=None):
         record, policy = self._parent(key), self._policy(key=key)
         clock, real = self._observed(), parse_stamp(self._now())
         public_policy, due = None, None
@@ -203,13 +204,46 @@ class OccurrenceStore:
                     work = 'paused'
                 elif work_reason:
                     work = 'cancelled'
+            notice = self._notice(occurrence_id)
+            report = report_artifact(key, run_id) if work == 'complete' and report_artifact else None
+            if report is not None and notice is not None and report.sha256 != notice['digest']:
+                raise self._error('storage_integrity_unavailable')
             occurrences.append(dict(occurrence_id=occurrence_id, policy_revision=revision, scope_version=scope,
                                     slot_at=slot, trigger=trigger, disposition=disposition, reason=reason or work_reason,
-                                    run_id=run_id, work_state=work, notice=self._notice(occurrence_id)))
+                                    run_id=run_id, work_state=work, report=report, notice=notice))
         return OccurrenceView(responsibility_id=key[2], scope_version=record.scope_version,
                               control_version=record.control_version, read_only=read_only,
                               observed_at=format_stamp(clock), due_slot=format_stamp(due) if due else None,
                               policy=public_policy, occurrences=occurrences, fake_targets=self._fake_targets(key[0]))
+
+    def inbox_results(self, actor, limit, report_artifact, *, state=None, after=None):
+        account, workspace = actor.principal_id, actor.workspace_id
+        query = '''SELECT o.responsibility_id,o.scope_version,o.occurrence_id,u.run_id,
+                n.notice_id,n.available_at,n.acknowledged_at,n.digest
+            FROM n6_occurrences o JOIN n6_notices n USING(occurrence_id,account_id)
+            JOIN u2_runs u USING(occurrence_id,account_id,workspace_id,responsibility_id,scope_version)
+            WHERE o.account_id=? AND o.workspace_id=? AND u.status='complete'
+                AND n.state IN ('available','acknowledged')'''
+        params = (account, workspace)
+        if state is not None:
+            query += ' AND n.state=?'
+            params = (*params, state)
+        if after is not None:
+            anchor = self._one(query + ' AND n.notice_id=?', (*params, after))
+            if anchor is None:
+                raise self._error('inbox_cursor_stale')
+            query += ' AND (n.available_at<? OR (n.available_at=? AND n.notice_id>?))'
+            params = (*params, anchor[5], anchor[5], after)
+        rows = self._run(query + ' ORDER BY n.available_at DESC,n.notice_id LIMIT ?', (*params, limit))
+        results = []
+        for rid, scope, occurrence, run, notice, available, acknowledged, digest in rows:
+            report = report_artifact((account, workspace, rid), run)
+            if report is not None and report.sha256 != digest:
+                raise self._error('storage_integrity_unavailable')
+            results.append(InboxResult(kind='result', responsibility_id=rid, scope_version=scope, occurrence_id=occurrence,
+                run_id=run, notice_id=notice, available_at=available, acknowledged_at=acknowledged,
+                report=report))
+        return results
 
     def _notice(self, occurrence_id):
         row = self._one('''SELECT n.notice_id,n.state,n.reason,n.digest,n.available_at,n.acknowledged_at,

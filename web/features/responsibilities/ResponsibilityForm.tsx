@@ -2,18 +2,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SchemaAvailability, SchemaResponsibilityDetail } from '@/contracts/generated/api'
+import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel'
+import type { ResponsibilityDraftReference } from '@/lib/responsibility-draft'
 import { Button, Dialog, Field, InlineAlert } from '@/shared/ui'
 import { buildScope, trimCriterionText, trimScopeText } from './model'
 import type { Lifecycle } from './useLifecycle'
 
 const inputClass =
-  'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm'
 export function ResponsibilityForm({
   initial,
   latest,
   availability,
   lifecycle,
   disabled,
+  reference,
   onClose,
   onApplied,
 }: {
@@ -22,6 +25,7 @@ export function ResponsibilityForm({
   availability: SchemaAvailability
   lifecycle: Lifecycle
   disabled: boolean
+  reference?: ResponsibilityDraftReference | null
   onClose: () => void
   onApplied: (id: string) => void
 }) {
@@ -39,11 +43,6 @@ export function ResponsibilityForm({
   const [criteria, setCriteria] = useState([...(initial?.scope.completion_criteria ?? [''])])
   const [resume, setResume] = useState(false)
   const [reopen, setReopen] = useState(false)
-  const [clock, setClock] = useState(() => Date.now())
-  useEffect(() => {
-    const interval = setInterval(() => setClock(Date.now()), 1000)
-    return () => clearInterval(interval)
-  }, [])
   const scope = buildScope(title, outcome, criteria)
   const characterCount = (value: string) => [...trimScopeText(value)].length
   const countError = (used: number, limit: number) =>
@@ -51,6 +50,7 @@ export function ResponsibilityForm({
   const titleLength = characterCount(title),
     outcomeLength = characterCount(outcome)
   const record = base?.record
+  const original = lifecycle.pending.find(row => record ? row.target_id === record.responsibility_id : row.operation === 'admit')
   const changed =
     !!record &&
     (!latest ||
@@ -96,20 +96,30 @@ export function ResponsibilityForm({
       closeLabel={t('responsibilities.close')}
       busy={lifecycle.busy}
       closeOnBackdrop={false}
+      className="max-h-[calc(100dvh-2rem)]"
       footer={
-        <>
-          <Button variant="secondary" disabled={lifecycle.busy} onClick={onClose}>
-            {t('responsibilities.close')}
-          </Button>
-          <Button
-            form="responsibility-scope"
-            type="submit"
-            disabled={!!blocked}
-            loading={lifecycle.busy}
-          >
-            {t(record ? 'responsibilities.saveRevision' : 'responsibilities.accept')}
-          </Button>
-        </>
+        <div className="w-full min-w-0 space-y-3">
+          {!record && (
+            <div className="space-y-0.5 text-xs leading-5">
+              <p className="font-semibold">{t('responsibilities.trackingOnly')}</p>
+              <p className="text-muted-foreground">{t('responsibilities.trackingReviewDescription')}</p>
+            </div>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" className="min-h-11" disabled={lifecycle.busy} onClick={onClose}>
+              {t('responsibilities.close')}
+            </Button>
+            <Button
+              className="min-h-11 whitespace-normal"
+              form="responsibility-scope"
+              type="submit"
+              disabled={!!blocked}
+              loading={lifecycle.busy}
+            >
+              {t(record ? 'responsibilities.saveRevision' : 'responsibilities.accept')}
+            </Button>
+          </div>
+        </div>
       }
     >
       <form
@@ -120,12 +130,31 @@ export function ResponsibilityForm({
           void save()
         }}
       >
+        <div className="rounded-lg bg-muted/45 px-3 py-2 text-sm font-medium [overflow-wrap:anywhere]">
+          <WorkspaceScopeLabel workspace={availability.workspace_id ?? ''} />
+        </div>
+        {reference && (
+          <div className="space-y-1 text-sm [overflow-wrap:anywhere]">
+            <p className="text-muted-foreground">{t('responsibilities.sourceConversation', { title: reference.title })}</p>
+            {reference.reply && (
+              <details className="rounded-lg border border-border px-3 py-1">
+                <summary className="min-h-11 cursor-pointer py-3 font-medium">
+                  {t('responsibilities.replyReference')}
+                </summary>
+                <p className="max-h-40 overflow-auto whitespace-pre-wrap pb-2 [overflow-wrap:anywhere]">
+                  {reference.reply}
+                </p>
+              </details>
+            )}
+          </div>
+        )}
         <Field
           label={t('responsibilities.titleLabel')}
           error={titleLength > 160 ? countError(titleLength, 160) : undefined}
         >
           <input
             required
+            data-autofocus
             className={inputClass}
             value={title}
             onChange={e => setTitle(e.target.value)}
@@ -167,18 +196,17 @@ export function ResponsibilityForm({
                     }
                   />
                 </Field>
-                <Button
-                  variant="ghost"
-                  disabled={criteria.length === 1}
-                  onClick={() => setCriteria(criteria.filter((_, i) => i !== index))}
-                >
-                  {t('responsibilities.removeCriterion', { number: index + 1 })}
-                </Button>
+                {criteria.length > 1 && (
+                  <Button variant="ghost" className="min-h-11" onClick={() => setCriteria(criteria.filter((_, i) => i !== index))}>
+                    {t('responsibilities.removeCriterion', { number: index + 1 })}
+                  </Button>
+                )}
               </div>
             )
           })}
           <Button
             variant="secondary"
+            className="min-h-11"
             disabled={criteria.length >= 20}
             onClick={() => setCriteria([...criteria, ''])}
           >
@@ -203,35 +231,29 @@ export function ResponsibilityForm({
             {t('responsibilities.reopenCancelled')}
           </label>
         )}
-        <InlineAlert title={t('responsibilities.noExecution')}>
-          {t('responsibilities.planningOnly')}
-        </InlineAlert>
-        <dl className="space-y-2 text-xs text-muted-foreground">
-          <div>
-            <dt>
-              {t('Expires in {{seconds}} seconds', {
-                seconds: Math.max(
-                  0,
-                  Math.ceil((Date.parse(availability.evaluation_expires_at!) - clock) / 1000)
-                ),
-              })}
-            </dt>
-            <dd>
-              <time dateTime={availability.evaluation_expires_at!}>
-                {format(availability.evaluation_expires_at!)}
-              </time>
-            </dd>
-          </div>
-          <div>
-            <dt>{t('Read only')}</dt>
-            <dd>
-              {format(availability.evaluation_expires_at!)} –{' '}
-              <time dateTime={availability.inspection_until!}>
-                {format(availability.inspection_until!)}
-              </time>
-            </dd>
-          </div>
-        </dl>
+        {record && <InlineAlert title={t('responsibilities.noExecution')}>{t('responsibilities.planningOnly')}</InlineAlert>}
+        <details className="text-xs text-muted-foreground">
+          <summary className="min-h-11 cursor-pointer py-3">{t('responsibilities.trackingWindow')}</summary>
+          <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div>
+              <dt>{t('responsibilities.trackingWindow')}</dt>
+              <dd>
+                <time dateTime={availability.evaluation_expires_at!}>
+                  {format(availability.evaluation_expires_at!)}
+                </time>
+              </dd>
+            </div>
+            <div>
+              <dt>{t('Read only')}</dt>
+              <dd>
+                {format(availability.evaluation_expires_at!)} –{' '}
+                <time dateTime={availability.inspection_until!}>
+                  {format(availability.inspection_until!)}
+                </time>
+              </dd>
+            </div>
+          </dl>
+        </details>
         {latest && record && (changed || base !== initial) && (
           <section
             aria-label={t('responsibilities.currentScope')}
@@ -286,13 +308,18 @@ export function ResponsibilityForm({
             {t('responsibilities.versionConflict')}
           </InlineAlert>
         )}
-        {lifecycle.notice && (
+        {lifecycle.notice && lifecycle.notice !== 'receiptPending' && (
           <InlineAlert tone="warning">{t('responsibilities.' + lifecycle.notice)}</InlineAlert>
         )}
-        {lifecycle.pending.length > 0 && !lifecycle.busy && (
-          <Button variant="secondary" onClick={() => void lifecycle.recover()}>
-            {t('responsibilities.checkReceipt')}
-          </Button>
+        {original && (
+          <InlineAlert tone="warning" title={t(record ? 'responsibilities.receiptPending' : 'responsibilities.checkingAcceptance')}>
+            <div className="space-y-2">
+              <p className="break-all font-mono text-xs">{original.command_id}</p>
+              <Button variant="secondary" disabled={lifecycle.busy} onClick={() => void lifecycle.recover(original.command_id)}>
+                {t('responsibilities.checkReceipt')}
+              </Button>
+            </div>
+          </InlineAlert>
         )}
       </form>
     </Dialog>

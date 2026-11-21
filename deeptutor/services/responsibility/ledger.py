@@ -12,6 +12,7 @@ import base64
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 import json
 from pathlib import Path
 import platform
@@ -77,6 +78,7 @@ from .handoff_models import (
     WorkerLimits,
 )
 from .lifecycle import admission_fingerprint, command_fingerprint, decide_transition
+from .inbox_models import INBOX_LIMIT, InboxPage, InboxView
 from .models import (
     MAX_INTEGER,
     AcceptedScope,
@@ -96,6 +98,7 @@ from .models import (
     WorkspaceID,
 )
 from .occurrence_config import OccurrenceBinding, PARENT_ATTEMPTS_LIMIT as N6_PARENT_ATTEMPTS_LIMIT
+from .occurrence_models import OccurrenceReport
 from .occurrence_policy import notice_draft
 from .occurrence_schema import N6_PAYLOADS, N6_RECORDS, occurrence_anchor_statements, occurrence_statements
 from .occurrence_store import OccurrenceStore
@@ -3212,9 +3215,15 @@ class SQLiteLedger:
         self._u2_check(actor)
         key = (actor.principal_id, actor.workspace_id, responsibility_id)
         with self._transaction(write=False):
-            if self._memory is not None and self._memory.withdrawn(key, run_id, name):
+            artifact = self._current_u2_artifact(key, run_id, name)
+            if artifact is None:
                 raise LedgerError("not_found")
-            return self._u2.artifact(key, run_id, name)
+            return artifact
+
+    def _current_u2_artifact(self, key, run_id, name):
+        if self._memory is not None and self._memory.withdrawn(key, run_id, name):
+            return None
+        return self._u2.artifact(key, run_id, name)
 
     def u2_candidates(self, worker, cursor):
         self._u2_check()
@@ -3472,10 +3481,20 @@ class SQLiteLedger:
             self._handoff_writable()
             self._window_open()
 
+    def _occurrence_report(self, key, run_id):
+        name = 'decision_report.md'
+        artifact = self._current_u2_artifact(key, run_id, name)
+        if artifact is None:
+            return None
+        sha256, body = artifact
+        return OccurrenceReport(name=name, sha256=sha256, bytes=len(body))
+
     def occurrence_view(self, actor, responsibility_id, read_only):
         self._occurrence_check(actor)
+        self._u2_check(actor)
         with self._transaction(write=False):
-            return self._occurrences.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only=read_only)
+            return self._occurrences.view((actor.principal_id, actor.workspace_id, responsibility_id),
+                                          read_only=read_only, report_artifact=self._occurrence_report)
 
     def occurrence_receipt(self, actor, responsibility_id, command_id):
         self._occurrence_check(actor)
@@ -3558,6 +3577,56 @@ class SQLiteLedger:
         if write:
             self._handoff_writable()
             self._storage_capacity()
+
+    def _inbox_cursor(self, actor, filter_, anchor):
+        fields = ('inbox-order-v1', actor.principal_id, actor.workspace_id, actor.instance_id,
+                  self.store_epoch, filter_, anchor)
+        binding = sha256(json.dumps(fields, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
+        return base64.urlsafe_b64encode(f'{anchor}.{binding}'.encode()).decode().rstrip('=')
+
+    def _inbox_anchor(self, actor, filter_, after):
+        try:
+            if not re.fullmatch(r'[A-Za-z0-9_-]{1,256}', after):
+                raise ValueError()
+            raw = base64.b64decode(after + '=' * (-len(after) % 4), altchars=b'-_', validate=True).decode('ascii')
+            anchor = raw.split('.', 1)[0]
+            if len(anchor) != 36 or after != self._inbox_cursor(actor, filter_, anchor):
+                raise ValueError()
+        except ValueError:
+            raise LedgerError('inbox_cursor_stale') from None
+        return anchor
+
+    def inbox_view(self, actor, filter_, after, read_only):
+        self._effect_check(actor=actor)
+        if self._occurrences is not None:
+            self._occurrence_check(actor)
+            self._u2_check(actor)
+        with self._transaction(write=False):
+            anchor = self._inbox_anchor(actor, filter_, after) if after is not None else None
+            if anchor and (read_only if filter_ == 'decisions' else self._occurrences is None):
+                raise LedgerError('inbox_cursor_stale')
+            decisions = (
+                self._effects.inbox_decisions(actor, INBOX_LIMIT + 1, after=anchor)
+                if not read_only and filter_ in (None, 'decisions') else []
+            )
+            remaining = INBOX_LIMIT + 1 - len(decisions)
+            notice_state = {'results': 'available', 'acknowledged': 'acknowledged'}.get(filter_)
+            results = (
+                self._occurrences.inbox_results(actor, remaining, self._occurrence_report,
+                                                state=notice_state, after=anchor)
+                if self._occurrences is not None and remaining and filter_ != 'decisions' else []
+            )
+            items = (*decisions, *results)
+            has_more = len(items) > INBOX_LIMIT
+            if filter_ is None:
+                return InboxView(items=items[:INBOX_LIMIT], read_only=read_only, has_more=has_more)
+            next_after = None
+            if has_more:
+                last = items[INBOX_LIMIT - 1]
+                anchor = last.approval_id if last.kind == 'decision' else last.notice_id
+                next_after = self._inbox_cursor(actor, filter_, anchor)
+            return InboxPage(items=items[:INBOX_LIMIT], read_only=read_only, has_more=has_more,
+                             next_after=next_after)
 
     def effect_view(self, actor, responsibility_id):
         self._effect_check(actor=actor)

@@ -12,6 +12,7 @@ import type {
   SchemaResponsibilitySummary,
 } from '@/contracts/generated/api'
 import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
+import { stageResponsibilityDraft } from '@/lib/responsibility-draft'
 import { listPending } from '@/features/responsibilities/pending'
 import en from '@/locales/en/app.json'
 import zh from '@/locales/zh/app.json'
@@ -267,9 +268,12 @@ it.each(Object.keys(dictionaries))(
   'ships every reviewed lifecycle key and placeholder in %s',
   locale => {
     const expected = Object.keys(contract.en)
-    const additions = ['criteriaGroup', 'criterion', 'addCriterion', 'removeCriterion'].map(
-      key => 'responsibilities.' + key
-    )
+    const additions = [
+      'criteriaGroup', 'criterion', 'addCriterion', 'removeCriterion', 'draftAction', 'draftFromReply',
+      'draftUnavailable', 'sourceConversation', 'replyReference', 'trackingOnly', 'trackingReviewDescription',
+      'trackingWindow', 'checkingAcceptance', 'trackingAccepted', 'returnConversation', 'activityView',
+      'outputsView', 'overviewView', 'toolsView', 'detailNavigation', 'outputsUnavailable', 'updatedAt',
+    ].map(key => 'responsibilities.' + key)
     const entries = dictionaries[locale]
     expect(
       Object.keys(entries)
@@ -283,6 +287,10 @@ it.each(Object.keys(dictionaries))(
       )
       if (locale === 'en' || locale === 'zh')
         expect(entries[key]).toBe(contract[locale][key as keyof typeof contract.en])
+    }
+    for (const key of additions) {
+      expect(entries[key].trim()).not.toBe('')
+      expect(entries[key].match(/{{\w+}}/g) ?? []).toEqual(dictionaries.en[key].match(/{{\w+}}/g) ?? [])
     }
   }
 )
@@ -303,10 +311,10 @@ it.each(Object.keys(dictionaries))(
       name: dictionaries[locale]['responsibilities.formTitle'],
     })
     expect(
-      within(dialog).getByText(dictionaries[locale]['responsibilities.noExecution'])
+      within(dialog).getByText(dictionaries[locale]['responsibilities.trackingOnly'])
     ).toBeVisible()
     expect(
-      within(dialog).getByText(dictionaries[locale]['responsibilities.planningOnly'])
+      within(dialog).getByText(dictionaries[locale]['responsibilities.trackingReviewDescription'])
     ).toBeVisible()
     expect(
       within(dialog).getByRole('button', { name: dictionaries[locale]['responsibilities.accept'] })
@@ -341,6 +349,33 @@ it.each(Object.keys(dictionaries))(
     expect(Feed.all.every(feed => feed.closed)).toBe(true)
   }
 )
+
+it('opens an explicit Coworker reference without a write or persisted draft and accepts only reviewed fields', async () => {
+  window.history.replaceState(null, '', '/chat/session_a?dt_workspace=ws_test')
+  const href = stageResponsibilityDraft(
+    { principal: owner.principal, workspace: owner.workspace, proof: owner.reviewedContext! },
+    { sessionId: 'session_a', title: 'A reading conversation', reply: 'The selected coworker reply' },
+  )!
+  window.history.replaceState(null, '', href)
+  const http = server()
+  const view = page()
+  const dialog = await screen.findByRole('dialog', { name: text('responsibilities.formTitle') })
+  expect(window.location.search).toBe('?dt_workspace=ws_test')
+  expect(within(dialog).getByText('The selected coworker reply')).toBeInTheDocument()
+  expect(within(dialog).getByLabelText(text('responsibilities.outcomeLabel'))).toHaveValue('')
+  expect(http.posts).toHaveLength(0)
+  expect(JSON.stringify(sessionStorage)).not.toContain('The selected coworker reply')
+  fillDraft()
+  fireEvent.click(within(dialog).getByRole('button', { name: text('responsibilities.accept') }))
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith(
+    '/responsibilities?responsibility=' + parentId + '&view=overview&dt_workspace=ws_test',
+  ))
+  expect(http.posts).toHaveLength(1)
+  expect(JSON.stringify(http.posts)).not.toContain('The selected coworker reply')
+  expect(JSON.stringify(sessionStorage)).not.toContain('A reading conversation')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  view.unmount()
+})
 
 it('renders the waiting blocker, immutable accepted scope, version labels, and distinct history entries', async () => {
   const reasons = [

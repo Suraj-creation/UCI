@@ -14,19 +14,21 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import PartnerAvatar from "@/components/partners/PartnerAvatar";
+import { WorkspaceScopeLabel } from "@/components/workspaces/WorkspaceScopeLabel";
 import {
   useChatStateAdapter,
   type CompanionBinding,
 } from "@/features/chat/ChatStateAdapter";
 import type { LLMSelection } from "@/features/chat/model/protocol";
 import { availableFor } from "@/features/responsibilities/model";
-import { useAvailability } from "@/features/responsibilities/useAvailability";
+import { useAvailability, type Qualified } from "@/features/responsibilities/useAvailability";
 import type { AuthStatusState } from "@/hooks/useAuthStatus";
 import { useSpeechPlayback, type MediaLease } from "@/hooks/useSpeechPlayback";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { buildVisiblePath } from "@/lib/message-branches";
 import { randomUuid } from "@/lib/random-uuid";
 import { recoveryPrincipal } from "@/lib/recovery-principal";
+import { stageResponsibilityDraft } from "@/lib/responsibility-draft";
 import { activeWorkspaceId, scopedUrl } from "@/lib/workspace-scope";
 import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
@@ -135,17 +137,24 @@ const SPEECH_COPY: Record<string, string> = {
     "Voice configuration changed. Open the coworker again to refresh",
 };
 
-function TrackingLink({
+function TrackingActions({
   auth,
   principal,
   rawWorkspace,
+  createDraft,
+  canCarryReply,
 }: {
   auth: AuthStatusState;
   principal: string;
   rawWorkspace: string;
+  createDraft?: (gate: Qualified, carryReply: boolean) => Promise<boolean>;
+  canCarryReply: boolean;
 }) {
   const { t } = useTranslation();
   const { qualified } = useAvailability(auth, rawWorkspace);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const activating = useRef(false);
   if (
     !qualified ||
     !qualified.current() ||
@@ -154,28 +163,49 @@ function TrackingLink({
     !availableFor(qualified.availability, qualified.owner)
   )
     return null;
-  const availability = qualified.availability;
+  const gate = qualified;
+  const availability = gate.availability;
+  const canDraft = !availability.read_only && !!createDraft;
+  const current = () =>
+    gate.current() && recoveryPrincipal() === principal && activeWorkspaceId() === rawWorkspace &&
+    Date.parse((availability.read_only ? availability.inspection_until : availability.evaluation_expires_at) ?? "") > Date.now();
+  async function draft(carryReply: boolean) {
+    if (!createDraft || !canDraft || !current() || activating.current) return;
+    activating.current = true;
+    setFailed(false);
+    setBusy(true);
+    try {
+      if (!(await createDraft(gate, carryReply))) setFailed(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      activating.current = false;
+      setBusy(false);
+    }
+  }
   return (
-    <Link
-      href={scopedUrl("/responsibilities", rawWorkspace)}
-      className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:underline"
-      onClick={(event) => {
-        const until = Date.parse(
-          (availability.read_only
-            ? availability.inspection_until
-            : availability.evaluation_expires_at) ?? "",
-        );
-        if (
-          !qualified.current() ||
-          recoveryPrincipal() !== principal ||
-          activeWorkspaceId() !== rawWorkspace ||
-          !(until > Date.now())
-        )
-          event.preventDefault();
-      }}
-    >
-      {t("View tracked responsibilities")}
-    </Link>
+    <div className="space-y-1 border-t border-border pt-2">
+      {failed && <InlineAlert tone="warning">{t("responsibilities.draftUnavailable")}</InlineAlert>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {canDraft && (
+          <Button variant="secondary" className="min-h-11 whitespace-normal" disabled={busy} onClick={() => void draft(false)}>
+            {t("responsibilities.draftAction")}
+          </Button>
+        )}
+        {canDraft && canCarryReply && (
+          <Button variant="ghost" className="min-h-11 whitespace-normal" disabled={busy} onClick={() => void draft(true)}>
+            {t("responsibilities.draftFromReply")}
+          </Button>
+        )}
+        <Link
+          href={scopedUrl("/responsibilities", rawWorkspace)}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:underline"
+          onClick={(event) => { if (!current()) event.preventDefault(); }}
+        >
+          {t("View tracked responsibilities")}
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -201,6 +231,7 @@ function Panel({
   editorLive: (generation: number) => boolean;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const { access, auth, verify, minimize, dialogOwner } = host;
   const { principal, requestedWorkspace: rawWorkspace, workspace } =
     access.companion;
@@ -226,6 +257,33 @@ function Panel({
     !state.isStreaming
       ? latest
       : null;
+  const draftContext = useRef({ reply, sessionId: editor.sessionId, title: state.sessionTitle });
+  useLayoutEffect(() => {
+    draftContext.current = { reply, sessionId: editor.sessionId, title: state.sessionTitle };
+  }, [reply, editor.sessionId, state.sessionTitle]);
+  async function createDraft(gate: Qualified, carryReply: boolean) {
+    const chosen = draftContext.current;
+    const checked = await verify();
+    const proof = gate.owner.reviewedContext;
+    if (
+      !checked || !proof || !gate.current() || gate.availability.read_only ||
+      Date.parse(gate.availability.evaluation_expires_at ?? "") <= Date.now() ||
+      !editorLive(editor.generation) || window.location.pathname !== chatPath ||
+      chosen.sessionId !== draftContext.current.sessionId ||
+      (carryReply && (!chosen.sessionId || !chosen.reply || chosen.reply !== draftContext.current.reply))
+    ) return false;
+    const href = stageResponsibilityDraft(
+      { principal, workspace: rawWorkspace, proof },
+      chosen.sessionId ? {
+        sessionId: chosen.sessionId, title: chosen.title || t("New conversation"),
+        reply: carryReply ? chosen.reply?.content : undefined,
+      } : null,
+    );
+    if (!href) return false;
+    minimize();
+    router.push(href);
+    return true;
+  }
   const needsNative =
     state.submissionFailed ||
     state.lastTurnFailed ||
@@ -553,6 +611,9 @@ function Panel({
                 <p className="break-words text-sm font-semibold leading-5">
                   {state.sessionTitle || t("New conversation")}
                 </p>
+                <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  <WorkspaceScopeLabel workspace={rawWorkspace} />
+                </p>
                 {chatPath === null ? (
                   <p className="break-words text-xs leading-5 text-muted-foreground">
                     {t("Continue in the workspace conversation")}
@@ -730,16 +791,16 @@ function Panel({
                 {t(status)}
                 {model ? " · " + model.model_name : ""}
               </p>
-              {principal.startsWith("user:") &&
-              !auth.learningPolicy &&
-              !access.companion.learningRestricted ? (
-                <TrackingLink
-                  auth={auth}
-                  principal={principal}
-                  rawWorkspace={rawWorkspace}
-                />
-              ) : null}
             </div>
+            {principal.startsWith("user:") && !auth.learningPolicy && !access.companion.learningRestricted ? (
+              <TrackingActions
+                auth={auth}
+                principal={principal}
+                rawWorkspace={rawWorkspace}
+                createDraft={ordinary && chatPath && !state.isStreaming ? createDraft : undefined}
+                canCarryReply={!!(reply && editor.sessionId)}
+              />
+            ) : null}
           </div>
         )}
       </Dialog>
@@ -755,7 +816,6 @@ function Panel({
 export function CompanionConversation(): ReactElement | null {
   const host = useCompanionHost();
   const chat = useChatStateAdapter();
-  const router = useRouter();
   const pathname = usePathname() ?? "";
   const search = useSearchParams();
   const { requestedWorkspace: rawWorkspace, workspace } = host.access.companion;
@@ -844,13 +904,15 @@ export function CompanionConversation(): ReactElement | null {
   const consumed = useRef(false);
   useEffect(() => {
     if (!hinted || !routeReady || !destination || consumed.current) return;
+    const { pathname: livePath, search: liveSearch, hash } = window.location;
+    const params = new URLSearchParams(liveSearch);
+    if (livePath !== pathname || params.get("companion") !== "open") return;
     consumed.current = true;
-    const params = new URLSearchParams(window.location.search);
     params.delete("companion");
     const query = params.toString();
-    router.replace(pathname + (query ? "?" + query : ""), { scroll: false });
+    window.history.replaceState(null, "", livePath + (query ? "?" + query : "") + hash);
     if (!open) void requestOpen();
-  }, [hinted, routeReady, destination, open, requestOpen, router, pathname]);
+  }, [hinted, routeReady, destination, open, requestOpen, pathname]);
 
   // Own-BIND promotion: stage the exact original key, submission and editor
   // for the host that /chat/<id> will mount; adopt it there after reverifying.

@@ -900,6 +900,7 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
         listener = None
         close_effects_faults = None
         original_computer_open = None
+        original_computer_clean = None
         try:
             owner.command_with_metadata = submit_with_cut
             SQLiteLedger.command_result = lookup_with_cut
@@ -911,17 +912,36 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
                     setattr(SQLiteLedger, name, slowed(method))
             if n8:
                 from deeptutor.services.responsibility.computer_browser import _Pipe
+                from deeptutor.services.responsibility.computer_sandbox import SandboxError, SandboxJob
 
                 original_computer_open = _Pipe.open
+                original_computer_clean = SandboxJob.clean
                 gate = home / "n8-observe-step"
+                cleanup_cut = home / "n8-cut-cleanup-once"
 
                 def observed_open(pipe):
                     original_computer_open(pipe)
+                    try:
+                        with gate.open("r+b") as witness:
+                            witness.write(b"open")
+                    except FileNotFoundError:
+                        return
                     deadline = time.monotonic() + 75
                     while gate.is_file() and not pipe.cancelled() and time.monotonic() < deadline:
                         time.sleep(0.025)
 
+                def cut_cleanup(job):
+                    # The test arms this after the real job starts. stop() has
+                    # already terminated the job before it calls clean().
+                    try:
+                        cleanup_cut.unlink()
+                    except FileNotFoundError:
+                        original_computer_clean(job)
+                    else:
+                        raise SandboxError("injected_cleanup_unconfirmed")
+
                 _Pipe.open = observed_open
+                SandboxJob.clean = cut_cleanup
             await owner.start()
             if effects and not owner.effects_enabled:
                 print("Effects fixture unavailable", owner._reason, flush=True)
@@ -960,6 +980,7 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
                     close_effects_faults()
                 if original_computer_open is not None:
                     _Pipe.open = original_computer_open
+                    SandboxJob.clean = original_computer_clean
                 SQLiteLedger.command_result = lookup
                 if handoff:
                     for name, method in worker_methods.items():

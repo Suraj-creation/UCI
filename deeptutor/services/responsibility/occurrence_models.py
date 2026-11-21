@@ -14,6 +14,7 @@ from .models import (
     UtcTimestamp,
     UUID4String,
 )
+from .u2_models import U2Artifact
 
 GrantKind = Literal["named", "reusable"]
 SignalTrigger = Literal["event", "context"]
@@ -167,6 +168,10 @@ class NoticeView(StrictModel):
     fake: FakeNoticeView | None
 
 
+class OccurrenceReport(U2Artifact):
+    name: Literal['decision_report.md']
+
+
 class OccurrenceEntry(StrictModel):
     occurrence_id: UUID4String
     policy_revision: PositiveInteger
@@ -177,6 +182,7 @@ class OccurrenceEntry(StrictModel):
     reason: StrictStr | None
     run_id: UUID4String | None
     work_state: WorkState | None
+    report: OccurrenceReport | None
     notice: NoticeView | None
 
 

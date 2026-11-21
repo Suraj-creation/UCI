@@ -77,6 +77,7 @@ export function EffectReview({
   record,
   now,
   onRevise,
+  decisionOnly = false,
 }: {
   detail: EffectDetail
   controller: EffectsController
@@ -84,6 +85,7 @@ export function EffectReview({
   record: Summary
   now: number
   onRevise: () => void
+  decisionOnly?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const a = d.action,
@@ -223,7 +225,7 @@ export function EffectReview({
             <Button variant="secondary" disabled={!decision} onClick={() => act('reject')}>
               {t(P + 'rejectAction')}
             </Button>
-            {(!r || r.status !== 'pending' || expired || !r.review_context) && (
+            {!decisionOnly && (!r || r.status !== 'pending' || expired || !r.review_context) && (
               <Button
                 variant="secondary"
                 disabled={
@@ -272,7 +274,7 @@ export function EffectReview({
               {t(P + lookupKeys[l.state])} · {format(l.requested_at)}
             </p>
           ))}
-          {!d.historical && (
+          {!d.historical && !decisionOnly && (
             <>
               <Button
                 variant="secondary"
@@ -298,7 +300,7 @@ export function EffectReview({
           )}
         </section>
       )}
-      {!d.historical && (
+      {!d.historical && !decisionOnly && (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
             {!attempt && (

@@ -32,6 +32,15 @@ U2_WEB_CREATES = ("web/features/responsibilities/U2Section.tsx", "web/features/r
 N6_WEB_CREATES = ("web/features/responsibilities/OccurrencesSection.tsx", "web/features/responsibilities/occurrenceApi.ts")
 N7_WEB_CREATES = ("web/features/responsibilities/MemorySection.tsx", "web/features/responsibilities/memoryApi.ts")
 N8_WEB_CREATES = ("web/features/responsibilities/ComputerSection.tsx", "web/features/responsibilities/computerApi.ts")
+COWORKER_WEB_CREATES = (
+    "web/components/workspaces/WorkspaceScopeLabel.tsx",
+    "web/features/responsibilities/EffectRevisionDiff.tsx",
+    "web/features/responsibilities/Inbox.tsx",
+    "web/lib/responsibility-draft.ts",
+    "web/tests/responsibility-draft.spec.ts",
+    "web/tests/responsibility-effect-diff.spec.tsx",
+    "web/tests/responsibility-inbox.spec.tsx",
+)
 OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
 # Optional explicit browser location for hosts without the pinned Playwright build.
 BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
@@ -190,7 +199,8 @@ def approved_creates():
     # exist reach the projection even while untracked. No untracked-tree scan.
     rows = [row for inventory in (INVENTORY, HANDOFF_INVENTORY, ACCOUNTING_INVENTORY, EFFECTS_INVENTORY)
             for row in json.loads(inventory.read_text(encoding="utf-8"))["files"]]
-    found = [Path(path) for path in (*U2_WEB_CREATES, *N6_WEB_CREATES, *N7_WEB_CREATES, *N8_WEB_CREATES)
+    found = [Path(path) for path in (*U2_WEB_CREATES, *N6_WEB_CREATES, *N7_WEB_CREATES, *N8_WEB_CREATES,
+                                    *COWORKER_WEB_CREATES)
              if os.path.lexists(ROOT / path)]
     for row in rows:
         path = Path(row["path"])
@@ -209,7 +219,8 @@ def project_files(env, full=False):
                    "i18n", "lib", "locales", "public", "shared", "types", "vendor"}
     files = {"next-env.d.ts", "next.config.js", "package.json", "package-lock.json",
              "postcss.config.js", "proxy.ts", "tailwind.config.js", "tsconfig.json",
-             "scripts/dev.mjs", "scripts/compact-locale-loader.cjs", "scripts/next-type-includes.mjs"}
+             "scripts/dev.mjs", "scripts/build.mjs", "scripts/copy-pdfjs-assets.mjs",
+             "scripts/compact-locale-loader.cjs", "scripts/next-type-includes.mjs"}
     tracked = subprocess.check_output(["git", "ls-files", "-z", *(() if full else ("--", "web"))],
                                       cwd=ROOT, env=env)
     candidates = [Path(os.fsdecode(entry)) for entry in tracked.split(b"\0") if entry]
@@ -922,8 +933,9 @@ class U2Controls:
 
 
 def browser(python, env, home, companion=False, handoff=False, accounting=False, effects=False, u2=False, *,
-            n6=False, n7=False, n8=False, continuity=False):
+            n6=False, n7=False, n8=False, continuity=False, companion_dev=False, packaged_browser=False):
     browser_cache = None
+    packaged = packaged_browser or (companion and not companion_dev)
     n7 = n7 or n8
     n6 = n6 or n7
     if n6:
@@ -1043,28 +1055,66 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             raise RuntimeError("Owner changed the declared profile or failed to initialize")
         (evidence / "profile-ready.json").write_bytes(marker.read_bytes())
         ready = digest(marker)
-        # The cold webpack worker competes with Chromium on an 8 GiB test
-        # host. Limit only its V8 heap; never inherit caller Node flags. The
-        # companion routes (/chat, /settings, /memory) exceed 1536 MiB in one worker.
-        heap = 3072 if companion else 1536
-        print(f"Next dev worker heap cap: {heap} MiB", flush=True)
+        # Limit the frontend V8 heap and never inherit caller Node flags. The
+        # companion routes (/chat, /settings, /memory) exceed 1536 MiB in webpack.
+        heap = 3072 if companion or packaged else 1536
+        print(f"Next {'packaged' if packaged else 'development'} heap cap: {heap} MiB", flush=True)
         next_env = dict(env, **overrides, NODE_OPTIONS=f"--max-old-space-size={heap}",
                         DEEPTUTOR_API_BASE_URL=backend_base,
                         NEXT_PUBLIC_API_BASE=backend_base, BACKEND_PORT=str(backend_port))
-        if companion or effects or continuity:
-            # No network at all: an empty mock table makes next/font skip its Google
-            # Fonts download and use the fallback font.
+        if packaged or companion or effects or continuity:
+            # Supply local fallbacks to the production font loader. Development
+            # already uses local fallbacks when the mock table is empty.
             offline_fonts = home / "offline-fonts.cjs"
-            offline_fonts.write_text("module.exports = {};\n", encoding="utf-8")
+            responses = {}
+            if packaged:
+                responses = {
+                    "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap":
+                        "@font-face { font-family: 'Geist'; src: local('Arial'); }",
+                    "https://fonts.googleapis.com/css2?family=Lora:wght@400..700&display=swap":
+                        "@font-face { font-family: 'Lora'; src: local('Georgia'); }",
+                }
+            offline_fonts.write_text(f"module.exports = {json.dumps(responses)};\n", encoding="utf-8")
             next_env["NEXT_FONT_GOOGLE_MOCKED_RESPONSES"] = str(offline_fonts)
-        frontend, _ = stack.enter_context(process_tree([node_binary(), "scripts/dev.mjs", "--webpack", "--hostname", "127.0.0.1",
-                          "--port", frontend_port], next_env, evidence / "next.log", "next", project))
+        if packaged:
+            build_log = evidence / "next-build.log"
+            with process_tree([node_binary(), "scripts/build.mjs"], next_env, build_log,
+                              "next-build", project) as (build, _):
+                if build.wait(timeout=900):
+                    raise RuntimeError(f"Packaged frontend build failed. Inspect {build_log}")
+            dist = project / overrides["DEEPTUTOR_NEXT_DIST_DIR"]
+            runtime = dist / "standalone"
+            (evidence / "next-runtime.json").write_text(json.dumps({
+                "mode": "packaged", "build_id": (dist / "BUILD_ID").read_text().strip(),
+                "server_sha256": digest(runtime / "server.js"), "fonts": "local fixture fallbacks",
+            }, indent=2), encoding="utf-8")
+            frontend_env = dict(next_env, HOSTNAME="127.0.0.1", PORT=str(frontend_port))
+            frontend_cmd = [node_binary(), "server.js"]
+        else:
+            runtime = project
+            frontend_env = next_env
+            frontend_cmd = [node_binary(), "scripts/dev.mjs", "--webpack", "--hostname", "127.0.0.1",
+                            "--port", frontend_port]
+        frontend, _ = stack.enter_context(process_tree(frontend_cmd, frontend_env, evidence / "next.log",
+                                                       "next", runtime))
 
         wait_instance(frontend_base, fixture["instance"], backend, home, frontend)
-        warm_pages(frontend_base, fixture, [
-            "/chat?dt_workspace=" + fixture["workspaces"][0], "/settings", "/memory",
-                "/responsibilities?dt_workspace=" + fixture["workspaces"][0]] if companion else None,
-                login_timeout=60 if n6 or continuity else 15)
+        companion_routes = None
+        if companion_dev:
+            # Measure the handoff after the exact source and destination routes
+            # compile. Warming /settings alone leaves its [section] route cold.
+            scope = fixture["workspaces"][0]
+            companion_routes = [
+                "/chat?dt_workspace=" + scope,
+                "/settings/general?dt_workspace=" + scope,
+                "/profile?dt_workspace=" + scope,
+                "/chat?companion=open&dt_workspace=" + scope,
+                "/memory",
+                "/responsibilities?dt_workspace=" + scope,
+            ]
+        if not packaged:
+            warm_pages(frontend_base, fixture, companion_routes,
+                       login_timeout=60 if companion or n6 or continuity else 15)
         if u2 and not n8:
             controls = U2Controls(python, home)
             stack.callback(controls.close)
@@ -1325,9 +1375,17 @@ def main():
                    required=True)
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
+    p.add_argument("--companion-dev", action="store_true",
+                   help="Use Next development mode instead of the packaged companion browser runtime")
+    p.add_argument("--packaged-browser", action="store_true",
+                   help="Use the packaged frontend in the n6-browser phase")
     a = p.parse_args()
     if a.check and a.phase != "contracts":
         p.error("--check applies to the contracts phase")
+    if a.companion_dev and a.phase != "companion-browser":
+        p.error("--companion-dev applies to the companion-browser phase")
+    if a.packaged_browser and a.phase != "n6-browser":
+        p.error("--packaged-browser applies to the n6-browser phase")
     python = qualified_interpreter(a.qualified_python)
     if a.phase == "handoff" or a.phase in HANDOFF_PHASES:
         # `handoff` runs every Slice 2 group in order, each in its own fresh home.
@@ -1383,7 +1441,7 @@ def main():
         elif a.phase == "u2-browser":
             browser(python, env, home, u2=True)
         elif a.phase == "n6-browser":
-            browser(python, env, home, n6=True)
+            browser(python, env, home, n6=True, packaged_browser=a.packaged_browser)
         elif a.phase == "n7-browser":
             browser(python, env, home, n7=True)
         elif a.phase == "n8-native":
@@ -1394,7 +1452,7 @@ def main():
         elif a.phase == "continuity-browser":
             browser(python, env, home, continuity=True)
         else:
-            browser(python, env, home, a.phase == "companion-browser")
+            browser(python, env, home, a.phase == "companion-browser", companion_dev=a.companion_dev)
 
 
 if __name__ == "__main__":

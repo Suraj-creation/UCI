@@ -184,6 +184,12 @@ The fresh evaluation profile can pin `data/system/aven-memory/memory.json` to it
 
 The existing U2 artifact identity is the producing run plus filename and digest. The original download uses the same ledger and sees withdrawal atomically. N7 clears its own dependent reviews and memory versions when the owner withdraws a source. The N5 version bytes and N6 operational history remain available to integrity and recovery checks. The local inspection cut is internal to the owner and can be opened only against the exact current ledger and holder. An inspection image cannot start a normal owner. See the [N7 design](../../egm/persistent-personal-agent/implementation/slice_07_design.md).
 
+The occurrence view binds a complete U2 run to its occurrence, account, workspace, parent and immutable scope version. It checks the report through the original U2 artifact access path in the same read transaction and checks the manifest against the notice digest when a notice exists. Withdrawal yields an empty report manifest while notice and work history remain visible.
+
+## Scoped Inbox projection
+
+The owner runs the Inbox through the native reviewed account and workspace gate and one read-only ledger transaction. Level 4 projects current prepared effect approvals by joining the canonical parent, intent, action, permission and approval versions. Level 6 adds available and acknowledged occurrence notices tied to the completed scope and run. The projection reuses linked occurrence eligibility and scoped artifact verification. It joins the authoritative rows without opening parent routes or loading action payloads for the list. The IDs and revisions come from existing records, with no additional write or schema migration required.
+
 ## Level 8 Windows computer evaluation
 
 `computer_config.py` pins the fresh level-8 store to the level-7 binding and the qualified Chromium image. `computer_store.py` reserves and settles steps through the existing owner and shared accounting views. Parent-control fencing commits in the parent transaction. `computer_owner.py` schedules the fixed browser recipe and reconciles the original job ID. Its external process thread has no SQLite connection and guards OS resume and browser input through G.

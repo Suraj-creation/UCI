@@ -141,8 +141,13 @@ async def test_occurrence_download_and_ack_are_evidence_until_exact_promotion(oc
     await complete_work(surface.owner, work['run_id'])
     [work] = (await wait_view(surface, occurrences, headers, lambda value: bool(value['occurrences'][0]['notice'])))['occurrences']
     report = parent + '/u2/' + work['run_id'] + '/artifacts/decision_report.md'
-    assert (await client.get(report, headers=headers)).status_code == 200
+    download = await client.get(report, headers=headers)
+    assert download.status_code == 200
+    assert work['report'] == dict(name='decision_report.md', sha256=work['notice']['digest'],
+                                  bytes=len(download.content))
     await post(surface, occurrences, headers, occurrence_command(record, 'acknowledge', notice_id=work['notice']['notice_id']))
+    [acknowledged] = (await read(client, occurrences, headers))['occurrences']
+    assert acknowledged['notice']['state'] == 'acknowledged'
     view = await read(client, path, headers)
     assert view['memories'] == [] and view['reviews'] == []
     source = dict(kind='notice', run_id=work['run_id'], name='decision_report.md',
@@ -203,8 +208,27 @@ async def test_occurrence_download_and_ack_are_evidence_until_exact_promotion(oc
 
     artifact = dict(kind='artifact', run_id=source['run_id'], name=source['name'], sha256=source['sha256'])
     await send(client, path, headers, proposal('Another reading observation.', source=artifact))
+    u2_history = parent + '/u2/' + work['run_id'] + '?delivery=current'
+    published = (await read(client, u2_history, headers))['artifacts']
+    comparison = next(row for row in published if row['name'] == 'comparison.csv')
+    await send(client, path, headers, command('withdraw', source=dict(
+        kind='artifact', run_id=work['run_id'], name=comparison['name'], sha256=comparison['sha256'],
+    )))
+    assert (await read(client, occurrences, headers))['occurrences'] == [acknowledged]
+    assert (await client.get(report, headers=headers)).status_code == 200
     await send(client, path, headers, command('withdraw', source=artifact))
     assert (await client.get(report, headers=headers)).status_code == 404
+    [withdrawn] = (await read(client, occurrences, headers))['occurrences']
+    assert withdrawn == {**acknowledged, 'report': None}
+    [result] = (await read(client, 'inbox', headers))['items']
+    assert result['notice_id'] == acknowledged['notice']['notice_id']
+    assert result['acknowledged_at'] == acknowledged['notice']['acknowledged_at']
+    assert result['report'] is None
+    current = await read(client, u2_history, headers)
+    assert {row['name'] for row in current['artifacts']} == {'sources.jsonl', 'verification.md'}
+    assert current['verification']['delivery'] == 'owner_download_partial'
+    other_headers = await reviewed(client, surface.headers[1])
+    assert (await client.get(occurrences, headers=other_headers)).status_code == 404
     assert not await recall(client, path, headers, 'compared')
     view = await read(client, path, headers)
     assert view['reviews'] == [] and view['memories'][0]['text'] is None
@@ -214,7 +238,15 @@ async def test_occurrence_download_and_ack_are_evidence_until_exact_promotion(oc
     tombstone_cut = await owner_thread(surface, lambda ledger: ledger.capture_memory_cut())
     restored = await inspect(tombstone_cut)
     assert restored.memories[0].state == 'withdrawn' and restored.memories[0].text is None
+    for row in current['artifacts']:
+        await send(client, path, headers, command('withdraw', source=dict(
+            kind='artifact', run_id=work['run_id'], name=row['name'], sha256=row['sha256'],
+        )))
     await surface.restart()
+    assert (await read(client, occurrences, headers))['occurrences'] == [withdrawn]
+    current = await read(client, u2_history, headers)
+    assert current['verification']['delivery'] == 'owner_download_withdrawn'
+    assert not current['artifacts']
     with pytest.raises(LedgerError, match='memory_cut_unavailable'):
         await inspect(tombstone_cut)
 

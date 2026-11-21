@@ -449,6 +449,7 @@ async def test_worker_signature_headers_refused_on_user_routes(tmp_path, registe
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         for path in (
             "/api/responsibilities/v1/snapshot",
+            "/api/responsibilities/v1/inbox",
             f"/api/responsibilities/v1/responsibilities/{uuid.uuid4()}/planning-handoff",
         ):
             response = await client.get(path, headers=headers)

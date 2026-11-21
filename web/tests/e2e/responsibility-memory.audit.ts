@@ -333,8 +333,18 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
   const originalUrl = await native(parent + '/u2/' + run + '/artifacts/decision_report.md')
   expect(originalUrl.status()).toBe(mobile ? 200 : 404)
   if (!mobile) {
-    await expect(page.getByText('Some downloads were withdrawn.', { exact: true })).toBeVisible({ timeout: 25_000 })
+    const partial = page.getByText('Some downloads were withdrawn.', { exact: true })
+    const readFailed = page.getByText('The U2 study could not be loaded.', { exact: true })
+    await expect(partial.or(readFailed)).toBeVisible({ timeout: 25_000 })
     await expect(button('Download decision_report.md')).toHaveCount(0)
+    if (await readFailed.isVisible()) {
+      // Access invalidation already hid the links. Refresh the scoped read;
+      // the browser must never repeat the committed withdrawal to recover it.
+      await expect(button('Download comparison.csv')).toHaveCount(0)
+      await button('Refresh U2').click()
+      console.log(JSON.stringify({ project: info.project.name, refreshedAfterWithdrawal: true }))
+    }
+    await expect(partial).toBeVisible({ timeout: 25_000 })
     await expect(button('Download comparison.csv')).toBeEnabled()
     await expect(page.getByText(/Mechanical checks/)).toBeVisible()
   }

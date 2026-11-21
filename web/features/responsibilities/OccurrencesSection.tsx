@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
 import { Button, Dialog, Field, InlineAlert, StatusChip } from '@/shared/ui'
+import { ReadFailure } from './api'
 import { useEffectsStrings } from './effectsStrings'
 import type { Summary } from './model'
 import {
@@ -24,6 +25,7 @@ import {
   type Schedule,
 } from './occurrenceApi'
 import { newId } from './pending'
+import { artifactAccessChanged } from './stream'
 import type { Qualified } from './useAvailability'
 
 type Props = {
@@ -31,9 +33,11 @@ type Props = {
   record: Summary
   readCurrent: boolean
   writeDisabled: boolean
+  focus?: { occurrence: string; notice: string }
 }
 type Read =
-  { kind: 'loading' | 'hidden' | 'failed' | 'mismatch' } | { kind: 'ready'; view: OccurrencesView }
+  | { kind: 'loading' | 'hidden' | 'failed' | 'mismatch' }
+  | { kind: 'ready'; view: OccurrencesView; accessRevision: number }
 type Review = {
   view: OccurrencesView
   command: OriginalOccurrenceCommand['command']
@@ -69,7 +73,7 @@ export default function OccurrencesSection(props: Props) {
   return <OccurrencesPanel key={key} {...props} />
 }
 
-function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
+function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: Props) {
   const { owner, current, availability } = gate
   const { responsibility_id: id, scope_version: scope, control_version: control } = record
   const epoch = availability.store_epoch
@@ -77,8 +81,12 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
   const stringsReady = useEffectsStrings()
   const lifetime = useRef<AbortController | null>(null)
   const request = useRef<AbortSignal | null>(null)
+  const reportDownload = useRef<AbortController | null>(null)
   const freshness = useRef(0)
+  const readSequence = useRef(0)
+  const accessRevision = useRef(0)
   const [read, setRead] = useState<Read>({ kind: 'loading' })
+  const [reportAccess, setReportAccess] = useState<'current' | 'checking' | 'failed'>('checking')
   const [original, setOriginal] = useState<OriginalOccurrenceCommand | null>(null)
   const [storageFailed, setStorageFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -87,21 +95,28 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
 
   const live = useCallback((signal: AbortSignal) => !signal.aborted && current(), [current])
   const hide = useCallback(() => {
+    readSequence.current += 1
+    freshness.current += 1
     setRead({ kind: 'hidden' })
     setOriginal(null)
     setReview(null)
   }, [])
   const load = useCallback(
-    async (signal: AbortSignal) => {
+    async (signal: AbortSignal, preserveHistory = false) => {
+      const sequence = ++readSequence.current
+      const revision = accessRevision.current
+      const currentRead = () =>
+        live(signal) && sequence === readSequence.current && revision === accessRevision.current
       try {
         const view = await readOccurrences(owner, id, signal)
-        if (!live(signal)) return
+        if (!currentRead()) return
         if (!view) {
           hide()
           return
         }
         const matches = view.scope_version === scope && view.control_version === control
-        setRead(matches ? { kind: 'ready', view } : { kind: 'mismatch' })
+        setRead(matches ? { kind: 'ready', view, accessRevision: revision } : { kind: 'mismatch' })
+        setReportAccess('current')
         try {
           const saved = occurrenceStorage(owner, epoch, id).read()
           setOriginal(saved)
@@ -111,9 +126,12 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
           setStorageFailed(true)
         }
       } catch (error) {
-        if (!live(signal)) return
+        if (!currentRead()) return
         if (occurrenceAccessDenied(error)) hide()
-        else setRead({ kind: 'failed' })
+        else {
+          setReportAccess('failed')
+          setRead(previous => preserveHistory && previous.kind === 'ready' ? previous : { kind: 'failed' })
+        }
       }
     },
     [control, epoch, hide, id, live, owner, scope]
@@ -123,6 +141,7 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
     const abort = new AbortController()
     lifetime.current = abort
     setRead({ kind: 'loading' })
+    setReportAccess('checking')
     setBusy(false)
     setReview(null)
     setOriginal(null)
@@ -133,13 +152,30 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
       abort.abort()
       hide()
     }
+    let checking = false
+    const changed = async (event: Event) => {
+      if (!live(abort.signal) || (event as CustomEvent).detail !== owner.reviewedContext) return
+      accessRevision.current += 1
+      reportDownload.current?.abort()
+      setReportAccess('checking')
+      if (checking) return
+      checking = true
+      let revision: number
+      do {
+        revision = accessRevision.current
+        await load(abort.signal, true)
+      } while (live(abort.signal) && revision !== accessRevision.current)
+      checking = false
+    }
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
+    window.addEventListener(artifactAccessChanged, changed)
     void load(abort.signal)
     return () => {
       abort.abort()
       window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
+      window.removeEventListener(artifactAccessChanged, changed)
     }
-  }, [current, hide, load])
+  }, [current, hide, live, load, owner.reviewedContext])
 
   useLayoutEffect(() => {
     freshness.current += 1
@@ -183,7 +219,8 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
     await load(signal)
   }
 
-  if (!stringsReady || !current() || read.kind === 'loading' || read.kind === 'hidden') return null
+  if (!stringsReady || !current() || read.kind === 'loading') return null
+  if (read.kind === 'hidden') return focus ? <InlineAlert tone="warning">{t('responsibilitiesInbox.selectedResultUnavailable')}</InlineAlert> : null
   const view = read.kind === 'ready' ? read.view : null
   const inspection = availability.read_only || !!view?.read_only
   const evaluationDeadline = Date.parse(availability.evaluation_expires_at ?? '')
@@ -271,12 +308,19 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
   }
 
   function download(row: Occurrence) {
-    if (!readCurrent || busy) return
+    const access = accessRevision.current
+    if (
+      !readCurrent || busy || reportAccess !== 'current' || !row.report ||
+      read.kind !== 'ready' || read.accessRevision !== access
+    ) return
     void work(async signal => {
       const revision = freshness.current
-      const stillCurrent = () => live(signal) && freshness.current === revision
+      const stillCurrent = () =>
+        live(signal) && freshness.current === revision && accessRevision.current === access
+      const abort = new AbortController()
+      reportDownload.current = abort
       try {
-        const blob = await readOccurrenceReport(owner, id, row, signal)
+        const blob = await readOccurrenceReport(owner, id, row, AbortSignal.any([signal, abort.signal]))
         if (!stillCurrent()) return
         const href = URL.createObjectURL(blob)
         const link = document.createElement('a')
@@ -292,24 +336,43 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
       } catch (error) {
         if (!stillCurrent()) return
         if (occurrenceAccessDenied(error)) hide()
-        else setFeedback('downloadFailed')
+        else if (error instanceof ReadFailure && error.status === 404) {
+          accessRevision.current += 1
+          setReportAccess('checking')
+          await load(signal, true)
+        } else setFeedback('downloadFailed')
+      } finally {
+        if (reportDownload.current === abort) reportDownload.current = null
       }
     })
   }
 
   const title = t(prefix + 'title')
   const policy = view?.policy
+  const rows = view?.occurrences.filter(row => !focus || (
+    row.occurrence_id === focus.occurrence && row.notice?.notice_id === focus.notice &&
+    (row.notice.state === 'available' || row.notice.state === 'acknowledged')
+  )) ?? []
   return (
     <section className="min-w-0 space-y-3 border-t border-border pt-5" aria-label={title}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className={PAGE_SECTION_TITLE_CLASS}>{title}</h3>
-        <Button variant="secondary" disabled={busy} onClick={() => void work(load)}>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => void work(signal => load(signal, reportAccess !== 'current'))}
+        >
           {t(prefix + 'refresh')}
         </Button>
       </div>
       {inspection && <InlineAlert>{t(prefix + 'inspection')}</InlineAlert>}
       {read.kind === 'failed' && (
         <InlineAlert tone="warning">{t(prefix + 'readFailed')}</InlineAlert>
+      )}
+      {view?.occurrences.some(row => row.work_state === 'complete') && reportAccess !== 'current' && (
+        <InlineAlert tone={reportAccess === 'failed' ? 'warning' : 'info'}>
+          {t(prefix + (reportAccess === 'failed' ? 'reportReadFailed' : 'reportChecking'))}
+        </InlineAlert>
       )}
       {(read.kind === 'mismatch' || !readCurrent) && (
         <InlineAlert tone="warning">{t(prefix + 'stale')}</InlineAlert>
@@ -347,6 +410,7 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
       )}
       {view && readCurrent && (
         <>
+          {!focus && <>
           <p className="text-sm text-muted-foreground">{t(prefix + 'description')}</p>
           <dl className="space-y-1 text-sm">
             <TimeFact label={t(prefix + 'observed')} value={view.observed_at} />
@@ -423,18 +487,19 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled }: Props) {
             </>
           )}
           <h4 className="text-sm font-semibold">{t(prefix + 'history')}</h4>
-          {!view.occurrences.length && <p className="text-sm">{t(prefix + 'empty')}</p>}
+          </>}
+          {!rows.length && <p className="text-sm">{t(focus ? 'responsibilitiesInbox.selectedResultUnavailable' : prefix + 'empty')}</p>}
           <ol className="divide-y divide-border">
-            {view.occurrences.map(row => (
+            {rows.map(row => (
               <OccurrenceRow
                 key={JSON.stringify([row.occurrence_id, view.fake_targets])}
                 row={row}
-                targets={view.fake_targets}
+                targets={focus ? [] : view.fake_targets}
                 inspection={inspection}
                 writable={canSubmit}
                 busy={busy}
                 submit={submit}
-                download={download}
+                download={reportAccess === 'current' ? download : undefined}
               />
             ))}
           </ol>
@@ -754,7 +819,7 @@ function OccurrenceRow({
   writable: boolean
   busy: boolean
   submit: (action: OccurrenceAction) => void
-  download: (row: Occurrence) => void
+  download?: (row: Occurrence) => void
 }) {
   const { t } = useTranslation()
   const [selection, setSelection] = useState('')
@@ -773,10 +838,13 @@ function OccurrenceRow({
         {t(prefix + row.trigger)} · {t(prefix + 'revision', { revision: row.policy_revision })}
       </p>
       {row.reason && <p className="break-words">{row.reason}</p>}
-      {row.run_id && row.work_state === 'complete' && (
+      {row.report && download && (
         <Button variant="secondary" disabled={busy} onClick={() => download(row)}>
           {t(prefix + 'download')}
         </Button>
+      )}
+      {row.run_id && row.work_state === 'complete' && !row.report && download && (
+        <p className="text-muted-foreground">{t(prefix + 'reportWithdrawn')}</p>
       )}
       {notice && (
         <div className="space-y-2">

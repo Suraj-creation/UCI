@@ -4,12 +4,12 @@ import type { SchemaAvailability } from '@/contracts/generated/api'
 import type { AuthStatusState } from '@/hooks/useAuthStatus'
 import { fetchAuthStatus } from '@/lib/auth'
 import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
+import { RESPONSIBILITY_AVAILABILITY_CHANGED as AVAILABILITY_EVENT } from '@/lib/responsibility-draft'
 import { activeWorkspaceId } from '@/lib/workspace-scope'
 import { readAvailability } from './api'
 import { availableFor, reviewedContext, type BrowserOwner } from './model'
 import { watchPendingOwner, clearOtherPrincipals } from './pending'
 
-const AVAILABILITY_EVENT = 'deeptutor:responsibility-availability'
 function subscribePrincipal(fn: () => void) {
   window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, fn)
   return () => window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, fn)

@@ -4,7 +4,7 @@ import asyncio
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.routing import APIRoute
@@ -21,6 +21,7 @@ from deeptutor.services.responsibility.access import AccessError
 from deeptutor.services.responsibility.accounting_models import ResponsibilityAccountingView
 from deeptutor.services.responsibility.effects_models import CombinedAccountingView
 from deeptutor.services.responsibility.handoff_models import PlanningHandoffView
+from deeptutor.services.responsibility.inbox_models import InboxFilter, InboxPage, InboxView
 from deeptutor.services.responsibility.models import (
     MAX_INTEGER,
     Availability,
@@ -67,6 +68,7 @@ _STATUS = {
     "u2_work_in_progress": 409,
     "u2_budget_unavailable": 409,
     "request_conflict": 409,
+    "inbox_cursor_stale": 409,
     "snapshot_required": 409,
     "invalid_request": 422,
     "invalid_history_bounds": 422,
@@ -145,7 +147,7 @@ class ResponsibilityRoute(APIRoute):
 
         context_required = (self.operation_id or "").startswith((
             "responsibility_v1_u2_", "responsibility_v1_occurrence_", "responsibility_v1_memory_",
-            "responsibility_v1_computer_",
+            "responsibility_v1_computer_", "responsibility_v1_inbox_",
         ))
         if context_required or self.operation_id in {
             "responsibility_v1_commands_post", "responsibility_v1_command_get",
@@ -342,6 +344,18 @@ async def get_command(request: Request, command_id: UUID4String, actor=Depends(_
 @router.get("/snapshot", operation_id="responsibility_v1_snapshot_get", response_model=Snapshot)
 async def snapshot(request: Request, actor=Depends(_actor)):
     return await _container(request).responsibility_owner.snapshot(actor, _reviewed_context(request))
+
+
+@router.get("/inbox", operation_id="responsibility_v1_inbox_get", response_model=InboxPage | InboxView)
+async def inbox(
+    request: Request,
+    filter_: Annotated[InboxFilter | None, Query(alias="filter")] = None,
+    after: Annotated[str | None, Query(max_length=256)] = None,
+    actor=Depends(_actor),
+):
+    if after is not None and filter_ is None:
+        return _error("invalid_request", "not_applied")
+    return await _container(request).responsibility_owner.inbox(actor, _reviewed_context(request), filter_, after)
 
 
 def _query_integer(value):
