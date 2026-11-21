@@ -76,9 +76,9 @@ export default function ContinueCard({ workspace, principal }: { workspace: stri
                   {item.kind === 'question' && <StatusChip tone="warning">{t('continue.waiting')}</StatusChip>}
                   {item.kind === 'decision' && <StatusChip tone="warning">{t('continue.decision')}</StatusChip>}
                   {item.kind === 'work' && <StatusChip tone="neutral">{t('responsibilities.' + (item.status === 'waiting' ? 'waitingExecutorUnavailable' : item.status))}</StatusChip>}
-                  {item.section && item.section !== 'overview' ? t('studyReview.' + item.section)
-                    : item.kept && !isReview ? t('continue.savedMessage') : null}
-                  {item.revision != null && item.status !== 'withdrawn' && t('studyReview.revision', { revision: item.revision })}
+                  {item.section && item.section !== 'overview' ? <span>{t('studyReview.' + item.section)}</span>
+                    : item.kept && !isReview ? <span>{t('continue.savedMessage')}</span> : null}
+                  {item.revision != null && item.status !== 'withdrawn' && <span>{t('studyReview.revision', { revision: item.revision })}</span>}
                   <ReviewDate value={item.updated_at} />
                 </div>
                 {item.place_changed && <p className="text-xs text-muted-foreground">{t('continue.placeChanged')}</p>}

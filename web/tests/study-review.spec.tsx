@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ChatStudyReview from '@/features/study-review/ChatStudyReview'
 import StudyReviewInbox from '@/features/study-review/StudyReviewInbox'
 import StudyReviewResultPage from '@/features/study-review/StudyReviewResultPage'
+import ContinueCard from '@/features/continue/ContinueCard'
 import { reviewHref, reviewTarget, selectedMessageIds } from '@/features/study-review/model'
 import { invalidateStudyReviews } from '@/features/study-review/useStudyReview'
 import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
@@ -68,6 +69,18 @@ it('uses the same canonical revision link from the original Chat and Inbox Ready
   const inboxLink = await within(inbox).findByRole('link', { name: 'Open review' })
   expect(chatLink).toHaveAttribute('href', reviewHref(metadata, scope.workspace))
   expect(inboxLink.getAttribute('href')).toEqual(chatLink.getAttribute('href'))
+})
+
+it('shows the saved review section and revision as separately readable metadata', async () => {
+  const href = reviewHref(metadata, scope.workspace, 'practice')
+  fetch.mockResolvedValue(Response.json({ items: [
+    { ...metadata, href, kind: 'review', section: 'practice', kept: true },
+  ] }))
+  render(<ContinueCard workspace={scope.workspace} principal={scope.principal} />)
+  const list = await screen.findByRole('region', { name: /^Continue$/ })
+  expect(within(list).getByText('Practice', { exact: true })).toBeVisible()
+  expect(within(list).getByText('Revision 2', { exact: true })).toBeVisible()
+  expect(within(list).getByRole('link', { name: 'Open review — Light reactions' })).toHaveAttribute('href', href)
 })
 
 it('pins the selected source at approval and resends the original command only after a scoped missing receipt', async () => {

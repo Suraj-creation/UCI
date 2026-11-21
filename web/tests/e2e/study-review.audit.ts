@@ -78,7 +78,11 @@ test.use({ locale: 'en-US', serviceWorkers: 'block' })
 test('Continue restores Coworker and a private review across signed-in browsers', async ({
   baseURL, browser, context, page, request,
 }, info) => {
-  test.setTimeout(300_000)
+  const timeoutSeconds = Number(process.env.DEEPTUTOR_EVAL_STUDY_REVIEW_BROWSER_TIMEOUT_SECONDS ?? 300)
+  if (!Number.isSafeInteger(timeoutSeconds) || timeoutSeconds <= 0) {
+    throw Error('The study review browser timeout must be a positive number of seconds')
+  }
+  test.setTimeout(timeoutSeconds * 1000)
   const home = process.env.DEEPTUTOR_HOME
   if (!home || !basename(home).startsWith('aven-evaluation-') ||
       readFileSync(join(home, '.evaluation-owner'), 'utf8') !== basename(home) || !baseURL) {
