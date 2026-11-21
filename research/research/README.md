@@ -40,7 +40,7 @@ This research package maps what personal agents can do, how a person sets up and
 | [Sources and evidence](sources-and-evidence.md) | Decisive official sources, public pins, verification methods and unresolved conflicts. |
 | [Next-generation capabilities](next-generation-capabilities.md) | Published research and proposed AVEN experiments on proactive quality, trustworthy execution, memory and handoff. |
 | [Existing AVEN inventory](aven/existing-capability-inventory.md) | Source and UX paths, verified fixtures and open production requirements across the 50 capabilities. |
-| [Gap analysis](aven/agent-capability-gap-analysis.md) | Traced current behavior, learning and artifact seams, 41-row provider comparison, GAP-01–48 and the limiting rules. |
+| [Gap analysis](aven/agent-capability-gap-analysis.md) | Traced current behavior, learning and artifact seams, 41-row provider comparison, GAP-01–53 and the limiting rules. |
 | [Architecture opportunities](aven/architecture-opportunities.md) | How to compose the existing native owner, workers, effects, scopes, artifacts and notifications. |
 | [Recommended roadmap](aven/recommended-capability-roadmap.md) | Build order (My Agents safety fix, study review, shadow then visible offers, research and formats, CLI delegation, cohorts) with architecture options and acceptance. |
 | [Coworker product and UX spec](aven/coworker-product-and-ux-spec.md) | Proposed experiences for cross-device continuity, study reviews, proactive learning help, contextual research, one result in many formats and CLI delegation, ready for visual design. |

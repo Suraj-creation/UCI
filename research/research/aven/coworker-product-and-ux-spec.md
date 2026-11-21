@@ -1,6 +1,6 @@
 # Coworker Product and UX Specification — next work
 
-**Status** Planning draft for the visual design pass · **Date** 2026-11-21 · **Inspected checkout** `work` @ `f37c3fd4a74184788caaf6083b1c0565d0221908`.
+**Status** Planning draft for the visual design pass, revised after the November 21 review (enforced run boundary, status semantics, withdrawal rules, learning evidence, first design pass scope) · **Date** 2026-11-21 · **Inspected checkout** `work` @ `f37c3fd4a74184788caaf6083b1c0565d0221908`.
 
 This document describes the next Coworker experiences in plain language. For each one it gives the entry point, the exact information shown, the user’s choices, the state transitions, error and recovery behavior, permissions, accessibility and acceptance checks. Every claim about current behavior links to the code or test that supports it. Gaps and provider evidence are in the [gap analysis](agent-capability-gap-analysis.md). Build order and architecture are in the [roadmap](recommended-capability-roadmap.md). Current behavior is in the [implemented capabilities](../aven-coworker-implemented-capabilities.md).
 
@@ -71,14 +71,32 @@ This document describes the next Coworker experiences in plain language. For eac
 | **Waiting for a decision** | `running` + open decision | Waiting on an exact approval | Review |
 | **Blocked** | `waiting` / named blocker | Source unreadable, access lost, budget, host offline | The named fix, cancel |
 | **Paused** | `paused` | No new run steps start | Resume, cancel |
-| **Ready to review** | run complete, owner closure pending | The result passed automatic checks | **Mark complete**, **Ask for changes** |
-| **Partly done** | `partially_completed` | Some criteria met; the gaps are listed | Accept as partial, ask for changes, reopen |
-| **Completed** | `completed` | The owner marked it complete | Reopen, export, revise |
+| **Ready to review** | run outcome `ready`; parent still `running`, awaiting owner closure | The result passed every automatic check | **Mark complete**, **Ask for changes** |
+| **Partial result available** | run outcome `partial`; parent still `running`, awaiting owner closure | The run ended with some criteria unmet; the gaps are listed | **Accept as partial**, **Ask for changes**, **Cancel** |
+| **Completed** | `completed` | The owner marked a ready result complete | Reopen, export, revise |
+| **Accepted as partial** | `partially_completed` | The owner accepted a partial result; the unmet criteria stay listed | Reopen, export, revise |
 | **Couldn’t finish** | `failed` | Attempts exhausted; the reason is shown | Retry (new run), revise, cancel |
-| **Cancelled** | `cancelled` | Stopped by the owner; in-flight steps are listed | Reopen through revision |
+| **Stopping…** | cancel or pause accepted; run fenced; in-flight step not yet confirmed ended | No new step will start. One step may still be finishing. | Wait; **Check status** |
+| **Stop not confirmed** | fence recorded; the in-flight step’s end is unconfirmed after its deadline | No new step will start, but AVEN cannot prove the last step ended | **Check status**; usage held until settled |
+| **Cancelled** | `cancelled`, stop confirmed | Stopped by the owner, and every in-flight step is confirmed ended; steps that finished before the stop are listed | Reopen through revision |
 | **Outcome unknown** | receipt `unknown` | A command may have applied; the original is being checked | **Check saved result** |
 
-Transitions into **Working**, **Ready to review**, **Partly done** and **Couldn’t finish** are server-only. Only owner commands cause **Completed**, **Paused**, **Cancelled** and revisions. Pause and cancel fence the active run before they are confirmed. The UI shows **Stopping…** until the fence is confirmed.
+Transitions into **Working**, **Ready to review**, **Partial result available** and **Couldn’t finish** are server-only and describe the run. Only owner commands cause **Completed**, **Accepted as partial**, **Paused**, **Cancelled** and revisions. A cancel or pause produces two separate events: **fenced** (no new step can start; recorded at once) and **stop confirmed** (every in-flight step has ended, or its deadline passed with proof it did not run). The UI shows **Stopping…** between them and **Stop not confirmed** if the deadline passes without proof. Usage reserved for an in-flight step stays **held** until the stop is confirmed or late evidence settles it ([`accounting.py`](../../../deeptutor/services/responsibility/accounting.py) already holds unknown use).
+
+### 2.2a What each status proves
+
+| Status or word | Proves | Does not prove |
+|---|---|---|
+| **Saved** | AVEN holds a receipt for this exact command id | That work has started |
+| **Outcome unknown** | A command id was sent; no receipt has been read back | That it was or was not applied |
+| **Not received** | AVEN has no reservation or receipt for this id after the originating device retried | Anything on another device; only the originating device can resend it |
+| **Queued / Working** | A run exists for this revision; Working means a live lease | That a step will succeed |
+| **Ready to review** | Every automatic check passed on a result whose sources were accessible at publication | That the owner agrees, or that the content is correct beyond the checks |
+| **Partial result available** | The run ended; named criteria failed or could not be checked | Owner acceptance |
+| **Completed / Accepted as partial** | The owner made that decision on that result revision | Anything about later revisions |
+| **Stopping…** | No new step can start | That the in-flight step ended |
+| **Cancelled** | Fenced and every in-flight step confirmed ended | That earlier finished steps were undone |
+| **Stop not confirmed** | Fenced; the end of the last step is unproven | Either outcome; usage stays held |
 
 ### 2.3 Offer states
 
@@ -90,6 +108,30 @@ Transitions into **Working**, **Ready to review**, **Partly done** and **Couldn�
 - Say **Saved** only when a receipt confirms it. Say **We couldn’t confirm this was saved** when the receipt is unknown.
 - Never say “done” for a run that finished without the owner’s closure. Say **Ready to review**.
 - Say what a control does: **Snooze until tomorrow 4 pm**, **Stop review offers for this course**.
+
+### 2.5 Source change, withdrawal and revocation on every surface
+
+Three different events, three rules. They apply to every surface that can show a result or its excerpts.
+
+| Event | Meaning | Rule |
+|---|---|---|
+| **Source updated** | A newer revision of the source exists; the user still has access to the pinned revision | The result stays fully visible with **Based on an older version** and **Prepare a new review**. |
+| **Source withdrawn** | The source owner or administrator removed the source or the pinned revision | Hide protected excerpts and derived content (recap, questions, claims, exports). Keep title, status and the fact of withdrawal. A later policy may restore display. |
+| **Permission revoked** | The user lost access to the source, the workspace or the item | Hide protected excerpts and derived content. If the item itself is no longer accessible, hide the title too and show **You no longer have access to this item**. |
+| **Policy pending** | Access is being rechecked or a policy decision is outstanding | Treat as revoked until resolved: show **Checking access…** with no excerpt. |
+
+| Surface | Updated | Withdrawn | Revoked or pending |
+|---|---|---|---|
+| Result view | Full, with older-version label | Title, status, withdrawal notice | Notice only |
+| Chat status card in the origin conversation | Full card, older-version label | Title and **source no longer available** | Generic card **Item unavailable** with no title |
+| **Continue** card | Normal | Title and notice | Removed from the list |
+| Inbox item | Normal | Title and notice | Removed |
+| Search results and previews (conversation search, Inbox search) | Normal snippet | No snippet; title only | Not returned |
+| Cached previews (Office→PDF cache, thumbnails, offline caches) | Kept | Invalidated; regenerated only after access is restored | Invalidated |
+| Exports stored in AVEN | Downloadable, labeled with source revision | Download blocked; file kept for audit per retention | Download blocked |
+| Copies already downloaded | Outside AVEN; each file carries its source revision, export time and a notice that AVEN access may change | AVEN cannot recall them; the export history records that a copy left AVEN | Same |
+
+Every surface asks the server before rendering protected content; no surface relies on a client cache for permission. This extends the U2 rule that hides affected downloads while access is checked ([implemented §7](../aven-coworker-implemented-capabilities.md#7-run-the-offline-learning-resource-study)).
 
 ## 3. Experience A — Continue on another device
 
@@ -135,16 +177,18 @@ The **Continue** card shows up to three targets: title, state chip, source label
 | Case | What the user sees | Behavior | Reuse |
 |---|---|---|---|
 | **Unsent draft on the laptop** | On the phone: nothing, by design. On the laptop: the draft is still there. | Drafts are device-local. | [`workspace-drafts.ts`](../../../web/lib/workspace-drafts.ts) |
-| **A send whose acceptance is uncertain** | Laptop: **We couldn’t confirm this was sent.** Phone (same account): the Continue card shows **1 message to check in *Cell biology — week 6***. | The server lists the principal’s unresolved submission ids. Opening the conversation shows the message if admitted. If not admitted, the phone says **Not received — resend from the device where you wrote it**. The phone cannot see the text. | `client_submission_id` reservation ([`service.py:205-221`](../../../deeptutor/app/service.py)) |
+| **A request AVEN saved, but the response was lost** | Laptop: **We couldn’t confirm this was sent.** Phone (same account): **1 request to check** with the item title only. | AVEN holds a reservation or receipt for the submission or command id, so any device can discover and resolve it: the message appears in the conversation, or the receipt opens the work item. | `client_submission_id` reservation ([`service.py:205-221`](../../../deeptutor/app/service.py)); command receipts ([`ledger.py:1418-1457`](../../../deeptutor/services/responsibility/ledger.py)) |
+| **A request that never reached AVEN** | Laptop only: **Not sent — Resend** with the text restored. Phone: nothing. | No reservation exists, so no other device can know about it. Recovery happens on the originating device from its retained submission. If the originating device is lost, the request is lost; nothing is shown elsewhere as pending. | [`retained-input.ts`](../../../web/features/chat/model/retained-input.ts), [`failed-submissions.ts`](../../../web/lib/failed-submissions.ts) |
 | **An acceptance whose receipt is unknown** | Both devices: **Outcome unknown — Check saved result.** | Receipt lookup by the original id works from any device (new listing by principal). A replacement acceptance is held until the original resolves. | [`ledger.py:1418-1457`](../../../deeptutor/services/responsibility/ledger.py) |
 | **Two devices edit the same work item** | The second device: **This changed on another device. Load latest version — your edits are kept.** | `expected_scope_version` conflict, unchanged | [`lifecycle.py:193-200`](../../../deeptutor/services/responsibility/lifecycle.py) |
 | **Two devices send in one conversation** | The second device: **Another device is replying here. Your message is kept — send when it finishes.** | Retryable `busy`; the text stays retained. Proposed: the idle tab subscribes to the session so it sees the other turn live. | [`unified_ws.py:296-313`](../../../deeptutor/api/routers/unified_ws.py) |
 | **Two devices answer one question** | The second answer: **Already answered on another device: “Chapter 3 only”.** | First answer wins; idempotent consumption | Parked `ask_user` pattern |
 | **Two devices edit one result** | **Revision 4 was saved on another device. Compare, or keep yours as revision 5.** | Revision token on the result; no silent overwrite | Unlike Co-writer today ([`co_writer.py:846`](../../../deeptutor/api/routers/co_writer.py)) |
 | **Expired access** | **Your session ended. Sign in to continue to *Light reactions review*.** | Login keeps `next` (the resume target link). In-memory text is lost, so drafts must be in IndexedDB before redirecting. Responsibility proofs bind the token, so old confirmations are refused after sign-in. | [`client.ts:38-46`](../../../web/shared/api/client.ts), [`container.py:77-113`](../../../deeptutor/app/container.py) |
-| **Access revoked or workspace removed** | **You no longer have access to this item.** No title or content is shown. | Hidden on every device at the next request | Existing access-lost handling |
-| **The source changed after acceptance** | **The lesson was updated after this review was prepared (yours used revision 3; current is 4). Prepare a new review / Keep this one.** | Pinned source revision; a new review is a revision of the work item | Reading revisions ([`reading/store.py`](../../../deeptutor/reading/store.py)) |
-| **The source was withdrawn** | **The source is no longer available. The review stays, marked as based on a withdrawn source.** Exports follow the withdrawal policy (§7.6). | Access check per open | U2 withdrawal pattern |
+| **Access revoked or workspace removed** | **You no longer have access to this item.** No title or content is shown. | Hidden on every device and every surface at the next request (§2.5) | Existing access-lost handling |
+| **The source changed after acceptance** | **Based on an older version of the lesson (revision 3; current is 4). Prepare a new review / Keep this one.** | Pinned source revision; the result stays visible with the older-version label; a new review is a revision of the work item (§2.5) | Reading revisions ([`reading/store.py`](../../../deeptutor/reading/store.py)) |
+| **The source was withdrawn or the user’s permission to it was revoked** | Title and status only: **A source for this review is no longer available to you.** Excerpts, recap text, questions and exports are hidden. | Protected and derived content is hidden until the current policy resolves access (§2.5) | U2 withdrawal pattern |
+| **Access changed after drafting, before publication** | **Blocked — access to the source changed before this review was finished.** | The draft is sealed, never shown, and discarded when the policy resolves (§4.3a) | Proposed |
 | **Execution host offline** | **Waiting for *Asha’s laptop* to come online. Nothing has run since 12:02.** | No fallback to another host or account (§8) | Proposed |
 | **The backend itself runs on the laptop** | On the phone: **AVEN on *Asha’s laptop* isn’t reachable.** | A self-hosted backend that sleeps cannot serve the phone. Turns lose their lease and are reclaimed as failed ([`service.py:604-660`](../../../deeptutor/app/service.py)). Recommend a hosted deployment for continuity. | Device handoff link (no `next` today) |
 
@@ -205,6 +249,20 @@ Selection is stored as source references, never as copied text: `ChatSelection{s
 
 Primary action: **Prepare review**. Secondary: **Edit**, **Cancel**. The review form reuses the current scope form with numbered criteria and its limits ([`ResponsibilityForm.tsx`](../../../web/features/responsibilities/ResponsibilityForm.tsx)).
 
+### 4.3a The accepted brief is an enforced boundary
+
+The brief is not only what the user reads. On acceptance the server builds a **run envelope** that the executor must obey, and checks it again at every read and at publication.
+
+| Envelope field | First milestone value | Enforced where |
+|---|---|---|
+| Sources | Exactly one selected source reference with its revision and digest (one conversation selection, or one Mastery objective, or one reading material revision) | Every source read goes through the envelope; any other read is refused and logged |
+| Tools | An explicit allowlist: read the pinned source, generate text, structure questions | The executor composes the tool list itself in exclusive mode. Ordinary per-turn composition adds always-on tools (`write_memory`, `learning_update`, `web_fetch`, `github`, `ask_user`, `cron`; [`tool_composition.py:180-200`](../../../deeptutor/agents/_shared/tool_composition.py)), so those are suppressed explicitly |
+| Operations | Write one private result to this work item. No memory writes, no learning-record writes, no messages, no schedules, no web | Owner refuses any other write from the run |
+| Output audience | The owner only | Publication checks the audience against the current owner and workspace |
+| Limits | Attempts, time, usage | Owner accounting |
+
+**Access checks.** At admission, at claim, at each source read and at publication. If access changes after drafting but before publication, the draft is sealed: it is not published, not shown and not cached. The work item shows **Blocked — access to the source changed before this review was finished.** If access returns within the run’s deadline, a fresh publication check publishes it; otherwise the draft is discarded and the owner can **Pick another source** or **Cancel**.
+
 ### 4.4 Progress
 
 In the conversation a status line updates in place: **Queued → Reading your source → Writing recap → Checking against your source → Ready to review**. The work item’s **Activity** shows each checkpoint with a time. **Add a note** (for example “focus on ATP synthase”) is recorded and applied at the next stage, with a history entry.
@@ -218,7 +276,7 @@ The result view shows:
 - a **Checks** panel listing each criterion as **Met**, **Not met** or **Couldn’t check**, with a reason;
 - the source revision and the time it was read.
 
-Owner choices: **Mark complete**, **Ask for changes** (which creates a revision and a new run), **Export** (§7), **Practice these questions** (opens the adaptive session, §5.3).
+Owner choices: **Mark complete** (ready results) or **Accept as partial** (partial results), **Ask for changes** (which creates a revision and a new run), **Export** (§7), **Practice these questions** (opens the adaptive session, §5.3).
 
 ### 4.6 Errors and recovery
 
@@ -227,9 +285,10 @@ Owner choices: **Mark complete**, **Ask for changes** (which creates a revision 
 | Source no longer readable at claim time | **Blocked — the selected lesson is no longer available to you.** | Pick another source (revision) or cancel |
 | Run interrupted | **Working — resumed after an interruption at 9:14** (Activity shows both attempts) | Automatic from the last verified checkpoint |
 | Attempts exhausted | **Couldn’t finish — the model service didn’t respond after 3 tries.** | **Try again** (new run, same revision) |
-| A check fails | **Partly done — 2 of 3 criteria met.** The unmet criterion is named. | Accept as partial, ask for changes |
+| A check fails | **Partial result available — 2 of 3 criteria met.** The unmet criterion is named. | **Accept as partial**, **Ask for changes** |
 | Budget reached | **Paused — this review reached its usage limit.** | Raise the limit (if allowed) or cancel |
-| Admission response lost | **Outcome unknown — Check saved result** | Receipt lookup, from any device |
+| Admission response lost after AVEN saved it | **Outcome unknown — Check saved result** | Receipt lookup, from any device |
+| Admission request never reached AVEN | **Not sent — Try again** on the originating device | Resend with the same command id; nothing appears elsewhere |
 
 ### 4.7 Acceptance
 
@@ -273,7 +332,7 @@ The choices are stored as an opt-in record per account, workspace and offer kind
 | **Stop offers like this** | Turns this kind off for this workspace; confirmation names the setting to turn it back on | No | No |
 | **That’s not right** | Opens the correction sheet (§5.4) | No | No (records a correction) |
 
-The interactive choices run as ordinary chat turns under the learner’s normal policy. They need no background work item. This is why the first offers can ship before background execution (see the [roadmap](recommended-capability-roadmap.md#recommended-order-and-why-it-changed)). **Prepare a review for later** is a third option once Experience B exists. It opens the Experience B brief prefilled with the offer’s source.
+The interactive choices run as ordinary chat turns under the learner’s normal policy, or open the existing Mastery review flow directly. They need no background work item and no resume target: the way back is the offer list (Inbox → Offers or the Coworker panel) and the Mastery objective itself. This is why the first offers can ship before background execution (see the [roadmap](recommended-capability-roadmap.md#recommended-order-and-why-it-changed)). **Prepare a review for later** is a third option once Experience B exists. It opens the Experience B brief prefilled with the offer’s source.
 
 ### 5.2 Why the offer appeared — the inspectable reason
 
@@ -293,7 +352,20 @@ The data comes from the Mastery queue fields `due_at`, `forgetting_risk`, `reaso
 2. **Adapt to the answer.** Correct and confident → a harder or transfer question. Partly correct → a hint, then a retry. Incorrect → a short worked explanation tied to the cited source, then a near-transfer question.
 3. **Adapt to the requested depth.** The learner can say or tap **Shorter**, **Go deeper**, **Use an example**, **Explain it differently**, **Read it to me** (TTS), or **Draw it** (Visualize). Each choice is a turn parameter, and it can be saved as a preference after confirmation (§5.4).
 4. **End cleanly.** After 3 questions (or the learner’s choice), show what went well, what is still shaky, and the next due time from the scheduler. Offer **Schedule this again** only as a link to the existing review settings.
-5. **Record evidence.** Answers are graded and recorded as normal Mastery evidence. The offer itself never writes grades.
+5. **Record evidence honestly.** Answers are graded and recorded through the existing Mastery tools, which already separate *practiced with help* from *independently demonstrated* ([`policy.py:110-130`](../../../deeptutor/learning/policy.py)). The offer itself never writes grades.
+
+**What counts as learning evidence**
+
+| Interaction | Effect on the review experience | Effect on learning records |
+|---|---|---|
+| Learner reads the recap | Counts toward meaningful completion; may shorten today’s session | None |
+| Learner answers before any hint or reveal | Next question adapts | Recorded as an independent attempt (eligible for *independently demonstrated*) |
+| Learner answers after a hint, a worked example or **Show answer** | Next question adapts | Recorded with `hints_used` / not independent: at most *practiced with help* |
+| Learner taps **Show answer** without answering | Answer shown; a later unaided check is scheduled through the existing review queue | None for that question |
+| **I already know this** | Offer preference only: suppresses offers for this objective for 14 days | None. A mastery change needs the separate, explicit override action, which shows its effect first |
+| A later unaided check (scheduled by the queue) | Normal review | Normal independent attempt |
+
+A change to mastery or to an existing assessment always needs its own eligible, explicit action: an independent attempt, the confirmed learner override, or a void request on a specific attempt.
 
 ### 5.4 Correcting a wrong inference
 
@@ -301,7 +373,7 @@ The data comes from the Mastery queue fields `due_at`, `forgetting_risk`, `reaso
 
 | Option | Effect |
 |---|---|
-| **I already know this** | Records a learner override request. A learner override is applied through the existing objective override endpoint only if the learner confirms. Future offers for this objective are suppressed for 14 days. ([`mastery_path.py:691`](../../../deeptutor/api/routers/mastery_path.py)) |
+| **I already know this** | Changes the offer preference only: offers for this objective are suppressed for 14 days. A separate **Update my mastery level** action explains its effect and uses the existing objective override endpoint only if the learner confirms ([`mastery_path.py:691`](../../../deeptutor/api/routers/mastery_path.py)). A quick unaided check is offered as the better way to show it. |
 | **That wasn’t my answer** / **That evidence is wrong** | Opens the evidence row with **Ask to void this attempt**. Voiding uses the existing `assessment.voided` path, so history is kept. |
 | **Wrong topic** | Records the correction against the offer. Offers of this signal type for this objective pause until the next new evidence. |
 | **Not at this time** | Opens the time-window settings |
@@ -359,7 +431,8 @@ Nothing in steps 1–8 calls a model, writes learning records, or contacts anyon
 |---|---|---|
 | **Acceptance rate** | Offers accepted ÷ offers shown | Report; no target before shadow data |
 | **Meaningful completion** | Accepted offers where the learner answered at least 2 questions or read the recap to the end | ≥ 50% of accepted |
-| **Learning effect** | Retention on the next scheduled review for offered vs. unoffered due objectives (randomized holdout) | Positive and significant at pilot scale |
+| **Learning effect** | **Unaided recall** on a later scheduled check (independent attempts only) for offered vs. unoffered due objectives, with a randomized holdout | Positive at pilot scale |
+| **Help dependence** | Share of correct answers that needed a hint or reveal, per learner over time | Decreasing |
 | **Interruption cost** | Dismissals, **Stop offers like this**, and “not at this time” corrections ÷ shown | ≤ 20% dismissed; stop rate tracked weekly |
 | **False interruption** | Shown offers the learner labeled wrong topic or already known | ≤ 10% |
 | **Missed opportunity** | Due objectives with no offer and no self-started review within 48 h (sampled) | Report |
@@ -367,7 +440,7 @@ Nothing in steps 1–8 calls a model, writes learning records, or contacts anyon
 | **Time to return** | Time from offer shown to the learner opening it | Report |
 | **Suppression mix** | Counts by reason (quiet, cap, duplicate, stale, opt-in off, access lost) | Report; no unexplained suppressions |
 
-The pilot runs in **shadow mode** first: offers are computed and stored but not shown. Label a sample for relevance and timing, then compare with what learners actually did. Show offers only after shadow precision meets the target.
+The pilot runs in **shadow mode** first: offers are computed and stored but not shown. Shadow mode can validate **eligibility and timing** only: label a sample for relevance and timing and compare with what learners did themselves. **Learner response and retention** need a visible pilot with a holdout group; they cannot be measured in shadow mode.
 
 ### 5.8 Cohort rules for offers
 
@@ -392,6 +465,17 @@ See [§9](#9-permissions-by-cohort). In short:
 5. A guardian disabling the kind stops evaluation for that learner and hides open offers on both devices at the next request.
 6. A learner account cannot get an offer from unassigned material.
 
+### 5.11 Expansions after the first offers
+
+These reuse the same consent, evidence and return rules. They are candidates after interactive offers and the first study review prove useful. [Gap GAP-49–51, GAP-43](agent-capability-gap-analysis.md#44-new-gaps-from-this-pass).
+
+| Capability | Experience | Evidence and reuse |
+|---|---|---|
+| **Teach-back with a later check** | After a recap, Coworker asks the learner to explain the concept in their own words or apply it to a new example. It records whether help was needed. The existing review queue offers a later **unaided** check. | Qualitative evidence with `hints_used` already exists in Mastery evidence; the later check is a normal independent attempt |
+| **Show what changed and what it affects** | When an opted-in source changes, show the changed passages and the study cards, claims or slides that depend on them. Offer **Revise affected sections**. The owner inspects and approves a new result revision. | Reading revisions; claim and source anchors in the result document (GAP-47) |
+| **Plan around the time I have** | “I have 12 minutes”: suggest a small plan from this workspace’s due reviews, open work and user-entered deadlines, explain the order, and let the person skip, swap or postpone each item. Gives the daily brief a useful action. | Mastery and Practice queues; work items; user-entered deadlines (GAP-48) |
+| **Hand a question to a person** | A learner or professional sends a tightly scoped help packet to an educator, tutor or colleague. A preview shows exactly the question, attempts and source excerpts the recipient will see. The original conversation stays private by default. The response links back to the open work. | Exact review pattern for audience and content; delivery receipts (GAP-40) |
+
 ## 6. Experience D — Research a concern from an earlier conversation
 
 ### 6.1 Journey
@@ -400,7 +484,7 @@ See [§9](#9-permissions-by-cohort). In short:
 2. **Coworker identifies the context.** It searches this workspace’s conversations from today and proposes: **Is this the conversation?** *Grant proposal — methods, 9:40–10:15* (3 matches for “X”). The user can pick another thread, add notes or a notebook record, or add learning material. The picker is the §4.2 source picker.
 3. **Coworker drafts the brief** (§6.2). The user edits it and selects **Start research**.
 4. **The work continues** while the phone is locked. It asks for input only when a rule in the brief requires it (§6.4).
-5. **Laptop, 4:00 pm.** Inbox → Ready: *Research: sample-size risk for X — Partly done (2 of 3 questions answered)*. The user opens the result, reviews the claims and conflicts, and selects **Back to the conversation**. The original thread opens at the 9:52 message, with a link card for the result.
+5. **Laptop, 4:00 pm.** Inbox → Ready: *Research: sample-size risk for X — Partial result available (2 of 3 questions answered)*. The user opens the result, reviews the claims and conflicts, and selects **Back to the conversation**. The original thread opens at the 9:52 message, with a link card for the result.
 
 ### 6.2 The accepted research brief
 
@@ -442,7 +526,7 @@ The question shows the choices and a default with a deadline. For example: **If 
 - **Stages** reuse Deep Research: rephrase → decompose → research per block → report. The confirmed outline is the plan. Each completed block is a checkpoint (new; today there is no checkpoint, per [`pipeline.py`](../../../deeptutor/agents/research/pipeline.py)).
 - **Interruption.** After an executor restart, completed blocks are kept and the interrupted block reruns. Activity shows **Resumed at block 3 of 5**.
 - **Citations** keep their `CIT-*` ids across the resume ([`citation_manager.py`](../../../deeptutor/agents/research/utils/citation_manager.py)), and each claim in the result references them.
-- **Return.** The originating conversation gets a compact card: **Research ready — Partly done · open result**. The card is created from the persisted origin, not from client memory.
+- **Return.** The originating conversation gets a compact card: **Research ready — Partial result available · open result**. The card is created from the persisted origin, not from client memory.
 
 ### 6.6 Errors
 
@@ -517,11 +601,9 @@ Renderers are deterministic server code that reads the stored revision. They do 
 ### 7.6 Source withdrawal and older versions
 
 - **Older versions** stay listed under **Versions**. Each export is labeled with its revision and is downloadable as long as access and policy allow.
-- **When a source is withdrawn** or access to it is revoked, results that cite it show a banner: **One source was withdrawn on 21 Nov.** The policy (Decision D-7) chooses between:
-  - (a) keeping exports downloadable, with a notice;
-  - (b) blocking new downloads of exports that embed withdrawn content, while still listing them.
-
-  The U2 withdrawal pattern implements (b) for artifacts today.
+- **Updated, withdrawn and revoked sources follow §2.5 on every route.** An updated source leaves the result and its exports available with an older-version label. A withdrawn source or revoked permission hides protected excerpts and derived content, and blocks downloads of AVEN-held exports that embed it, until the current policy resolves access. The U2 withdrawal pattern already blocks downloads of withdrawn artifacts.
+- **Previously downloaded copies** have their own lifecycle. AVEN cannot recall them. Each exported file carries its result revision, source revisions, export time and a short notice that access in AVEN may change. Export history records each download.
+- **Decision D-7** is narrowed to one question: whether an institution may allow downloads to continue after a withdrawal (for example, for licensed material that remains licensed to the learner).
 
 ### 7.7 Accessibility
 
@@ -544,8 +626,9 @@ Renderers are deterministic server code that reads the stored revision. They do 
 
 GAP-45 must be fixed first. Today, local CLIs run with the AVEN server OS user’s environment and logins. Their default permission modes are autonomous. Any non-learner account can create a connection ([gap §2.5](agent-capability-gap-analysis.md#25-my-agents-and-external-cli-runtimes)). The experience below assumes:
 
-- connection creation requires an entitlement for the account and the host;
-- each run is bounded by a timeout and a process-group stop.
+- in a multi-user deployment, execution of a CLI under the shared AVEN server identity is **disabled by default**, and the gate is enforced at execution, not only at connection creation. Both the My Agents message route and the chat consultation tool call the backend ([`subagents.py:178`](../../../deeptutor/api/routers/subagents.py), [`tools.py:167`](../../../deeptutor/capabilities/subagent/tools.py)), so both pass through the same execution gate;
+- an admin entitlement alone does not enable a local CLI for another account, because the run would still use the shared OS identity, environment and CLI logins. A runner is enabled only after per-user isolation is qualified (a separate OS user or container, a scrubbed environment and a credential home owned by that person);
+- each run has a timeout and an independently verified stop: the whole process group is stopped, and AVEN confirms that no process in the group remains before showing **Stopped**.
 
 ### 8.2 Three separate facts, shown separately
 
@@ -625,7 +708,9 @@ Each adapter declares a **capability manifest** at a pinned version range:
 
 Adapters without a probe or a stop confirmation can be listed, but are marked **Not qualified for delegated work**.
 
-**First qualified path:** Codex CLI on a personal host where AVEN runs as the same person. Reasons: it is the only adapter with confining defaults (`workspace-write`, approval never, network off); it has typed JSONL; it resumes cleanly; it has the most command-build tests ([gap §2.5](agent-capability-gap-analysis.md#25-my-agents-and-external-cli-runtimes)). Claude Code is next, after a permission mode other than `bypassPermissions` is qualified. Antigravity and Gemini CLI are **investigate**.
+**Gemini CLI status.** Google’s transition notice retired Gemini CLI access for individual, Pro and Ultra accounts on 18 June 2026, while documenting continued access for eligible existing enterprise and paid API-key users under a separate subscription sunset (as cited in the November 21 review; not re-fetched in this pass). Antigravity is the consumer path to investigate. Gemini CLI is qualified separately, and only where a customer has eligible access.
+
+**First qualified path:** Codex CLI on a personal host where AVEN runs as the same person. Reasons: it is the only adapter with confining defaults (`workspace-write`, approval never, network off); it has typed JSONL; it resumes cleanly; it has the most command-build tests ([gap §2.5](agent-capability-gap-analysis.md#25-my-agents-and-external-cli-runtimes)). Claude Code is next, after a permission mode other than `bypassPermissions` is qualified. Antigravity is **investigate**; Gemini CLI is **qualify per eligible customer**.
 
 ### 8.8 Acceptance
 
@@ -648,6 +733,12 @@ Adapters without a probe or a stop confirmation can be listed, but are marked **
 | Out-of-app notifications | No | Guardian decides | Opt-in | Opt-in | Channel policy | Opt-in |
 | See another user’s items | — | — | — | Only shared outputs or class-required items, in an assigned class | No content by default; existence and counts for audit | — |
 | Guardian (relationship) | Existence, counts, completion; not content | Same | — | — | — | — |
+
+**Design learner and institution variants only after these are decided** (D-13 to D-16):
+
+- **Ages 16–17 and unknown age.** The current learner age bands are 6–8, 9–12 and 13–15 ([`grants.py:24-26`](../../../deeptutor/multi_user/grants.py)). There is no rule for 16–17 or for an account with no recorded age. Until decided, treat both like the teen column with guardian or institution enablement.
+- **Who grants permission.** Guardian, institution, or both, and which wins on conflict.
+- **Shared results after membership changes.** Who can still view a result shared with a class or group after a member leaves or joins (the §2.5 revoked rule is the proposed default).
 
 Enforcement:
 
@@ -684,52 +775,66 @@ Enforcement:
 | **D-4** | Which spaced-review scheduler drives offers | Mastery only; Practice only; a merged view | Overlap analysis on real data; learner confusion test |
 | **D-5** | Learner-safe kind route and guardian consent | As proposed in [gap §4.5](agent-capability-gap-analysis.md#45-cohort-and-learner-policy-route), or a stricter variant | Policy and legal review per region; owner approval |
 | **D-6** | Pilot targets for offer usefulness | §5.7 thresholds | Shadow-mode labels from the pilot cohort |
-| **D-7** | Export behavior after source withdrawal | Keep downloadable with a notice, vs block downloads | Institution policy; licensing review |
+| **D-7** | Institution override for downloads after withdrawal | Default blocks AVEN-held downloads (§2.5); an institution may allow continued download of licensed material | Institution policy; licensing review |
 | **D-8** | Self-delivery channel | Web Push vs email to self vs both | Delivery-receipt reliability tests; cohort preferences |
 | **D-9** | Execution host agent | Build one, vs only support self-hosted and approved cloud environments | Security review; professional user demand |
-| **D-10** | Gemini CLI and Antigravity | Investigate the current upstream status and stability | A current release check; a qualification run |
+| **D-10** | Antigravity and Gemini CLI | Antigravity: investigate as the consumer path. Gemini CLI: qualify only for customers with eligible enterprise or paid API-key access | A current release check; a qualification run per path |
 | **D-11** | Educator role | Enforce the existing `teacher` role, vs a new class-scoped role | Institution interviews; data access review |
 | **D-12** | Class and exam dates source | Learner-entered; course schedule field; calendar connector | Which source educators maintain reliably |
+| **D-13** | Policy for ages 16–17 and unknown age | Teen rules with enablement; adult rules at 16; block until age is known | Legal review per region; institution input |
+| **D-14** | Who grants learner permissions | Guardian; institution; both with stricter-wins | Policy review; guardian and institution interviews |
+| **D-15** | Visibility of shared results after membership changes | Revoke on leave (default); keep for a grace period; owner decides | Institution policy; privacy review |
+| **D-16** | Run envelope scope beyond the first milestone | One source only; several sources; sources plus web | Evidence from the first milestone’s refusals and user requests |
 
 ## 13. First implementation slice
 
-**Goal.** An adult pilot user on a standard (non-learning-policy) account selects one AVEN session, accepts a private study review, and receives a verified result. The result survives an executor restart and a lost response, and opens on another browser through **Continue** and Inbox.
+**Goal.** An adult pilot user on a standard (non-learning-policy) account selects messages from **one** AVEN session, accepts a private study review, and receives a verified result. The result survives an executor restart and a lost response, and opens at the same place on another browser through **two entry points**: the status card in the originating conversation and Inbox → **Ready**.
 
 | Area | Included | Excluded |
 |---|---|---|
-| Scope | Origin (conversation and message ids) and pinned source on the scope; `study_review_v1` execution policy | Any other kind |
+| Scope | Origin (conversation and message ids) and one pinned source on the scope; `study_review_v1` execution policy; enforced run envelope (§4.3a) | Any other kind; more than one source |
 | Execution | In-app run executor (D-1a) with owner lease, checkpoints per stage, 3 attempts, usage mapped to accounting | Out-of-process provider workers |
-| Result | Canonical result v1 (sections, claims, citations, questions); **Mark complete** and **Ask for changes** | Exports beyond Markdown; editions |
-| Return | Resume targets; **Continue** card in Chat home; Inbox → **Ready** item; conversation status card; receipts listed by principal | Notifications outside the app |
+| Result | Canonical result v1 (sections, claims, citations, questions); **Mark complete**, **Accept as partial** and **Ask for changes**; §2.5 rules on the result, card and Inbox | Exports beyond Markdown; editions |
+| Return | Conversation status card created from the persisted origin; Inbox → **Ready** item; receipts listed by principal | **Continue** card and resume targets (next step); notifications outside the app |
 | Pilot gate | `pilot` mode with a durable profile and a cohort entitlement; learner exclusion unchanged | Learner route; institutions |
-| Parallel track | GAP-45 My Agents fix; offer shadow evaluator (no UI) for Mastery due reviews | Visible offers |
+| Parallel track | GAP-45 My Agents fix (ships separately); offer shadow evaluator (no UI) for Mastery due reviews | Visible offers (they follow independently of this slice) |
 
 **Exit checks** (all of these must pass):
 
 1. One real review from permitted inputs.
-2. A lost admission response, recovered from the other browser.
+2. A lost admission response (saved by AVEN) recovered from the other browser, and a request that never reached AVEN recovered on the originating device only.
 3. One executor restart with no repeated stage.
 4. A withdrawn source, reported.
 5. A stale confirmation and a foreign-scope command, both refused.
-6. Two-browser open through Continue and Inbox.
+6. Two-browser open through the conversation card and Inbox, landing on the same result revision.
+9. Access revoked after drafting and before publication: the draft is sealed and never shown.
+10. Cancel during a step: **Stopping…** then **Cancelled** only after the stop is confirmed; usage held until then.
 7. Budget and latency recorded.
 8. Packaged browser runs on Linux and Windows, plus one physical phone.
 
 ## 14. Hand-off to visual design
 
-**Screens and components to design**, in priority order:
+### First Paper pass (the first slice only)
 
-1. **Continue card** (Chat home and Coworker): item, state chip, source, “changed on another device”, primary action, empty state.
-2. **Source picker** (§4.2): tabs, multi-select messages, learner-restricted variant.
-3. **Brief review** for study review and research (§4.3, §6.2): editable fields, included and excluded context, **Ask me before** rules.
-4. **Work item status** in the conversation and in **Activity**: the states in §2.2, including **Stopping…** and **Outcome unknown**.
-5. **Result view** (§4.5, §7.1): citations, questions, the Checks panel, Versions, owner closure.
-6. **Inbox** additions: **Ready**, **Needs your input**, **Offers**.
-7. **Offer card** and the **Why am I seeing this?** disclosure (§5.1–§5.2), plus the correction sheet (§5.4) and offer settings and history.
-8. **Adaptive review session** controls: Shorter, Go deeper, Example, Explain differently, Read it to me, Draw it.
-9. **Export sheet**, render job card, edition coverage panel (§7.2–§7.3).
-10. **My Agents connection setup** showing the three facts, host status, the delegated job view with stop confirmation, and the changed-files manifest (§8).
+Design one source, one private result and two ways back.
 
-**States every component must show:** loading; empty; error with recovery; offline or unreachable; access lost (no content); stale (“changed elsewhere”); unknown outcome; learner variant; 360 px layout.
+1. **Select messages** in the current conversation (single tab of the source picker: **This conversation**), with the selected range highlighted.
+2. **Brief review** (§4.3) with the run boundary stated in plain words: one source, private result, no other tools.
+3. **Conversation status card** for every state in §2.2, including **Stopping…**, **Stop not confirmed**, **Outcome unknown**, **Not sent** and the §2.5 withdrawn and revoked variants.
+4. **Result view** (§4.5): citations, questions, Checks panel, **Mark complete**, **Accept as partial**, **Ask for changes**, older-version label, withdrawn notice.
+5. **Inbox → Ready** item and its withdrawn and revoked variants.
+6. **Interactive review offer** that opens the existing Mastery flow (§5.1–§5.4), including the honest-evidence cues (answered unaided vs with help) and **I already know this** as a preference.
+
+### Later passes
+
+- **Continue** card and resume targets (§3.3).
+- Full five-tab source picker (§4.2).
+- **Needs your input**, **Offers** list and offer history.
+- Adaptive session depth controls; teach-back (§5.11).
+- Research brief (§6.2), export sheet, render job card, edition coverage (§7).
+- My Agents connection and delegated job views (§8).
+- Learner, educator and institution variants, after D-13 to D-15.
+
+**States every component must show:** loading; empty; error with recovery; offline or unreachable; access lost (no content); source updated (older-version label); source withdrawn (title only); stale (“changed elsewhere”); unknown outcome; not sent; 360 px layout. Learner variants come after D-13 to D-15.
 
 **Content to finalize with design:** offer wording per cohort, the reason panel copy, consent copy, closure and partial wording, and host and account messages. Add the strings to the locale files during implementation, not before.
