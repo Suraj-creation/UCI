@@ -6,6 +6,7 @@ Lease, sweep and discovery time come from an injected monotonic clock.
 """
 
 import json
+import os
 
 import pytest
 
@@ -86,7 +87,6 @@ async def test_missing_or_invalid_accounting_file_refuses_start(
     assert not store.exists() and lock.read_bytes() == b""
 
     marker, registration, data = v3()
-    path = tmp_path / ACCOUNTING
     valid = json.dumps(data)
     other = handoff_registration(json.loads(marker.read_text()))
     refusals = (
@@ -111,9 +111,11 @@ async def test_missing_or_invalid_accounting_file_refuses_start(
         assert await availability_reason(tmp_path) == reason
         assert not store.exists() and lock.read_bytes() == b""
     write_accounting(marker, valid)
-    path.chmod(0o644)
-    assert await availability_reason(tmp_path) == "unsupported_storage_path"
-    path.chmod(0o600)
+    if os.name != "nt":
+        path = tmp_path / ACCOUNTING
+        path.chmod(0o644)
+        assert await availability_reason(tmp_path) == "unsupported_storage_path"
+        path.chmod(0o600)
 
     owner = owner_v(tmp_path)
     await owner.start()

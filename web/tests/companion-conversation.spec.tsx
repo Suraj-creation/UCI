@@ -604,7 +604,8 @@ describe("a voice and text turn", () => {
       ["user", 41, "Remind me to call Dr. Lee"],
       ["assistant", 42, "Native reply."],
     ]);
-    // The same rows are what the ordinary transcript behind the panel shows.
+    // The ordinary transcript loads its renderer asynchronously on the first send.
+    await act(async () => { await vi.dynamicImportSettled(); });
     for (const text of ["Remind me to call Dr. Lee", "Native reply."])
       expect(screen.getAllByText(text).some((node) => !node.closest('[role="dialog"]'))).toBe(true);
 

@@ -15,6 +15,9 @@ from .handoff_wire import (
     _sequence,
     body_digest,
 )
+from .handoff_wire import sign as sign
+from .handoff_wire import strict_json as strict_json
+from .handoff_wire import verify as verify
 
 PATH_PREFIX = "/aven-effects/v1/"
 OPERATIONS = ("discover", "claim", "renew", "propose", "release", "result")

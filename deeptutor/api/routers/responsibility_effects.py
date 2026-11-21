@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from deeptutor.api.contracts.responsibility_protocol import ResponsibilityTransportError
 from deeptutor.api.routers.responsibilities import (
     _DUPLICATE,
+    _ERROR_RESPONSES,
     ResponsibilityRoute,
     _actor,
     _command_body,
@@ -24,7 +25,7 @@ router = APIRouter(
     prefix="/api/responsibilities/v1",
     tags=["responsibilities"],
     route_class=ResponsibilityRoute,
-    responses={s: {"model": ResponsibilityTransportError} for s in (401, 403, 404, 409, 422, 503)},
+    responses=_ERROR_RESPONSES,
 )
 
 

@@ -70,17 +70,17 @@ def test_inaccessible_scratch_never_counts_as_removed(tmp_path, monkeypatch):
     job_id = uuid4()
     scratch = tmp_path / job_id.hex
     scratch.mkdir()
-    original_lstat = os.lstat
+    original_lstat = Path.lstat
 
-    def deny_scratch(path, *args, **kwargs):
-        if path == str(scratch) or path == scratch:
+    def deny_scratch(path):
+        if path == scratch:
             raise PermissionError("fixture scratch inspection denied")
-        return original_lstat(path, *args, **kwargs)
+        return original_lstat(path)
 
     def delete_unchecked_profile(_):
         pytest.fail("Profile cleanup must wait for confirmed scratch removal")
 
-    monkeypatch.setattr(os, "lstat", deny_scratch)
+    monkeypatch.setattr(Path, "lstat", deny_scratch)
     monkeypatch.setattr(computer_sandbox, "_delete_profile", delete_unchecked_profile)
     with pytest.raises(computer_sandbox.SandboxError, match="scratch_cleanup_unconfirmed"):
         computer_sandbox.recover_job(scratch, job_id)

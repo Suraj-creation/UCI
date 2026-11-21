@@ -17,6 +17,7 @@ from tests.responsibility.test_stream import stream
 ROOT = Path(__file__).resolve().parents[2]
 NEW_PATH = "/api/responsibilities/v1/responsibilities/{id}/planning-handoff"
 ACCOUNTING_PATH = "/api/responsibilities/v1/responsibilities/{id}/accounting"
+INBOX_PATH = "/api/responsibilities/v1/inbox"
 NEW_COMPONENTS = {
     "PlanningHandoffView",
     "HandoffParentCut",
@@ -79,6 +80,7 @@ NEW_COMPONENTS = {
     "OccurrenceEntry",
     "OccurrenceEnvelope",
     "OccurrenceReceipt",
+    "OccurrenceReport",
     "OccurrenceView",
     "PauseOccurrences",
     "PolicyView",
@@ -115,6 +117,11 @@ NEW_COMPONENTS = {
     "ComputerView",
     "ComputerRuntimeStatus",
     "ComputerRuntimeView",
+    "InboxDecision",
+    "InboxPage",
+    "InboxReconciliation",
+    "InboxResult",
+    "InboxView",
 }
 EFFECT_PATHS = {
     "/api/responsibilities/v1/responsibilities/{id}/" + suffix
@@ -156,9 +163,10 @@ COMPUTER_PATHS = {
 }
 BASELINE_COMPUTER_READ = "aba480aff81198954495ffaf12cd3235546793f67cd170282d6429b5ed64ab81"
 BASELINE_COMPUTER_VIEW = "1443536322ed9319244431ebe643c9bba63a79b2fef8ee2077cdefdbdd672685"
-# SHA-256 of canonical JSON of the committed pre-Slice-2 openapi.json (566 paths,
-# 377 component schemas), and of its ResponsibilityProtocolDocument schema.
-BASELINE_OPENAPI = "c636fa2ed400a7e79106ff3d34075c2bac5fc72608a8e8c94d4c4d8cf16544da"
+# Canonical OpenAPI after projecting out later responsibility additions. This combines
+# main at 3768f9e4 with the original Slice 1 contract and the additive Coworker model
+# options and speech selection metadata from f25cd9627.
+BASELINE_OPENAPI = "1ce3e2d43431f555b8b42bcf9868ce398467ed9373cec9dd6b91da85b9ab0fbc"
 BASELINE_PROTOCOL = "2905b4c165f9580ca68b25e085835ab3f83a1ff2fd5c33d90f33faa4c37d7f1e"
 
 
@@ -367,14 +375,21 @@ def test_openapi_existing_paths_and_components_unchanged():
             else:
                 assert response_schema["$ref"].endswith("/" + view)
             del document["paths"][path]
-        additive_paths = EFFECT_PATHS | U2_PATHS | OCCURRENCE_PATHS | MEMORY_PATHS | COMPUTER_PATHS
+        additive_paths = (
+            EFFECT_PATHS
+            | U2_PATHS
+            | OCCURRENCE_PATHS
+            | MEMORY_PATHS
+            | COMPUTER_PATHS
+            | {INBOX_PATH}
+        )
         assert additive_paths <= document["paths"].keys()
         for path in additive_paths:
             del document["paths"][path]
         for name in NEW_COMPONENTS:
             del schemas[name]
-        # Everything else, every pre-existing path and component, is byte-identical.
-        assert (len(document["paths"]), len(schemas)) == (566, 377)
+        # All pre-existing paths and components must match the reviewed baseline.
+        assert (len(document["paths"]), len(schemas)) == (571, 398)
         assert canonical_digest(document) == BASELINE_OPENAPI
 
 

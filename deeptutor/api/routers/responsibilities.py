@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -235,11 +235,22 @@ class ResponsibilityRoute(APIRoute):
         return dispatch
 
 
+_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: {"model": ResponsibilityTransportError},
+    403: {"model": ResponsibilityTransportError},
+    404: {"model": ResponsibilityTransportError},
+    409: {"model": ResponsibilityTransportError},
+    # FastAPI's default 422 phrase depends on the Python version.
+    422: {"model": ResponsibilityTransportError, "description": "Unprocessable Content"},
+    503: {"model": ResponsibilityTransportError},
+}
+
+
 router = APIRouter(
     prefix="/api/responsibilities/v1",
     tags=["responsibilities"],
     route_class=ResponsibilityRoute,
-    responses={s: {"model": ResponsibilityTransportError} for s in (401, 403, 404, 409, 422, 503)},
+    responses=_ERROR_RESPONSES,
 )
 
 
