@@ -83,8 +83,8 @@ STUDY_REVIEW_WEB_CREATES = (
     "web/tests/study-review.spec.tsx",
 )
 OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
-# Optional explicit browser location for hosts without the pinned Playwright build.
-BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
+PACKAGED_BUILD_TIMEOUT_KEY = "DEEPTUTOR_EVAL_PACKAGED_BUILD_TIMEOUT_SECONDS"
+BROWSER_KEYS = ["PW_CHROMIUM_PATH", PACKAGED_BUILD_TIMEOUT_KEY]
 # Turn protocol from origin/work f23fa3e7e before this AVEN integration.
 TURN_HASHES = {
     "schema/turn-protocol.json": "ffc24a014c238121b421e5023f57a22cdaaecf232cc113623908b05b7cfe26b3",
@@ -127,6 +127,16 @@ def environment(home):
         NEXT_TELEMETRY_DISABLED="1",
     )
     return env
+
+
+def packaged_build_timeout(env):
+    try:
+        seconds = int(env.get(PACKAGED_BUILD_TIMEOUT_KEY, "900"))
+    except ValueError:
+        seconds = 0
+    if seconds <= 0:
+        raise ValueError(f"{PACKAGED_BUILD_TIMEOUT_KEY} must be a positive integer")
+    return seconds
 
 
 def run(argv, env, cwd=ROOT):
@@ -1435,10 +1445,12 @@ def browser(
             next_env["NEXT_FONT_GOOGLE_MOCKED_RESPONSES"] = str(offline_fonts)
         if packaged:
             build_log = evidence / "next-build.log"
+            build_timeout = packaged_build_timeout(env)
+            print(f"Packaged build deadline: {build_timeout}s", flush=True)
             with process_tree(
                 [node_binary(), "scripts/build.mjs"], next_env, build_log, "next-build", project
             ) as (build, _):
-                if build.wait(timeout=900):
+                if build.wait(timeout=build_timeout):
                     raise RuntimeError(f"Packaged frontend build failed. Inspect {build_log}")
             dist = project / overrides["DEEPTUTOR_NEXT_DIST_DIR"]
             runtime = dist / "standalone"

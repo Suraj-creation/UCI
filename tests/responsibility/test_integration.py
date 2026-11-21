@@ -220,6 +220,27 @@ def test_evaluation_private_next_project_preserves_concurrent_edit(tmp_path, mon
         assert declaration.read_text() == "concurrent user edit"
 
 
+@pytest.mark.parametrize(("override", "seconds"), [(None, 900), ("1800", 1800)])
+def test_evaluation_packaged_build_deadline(tmp_path, monkeypatch, override, seconds):
+    from scripts import verify_responsibility_slice as runner
+
+    key = "DEEPTUTOR_EVAL_PACKAGED_BUILD_TIMEOUT_SECONDS"
+    monkeypatch.delenv(key, raising=False)
+    if override is not None:
+        monkeypatch.setenv(key, override)
+
+    assert runner.packaged_build_timeout(runner.environment(tmp_path)) == seconds
+
+
+def test_evaluation_rejects_invalid_packaged_build_deadline():
+    from scripts import verify_responsibility_slice as runner
+
+    key = "DEEPTUTOR_EVAL_PACKAGED_BUILD_TIMEOUT_SECONDS"
+    for override in ("0", "-1", "two minutes"):
+        with pytest.raises(ValueError, match=key):
+            runner.packaged_build_timeout({key: override})
+
+
 def test_evaluation_waits_for_actual_backend_after_launcher_failure():
     from scripts import verify_responsibility_slice as runner
 

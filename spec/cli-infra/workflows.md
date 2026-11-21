@@ -53,6 +53,7 @@ GitHub hosted runners/actions, Python3.11–3.14, Node22, Redis test service, op
 - `[.github/workflows/tests.yml:multi-worker-web]` requires the configured deployment URL. Python tests depend on import-check. The standard summary aggregates the standard jobs.
 - Manual dispatch with `study_review_linux=true` selects the Linux qualification job. Push, pull request, schedule, and manual dispatch with the default input use the standard graph.
 - The Linux qualification uses the published CPython 3.12.16 standalone build with SQLite 3.53.1. It exercises POSIX CLI process teardown and the existing packaged browser audit with synthetic accounts and a separate emulated phone context.
+- The packaged audit defaults to a 900-second frontend build deadline. A slow test guest can set `DEEPTUTOR_EVAL_PACKAGED_BUILD_TIMEOUT_SECONDS` to a positive number of seconds. Runtime preflight and Playwright use their own deadlines.
 - The live qualification uses SHA-256-verified llama.cpp and Qwen2.5-1.5B-Instruct Q4_K_M downloads. It runs inference on a local loopback listener with synthetic study material and retains test evidence.
 - `[.github/workflows/repository-hygiene.yml:hygiene]` uses check_workspace_hygiene.py; pre-commit's differently named repo-hygiene script is a separate configured path.
 
