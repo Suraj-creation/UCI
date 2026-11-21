@@ -93,8 +93,8 @@ def _personal_catalog_profiles(*, read_only: bool = False) -> list[dict[str, Any
             service = ModelCatalogService.get_instance(lexical_path)
             if service.path != lexical_path:
                 return []
-            catalog = service.read_selection_snapshot()
-        except (OSError, RuntimeError):
+            catalog = service.llm_picker_catalog(service.read_selection_snapshot())
+        except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError):
             return []
         matches_account = partial(_codex_profile_is_current, read_only=True)
     else:

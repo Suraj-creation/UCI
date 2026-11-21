@@ -2727,3 +2727,92 @@ def test_llm_provider_choices_include_opper() -> None:
 
     assert llm["opper"]["label"] == "Opper"
     assert llm["opper"]["base_url"] == "https://api.opper.ai/v3/compat"
+
+
+def test_legacy_llm_picker_matches_plain_options_and_voice_revalidation(
+    companion_http, monkeypatch
+):
+    from deeptutor.api.routers import auth, voice
+
+    client, path = companion_http
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    catalog = _companion_catalog()
+    llm = catalog["services"]["llm"]
+    del llm["active_profile_id"], llm["active_model_id"]
+    del llm["profiles"][0]["id"], llm["profiles"][0]["models"][0]["id"]
+    original = json.dumps(catalog).encode()
+    path.write_bytes(original)
+
+    def scoped():
+        return client.get(_OPTIONS, params={"companion_workspace": ""}).json()
+
+    picker = scoped()
+    assert path.read_bytes() == original
+    assert len(picker["options"]) == 2
+    assert scoped() == picker
+    assert picker["active"] and picker["companion"]["tts"]
+
+    async def synthetic_speech(text, **kwargs):
+        return b"fixture audio", "audio/mpeg"
+
+    monkeypatch.setattr(voice, "synthesize_speech", synthetic_speech)
+    headers = {"X-DeepTutor-Voice-Selection": picker["companion"]["tts"]}
+    assert client.post("/api/voice/tts", headers=headers, json={"text": "hi"}).status_code == 200
+    assert path.read_bytes() == original
+    plain = client.get(_OPTIONS).json()
+    assert {key: picker[key] for key in ("active", "options")} == plain
+
+
+@pytest.mark.parametrize(
+    "source_fields, providers", [({}, ["openai"]), ({"owner_bound": True}, [])]
+)
+def test_scoped_legacy_picker_resolves_granted_cross_service_provider(
+    companion_http, source_fields, providers
+):
+    client, path = companion_http
+    catalog = _companion_catalog()
+    catalog["services"]["embedding"] = {"profiles": [{"id": "legacy-source", **source_fields}]}
+    chosen = catalog["services"]["llm"]["profiles"][1]["models"][0]
+    chosen["provider_ref"] = {"service": "embedding", "profile_id": "legacy-source"}
+    original = json.dumps(catalog).encode()
+    path.write_bytes(original)
+    _grant_chat("alice")
+    headers = _account_headers("alice")
+
+    scoped = client.get(_OPTIONS, params={"companion_workspace": ""}, headers=headers).json()
+    assert [row["provider"] for row in scoped["options"]] == providers
+    assert path.read_bytes() == original
+    denied = client.get(
+        _OPTIONS, params={"companion_workspace": ""}, headers=_account_headers("bob")
+    )
+    assert denied.json()["options"] == []
+    assert client.get(_OPTIONS, headers=headers).json() == {
+        key: scoped[key] for key in ("active", "options")
+    }
+
+
+def test_detached_picker_applies_installed_connection_override_before_model_grants(companion_http):
+    from deeptutor.services.config.model_catalog import ModelCatalogService
+
+    client, path = companion_http
+    catalog = _companion_catalog()
+    catalog["services"]["llm"]["profiles"][1]["connection_id"] = "same"
+    catalog["connections"] = [
+        {"id": "same", "service_overrides": {"llm": {"enabled": True, "binding": binding}}}
+        for binding in ("openai", "codebuddy")
+    ]
+    original = json.dumps(catalog).encode()
+    path.write_bytes(original)
+    service = ModelCatalogService(path)
+    exact = service.read_selection_snapshot()
+    picker = service.llm_picker_catalog(exact)
+    assert picker["services"]["llm"]["profiles"][1]["binding"] == "codebuddy"
+    assert exact["services"]["llm"]["profiles"][1]["binding"] == "lmstudio"
+    _grant_chat("alice")
+    headers = _account_headers("alice")
+    scoped = client.get(_OPTIONS, params={"companion_workspace": ""}, headers=headers).json()
+    assert scoped["options"] == []
+    proof = scoped["companion"]
+    assert not proof["chatAllowed"] and proof["stt"] is proof["tts"] is None
+    assert path.read_bytes() == original
+    assert client.get(_OPTIONS, headers=headers).json() == {"active": None, "options": []}

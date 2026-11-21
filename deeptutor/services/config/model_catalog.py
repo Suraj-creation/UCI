@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import threading
 from typing import Any
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from deeptutor.services.path_service import get_path_service
 from deeptutor.services.provider_registry import (
@@ -240,6 +240,41 @@ def _connection_base_url_for(service_name: str, connection_base: str) -> str:
     return connection_base.rstrip("/") + _CONNECTION_BASE_SUFFIX.get(service_name, "")
 
 
+def _assign_legacy_llm_ids(service: dict[str, Any]) -> None:
+    """A picker may expose an installed legacy row before load() persists its ID."""
+    profiles = service.get("profiles", [])
+    used = {p.get("id") for p in profiles if isinstance(p, dict)}
+    for index, profile in enumerate(profiles):
+        if "id" not in profile:
+            provider = profile.get("connection_id") or [
+                profile.get("binding"),
+                profile.get("base_url"),
+            ]
+            key = [
+                index,
+                provider,
+                profile.get("name"),
+                [m.get("model") for m in profile.get("models", [])],
+            ]
+            profile["id"] = _legacy_llm_id("profile", key, used)
+        models = profile.get("models", [])
+        used_models = {m.get("id") for m in models if isinstance(m, dict)}
+        for position, model in enumerate(models):
+            if "id" not in model:
+                key = [profile["id"], position, model.get("model")]
+                model["id"] = _legacy_llm_id("model", key, used_models)
+
+
+def _legacy_llm_id(kind: str, key: list[Any], used: set[Any]) -> str:
+    seed = json.dumps(key, ensure_ascii=False)
+    while True:
+        identifier = f"llm-{kind}-{uuid5(NAMESPACE_URL, 'deeptutor/llm/' + seed).hex}"
+        if identifier not in used:
+            used.add(identifier)
+            return identifier
+        seed += "#"
+
+
 def _default_catalog() -> dict[str, Any]:
     return {
         "version": 1,
@@ -278,6 +313,7 @@ class ModelCatalogService:
                 catalog["services"].update(loaded.get("services", {}))
                 merged_defaults = catalog != loaded
                 before = deepcopy(catalog)
+                _assign_legacy_llm_ids(catalog["services"]["llm"])
                 self._normalize(catalog)
                 if merged_defaults or catalog != before:
                     self.save(catalog)
@@ -298,6 +334,30 @@ class ModelCatalogService:
                 return self.resolve_connections(catalog, exact=True)
             except (OSError, TypeError, AttributeError, ValueError):
                 return {}
+
+    @classmethod
+    def llm_picker_catalog(cls, snapshot: dict[str, Any]) -> dict[str, Any]:
+        """Normalize only the chat picker in memory; keep voice evidence exact."""
+        services = snapshot.get("services", {})
+        if not services.get("llm"):
+            return snapshot
+        # The picker consumes LLM rows and their provider sources. Keep an
+        # unrelated malformed service out of that projection (e.g. STT).
+        sources = {"llm"}
+        for profile in services["llm"].get("profiles", []):
+            for row in (profile, *profile.get("models", [])):
+                ref = row.get("provider_ref")
+                if isinstance(ref, dict) and isinstance(ref.get("service"), str):
+                    sources.add(ref["service"])
+        picker: dict[str, Any] = deepcopy(
+            {
+                "services": {name: services[name] for name in sources if name in services},
+                "connections": snapshot.get("connections", []),
+            }
+        )
+        _assign_legacy_llm_ids(picker["services"]["llm"])
+        cls._normalize(picker)
+        return picker
 
     def _read_existing_catalog(self) -> dict[str, Any]:
         if not self.path.exists() or self.path.stat().st_size == 0:
@@ -391,7 +451,8 @@ class ModelCatalogService:
                 self._apply_connection(profile, service_name, connections)
         return resolved
 
-    def _drop_legacy_llm_tasks(self, catalog: dict[str, Any]) -> bool:
+    @staticmethod
+    def _drop_legacy_llm_tasks(catalog: dict[str, Any]) -> bool:
         """Remove the short-lived per-task pointers under ``services.llm``.
 
         Task models briefly lived there as two independent {profile, model}
@@ -404,7 +465,8 @@ class ModelCatalogService:
             return True
         return False
 
-    def _drop_retired_task_overrides(self, catalog: dict[str, Any]) -> bool:
+    @staticmethod
+    def _drop_retired_task_overrides(catalog: dict[str, Any]) -> bool:
         """Remove per-task pins whose task no longer exists.
 
         Nothing reads them, but the settings page counts every pin when deciding
@@ -425,7 +487,8 @@ class ModelCatalogService:
             service.pop(TASK_OVERRIDES_KEY)
         return bool(retired)
 
-    def _normalize_connections(self, catalog: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    @staticmethod
+    def _normalize_connections(catalog: dict[str, Any]) -> dict[str, dict[str, Any]]:
         """Fill in connection defaults and return them keyed by id."""
         raw = catalog.get("connections")
         if not isinstance(raw, list):
@@ -445,8 +508,8 @@ class ModelCatalogService:
             connections[str(connection["id"])] = connection
         return connections
 
+    @staticmethod
     def _apply_connection(
-        self,
         profile: dict[str, Any],
         service_name: str,
         connections: dict[str, dict[str, Any]],
@@ -507,10 +570,11 @@ class ModelCatalogService:
                 changed = True
         return changed
 
-    def _normalize(self, catalog: dict[str, Any]) -> bool:
+    @classmethod
+    def _normalize(cls, catalog: dict[str, Any]) -> bool:
         services = catalog.setdefault("services", {})
         changed = False
-        connections = self._normalize_connections(catalog)
+        connections = cls._normalize_connections(catalog)
         for name in SERVICE_NAMES:
             services.setdefault(name, _search_shell() if name == "search" else _service_shell())
         for service_name in SERVICE_NAMES:
@@ -518,7 +582,7 @@ class ModelCatalogService:
             profiles = service.setdefault("profiles", [])
             for profile in profiles:
                 profile.setdefault("id", f"{service_name}-profile-{uuid4().hex[:8]}")
-                if service_name in CONNECTABLE_SERVICES and self._apply_connection(
+                if service_name in CONNECTABLE_SERVICES and cls._apply_connection(
                     profile, service_name, connections
                 ):
                     changed = True
@@ -631,9 +695,9 @@ class ModelCatalogService:
                 if models and service.get("active_model_id") not in model_ids:
                     service["active_model_id"] = models[0]["id"]
                     changed = True
-        if self._drop_legacy_llm_tasks(catalog):
+        if cls._drop_legacy_llm_tasks(catalog):
             changed = True
-        if self._drop_retired_task_overrides(catalog):
+        if cls._drop_retired_task_overrides(catalog):
             changed = True
         return changed
 

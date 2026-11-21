@@ -153,6 +153,8 @@ def allowed_llm_options(
     snapshot = catalog
     if catalog is None:
         catalog = admin_catalog()
+    else:
+        catalog = ModelCatalogService.llm_picker_catalog(catalog)
     if user.is_admin:
         return list_llm_options(catalog)
     llm_service = catalog.get("services", {}).get("llm", {})
@@ -161,7 +163,7 @@ def allowed_llm_options(
     access = (
         redacted_model_access(user.id)
         if snapshot is None
-        else redacted_model_access(user.id, catalog=snapshot, grant=grant)
+        else redacted_model_access(user.id, catalog=catalog, grant=grant)
     )
     options = [
         {

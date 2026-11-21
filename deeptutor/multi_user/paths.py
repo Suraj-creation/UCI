@@ -45,6 +45,10 @@ _legacy_migration_lock = threading.Lock()
 _legacy_migration_done = False
 
 
+def legacy_multi_user_migration_pending() -> bool:
+    return not _legacy_migration_done and LEGACY_MULTI_USER_ROOT.is_dir()
+
+
 def migrate_legacy_multi_user_tree() -> None:
     """One-time move of the pre-v1.5 sibling ``multi-user/`` tree into ``data/``.
 
@@ -61,9 +65,9 @@ def migrate_legacy_multi_user_tree() -> None:
     with _legacy_migration_lock:
         if _legacy_migration_done:
             return
-        _legacy_migration_done = True
         legacy = LEGACY_MULTI_USER_ROOT
         if not legacy.is_dir():
+            _legacy_migration_done = True
             return
         leftovers: list[str] = []
         for child in sorted(legacy.iterdir()):
@@ -74,6 +78,7 @@ def migrate_legacy_multi_user_tree() -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(child), str(target))
             logger.info("Migrated legacy multi-user path %s -> %s", child, target)
+        _legacy_migration_done = True
         if leftovers:
             logger.warning(
                 "Legacy multi-user tree partially migrated; reconcile by hand: %s",

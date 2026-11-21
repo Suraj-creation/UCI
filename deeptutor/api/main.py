@@ -446,6 +446,7 @@ async def _running_application(app: FastAPI, application_container):
         logger.warning(f"Failed to stop EventBus: {e}")
 
 
+from deeptutor.multi_user.identity import IdentityMigrationBusy, IdentityReconciliationRequired
 from deeptutor.services.workspace.activity import WorkspaceActivityMiddleware
 
 app = DeepTutorAPI(
@@ -459,6 +460,14 @@ app = DeepTutorAPI(
     redirect_slashes=False,
 )
 app.add_middleware(WorkspaceActivityMiddleware)
+
+
+@app.exception_handler(IdentityMigrationBusy)
+@app.exception_handler(IdentityReconciliationRequired)
+async def account_store_unavailable(
+    _request: Request, error: IdentityMigrationBusy | IdentityReconciliationRequired
+):
+    return JSONResponse(status_code=503, content={"detail": str(error)})
 
 
 @app.middleware("http")
