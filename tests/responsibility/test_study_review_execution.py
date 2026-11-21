@@ -163,7 +163,7 @@ async def test_executor_checks_two_passes_and_projects_only_the_saved_revision(e
 
     async def complete(selection, text, instructions):
         payload = json.loads(text)
-        calls.append(payload)
+        calls.append((payload, instructions))
         assert [row["id"] for row in payload["messages"]] == [5]
         if "draft" not in payload:
             return _receipt(_draft())
@@ -180,6 +180,7 @@ async def test_executor_checks_two_passes_and_projects_only_the_saved_revision(e
     saved = ledger.get("adult", "", review["id"], 1)
     assert saved["status"] == "ready"
     assert len(calls) == 2
+    assert '"citations": [{"message_id": 17, "quote": "Water evaporates."}]' in calls[0][1]
     assert saved["result"]["usage"]["draft"]["output_tokens"] == 10
     projected = await service.project(saved, detail=True)
     assert projected["revision"] == 1 and len(projected["result"]["questions"]) == 5
@@ -231,6 +232,57 @@ async def test_unselected_citation_fails_without_calling_verifier(execution):
     saved = ledger.get("adult", "", review["id"], 1)
     assert saved["status"] == "failed" and saved["result"] is None
     assert len(calls) == 1
+
+
+async def test_bare_citation_ids_cannot_publish_as_exact_source_quotes(execution):
+    service, ledger, review, *_ = execution
+    malformed = _draft()
+    malformed["recap"][0]["citations"] = [5]
+    calls = []
+
+    async def complete(*args):
+        calls.append(args)
+        return _receipt(malformed)
+
+    service.engine = SimpleNamespace(complete_private_study_review=complete)
+    for status in ("queued", "queued", "failed"):
+        record = ledger.claim({("adult", "")})
+        assert record is not None
+        await service._work(record, ledger)
+        saved = ledger.get("adult", "", review["id"], 1)
+        assert saved["status"] == status and saved["result"] is None
+    assert len(calls) == 3
+    assert ledger.claim({("adult", "")}) is None
+
+
+async def test_malformed_verifier_reply_retries_from_the_checked_draft(execution):
+    service, ledger, review, *_ = execution
+    stages = []
+
+    async def complete(selection, text, instructions):
+        payload = json.loads(text)
+        if "draft" not in payload:
+            stages.append("draft")
+            return _receipt(_draft())
+        stages.append("verification")
+        if stages.count("verification") == 1:
+            return _receipt({"source_supported": True, "checks": [0]})
+        return _receipt(
+            {
+                "source_supported": True,
+                "checks": [{"index": 0, "status": "met", "detail": "Checked."}],
+            }
+        )
+
+    service.engine = SimpleNamespace(complete_private_study_review=complete)
+    await service._work(ledger.claim({("adult", "")}), ledger)
+    initial = ledger.get("adult", "", review["id"], 1)
+    assert initial["status"] == "queued" and initial["result"] is None
+    assert initial["draft"]["document"] == _draft()
+    await service._work(ledger.claim({("adult", "")}), ledger)
+    final = ledger.get("adult", "", review["id"], 1)
+    assert final["status"] == "ready" and final["result"]
+    assert stages == ["draft", "verification", "verification"]
 
 
 async def test_revoked_scope_after_source_read_never_reaches_provider(execution, monkeypatch):
