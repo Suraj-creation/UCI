@@ -68,6 +68,39 @@ async def test_level_7_has_no_computer_authority(occurrence_surface):
 @windows_image
 @pytest.mark.asyncio
 @pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
+async def test_pinned_browser_blocks_navigation_beyond_the_worksheet(occurrence_surface):
+    from contextlib import nullcontext
+
+    from deeptutor.services.responsibility.computer_browser import _FLAGS, _Pipe
+    from deeptutor.services.responsibility.computer_sandbox import SandboxError, SandboxJob
+    from scripts.n8_readonly_probe import close_browser
+
+    runtime = occurrence_surface.owner._computer_runtime.runtime
+    assert runtime.available
+    identity = uuid4()
+    job = SandboxJob(runtime.binding.scratch / identity.hex, identity)
+    try:
+        job.launch(
+            runtime.binding.executable,
+            [*_FLAGS, "--user-data-dir=" + str(job.scratch / "profile")],
+            b"",
+            cdp=True,
+        )
+        pipe = _Pipe(job, lambda **_: nullcontext(), lambda: False)
+        try:
+            pipe.open()
+            with pytest.raises(SandboxError, match="fixture_navigation_denied"):
+                pipe.call("Page.navigate", {"url": "https://aven-fixture.invalid/other"})
+        finally:
+            close_browser(job)
+    finally:
+        job.stop()
+    assert not job.scratch.exists()
+
+
+@windows_image
+@pytest.mark.asyncio
+@pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
 async def test_automatic_report_charged_with_scoped_withdrawal_and_exact_memory_review(
     occurrence_surface,
 ):

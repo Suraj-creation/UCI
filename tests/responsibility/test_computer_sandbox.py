@@ -13,6 +13,37 @@ import pytest
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows AppContainer required")
 
 
+@pytest.mark.parametrize(
+    "destination",
+    ["https://aven-fixture.invalid/other", "https://another-fixture.invalid/worksheet"],
+)
+def test_browser_refuses_to_serve_another_document(destination):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from deeptutor.services.responsibility.computer_browser import _Pipe
+    from deeptutor.services.responsibility.computer_sandbox import SandboxError
+
+    paused = {
+        "method": "Fetch.requestPaused",
+        "params": {
+            "requestId": "fixture-request",
+            "resourceType": "Document",
+            "request": {"method": "GET", "url": destination},
+        },
+    }
+    replies = iter((paused, {"id": 1, "result": {}}))
+    sent = []
+    job = SimpleNamespace(
+        read_line=lambda **_: json.dumps(next(replies)).encode() + b"\0",
+        write=sent.append,
+    )
+    pipe = _Pipe(job, lambda **_: nullcontext(), lambda: False)
+    with pytest.raises(SandboxError, match="fixture_navigation_denied"):
+        pipe.call("Page.navigate", {"url": destination})
+    assert [json.loads(message[:-1])["method"] for message in sent] == ["Page.navigate"]
+
+
 def test_browser_close_hint_failure_still_reaps_the_job(tmp_path, monkeypatch):
     from types import SimpleNamespace
 

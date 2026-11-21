@@ -226,7 +226,7 @@ export async function readU2Artifact(
 ) {
   const response = await request(
     owner,
-    path(responsibility) + '/' + encodeURIComponent(run) + '/artifacts/' + artifact.name,
+    path(responsibility) + '/' + encodeURIComponent(run) + '/artifacts/' + encodeURIComponent(artifact.name),
     signal
   )
   if (!response.ok) throw new ReadFailure(response.status, 'u2_download_failed')

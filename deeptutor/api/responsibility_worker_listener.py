@@ -302,9 +302,12 @@ class WorkerListenerApp:
         request = self._parse(ChallengeRequest, body)
         if request is None or request.worker_id != exchange.worker_id:
             return exchange.error("invalid_request")
-        challenge = secrets.token_hex(32)
-        # Replaces an earlier one, so at most one per registered worker.
-        self._challenges[exchange.worker_id] = (challenge, _clock() + self._challenge_s)
+        now = _clock()
+        outstanding = self._challenges.get(exchange.worker_id)
+        if outstanding is None or now >= outstanding[1]:
+            outstanding = (secrets.token_hex(32), now + self._challenge_s)
+            self._challenges[exchange.worker_id] = outstanding
+        challenge, _ = outstanding
         return exchange.reply(
             200, _json(ChallengeResult(challenge=challenge).model_dump(mode="json"))
         )

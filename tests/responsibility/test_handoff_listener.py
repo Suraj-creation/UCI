@@ -575,28 +575,29 @@ async def test_replayed_or_lower_sequence_refused(served):
 
 
 @pytest.mark.asyncio
-async def test_hello_requires_single_use_challenge(served):
+async def test_hello_requires_single_use_challenge(served, monkeypatch):
+    from deeptutor.api import responsibility_worker_listener
+
+    monkeypatch.setattr(responsibility_worker_listener, "_clock", lambda: 1000.0)
     worker = Raw(served.reg)
     status, signature, payload = await threaded(worker.challenge)
     assert status == 200 and worker.signed_by_listener(
         status, signature, payload, None, 0, instance=None
     )
     first = json.loads(payload)["challenge"]
-    _, _, payload = await threaded(worker.challenge)
-    second = json.loads(payload)["challenge"]
-    assert first != second
-    # The replaced challenge is no longer valid.
+    # A retry after a lost reply can still use the original live challenge.
+    status, signature, payload = await threaded(worker.challenge)
+    assert worker.signed_by_listener(status, signature, payload, None, 0, instance=None)
+    assert status == 200 and json.loads(payload)["challenge"] == first
+    status, signature, payload, request_signature = await threaded(worker.hello, first)
+    assert status == 200
+    assert worker.signed_by_listener(status, signature, payload, request_signature, 0)
+    # Single use: the same challenge cannot say hello again.
     status, signature, payload, request_signature = await threaded(worker.hello, first)
     assert status == 401 and code_of(payload) == ("challenge_invalid", "not_applied")
     assert worker.signed_by_listener(
         status, signature, payload, request_signature, 0, instance=None
     )
-    status, signature, payload, request_signature = await threaded(worker.hello, second)
-    assert status == 200
-    assert worker.signed_by_listener(status, signature, payload, request_signature, 0)
-    # Single use: the same challenge cannot say hello again.
-    status, _, payload, _ = await threaded(worker.hello, second)
-    assert status == 401 and code_of(payload)[0] == "challenge_invalid"
     # A challenge issued to one worker does not serve another.
     _, _, payload = await threaded(worker.challenge)
     beta = Raw(served.reg, worker="w_beta")
@@ -909,8 +910,18 @@ async def test_challenge_expires_and_sequences_exist_only_for_helloed_instances(
     app = served.listener._server.config.app
     worker = Raw(served.reg)
     _, _, payload = await threaded(worker.challenge)
-    now[0] += served.owner.profile.limits["queue_wait_ms"] / 1000
-    status, _, payload, _ = await threaded(worker.hello, json.loads(payload)["challenge"])
+    first = json.loads(payload)["challenge"]
+    lifetime = served.owner.profile.limits["queue_wait_ms"] / 1000
+    now[0] += lifetime / 2
+    await threaded(worker.challenge)  # Retry must not extend the deadline.
+    now[0] += lifetime / 2
+    _, _, payload = await threaded(worker.challenge)
+    replacement = json.loads(payload)["challenge"]
+    assert replacement != first
+    status, _, payload, _ = await threaded(worker.hello, first)
+    assert status == 401 and code_of(payload) == ("challenge_invalid", "not_applied")
+    now[0] += lifetime
+    status, _, payload, _ = await threaded(worker.hello, replacement)
     assert status == 401 and code_of(payload) == ("challenge_invalid", "not_applied")
     assert app._challenges == {}
     await threaded(worker.hello)

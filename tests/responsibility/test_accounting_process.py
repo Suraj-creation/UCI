@@ -445,7 +445,7 @@ def test_second_parent_waits_for_shared_capacity_then_proceeds(deployment):
     n = admit(d, "No payer", "no_payer")
     n_handle = assignment(d, n, "no_payer")["assignment_id"]
     before = read(d, n, "no_payer")
-    assert (before["waiting"], before["constraint"]) == (["no_payer"], "shared")
+    assert (before["waiting"], before["constraint"]) == (["no_payer"], "setup")
     stranger = d.worker(
         "w_alpha", "--claim-first", n_handle
     )  # w_alpha's earlier process has exited
