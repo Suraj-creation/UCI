@@ -7,6 +7,7 @@ here are re-exported by ``tools`` unchanged, so existing importers keep working.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -68,6 +69,63 @@ class _ReadingToolBase(BaseTool):
         return ToolResult(content=message, success=False)
 
 
+async def _printed_page(store: Any, material_id: str, kwargs: dict[str, Any]) -> Any:
+    """Resolve ``printed_page``: a PrintedPage, a failure ToolResult, or None if absent.
+
+    When the number is printed on several pages of a merged file, the one
+    nearest to where this turn last looked is meant most often.
+    """
+    from deeptutor.reading import resolve_printed_page
+
+    raw = kwargs.get("printed_page")
+    if raw in (None, ""):
+        return None
+    try:
+        printed = int(raw)
+    except (TypeError, ValueError):
+        return ToolResult(content="printed_page must be a page number.", success=False)
+    binding = kwargs.get(BINDING_KWARG)
+    near = None
+    if isinstance(binding, dict):
+        shown = [row.get("locator") for row in binding.get(ACTIONS_KEY) or [] if row.get("locator")]
+        read = binding.get(READ_LOCATORS_KEY) or []
+        try:
+            near = int((shown or read)[-1]) if shown or read else None
+        except (TypeError, ValueError):
+            near = None
+    resolved = await asyncio.to_thread(resolve_printed_page, store, material_id, printed, near=near)
+    if resolved.locator is None:
+        return ToolResult(content=resolved.failure(), success=False)
+    return resolved
+
+
+def _printed_note(printed: Any, given: Any, verb: str) -> str:
+    """What the result says when a printed page was ambiguous or overrode a locator."""
+    note = printed.note(verb)
+    if given not in (None, "") and str(given).strip() != str(printed.locator):
+        note += (" " if note else "") + (
+            f"Printed page {printed.printed} is PDF page {printed.locator}; "
+            f"the locator {str(given).strip()} was not used."
+        )
+    return note
+
+
+def _printed_metadata(printed: Any) -> dict[str, Any]:
+    row: dict[str, Any] = {"page_label": str(printed.printed)}
+    if printed.also:
+        row["page_label_also"] = list(printed.also)
+    return row
+
+
+def _label_metadata(labels: Any, locator: int) -> dict[str, Any]:
+    """``page_label`` (and ``page_label_also``) for a result's final locator; {} if unknown."""
+    label = labels.label(locator)
+    if not label:
+        return {}
+    also = [at for at in labels.locators(int(label)) if at != locator]
+    return {"page_label": label, **({"page_label_also": also} if also else {})}
+
+
 class _NoMaterial(RuntimeError):
     """Raised when the turn has no open material (should be unreachable)."""
 
@@ -87,6 +145,16 @@ def _note_turn(tool_name: str, kwargs: dict[str, Any], result: ToolResult) -> No
         seen = binding.setdefault(READ_LOCATORS_KEY, [])
         seen.extend(int(n) for n in metadata.get("locators") or [] if int(n) not in seen)
     elif metadata.get("reader_action") in {"goto", "annotate"} and metadata.get("verified"):
+        binding[SHOWN_KEY] = True
+    elif (
+        tool_name == "reader_goto"
+        and kwargs.get("printed_page") not in (None, "")
+        and metadata.get("page_label")
+    ):
+        # "Take me to page 548": the user named a page, and the reader landed on
+        # the page printed with that number. That is the request fulfilled; a
+        # quote is not what was asked for, so the finish guard must not send
+        # the loop back to find one.
         binding[SHOWN_KEY] = True
     if metadata.get("reader_action") in {"goto", "annotate", "present"}:
         _record_action(binding, tool_name, origin, metadata)

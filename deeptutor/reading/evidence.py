@@ -79,6 +79,9 @@ _LINE_BREAKS = frozenset("\n\r\x0b\x0c\u2028\u2029")
 _SOFT = frozenset(",;:.!?()[]{}'\"\u3001\u3002\u300c\u300d\u300e\u300f\u00b7")
 _CJK = re.compile("[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff]")
 _EOL_HYPHEN = re.compile("(\\w)[-\u00ad\u2010\u2011]\\s*\\n\\s*(\\w)")
+# Brackets and operators, beside which a space carries no wording. Sentence
+# punctuation is deliberately absent: "1, 2" is a list and "1,2" may be a number.
+_TIGHT = frozenset("()[]{}=+<>/|^\u2264\u2265\u2208\u00d7\u00f7")
 _QUOTE_EDGES = " \t\r\n\u2026\"'\u201c\u201d\u2018\u2019\u00ab\u00bb"
 
 
@@ -203,7 +206,15 @@ def _fold(text: str, loose: bool) -> tuple[str, Sequence[int]]:
 
     def emit(char: str, source: int) -> None:
         nonlocal pending_space
-        if pending_space and out and not (_CJK.match(out[-1]) and _CJK.match(char)):
+        if (
+            pending_space
+            and out
+            and not (_CJK.match(out[-1]) and _CJK.match(char))
+            # Space beside a bracket or an operator is typesetting: a book
+            # prints "A (x) = f (x)" where a reader writes "A(x) = f(x)".
+            and out[-1] not in _TIGHT
+            and char not in _TIGHT
+        ):
             out.append(" ")
             origin.append(source)
         pending_space = False
@@ -487,14 +498,32 @@ def _same_visual_line(a: list[float], b: list[float]) -> bool:
     return shorter > 0 and overlap / shorter >= 0.6 and gap <= 0.02
 
 
-def _rects_for(page: PageChars | None, text: str, start: int, end: int) -> tuple[Rect, ...]:
+def _rects_for(
+    page: PageChars | None,
+    text: str,
+    start: int,
+    end: int,
+    *,
+    quote: str = "",
+    occurrence: int = 0,
+    occurrences: int = 0,
+) -> tuple[Rect, ...]:
     if page is None:
         return ()
     # The stored unit is the page text, optionally followed by image markers,
-    # so the two share offsets. A page that does not is not guessed at.
-    if not text.startswith(page.text.rstrip()):
-        return ()
-    return span_rects(page, start, end)
+    # so the two share offsets.
+    if text.startswith(page.text.rstrip()):
+        return span_rects(page, start, end)
+    # A page whose two extractions differ (seen on real pages: one odd glyph in
+    # a figure label) does not share offsets, and they are not guessed at. The
+    # same quote is matched on the page's own characters instead, and used only
+    # if it is there the same number of times, so the n-th match is the n-th
+    # match in both.
+    if quote and occurrence:
+        own, _ = find_spans(page.text, quote)
+        if len(own) == occurrences:
+            return span_rects(page, *own[occurrence - 1])
+    return ()
 
 
 # --- anchoring --------------------------------------------------------------
@@ -522,7 +551,9 @@ def anchor_in_unit(
         match=level,
         occurrence=chosen,
         occurrences=len(spans),
-        rects=_rects_for(page, text, start, end),
+        rects=_rects_for(
+            page, text, start, end, quote=quote, occurrence=chosen, occurrences=len(spans)
+        ),
         prefix=text[max(0, start - CONTEXT_CHARS) : start],
         suffix=text[end : end + CONTEXT_CHARS],
     )

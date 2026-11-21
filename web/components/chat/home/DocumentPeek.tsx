@@ -8,6 +8,7 @@ import {
   readerPeekFrom,
   type ReaderGotoPayload,
 } from "@/lib/reading-reader-action";
+import { toolResultScope } from "@/lib/tool-event";
 import type { StreamEvent } from "@/features/chat/model/protocol";
 import type { DocumentPeekRegionProps } from "./DocumentPeekRegion";
 
@@ -32,14 +33,43 @@ export default function DocumentPeek({
   onOpen: (peek: ReaderGotoPayload, presentation: "focused" | "workspace") => void;
 }) {
   const peek = useMemo(() => readerPeekFrom(event), [event]);
-  return peek ? <Peek peek={peek} onOpen={onOpen} /> : null;
+  const printed = useMemo(() => printedPageFrom(event), [event]);
+  const asked = useMemo(() => quoteAskedFor(event), [event]);
+  return peek ? <Peek peek={peek} printed={printed} asked={asked} onOpen={onOpen} /> : null;
+}
+
+/**
+ * The printed page number the server attached as a display alias, if any.
+ * `also` lists other PDF pages carrying the same printed number.
+ */
+function printedPageFrom(event: StreamEvent): { label: string; repeats: boolean } {
+  const raw = toolResultScope(event.metadata);
+  const value = raw?.page_label;
+  const label =
+    typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
+  const also = raw?.page_label_also;
+  return { label, repeats: !!label && Array.isArray(also) && also.length > 0 };
+}
+
+/**
+ * Whether the goto asked for a passage at all. Only a quote that was given and
+ * did not verify is "not pinpointed"; a jump to a page is not a failure.
+ * Events stored before the field existed say nothing and keep the old wording.
+ */
+function quoteAskedFor(event: StreamEvent): boolean {
+  return toolResultScope(event.metadata)?.quote_given !== false;
 }
 
 function Peek({
   peek,
+  printed,
+  asked,
   onOpen,
 }: {
   peek: ReaderGotoPayload;
+  printed: { label: string; repeats: boolean };
+  /** False for a bare jump to a page: nothing was asked to be pinpointed. */
+  asked: boolean;
   onOpen: (peek: ReaderGotoPayload, presentation: "focused" | "workspace") => void;
 }) {
   const { t } = useTranslation();
@@ -66,10 +96,18 @@ function Peek({
 
   const title =
     peek.material?.title || peek.material?.filename || t("Document");
+  const printedLabel = pdf ? printed.label : "";
   const where = pdf
-    ? t("Page {{page}}", { page: peek.locator })
+    ? t("Page {{page}}", { page: printedLabel || peek.locator })
     : t("Section {{n}}", { n: peek.locator });
+  const pdfPage = t("PDF page {{page}}", { page: peek.locator });
   // The server found these words in the source and located them on the page.
+  const repeatNote =
+    printedLabel && printed.repeats
+      ? t("printed page {{label}} appears more than once in this file", {
+          label: printedLabel,
+        })
+      : null;
   const grounding = anchor
     ? [
         anchor.occurrences > 1
@@ -83,6 +121,7 @@ function Peek({
               page: anchor.continuation.locator,
             })
           : null,
+        repeatNote,
       ]
         .filter(Boolean)
         .join(" · ")
@@ -102,14 +141,29 @@ function Peek({
           <span className="min-w-0 truncate font-medium text-[var(--foreground)]">
             {title}
           </span>
-          <span className="shrink-0 whitespace-nowrap tabular-nums text-[var(--muted-foreground)]">
-            {where}
-          </span>
+          {printedLabel ? (
+            <span className="shrink-0 whitespace-nowrap tabular-nums text-[var(--muted-foreground)]">
+              <span className="sr-only">{t("{{page}}, {{pdf}}", { page: where, pdf: pdfPage })}</span>
+              <span aria-hidden>
+                {where}
+                <span className="ml-1.5 text-[11px] opacity-80">{pdfPage}</span>
+              </span>
+            </span>
+          ) : (
+            <span className="shrink-0 whitespace-nowrap tabular-nums text-[var(--muted-foreground)]">
+              {where}
+            </span>
+          )}
         </span>
         {grounding ? (
           <span className="ml-auto inline-flex min-w-0 items-center gap-1 text-[11px] text-[var(--muted-foreground)]">
             <CircleCheck size={12} aria-hidden className="shrink-0" />
             <span className="min-w-0">{grounding}</span>
+          </span>
+        ) : repeatNote ? (
+          // Not a verified-passage claim, so no check mark.
+          <span className="ml-auto min-w-0 text-[11px] text-[var(--muted-foreground)]">
+            {repeatNote}
           </span>
         ) : null}
       </figcaption>
@@ -126,7 +180,7 @@ function Peek({
           />
         </div>
       ) : null}
-      {peek.verified === false ? (
+      {peek.verified === false && asked ? (
         <p className="px-3 pt-2 text-[12px] text-[var(--muted-foreground)]">
           {t("The passage could not be pinpointed on this page.")}
         </p>

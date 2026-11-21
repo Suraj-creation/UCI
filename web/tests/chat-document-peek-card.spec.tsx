@@ -65,6 +65,34 @@ describe("document peek card", () => {
     );
   });
 
+  it("a printed page label leads, with the PDF page beside it", () => {
+    render(
+      <DocumentPeek event={goto({ locator: 276, page_label: "548" })} locator={276} onOpen={vi.fn()} />,
+    );
+    expect(screen.getByText("Page 548, PDF page 276")).toBeTruthy();
+    expect(screen.queryByText("Page 276")).toBeNull();
+    expect(screen.queryByText(/appears more than once/)).toBeNull();
+  });
+
+  it("without a label the header is unchanged", () => {
+    render(<DocumentPeek event={goto({ locator: 276 })} locator={276} onOpen={vi.fn()} />);
+    expect(screen.getByText("Page 276")).toBeTruthy();
+    expect(screen.queryByText(/PDF page/)).toBeNull();
+  });
+
+  it("a repeated printed number is said plainly", () => {
+    render(
+      <DocumentPeek
+        event={goto({ locator: 276, page_label: "548", page_label_also: [812] })}
+        locator={276}
+        onOpen={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText("printed page 548 appears more than once in this file"),
+    ).toBeTruthy();
+  });
+
   it("an unverified passage says so and asks for no emphasis", async () => {
     region.props = [];
     render(
@@ -75,6 +103,32 @@ describe("document peek card", () => {
     ).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId("region")).toBeTruthy());
     expect(region.props.at(-1)).toMatchObject({ quote: undefined, emphasis: undefined });
+  });
+
+  it("a bare jump to a page is not reported as a passage that failed", async () => {
+    region.props = [];
+    render(
+      <DocumentPeek
+        event={goto({ verified: false, quote: "", quote_given: false })}
+        locator={6}
+        onOpen={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId("region")).toBeTruthy());
+    expect(screen.queryByText("The passage could not be pinpointed on this page.")).toBeNull();
+  });
+
+  it("a quote that was given and did not verify still says so", async () => {
+    region.props = [];
+    render(
+      <DocumentPeek
+        event={goto({ verified: false, quote: "", quote_given: true })}
+        locator={6}
+        onOpen={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId("region")).toBeTruthy());
+    expect(screen.getByText("The passage could not be pinpointed on this page.")).toBeTruthy();
   });
 
   const anchor = (extra: Record<string, unknown> = {}) => ({

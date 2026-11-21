@@ -14233,6 +14233,8 @@ export interface components {
        * @default
        */
       readonly outline_text: string;
+      /** Page Label Runs */
+      readonly page_label_runs?: readonly (readonly number[])[];
       /**
        * Render Mode
        * @default text

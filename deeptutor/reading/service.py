@@ -14,6 +14,7 @@ of rules rather than a regex per call site.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 import re
 from typing import Sequence
 
@@ -27,7 +28,9 @@ from deeptutor.reading.evidence import (
     near_miss,
     page_chars,
 )
+from deeptutor.reading.extract import derive_pdf_outline
 from deeptutor.reading.models import MaterialManifest, OutlineEntry, ReadingError
+from deeptutor.reading.page_labels import PageLabels, detect
 from deeptutor.reading.search import SearchResult, search_units
 from deeptutor.reading.store import MAX_READ_CHARS, ReadingStore
 
@@ -39,6 +42,22 @@ MAX_LOCATORS_PER_READ = 24
 MAX_OUTLINE_ROWS = 120
 
 _RANGE = re.compile(r"^\s*(\d+)\s*(?:[-–—:]\s*(\d+))?\s*$")
+
+# Printed page labels and derived outlines, per (material_id, revision). Both
+# are computed from what ingest already stored, on first use: materials are
+# content-hashed and never re-ingested, so this is the only way an existing
+# book gains them. Bounded so a long-lived server does not grow without end.
+_DERIVED_CACHE_SIZE = 32
+_LABELS: dict[tuple[str, int], PageLabels] = {}
+_OUTLINES: dict[tuple[str, int], tuple[OutlineEntry, ...]] = {}
+
+# Metadata titles that name the tool that made the file, not the document.
+_JUNK_TITLE = re.compile(
+    r"https?://|www\.|\b[\w-]+\.(?:com|net|org|io|co|info|biz|app|online|site)\b"
+    r"|convert|microsoft (?:word|powerpoint|excel) -|untitled"
+    r"|\.(?:pdf|docx?|pptx?|xlsx?|txt|rtf|odt|tex|dvi|ps|html?|md|jpe?g|png|tiff?)\s*$",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,12 +156,12 @@ def render_units(
     rows, truncated = store.read_units(material_id, locators, max_chars=max_chars)
 
     label = manifest.unit.capitalize()
+    printed = page_labels(store, material_id)
     blocks: list[str] = []
     for locator, text in rows:
         body = text.strip()
-        blocks.append(
-            f"--- {label} {locator} ---\n{body}" if body else f"--- {label} {locator} ---\n(empty)"
-        )
+        where = locator_phrase(label, locator, printed.label(locator))
+        blocks.append(f"--- {where} ---\n{body}" if body else f"--- {where} ---\n(empty)")
     rendered = "\n\n".join(blocks)
     if truncated:
         rendered += (
@@ -233,6 +252,121 @@ def verify_quote(store: ReadingStore, material_id: str, locator: int, quote: str
     return QuoteCheck(verified=False, locator=locator, quote=text, near=near)
 
 
+def locator_phrase(unit: str, locator: int, printed: str = "") -> str:
+    """ "page 276", or "page 276 (printed page 548)" when the printed number is known.
+
+    The one wording for a printed number next to a locator, so headers, hits
+    and reader results never disagree about how it is said.
+    """
+    return f"{unit} {locator} (printed page {printed})" if printed else f"{unit} {locator}"
+
+
+def page_labels(store: ReadingStore, material_id: str) -> PageLabels:
+    """The printed page numbers of a PDF, cached per revision; empty for other kinds."""
+    manifest = store.manifest(material_id)
+    if manifest.render_mode != "pdf":
+        return PageLabels()
+    key = (material_id, manifest.revision)
+    cached = _LABELS.get(key)
+    if cached is None:
+        cached = detect([text for _, text in store.iter_units(material_id)])
+        _remember(_LABELS, key, cached)
+    return cached
+
+
+@dataclass(frozen=True, slots=True)
+class PrintedPage:
+    """Where a printed page number points in this file."""
+
+    printed: int
+    locator: int | None
+    # The other locators printed with the same number (a merged file repeats).
+    also: tuple[int, ...] = ()
+    # The printed ranges this file has, for the failure message.
+    ranges: str = ""
+
+    def note(self, verb: str) -> str:
+        """The disclosure when the number is on several pages, else ""."""
+        if not self.also or self.locator is None:
+            return ""
+        every = sorted((self.locator, *self.also))
+        listed = ", ".join(str(at) for at in every[:-1]) + f" and {every[-1]}"
+        return (
+            f"This file has printed page {self.printed} on PDF pages {listed}; "
+            f"{verb} {self.locator}."
+        )
+
+    def failure(self) -> str:
+        if self.ranges:
+            return (
+                f"No page of this document is printed {self.printed}. "
+                f"Its printed page numbers are {self.ranges}."
+            )
+        return (
+            "This document has no printed page numbers that could be read; "
+            "use the PDF page number (locator) instead."
+        )
+
+
+def resolve_printed_page(
+    store: ReadingStore, material_id: str, printed: int, *, near: int | None = None
+) -> PrintedPage:
+    """Map a printed page number to a locator, nearest to *near* when it repeats."""
+    labels = page_labels(store, material_id)
+    found = labels.locators(printed)
+    if not found:
+        return PrintedPage(printed=printed, locator=None, ranges=labels.ranges())
+    target = min(found, key=lambda at: (abs(at - near), at)) if near else found[0]
+    return PrintedPage(
+        printed=printed,
+        locator=target,
+        also=tuple(at for at in found if at != target),
+        ranges=labels.ranges(),
+    )
+
+
+def outline_for(store: ReadingStore, material_id: str) -> list[OutlineEntry]:
+    """The outline every caller shows: the stored one, else one derived from the PDF.
+
+    A PDF without bookmarks stores no outline (first lines of pages are not
+    contents). Its numbered headings and chapter openers are found here, once
+    per revision, from the stored text and the raw file.
+    """
+    entries = store.outline(material_id)
+    manifest = store.manifest(material_id)
+    if entries or manifest.render_mode != "pdf":
+        return entries
+    key = (material_id, manifest.revision)
+    derived = _OUTLINES.get(key)
+    if derived is None:
+        raw = store.raw_path(material_id)
+        units = [text for _, text in store.iter_units(material_id)]
+        derived = derive_pdf_outline(raw, units) if raw is not None else ()
+        _remember(_OUTLINES, key, derived)
+    return list(derived)
+
+
+def _remember(cache: dict, key: tuple[str, int], value: object) -> None:
+    if len(cache) >= _DERIVED_CACHE_SIZE:
+        cache.pop(next(iter(cache)))
+    cache[key] = value
+
+
+def display_title(manifest: MaterialManifest) -> str:
+    """The title to show: the document's own, unless it is a tool's string or empty.
+
+    PDF metadata titles are often the name of the converter that produced the
+    file ("Convert JPG to PDF online - …", "Microsoft Word - draft.doc"). The
+    file name the user chose says more, so it stands in, cleaned of its
+    extension and separators. Display only: stored manifests are not changed.
+    """
+    title = " ".join((manifest.title or "").split())
+    if title and not _JUNK_TITLE.search(title):
+        return title
+    stem = Path(manifest.filename or "").stem
+    return " ".join(re.sub(r"[_\-]+", " ", stem).split()) or title
+
+
 def unit_timestamps(store: ReadingStore, manifest: MaterialManifest) -> dict[int, str]:
     """Locator → clock time, for timed media only. Empty for documents."""
     if manifest.render_mode not in {"video", "audio"}:
@@ -244,27 +378,87 @@ def unit_timestamps(store: ReadingStore, manifest: MaterialManifest) -> dict[int
     }
 
 
-def render_outline(store: ReadingStore, material_id: str) -> str:
-    """A compact outline for the model: one line per row, locator first."""
+def render_outline(store: ReadingStore, material_id: str, *, max_chars: int | None = None) -> str:
+    """A compact outline for the model: one line per row, locator first.
+
+    ``max_chars`` bounds the whole text (the chat contents block); rows are
+    then dropped deepest level first, as in :func:`_trim_outline`.
+    """
     manifest = store.manifest(material_id)
-    entries = store.outline(material_id)
+    entries = outline_for(store, material_id)
     label = manifest.unit
-    header = (
-        f"{manifest.filename} — {manifest.unit_count} {label}s"
-        f"{f', titled “{manifest.title}”' if manifest.title else ''}"
+    title = display_title(manifest) if manifest.title else ""
+    header = f"{manifest.filename} — {manifest.unit_count} {label}s" + (
+        f", titled “{title}”" if title else ""
     )
     if not entries:
         return f"{header}\n(no outline available; read {label}s directly)"
 
+    printed = page_labels(store, material_id)
     trimmed, omitted = _trim_outline(entries)
-    lines = [header, ""]
+    rows = []
     for entry in trimmed:
         indent = "  " * max(0, entry.level - 1)
-        title = entry.title or "(untitled)"
-        lines.append(f"{indent}{label} {entry.locator}: {title}")
+        page = printed.label(entry.locator)
+        rows.append(
+            f"{indent}{label} {entry.locator}{f' (printed {page})' if page else ''}: "
+            f"{entry.title or '(untitled)'}"
+        )
+    if max_chars is not None:
+        # Room for the header, the blank line and the omission note.
+        kept = _fit_rows(trimmed, rows, max_chars - len(header) - 70)
+        omitted += len(rows) - len(kept)
+        rows = [rows[index] for index in kept]
+    lines = [header, "", *rows]
     if omitted:
         lines.append(f"… {omitted} more rows omitted; ask for a range to see them.")
     return "\n".join(lines)
+
+
+def _fit_rows(entries: Sequence[OutlineEntry], rows: Sequence[str], budget: int) -> list[int]:
+    """Indexes of the rows to keep within *budget* characters, in order.
+
+    Every row of the deepest level that fits whole is kept; the next level is
+    then shared out evenly, the first few under each parent, so a long book
+    still shows its every chapter and some of each chapter's sections rather
+    than all of chapter one.
+    """
+
+    def size(indexes: Sequence[int]) -> int:
+        return sum(len(rows[index]) + 1 for index in indexes)
+
+    if size(range(len(rows))) <= budget:
+        return list(range(len(rows)))
+    kept: list[int] = []
+    depth = 0
+    for level in sorted({entry.level for entry in entries}):
+        candidate = [index for index, entry in enumerate(entries) if entry.level <= level]
+        if size(candidate) > budget:
+            break
+        kept, depth = candidate, level
+    if not kept:
+        # Not even the top level fits: as many of its rows as do, in order.
+        top = min(entry.level for entry in entries)
+        for index, entry in enumerate(entries):
+            if entry.level == top and size([*kept, index]) <= budget:
+                kept.append(index)
+        return kept
+    # The rank of each next-level row among its parent's children.
+    rank: dict[int, int] = {}
+    count = 0
+    for index, entry in enumerate(entries):
+        if entry.level <= depth:
+            count = 0
+        elif entry.level == depth + 1:
+            rank[index] = count
+            count += 1
+    best = kept
+    for share in range(1, max(rank.values(), default=-1) + 2):
+        candidate = sorted([*kept, *(index for index, at in rank.items() if at < share)])
+        if size(candidate) > budget:
+            break
+        best = candidate
+    return best
 
 
 def _trim_outline(entries: Sequence[OutlineEntry]) -> tuple[list[OutlineEntry], int]:
@@ -300,11 +494,17 @@ __all__ = [
     "EvidenceAnchor",
     "MAX_LOCATORS_PER_READ",
     "MAX_OUTLINE_ROWS",
+    "PrintedPage",
     "QuoteCheck",
     "RenderedUnits",
+    "display_title",
+    "locator_phrase",
     "material_summary",
+    "outline_for",
+    "page_labels",
     "parse_locators",
     "render_outline",
+    "resolve_printed_page",
     "render_units",
     "search_material",
     "unit_timestamps",

@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 import logging
 from pathlib import Path
 import re
+from typing import Any
 
 from deeptutor.reading.models import OutlineEntry, ReadingError, RenderMode, UnitKind, UnitReference
 from deeptutor.utils.document_images import (
@@ -311,6 +312,147 @@ def _pdf_outline(doc: object, *, page_count: int) -> tuple[OutlineEntry, ...]:
             continue
         entries.append(OutlineEntry(locator=page, title=title, level=max(1, level)))
     return tuple(entries)
+
+
+# A numbered heading as a whole line: "13.5 Bayes' Theorem", "10.5.2 Vector …".
+# Some books set the number and the title as separate runs with no space
+# between them in the text layer ("11.3.1Equation of a line …").
+_NUMBERED_HEADING = re.compile(r"^(\d{1,2}(?:\.\d{1,2}){1,3})\.?\s*([A-Z][^\n]{1,100})$")
+# A chapter opener: "Chapter 7" (title on the next line) or "Chapter 7: Integrals".
+_CHAPTER_LINE = re.compile(r"^chapter\s+(\d{1,3})(?:\s*[:.\-–—]?\s+([A-Za-z][^\n]{1,100}))?$", re.I)
+# What a contents page puts after an entry: a page number or a page range,
+# either on the next line or at the end of the entry behind dot leaders.
+_PAGE_REF = re.compile(r"^(\d{1,4}(?:\s*[-–]\s*\d{1,4})?|[ivxlc]{1,6})$", re.I)
+_TRAILING_PAGE_REF = re.compile(r"(?:\.\s*){2,}\d{1,4}$|\s\d{1,4}$")
+# A page with this many candidates is a contents or index page, not a section.
+_MAX_HEADINGS_PER_PAGE = 8
+# Points by which a line must exceed the page's body size to count as display type.
+_LARGER_BY = 1.0
+
+
+def derive_pdf_outline(
+    path: str | Path, units: tuple[str, ...] | list[str]
+) -> tuple[OutlineEntry, ...]:
+    """An outline for a PDF without bookmarks, from its numbered headings and chapter openers.
+
+    The stored page text proposes candidates with a pattern; the page's
+    typography confirms them (the line is bold or larger than the page's body
+    text), so a numbered exercise or an equation line is not taken for a
+    section. Only pages with a candidate are laid out again: doing it for every
+    page of a long book costs seconds.
+
+    Contents pages list every heading followed by its page number; a page with
+    such entries, or with too many candidates, is skipped. A file merged from
+    several parts repeats chapters, so a heading seen once is not listed again.
+    Returns () when nothing qualifies, so the caller keeps its fallback.
+    """
+    candidates: dict[int, list[tuple[str, str, str]]] = {}
+    for locator, text in enumerate(units, start=1):
+        rows = _heading_candidates(text)
+        if rows:
+            candidates[locator] = rows
+    if not candidates:
+        return ()
+    try:
+        import pymupdf
+
+        with pymupdf.open(path) as doc:
+            confirmed = {}
+            for locator, rows in candidates.items():
+                if locator <= len(doc):
+                    strong = _prominent_lines(doc[locator - 1])
+                    confirmed[locator] = [row for row in rows if row[2] in strong]
+    except Exception:
+        logger.info("PDF outline derivation failed for %s", Path(path).name, exc_info=True)
+        return ()
+
+    entries: list[OutlineEntry] = []
+    seen: set[tuple[str, str]] = set()
+    for locator in sorted(confirmed):
+        # A chapter opener heads its page even when its type is laid out last.
+        rows = sorted(confirmed[locator], key=lambda row: not row[0].startswith("chapter "))
+        for number, title, _line in rows:
+            key = (number, " ".join(title.split()).casefold())
+            if key in seen:
+                continue
+            seen.add(key)
+            if number.startswith("chapter "):
+                label, level = f"Chapter {number.split()[1]}: {title}", 1
+            else:
+                label, level = f"{number} {title}", number.count(".") + 1
+            entries.append(OutlineEntry(locator=locator, title=label, level=level))
+    if entries and not any(entry.level == 1 for entry in entries):
+        # Sections without chapter openers: the shallowest numbering is the top.
+        top = min(entry.level for entry in entries)
+        entries = [
+            OutlineEntry(locator=entry.locator, title=entry.title, level=entry.level - top + 1)
+            for entry in entries
+        ]
+    return tuple(entries)
+
+
+def _heading_candidates(text: str) -> list[tuple[str, str, str]]:
+    """(number, title, line to confirm) for each heading-shaped line on a page."""
+    lines = [" ".join(line.split()) for line in text.splitlines() if line.strip()]
+    rows: list[tuple[str, str, str]] = []
+    listed = 0
+    for index, line in enumerate(lines):
+        after = lines[index + 1] if index + 1 < len(lines) else ""
+        heading = _NUMBERED_HEADING.match(line)
+        chapter = _CHAPTER_LINE.match(line)
+        if heading:
+            number, title, check = heading.group(1), heading.group(2).strip(), line
+        elif chapter:
+            title = (chapter.group(2) or after).strip()
+            if chapter.group(2) is None:
+                after = lines[index + 2] if index + 2 < len(lines) else ""
+            if not title[:1].isalpha():
+                continue
+            number, check = f"chapter {chapter.group(1)}", title
+        else:
+            continue
+        if _PAGE_REF.match(after) or _TRAILING_PAGE_REF.search(title):
+            listed += 1
+            continue
+        rows.append((number, " ".join(title.split()), check))
+    if listed >= 2 or len(rows) + listed > _MAX_HEADINGS_PER_PAGE:
+        return []
+    chapters = [row for row in rows if row[0].startswith("chapter ")]
+    # Several chapter openers on one page is a list of chapters, not an opener.
+    return [row for row in rows if not row[0].startswith("chapter ")] if len(chapters) > 1 else rows
+
+
+def _prominent_lines(page: Any) -> set[str]:
+    """The lines of *page* set mostly in bold or larger than its body text."""
+    import pymupdf
+
+    sizes: dict[float, int] = {}
+    lines: list[tuple[str, list[dict[str, Any]]]] = []
+    for block in page.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT).get("blocks", []):
+        for row in block.get("lines", []):
+            text = " ".join("".join(span.get("text", "") for span in row.get("spans", [])).split())
+            spans = [span for span in row.get("spans", []) if span.get("text", "").strip()]
+            for span in spans:
+                size = round(float(span.get("size", 0)), 1)
+                sizes[size] = sizes.get(size, 0) + len(span["text"].strip())
+            if spans:
+                lines.append((text, spans))
+    if not sizes:
+        return set()
+    body = max(sizes, key=lambda size: sizes[size])
+    strong_lines: set[str] = set()
+    for text, spans in lines:
+        total = sum(len(span["text"].strip()) for span in spans)
+        strong = sum(
+            len(span["text"].strip())
+            for span in spans
+            if span.get("flags", 0) & 16
+            or "bold" in str(span.get("font", "")).lower()
+            or float(span.get("size", 0)) >= body + _LARGER_BY
+        )
+        if strong / total >= 0.6:
+            strong_lines.add(text)
+    return strong_lines
 
 
 # ---------------------------------------------------------------------------
@@ -593,6 +735,7 @@ __all__ = [
     "SECTION_TARGET_CHARS",
     "Extraction",
     "extract_material",
+    "derive_pdf_outline",
     "first_line_label",
     "split_markdown_by_headings",
     "split_into_sections",

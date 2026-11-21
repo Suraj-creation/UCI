@@ -48,6 +48,10 @@ def _spans(text: str, quote: str) -> list[str]:
         ("It cooled to -5 degrees overnight.", "cooled to 5 degrees"),
         ("Published 1990-1995 in three volumes.", "Published 19901995 in three"),
         ("Version 2.10 replaced version 2.1 entirely.", "Version 21.0 replaced"),
+        # Tight spacing never merges or splits numbers.
+        ("The pair (1, 2) is a solution.", "The pair (1,2) is a solution"),
+        ("We get f (2) = 15 and f (21) = 5.", "f(2) = 1"),
+        ("We get f (2) = 15 and f (21) = 5.", "f(2) = 155"),
     ],
 )
 def test_a_different_number_never_verifies(text: str, quote: str) -> None:
@@ -75,6 +79,16 @@ def test_a_different_number_never_verifies(text: str, quote: str) -> None:
         ("She said “it doesn’t converge” today.", '"it doesn\'t converge"'),
         ("The method — as shown — works.", "The method - as shown - works"),
         ("Pages 12–14 cover it.", "Pages 12-14 cover it"),
+        # Spacing beside brackets and operators is typesetting, not wording.
+        (
+            "Let A (x) be the area function. Then A\u2032(x) = f (x) for all x.",
+            "let A(x) be the area function",
+        ),
+        (
+            "Let A (x) be the area function. Then A\u2032(x) = f (x) for all x.",
+            "A'(x)=f(x) for all x",
+        ),
+        ("for all x \u2208 [a, b] the function is continuous", "x\u2208[a, b] the function"),
         # Wrapped lines and case.
         ("The quick brown\n   fox jumps.", "quick BROWN fox"),
     ],
@@ -327,11 +341,22 @@ def test_image_markers_at_the_tail_do_not_shift_the_range(tmp_path: Path) -> Non
     unit = text + "\n[image 1: figure.png]"
     anchor = anchor_in_unit(unit, "A figure follows", locator=1, page=page_chars(path, 1))
     assert anchor.located
-    # A unit that is not this page's text gets no rectangles rather than wrong ones.
+    # A unit that differs from the page's own characters does not share its
+    # offsets. The quote is then matched on the page itself, and its rectangles
+    # are the same as the aligned ones.
     other = anchor_in_unit(
         "Preface. A figure follows.", "A figure follows", locator=1, page=page_chars(path, 1)
     )
-    assert other is not None and other.rects == ()
+    assert other is not None and other.rects == anchor.rects
+    # ... but only when it is there the same number of times: otherwise which
+    # occurrence is which is unknown, and nothing is drawn.
+    twice = anchor_in_unit(
+        "Preface. A figure follows. Later, a figure follows.",
+        "a figure follows",
+        locator=1,
+        page=page_chars(path, 1),
+    )
+    assert twice is not None and twice.occurrences == 2 and twice.rects == ()
 
 
 # --- through the store and the tools ----------------------------------------

@@ -1361,7 +1361,39 @@ class AgenticLoopPipeline:
             too_many_tool_calls_message=too_many,
             tool_error_message_factory=tool_error_message_factory(self._t),
             trace_id_prefix=f"{self.event_source}-loop",
+            result_note=lambda tn, ta, res: self._capability_tool_result_note(context, tn, ta, res),
         )
+
+    async def _capability_tool_result_note(
+        self,
+        context: UnifiedContext,
+        tool_name: str,
+        tool_args: dict[str, Any],
+        result: dict[str, Any],
+    ) -> str | None:
+        """Optional, like ``post_loop``: ``tool_result_note`` adds to a tool's result.
+
+        A capability may know something a tool cannot: a chat-attached document
+        is a binary file to ``workspace_search``, so the model's first search
+        comes back empty although the document has the answer. The hook returns
+        text to append to the result the model reads (or ``None``). It must not
+        raise; one that does is logged and the result is left unchanged.
+        """
+        notes: list[str] = []
+        for cap in self._active_loop_capabilities(context):
+            hook = getattr(cap, "tool_result_note", None)
+            if not callable(hook):
+                continue
+            try:
+                note = await hook(tool_name, tool_args, result, context)
+            except Exception:
+                logger.warning(
+                    "tool_result_note hook of %s failed", getattr(cap, "name", "?"), exc_info=True
+                )
+                continue
+            if note:
+                notes.append(str(note))
+        return "\n\n".join(notes) or None
 
     async def _notify_pause_hooks(
         self,

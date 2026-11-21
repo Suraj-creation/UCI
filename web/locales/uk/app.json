@@ -5658,5 +5658,10 @@
   "Open the document at this passage": "Відкрити документ на цьому уривку",
   "Found on this page": "Знайдено на цій сторінці",
   "{{occurrence}} of {{occurrences}} matches on this page": "Збіг {{occurrence}} з {{occurrences}} на цій сторінці",
-  "continues on page {{page}}": "продовження на сторінці {{page}}"
+  "continues on page {{page}}": "продовження на сторінці {{page}}",
+  "PDF page {{page}}": "сторінка PDF {{page}}",
+  "{{page}}, {{pdf}}": "{{page}}, {{pdf}}",
+  "printed page {{label}} appears more than once in this file": "надрукована сторінка {{label}} трапляється в цьому файлі більше одного разу",
+  "Page {{label}}, PDF page {{n}} of {{total}}": "Сторінка {{label}}, сторінка PDF {{n}} з {{total}}",
+  "p. {{label}} · {{n}} / {{total}}": "с. {{label}} · {{n}} / {{total}}"
 }

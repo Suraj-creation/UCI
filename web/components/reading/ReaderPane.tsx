@@ -28,6 +28,7 @@ import {
   type ReaderActionPayload,
 } from "@/lib/reading-reader-action";
 import { anchorFrom } from "@/lib/reading-anchor";
+import { labelFor, runsOfMaterial } from "@/lib/reading-page-labels";
 import { citationTargetFromHref } from "@/lib/reading-citations";
 import {
   fetchExport,
@@ -975,6 +976,9 @@ export function ReaderPane({
 
   const showAnnotations = annotationPanel ?? annotations.length > 0;
   const unitWord = material ? t(unitLabel(material.unit)) : "";
+  const pageLabelRuns = useMemo(() => runsOfMaterial(material), [material]);
+  const printedLabel =
+    material?.unit === "page" ? labelFor(pageLabelRuns, currentLocator) : "";
   const isEpub = material?.render_mode === "epub";
   const currentUnitTitle = isEpub
     ? material?.unit_refs.find((row) => row.locator === currentLocator)?.title
@@ -1124,6 +1128,23 @@ export function ReaderPane({
                     {currentUnitTitle || material.title}
                   </span>
                   {epubProgress !== null && <span>{` · ${epubProgress}%`}</span>}
+                </>
+              ) : printedLabel ? (
+                <>
+                  <span className="sr-only">
+                    {t("Page {{label}}, PDF page {{n}} of {{total}}", {
+                      label: printedLabel,
+                      n: currentLocator,
+                      total: material.unit_count,
+                    })}
+                  </span>
+                  <span aria-hidden>
+                    {t("p. {{label}} · {{n}} / {{total}}", {
+                      label: printedLabel,
+                      n: currentLocator,
+                      total: material.unit_count,
+                    })}
+                  </span>
                 </>
               ) : (
                 t("{{unit}} {{n}} / {{total}}", {

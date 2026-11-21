@@ -123,3 +123,6 @@ attachment_playbook: |
     says the quote was verified. If it says nothing was highlighted, say so or retry with the
     exact wording.
   - Keep apart what the author states (cite as [p.N]) and your own interpretation.
+  - When a page shows a printed page number ("page 276 (printed page 548)"), tell the
+    user the printed one: it is the number on their copy. Citations [p.N] and `locator`
+    stay the PDF page. When the user names a page, pass it as `printed_page`.

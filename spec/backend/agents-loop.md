@@ -95,6 +95,7 @@ Observed direct importing consumers in the analyzed platform/domain scope: [deep
   - returns the parsed arguments, or `None` when the binding has no native tool calling
   - the request is traced as `<kind>_<function>`; `kind` defaults to `post_loop`
 - `dispatch_tool(name, args)` is `_dispatch_post_loop_tool`. It goes through `_dispatch_tool_calls`, so kwargs are augmented and `tool_call`/`tool_result` events are emitted on the turn bus before DONE, the same as a loop round. It returns the tool's result metadata.
+- `_dispatch_tool_calls` passes `result_note` to `dispatch_tool_calls`, bound to `_capability_tool_result_note`. For each executed call, every active loop capability with an optional async `tool_result_note(tool_name, kwargs, result, context) -> str | None` is awaited (canonical tool name, bound kwargs, the structured result); non-empty notes are joined with a blank line and appended to the call's result text. One that raises is logged and skipped. The note reaches the model and the `tool_result` event; result metadata is unchanged.
 
 ## Side Effects
 

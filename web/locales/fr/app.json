@@ -5976,5 +5976,10 @@
   "Open the document at this passage": "Ouvrir le document à ce passage",
   "Found on this page": "Trouvé sur cette page",
   "{{occurrence}} of {{occurrences}} matches on this page": "Occurrence {{occurrence}} sur {{occurrences}} dans cette page",
-  "continues on page {{page}}": "se poursuit page {{page}}"
+  "continues on page {{page}}": "se poursuit page {{page}}",
+  "PDF page {{page}}": "page PDF {{page}}",
+  "{{page}}, {{pdf}}": "{{page}}, {{pdf}}",
+  "printed page {{label}} appears more than once in this file": "la page imprimée {{label}} apparaît plusieurs fois dans ce fichier",
+  "Page {{label}}, PDF page {{n}} of {{total}}": "Page {{label}}, page PDF {{n}} sur {{total}}",
+  "p. {{label}} · {{n}} / {{total}}": "p. {{label}} · {{n}} / {{total}}"
 }

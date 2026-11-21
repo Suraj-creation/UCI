@@ -5642,5 +5642,10 @@
   "Open the document at this passage": "Open the document at this passage",
   "Found on this page": "Found on this page",
   "{{occurrence}} of {{occurrences}} matches on this page": "{{occurrence}} of {{occurrences}} matches on this page",
-  "continues on page {{page}}": "continues on page {{page}}"
+  "continues on page {{page}}": "continues on page {{page}}",
+  "PDF page {{page}}": "PDF page {{page}}",
+  "{{page}}, {{pdf}}": "{{page}}, {{pdf}}",
+  "printed page {{label}} appears more than once in this file": "printed page {{label}} appears more than once in this file",
+  "Page {{label}}, PDF page {{n}} of {{total}}": "Page {{label}}, PDF page {{n}} of {{total}}",
+  "p. {{label}} · {{n}} / {{total}}": "p. {{label}} · {{n}} / {{total}}"
 }

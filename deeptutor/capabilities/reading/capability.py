@@ -73,6 +73,10 @@ ATTACHMENT_BOUND_KEY = "reading_bound_from_attachment"
 # part of a document, few enough that it cannot crowd out the conversation.
 LOCATE_HITS = 4
 LOCATE_SNIPPET_CHARS = 260
+# What a chat turn's workspace search also gets from the attached document: a
+# few clipped hits, enough to send the model to the right page and tool.
+WORKSPACE_NOTE_HITS = 3
+WORKSPACE_NOTE_SNIPPET_CHARS = 160
 # The viewport caption line: at most a few figures, each caption clipped, and a
 # hard ceiling on the whole line so one chatty figure cannot dominate the seed.
 VIEWPORT_CAPTION_ITEMS = 3
@@ -241,11 +245,16 @@ class ReadingCapability:
     def _contents_map(material_id: str) -> str:
         """The document's outline, or the first line of each unit; "" on failure."""
         try:
-            from deeptutor.reading import ReadingStore, render_outline
+            from deeptutor.reading import ReadingStore, outline_for, render_outline
 
             store = ReadingStore()
-            if store.outline(material_id):
-                return f"Contents:\n{_clip_lines(render_outline(store, material_id))}"
+            if outline_for(store, material_id):
+                # Sized to the block, so a long book keeps every chapter and
+                # some sections of each instead of being cut off mid-list.
+                outline = render_outline(
+                    store, material_id, max_chars=CONTENTS_CHARS - len("Contents:\n")
+                )
+                return f"Contents:\n{_clip_lines(outline)}"
             manifest = store.manifest(material_id)
             rows = []
             for locator in range(1, min(manifest.unit_count, CONTENTS_UNITS) + 1):
@@ -581,6 +590,81 @@ class ReadingCapability:
         )
         context.extension("reading")["followthrough"] = outcome
         return outcome
+
+    async def tool_result_note(
+        self,
+        tool_name: str,
+        kwargs: dict[str, Any],
+        result: dict[str, Any],
+        context: UnifiedContext,
+    ) -> str | None:
+        """Add the attached document's hits to a chat turn's ``workspace_search``.
+
+        The attachment sits in the workspace as a binary PDF, so the workspace
+        search can never match its text. Measured: the model searched there
+        first, three times on a textbook, and once concluded from the empty
+        result that the document lacked a sentence it contains. The prompt
+        already says the workspace does not hold the document; that lowered the
+        rate but did not remove it. So the first search is made useful instead:
+        its result also carries what ``search_material`` finds for the same
+        query, or says plainly that the document was searched too. Workspace
+        tools stay mounted, since the user may have real workspace files.
+        ``workspace_list`` and ``workspace_read`` take no query to search with.
+
+        Same gates as ``post_loop``. One local search, no provider call. Never
+        raises; the pipeline also guards it.
+        """
+        del result  # the note stands beside the workspace result, whatever it was
+        try:
+            query = str((kwargs or {}).get("query") or "").strip()
+            if tool_name != "workspace_search" or not query or not _chat_attached(context):
+                return None
+            from deeptutor.multi_user.learning_access import learning_material_allowed
+            from deeptutor.services.config.runtime_settings import lesson_flags
+
+            material_id = resolve_material_id(context)
+            if not lesson_flags()["living_document"] or not learning_material_allowed(material_id):
+                return None
+            from deeptutor.reading import (
+                ReadingStore,
+                display_title,
+                locator_phrase,
+                page_labels,
+                search_material,
+            )
+
+            def _note() -> str:
+                store = ReadingStore()
+                manifest = store.manifest(material_id)
+                found = search_material(store, material_id, query, limit=WORKSPACE_NOTE_HITS)
+                name = display_title(manifest)
+                if found.is_empty:
+                    return (
+                        f'Attached document "{name}" was searched too (it is not a workspace '
+                        "file): no match for these exact words. Try other words with "
+                        "search_material, or material_outline to see what it covers."
+                    )
+                # Worded exactly as search_material words a hit: "page 276
+                # (printed page 548)" when the printed number is known.
+                labels = page_labels(store, material_id)
+                loose = (
+                    " (loose term match — verify before citing)" if found.mode == "terms" else ""
+                )
+                lines = [
+                    f'Attached document "{name}" (use search_material / read_material / '
+                    f"reader_goto for it — it is not a workspace file){loose}:"
+                ]
+                lines.extend(
+                    f"- {locator_phrase(manifest.unit, hit.locator, labels.label(hit.locator))}: "
+                    f"{_clip(hit.snippet, WORKSPACE_NOTE_SNIPPET_CHARS)}"
+                    for hit in found.hits
+                )
+                return "\n".join(lines)
+
+            return await asyncio.to_thread(_note)
+        except Exception:
+            logger.warning("workspace search note for the attached document failed", exc_info=True)
+            return None
 
     # -- seeds ------------------------------------------------------------
 

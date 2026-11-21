@@ -5642,5 +5642,10 @@
   "Open the document at this passage": "在此段落处打开文档",
   "Found on this page": "已在此页找到",
   "{{occurrence}} of {{occurrences}} matches on this page": "此页第 {{occurrence}} 处匹配(共 {{occurrences}} 处)",
-  "continues on page {{page}}": "续见第 {{page}} 页"
+  "continues on page {{page}}": "续见第 {{page}} 页",
+  "PDF page {{page}}": "PDF 第 {{page}} 页",
+  "{{page}}, {{pdf}}": "{{page}},{{pdf}}",
+  "printed page {{label}} appears more than once in this file": "印刷页码 {{label}} 在此文件中出现多次",
+  "Page {{label}}, PDF page {{n}} of {{total}}": "第 {{label}} 页,PDF 第 {{n}} 页,共 {{total}} 页",
+  "p. {{label}} · {{n}} / {{total}}": "第 {{label}} 页 · {{n}} / {{total}}"
 }

@@ -5658,5 +5658,10 @@
   "Open the document at this passage": "Otwórz dokument w tym fragmencie",
   "Found on this page": "Znaleziono na tej stronie",
   "{{occurrence}} of {{occurrences}} matches on this page": "Dopasowanie {{occurrence}} z {{occurrences}} na tej stronie",
-  "continues on page {{page}}": "ciąg dalszy na stronie {{page}}"
+  "continues on page {{page}}": "ciąg dalszy na stronie {{page}}",
+  "PDF page {{page}}": "strona PDF {{page}}",
+  "{{page}}, {{pdf}}": "{{page}}, {{pdf}}",
+  "printed page {{label}} appears more than once in this file": "strona drukowana {{label}} występuje w tym pliku więcej niż raz",
+  "Page {{label}}, PDF page {{n}} of {{total}}": "Strona {{label}}, strona PDF {{n}} z {{total}}",
+  "p. {{label}} · {{n}} / {{total}}": "s. {{label}} · {{n}} / {{total}}"
 }

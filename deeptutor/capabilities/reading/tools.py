@@ -42,6 +42,10 @@ from deeptutor.capabilities.reading._tool_base import (
     MATERIAL_KWARG,
     WORKSPACE_KWARG,
     _guard,
+    _label_metadata,
+    _printed_metadata,
+    _printed_note,
+    _printed_page,
     _ReadingToolBase,
 )
 from deeptutor.capabilities.reading.figure_view import ViewFigureTool
@@ -72,6 +76,15 @@ PRESENTATION_VALUES: tuple[str, ...] = ("peek", "focused", "workspace", "minimiz
 
 _SEARCH_DEFAULT_LIMIT = 8
 _SEARCH_MAX_LIMIT = 20
+
+# A book's own contents, and its reader, speak in the numbers printed on the
+# pages; this lets the model pass one through without guessing the PDF page.
+_PRINTED_PAGE_PARAMETER = ToolParameter(
+    name="printed_page",
+    type="integer",
+    description=("The page number printed on the page, when the user names a page of their copy."),
+    required=False,
+)
 
 
 class ReadingListTabsTool(_ReadingToolBase):
@@ -241,7 +254,7 @@ class SearchMaterialTool(_ReadingToolBase):
 
     @_guard
     async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.reading import search_material
+        from deeptutor.reading import locator_phrase, page_labels, search_material
 
         material_id = self._material_id(kwargs)
         query = str(kwargs.get("query") or "").strip()
@@ -279,10 +292,12 @@ class SearchMaterialTool(_ReadingToolBase):
                 else []
             )
         }
+        printed = await asyncio.to_thread(page_labels, store, material_id)
         for hit in result.hits:
             timestamp = refs.get(hit.locator)
             timed_label = f" [{timestamp.title}]" if timestamp and timestamp.title else ""
-            lines.append(f"- {unit} {hit.locator}{timed_label}: {hit.snippet}")
+            where = locator_phrase(unit, hit.locator, printed.label(hit.locator))
+            lines.append(f"- {where}{timed_label}: {hit.snippet}")
         if result.truncated:
             lines.append("… more matches exist; narrow the query or raise the limit.")
         # Next-step guidance sits in the tool output, not only in the system
@@ -346,7 +361,10 @@ class ReadMaterialTool(_ReadingToolBase):
                         "Which parts to read: '12', '12-14', or '3,12,17'. "
                         "Locators are 1-indexed and match what the reader shows."
                     ),
+                    # Not required only so that printed_page can stand alone.
+                    required=False,
                 ),
+                _PRINTED_PAGE_PARAMETER,
             ],
         )
 
@@ -356,10 +374,17 @@ class ReadMaterialTool(_ReadingToolBase):
 
         material_id = self._material_id(kwargs)
         spec = kwargs.get("locators")
+        store = self._store()
+        printed = await _printed_page(store, material_id, kwargs)
+        if isinstance(printed, ToolResult):
+            return printed
+        printed_note = ""
+        if printed is not None:
+            printed_note = _printed_note(printed, spec, "reading")
+            spec = str(printed.locator)
         if spec is None or (isinstance(spec, str) and not spec.strip()):
             return self._failure("read_material needs a locator, e.g. '12' or '12-14'.")
 
-        store = self._store()
         manifest = await asyncio.to_thread(store.manifest, material_id)
         rendered = await asyncio.to_thread(render_units, store, material_id, spec)
 
@@ -403,7 +428,11 @@ class ReadMaterialTool(_ReadingToolBase):
             )
         )
         return ToolResult(
-            content=rendered.text + timing + media_note + followup,
+            content=(f"{printed_note}\n\n" if printed_note else "")
+            + rendered.text
+            + timing
+            + media_note
+            + followup,
             sources=[
                 {
                     "type": "reading",
@@ -419,6 +448,7 @@ class ReadMaterialTool(_ReadingToolBase):
                 "material_revision": manifest.revision,
                 "locators": list(rendered.locators),
                 "truncated": rendered.truncated,
+                **(_printed_metadata(printed) if printed is not None else {}),
             },
         )
 
@@ -445,7 +475,10 @@ class ReaderGotoTool(_ReadingToolBase):
                     name="locator",
                     type="integer",
                     description="The page / chapter / slide / section number to show.",
+                    # Not required only so that printed_page can stand alone.
+                    required=False,
                 ),
+                _PRINTED_PAGE_PARAMETER,
                 ToolParameter(
                     name="quote",
                     type="string",
@@ -486,9 +519,9 @@ class ReaderGotoTool(_ReadingToolBase):
 
     @_guard
     async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.reading import unit_timestamps, verify_quote
+        from deeptutor.reading import page_labels, unit_timestamps, verify_quote
 
-        options = _goto_options(kwargs)
+        options: Any = _goto_options(kwargs)
         if isinstance(options, ToolResult):
             return options
         if not options["presentation"] and kwargs.get(CHAT_ATTACHED_KWARG):
@@ -503,11 +536,17 @@ class ReaderGotoTool(_ReadingToolBase):
         # the same units the answer has to use.
         stamps = await asyncio.to_thread(unit_timestamps, store, manifest)
 
-        locator = _as_locator(kwargs.get("locator"))
-        if not 1 <= locator <= manifest.unit_count:
+        printed = await _printed_page(store, material_id, kwargs)
+        if isinstance(printed, ToolResult):
+            return printed
+        if printed is not None:
+            options["printed_note"] = _printed_note(printed, kwargs.get("locator"), "showing")
+        locator = printed.locator if printed is not None else _as_locator(kwargs.get("locator"))
+        if not 1 <= (locator or 0) <= manifest.unit_count:
             return self._failure(
                 f"reader_goto needs a locator between 1 and {manifest.unit_count}."
             )
+        options["labels"] = await asyncio.to_thread(page_labels, store, material_id)
         quote = str(kwargs.get("quote") or "").strip()
 
         if not quote:
@@ -652,7 +691,13 @@ class ReaderAnnotateTool(_ReadingToolBase):
 
     @_guard
     async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.reading import ANNOTATION_COLORS, Annotation, verify_quote
+        from deeptutor.reading import (
+            ANNOTATION_COLORS,
+            Annotation,
+            locator_phrase,
+            page_labels,
+            verify_quote,
+        )
 
         presentation = str(kwargs.get("presentation") or "").strip().lower()
         if not presentation and kwargs.get(CHAT_ATTACHED_KWARG):
@@ -704,10 +749,12 @@ class ReaderAnnotateTool(_ReadingToolBase):
             _save_mark, store, material_id, annotation, anchor
         )
         shown = anchor.display_text if anchor is not None else quote
+        labels = await asyncio.to_thread(page_labels, store, material_id)
 
         return ToolResult(
             content=(
-                f"{'Already marked' if repeated else 'Marked'} {manifest.unit} {target}: "
+                f"{'Already marked' if repeated else 'Marked'} "
+                f"{locator_phrase(manifest.unit, target, labels.label(target))}: "
                 f"“{_ellipsis(shown, 80)}”"
                 f"{f' — {saved.note}' if saved.note else ''}"
                 f"{_ambiguity_note(anchor, check.also_on, manifest.unit)}"
@@ -727,6 +774,7 @@ class ReaderAnnotateTool(_ReadingToolBase):
                 "emphasis": emphasis,
                 "material": _material_summary(manifest),
                 **_grounding(material_id, manifest, anchor),
+                **_label_metadata(labels, target),
                 **({"presentation": presentation} if presentation else {}),
             },
         )
@@ -747,9 +795,15 @@ def _goto_result(
     anchor: Any = None,
     also_on: tuple[int, ...] = (),
     near: Any = None,
+    labels: Any = None,
+    printed_note: str = "",
 ) -> ToolResult:
+    from deeptutor.reading import locator_phrase
+
     stamp = (stamps or {}).get(locator, "")
-    where = f"{manifest.unit} {locator}" + (f" [{stamp}]" if stamp else "")
+    where = locator_phrase(manifest.unit, locator, labels.label(locator) if labels else "") + (
+        f" [{stamp}]" if stamp else ""
+    )
     note = ""
     if corrected_from is not None:
         note = (
@@ -788,15 +842,22 @@ def _goto_result(
         "quote": (anchor.display_text if anchor is not None else quote) if verified else "",
         "corrected_from": corrected_from,
         "verified": verified,
+        # Whether a quote was asked for at all: a bare jump to a page is not a
+        # passage that failed to verify, and the card must not say it was.
+        "quote_given": bool(quote or unverified_quote),
         "emphasis": emphasis,
         "material": _material_summary(manifest),
         **_grounding(material_id, manifest, anchor if verified else None),
+        **(_label_metadata(labels, locator) if labels else {}),
     }
     if zoom:
         metadata["zoom"] = zoom
     if presentation:
         metadata["presentation"] = presentation
-    return ToolResult(content=f"Reader moved to {where}{note}.{outcome}", metadata=metadata)
+    content = f"Reader moved to {where}{note}.{outcome}"
+    return ToolResult(
+        content=f"{printed_note} {content}" if printed_note else content, metadata=metadata
+    )
 
 
 def _grounding(material_id: str, manifest: Any, anchor: Any) -> dict[str, Any]:
@@ -877,8 +938,10 @@ def _save_mark(store: Any, material_id: str, annotation: Any, anchor: Any) -> tu
 
 
 def _material_summary(manifest: Any) -> dict[str, Any]:
+    from deeptutor.reading import display_title
+
     return {
-        "title": manifest.title,
+        "title": display_title(manifest),
         "filename": manifest.filename,
         "kind": manifest.render_mode,
         "unit_count": manifest.unit_count,

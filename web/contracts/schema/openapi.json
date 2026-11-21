@@ -6892,6 +6892,16 @@
             "title": "Outline Text",
             "type": "string"
           },
+          "page_label_runs": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Page Label Runs",
+            "type": "array"
+          },
           "render_mode": {
             "default": "text",
             "enum": [

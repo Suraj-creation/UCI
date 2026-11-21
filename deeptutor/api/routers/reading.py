@@ -48,7 +48,10 @@ from deeptutor.reading import (
     ReadingStore,
     ReadingUpgradeConflict,
     SourceKind,
+    display_title,
     export_material,
+    outline_for,
+    page_labels,
     render_outline,
 )
 from deeptutor.reading.captions import caption_material_media, captions_enabled
@@ -234,6 +237,9 @@ class MaterialDetail(MaterialInfo):
     outline: list[dict[str, Any]] = Field(default_factory=list)
     outline_text: str = ""
     unit_refs: list[dict[str, Any]] = Field(default_factory=list)
+    # Printed page numbers: locators ``first..last`` are printed ``locator + offset``.
+    # A display alias only; every other field still speaks in locators.
+    page_label_runs: list[list[int]] = Field(default_factory=list)
 
 
 class UnitText(BaseModel):
@@ -1566,14 +1572,19 @@ def _info(store: ReadingStore, manifest: Any) -> MaterialInfo:
 
 
 def _detail(store: ReadingStore, manifest: Any) -> MaterialDetail:
-    outline = store.outline(manifest.material_id)
+    # The same outline the tools show: a PDF without bookmarks gets one derived
+    # from its headings, so the reader's contents and the model's agree.
+    outline = outline_for(store, manifest.material_id)
+    runs = page_labels(store, manifest.material_id).runs
     return MaterialDetail(
         **manifest.to_dict()
         | {
+            "title": display_title(manifest) if manifest.title else "",
             "annotation_count": len(store.annotations(manifest.material_id)),
             "outline": [entry.to_dict() for entry in outline],
             "outline_text": render_outline(store, manifest.material_id),
             "unit_refs": [entry.to_dict() for entry in store.unit_references(manifest.material_id)],
+            "page_label_runs": [[run.first, run.last, run.offset] for run in runs],
         }
     )
 
