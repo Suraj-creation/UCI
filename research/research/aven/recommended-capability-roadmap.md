@@ -1,89 +1,217 @@
 # Recommended Capability Roadmap for AVEN
 
-**Reviewed** 2026-11-21 · **Implementation baseline** `b16f374f78972e348d2e5270d06f994eee3b07d7`. This roadmap proposes build order. See the [implemented Coworker spec](../aven-coworker-implemented-capabilities.md) for current behavior and the [gap analysis](agent-capability-gap-analysis.md) for evidence and missing contracts.
+**Reviewed** 2026-11-21 · **Inspected checkout** `work` @ `f37c3fd4a74184788caaf6083b1c0565d0221908` (product code unchanged since `b16f374f`). This roadmap sets the build order and the architecture for each step. Evidence is in the [gap analysis](agent-capability-gap-analysis.md). The experiences are in the [Coworker product and UX spec](coworker-product-and-ux-spec.md). Current behavior is in the [implemented capabilities](../aven-coworker-implemented-capabilities.md).
 
-| Order | User outcome to prove | Main things to reuse |
-|---|---|---|
-| **First** | Ask for a study review from one selected AVEN session. Leave, then reopen the same work on another browser and see a verified private result. | Coworker, accepted responsibility scope, turn replay, owner and receipt contracts, existing learning context and artifact paths. |
-| **Next** | Receive one timely offer to revisit a concept, then choose to review, snooze or dismiss. | Mastery and Practice review evidence, occurrence rules, governed memory, and Inbox. |
-| **Then** | Continue a research question from an earlier conversation and reuse a verified result across formats. | Deep Research, citation IDs, workspace attachments, U2 file custody, Co-writer and existing renderers. |
-| **Then** | Delegate approved work to a supported CLI and return to its original session and result. | My Agents, subagent registry, existing adapter/session handling, scoped work and receipts. |
-| **Expand selectively** | Support additional learning cohorts, work and institutional workflows, approved provider actions and more execution environments. | Native learning policy, exact reviews, delivery evidence, scoped retention and runtime tests. |
+## Recommended order and why it changed
 
-## 0. Finish the product and UX specification
+The previous hypothesis for the first milestone holds: a user selects one learning session, accepts a private study review, and receives a verified outcome that survives an interruption and resumes on another browser. The code trace changes three things about how to get there.
 
-Start from the [implemented Coworker spec](../aven-coworker-implemented-capabilities.md), [inventory](existing-capability-inventory.md), [provider specs](../README.md#provider-specifications), and the [EGM convergence record](../../../spec/egm/persistent-personal-agent/implementation/coworker_convergence_2026-11-21.md). For each proposed experience, identify the current UI, code path and tests, closed-evaluation behavior, missing link, intended cohort and the smallest acceptance case. Use the [capability taxonomy](../agent-capability-taxonomy.md) consistently. A1 refers to persistent identity, while the Dots reference has its own F01–F24.
+1. **The first milestone is larger than it looked.** Acceptance saves tracking scope only. Every work tool depends on that non-executing state. Routines, memory and the worksheet run only in the test harness. Learners are excluded. So Milestone 1 needs an execution policy, server-only run transitions, a run executor, a pinned source, a result document, owner closure, persisted origin and resume targets, and a durable pilot profile ([gap §1.3](agent-capability-gap-analysis.md#13-what-has-to-change-for-a-learners-own-outcome-to-run-and-complete)). It stays first because every later milestone reuses these pieces.
+2. **Interactive review offers do not need background execution.** An offer whose choices open an ordinary review turn (**Recap first**, **Try 3 questions**) needs only a scoped evaluator, an offer store and a card. So shadow evaluation starts **in parallel** with Milestone 1, and visible interactive offers can ship as soon as shadow precision meets its target. The offer that prepares a background review waits for Milestone 1.
+3. **A safety fix comes before any CLI work.** My Agents runs local CLIs with the server OS user’s logins and autonomous defaults, for any non-learner account (GAP-45). This is a small, independent fix. It should ship now, not wait for Milestone 4.
 
-Specify the user journeys, exact states and decisions for private chat, the source picker, accepted scope, task progress, Inbox, Outputs and re-entry. Document what happens when the user leaves a device, edits stale state, declines an offer, changes the audience, loses access, or sees an unconfirmed result. This inventory and product spec precede visual design and implementation.
+| Order | User outcome | Depends on | Main reuse |
+|---|---|---|---|
+| **0 (now)** | My Agents cannot run host-credential CLIs for accounts that aren’t entitled; stops are confirmed | — | Subagent router, process runner |
+| **1** | A private study review that finishes and follows you to another browser | — | Responsibility owner, leases, receipts, U2 run and artifact skeleton, `TurnEngine`, Book `ChatSelection`, Mastery and Reading sources |
+| **2a (parallel with 1)** | Offers computed in shadow mode, measured and labeled | — | Mastery queue, Practice store, occurrence policy rules |
+| **2b** | Visible interactive review offers with reason, snooze, dismiss, stop and correction | 2a precision target; resume targets from 1 | Offer card patterns, Mastery tools, override and void paths |
+| **2c** | An offer that prepares a review for later | 1, 2b | Experience B brief |
+| **3** | Research from an earlier conversation; one canonical result exported to PDF and DOCX, then editions | 1 (executor, result, return) | Deep Research phases, citation ids, python-docx, reportlab, python-pptx, LibreOffice preview |
+| **4** | Delegate to Codex on a qualified host and return to the same session and result | 0, 1 | Codex adapter, NDJSON stream, work item and receipts |
+| **5** | Learner route, educators, institutions, one real provider effect, self-delivery channel, daily brief, templates | 1–3 and policy decisions | Learning grants, guardians, exact approval, delivery receipts |
 
-## 1. Build first — complete one source-scoped study review
+## Milestone 0 — Close the My Agents exposure (GAP-45)
 
-**User outcome** After a class, reading session or AVEN chat, the person asks Coworker to help review one chosen concept. They can put down the laptop and return on phone web to the same chat, responsibility and result.
+- Require an admin-granted entitlement for an account and a host before a local-CLI connection can be created or messaged. Keep single-user deployments unchanged when auth is off.
+- Add a per-run timeout. Start each process in its own process group. Stop the group and record a confirmed exit, or **stop unconfirmed**.
+- Don’t store session ids for ephemeral Codex runs. Store the adapter version and the host with each session id.
+- Verify whether the admin’s `PUT /settings` applies to other users. If it doesn’t, make deployment-wide settings actually global, or change the label.
+- Tests: non-admin denial, process-tree stop, timeout, ephemeral resume refusal, settings scope across users.
 
-1. **Intake and consent.** Begin with an explicitly selected saved AVEN session or learning source and an eligible adult test cohort. Show the selected source, concept, expected recap and questions, delivery to the same user, criteria and limits. Confirm the work type and scoped access. Preserve the current user’s review state while recording the exact accepted intent.
-2. **One actual workload.** Qualify a single read-only background job through an appropriate owner-controlled execution path. Reuse the native lease, checkpoint, original receipt, artifact and usage mechanisms where they support the case. Use the existing learning tools to read the selected input and prepare an evidence-linked explanation with a few retrieval questions. Check that the result uses the accepted scope, explains uncertainty, and actually satisfies the criteria.
-3. **Return and control.** Link the same persisted thread, responsibility, result and relevant position. The initial experience is responsive web on laptop and phone with separately authenticated browser sessions. Show queued, running, needs input, blocked, partial, ready, verified, and cancelled where applicable. Present the source and the next action in the thread and the native result view. Keep artifact readiness and delivery evidence distinct.
-4. **Admit the pilot deliberately.** The current responsibility modes are controlled evaluation, inspection and off. Qualify an approved workload and a clear eligibility policy for the pilot. Preserve existing learner restrictions and evaluate any proposed new learner operation through its own permissions. A user switching accounts or losing the source must see current access and a useful recovery state.
+**Rollback:** an entitlement flag that defaults to the current behavior only in single-user mode.
 
-**Exit evidence** Prepare one real study review on permitted inputs. Lose the first admission response and recover the same responsibility. Restart the worker once without repeating completed work. Resolve a blocked or withdrawn source openly. Open the same result on a second browser and reject a stale or foreign-scope attempt. Document budget and latency on the named cohort.
+## Milestone 1 — A private study review that finishes and follows you
 
-**Gap coverage** GAP-14, GAP-17, GAP-20, GAP-22–24, GAP-27 and GAP-32. [Current native lifecycle](../../../spec/web/features-responsibilities.md) · [Readiness](production-readiness-assessment.md).
+**Outcome.** On a laptop, the user selects messages from one AVEN conversation (or a Mastery objective or reading material) and accepts **Prepare review**. They close the laptop. On a phone, **Continue** and Inbox → **Ready** open the same verified result. The user marks it complete or asks for changes ([spec §4](coworker-product-and-ux-spec.md#4-experience-b--prepare-a-study-review-from-one-session-first-milestone), [§3](coworker-product-and-ux-spec.md#3-experience-a--continue-on-another-device)).
 
-## 2. Make that same workflow proactive
+### Architecture
 
-**User outcome** The person has opted in and sees a private offer such as **Ready to review the concept you studied today?** The offer names the concept, cites the relevant source and presents **Review now**, **Snooze**, **Dismiss**, and an opt-out path.
+#### A1. Run executor: extend the owner, reuse the turn engine
 
-- Begin with one reliable signal, such as a due item from the user’s selected Mastery or Practice queue. Use current permission, source revision, timezone, quiet hours, dedupe, age/cohort policy, and an interruption budget. A learner’s question, mistake or rating can inform relevance within approved scope. Keep inference correctable and avoid changing assessments from suggestion feedback.
-- Distinguish explicit user requests, saved schedules, approved source events, and read-only opportunities. A permitted proactive offer should open the same reviewed workflow from stage 1. It carries the reason and a clear choice before any new operation is admitted.
-- Specify further opportunities for retrieval practice, missed-lesson recovery, exam prep, intervention when stuck, an accessible explanation variant, study plans and useful changes to course material. Develop these after the first signal has measurable usefulness. Work and institution variants can use the same trust pattern with an authorized project, cohort or delivery scope.
-- Begin with shadow evaluation and private notification. Measure accepted offers, meaningful review completion, false interruptions, misses, audience, cost and time to return. Treat source absence, no due work, quiet suppression, cap exhaustion, downtime and revoked access as distinct outcomes.
+| Option | Strength | Weakness | Verdict |
+|---|---|---|---|
+| **Reuse** U2 workers | Proven leases and checkpoints | Stdlib-only, no provider, recompute-to-verify; fixed corpus | Not suitable |
+| **Extend** (recommended) | An in-app executor claims a run from the owner, enters `user_context` for the account **and** workspace, applies the learning envelope, calls existing capabilities through `TurnEngine`, and reports checkpoints under the owner lease | Runs in the app process. Needs a concurrency cap and restart reclaim. | **Choose.** Reuses `TurnEngine`, policy, model selection and the usage ledger. The owner remains the single writer. |
+| **New component**: a provider-capable out-of-process worker | Process isolation | New egress, credential and import-linter rules. Duplicates turn plumbing. | Revisit when multi-instance hosting or heavy jobs require it |
 
-**Exit evidence** Replay the same source signal without a repeated offer. Snooze or dismiss it with no work created and no message sent to anyone else. A quiet or expired input yields an explainable state. A corrected source changes future offers while the original source and practice evidence maintain their history.
+The executor follows the cron pattern for re-entering a user’s scope ([`cron/executor.py:133-145`](../../../deeptutor/services/cron/executor.py)). It must also pin the workspace, and it must apply `apply_learning_policy` whenever a learning policy exists. Cron does neither of these explicitly today. Leases come from [`leases.py`](../../../deeptutor/services/responsibility/leases.py). The run, stage, attempt and artifact tables follow the U2 shape ([`u2_store.py`](../../../deeptutor/services/responsibility/u2_store.py)), without the fixture functions.
 
-**Gap coverage** GAP-09–13, GAP-16, GAP-25, GAP-28 and GAP-32. [Candidate workflows](agent-capability-gap-analysis.md#candidate-proactive-assistance-by-user-need) · [Proactivity evaluation](../next-generation-capabilities.md#1-proactivity-as-a-distinct-measurable-skill).
+#### A2. New responsibility schema level
 
-## 3. Carry context into research and reuse the result across formats
+- **Scope.** The scope gains:
+  - `execution_policy` (`tracking_only | study_review_v1`)
+  - `origin` (conversation id, message ids, turn id)
+  - `sources[]`: a typed reference with a revision and a digest
+  - `destination`: private to the owner
+- **Transitions.** Server-only transitions `begin_run`, `checkpoint`, `close_run(result, evidence)`, plus owner commands `mark_complete`, `request_changes` and `reopen`.
+- **Planning intent.** `planning_intents` gains `queued`.
+- **Compatibility.** Existing levels stay read-only and keep their tests. The fresh-only rule is honored by creating a new level. Migration is a [decision](coworker-product-and-ux-spec.md#12-decisions-that-need-more-evidence) (D-2).
+- **Rollback.** Turn `pilot` mode off. New records become read-only, and existing evaluation profiles are untouched.
 
-**User outcome** On phone, the person says, “This morning we discussed this topic and I was concerned about X. Please research it and let me know.” They choose the exact earlier thread, notes or sources. On laptop, they open the same work, review evidence and get the format they need.
+#### A3. Result document v1
 
-- Use the existing Deep Research capability under an accepted, source-scoped responsibility. Include the selected passage, the underlying concern, the research question, allowed sources, scope and budget. Make the source refs and recency visible. Show planning, needs access, findings, unresolved sources, citation/claim checks and result status. Keep human review optional for draft completion and explicit for any external action.
-- Save a canonical, editable result and a version linked to its evidence. Keep headings, paragraphs, tables, values, claim IDs, citations and source/media links structured. Add **Export this version** for PDF and editable DOCX first. Existing Co-writer, office preview and artifact capture are reuse candidates. Qualify their exact conversion and handoff limits.
-- Follow with presentation and infographic editions. Use layout/templates to carry the same approved topics, claims and sources. Where the format requires selection, compression or changed wording, show the coverage and let the owner review that edition. Changes to the canonical result create a new version. Export progress and retries run independently of research, and stale or unavailable source access is visible on older files.
-- Cover narrow mobile preview, accessible reading and navigation, fonts, tables, long citations, images, unsupported files, export failures and redownload. Retain source/edition provenance in every representation.
+Generalize the Book engine’s `Block` and `SourceAnchor` into an owner-scoped result with these parts:
 
-**Exit evidence** Resume one contextual research job after leaving a device. Read conflicting and unavailable sources without overstating results. Export an approved result to two formats, verify claim and citation parity, and retry a failed render against the same accepted version. Opening a withdrawn artifact must follow the current policy.
+- `result_id` and `revision`;
+- sections, claims carrying citation ids, values, tables and question blocks;
+- stored in the new level alongside digest-checked derived files (the `u2_artifacts` pattern).
 
-**Gap coverage** GAP-14, GAP-19, GAP-24, GAP-27, GAP-29 and GAP-30. [Current research capability](../../../deeptutor/agents/research/capability.py) · [Co-writer export](../../../deeptutor/api/routers/co_writer.py) · [Evidence map](../next-generation-capabilities.md).
+The edit revision token prevents silent overwrite. Markdown is the only export in Milestone 1.
 
-## 4. Connect user-authorized CLI and agent runtimes
+#### A4. Verification and closure
 
-**User outcome** A person can select an eligible connected tool, see what and where it will run, approve its scope, and return to the same AVEN responsibility and provider session.
+- **Automatic checks:**
+  - schema check (question count, answers present);
+  - grounding check (every claim cites a selected source span);
+  - a criterion check by an independent pass (the U2 challenge stage is the structural precedent).
+- **Run outcome.** Results are `ready`, `partial` (the criteria not met are listed) or `failed` (with a reason).
+- **Owner closure.** The owner’s action sets `completed` or `partially_completed`. It replaces the fixed `human_acceptance: not_recorded`.
 
-- Trace the current registry, connection UI, native consult path and session store. Codex, Claude Code and Antigravity are registered at this revision. Check Gemini CLI as a separate candidate and qualify the exact product and version before claiming support. Make the adapter contract extensible to other verified CLIs and remote services without claiming identical capabilities.
-- Design placement for a user-approved workstation or cloud environment. Live detection on a host and that person’s existing provider login are distinct from proof that AVEN can use the right authenticated account there. Define per-user connection ownership, approved working directory and files, tool allowlist, reauthentication, expiry, revocation, budget and visibility.
-- Bind the AVEN responsibility and current scope to the external session and original working environment. Expose progress, requests for input, exact actions, status, cancellation and return artifacts. If that CLI can no longer be reached, show it as offline, blocked or needing sign-in and preserve the original identity. A migration to another host or account needs a reviewed, explicit change.
-- Use signed or scoped receipts where needed and verify stop/cleanup independently from a cancelled display. A one-adapter pilot can use Codex CLI or Claude Code once its test environment demonstrates account binding, output scope and recovery. Keep existing normal My Agents consult behavior intact when its users stay on that path.
+#### A5. Return and continuity
 
-**Exit evidence** Connect one qualified account on one named host. Start a bounded task, reopen it on phone web, recover the original external session and files, and handle expiry, interruption and revocation. A wrong account, host or workspace cannot act on the prior session.
+- **Resume targets.** A server table keyed by account and workspace, holding ids and view only, never text.
+- **Receipts.** `GET /commands?status=unresolved` lists the principal’s unresolved receipts, so any device can check them.
+- **Live updates.** The web chat subscribes to `subscribe_session` so an idle tab learns of new turns.
+- **Login return.** The device handoff link carries `next`.
+- **Inbox.** A new **Ready** item kind. The originating conversation gets a status card created from `origin`.
 
-**Gap coverage** GAP-06–08, GAP-15, GAP-17, GAP-19, GAP-21, GAP-23, GAP-26 and GAP-31. [Current connection authority](../../../deeptutor/api/routers/subagents.py) · [Existing execution and session seams](../../../deeptutor/services/subagent/registry.py).
+#### A6. Pilot profile and accounting
 
-## 5. Extend cohorts, providers and computer use as each path qualifies
+- **Pilot mode.** A `pilot` mode with a durable profile (explicit start, end and retention; no 2‑hour window) and a cohort entitlement per account. It does not use the UID allowlist.
+- **Learners.** The learner exclusion is unchanged.
+- **Accounting.** Accounting maps token and cost units from the [usage ledger](../../../deeptutor/services/llm/usage_ledger.py) onto run reservations. Exhaustion pauses the run with a named reason.
 
-- Apply the confirmed product and permission model to adult learners, institution staff, younger or protected learner accounts, educators and professionals. Qualify additional classroom, group and organization audiences individually. Define teacher/guardian access, retention, preference correction, data handoff and offboarding in each role.
-- Add one named provider write only for a concrete outcome that needs it. Finish subject-bound decision notices and exact authorization per surface. Keep shared recipients, approved payload and current scope visible. Retain provider receipt, uncertain outcome, original status lookup and no blind retry. Unattended sends and broad sharing require their own eligibility and evidence.
-- Keep the narrow worksheet evidence scoped to that runtime. Design any broader browser, terminal, local-device or cloud environment with its current identity, sign-in/egress controls, process stop, artifact access, stale-response handling, restore and user takeover. Assess the approved environment before adding a host or external plugin.
-- Before wider rollout, qualify observability and recovery for the real operation. Set ownership and support boundaries for sources, token/time/cost limits, stop evidence, approved effect receipts and coordinated backup and restore.
+### Acceptance
 
-**Gap coverage** GAP-01–08, GAP-15, GAP-19, GAP-21–23, GAP-25–26, GAP-31–32. [Native production gap audit](../../../spec/egm/persistent-personal-agent/implementation/production_gap_audit_2026-11-20.md) · [Readiness cases](production-readiness-assessment.md).
-
-## Architecture decisions to make before visual design
-
-| Decision | Evidence and tradeoff |
+| Case | Required behavior |
 |---|---|
-| Extend existing ownership or add a bounded execution component | Start from the current owner, turn, workers and store paths. Compare direct extension, a narrow new adapter, and a separated execution component when current scope, isolation, concurrency or durability falls short. Show how identity, state and old consumers carry forward. |
-| Which limits are intentional policy and which are implementation constraints | Cite the actual gate, its purpose and what breaks if it changes. Evaluate new targeted capabilities when the product requires them. Preserve current account/workspace checks, exact effect authority and original-result recovery. Define scoped admission and rollback for new cohorts. |
-| What must the user see at every transition | Specify source, current authority, work status, placement, saved/unknown state, decision, result and return target. Use the details to choose the next design effort across chat, activity, Inbox and Outputs. |
-| When to promote a provider pattern | Require a concrete AVEN user need, present reuse path, measured acceptance evidence, expected cost and safe recovery. Place candidates that lack those inputs in the later-review list. |
+| **Lost response** | The admission response is dropped. **Check saved result** from the other browser returns the same work item. A replacement admission is held until it resolves. |
+| **Stale scope** | Revising on the phone while the laptop confirms gives the laptop `version_conflict` and **Load latest version** with its edits kept. A run admitted for revision 1 is fenced when revision 2 is accepted. |
+| **Access loss** | Revoking workspace access between admission and claim gives **Blocked — access lost**. Nothing is read. Both devices hide the item. |
+| **Source withdrawn** | Withdrawing the reading material after acceptance blocks at claim with a named reason. If it happens after the result exists, the result is marked as based on a withdrawn source. |
+| **Worker restart** | Killing the executor mid-stage reclaims the run under a new lease after expiry, keeps completed stages, reruns the interrupted stage once, and shows both attempts in Activity. |
+| **Duplicate trigger** | Submitting the same admission twice (same `request_id`) gives one work item and an alias receipt. Replaying an executor checkpoint gives one stored checkpoint. |
+| **Partial or unverified result** | A result failing one criterion is **Partly done** with the gap named. A result with no supported claims is **Couldn’t finish**, never **Ready**. |
+| **Cross-device** | **Continue** and Inbox → **Ready** open the same result revision on a second signed-in browser. A foreign-account attempt is refused. |
+| **Evidence** | Packaged browser runs on Linux and Windows, plus one physical phone. Budget and latency are reported for the pilot cohort. |
 
-[Detailed gaps and proposed UX checks](agent-capability-gap-analysis.md) · [Existing architecture and evaluation contracts](../../../spec/backend/services/responsibility.md).
+**Gap coverage:** GAP-14, GAP-17, GAP-20, GAP-22–24, GAP-27, GAP-36, GAP-37, GAP-47 (v1).
+
+## Milestone 2 — Proactive, adaptive learning help
+
+### 2a. Shadow evaluation (in parallel with Milestone 1)
+
+- **Evaluator.** A scoped evaluator (GAP-46) runs for opted-in pilot accounts. It reads Mastery due reviews and Practice due mistakes from the stores, with no model call. It writes `proposed` or `suppressed` offers with reasons, but shows nothing.
+- **Dedupe.** The dedupe key is `(account, workspace, kind, signal ref, signal revision)`. A cross-path due query or an index may be needed, because Mastery state is JSON ([gap §2.1](agent-capability-gap-analysis.md#21-signals-the-learning-platform-already-produces)).
+- **Labeling.** Label a sample for relevance and timing, and compare against what learners did themselves. Decide D-4: one scheduler, or a merged view.
+
+### 2b. Visible interactive offers
+
+- **Surfaces.** The offer card, the reason disclosure, snooze, dismiss, **Stop offers like this**, and the correction sheet ([spec §5.1–§5.4](coworker-product-and-ux-spec.md#5-experience-c--proactive-adaptive-learning-help)).
+- **What the choices open.** Choices open ordinary review turns. Graded answers flow through the existing Mastery tools.
+- **Corrections.** Corrections use the override and void paths and never rewrite history.
+- **Rules.** Real clock, time zone, quiet window, daily cap and freshness. This reuses the occurrence policy *rules* without the synthetic clock.
+- **Cohort.** Adult pilot accounts first. Learner accounts only after the learner route ([gap §4.5](agent-capability-gap-analysis.md#45-cohort-and-learner-policy-route)) is approved and tested.
+
+### 2c. Prepare-for-later offers and more signals
+
+- **Prepare for later.** **Prepare a review for later** opens the Milestone 1 brief.
+- **More signals, in this order:**
+  1. recurring mistakes;
+  2. interrupted sessions;
+  3. revised reading material;
+  4. explanation-format offers;
+  5. exam and study plans, once learner-declared dates exist (GAP-48, D-12).
+- **Daily brief.** The daily brief (GAP-33) comes after two signals prove useful.
+
+### Acceptance
+
+- A replayed signal gives one offer.
+- Snooze and dismiss create no work and no messages.
+- Each suppression reason is visible in offer history.
+- A correction changes later offers and leaves history intact.
+- A guardian disablement (learner route) stops evaluation and hides open offers on both devices.
+- Usefulness is measured as in [spec §5.7](coworker-product-and-ux-spec.md#57-measuring-usefulness), against the shadow baseline.
+
+**Gap coverage:** GAP-09–13, GAP-16, GAP-28, GAP-32, GAP-33, GAP-46, GAP-48.
+
+## Milestone 3 — Contextual research and reusable results
+
+- **Research brief.** The research brief ([spec §6](coworker-product-and-ux-spec.md#6-experience-d--research-a-concern-from-an-earlier-conversation)) is a new execution policy `research_brief_v1`. Its fields: selected passages as `ChatSelection`, the stated concern, the question, what would settle it, allowed sources, **Ask me before** rules and a budget.
+- **Executor.** The executor runs Deep Research phases with the confirmed outline as the plan. It checkpoints per block and keeps citation ids stable. `DeepResearchRequestConfig` gains a context-selection field. Today it is `extra="forbid"` and the pipeline never reads conversation history ([`request_config.py`](../../../deeptutor/agents/research/request_config.py)).
+- **Result document v2.** Adds claim-to-citation records, conflicts, **Couldn’t check** sources and **Still open** items.
+- **Renderers.** Deterministic renderers read a stored revision: DOCX first (python-docx), then PDF (reportlab), then PPTX (python-pptx). Each render job is idempotent on `(revision or edition, format, options)` and retries without re-research. Accessibility checks run per render.
+- **Editions.** Coverage is computed from claim, value and table ids. The owner approves an edition before it renders.
+- **Policies.** Withdrawal policy D-7. Phone preview uses LibreOffice where present.
+
+### Acceptance
+
+- Resume after leaving a device and after an executor restart.
+- Conflicting and unreadable sources are disclosed.
+- PDF and DOCX from one revision have identical claims, numbers and citations.
+- A PPTX edition’s coverage matches its contents.
+- A failed render retries alone.
+- A withdrawn source follows the policy on every route.
+
+**Gap coverage:** GAP-14, GAP-19, GAP-24, GAP-29, GAP-30, GAP-39, GAP-47.
+
+## Milestone 4 — User-authorized CLI delegation
+
+- Add the adapter capability manifest, host registration with an online state, and an account-fingerprint probe ([spec §8.7](coworker-product-and-ux-spec.md#87-adapter-contract-proposed-extensible)).
+- **First path:** Codex CLI on a personal host where AVEN runs as the same person. Add a minimum version, a login-status probe, `turn.completed` usage capture, a per-job folder and sandbox, a process-group stop with a confirmed exit, and a changed-files manifest.
+- Bind the work item to its job: host, adapter version, account fingerprint, folder and external session id. Block resume on any mismatch. Never fall back to another host or account.
+- **Later:** an outward-connecting host agent for hosted AVEN (D-9) and approved cloud environments. Then Claude Code, once a non-bypass permission mode is qualified. Antigravity and Gemini CLI after an investigation (D-10).
+
+### Acceptance
+
+- Connect, start, reopen from the phone and resume the original session.
+- A stop is confirmed.
+- An account change blocks the resume.
+- An offline host waits and never reroutes.
+- Another AVEN account cannot see the connection.
+
+**Gap coverage:** GAP-06–08, GAP-15, GAP-17, GAP-21, GAP-31, GAP-45.
+
+## Milestone 5 — Widen by cohort, provider and channel
+
+- **Learner route.** Grant-scoped work and offer kinds, guardian enablement, in-app only for younger learners, no web, assigned material only (D-5).
+- **Educator role and templates.** An enforced class-scoped role (D-11) and versioned templates (GAP-42).
+- **Institutions.** Admin policy per cohort, retention, export and reset (GAP-41), and offboarding (GAP-26).
+- **Self-delivery channel.** Web Push or email to self, with receipt states and per-kind preferences (GAP-40, D-8).
+- **Real provider effects.** One real provider effect, only for a concrete outcome, through the existing exact-approval owner (GAP-01–05, GAP-25).
+- **Broader computer use.** Only with its own qualification (GAP-07–08).
+
+## Architecture summary
+
+| Gap area | Reuse | Extend | New component (why) | Compatibility and rollback |
+|---|---|---|---|---|
+| Execution | `TurnEngine`, policy, usage ledger | Owner leases and attempts; executor in-app | — (no new process until isolation requires it) | Pilot mode off makes records read-only |
+| State | Lifecycle relation, receipts | New schema level with execution policies | — | Old levels read-only; D-2 |
+| Continuity | Turn replay, submission ids, version conflicts | Origin on scope, receipt listing, session subscription, `next` on handoff | Resume target table (cross-object pointer with no current owner) | Additive tables; the UI falls back to today’s behavior |
+| Offers | Mastery and Practice stores, occurrence rules | — | Evaluator and offer store (durable per-user state outside requests) | Opt-in per kind; evaluator off by flag |
+| Results | Book blocks and anchors, `u2_artifacts` pattern | — | Result document and render jobs (revision identity and idempotent rendering do not exist) | Markdown export always available |
+| CLI | Adapters, stream parsing | Process runner (group stop, timeout), sessions (version, host, fingerprint) | Host registry (placement and online state) | Entitlement flag; single-user unchanged |
+| Cohorts | Learning grants, guardians | Grant fields for work and offer kinds | Educator role (if D-11 chooses it) | Kinds default empty |
+
+## Rules that protect users and stay
+
+- The learner exclusion on the general surface.
+- The learner turn envelope and material allowlist.
+- Native auth and the per-operation access recheck.
+- Exact approval with a TTL and one-time use.
+- Unknown outcomes stay unknown.
+- Real-cost work requires accounting.
+- Single-writer SQLite durability for the pilot.
+
+The changeable defaults, and how each step changes them, are listed in [gap §5](agent-capability-gap-analysis.md#5-rules-and-defaults-that-limit-the-experience).
