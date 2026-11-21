@@ -193,6 +193,11 @@ test('one private study review finishes away from its browser and opens from Cha
     baseURL, viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true,
     deviceScaleFactor: 2, locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block',
   })
+  await phoneContext.addInitScript(() => {
+    // Only the text workflow is under test. Mobile browsers can lack the
+    // media API entirely, independent of any connected audio accessory.
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })
+  })
   try {
     await isolateBrowser(phoneContext, origin, outside)
     const phone = await phoneContext.newPage()
@@ -203,6 +208,7 @@ test('one private study review finishes away from its browser and opens from Cha
       await expect(phone).toHaveURL(origin + chat)
       await expect(phone.getByText(reply, { exact: true }).first()).toBeVisible()
       expect(await phone.evaluate(() => innerWidth)).toBe(360)
+      expect(await phone.evaluate(() => typeof navigator.mediaDevices)).toBe('undefined')
       const card = phone.locator(`[data-study-review-id="${receipt!.id}"]`)
       await expect(card).toHaveAttribute('data-study-review-revision', '1')
       await expect(card.getByRole('heading', { name: TITLE })).toBeVisible()
