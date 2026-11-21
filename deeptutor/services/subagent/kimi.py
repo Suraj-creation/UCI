@@ -26,12 +26,13 @@ token is ever handled here. Headless image input is not supported by the CLI.
 
 from __future__ import annotations
 
+from contextlib import aclosing
 import json
 import logging
 from typing import Any
 import uuid
 
-from deeptutor.services.subagent.base import OnEvent, SubagentBackend
+from deeptutor.services.subagent.base import LocalCliBackend, OnEvent
 from deeptutor.services.subagent.config import BackendConfig
 from deeptutor.services.subagent.process import (
     compact_field as _compact,
@@ -72,12 +73,12 @@ _TOOL_PRIMARY_ARGS = (
 )
 
 
-class KimiBackend(SubagentBackend):
+class KimiBackend(LocalCliBackend):
     kind = "kimi"
     display_name = "Kimi CLI"
     cli_command = "kimi"
 
-    async def detect(self) -> DetectResult:
+    async def _detect(self) -> DetectResult:
         ok, text = await probe_version([self.cli_command, "--version"])
         return DetectResult(
             kind=self.kind,
@@ -119,7 +120,7 @@ class KimiBackend(SubagentBackend):
         cmd += ["--prompt", prompt]
         return cmd
 
-    async def consult(
+    async def _consult(
         self,
         question: str,
         *,
@@ -147,24 +148,25 @@ class KimiBackend(SubagentBackend):
             await on_event(SubagentEvent(kind=kind, text=text, raw=raw, meta=meta or {}))
 
         try:
-            async for channel, line in stream_process_lines(cmd, cwd=cwd):
-                if channel == "exit":
-                    if line != "0" and result.success and not result.final_text:
-                        result.success = False
-                        suffix = " (transient provider error)" if line == _RETRYABLE_EXIT else ""
-                        result.error = f"kimi exited with code {line}{suffix}"
-                        await emit(EVENT_ERROR, result.error, {"returncode": line})
-                    continue
-                if channel == "stderr":
-                    if line.strip():
-                        await emit(EVENT_LOG, line, {"stream": "stderr"})
-                    continue
-                event = _parse_json(line)
-                if event is None:
-                    if line.strip():
-                        await emit(EVENT_LOG, line, {"stream": "stdout"})
-                    continue
-                await self._handle_event(event, result, emit)
+            async with aclosing(stream_process_lines(cmd, cwd=cwd)) as lines:
+                async for channel, line in lines:
+                    if channel == "exit":
+                        if line != "0" and result.success and not result.final_text:
+                            result.success = False
+                            suffix = " (transient provider error)" if line == _RETRYABLE_EXIT else ""
+                            result.error = f"kimi exited with code {line}{suffix}"
+                            await emit(EVENT_ERROR, result.error, {"returncode": line})
+                        continue
+                    if channel == "stderr":
+                        if line.strip():
+                            await emit(EVENT_LOG, line, {"stream": "stderr"})
+                        continue
+                    event = _parse_json(line)
+                    if event is None:
+                        if line.strip():
+                            await emit(EVENT_LOG, line, {"stream": "stdout"})
+                        continue
+                    await self._handle_event(event, result, emit)
         except Exception as exc:  # pragma: no cover - defensive: surface, don't crash the turn
             logger.warning("kimi consult failed: %s", exc, exc_info=True)
             result.success = False

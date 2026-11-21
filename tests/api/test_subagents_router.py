@@ -278,6 +278,58 @@ def test_message_connection_unknown_is_404(client):
     assert res.status_code == 404
 
 
+def test_existing_local_connection_cannot_run_on_a_shared_server(client, monkeypatch):
+    from deeptutor.services import auth
+    from deeptutor.services.subagent import codex
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    created = client.post(
+        "/api/subagents/connections",
+        json={"name": "Local Codex", "agent_kind": "codex"},
+    )
+    assert created.status_code == 200
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    launches = []
+
+    async def stream_process(cmd, **kwargs):
+        launches.append(cmd)
+        yield "exit", "0"
+
+    monkeypatch.setattr(codex, "stream_process_lines", stream_process)
+    response = client.post(
+        "/api/subagents/connections/Local%20Codex/message",
+        json={"message": "Summarize this note."},
+    )
+
+    assert response.status_code == 200
+    lines = [json.loads(line) for line in response.text.splitlines() if line]
+    assert {"channel": "error", "text": "Not available on a shared server."} in lines
+    assert lines[-1]["done"] is True and lines[-1]["success"] is False
+    assert launches == []
+    assert client.delete("/api/subagents/connections/Local%20Codex").status_code == 200
+
+
+def test_admin_settings_do_not_enable_local_connections_on_a_shared_server(client, monkeypatch):
+    from deeptutor.services import auth
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    settings = client.put("/api/subagents/settings", json={"backends": {"codex": {"enabled": True}}})
+    assert settings.status_code == 200
+
+    local = client.post(
+        "/api/subagents/connections",
+        json={"name": "Local Codex", "agent_kind": "codex"},
+    )
+    assert local.status_code == 403
+    assert local.json()["detail"] == "Not available on a shared server."
+
+    remote = client.post(
+        "/api/subagents/connections",
+        json={"name": "Remote Hermes", "agent_kind": "hermes_remote"},
+    )
+    assert remote.status_code == 200
+
+
 def test_backend_sync_endpoint(client, monkeypatch):
     from deeptutor.services.subagent import models as models_mod
     from deeptutor.services.subagent.models import BackendOptions, ModelOption

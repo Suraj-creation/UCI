@@ -10,6 +10,7 @@ export interface SubagentBackendInfo {
   available: boolean;
   version: string;
   detail: string;
+  blocked_reason?: "shared_server";
 }
 
 /** A connected subagent the user can consult in chat. */
@@ -86,6 +87,7 @@ export interface SubagentBackendOptions {
   allow_custom_model: boolean;
   synced_at: string;
   detail: string;
+  blocked_reason?: "shared_server";
 }
 
 export async function getBackendOptions(): Promise<SubagentBackendOptions[]> {

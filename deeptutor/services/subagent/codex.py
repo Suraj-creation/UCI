@@ -16,11 +16,12 @@ Auth/config come from the user's existing ``~/.codex`` — no token handled here
 
 from __future__ import annotations
 
+from contextlib import aclosing
 import json
 import logging
 from typing import Any
 
-from deeptutor.services.subagent.base import OnEvent, SubagentBackend
+from deeptutor.services.subagent.base import LocalCliBackend, OnEvent
 from deeptutor.services.subagent.config import BackendConfig
 from deeptutor.services.subagent.process import (
     compact_field as _compact,
@@ -63,12 +64,12 @@ _FILL_IN_ITEMS = frozenset({"web_search"})
 _STREAM_TEXT_ITEMS = frozenset({"agent_message", "assistant_message", "reasoning"})
 
 
-class CodexBackend(SubagentBackend):
+class CodexBackend(LocalCliBackend):
     kind = "codex"
     display_name = "Codex"
     cli_command = "codex"
 
-    async def detect(self) -> DetectResult:
+    async def _detect(self) -> DetectResult:
         ok, text = await probe_version([self.cli_command, "--version"])
         return DetectResult(
             kind=self.kind,
@@ -119,7 +120,7 @@ class CodexBackend(SubagentBackend):
         cmd.append(question)
         return cmd
 
-    async def consult(
+    async def _consult(
         self,
         question: str,
         *,
@@ -131,6 +132,8 @@ class CodexBackend(SubagentBackend):
         partner_id: str | None = None,  # noqa: ARG002 — partner-only; ignored here
     ) -> ConsultResult:
         config = config or BackendConfig()
+        if config.ephemeral:
+            session_id = None
         cmd = self._build_command(question, session_id=session_id, config=config, images=images)
         result = ConsultResult(session_id=session_id)
 
@@ -141,25 +144,28 @@ class CodexBackend(SubagentBackend):
             await on_event(SubagentEvent(kind=kind, text=text, raw=raw, meta=meta or {}))
 
         try:
-            async for channel, line in stream_process_lines(cmd, cwd=cwd):
-                if channel == "exit":
-                    if line != "0" and result.success and not result.final_text:
-                        result.success = False
-                        result.error = f"codex exited with code {line}"
-                        await emit(EVENT_ERROR, result.error, {"returncode": line})
-                    continue
-                event = _parse_json(line)
-                if event is None:
-                    if line.strip():
-                        await emit(EVENT_LOG, line, {"stream": channel})
-                    continue
-                await self._handle_event(event, result, emit)
+            async with aclosing(stream_process_lines(cmd, cwd=cwd)) as lines:
+                async for channel, line in lines:
+                    if channel == "exit":
+                        if line != "0" and result.success and not result.final_text:
+                            result.success = False
+                            result.error = f"codex exited with code {line}"
+                            await emit(EVENT_ERROR, result.error, {"returncode": line})
+                        continue
+                    event = _parse_json(line)
+                    if event is None:
+                        if line.strip():
+                            await emit(EVENT_LOG, line, {"stream": channel})
+                        continue
+                    await self._handle_event(event, result, emit)
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("codex consult failed: %s", exc, exc_info=True)
             result.success = False
             result.error = str(exc)
             await emit(EVENT_ERROR, str(exc), {})
 
+        if config.ephemeral:
+            result.session_id = None
         return result
 
     async def _handle_event(self, event: dict[str, Any], result: ConsultResult, emit: Any) -> None:

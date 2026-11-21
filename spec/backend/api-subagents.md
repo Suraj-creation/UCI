@@ -4,6 +4,8 @@
 
 Subagent connections API.
 
+When server authentication is enabled, local detection and catalog responses report `available: false` and `blocked_reason: shared_server`. No local CLI probe or catalog read runs. Creating a local connection returns 403. Messaging a legacy local connection streams the shared-server error and a failed completion. Existing connection records can be listed and deleted. The same execution gate covers chat consultations. Configured remote gateway routes keep their own availability checks.
+
 Transport boundary: 9 explicit mounted method/path registrations. The table below composes application and router prefixes and records declared dependencies separately from local policy/scope calls. Those helper names identify code to follow; they are not additional blanket permissions. See the [API index](api-index.md) for shared auth semantics and [startup/lifecycle](api-main.md).
 
 ## Key files
@@ -34,7 +36,7 @@ Transport boundary: 9 explicit mounted method/path registrations. The table belo
 - `[deeptutor/api/routers/subagents.py:delete_connection]`: `async delete_connection(name: str)`. Disconnect a subagent (removes the pointer KB; touches no files). Imported AVEN calls: `account_kb_manager`.
 - `[deeptutor/api/routers/subagents.py:message_connection]`: `async message_connection(name: str, payload: SubagentMessageRequest)`. Send a message straight to a connected subagent and stream its run. Imported AVEN calls: `account_kb_manager`, `load_subagent_settings`.
 - `[deeptutor/api/routers/subagents.py:get_settings]`: `async get_settings()`. Read the consult budget and per-backend run config. Imported AVEN calls: `load_subagent_settings`.
-- `[deeptutor/api/routers/subagents.py:update_settings]`: `async update_settings(payload: SubagentSettingsPayload)`. Update the subagent settings (admin-gated; deployment-wide). Imported AVEN calls: `load_subagent_settings`, `save_subagent_settings`, `settings_from_dict`.
+- `[deeptutor/api/routers/subagents.py:update_settings]`: `async update_settings(payload: SubagentSettingsPayload)`. Update the subagent settings in the resolved runtime scope (admin-gated). Settings edits do not grant local execution on a shared server.
 
 ### Local schema / class surface
 

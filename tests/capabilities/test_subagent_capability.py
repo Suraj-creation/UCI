@@ -262,6 +262,29 @@ async def test_consult_without_spec_is_graceful() -> None:
 
 
 @pytest.mark.asyncio
+async def test_chat_consult_cannot_start_a_local_cli_on_a_shared_server(monkeypatch) -> None:
+    from deeptutor.services import auth
+    from deeptutor.services.subagent import claude_code
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    launches = []
+
+    async def stream_process(cmd, **kwargs):
+        launches.append(cmd)
+        yield "exit", "0"
+
+    monkeypatch.setattr(claude_code, "stream_process_lines", stream_process)
+    result = await ConsultSubagentTool().execute(
+        question="Summarize this note.",
+        _subagent=_spec({"count": 0, "session_id": "saved-session"}),
+    )
+
+    assert result.success is False
+    assert "Not available on a shared server." in result.content
+    assert launches == []
+
+
+@pytest.mark.asyncio
 async def test_session_id_persists_across_turns(monkeypatch, tmp_path) -> None:
     # A backend session id captured in one turn is remembered (keyed by chat
     # session + connection) and resumed by the next turn's augment_kwargs — so

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from contextlib import suppress
 import json
 import logging
 import mimetypes
@@ -35,9 +36,9 @@ from typing import Any
 
 import httpx
 
-from deeptutor.services.subagent.base import OnEvent, SubagentBackend
+from deeptutor.services.subagent.base import LocalCliBackend, OnEvent
 from deeptutor.services.subagent.config import BackendConfig
-from deeptutor.services.subagent.opencode_server import acquire_server
+from deeptutor.services.subagent.opencode_server import open_server
 from deeptutor.services.subagent.process import (
     compact_field as _compact,
 )
@@ -45,6 +46,7 @@ from deeptutor.services.subagent.process import (
     probe_version,
     truncate_field,
 )
+from deeptutor.services.subagent.process_tree import StopNotConfirmed
 from deeptutor.services.subagent.types import (
     EVENT_ERROR,
     EVENT_LOG,
@@ -64,9 +66,9 @@ _TOOL_HEADER_CHARS = 160
 # more headroom than the default.
 _PROBE_TIMEOUT_SECONDS = 15.0
 _ATTACH_TIMEOUT_SECONDS = 15.0
+_ABORT_TIMEOUT_SECONDS = 5.0
 
-# No read timeout: per the product contract we wait unconditionally for the
-# agent's own logic to finish — only the run ending closes the request/stream.
+# The local consult's absolute deadline covers the prompt and its SSE stream.
 _HTTP_TIMEOUT = httpx.Timeout(connect=10.0, read=None, write=60.0, pool=10.0)
 
 _TOOL_PRIMARY_ARGS = (
@@ -82,7 +84,7 @@ _TOOL_PRIMARY_ARGS = (
 )
 
 
-class OpencodeFamilyBackend(SubagentBackend):
+class OpencodeFamilyBackend(LocalCliBackend):
     """Shared driver for the opencode lineage; subclasses name the CLI."""
 
     # The CLI's server env-var family (`<PREFIX>_SERVER_PASSWORD` / `_USERNAME`)
@@ -90,7 +92,7 @@ class OpencodeFamilyBackend(SubagentBackend):
     env_prefix: str
     basic_auth_user: str
 
-    async def detect(self) -> DetectResult:
+    async def _detect(self) -> DetectResult:
         ok, text = await probe_version(
             [self.cli_command, "--version"], timeout=_PROBE_TIMEOUT_SECONDS
         )
@@ -102,7 +104,7 @@ class OpencodeFamilyBackend(SubagentBackend):
             detail="" if ok else (text or f"{self.cli_command} CLI not found on PATH"),
         )
 
-    async def consult(
+    async def _consult(
         self,
         question: str,
         *,
@@ -125,60 +127,58 @@ class OpencodeFamilyBackend(SubagentBackend):
             result.event_count += 1
             await on_event(SubagentEvent(kind=kind, text=text, raw=raw, meta=meta or {}))
 
+        started = False
+        listener: asyncio.Task | None = None
         try:
-            handle = await acquire_server(
+            async with open_server(
                 self.cli_command,
                 cwd=cwd or "",
                 env_prefix=self.env_prefix,
                 username=self.basic_auth_user,
-            )
-        except Exception as exc:
-            logger.warning("%s server failed to start: %s", self.kind, exc, exc_info=True)
-            result.success = False
-            result.error = f"failed to start {self.display_name} server: {exc}"
-            await emit(EVENT_ERROR, result.error, {})
-            return result
-
-        listener: asyncio.Task | None = None
-        try:
-            async with httpx.AsyncClient(
-                base_url=handle.base_url, auth=handle.auth, timeout=_HTTP_TIMEOUT
-            ) as client:
-                fresh_session = not session_id
-                sid = session_id or await self._create_session(client)
-                result.session_id = sid
-
-                attached = asyncio.Event()
-                listener = asyncio.create_task(
-                    self._listen(client, sid, state, emit, attached, config)
-                )
-                await _wait_attached(listener, attached)
-
-                body = self._prompt_body(
-                    question, config=config, images=images, fresh_session=fresh_session
-                )
-                try:
-                    response = await client.post(f"/session/{sid}/message", json=body)
-                    response.raise_for_status()
-                except asyncio.CancelledError:
-                    # The user aborted the turn — best-effort stop the run so
-                    # the agent doesn't keep working into a dead session.
-                    with_abort = client.post(f"/session/{sid}/abort", timeout=5.0)
-                    await asyncio.shield(_swallow(with_abort))
-                    raise
-                result.final_text = _text_from_parts(_response_parts(response))
-        except asyncio.CancelledError:
+            ) as handle:
+                started = True
+                async with httpx.AsyncClient(
+                    base_url=handle.base_url,
+                    auth=handle.auth,
+                    timeout=_HTTP_TIMEOUT,
+                    trust_env=False,
+                ) as client:
+                    sid = session_id or await self._create_session(client)
+                    result.session_id = sid
+                    attached = asyncio.Event()
+                    listener = asyncio.create_task(
+                        self._listen(client, sid, state, emit, attached, config)
+                    )
+                    try:
+                        await _wait_attached(listener, attached)
+                        body = self._prompt_body(
+                            question, config=config, images=images, fresh_session=not session_id
+                        )
+                        try:
+                            response = await client.post(f"/session/{sid}/message", json=body)
+                            response.raise_for_status()
+                        except asyncio.CancelledError:
+                            # Give the CLI a bounded chance to settle its disk session.
+                            # The owner proves shutdown after this request ends.
+                            with suppress(httpx.HTTPError, TimeoutError):
+                                async with asyncio.timeout(_ABORT_TIMEOUT_SECONDS):
+                                    await client.post(f"/session/{sid}/abort")
+                            raise
+                        result.final_text = _text_from_parts(_response_parts(response))
+                    finally:
+                        listener.cancel()
+        except StopNotConfirmed:
             raise
         except Exception as exc:
             logger.warning("%s consult failed: %s", self.kind, exc, exc_info=True)
             result.success = False
-            result.error = str(exc)
-            await emit(EVENT_ERROR, str(exc), {})
+            result.error = (
+                str(exc) if started else f"failed to start {self.display_name} server: {exc}"
+            )
+            await emit(EVENT_ERROR, result.error, {})
         finally:
             if listener is not None:
-                listener.cancel()
                 await asyncio.gather(listener, return_exceptions=True)
-            handle.touch()
 
         if not result.final_text:
             # Fallback: the cumulative text parts streamed over the bus.
@@ -390,25 +390,21 @@ class MimoBackend(OpencodeFamilyBackend):
 async def _wait_attached(listener: asyncio.Task, attached: asyncio.Event) -> None:
     """Block until the SSE stream is attached (or surface the listener's error)."""
     waiter = asyncio.create_task(attached.wait())
-    done, _ = await asyncio.wait(
-        {listener, waiter},
-        timeout=_ATTACH_TIMEOUT_SECONDS,
-        return_when=asyncio.FIRST_COMPLETED,
-    )
-    if waiter in done:
-        return
-    waiter.cancel()
-    if listener in done:
-        exc = listener.exception()
-        raise exc if exc else RuntimeError("event stream closed before attaching")
-    raise RuntimeError("timed out attaching to the event stream")
-
-
-async def _swallow(awaitable) -> None:
     try:
-        await awaitable
-    except Exception:  # pragma: no cover - best-effort abort
-        pass
+        done, _ = await asyncio.wait(
+            {listener, waiter},
+            timeout=_ATTACH_TIMEOUT_SECONDS,
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        if waiter in done:
+            return
+        if listener in done:
+            exc = listener.exception()
+            raise exc if exc else RuntimeError("event stream closed before attaching")
+        raise RuntimeError("timed out attaching to the event stream")
+    finally:
+        waiter.cancel()
+        await asyncio.gather(waiter, return_exceptions=True)
 
 
 def _response_parts(response: httpx.Response) -> list[dict[str, Any]]:

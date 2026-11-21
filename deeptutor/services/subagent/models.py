@@ -37,10 +37,11 @@ from pathlib import Path
 import re
 from typing import Any
 
+from deeptutor.services.subagent.base import local_cli_block_reason
 from deeptutor.services.subagent.process import (
+    capture_process,
     not_found_detail,
     probe_version,
-    resolve_cli_command,
 )
 from deeptutor.services.subagent.registry import get_backend
 
@@ -119,9 +120,10 @@ class BackendOptions:
     # Freshness of a synced source, if any (Codex cache fetch time).
     synced_at: str = ""
     detail: str = ""
+    blocked_reason: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "kind": self.kind,
             "display_name": self.display_name,
             "available": self.available,
@@ -133,6 +135,9 @@ class BackendOptions:
             "synced_at": self.synced_at,
             "detail": self.detail,
         }
+        if self.blocked_reason:
+            payload["blocked_reason"] = self.blocked_reason
+        return payload
 
 
 def _codex_home() -> Path:
@@ -288,15 +293,12 @@ async def _list_cli_models(cli_command: str, *, refresh: bool = False) -> list[M
     cmd = [cli_command, "models"]
     if refresh:
         cmd.append("--refresh")
-    cmd = resolve_cli_command(cmd)
     try:
-        process = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
+        returncode, out = await capture_process(
+            cmd, timeout=60.0 if refresh else 20.0, stderr=asyncio.subprocess.DEVNULL
         )
-        out, _ = await asyncio.wait_for(process.communicate(), timeout=60.0 if refresh else 20.0)
+        if returncode:
+            return []
     except FileNotFoundError:
         return []
     except (TimeoutError, asyncio.TimeoutError):
@@ -305,7 +307,7 @@ async def _list_cli_models(cli_command: str, *, refresh: bool = False) -> list[M
         logger.warning("failed to enumerate %s models", cli_command, exc_info=True)
         return []
     models: list[ModelOption] = []
-    for raw in (out or b"").decode("utf-8", "replace").splitlines():
+    for raw in out.decode("utf-8", "replace").splitlines():
         slug = raw.strip()
         # Slugs are provider/model tokens; anything with spaces is decoration.
         if not slug or "/" not in slug or " " in slug:
@@ -410,9 +412,32 @@ _PROVIDERS: dict[str, Callable[..., Awaitable[BackendOptions]]] = {
 }
 
 
+def _blocked_local_options(kind: str) -> BackendOptions | None:
+    backend = get_backend(kind)
+    if backend is None or not backend.local_cli:
+        return None
+    reason = local_cli_block_reason()
+    if reason is None:
+        return None
+    return BackendOptions(
+        kind=backend.kind,
+        display_name=backend.display_name,
+        available=False,
+        detail=reason,
+        blocked_reason="shared_server",
+    )
+
+
+async def _discover_options(kind: str) -> BackendOptions:
+    blocked = _blocked_local_options(kind)
+    if blocked is not None:
+        return blocked
+    return await _PROVIDERS[kind]()
+
+
 async def list_backend_options() -> list[BackendOptions]:
     """Synced model/effort options for every backend (the /settings sync source)."""
-    results = await asyncio.gather(*(provider() for provider in _PROVIDERS.values()))
+    results = await asyncio.gather(*(_discover_options(kind) for kind in _PROVIDERS))
     return list(results)
 
 
@@ -424,6 +449,10 @@ async def sync_backend_options(kind: str) -> BackendOptions:
     CLI (a fresh read suffices), and the opencode family re-runs ``models
     --refresh``. The rest have nothing external to refresh.
     """
+    provider_kind = kind if kind in _PROVIDERS else "codex"
+    blocked = _blocked_local_options(provider_kind)
+    if blocked is not None:
+        return blocked
     if kind == "claude_code":
         from deeptutor.services.subagent.claude_models import sync_claude_models
 

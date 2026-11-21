@@ -8,21 +8,33 @@ installations, but it is deliberately one task per process and cannot resume.
 
 from __future__ import annotations
 
-import asyncio
+from contextlib import aclosing
+from dataclasses import asdict
 import importlib.util
+import json
 import logging
 import os
 from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from typing import Any
 import uuid
 
-from deeptutor.services.subagent.base import OnEvent, SubagentBackend
+from deeptutor.services.subagent._deepseek_sdk_worker import (
+    MAX_FRAME_BYTES,
+    MAX_OUTPUT_BYTES,
+    MAX_REQUEST_BYTES,
+    SdkRequest,
+)
+from deeptutor.services.subagent.base import LocalCliBackend, OnEvent
 from deeptutor.services.subagent.config import BackendConfig
 from deeptutor.services.subagent.process import (
     not_found_detail,
     probe_version,
     stream_process_lines,
 )
+from deeptutor.services.subagent.process_tree import StopNotConfirmed
 from deeptutor.services.subagent.types import (
     EVENT_ERROR,
     EVENT_LOG,
@@ -34,18 +46,20 @@ from deeptutor.services.subagent.types import (
     DetectResult,
     SubagentEvent,
 )
+from deeptutor.utils.secret_files import write_secret_text
 
 logger = logging.getLogger(__name__)
 
 _HEADLESS_REASONING = "dsh: reasoning:"
+_SDK_WORKER = Path(__file__).with_name("_deepseek_sdk_worker.py").resolve()
 
 
-class DeepSeekHarnessBackend(SubagentBackend):
+class DeepSeekHarnessBackend(LocalCliBackend):
     kind = "deepseek_harness"
     display_name = "DeepSeek Harness"
     cli_command = "dsh"
 
-    async def detect(self) -> DetectResult:
+    async def _detect(self) -> DetectResult:
         ok, text = await probe_version([self.cli_command, "--version"])
         sdk = _sdk_available()
         return DetectResult(
@@ -66,7 +80,7 @@ class DeepSeekHarnessBackend(SubagentBackend):
             prompt += "\n\nAttached local files:\n" + "\n".join(f"- {path}" for path in images)
         return [self.cli_command, "--profile", "headless", *config.extra_args, prompt]
 
-    async def consult(
+    async def _consult(
         self,
         question: str,
         *,
@@ -115,38 +129,41 @@ class DeepSeekHarnessBackend(SubagentBackend):
             await on_event(SubagentEvent(kind=kind, text=text, raw=raw, meta=meta or {}))
 
         try:
-            async for channel, line in stream_process_lines(cmd, cwd=cwd):
-                if channel == "exit":
-                    returncode = line
-                    continue
-                if channel == "stdout":
-                    answer_lines.append(line)
-                    text = "\n".join(answer_lines).strip()
-                    if text:
-                        await emit(
-                            EVENT_TEXT,
-                            text,
-                            {"stream": "stdout"},
-                            {"merge_id": "deepseek:final"},
-                        )
-                    continue
-                stripped = line.strip()
-                if stripped.lower() == _HEADLESS_REASONING:
-                    reasoning_active = True
-                    continue
-                if reasoning_active and not stripped.lower().startswith("dsh:"):
-                    reasoning_lines.append(line)
-                    text = "\n".join(reasoning_lines).strip()
-                    if text:
-                        await emit(
-                            EVENT_REASONING,
-                            text,
-                            {"stream": "stderr"},
-                            {"merge_id": "deepseek:reasoning"},
-                        )
-                elif stripped:
-                    reasoning_active = False
-                    await emit(EVENT_LOG, line, {"stream": "stderr"})
+            async with aclosing(stream_process_lines(cmd, cwd=cwd)) as lines:
+                async for channel, line in lines:
+                    if channel == "exit":
+                        returncode = line
+                        continue
+                    if channel == "stdout":
+                        answer_lines.append(line)
+                        text = "\n".join(answer_lines).strip()
+                        if text:
+                            await emit(
+                                EVENT_TEXT,
+                                text,
+                                {"stream": "stdout"},
+                                {"merge_id": "deepseek:final"},
+                            )
+                        continue
+                    stripped = line.strip()
+                    if stripped.lower() == _HEADLESS_REASONING:
+                        reasoning_active = True
+                        continue
+                    if reasoning_active and not stripped.lower().startswith("dsh:"):
+                        reasoning_lines.append(line)
+                        text = "\n".join(reasoning_lines).strip()
+                        if text:
+                            await emit(
+                                EVENT_REASONING,
+                                text,
+                                {"stream": "stderr"},
+                                {"merge_id": "deepseek:reasoning"},
+                            )
+                    elif stripped:
+                        reasoning_active = False
+                        await emit(EVENT_LOG, line, {"stream": "stderr"})
+        except (StopNotConfirmed, TimeoutError):
+            raise
         except Exception as exc:  # pragma: no cover - defensive process boundary
             logger.warning("deepseek headless consult failed: %s", exc, exc_info=True)
             result.success = False
@@ -175,9 +192,7 @@ class DeepSeekHarnessBackend(SubagentBackend):
         images: list[str] | None,
     ) -> ConsultResult:
         sid = session_id or f"deeptutor-{uuid.uuid4().hex}"
-        result = ConsultResult(session_id=sid)
-        loop = asyncio.get_running_loop()
-        pending: list[Any] = []
+        result = ConsultResult()
         state: dict[str, dict[str, str]] = {"text": {}, "reasoning": {}}
         emitted_final = False
 
@@ -191,56 +206,109 @@ class DeepSeekHarnessBackend(SubagentBackend):
             result.event_count += 1
             await on_event(event)
 
-        def on_notification(notification: Any) -> None:
-            nonlocal emitted_final
-            for event in _sdk_notification_events(notification, state):
-                if event.kind == EVENT_TEXT:
-                    emitted_final = True
-                pending.append(asyncio.run_coroutine_threadsafe(publish(event), loop))
-
-        def run_sdk() -> Any:
-            from deepseek_harness import DeepSeekHarness
-
-            kwargs: dict[str, Any] = {
-                "cwd": cwd or os.getcwd(),
-                "dsh_home": _dsh_home(),
-                "profile": "sdk",
-            }
-            if config.model:
-                kwargs["model"] = config.model
-            if config.effort:
-                kwargs["reasoning_effort"] = config.effort
-            with DeepSeekHarness(**kwargs) as harness:
-                return harness.run(prompt, session_id=sid, on_notification=on_notification)
-
         try:
-            sdk_result = await asyncio.to_thread(run_sdk)
-            if pending:
-                await asyncio.gather(*(asyncio.wrap_future(future) for future in pending))
-            result.session_id = str(getattr(sdk_result, "session_id", sid) or sid)
-            result.final_text = str(getattr(sdk_result, "final_response", "") or "").strip()
-            finish_reason = str(getattr(sdk_result, "finish_reason", "") or "")
-            if finish_reason == "error":
-                result.success = False
+            request = SdkRequest(
+                prompt, sid, str(Path(_dsh_home()).absolute()), config.model, config.effort
+            )
+            fields = asdict(request)
+            if sum(len(value) for value in fields.values()) > MAX_REQUEST_BYTES:
+                raise _SdkProtocolError("DeepSeek Harness SDK request is too large.")
+            payload = json.dumps(fields, ensure_ascii=True, separators=(",", ":"))
+            if len(payload) > MAX_REQUEST_BYTES:
+                raise _SdkProtocolError("DeepSeek Harness SDK request is too large.")
+            terminal = None
+            returncode = None
+            frame_bytes = 0
+            event_bytes = 0
+            # If a worker still holds the file, cleanup must preserve the
+            # original stop outcome.
+            with TemporaryDirectory(
+                prefix="aven-deepseek-", ignore_cleanup_errors=True
+            ) as directory:
+                request_path = Path(directory) / "request.json"
+                write_secret_text(request_path, payload)
+                # -P prevents the adapter beside the script from shadowing the
+                # independently installed top-level deepseek_harness package.
+                cmd = [sys.executable, "-P", "-u", str(_SDK_WORKER), str(request_path)]
+                async with aclosing(stream_process_lines(cmd, cwd=cwd)) as lines:
+                    async for channel, line in lines:
+                        if channel == "stderr":
+                            continue
+                        if returncode is not None:
+                            raise _SdkProtocolError()
+                        if channel == "exit":
+                            returncode = line
+                            continue
+                        if channel != "stdout" or terminal is not None:
+                            raise _SdkProtocolError()
+                        frame_bytes += len(line) + 1
+                        if frame_bytes > MAX_OUTPUT_BYTES:
+                            raise _SdkProtocolError()
+                        frame = _sdk_frame(line)
+                        if frame["type"] == "result":
+                            terminal = frame
+                            continue
+                        notification = SimpleNamespace(
+                            method="session.event", payload={"event": frame["event"]}
+                        )
+                        for event in _sdk_notification_events(notification, state):
+                            event_bytes += len(event.text.encode("utf-8"))
+                            if event_bytes > MAX_OUTPUT_BYTES:
+                                raise _SdkProtocolError()
+                            emitted_final |= event.kind == EVENT_TEXT
+                            await publish(event)
+            if returncode != "0" or terminal is None:
+                raise _SdkProtocolError()
+            result.session_id = terminal["session_id"] or sid
+            result.final_text = terminal["final_response"].strip()
+            if terminal["finish_reason"] == "error":
                 result.error = "DeepSeek Harness ended the turn with an error"
-                await publish(SubagentEvent(EVENT_ERROR, result.error, {}))
             elif result.final_text and not emitted_final:
                 await publish(SubagentEvent(EVENT_TEXT, result.final_text, {}))
             elif not result.final_text:
-                result.success = False
                 result.error = "DeepSeek Harness returned no answer"
-                await publish(SubagentEvent(EVENT_ERROR, result.error, {}))
-        except Exception as exc:  # never retry: the failed turn may have side effects
-            logger.warning("deepseek SDK consult failed: %s", exc, exc_info=True)
-            if pending:
-                await asyncio.gather(
-                    *(asyncio.wrap_future(future) for future in pending),
-                    return_exceptions=True,
-                )
-            result.success = False
+        except (StopNotConfirmed, _SdkProtocolError) as exc:
             result.error = str(exc)
+        except TimeoutError:
+            raise
+        except Exception:
+            # SDK and process errors can include source text or credentials.
+            logger.warning("DeepSeek Harness SDK worker failed.")
+            result.error = "DeepSeek Harness SDK worker failed."
+        if result.error:
+            result.success = False
             await publish(SubagentEvent(EVENT_ERROR, result.error, {}))
         return result
+
+
+class _SdkProtocolError(RuntimeError):
+    def __init__(self, message: str = "DeepSeek Harness SDK worker did not complete.") -> None:
+        super().__init__(message)
+
+
+def _sdk_frame(line: str) -> dict[str, Any]:
+    if len(line) + 1 > MAX_FRAME_BYTES or not line.isascii():
+        raise _SdkProtocolError()
+    try:
+        frame = json.loads(line)
+    except (ValueError, RecursionError):
+        raise _SdkProtocolError() from None
+    if not isinstance(frame, dict):
+        raise _SdkProtocolError()
+    if (
+        frame.keys() == {"type", "event"}
+        and frame["type"] == "notification"
+        and isinstance(frame["event"], dict)
+    ):
+        return frame
+    result_keys = {"session_id", "final_response", "finish_reason"}
+    if (
+        frame.keys() == {"type", *result_keys}
+        and frame["type"] == "result"
+        and all(isinstance(frame[key], str) for key in result_keys)
+    ):
+        return frame
+    raise _SdkProtocolError()
 
 
 def _sdk_available() -> bool:

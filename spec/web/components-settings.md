@@ -112,6 +112,8 @@ Observed direct importers: `web/app/(settings)/settings/[section]/page.tsx`, `we
 
 ## Invariants
 
+- The subagent settings editor shows the shared-server reason and disables local model sync when catalog discovery reports `blocked_reason: shared_server`.
+
 - `[web/components/settings/SettingsReturnTracker.tsx:SettingsReturnTracker]` skips settings/login/register paths and stores pathname+query+fragment for other pages; failure to access browser storage is tolerated.
 
 - `[web/components/settings/ChatResponseTimeoutSection.tsx:ChatResponseTimeoutSection]` has an explicit failure branch: `throw new Error('HTTP ${response.status}');`.
