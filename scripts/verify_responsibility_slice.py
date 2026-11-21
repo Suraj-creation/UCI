@@ -44,9 +44,10 @@ COWORKER_WEB_CREATES = (
 OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
 # Optional explicit browser location for hosts without the pinned Playwright build.
 BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
+# Turn protocol from origin/work f23fa3e7e before this AVEN integration.
 TURN_HASHES = {
-    "schema/turn-protocol.json": "ec6e85e64bb1c8d95da033b842c03ef370639433f3fec845d7c589f246b77e02",
-    "generated/turn-protocol.ts": "b88e141e6d56681679ec56364e311039f67e8844b907b59280b5d7f285267a45",
+    "schema/turn-protocol.json": "ffc24a014c238121b421e5023f57a22cdaaecf232cc113623908b05b7cfe26b3",
+    "generated/turn-protocol.ts": "1f1c774635c27f6f5bd6c5c033a44b604ee8d3e444eddc1f2f8a9fe9969ee646",
 }
 
 
@@ -1088,7 +1089,10 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
                 "mode": "packaged", "build_id": (dist / "BUILD_ID").read_text().strip(),
                 "server_sha256": digest(runtime / "server.js"), "fonts": "local fixture fallbacks",
             }, indent=2), encoding="utf-8")
-            frontend_env = dict(next_env, HOSTNAME="127.0.0.1", PORT=str(frontend_port))
+            # The native launcher carries this fixture's enabled auth.json
+            # setting into the standalone frontend's document proxy.
+            frontend_env = dict(next_env, HOSTNAME="127.0.0.1", PORT=str(frontend_port),
+                                DEEPTUTOR_AUTH_ENABLED="true")
             frontend_cmd = [node_binary(), "server.js"]
         else:
             runtime = project

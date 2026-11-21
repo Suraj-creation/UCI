@@ -10,7 +10,7 @@ import { selectWorkspace } from '@/lib/workspace-scope'
 
 export function WorkspaceSwitcher() {
   const { t } = useTranslation()
-  const { workspaces, error } = useChatWorkspaces()
+  const { workspaces, error, status, retry } = useChatWorkspaces()
   const query = useSearchParams()
   const active = query.get('dt_workspace') ?? query.get('workspace') ?? ''
   const [draftError, setDraftError] = useState(false)
@@ -31,7 +31,9 @@ export function WorkspaceSwitcher() {
         >
           <option value="">{t('Default workspace')}</option>
           {active && !workspaces.some(row => row.workspace_id === active) ? (
-            <option value={active}>{t('Workspace unavailable')}</option>
+            <option value={active}>{t(status === 'loading'
+              ? 'responsibilities.checkingWorkspaceAccess'
+              : status === 'unknown' ? 'responsibilities.accessCheckFailed' : 'Workspace unavailable')}</option>
           ) : null}
           {workspaces
             .filter(row => !row.archived || row.workspace_id === active)
@@ -59,6 +61,11 @@ export function WorkspaceSwitcher() {
           {error}
         </p>
       ) : null}
+      {status === 'unknown' && (
+        <button type="button" className="min-h-11 text-xs underline underline-offset-4" onClick={retry}>
+          {t('responsibilities.retryRead')}
+        </button>
+      )}
       {draftError ? (
         <p role="alert" className="mt-1 text-xs text-[var(--destructive)]">
           {t('Could not save the draft. Free browser storage before switching workspaces.')}

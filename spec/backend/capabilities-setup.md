@@ -10,15 +10,15 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 
 | File | Role |
 | --- | --- |
-| [deeptutor/capabilities/setup/__init__.py](../../deeptutor/capabilities/setup/__init__.py) | Setup loop capability — DeepTutor inspecting and changing its own configuration. |
+| [deeptutor/capabilities/setup/__init__.py](../../deeptutor/capabilities/setup/__init__.py) | Setup loop capability — AVEN inspecting and changing its own configuration. |
 | [deeptutor/capabilities/setup/access.py](../../deeptutor/capabilities/setup/access.py) | Who may let the setup agent change what. |
 | [deeptutor/capabilities/setup/apply.py](../../deeptutor/capabilities/setup/apply.py) | Commit one configuration change, or refuse to. |
 | [deeptutor/capabilities/setup/binding.py](../../deeptutor/capabilities/setup/binding.py) | Decide whether a turn is a setup turn, and what is missing from the install. |
-| [deeptutor/capabilities/setup/capability.py](../../deeptutor/capabilities/setup/capability.py) | Setup loop capability — DeepTutor configuring its own install. |
+| [deeptutor/capabilities/setup/capability.py](../../deeptutor/capabilities/setup/capability.py) | Setup loop capability — AVEN configuring its own install. |
 | [deeptutor/capabilities/setup/jobs.py](../../deeptutor/capabilities/setup/jobs.py) | Long-running setup work: installing a parsing engine, fetching its weights. |
 | [deeptutor/capabilities/setup/prompts/en/system.md](../../deeptutor/capabilities/setup/prompts/en/system.md) | Localized prompt or instruction resource. |
 | [deeptutor/capabilities/setup/prompts/zh/system.md](../../deeptutor/capabilities/setup/prompts/zh/system.md) | Localized prompt or instruction resource. |
-| [deeptutor/capabilities/setup/tools.py](../../deeptutor/capabilities/setup/tools.py) | The four tools through which DeepTutor configures itself. |
+| [deeptutor/capabilities/setup/tools.py](../../deeptutor/capabilities/setup/tools.py) | The four tools through which AVEN configures itself. |
 
 ## Interface
 
@@ -35,7 +35,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 - `mark_intro_shown() -> None` [deeptutor/capabilities/setup/binding.py:mark_intro_shown] — Record that the first-run offer has been made, so it is not repeated.
 - `setup_activation(context: UnifiedContext) -> str` [deeptutor/capabilities/setup/binding.py:setup_activation] — Why this turn is a setup turn: ``explicit`` / ``intent`` / ``intro`` / ``""``. The reason is carried, not just the boolean, because the three cases are not interchangeable. Only ``intro`` may spend the once-ever first-run offer: an earlier version marked it spent from ``system_block``, which mean...
 - `is_setup_turn(context: UnifiedContext) -> bool` [deeptutor/capabilities/setup/binding.py:is_setup_turn] — Whether the setup capability takes part in this turn.
-- `class SetupCapability()` [deeptutor/capabilities/setup/capability.py:SetupCapability] — Turn-scoped ability to inspect and change DeepTutor's own configuration.
+- `class SetupCapability()` [deeptutor/capabilities/setup/capability.py:SetupCapability] — Turn-scoped ability to inspect and change AVEN's own configuration.
 - `is_active(self, context: UnifiedContext) -> bool` [deeptutor/capabilities/setup/capability.py:SetupCapability.is_active].
 - `augment_kwargs(self, tool_name: str, kwargs: dict[str, Any], context: UnifiedContext) -> dict[str, Any]` [deeptutor/capabilities/setup/capability.py:SetupCapability.augment_kwargs].
 - `class JobOutcome()` [deeptutor/capabilities/setup/jobs.py:JobOutcome].

@@ -74,7 +74,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `probe_linked_folder(folder_path: str, provider: str) -> ProbeResult` — [deeptutor/services/rag/linked_kb.py:probe_linked_folder]. Inspect ``folder_path`` for a ready ``provider`` index.
 - `load_kb_config_entry(kb_base_dir: str | Path, kb_name: str) -> dict[str, Any]` — [deeptutor/services/rag/provider_binding.py:load_kb_config_entry]. Return the raw ``kb_config.json`` entry for ``kb_name``, if present.
 - `load_metadata_provider(kb_base_dir: str | Path, kb_name: str) -> str | None` — [deeptutor/services/rag/provider_binding.py:load_metadata_provider]. Return the provider stored in legacy ``metadata.json``, if present.
-- `resolve_bound_provider(kb_base_dir: str | Path, kb_name: str | None) -> str` — [deeptutor/services/rag/provider_binding.py:resolve_bound_provider]. Resolve the provider DeepTutor has bound to a KB.
+- `resolve_bound_provider(kb_base_dir: str | Path, kb_name: str | None) -> str` — [deeptutor/services/rag/provider_binding.py:resolve_bound_provider]. Resolve the provider AVEN has bound to a KB.
 - `SourcePageError` (ValueError) — [deeptutor/services/rag/source_pages.py:SourcePageError]. A safe, user-facing source resolution failure.
 - `SourceRef` (BaseModel) — [deeptutor/services/rag/source_pages.py:SourceRef].
 - `source_digest(path: Path) -> str` — [deeptutor/services/rag/source_pages.py:source_digest].

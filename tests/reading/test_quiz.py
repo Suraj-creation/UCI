@@ -266,7 +266,7 @@ async def test_evidence_matches_across_margin_line_numbers(monkeypatch):
         locale="en",
         visible_text=(
             "while existing RAG systems fall short in\n3\ndelivering personalized, "
-            "guided feedback. To bridge this gap, we present DeepTu-\n4\ntor, a fully "
+            "guided feedback. To bridge this gap, we present AV-\n4\nEN, a fully "
             "open-source agentic framework"
         ),
     )
@@ -274,7 +274,7 @@ async def test_evidence_matches_across_margin_line_numbers(monkeypatch):
     async def complete(**_kwargs):
         return _model_response(
             evidence="fall short in delivering personalized, guided feedback. "
-            "To bridge this gap, we present DeepTutor"
+            "To bridge this gap, we present AVEN"
         )
 
     monkeypatch.setattr("deeptutor.reading.quiz.complete", complete)

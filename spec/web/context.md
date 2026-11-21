@@ -1,15 +1,57 @@
 # Web context
 
+## Staged Interactive ports (2026-11-02)
+
+No additional conversation or explanation context is created. The existing bridge
+registers source/retention ports from the one Little Aven adapter into the shared
+foundation and removes them with its normal lifecycle. QuizFollowupContext still
+owns canonical messages/runners and imports no explanation coordinator. Transient
+voice state does not grant conversation, media or checkpoint ownership.
+
 ## Overview
 
 Cross-surface app-shell preferences/session identity, reading state, GeoGebra tab dispatch and independent quiz follow-up threads.
 
+`app-shell-storage` imports and re-exports the canonical `ResponseLanguage` type
+from the pure `lib/response-language-options` module; storage validation and its
+existing public type import path remain compatible.
+
+I1 adds `ExplanationProvider`, which supplies the workspace-owned pure
+coordinator without constructing another controller or subscribing all children
+to its state. `useExplanationCoordinator` requires the provider;
+`useExplanationSnapshot` uses `useSyncExternalStore` with stable coordinator
+methods. The context imports only React and the pure model's type. It imports
+neither `QuizFollowupContext` nor the bridge. The production workspace mounts
+the default-disabled coordinator without ports; see
+[the chat ownership contract](features-chat.md#explanation-ownership-foundation-i1-2026-10-31).
+
+### Retained follow-up delivery (I2, 2026-10-31)
+
+`QuizFollowupController.sendMessage` returns local acceptance. Without an input
+retention handler it follows the ordinary send path and refuses busy input.
+`setInputRetentionHandler` receives the complete built start request and may
+accept while the older thread is busy; a rejected capture preserves the draft.
+It is not registered by the default-disabled I1 host.
+
+`startRetainedMessage` is the later admission port: it retires only the replaced
+local runner/outbox, pins scope and expected submission, and resolves only on its
+matching SESSION receipt. Socket send success is not admission. Timeout/abort
+leaves an unconfirmed result. Principal/workspace changes invalidate guarded
+delivery; asynchronous notebook retries must honor the originating scope.
+
+Messages/runners carry page-local run identity and authoritative turn identity.
+Old CONTENT/ERROR/DONE can affect their own historical assistant record but not
+the current busy state, focus or runner. Same-ID busy retry reuses its optimistic
+user row. A card answer stays a same-turn command, reusing its stable command ID
+when delivery is uncertain instead of creating a new question.
+
 ## Key files
 
-This contract owns 5 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
+This contract owns 6 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
 
 | Source file | Declared boundary |
 | --- | --- |
+| `web/context/ExplanationContext.tsx` | `ExplanationProvider`, `useExplanationCoordinator`, `useExplanationSnapshot` |
 | `web/context/AppShellContext.tsx` | `AppShellProvider`, `useAppShell` |
 | `web/context/GeogebraTabContext.tsx` | `GeogebraTabPayload`, `GeogebraTabController`, `GeogebraTabProvider`, `useGeogebraTabOpener` |
 | `web/context/QuizFollowupContext.tsx` | `FollowupMessage`, `FollowupThreadState`, `createEmptyThreadState`, `QuizFollowupTabContext`, `SendMessageInput`, `HydratedFollowupMessage`, `QuizFollowupController`, `QuizFollowupProvider`, `useQuizFollowupController`, `useFollowupThread`, `useAllFollowupThreads` |
@@ -51,3 +93,37 @@ Observed direct importers: `web/app/(workspace)/layout.tsx`, `web/app/(workspace
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+## I5 follow-up observations and hydration
+
+`QuizFollowupContext` exposes optional `TutorExplanationObserver` registration;
+it imports neither the coordinator nor its bridge. Controller snapshots update
+synchronously before notifying React, so immediate post-hydration reuse checks
+cannot generate a duplicate child answer. Translation changes do not replace the
+controller or its active runner callbacks.
+
+`loadFollowupThread` accepts an activation fence and checks the captured principal
+and workspace after reading, before hydration. Hydrated messages preserve turn ID
+from canonical `trace.turn_id`, with compatible legacy metadata-only stamps;
+conflicting or malformed identities stay unavailable for narration. Active
+assistant projections matching either explicit turn link are withheld so journal
+replay remains their authority. Terminal status remains server metadata. A
+persisted canonical running turn is observed through the
+existing subscription protocol, rather than starting a new expansion; its partial
+assistant projection is replaced by journal replay. Derived jobs are excluded.
+Replay SESSION binds its own run's user row to the authoritative turn/submission;
+the observer cannot infer that binding from the newest optimistic user bubble.
+Mounting historical text alone never authorizes narration.
+
+## I6 optional presentation ports
+
+`TutorExplanationActivation` separates current lookup callbacks from continuing
+view ownership, with explicit `handoff` and `dismiss`. The observer can begin in
+panel/floating presentation and supplies committed answer observations. These
+ports reference the existing coordinator only through the feature bridge; the
+follow-up context still imports no coordinator/bridge authority.
+
+`SendMessageInput.explanationView` selects the local retention presentation and
+is not sent to the server. Legacy two-argument handlers retain their invocation
+shape. `ExplanationContext` exposes an optional coordinator accessor so the
+floating view can discard superseded presentation without creating state.

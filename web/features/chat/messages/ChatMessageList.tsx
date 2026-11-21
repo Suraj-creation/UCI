@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { UsageFooter } from "./UsageFooter";
 import { cumulativeMessageUsage, messageUsage } from "./usage-summary";
 import {
   memo,
@@ -10,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -39,8 +39,12 @@ import {
 import { useTranslation } from "react-i18next";
 import type { SelectedHistorySession } from "@/components/chat/HistorySessionPicker";
 import type { SelectedQuestionEntry } from "@/components/chat/QuestionBankPicker";
-import { ActivityFold, FoldCaret } from "@/components/activity";
+import { ActivityFold, FoldCaret } from "@/components/activity/ActivityFold";
+import LessonContinue from "@/components/chat/home/LessonContinue";
+import LessonUnits from "@/components/chat/home/LessonUnits";
 import AssistantResponse from "@/components/common/AssistantResponse";
+import type { LessonUnit, LessonUnitsMeta } from "@/lib/lesson-units";
+import type { NarrationSource } from "@/lib/figure-steps";
 import {
   InlineFileCardProvider,
   mergeGeneratedFiles,
@@ -56,6 +60,7 @@ import { apiUrl } from "@/lib/api";
 import { notify } from "@/lib/notifications";
 import { docIconFor } from "@/lib/doc-attachments";
 import { useVoiceAutoplay } from "@/hooks/useVoiceAutoplay";
+import { speechPlayback } from "@/lib/speech-playback";
 import { extractMathAnimatorResult } from "@/lib/math-animator-types";
 import {
   extractQuizQuestions,
@@ -67,7 +72,7 @@ import type { StreamEvent } from "@/features/chat/model/protocol";
 import { hasVisibleMarkdownContent } from "@/lib/markdown-display";
 import type { SelectedBookReference } from "@/lib/book-references";
 import type { SiblingInfo } from "@/lib/message-branches";
-import { turnAnchorKey } from "@/lib/chat-outline";
+import { getModeBadgeLabel, turnAnchorKey } from "@/lib/chat-outline";
 import { readingPassageHref } from "@/lib/reading-citations";
 import { shouldSubmitOnEnter } from "@/lib/composer-keyboard";
 import { useImeComposing } from "@/lib/use-ime-composing";
@@ -88,23 +93,14 @@ import {
   type MasteryAnswerRejection,
   type MasteryQuestion,
 } from "@/lib/mastery-question";
-import { SetupCredentialCard } from "@/components/chat/home/SetupCredentialCard";
 import { extractSetupCredential } from "@/lib/setup-signals";
-import { PartnerDraftCard } from "@/components/chat/home/PartnerDraftCard";
 import { extractPartnerDraft } from "@/lib/partner-draft";
 import {
   extractCourseHandoffs,
   stripLeakedHandoffJson,
 } from "@/lib/course-handoff";
 import { extractMasteryHandoffs } from "@/lib/mastery-handoff";
-import ContextReferenceTree, {
-  type ContextTreeItem,
-} from "@/components/chat/home/ContextReferenceTree";
-import {
-  AssistantActivity,
-  NestedTraceFlow,
-  TraceFlow,
-} from "@/features/chat/trace/TracePresentation";
+import type { ContextTreeItem } from "@/components/chat/home/ContextReferenceTree";
 import { hasSettledFinalRound } from "@/features/chat/trace/selectors";
 import type { MessageTraceMetadata } from "@/features/chat/trace/memory";
 import { supportsSubmissionReplacement, type OrphanedFailedTurn } from "@/lib/session-api";
@@ -116,6 +112,33 @@ import {
   isConfirmedResearchFollowup,
   researchFollowupStatus,
 } from "@/lib/deep-research-report";
+
+// These detail surfaces render only for matching message metadata. Keep the
+// answer renderer and all submission/playback ownership on the eager path.
+const AssistantActivity = dynamic(
+  () => import("@/features/chat/trace/TracePresentation").then(module => module.AssistantActivity),
+  { ssr: false },
+);
+const TraceFlow = dynamic(
+  () => import("@/features/chat/trace/TracePresentation").then(module => module.TraceFlow),
+  { ssr: false },
+);
+const UsageFooter = dynamic(
+  () => import("./UsageFooter").then(module => module.UsageFooter),
+  { ssr: false },
+);
+const SetupCredentialCard = dynamic(
+  () => import("@/components/chat/home/SetupCredentialCard").then(module => module.SetupCredentialCard),
+  { ssr: false },
+);
+const PartnerDraftCard = dynamic(
+  () => import("@/components/chat/home/PartnerDraftCard").then(module => module.PartnerDraftCard),
+  { ssr: false },
+);
+const ContextReferenceTree = dynamic(
+  () => import("@/components/chat/home/ContextReferenceTree"),
+  { ssr: false },
+);
 
 const MathAnimatorViewer = dynamic(
   () => import("@/components/math-animator/MathAnimatorViewer"),
@@ -156,6 +179,9 @@ interface ChatMessageItem {
   id?: number;
   role: "user" | "assistant" | "system";
   content: string;
+  rawContent?: string;
+  lessonUnits?: LessonUnitsMeta;
+  lessonFigures?: unknown;
   capability?: string;
   events?: StreamEvent[];
   trace?: MessageTraceMetadata;
@@ -167,6 +193,8 @@ interface ChatMessageItem {
   failedSubmission?: boolean;
   failedSubmissionNeedsReview?: boolean;
   orphanedFailedTurn?: OrphanedFailedTurn;
+  lesson?: { stretch: boolean; next: string | null };
+  lessonContinue?: boolean;
 }
 
 interface NotebookReferenceGroup {
@@ -175,26 +203,6 @@ interface NotebookReferenceGroup {
   count: number;
 }
 
-const MODE_BADGE_LABELS: Record<string, string> = {
-  chat: "Chat",
-  ask_questions: "Ask Questions",
-  deep_solve: "Deep Solve",
-  deep_question: "Quiz Generation",
-  deep_research: "Deep Research",
-  math_animator: "Math Animator",
-  visualize: "Visualize",
-  mastery_path: "Mastery Path",
-  immersive_reading: "Immersive Reading",
-};
-
-// Returns the i18n key (and a sensible fallback) for the capability badge
-// shown above the user's message. Callers must run `t(...)` on the result.
-// Exported so the turn navigator's hover card labels a turn with exactly
-// the same wording the bubble carries.
-//
-// A capability with no entry is title-cased rather than printed raw: an
-// unlisted mode used to surface its internal id ("immersive_reading") in the
-// conversation, which reads as a bug to everyone who sees it.
 /**
  * What a run of working-out actually contains, for the memo below.
  *
@@ -472,16 +480,7 @@ function countProcessToolCalls(segments: MessageSegment[]): number {
   return toolCalls;
 }
 
-export function getModeBadgeLabel(capability?: string | null): string {
-  if (!capability) return MODE_BADGE_LABELS.chat;
-  const known = MODE_BADGE_LABELS[capability];
-  if (known) return known;
-  return capability
-    .split("_")
-    .filter(Boolean)
-    .map((word) => word[0].toUpperCase() + word.slice(1))
-    .join(" ");
-}
+export { getModeBadgeLabel };
 
 function imageSrcForAttachment(attachment: MessageAttachment): string | null {
   if (attachment.url) {
@@ -514,7 +513,7 @@ function formatFileSize(bytes?: number): string {
   return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
 }
 
-/** "DeepTutor_Introduction.pdf" → "DeepTutor Introduction" — the card title
+/** "AVEN_Introduction.pdf" → "AVEN Introduction" — the card title
  * reads like a document name; the extension already shows in the subtitle. */
 function humanizeFilename(filename: string): string {
   const stem = filename.replace(/\.[A-Za-z0-9]{1,8}$/, "");
@@ -662,6 +661,10 @@ export function GeneratedFileCards({
 export const AssistantMessage = memo(function AssistantMessage({
   msg,
   isStreaming,
+  lessonReader,
+  figureSource,
+  onExploreUnit,
+  onLessonDisplayed,
   outlineStatus,
   sessionId,
   language,
@@ -679,11 +682,21 @@ export const AssistantMessage = memo(function AssistantMessage({
   msg: {
     id?: number;
     content: string;
+    rawContent?: string;
+    lessonUnits?: LessonUnitsMeta;
+    lessonFigures?: unknown;
     capability?: string;
     events?: StreamEvent[];
     trace?: MessageTraceMetadata;
   };
   isStreaming?: boolean;
+  /** Reader flag on AND this session is in lesson mode: answers render as units. */
+  lessonReader?: boolean;
+  /** Present only with the server figures flag AND `lessonReader`: the narration source figures follow. */
+  figureSource?: NarrationSource | false;
+  /** Explore one settled unit of this message (Selection Tutor, anchored). */
+  onExploreUnit?: (messageId: number, unit: LessonUnit, text: string, question?: string) => void;
+  onLessonDisplayed?: (messageId: number, units: readonly LessonUnit[]) => void;
   /**
    * Every mastery verdict in the conversation, by question id. Collected once
    * for the whole list because a question answered in the composer is graded a
@@ -906,8 +919,37 @@ export const AssistantMessage = memo(function AssistantMessage({
     [courseHandoffs.length, isStreaming, msg.content],
   );
 
+  // Lesson mode: the answer text as instructional units. Only a persisted
+  // (positive integer) message id can anchor an exploration.
+  const exploreMessageId =
+    typeof msg.id === "number" && Number.isInteger(msg.id) && msg.id > 0 ? msg.id : null;
+  const renderLessonUnits = (content: string, key?: string) => (
+    <LessonUnits
+      key={key}
+      rawContent={msg.rawContent ?? msg.content}
+      content={content}
+      lessonUnits={msg.lessonUnits}
+      lessonFigures={msg.lessonFigures}
+      figureSource={figureSource}
+      onDisplayed={exploreMessageId !== null && onLessonDisplayed ? units => onLessonDisplayed(exploreMessageId, units) : undefined}
+      streaming={Boolean(isStreaming)}
+      onExplore={
+        onExploreUnit && exploreMessageId != null
+          ? (unit, text, question) => onExploreUnit(exploreMessageId, unit, text, question)
+          : undefined
+      }
+      exploreDisabledReason={
+        exploreMessageId == null ? t("Available when this part finishes") : undefined
+      }
+      language={language}
+      events={events}
+      readingMaterialId={readingMaterialId}
+      readingMaterialRevision={readingMaterialRevision}
+    />
+  );
+
   // Interleaved segments for the default chat surface: the message is laid
-  // out in the order it was written — what DeepTutor said it was about to do,
+  // out in the order it was written — what AVEN said it was about to do,
   // the work it then did, what it found, and so on down to the closing answer.
   // Only walked when this message will actually render through the default
   // branch (the research / quiz / animator / visualize branches have their own
@@ -1043,8 +1085,8 @@ export const AssistantMessage = memo(function AssistantMessage({
   return (
     <>
       {/* Activity block pinned to the TOP: the status header
-          ("DeepTutor Exploring… · 8s" → "DeepTutor responded. · 10s") with
-          the exploring trace nested beneath it — expanded while DeepTutor is
+          ("AVEN Exploring… · 8s" → "AVEN responded. · 10s") with
+          the exploring trace nested beneath it — expanded while AVEN is
           still working, collapsed once it settles into the final answer. */}
       <AssistantActivity
         events={events}
@@ -1177,6 +1219,10 @@ export const AssistantMessage = memo(function AssistantMessage({
                 onSubmit={submitReply}
               />
             ) : null
+          ) : block.segment.kind === "text" && lessonReader && block.segment.text === msg.content ? (
+            // Unit spans index the whole message, so only an answer block that
+            // is the whole message can use them.
+            renderLessonUnits(block.segment.text, block.key)
           ) : block.segment.kind === "text" ? (
             <AssistantResponse
               key={block.key}
@@ -1189,6 +1235,8 @@ export const AssistantMessage = memo(function AssistantMessage({
             />
           ) : null,
         )
+      ) : lessonReader && body === msg.content ? (
+        renderLessonUnits(body)
       ) : (
         <AssistantResponse
           content={body}
@@ -1359,6 +1407,7 @@ export function PlayAudioButton({
     onError: reportPlaybackError,
   });
   const autoPlayedRef = useRef(false);
+  const teaching = useSyncExternalStore(speechPlayback.subscribe, speechPlayback.isTeaching, () => false);
   const handleClick = useCallback(() => {
     if (state === "playing" || state === "loading") {
       stop();
@@ -1369,13 +1418,14 @@ export function PlayAudioButton({
 
   // Auto-play a freshly-generated reply when Settings auto-play is on.
   useEffect(() => {
+    if (autoPlayFresh && teaching && content.trim()) { autoPlayedRef.current = true; return; }
     if (!autoPlayFresh || !autoplayEnabled) return;
     if (autoPlayedRef.current) return;
     if (!content.trim()) return;
     autoPlayedRef.current = true;
     const id = window.setTimeout(() => void play(), 0);
     return () => window.clearTimeout(id);
-  }, [autoPlayFresh, autoplayEnabled, content, play]);
+  }, [autoPlayFresh, autoplayEnabled, content, play, teaching]);
 
   return (
     <div className="relative inline-flex">
@@ -1726,6 +1776,13 @@ export const UserMessage = memo(function UserMessage({
             </span>
           </div>
         )}
+        {msg.requestSnapshot?.lessonStart && (
+          <div className="flex justify-end pr-1" data-lesson-start-label="true">
+            <span className="text-[10px] tracking-wide text-[var(--muted-foreground)]">
+              {t("Step-by-step lesson")}
+            </span>
+          </div>
+        )}
         {editing ? (
           <div className="w-[min(620px,75vw)] rounded-2xl border border-[var(--primary)]/40 bg-[var(--secondary)] px-3 py-2.5 text-[14px] leading-relaxed text-[var(--foreground)] shadow-sm">
             <textarea
@@ -1922,6 +1979,14 @@ export const ChatMessageList = memo(function ChatMessageList({
   showModeBadge = true,
   onLoadMessageTrace,
   onReleaseMessageTrace,
+  lessonReader = false,
+  figureSource,
+  onExploreUnit,
+  onLessonDisplayed,
+  lessonGeneration = false,
+  allowSourceChanges = true,
+  lessonMode = false,
+  onContinueLesson,
 }: {
   messages: ChatMessageItem[];
   isStreaming: boolean;
@@ -1929,6 +1994,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   language?: string;
   onCopyAssistantMessage: CopyHandler;
   onRegenerateMessage: () => void;
+  allowSourceChanges?: boolean;
   /** True when the last turn failed (not cancelled) and streaming has
    *  stopped. Drives the Resend affordance on the trailing assistant. */
   canResendLastTurn?: boolean;
@@ -1990,6 +2056,17 @@ export const ChatMessageList = memo(function ChatMessageList({
   showModeBadge?: boolean;
   onLoadMessageTrace?: (messageId: number) => Promise<void>;
   onReleaseMessageTrace?: (messageId: number) => void;
+  /** Reader flag on AND the session is in lesson mode. */
+  lessonReader?: boolean;
+  /** Present only with the server figures flag AND `lessonReader`: the narration source figures follow. */
+  figureSource?: NarrationSource | false;
+  onExploreUnit?: (messageId: number, unit: LessonUnit, text: string, question?: string) => void;
+  onLessonDisplayed?: (messageId: number, units: readonly LessonUnit[]) => void;
+  /** Generation flag on AND the session in lesson mode: show Continue. */
+  lessonGeneration?: boolean;
+  lessonMode?: boolean;
+  /** Start the next stretch; receives the persisted id of the stretch reply. */
+  onContinueLesson?: (stretchMessageId: number) => void;
 }) {
   const { t } = useTranslation();
   // Visible path: when no branching has happened the result is identical
@@ -2195,6 +2272,25 @@ export const ChatMessageList = memo(function ChatMessageList({
     <>
       {messageRows.map(({ msg, originalIndex, pairedUserMessage }, rowIndex) => {
         const i = originalIndex;
+        if (msg.role === "user" && msg.lessonContinue && !msg.failedSubmission && !msg.orphanedFailedTurn) {
+          // A Continue turn: a compact divider, not a bubble. The wrapper keeps
+          // the id attributes that branch and selection logic read.
+          return (
+            <div
+              key={`${msg.role}-${i}`}
+              className="w-full"
+              data-chat-message-id={msg.id}
+              data-chat-message-role={msg.role}
+              data-lesson-continue-divider="true"
+            >
+              <div className="flex items-center gap-3 text-[11px] text-[var(--muted-foreground)]">
+                <span className="h-px flex-1 bg-[var(--border)]" />
+                <span>{t("Continued")}</span>
+                <span className="h-px flex-1 bg-[var(--border)]" />
+              </div>
+            </div>
+          );
+        }
         if (msg.role === "user") {
           const sib =
             msg.id !== undefined ? siblingsByMessageId.get(msg.id) : undefined;
@@ -2278,6 +2374,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         );
         const isLastAssistant = i === lastRenderedAssistantIndex;
         const showRegenerate =
+          allowSourceChanges &&
           !isStreaming &&
           isLastAssistant &&
           Boolean(pairedUserMessage) &&
@@ -2297,6 +2394,17 @@ export const ChatMessageList = memo(function ChatMessageList({
         const showDelete = deletableTurnUserId != null;
 
         const costSummary = msgDone ? messageUsage(msg.events) : null;
+        const continueNext = msg.lesson?.stretch === true ? msg.lesson.next?.trim() : "";
+        const showContinue =
+          lessonGeneration &&
+          lessonMode &&
+          Boolean(onContinueLesson) &&
+          !isStreaming &&
+          isLastAssistant &&
+          Boolean(continueNext) &&
+          typeof msg.id === "number" &&
+          Number.isInteger(msg.id) &&
+          msg.id > 0;
 
         return (
           <div
@@ -2313,6 +2421,10 @@ export const ChatMessageList = memo(function ChatMessageList({
               <AssistantMessage
                 msg={msg}
                 isStreaming={isActiveAssistant}
+                lessonReader={lessonReader}
+                figureSource={figureSource}
+                onExploreUnit={onExploreUnit}
+                onLessonDisplayed={onLessonDisplayed}
                 outlineStatus={outlineStatusByIndex.get(i)}
                 sessionId={sessionId}
                 language={language}
@@ -2423,6 +2535,12 @@ export const ChatMessageList = memo(function ChatMessageList({
                 )}
               </div>
             )}
+            {showContinue && continueNext ? (
+              <LessonContinue
+                next={continueNext}
+                onContinue={() => onContinueLesson?.(msg.id as number)}
+              />
+            ) : null}
           </div>
         );
       })}

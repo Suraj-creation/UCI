@@ -8,7 +8,7 @@ import { EffectReview } from './EffectReview'
 import { EffectRevisionDiff } from './EffectRevisionDiff'
 import U2Section from './U2Section'
 import { useEffectsStrings } from './effectsStrings'
-import { useEffects, type ExactEffectReview } from './useEffects'
+import { useEffects, type EffectFocus } from './useEffects'
 import type { Summary } from './model'
 import type { Qualified } from './useAvailability'
 const P = 'responsibilitiesEffects.'
@@ -31,7 +31,7 @@ export function EffectsSection({
   gate: Qualified
   record: Summary
   readCurrent: boolean
-  review?: ExactEffectReview
+  review?: EffectFocus
 }) {
   const { t } = useTranslation()
   const strings = useEffectsStrings()
@@ -45,7 +45,9 @@ export function EffectsSection({
   }, [])
   const { view, detail, status } = controller
   if (!strings) return null
-  if (status === 'hidden') return review ? <InlineAlert tone="warning">{t('responsibilitiesInbox.changedReview')}</InlineAlert> : null
+  const pinnedRecovery = !!review && 'attempt' in review
+  const changed = pinnedRecovery ? 'responsibilitiesInbox.changedOperation' : 'responsibilitiesInbox.changedReview'
+  if (status === 'hidden') return review ? <InlineAlert tone="warning">{t(changed)}</InlineAlert> : null
   const previousAction = !review && readCurrent && !controller.stale && !controller.parentAhead &&
     detail?.historical && !controller.selectedApproval && detail.action?.action_id === controller.selectedAction
     ? detail.action : null
@@ -248,14 +250,15 @@ export function EffectsSection({
               gate={gate}
               record={record}
               now={now}
-              decisionOnly={!!review}
+              decisionOnly={!!review && !pinnedRecovery}
+              recoveryOnly={pinnedRecovery}
               onRevise={() => setForm('revise')}
             />
           )}
           {review && !controller.exact && !controller.stale && !controller.parentAhead && readCurrent && controller.notice !== 'applied' && (
             <InlineAlert tone="warning">
-              <p>{t('responsibilitiesInbox.changedReview')}</p>
-              <p className="text-xs">{t(P + 'reviewRevision')} {review.revision}</p>
+              <p>{t(changed)}</p>
+              {'revision' in review && <p className="text-xs">{t(P + 'reviewRevision')} {review.revision}</p>}
             </InlineAlert>
           )}
           {previousAction && detail && (

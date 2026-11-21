@@ -135,7 +135,13 @@ function textOnlyRecord(record: FailedSubmissionRecord): FailedSubmissionRecord 
   };
 }
 
-type PersistedAs = "local_full" | "local_text" | "session_full" | "session_text";
+export type FailedSubmissionFidelity = "full" | "text" | "none";
+export interface FailedSubmissionPersistenceReceipt {
+  submissionId: string;
+  local: FailedSubmissionFidelity;
+  session: FailedSubmissionFidelity;
+}
+type PersistenceFidelity = Omit<FailedSubmissionPersistenceReceipt, "submissionId">;
 
 function pruneExpiredEntries(): void {
   const now = Date.now();
@@ -159,13 +165,13 @@ function pruneExpiredEntries(): void {
   }
 }
 
-function persistRecord(sessionId: string, record: FailedSubmissionRecord): PersistedAs | null {
+function persistRecord(sessionId: string, record: FailedSubmissionRecord): PersistenceFidelity | null {
   if (!record.submissionId) return null;
   const key = recordKey(sessionId, record.submissionId);
   const full = JSON.stringify(record);
   if (browserStorage.writeRaw("local", key, full)) {
     browserStorage.removeRaw("session", key);
-    return "local_full";
+    return { local: "full", session: "none" };
   }
   // A week-old attachment in a different conversation can consume the entire
   // quota even though it is no longer recoverable. Free old per-record keys
@@ -173,22 +179,22 @@ function persistRecord(sessionId: string, record: FailedSubmissionRecord): Persi
   pruneExpiredEntries();
   if (browserStorage.writeRaw("local", key, full)) {
     browserStorage.removeRaw("session", key);
-    return "local_full";
+    return { local: "full", session: "none" };
   }
   // Each submission has its own key. A large attachment or a concurrent tab
   // can never overwrite a different pending message's local record.
   const sessionFull = browserStorage.writeRaw("session", key, full);
   // A media-only submission has no useful text fallback. Never report an
   // empty, attachment-free record as safely recoverable (#1793).
-  if (!record.content.trim()) return sessionFull ? "session_full" : null;
+  if (!record.content.trim()) return sessionFull ? { local: "none", session: "full" } : null;
   const textOnly = JSON.stringify(textOnlyRecord(record));
   if (browserStorage.writeRaw("local", key, textOnly)) {
     // Retain the full same-tab copy if it fits, so retry can keep attachments
     // while other tabs can at least recover the text and review the context.
-    return "local_text";
+    return { local: "text", session: sessionFull ? "full" : "none" };
   }
-  if (sessionFull) return "session_full";
-  if (browserStorage.writeRaw("session", key, textOnly)) return "session_text";
+  if (sessionFull) return { local: "none", session: "full" };
+  if (browserStorage.writeRaw("session", key, textOnly)) return { local: "none", session: "text" };
   return null;
 }
 
@@ -240,7 +246,7 @@ function directRecords(sessionId: string): FailedSubmissionRecord[] {
   return [...byId.values()];
 }
 
-export function storeFailedSubmission(
+export function storeFailedSubmissionDetailed(
   sessionId: string,
   submission: {
     content: string;
@@ -249,7 +255,7 @@ export function storeFailedSubmission(
     submissionId?: string;
     priorMatchingUserIds?: string[];
   },
-): string | null {
+): FailedSubmissionPersistenceReceipt | null {
   if (recoveryPrincipal() === null || !sessionId || !hasSubmissionPayload(submission.content, submission.requestSnapshot)) return null;
   const submissionId = submission.submissionId ?? randomUuid();
   const record: FailedSubmissionRecord = {
@@ -264,7 +270,16 @@ export function storeFailedSubmission(
     submissionId,
     priorMatchingUserIds: submission.priorMatchingUserIds ?? [],
   };
-  return persistRecord(sessionId, record) ? submissionId : null;
+  const fidelity = persistRecord(sessionId, record);
+  return fidelity ? { submissionId, ...fidelity } : null;
+}
+
+/** Compatibility API; callers needing recovery guarantees use the detailed receipt. */
+export function storeFailedSubmission(
+  sessionId: string,
+  submission: Parameters<typeof storeFailedSubmissionDetailed>[1],
+): string | null {
+  return storeFailedSubmissionDetailed(sessionId, submission)?.submissionId ?? null;
 }
 
 /** Read this owner's local and tab fallback records. Unowned legacy data is
@@ -320,7 +335,7 @@ export function moveFailedSubmissions(
   for (const record of readFailedSubmissions(sourceKey)) {
     if (!record.submissionId || !ids.has(record.submissionId)) continue;
     const persisted = persistRecord(sessionId, record);
-    if (persisted === "local_full") {
+    if (persisted?.local === "full") {
       clearFailedSubmission(sourceKey, record.submissionId);
     } else {
       // Keep the source when the target is tab-scoped or text-only. A full

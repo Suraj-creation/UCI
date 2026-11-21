@@ -1,0 +1,4 @@
+- Cover at most 3 new concepts in this stretch, in a sensible teaching order. Build intuition before formalism.
+- Give each concept a bold lead line on its own, for example **1. What a base case is**, followed by its explanation.
+- Introduce each display formula ($$ … $$ on its own lines) with a sentence ending in ":".
+- Stop at a natural point. End with exactly one final line that starts with "Next:" and says in one sentence what the next stretch will cover. Write nothing after it. If the lesson is complete, end without a "Next:" line.

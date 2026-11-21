@@ -37,7 +37,18 @@ type InboxResult = InboxRow & {
   acknowledged_at: string | null
   report: InboxReport | null
 }
-type Item = InboxDecision | InboxResult
+type InboxReconciliation = InboxRow & {
+  kind: 'reconciliation'
+  intent_id: string
+  action_id: string
+  approval_id: string
+  attempt_id: string
+  operation: 'message.send' | 'document.update'
+  outcome: 'unknown' | 'succeeded' | 'failed' | 'conflicted'
+  usage_state: 'unknown' | 'final' | 'conflicted'
+  stop_state: 'unknown' | 'stopped' | 'conflicted'
+}
+type Item = InboxDecision | InboxResult | InboxReconciliation
 type View = { read_only: boolean; items: Item[]; has_more: boolean; next_after: string | null }
 const base = { responsibility_id: uuid, scope_version: positive, available_at: utc }
 const decision = object<InboxDecision>({
@@ -50,9 +61,26 @@ const result = object<InboxResult>({
   acknowledged_at: nullable(utc),
   report: nullable(object<InboxReport>({ name: one('decision_report.md'), sha256: digest, bytes: nonnegative })),
 })
-const keyOf = (item: Item) => item.kind === 'decision' ? `${item.approval_id}:${item.review_revision}` : item.notice_id
+const reconciliation = object<InboxReconciliation>({
+  ...base, kind: one('reconciliation'), intent_id: uuid, action_id: uuid, approval_id: uuid, attempt_id: uuid,
+  operation: one('message.send', 'document.update'),
+  outcome: one('unknown', 'succeeded', 'failed', 'conflicted'),
+  usage_state: one('unknown', 'final', 'conflicted'),
+  stop_state: one('unknown', 'stopped', 'conflicted'),
+})
+function keyOf(item: Item) {
+  switch (item.kind) {
+    case 'decision': return item.approval_id + ':' + item.review_revision
+    case 'result': return item.notice_id
+    case 'reconciliation': return item.attempt_id
+  }
+}
+function reconciliationStatus(item: InboxReconciliation) {
+  if ([item.outcome, item.usage_state, item.stop_state].includes('conflicted')) return 'operationConflicted'
+  return item.outcome === 'unknown' ? 'operationUnknown' : 'operationUnsettled'
+}
 const shape = object<View>({
-  read_only: bool, items: list(row => decision(row) || result(row), 50),
+  read_only: bool, items: list(row => decision(row) || result(row) || reconciliation(row), 50),
   has_more: bool, next_after: nullable(text(1, 512)),
 })
 
@@ -90,6 +118,13 @@ function subjectLink(item: Item, workspace: string) {
     query.set('action', item.action_id)
     query.set('approval', item.approval_id)
     query.set('revision', String(item.review_revision))
+  } else if (item.kind === 'reconciliation') {
+    query.set('view', 'reconcile')
+    query.set('intent', item.intent_id)
+    query.set('action', item.action_id)
+    query.set('approval', item.approval_id)
+    query.set('attempt', item.attempt_id)
+    query.set('inbox_from', 'reconciliation')
   } else {
     query.set('view', 'result')
     query.set('occurrence', item.occurrence_id)
@@ -153,7 +188,7 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
     return () => cancelAnimationFrame(frame)
   }, [current, view])
   useEffect(() => {
-    if (requestFilter === 'reconciliation' || !lifecycle.readCurrent) return
+    if (!lifecycle.readCurrent) return
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
     let running = false
@@ -172,10 +207,15 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
       try {
         const next = await get(owner, request, parse, abort.signal)
         if (!live() || document.hidden || rerun) return
-        if (next.read_only !== availability.read_only || next.items.some(item => (
-          requestFilter === 'decisions' ? item.kind !== 'decision'
-            : item.kind !== 'result' || !!item.acknowledged_at !== (requestFilter === 'acknowledged')
-        ))) {
+        if (next.read_only !== availability.read_only || next.items.some(item => {
+          if (requestFilter === 'decisions') return item.kind !== 'decision'
+          if (requestFilter === 'reconciliation') {
+            return item.kind !== 'reconciliation' ||
+              ((item.outcome === 'succeeded' || item.outcome === 'failed') &&
+                item.usage_state === 'final' && item.stop_state === 'stopped')
+          }
+          return item.kind !== 'result' || !!item.acknowledged_at !== (requestFilter === 'acknowledged')
+        })) {
           setLoad({ kind: 'failed' })
           return
         }
@@ -222,7 +262,7 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
 
   const parents = new Map(lifecycle.cut?.records.map(record => [record.responsibility_id, record]))
   const currentRows = view?.items.filter(item => {
-    if (item.kind === 'result') return true
+    if (item.kind !== 'decision') return true
     const parent = parents.get(item.responsibility_id)
     return Date.parse(item.expires_at) > Date.now() && (!parent || parent.scope_version === item.scope_version)
   }) ?? []
@@ -253,17 +293,16 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
             </Button>
           ))}
         </div>
-        {filter !== 'reconciliation' && phase !== 'unsupported' && (
+        {phase !== 'unsupported' && (
           <Button variant="secondary" disabled={phase === 'loading'} onClick={refresh}>
             {t('responsibilitiesInbox.refresh')}
           </Button>
         )}
       </div>
-      {filter !== 'reconciliation' && pageChanged && (
+      {pageChanged && (
         <InlineAlert>{t('responsibilitiesInbox.pageChanged')}</InlineAlert>
       )}
-      {filter === 'reconciliation' ? (
-        lifecycle.pending.length ? (
+      {filter === 'reconciliation' && lifecycle.pending.length > 0 && (
           <ul className="divide-y divide-border border-y border-border">
             {lifecycle.pending.map(entry => (
               <li key={entry.command_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -280,10 +319,11 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
               </li>
             ))}
           </ul>
-        ) : lifecycle.storageFailed ? (
-          <InlineAlert tone="warning">{t('responsibilities.storageUnavailable')}</InlineAlert>
-        ) : <EmptyState compact title={t('responsibilitiesInbox.noReconciliation')} />
-      ) : phase === 'loading' ? (
+      )}
+      {filter === 'reconciliation' && lifecycle.storageFailed && (
+        <InlineAlert tone="warning">{t('responsibilities.storageUnavailable')}</InlineAlert>
+      )}
+      {phase === 'loading' ? (
         <div role="status"><span className="sr-only">{t('responsibilities.loading')}</span><Skeleton className="h-10 w-full" /></div>
       ) : phase === 'failed' || phase === 'unsupported' ? (
         <InlineAlert tone="warning">
@@ -304,7 +344,14 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
                     <p className="text-sm font-medium [overflow-wrap:anywhere]">
                       {parents.get(item.responsibility_id)?.title ?? t('responsibilitiesInbox.responsibility')}
                     </p>
-                    <StatusChip>{t(item.kind === 'decision' ? 'responsibilitiesInbox.pendingReview' : item.report ? 'responsibilitiesInbox.resultReady' : 'responsibilitiesInbox.reportUnavailable')}</StatusChip>
+                    {item.kind === 'decision' && <StatusChip>{t(prefix + 'pendingReview')}</StatusChip>}
+                    {item.kind === 'result' && <StatusChip>{t(prefix + (item.report ? 'resultReady' : 'reportUnavailable'))}</StatusChip>}
+                    {item.kind === 'reconciliation' && (
+                      <>
+                        <StatusChip>{t(prefix + reconciliationStatus(item))}</StatusChip>
+                        <p className="text-sm">{t(prefix + (item.operation === 'message.send' ? 'operationMessage' : 'operationDocument'))}</p>
+                      </>
+                    )}
                     {item.kind === 'decision' ? (
                       <>
                         <p className="text-sm [overflow-wrap:anywhere]">{item.operation === 'message.send'
@@ -327,12 +374,22 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
                       rememberPosition(keyOf(item))
                       if (position.current) inboxReturn = { scope, filter, history, cursors, position: position.current, expiresAt: Date.now() + 90_000 }
                     }}>
-                    {t(item.kind === 'decision' ? 'responsibilitiesInbox.reviewAction' : 'responsibilitiesInbox.viewResult')}
+                    {item.kind === 'decision' && t(prefix + 'reviewAction')}
+                    {item.kind === 'result' && t(prefix + 'viewResult')}
+                    {item.kind === 'reconciliation' && t(prefix + 'viewOperation')}
                   </Link>
                 </li>
               ))}
             </ul>
-          ) : !view?.has_more && <EmptyState compact title={t(filter === 'decisions' ? 'responsibilitiesInbox.noDecisions' : 'responsibilitiesInbox.noResults')} />}
+          ) : !view?.has_more && (
+            <>
+              {filter === 'decisions' && <EmptyState compact title={t(prefix + 'noDecisions')} />}
+              {filter === 'results' && <EmptyState compact title={t(prefix + 'noResults')} />}
+              {filter === 'reconciliation' && !lifecycle.pending.length && !lifecycle.storageFailed && (
+                <EmptyState compact title={t(prefix + 'noReconciliation')} />
+              )}
+            </>
+          )}
           {(cursor || view?.next_after) && (
             <nav aria-label={t('responsibilitiesInbox.pages')} className="flex flex-wrap gap-2">
               <Button data-inbox-focus="previous" variant="secondary" disabled={!cursor} onClick={() => {

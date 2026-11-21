@@ -22,11 +22,11 @@ Transport boundary: 5 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/reading_extensions.py:list_extensions]`: `async list_extensions() -> list[dict[str, Any]]`. Imported DeepTutor calls: `allowed_reading_extensions`, `get_reading_extension_registry`.
-- `[deeptutor/api/routers/reading_extensions.py:read_material_aloud]`: `async read_material_aloud(material_id: str, payload: ReadAloudAudioPayload) -> Response`. Synthesize one assigned material unit with the active server voice. Imported DeepTutor calls: `ReadingStore`, `_parse_pcm_content_type`, `_pcm16_to_wav`, `allowed_reading_extensions`, `assert_learning_material`, `get_reading_extension_registry`, `synthesize_speech`.
-- `[deeptutor/api/routers/reading_extensions.py:run_extension_action]`: `async run_extension_action(material_id: str, extension_id: str, action: str, payload: ActionPayload) -> dict[str, Any]`. Imported DeepTutor calls: `ReadingContext`, `ReadingExtensionResult.model_validate`, `ReadingStore`, `allowed_reading_extensions`, `assert_learning_material`, `get_reading_extension_registry`.
-- `[deeptutor/api/routers/reading_extensions.py:submit_quiz_answers]`: `async submit_quiz_answers(material_id: str, payload: QuizAnswersPayload) -> dict[str, Any]`. Imported DeepTutor calls: `assert_learning_material`.
-- `[deeptutor/api/routers/reading_extensions.py:list_quiz_rewards]`: `async list_quiz_rewards(material_id: str) -> dict[str, Any]`. Imported DeepTutor calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading_extensions.py:list_extensions]`: `async list_extensions() -> list[dict[str, Any]]`. Imported AVEN calls: `allowed_reading_extensions`, `get_reading_extension_registry`.
+- `[deeptutor/api/routers/reading_extensions.py:read_material_aloud]`: `async read_material_aloud(material_id: str, payload: ReadAloudAudioPayload) -> Response`. Synthesize one assigned material unit with the active server voice. Imported AVEN calls: `ReadingStore`, `_parse_pcm_content_type`, `_pcm16_to_wav`, `allowed_reading_extensions`, `assert_learning_material`, `get_reading_extension_registry`, `synthesize_speech`.
+- `[deeptutor/api/routers/reading_extensions.py:run_extension_action]`: `async run_extension_action(material_id: str, extension_id: str, action: str, payload: ActionPayload) -> dict[str, Any]`. Imported AVEN calls: `ReadingContext`, `ReadingExtensionResult.model_validate`, `ReadingStore`, `allowed_reading_extensions`, `assert_learning_material`, `get_reading_extension_registry`.
+- `[deeptutor/api/routers/reading_extensions.py:submit_quiz_answers]`: `async submit_quiz_answers(material_id: str, payload: QuizAnswersPayload) -> dict[str, Any]`. Imported AVEN calls: `assert_learning_material`.
+- `[deeptutor/api/routers/reading_extensions.py:list_quiz_rewards]`: `async list_quiz_rewards(material_id: str) -> dict[str, Any]`. Imported AVEN calls: `assert_learning_material`.
 
 ### Local schema / class surface
 
@@ -37,7 +37,7 @@ Transport boundary: 5 explicit mounted method/path registrations. The table belo
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.learning.assessment`, `deeptutor.learning.storage`, `deeptutor.multi_user.learning_access`, `deeptutor.reading`, `deeptutor.reading.extensions`, `deeptutor.services.llm.exceptions`, `deeptutor.services.session`, `deeptutor.services.voice`, `deeptutor.services.voice.audio`.
+- Direct AVEN imports: `deeptutor.learning.assessment`, `deeptutor.learning.storage`, `deeptutor.multi_user.learning_access`, `deeptutor.reading`, `deeptutor.reading.extensions`, `deeptutor.services.llm.exceptions`, `deeptutor.services.session`, `deeptutor.services.voice`, `deeptutor.services.voice.audio`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/reading`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

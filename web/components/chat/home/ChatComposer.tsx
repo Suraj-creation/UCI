@@ -20,6 +20,7 @@ import {
   sameDraftReceipt,
   writeOwnedWorkspaceDraft,
 } from "@/lib/workspace-drafts";
+import { LearningModePicker, type LearningChoice } from "./LearningModePicker";
 import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from "@/lib/recovery-principal";
 import { activeWorkspaceId } from "@/lib/workspace-scope";
 
@@ -50,9 +51,11 @@ import {
   ChevronRight,
   ClipboardList,
   Database,
+  GraduationCap,
   Loader2,
   MessageSquare,
   Mic,
+  Volume2,
   Paperclip,
   Plug,
   Sparkles,
@@ -117,7 +120,11 @@ type SpaceSelectionCounts = {
 import type { ContextTreeItem } from "./ContextReferenceTree";
 import SelectedResources from "./SelectedResources";
 import { knowledgeBaseRef } from "@/lib/knowledge-helpers";
-import { ComposerInput, type ComposerInputHandle } from "./ComposerInput";
+import {
+  ComposerInput,
+  type ComposerInputHandle,
+  type ComposerSendResult,
+} from "./ComposerInput";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import type { CapabilityDef } from "@/features/capabilities/presentation";
 import AttachmentProcessingStatus from "./AttachmentProcessingStatus";
@@ -237,6 +244,7 @@ export default memo(function ChatComposer({
   workspaceId = "",
   onSelectWorkspace,
   workspaceError = "",
+  workspaceListStatus,
   workspacePending = false,
   spaceMenuOpen,
   hasMessages,
@@ -273,6 +281,7 @@ export default memo(function ChatComposer({
   selectedKnowledgeBases,
   isStreaming,
   awaitingUserReply = false,
+  allowRetainedInput = false,
   isVisualizeMode,
   capabilityNeedsConfig,
   capabilityConfigConfirmed,
@@ -309,6 +318,13 @@ export default memo(function ChatComposer({
   onSendWithAdmission,
   managedSessionKey,
   promotedDraft,
+  onSendLessonStart,
+  onSendQuietLesson,
+  onSendInteractiveLesson,
+  showLearningModes = false,
+  audioMode,
+  onLearningModeChange,
+  quietMode = false,
   onRemoveAttachment,
   onPreviewAttachment,
   onRemoveHistory,
@@ -355,6 +371,7 @@ export default memo(function ChatComposer({
   workspaceId?: string;
   onSelectWorkspace?: (workspaceId: string) => void;
   workspaceError?: string;
+  workspaceListStatus?: import("@/hooks/useChatWorkspaces").WorkspaceCatalogStatus;
   workspacePending?: boolean;
   spaceMenuOpen: boolean;
   hasMessages: boolean;
@@ -372,7 +389,7 @@ export default memo(function ChatComposer({
   onSelectPartnerGroup?: (id: string | null) => void;
   selectedAgent?: string | null;
   onSelectAgent?: (name: string | null) => void;
-  /** Max times DeepTutor may consult the selected agent this turn. */
+  /** Max times AVEN may consult the selected agent this turn. */
   subagentBudget?: number | null;
   onSubagentBudgetChange?: (budget: number) => void;
   llmOptions: LLMOption[];
@@ -404,6 +421,8 @@ export default memo(function ChatComposer({
   isStreaming: boolean;
   /** The live turn is paused on an ask_user card and needs an answer. */
   awaitingUserReply?: boolean;
+  /** Accept input during generation only when a surface retains it explicitly. */
+  allowRetainedInput?: boolean;
   isVisualizeMode: boolean;
   /**
    * True when the active capability (e.g. Quiz / Visualize / Research)
@@ -461,10 +480,19 @@ export default memo(function ChatComposer({
   /** Hide the My Agents reference entry (e.g. the quiz follow-up surface). */
   agentsAvailable?: boolean;
   onToggleMemoryFile: (file: SpaceMemoryFile) => void;
-  onSend: (content: string) => void;
-  onSendWithAdmission?: (content: string, claim: ComposerClaim) => Promise<void>;
+  onSendWithAdmission?: (content: string, claim: ComposerClaim) => ComposerSendResult;
   managedSessionKey?: string;
   promotedDraft?: { key: string; submissionId: string };
+  onSend: (content: string, claim?: ComposerClaim) => ComposerSendResult;
+  /** "Teach me this step by step": sends the composer text as a lesson start.
+   *  Omit to hide the button (every surface but the ordinary home chat). */
+  onSendLessonStart?: (content: string, claim?: ComposerClaim) => ComposerSendResult;
+  onSendQuietLesson?: (content: string, claim?: ComposerClaim) => ComposerSendResult;
+  onSendInteractiveLesson?: (content: string, claim?: ComposerClaim) => ComposerSendResult;
+  showLearningModes?: boolean;
+  audioMode?: "quiet" | "interactive";
+  onLearningModeChange?: () => void;
+  quietMode?: boolean;
   onRemoveAttachment: (index: number) => void;
   onPreviewAttachment?: (index: number) => void;
   onRemoveHistory: (sessionId: string) => void;
@@ -805,7 +833,10 @@ export default memo(function ChatComposer({
     const next = current.trim() ? `${current.trimEnd()} ${text}` : text;
     inputHandleRef.current?.setValue(next);
   }, []);
-  const recorder = useVoiceRecorder(handleTranscript);
+  const [learningChoice, setLearningChoice] = useState<LearningChoice>(audioMode ?? "chat");
+  useEffect(() => { if (audioMode) setLearningChoice(audioMode); }, [audioMode]);
+  const audioChoice = showLearningModes && (learningChoice === "quiet" || learningChoice === "interactive");
+  const recorder = useVoiceRecorder(handleTranscript, { enabled: !quietMode && !audioChoice });
 
   const handlePickFiles = useCallback(() => {
     fileInputRef.current?.click();
@@ -864,21 +895,31 @@ export default memo(function ChatComposer({
   // Functional-update form keeps `handleInputChange` identity stable across
   // every keystroke (no `hasContent` in deps), so the memoized ComposerInput
   // doesn't get re-rendered just because we observed a content-empty toggle.
+  // One lesson-start send per composed message: cleared when new text arrives.
+  const lessonStartSentRef = useRef(false);
+  const pendingSendVersionRef = useRef<number | null>(null);
   const handleInputChange = useCallback((val: string) => {
     const next = !!val.trim();
+    if (next) lessonStartSentRef.current = false;
     setHasContent((prev) => (prev === next ? prev : next));
   }, []);
 
   const doSend = useCallback(
-    (content: string) => {
+    (
+      content: string,
+      send: (content: string, claim?: ComposerClaim) => ComposerSendResult = showLearningModes && learningChoice === "interactive" ? onSendInteractiveLesson ?? (() => false)
+        : showLearningModes && learningChoice === "quiet" ? onSendQuietLesson ?? (() => false)
+        : showLearningModes && learningChoice === "lesson" ? onSendLessonStart ?? (() => false) : onSend,
+    ): boolean | Promise<boolean> => {
       // Keyboard and button submissions share the same admission checks.
       // A refused submission must leave the draft in the input.
-      if (isStreaming && !awaitingUserReply) return false;
+      if (isStreaming && !awaitingUserReply && !allowRetainedInput) return false;
       if (capabilityNeedsConfig && !capabilityConfigConfirmed) {
         onRequestConfigConfirm();
         return false;
       }
       if (onSendWithAdmission) {
+        const submit = send === onSend ? onSendWithAdmission : send;
         const lifetime = managedDraft.current;
         const handle = inputHandleRef.current;
         if (!lifetime || !handle) return false;
@@ -915,27 +956,60 @@ export default memo(function ChatComposer({
         };
         void lifetime.ready.then(() => {
           if (restoringAtClick && lifetime.receipt?.record) return;
-          if (current()) return onSendWithAdmission(content, { current, consume });
+          if (current()) return submit(content, { current, consume });
         }).catch(() => {});
         // ComposerInput also owns an immediate keyboard clear in legacy mode.
         // A managed submission clears only through its original claim.
         return false;
       }
-      onSend(content);
-      if (!restoreFailedRef.current) {
-        void saveWorkspaceDraft({ text: "", attachments: [] }).catch(() => {});
+      const draftVersion = inputHandleRef.current?.getRevision() ?? 0;
+      if (pendingSendVersionRef.current === draftVersion) return false;
+      pendingSendVersionRef.current = draftVersion;
+      const releasePending = () => {
+        if (pendingSendVersionRef.current === draftVersion) {
+          pendingSendVersionRef.current = null;
+        }
+      };
+      const finish = (accepted: boolean | void) => {
+        releasePending();
+        if (accepted === false) return false;
+        if (inputHandleRef.current?.clear(draftVersion)) {
+          if (!restoreFailedRef.current) {
+            void saveWorkspaceDraft({ text: "", attachments: [] }).catch(() => {});
+          }
+          focusTextarea();
+        }
+        return true;
+      };
+      const refuse = () => {
+        releasePending();
+        return false;
+      };
+      try {
+        const result = send(content);
+        return typeof result === "object" ? result.then(finish, refuse) : finish(result);
+      } catch {
+        return refuse();
       }
-      setHasContent(false);
-      inputHandleRef.current?.clear();
-      // Sending can move focus to the button or rerender the empty-state
-      // composer into the conversation layout. Restore it after that update
-      // so the user can keep typing, including after switching back to the tab.
-      focusTextarea();
-      return true;
     },
-    [awaitingUserReply, capabilityConfigConfirmed, capabilityNeedsConfig,
-      focusTextarea, isStreaming, onRequestConfigConfirm, onSend, onSendWithAdmission, managedSessionKey, promotedDraft],
+    [allowRetainedInput, awaitingUserReply, capabilityConfigConfirmed, capabilityNeedsConfig,
+      focusTextarea, isStreaming, onRequestConfigConfirm, onSend, onSendWithAdmission, managedSessionKey, promotedDraft, learningChoice, showLearningModes,
+      onSendInteractiveLesson, onSendQuietLesson, onSendLessonStart],
   );
+
+  const handleLessonStart = useCallback(() => {
+    const content = inputHandleRef.current?.getValue() || "";
+    if (!onSendLessonStart || !content.trim() || lessonStartSentRef.current) return;
+    const draftVersion = inputHandleRef.current?.getRevision() ?? 0;
+    const finish = (accepted: boolean) => {
+      if (accepted && inputHandleRef.current?.getRevision() === draftVersion + 1) {
+        lessonStartSentRef.current = true;
+      }
+    };
+    const result = doSend(content, onSendLessonStart);
+    if (typeof result === "object") void result.then(finish);
+    else finish(result);
+  }, [doSend, onSendLessonStart]);
 
   const { board: taskBoard } = useTaskBoard();
   const linkedTaskIds = taskSessionId
@@ -968,12 +1042,13 @@ export default memo(function ChatComposer({
   // (via `onRequestConfigConfirm`) instead of silently doing nothing.
   const isConfigBlocked = capabilityNeedsConfig && !capabilityConfigConfirmed;
   const hasIntent = hasContent || hasReferences;
+  const editorReady = !managed || Boolean(editorKey && principal);
   // A turn paused on a question is technically still streaming, but the only
   // thing that can move it forward is the user's answer. Locking the composer
   // there made the interactive card the ONLY way to answer — and left the
   // learner with no way out at all if the card failed to render.
-  const streamingBlocksSend = isStreaming && !awaitingUserReply;
-  const canSend = hasIntent && !streamingBlocksSend && !isConfigBlocked;
+  const streamingBlocksSend = isStreaming && !awaitingUserReply && !allowRetainedInput;
+  const canSend = editorReady && hasIntent && !streamingBlocksSend && !isConfigBlocked;
 
   // `blocked` only exists once there is intent: without it the button stays
   // `idle` so an empty composer doesn't present a live send affordance. That
@@ -981,7 +1056,7 @@ export default memo(function ChatComposer({
   // the `blocked` state can stay clickable and surface the config card.
   const sendState: SendState = streamingBlocksSend
     ? "streaming"
-    : !hasIntent
+    : !editorReady || !hasIntent
       ? "idle"
       : isConfigBlocked
         ? "blocked"
@@ -1105,7 +1180,7 @@ export default memo(function ChatComposer({
   const sendLabel =
     sendState === "streaming"
       ? t("Stop generating")
-      : awaitingUserReply
+      : awaitingUserReply && !allowRetainedInput
         ? t("Send answer")
         : t("Send");
   const sendTitle =
@@ -1341,6 +1416,10 @@ export default memo(function ChatComposer({
           />
 
           {inputHeader}
+          {showLearningModes ? <LearningModePicker value={learningChoice}
+            available={{ chat: true, lesson: Boolean(onSendLessonStart), quiet: Boolean(onSendQuietLesson), interactive: Boolean(onSendInteractiveLesson) }}
+            disabled={streamingBlocksSend || recorder.state !== "idle"}
+            onChange={value => { if (value !== learningChoice) onLearningModeChange?.(); setLearningChoice(value); }} /> : null}
           <SelectedResources items={contextTreeItems}/>
           <AttachmentProcessingStatus items={attachmentProcessing} />
           <ComposerInput
@@ -1536,6 +1615,7 @@ export default memo(function ChatComposer({
                     disabled={isStreaming || workspacePending}
                     readOnly={hasMessages}
                     error={workspaceError}
+                    catalogStatus={workspaceListStatus}
                   />
                 ) : null}
 
@@ -1615,7 +1695,34 @@ export default memo(function ChatComposer({
 
                 {contextBudget ? <ContextBudgetChip budget={contextBudget} /> : null}
 
-                <Tooltip
+                {onSendLessonStart && !showLearningModes ? (
+                  <Tooltip label={t("Teach me this step by step")} side="top">
+                    <button
+                      type="button"
+                      onClick={handleLessonStart}
+                      disabled={!hasContent || streamingBlocksSend}
+                      aria-label={t("Teach me this step by step")}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[var(--muted-foreground)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--muted)]/55 hover:text-[var(--foreground)] active:scale-90 disabled:opacity-40 disabled:hover:bg-transparent"
+                    >
+                      <GraduationCap size={16} strokeWidth={1.9} />
+                    </button>
+                  </Tooltip>
+                ) : null}
+
+                {onSendQuietLesson && !showLearningModes ? (
+                  <Tooltip label={t("Quiet lesson")} side="top">
+                    <button type="button" onClick={() => {
+                      const content = inputHandleRef.current?.getValue() || "";
+                      if (content.trim()) void doSend(content, onSendQuietLesson);
+                    }} disabled={!hasContent || streamingBlocksSend || recorder.state !== "idle"}
+                      aria-label={t("Quiet lesson")}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[var(--muted-foreground)] hover:bg-[var(--muted)]/55 disabled:opacity-40">
+                      <Volume2 size={16} strokeWidth={1.9} />
+                    </button>
+                  </Tooltip>
+                ) : null}
+
+                {!quietMode && !audioChoice ? <Tooltip
                   label={recorder.state === "recording" ? t("Stop recording") : t("Record voice")}
                   description={recorder.error || undefined}
                   side="top"
@@ -1644,7 +1751,7 @@ export default memo(function ChatComposer({
                       <Mic size={16} strokeWidth={1.9} />
                     )}
                   </button>
-                </Tooltip>
+                </Tooltip> : null}
 
                 {/* The thing you press is the thing that's working is the
                     thing you press to stop — one element for the whole turn,

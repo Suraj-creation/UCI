@@ -4,6 +4,14 @@
 
 Document rendering/annotations, reading library/folders, source/media navigation and grounded reading workspaces. Nested library/workspace modules remain owned here.
 
+`ReadingCompanion` uses the same `LazySessionViewerPanel` wrapper as Chat. The
+closed idle drawer does not mount its activity/follow-up/consultation UI. Its
+existing imperative actions queue against account/workspace/session scope until
+the implementation loads, and an opened drawer remains mounted for its closing
+transition and retained tabs. Activity summaries come directly from the pure
+`lib/session-activity` reducer. Transcript, composer and context ownership remain
+on their existing synchronous paths.
+
 ## Key files
 
 This contract owns 41 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.

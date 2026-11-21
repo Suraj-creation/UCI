@@ -170,6 +170,41 @@ async def prepare_exact(surface, record, intent_id, headers):
 
 
 @pytest.mark.asyncio
+async def test_pending_fake_notice_review_respects_current_quiet_hours(occurrence_surface):
+    surface = occurrence_surface
+    client = surface.client
+    headers = await reviewed(client)
+    record, parent, _ = await admitted(client, headers)
+    path = parent + '/occurrences'
+    await grant(surface, record, parent, headers, triggers=['event'], quiet=(601, 660))
+    observed = await post(surface, path, headers, await signal(surface, record, path, headers))
+    [work] = (await read(client, path, headers))['occurrences']
+    assert work['occurrence_id'] == observed['occurrence_id']
+    await complete_work(surface.owner, work['run_id'])
+    published = await wait_view(surface, path, headers, lambda value: bool(value['occurrences'][0]['notice']))
+    notice = published['occurrences'][0]['notice']
+    assert notice['state'] == 'available'
+    prepared = await post(surface, path, headers, occurrence_command(
+        record, 'prepare_fake', notice_id=notice['notice_id'], target='test-recipient', audience='test-audience',
+    ))
+    detail, effect_path, _ = await prepare_exact(surface, record, prepared['intent_id'], headers)
+    assert detail['approval']['review_context']
+    [decision] = (await read(client, 'inbox?filter=decisions', headers))['items']
+    assert decision['approval_id'] == detail['approval']['approval_id']
+
+    surface.timeline.now += timedelta(minutes=61)
+    assert (await read(client, 'inbox?filter=decisions', headers))['items'] == []
+    quiet = await read(client, effect_path, headers)
+    assert quiet['action'] == detail['action']
+    assert quiet['approval'] == {**detail['approval'], 'review_context': None}
+
+    surface.timeline.now += timedelta(hours=1)
+    assert (await read(client, 'inbox?filter=decisions', headers))['items'] == [decision]
+    assert (await read(client, effect_path, headers))['approval']['review_context']
+    assert not surface.owner._effects_runtime.receiver._operations
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('occurrence_surface', ['occurrences', 'memory'], indirect=True)
 async def test_two_same_parent_occurrences_and_one_native_exact_fake_send(occurrence_surface, monkeypatch):
     from deeptutor.services.responsibility import ledger

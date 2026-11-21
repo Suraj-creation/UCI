@@ -26,15 +26,15 @@ Transport boundary: 9 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/practice.py:summary]`: `async summary(timezone: str='UTC', course_id: str='', all_workspaces: bool=False)`. Imported DeepTutor calls: `PracticeStore`, `get_sqlite_session_store`.
-- `[deeptutor/api/routers/practice.py:queue]`: `async queue(timezone: str='UTC', course_id: str='', category_id: int \| None=None, limit: int=Query(default=20, ge=1, le=100), all_workspaces: bool=False)`. Imported DeepTutor calls: `PracticeStore`, `get_sqlite_session_store`.
-- `[deeptutor/api/routers/practice.py:practice_analytics]`: `async practice_analytics(timezone: str='UTC', days: int=30, course_id: str='', all_workspaces: bool=False)`. Imported DeepTutor calls: `PracticeStore`, `get_sqlite_session_store`.
-- `[deeptutor/api/routers/practice.py:practice_question]`: `async practice_question(entry_id: int)`. Imported DeepTutor calls: `PracticeStore`, `get_sqlite_session_store`.
-- `[deeptutor/api/routers/practice.py:check]`: `async check(entry_id: int, payload: AnswerRequest)`. Imported DeepTutor calls: `check_answer`.
-- `[deeptutor/api/routers/practice.py:review]`: `async review(entry_id: int, payload: ReviewRequest)`. Imported DeepTutor calls: `PracticeStore`, `get_sqlite_session_store`.
+- `[deeptutor/api/routers/practice.py:summary]`: `async summary(timezone: str='UTC', course_id: str='', all_workspaces: bool=False)`. Imported AVEN calls: `PracticeStore`, `get_sqlite_session_store`.
+- `[deeptutor/api/routers/practice.py:queue]`: `async queue(timezone: str='UTC', course_id: str='', category_id: int \| None=None, limit: int=Query(default=20, ge=1, le=100), all_workspaces: bool=False)`. Imported AVEN calls: `PracticeStore`, `get_sqlite_session_store`.
+- `[deeptutor/api/routers/practice.py:practice_analytics]`: `async practice_analytics(timezone: str='UTC', days: int=30, course_id: str='', all_workspaces: bool=False)`. Imported AVEN calls: `PracticeStore`, `get_sqlite_session_store`.
+- `[deeptutor/api/routers/practice.py:practice_question]`: `async practice_question(entry_id: int)`. Imported AVEN calls: `PracticeStore`, `get_sqlite_session_store`.
+- `[deeptutor/api/routers/practice.py:check]`: `async check(entry_id: int, payload: AnswerRequest)`. Imported AVEN calls: `check_answer`.
+- `[deeptutor/api/routers/practice.py:review]`: `async review(entry_id: int, payload: ReviewRequest)`. Imported AVEN calls: `PracticeStore`, `get_sqlite_session_store`.
 - `[deeptutor/api/routers/practice.py:import_template]`: `async import_template(format: Literal['csv', 'xlsx']='csv')`.
-- `[deeptutor/api/routers/practice.py:import_preview]`: `async import_preview(file: UploadFile=File(...), target: Literal['bank', 'mistakes']=Form('bank'), course_id: str=Form('', max_length=200))`. Imported DeepTutor calls: `PracticeStore`, `get_sqlite_session_store`.
-- `[deeptutor/api/routers/practice.py:import_commit]`: `async import_commit(payload: CommitRequest)`. Imported DeepTutor calls: `PracticeStore`, `get_sqlite_session_store`.
+- `[deeptutor/api/routers/practice.py:import_preview]`: `async import_preview(file: UploadFile=File(...), target: Literal['bank', 'mistakes']=Form('bank'), course_id: str=Form('', max_length=200))`. Imported AVEN calls: `PracticeStore`, `get_sqlite_session_store`.
+- `[deeptutor/api/routers/practice.py:import_commit]`: `async import_commit(payload: CommitRequest)`. Imported AVEN calls: `PracticeStore`, `get_sqlite_session_store`.
 
 ### Local schema / class surface
 
@@ -50,7 +50,7 @@ Transport boundary: 9 explicit mounted method/path registrations. The table belo
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.services.practice.answers`, `deeptutor.services.practice.importing`, `deeptutor.services.practice.scheduler`, `deeptutor.services.practice.storage`, `deeptutor.services.session`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.navigation`.
+- Direct AVEN imports: `deeptutor.services.practice.answers`, `deeptutor.services.practice.importing`, `deeptutor.services.practice.scheduler`, `deeptutor.services.practice.storage`, `deeptutor.services.session`, `deeptutor.services.workspace.context`, `deeptutor.services.workspace.navigation`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/question-notebook/practice`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

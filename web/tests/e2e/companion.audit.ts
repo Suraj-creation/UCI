@@ -1,6 +1,6 @@
 import {
   expect as baseExpect, test,
-  type APIRequestContext, type Frame as BrowserFrame, type Locator, type Page, type TestInfo,
+  type APIRequestContext, type Frame as BrowserFrame, type Locator, type Page, type Request as BrowserRequest, type TestInfo,
 } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -36,7 +36,7 @@ const EXPECTED_MUTATIONS = new Set([
 // Paths served by routers the fixture really mounts. Anything else under /api is a legacy shell
 // read the fixture does not serve: FastAPI answers it with exactly {"detail":"Not Found"}.
 const MOUNTED = /^\/api\/(auth|settings|sessions|voice|responsibilities|task-board|evaluation-)/
-type Failure = { phase: string; method: string; path: string; status: number; detail: string }
+type Failure = { phase: string; method: string; path: string; status: number; detail: string; auditedCapability?: true }
 const key = (f: Failure) => `${f.phase}: ${f.method} ${f.path} ${f.status}${f.detail ? ' ' + f.detail : ''}`
 // Candidate only: it is proven unrouted below by probing the path (FastAPI's exact unrouted body).
 const isLegacyUnrouted = (f: Failure) => f.method === 'GET' && !MOUNTED.test(f.path) && f.status === 404
@@ -59,6 +59,7 @@ const EXPECTED_LEGACY = new Set([
 // the longest streak of consecutive 503 answers are reported per project. This guard only detects a loop.
 const RUNAWAY_GUARD = 50
 const BOB_REASON = 'The workspace is no longer registered for this user.'
+const SESSION_CAPABILITIES_PATH = '/api/sessions/capabilities'
 
 async function read<T = Json>(api: APIRequestContext, url: string): Promise<T> {
   const response = await api.get(url, { maxRedirects: 0 })
@@ -128,6 +129,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   const failures: Failure[] = []
   const projectionAnswers: number[] = [] // status of every companion-projection answer, in arrival order
   let phase = 'alice'
+  let bobNavigated = false
   const consoleKinds: Record<string, number> = {}
   const voice: string[] = []
   const canonical: { events: number; commands: number; availability: number } = { events: 0, commands: 0, availability: 0 }
@@ -136,11 +138,18 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   let consoleErrors = 0
   const probes = new Set<string>()
   const denied = (url: string) => { if (!probes.has(url)) external.push(url) }
+  const auditedCapabilities = new WeakSet<BrowserRequest>()
+  const scopedCapabilityRead = (method: string, url: URL) =>
+    method === 'GET' && url.pathname === SESSION_CAPABILITIES_PATH &&
+    url.searchParams.size === 1 && url.searchParams.get('dt_workspace') === ws
   const observe = (target: Page) => {
     target.on('request', req => {
       const url = new URL(req.url())
       if (['http:', 'https:'].includes(url.protocol) && url.origin !== owned.origin) denied(url.href)
       if (!url.pathname.startsWith('/api/')) return
+      if (target === page && phase === 'bob' && bobNavigated && scopedCapabilityRead(req.method(), url) &&
+        !req.isNavigationRequest() && req.frame().url() === new URL(chatUrl(sessionId), owned).href)
+        auditedCapabilities.add(req)
       ledger.push({ method: req.method(), path: url.pathname, query: Object.fromEntries(url.searchParams) })
       if (req.method() !== 'GET') mutations.push(req.method() + ' ' + url.pathname)
       if (url.pathname.startsWith('/api/voice')) voice.push(req.method() + ' ' + url.pathname)
@@ -158,7 +167,13 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         const body = await response.json()
         detail = String(body?.detail ?? body?.error?.code ?? '').slice(0, 80)
       } catch { /* not JSON */ }
-      failures.push({ phase, method: response.request().method(), path: url.pathname, status: response.status(), detail })
+      const request = response.request()
+      const auditedCapability = auditedCapabilities.has(request)
+      failures.push({
+        phase: auditedCapability ? 'bob' : phase,
+        method: request.method(), path: url.pathname, status: response.status(), detail,
+        ...(auditedCapability ? { auditedCapability: true } : {}),
+      })
     })
     target.on('pageerror', error => pageErrors.push(error.message.slice(0, 200)))
     target.on('console', message => {
@@ -201,17 +216,18 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   await network.send('Network.enable')
   // Why does Bob's page ask for Alice's data at all? Record the document and initiator of every
   // Bob-phase sessions/responsibilities request, and whether it came after the audit's own navigation.
-  const bobTrace: { path: string; document: string; initiator: string; frame: string; afterAuditNavigation: boolean }[] = []
-  let bobNavigated = false
+  const bobTrace: { path: string; document: string; initiator: string; frame: string; afterAuditNavigation: boolean; scopedCapabilityRead: boolean }[] = []
   network.on('Network.requestWillBeSent', event => {
     if (phase !== 'bob') return
     const url = new URL(event.request.url)
     if (!/^\/api\/(sessions|responsibilities)/.test(url.pathname)) return
     const top = event.initiator.stack?.callFrames?.[0]
+    const document = new URL(event.documentURL)
     bobTrace.push({
-      path: url.pathname, document: new URL(event.documentURL).pathname, initiator: event.initiator.type,
+      path: url.pathname, document: document.pathname, initiator: event.initiator.type,
       frame: top ? `${top.functionName || '(anonymous)'} ${new URL(top.url, owned).pathname}:${top.lineNumber}` : '',
       afterAuditNavigation: bobNavigated,
+      scopedCapabilityRead: scopedCapabilityRead(event.request.method, url) && document.searchParams.get('dt_workspace') === ws,
     })
   })
   await network.send('Network.setBlockedURLs', { urlPatterns: [
@@ -385,7 +401,10 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         expect(options.status()).toBe(401)
         expect((await options.text()).includes(fixture.companion.reply)).toBe(false)
       } finally { await anonymous.dispose() }
-      await page.goto(chatUrl(), { waitUntil: 'domcontentloaded' })
+      const anonymousRoute = new URL(chatUrl(), owned).href
+      const loginDocument = await page.goto(anonymousRoute, { waitUntil: 'domcontentloaded' })
+      expect(loginDocument?.request().redirectedFrom()?.url(), 'the proxy redirects the private document before hydration')
+        .toBe(anonymousRoute)
       await expect(page).toHaveURL(/\/login/)
       // The sign-in form is the positive readiness signal; only then is "no launcher" meaningful.
       const form = page.getByLabel('Email or username')
@@ -637,6 +656,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         await expect(review).toBeVisible()
         await expect(page).toHaveURL(new URL('/responsibilities?dt_workspace=' + ws, owned).href)
         await expect(review.getByText(`Workspace ${wsName}`, { exact: true })).toBeVisible()
+        await expect(review.getByText(`Owner account ${fixture.alice.username}`, { exact: true })).toBeVisible()
         await expect(review.getByText(/^From the conversation “.+”$/)).toBeVisible()
         await expect(review.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused()
         await expect(review.getByRole('textbox', { name: 'Outcome', exact: true })).toHaveValue('')
@@ -767,7 +787,11 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         const dialog = (await panel().boundingBox())!
         const checkSharedLayout = async (position: string) => {
           const controls = Object.entries(targets)
-          const elements = await Promise.all(controls.map(([, control]) => control.elementHandle()))
+          const elements = await Promise.all(controls.map(async ([name, control]) => {
+            const element = await control.elementHandle()
+            if (!element) throw Error(`${label} after ${position}: ${name} is missing`)
+            return element
+          }))
           try {
             // All rectangles must describe the same layout. A scrolled control
             // can extend behind the header while its overflow clips that part.
@@ -1170,6 +1194,9 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         // The oracle for the page-side details below: the real routes' own answers to Bob.
         expect(JSON.parse(denialText).detail, route).toBe(BOB_REASON)
       }
+      const capabilityDenial = await api.get(SESSION_CAPABILITIES_PATH + '?dt_workspace=' + encodeURIComponent(ws), { maxRedirects: 0 })
+      expect(capabilityDenial.status()).toBe(404)
+      expect(await capabilityDenial.json()).toEqual({ detail: BOB_REASON })
       const deniedProjection = await queryProjection(ws)
       expect([403, 404]).toContain(deniedProjection.status())
       expect(await deniedProjection.text()).not.toContain(text)
@@ -1218,15 +1245,21 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       // body); (b) the projection 503, retried by the page and gated by its longest streak (below 3); (c) a capped legacy 400;
       // (d) Bob's denials when the audit navigates him to Alice's conversation: GET /api/sessions 404,
       // GET /api/sessions/<alice's id> 404 (both with the verbatim native reason) and the availability
-      // 403 (detail equal to what the real route answers him), each bounded. Everything else fails the run.
+      // 403 (detail equal to what the real route answers him), each bounded. The session capabilities
+      // denial also requires the exact foreign query, audited route initiator and native denial body.
+      // Everything else fails the run.
       await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 300))) // plumbing: let in-flight response bodies be read
       const shellBusy = failures.filter(isResources400).length
       const bobList = (f: Failure) => EXPECTED_DENIALS.has(`${f.phase}: ${f.method} ${f.path} ${f.status}`)
       const bobDetail = (f: Failure) => f.phase === 'bob' && f.method === 'GET' && f.status === 404 && f.path === `/api/sessions/${sessionId}`
       const bobAvailability = (f: Failure) => f.phase === 'bob' && f.method === 'GET' && f.status === 403
         && f.path === '/api/responsibilities/v1/availability'
+      const capabilityInitiations = bobTrace.filter(t => t.scopedCapabilityRead && t.afterAuditNavigation &&
+        t.document === `/chat/${sessionId}` && t.initiator === 'script')
+      const bobCapabilities = (f: Failure) => f.auditedCapability === true && f.status === 404 &&
+        f.detail === BOB_REASON && capabilityInitiations.length > 0
       const explained = (f: Failure) => (isLegacyUnrouted(f) && EXPECTED_LEGACY.has(f.path)) || isProjection503(f)
-        || isResources400(f) || bobList(f) || bobDetail(f) || bobAvailability(f)
+        || isResources400(f) || bobList(f) || bobDetail(f) || bobAvailability(f) || bobCapabilities(f)
       // Prove, per distinct path, that the legacy candidates are really unrouted: the exact FastAPI body.
       const legacyPaths = [...new Set(failures.filter(isLegacyUnrouted).map(f => f.path))].sort()
       const unrouted: Record<string, string> = {}
@@ -1235,7 +1268,9 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         unrouted[legacy] = probe.status() + ' ' + (await probe.text())
         expect(unrouted[legacy], legacy).toBe('404 {"detail":"Not Found"}')
       }
-      const bobDenials = failures.filter(f => bobList(f) || bobDetail(f) || bobAvailability(f))
+      const bobDenials = failures.filter(f => bobList(f) || bobDetail(f) || bobAvailability(f) || bobCapabilities(f))
+      expect(failures.filter(bobCapabilities).length, 'denials traced to the audited capabilities read')
+        .toBeLessThanOrEqual(capabilityInitiations.length)
       // A body the browser could no longer read (the page navigated away) has an empty detail; a readable
       // detail must equal the oracle. Unreadable ones are counted and reported.
       const unreadable = bobDenials.filter(f => f.detail === '').length
@@ -1324,6 +1359,13 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(await receipt.json()).toMatchObject({ command_id: command.command_id, outcome: 'applied', record: {
         responsibility_id: opened.searchParams.get('responsibility'), title, state: 'waiting', blocker: 'execution_unavailable',
       } })
+      expect(canonical.commands).toBe(prior + 1)
+      await page.getByRole('link', { name: 'Activity', exact: true }).click()
+      const openReceipt = page.getByRole('button', { name: 'Open original receipt', exact: true })
+      await expect(openReceipt).toBeEnabled()
+      await openReceipt.click()
+      await expect(page.getByText('Original receipt confirmed', { exact: true })).toBeVisible()
+      await expect(page.getByText(command.command_id, { exact: true })).toBeVisible()
       expect(canonical.commands).toBe(prior + 1)
       const source = page.getByRole('link', { name: 'Return to conversation', exact: true })
       await expect(source).toHaveAttribute('href', chatUrl(sessionId))

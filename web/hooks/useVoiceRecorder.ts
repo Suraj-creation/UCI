@@ -7,6 +7,7 @@ import { beginChatRecording, endChatRecording, type MediaLease } from "./useSpee
 
 export type RecorderState = "idle" | "recording" | "transcribing";
 export type RecorderOptions = {
+  enabled?: boolean;
   lease?: () => MediaLease | null;
   maxMs?: number;
   maxBytes?: number;
@@ -72,8 +73,8 @@ export function useVoiceRecorder(onTranscript: (text: string) => void, options: 
   const latestTranscript = useRef(onTranscript);
   useLayoutEffect(() => { latestTranscript.current = onTranscript; });
 
-  const { lease: supplier, maxMs, maxBytes } = options;
-  const origin = useMemo(() => ({ supplier, maxMs, maxBytes }), [supplier, maxMs, maxBytes]);
+  const { enabled = true, lease: supplier, maxMs, maxBytes } = options;
+  const origin = useMemo(() => ({ enabled, supplier, maxMs, maxBytes }), [enabled, supplier, maxMs, maxBytes]);
   const committedOrigin = useRef<typeof origin | null>(null);
   useLayoutEffect(() => {
     committedOrigin.current = origin;
@@ -83,7 +84,7 @@ export function useVoiceRecorder(onTranscript: (text: string) => void, options: 
   }, [origin]);
 
   const current = useCallback((op: Capture) =>
-    mounted.current && active.current === op && (!op.lease || op.lease.current()), []);
+    mounted.current && committedOrigin.current?.enabled === true && active.current === op && (!op.lease || op.lease.current()), []);
 
   const discard = useCallback(() => {
     const op = active.current;
@@ -121,6 +122,7 @@ export function useVoiceRecorder(onTranscript: (text: string) => void, options: 
   }, [current, discard]);
 
   const start = useCallback(async () => {
+    if (!origin.enabled) return;
     if (!mounted.current || committedOrigin.current !== origin || active.current) return;
     const lease = origin.supplier?.() ?? null;
     if (origin.supplier && (!lease?.selection.trim() || !lease.current())) return;
@@ -142,7 +144,7 @@ export function useVoiceRecorder(onTranscript: (text: string) => void, options: 
     active.current = op; // Reserve permission before any await or state update.
     setError(null);
     setErrorKey(null);
-    if (!beginChatRecording(op)) {
+    if (!beginChatRecording(op, discard)) {
       discard();
       return;
     }
@@ -156,7 +158,13 @@ export function useVoiceRecorder(onTranscript: (text: string) => void, options: 
         if (active.current === op) discard();
         return;
       }
-      op.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      try {
+        op.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch {
+        if (current(op)) fail(op, "Microphone permission denied.");
+        else if (active.current === op) discard();
+        return;
+      }
       if (!current(op)) {
         releaseStream(op);
         if (active.current === op) discard();
@@ -286,10 +294,9 @@ export function useVoiceRecorder(onTranscript: (text: string) => void, options: 
         };
         op.timer = setTimeout(alarm, Math.max(0, deadline - performance.now()));
       }
-    } catch (err) {
+    } catch {
       if (current(op)) {
-        fail(op, err instanceof Error && err.name === "NotAllowedError"
-          ? "Microphone permission denied." : "Recording failed. Please try again.");
+        fail(op, "Recording failed. Please try again.");
       } else if (active.current === op) discard();
     }
   }, [origin, current, discard, fail]);
@@ -334,5 +341,5 @@ export function useVoiceRecorder(onTranscript: (text: string) => void, options: 
     const op = active.current;
     if (op && !current(op)) discard();
   });
-  return { state, requesting, error, errorKey, toggle, start, stop, discard };
+  return { state, requesting, error, errorKey, toggle, start, stop, discard, cancel: discard };
 }

@@ -160,7 +160,7 @@
   "responsibilitiesU2.title": "Badanie zasobów edukacyjnych U2",
   "responsibilitiesU2.description": "Badanie offline na podstawie zachowanych źródeł i fikcyjnego profilu ucznia. Bez wywołań usług dostawców i wysyłania na zewnątrz.",
   "responsibilitiesU2.refresh": "Odśwież U2",
-  "responsibilitiesU2.refreshAccess": "Odśwież dostęp do pobierania",
+  "responsibilitiesU2.refreshAccess": "Sprawdź dostępne pliki do pobrania",
   "responsibilitiesU2.checkingAccess": "Sprawdzanie aktualnego dostępu do pobierania…",
   "responsibilitiesU2.accessFailed": "Nie udało się potwierdzić dostępu do pobierania.",
   "responsibilitiesU2.stale": "Odśwież po zaktualizowaniu widoku odpowiedzialności.",

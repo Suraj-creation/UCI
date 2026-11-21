@@ -135,7 +135,7 @@ The static inventory contains **62 page files** and **2 route-handler files (3 m
 | `/avatar-preview` | `[web/app/(utility)/avatar-preview/page.tsx:AvatarPreview]` | Avatar preview gallery. |
 | `/chat` | `[web/app/(workspace)/chat/page.tsx:ChatPage]` | New chat workspace. |
 | `/chat/[sessionId]` | `[web/app/(workspace)/chat/[sessionId]/page.tsx:ChatSessionPage]` | Same chat workspace with route-selected session. |
-| `/co-writer` | `[web/app/(workspace)/co-writer/page.tsx:CoWriterHomePage]` | Document shelf and creation/import. |
+| `/co-writer` | `[web/app/(workspace)/co-writer/page.tsx:CoWriterHomePage]` | Document shelf and creation/import. The sample template loads when selected. |
 | `/co-writer/[docId]` | `[web/app/(workspace)/co-writer/[docId]/page.tsx:CoWriterPage]` | Client CoWriterWorkspace using useParams; array docId takes the first value and absent docId becomes empty. |
 | `/courses` | `[web/app/(utility)/courses/page.tsx:CoursesPage]` | Course shelf. |
 | `/courses/[courseId]` | `[web/app/(utility)/courses/[courseId]/page.tsx:CourseDetailPage]` | Course detail/resources/syllabus and course-scoped navigation. |

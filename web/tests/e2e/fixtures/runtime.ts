@@ -183,12 +183,13 @@ export async function sendPrompt(page: Page, prompt: string): Promise<void> {
   const composer = page.getByRole("textbox").last();
   await expect(composer).toBeVisible();
   await composer.fill(prompt);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
   await composer.press("Enter");
 }
 
 export function assistantActivity(page: Page) {
   return page.locator('[aria-live="polite"]').filter({
     hasText:
-      /DeepTutor (?:Exploring|Reasoning|Planning|Quizzing|Reflecting|responded)|Tool Calling/i,
+      /AVEN (?:Exploring|Reasoning|Planning|Quizzing|Reflecting|responded)|Tool Calling/i,
   });
 }

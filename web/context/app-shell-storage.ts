@@ -2,30 +2,14 @@
 
 import { browserStorage } from "@/shared/storage";
 import { activeWorkspaceId } from "@/lib/workspace-scope";
+import type { ResponseLanguage } from "@/lib/response-language-options";
 import {
   normalizeLanguage as normalizeAppLanguage,
   type AppLanguage,
 } from "@/i18n/languages";
 
 export type { AppLanguage } from "@/i18n/languages";
-
-/** Model output can use more languages than the app UI locale supports. */
-export type ResponseLanguage =
-  | "en"
-  | "zh"
-  | "zh-tw"
-  | "ja"
-  | "ko"
-  | "es"
-  | "fr"
-  | "de"
-  | "ru"
-  | "pt"
-  | "it"
-  | "ar"
-  | "pl"
-  | "uk"
-  | "ms";
+export type { ResponseLanguage } from "@/lib/response-language-options";
 
 const SUPPORTED_RESPONSE_LANGUAGE_CODES: readonly ResponseLanguage[] = [
   "en",

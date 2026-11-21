@@ -6,7 +6,7 @@ import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel
 import type { ResponsibilityDraftReference } from '@/lib/responsibility-draft'
 import { Button, Dialog, Field, InlineAlert } from '@/shared/ui'
 import { buildScope, trimCriterionText, trimScopeText } from './model'
-import type { Lifecycle } from './useLifecycle'
+import { admissionPhaseLabel, type Lifecycle } from './useLifecycle'
 
 const inputClass =
   'min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm'
@@ -14,6 +14,7 @@ export function ResponsibilityForm({
   initial,
   latest,
   availability,
+  ownerAccount = availability.principal_id ?? '',
   lifecycle,
   disabled,
   reference,
@@ -23,6 +24,7 @@ export function ResponsibilityForm({
   initial: SchemaResponsibilityDetail | null
   latest: SchemaResponsibilityDetail | null
   availability: SchemaAvailability
+  ownerAccount?: string
   lifecycle: Lifecycle
   disabled: boolean
   reference?: ResponsibilityDraftReference | null
@@ -51,6 +53,7 @@ export function ResponsibilityForm({
     outcomeLength = characterCount(outcome)
   const record = base?.record
   const original = lifecycle.pending.find(row => record ? row.target_id === record.responsibility_id : row.operation === 'admit')
+  const admissionStatus = !record && lifecycle.admissionPhase ? admissionPhaseLabel[lifecycle.admissionPhase] : null
   const changed =
     !!record &&
     (!latest ||
@@ -130,13 +133,16 @@ export function ResponsibilityForm({
           void save()
         }}
       >
-        <div className="rounded-lg bg-muted/45 px-3 py-2 text-sm font-medium [overflow-wrap:anywhere]">
-          <WorkspaceScopeLabel workspace={availability.workspace_id ?? ''} />
+        <div className="space-y-1 rounded-lg bg-muted/45 px-3 py-2 text-sm [overflow-wrap:anywhere]">
+          <p className="font-medium"><WorkspaceScopeLabel workspace={availability.workspace_id ?? ''} /></p>
+          {ownerAccount && <p className="text-muted-foreground">{t('responsibilities.ownerAccount', { name: ownerAccount })}</p>}
         </div>
         {reference && (
           <div className="space-y-1 text-sm [overflow-wrap:anywhere]">
-            <p className="text-muted-foreground">{t('responsibilities.sourceConversation', { title: reference.title })}</p>
-            {reference.reply && (
+            <p className="text-muted-foreground">{reference.sessionId === null
+              ? t('responsibilities.sourceNewConversation')
+              : t('responsibilities.sourceConversation', { title: reference.title })}</p>
+            {reference.sessionId !== null && reference.reply && (
               <details className="rounded-lg border border-border px-3 py-1">
                 <summary className="min-h-11 cursor-pointer py-3 font-medium">
                   {t('responsibilities.replyReference')}
@@ -308,11 +314,12 @@ export function ResponsibilityForm({
             {t('responsibilities.versionConflict')}
           </InlineAlert>
         )}
-        {lifecycle.notice && lifecycle.notice !== 'receiptPending' && (
+        {!admissionStatus && lifecycle.notice && lifecycle.notice !== 'receiptPending' && (
           <InlineAlert tone="warning">{t('responsibilities.' + lifecycle.notice)}</InlineAlert>
         )}
+        {admissionStatus && !original && <InlineAlert tone="warning">{t(admissionStatus)}</InlineAlert>}
         {original && (
-          <InlineAlert tone="warning" title={t(record ? 'responsibilities.receiptPending' : 'responsibilities.checkingAcceptance')}>
+          <InlineAlert tone="warning" title={t(admissionStatus ?? 'responsibilities.receiptPending')}>
             <div className="space-y-2">
               <p className="break-all font-mono text-xs">{original.command_id}</p>
               <Button variant="secondary" disabled={lifecycle.busy} onClick={() => void lifecycle.recover(original.command_id)}>

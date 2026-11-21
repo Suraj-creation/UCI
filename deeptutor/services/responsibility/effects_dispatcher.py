@@ -22,6 +22,7 @@ class DispatchReservation:
         self.dispatcher, self.kind = dispatcher, kind
         self.receiver_reservation = receiver_reservation
         self.used, self.closed = False, False
+        self.completion_identity = None
 
     def accept(self, admission, *, validate):
         if self.used or self.closed or self.kind != "completion":
@@ -55,7 +56,7 @@ class DispatchReservation:
             if self.receiver_reservation is not None:
                 self.receiver_reservation.close()
                 self.receiver_reservation = None
-            self.dispatcher._release(self.kind)
+            self.dispatcher._release(self.kind, self.completion_identity)
 
 
 class TrustedDispatcher:
@@ -66,6 +67,11 @@ class TrustedDispatcher:
         self._mutex = threading.Lock()
         self._held = {"completion": 0, "lookup": 0}
         self._threads = set()
+        self._pending_completions = set()
+
+    def pending_completions(self):
+        with self._mutex:
+            return tuple(self._pending_completions)
 
     def reserve(self, kind="completion"):
         with self._mutex:
@@ -79,9 +85,11 @@ class TrustedDispatcher:
             return None
         return DispatchReservation(self, kind, readiness)
 
-    def _release(self, kind):
+    def _release(self, kind, completion_identity=None):
         with self._mutex:
             self._held[kind] -= 1
+            if completion_identity is not None:
+                self._pending_completions.discard(completion_identity)
 
     def _start(self, reservation, identity, run):
         def wait_for_result():
@@ -95,6 +103,9 @@ class TrustedDispatcher:
         thread = threading.Thread(target=wait_for_result, name="aven-effect-" + reservation.kind)
         with self._mutex:
             self._threads.add(thread)
+            if reservation.kind == "completion":
+                reservation.completion_identity = identity
+                self._pending_completions.add(identity)
         try:
             thread.start()
         except BaseException:

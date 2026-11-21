@@ -108,9 +108,11 @@ export type Disposition =
   | { kind: 'result'; result: SchemaCommandResult }
   | { kind: 'unknown'; denied?: boolean }
   | { kind: 'not_applied'; code: string; denied?: boolean }
+type ReceiptIdentity = Pick<Pending, 'operation' | 'command_id' | 'target_id'>
+const beforeDispatchBusy = new Set(['queue_full', 'queue_expired', 'control_busy'])
 async function disposition(
   owner: BrowserOwner,
-  original: Pick<Pending, 'operation' | 'command_id' | 'target_id'>,
+  original: ReceiptIdentity,
   env?: SchemaCommandEnvelope,
   signal?: AbortSignal
 ): Promise<Disposition> {
@@ -150,7 +152,8 @@ async function disposition(
       error.outcome !== 'not_applied'
     )
       return { kind: 'unknown', denied }
-    if (env && res.status >= 400 && res.status < 500)
+    const confirmedBusy = res.status === 503 && error.command_id === original.command_id && beforeDispatchBusy.has(error.code)
+    if (env && (confirmedBusy || (res.status >= 400 && res.status < 500)))
       return { kind: 'not_applied', code: error.code, denied }
   } catch (error) {
     if (error instanceof ReadFailure && error.status === 403) denied = true
@@ -174,6 +177,6 @@ export function commandDisposition(
     signal
   )
 }
-export function lookupDisposition(owner: BrowserOwner, pending: Pending, signal?: AbortSignal) {
-  return disposition(owner, pending, undefined, signal)
+export function lookupDisposition(owner: BrowserOwner, original: ReceiptIdentity, signal?: AbortSignal) {
+  return disposition(owner, original, undefined, signal)
 }

@@ -156,6 +156,11 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   let lostCode = 0
   let withheldReceipt = true
   let takeoverPosts = 0
+  let cleanupId = ''
+  let cleanupCode = 0
+  let cleanupPosts = 0
+  let dropCleanupResponse = false
+  let withheldCleanupReceipt = true
   let recoveredCleanup = false
   const runtime = (await read(computer + '/runtime')).runtime
   expect(runtime).toMatchObject({
@@ -183,11 +188,23 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
       route => withheldReceipt ? route.abort('failed') : route.continue()
     )
     await page.route(
+      url => !!cleanupId && url.pathname === computer + '/commands/' + cleanupId,
+      route => withheldCleanupReceipt ? route.abort('failed') : route.continue()
+    )
+    await page.route(
       url => url.pathname === computer + '/commands',
       async route => {
         const body = route.request().postDataJSON()
         if (body?.command?.operation === 'start')
           expect(body.command.expected_runtime).toBe(runtime.qualification)
+        if (body?.command?.operation === 'cancel' && dropCleanupResponse) {
+          cleanupPosts++
+          cleanupId = body.command_id
+          const response = await route.fetch()
+          cleanupCode = response.status()
+          if (cleanupCode !== 200) return route.fulfill({ response })
+          return route.abort('failed')
+        }
         if (body?.command?.operation !== 'takeover') return route.continue()
         takeoverPosts++
         takeoverId = body.command_id
@@ -200,18 +217,18 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
     const runStatus = (text: string) => panel.getByRole('status').filter({ hasText: text })
     const ownerControl = runStatus('Owner control confirmed')
     const cleanupRequired = runStatus('Cleanup required')
-    const startAndTakeOver = async (cutCleanup = false) => {
+    const startAndTakeOver = async (cutCleanup = false, startLabel = 'Start sandbox run') => {
       takeoverId = ''
       lostCode = 0
       withheldReceipt = true
       writeFileSync(gate, '')
-      await control('Start sandbox run').click()
+      await control(startLabel).click()
       await expect(runStatus('Executing')).toBeVisible({ timeout: 25_000 })
       await waitForBrowser()
       if (cutCleanup) writeFileSync(cleanupCut, '', { flag: 'wx' })
       await control('Take over').click()
       await expect(control('Check original receipt')).toBeEnabled({ timeout: 25_000 })
-      await expect(panel.getByText(/command result is unknown/)).toBeVisible()
+      await expect(panel.getByText('The takeover result is unknown. Check the original receipt.')).toBeVisible()
       withheldReceipt = false
       const lookup = page.waitForResponse(response =>
         new URL(response.url()).pathname === computer + '/commands/' + takeoverId && response.ok()
@@ -232,18 +249,34 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
     if (await cleanupRequired.isVisible()) {
       const firstTakeover = takeoverId
       const blocked = (await read(computer)).run
-      expect(blocked).toMatchObject({ status: 'cleanup_required', reason: 'cleanup_unconfirmed' })
+      expect(blocked).toMatchObject({ status: 'cleanup_required', mode: 'agent' })
+      if (mobile) {
+        expect(blocked.reason).toBe('cleanup_unconfirmed')
+        expect((await read(computer + '/runtime')).run.reason).toBe('scratch_cleanup_unconfirmed')
+        await expect(panel.getByText(/^Job stop confirmed\. Scratch cleanup is unconfirmed\./)).toBeVisible()
+      }
+      await expect(panel.getByText('Takeover request saved.')).toBeVisible()
       await expect(panel.getByLabel('Report draft', { exact: true })).toHaveCount(0)
       await expect(control('Start sandbox run')).toHaveCount(0)
       await info.attach('worksheet-cleanup-required', { body: await panel.screenshot(), contentType: 'image/png' })
-      const cleanup = page.waitForResponse(response =>
-        new URL(response.url()).pathname === computer + '/commands' &&
-        response.request().method() === 'POST' &&
-        response.request().postDataJSON()?.command?.operation === 'cancel'
+      dropCleanupResponse = true
+      await control('Retry cleanup and cancel run').click()
+      const checkCleanup = control('Check cancellation receipt')
+      await expect(checkCleanup).toBeEnabled({ timeout: 25_000 })
+      await expect(panel.getByText('The cancellation result is unknown. Check the original receipt.')).toBeVisible()
+      await expect(panel.getByLabel('Report draft', { exact: true })).toHaveCount(0)
+      expect(cleanupCode).toBe(200)
+      withheldCleanupReceipt = false
+      const cleanupLookup = page.waitForResponse(response =>
+        new URL(response.url()).pathname === computer + '/commands/' + cleanupId && response.ok()
       )
-      await control('Retry cleanup').click()
-      const disposition = await cleanup
-      expect(disposition.ok(), await disposition.text()).toBeTruthy()
+      await checkCleanup.click()
+      expect(await (await cleanupLookup).json()).toMatchObject({
+        command_id: cleanupId, run_id: blocked.run_id, operation: 'cancel',
+      })
+      await expect(checkCleanup).toHaveCount(0)
+      expect(cleanupPosts).toBe(1)
+      dropCleanupResponse = false
       await expect(runStatus('Cancelled')).toBeVisible({ timeout: 30_000 })
       expect((await read(computer)).run).toMatchObject({ run_id: blocked.run_id, status: 'cancelled', artifact: null })
       expect(await read(computer + '/commands/' + firstTakeover)).toMatchObject({
@@ -252,7 +285,7 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
       expect(takeoverPosts).toBe(1)
       console.log(JSON.stringify({ project: info.project.name, cleanup: 'original run cancelled without repeating takeover' }))
       recoveredCleanup = true
-      await startAndTakeOver()
+      await startAndTakeOver(false, 'Start a new worksheet')
       expect((await read(computer + '/commands/' + takeoverId)).run_id).not.toBe(blocked.run_id)
     }
     await expect(ownerControl).toBeVisible({ timeout: 25_000 })

@@ -13,7 +13,7 @@ import type {
 } from '@/contracts/generated/api'
 import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
 import { stageResponsibilityDraft } from '@/lib/responsibility-draft'
-import { listPending } from '@/features/responsibilities/pending'
+import { listPending, remember } from '@/features/responsibilities/pending'
 import en from '@/locales/en/app.json'
 import zh from '@/locales/zh/app.json'
 import de from '@/locales/de/app.json'
@@ -26,9 +26,11 @@ import {
   change,
   commandId,
   detail,
+  epoch,
   owner,
   parentId,
   receipt,
+  requestId,
   snapshot,
   stamp,
 } from './fixtures/responsibilities'
@@ -113,6 +115,7 @@ function history(reason: string, seq: number): SchemaHistoryEntry {
 type Reply = 'applied' | 'rejected' | 'unknown'
 function server(initial: SchemaResponsibilityDetail | null = null, reply: Reply = 'applied') {
   let current = initial
+  let original: SchemaCommandResult | null = null
   const posts: SchemaCommandEnvelope[] = []
   const calls: { url: string; method: string }[] = []
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -195,7 +198,10 @@ function server(initial: SchemaResponsibilityDetail | null = null, reply: Reply 
         scope_version: current.scope.scope_version,
       } satisfies SchemaCommandResult)
     }
-    if (url.includes('/commands/')) return new Response('still offline', { status: 503 })
+    if (url.includes('/commands/')) return original
+      ? Response.json(original)
+      : new Response('still offline', { status: 503 })
+    if (url.includes('/inbox')) return Response.json({ read_only: false, items: [], has_more: false, next_after: null })
     if (url.includes('/responsibilities/' + parentId) && current) return Response.json(current)
     throw Error('Unexpected lifecycle request: ' + method + ' ' + url)
   })
@@ -206,6 +212,9 @@ function server(initial: SchemaResponsibilityDetail | null = null, reply: Reply 
     fetch,
     replace(value: SchemaResponsibilityDetail) {
       current = value
+    },
+    original(value: SchemaCommandResult) {
+      original = value
     },
   }
 }
@@ -273,6 +282,10 @@ it.each(Object.keys(dictionaries))(
       'draftUnavailable', 'sourceConversation', 'replyReference', 'trackingOnly', 'trackingReviewDescription',
       'trackingWindow', 'checkingAcceptance', 'trackingAccepted', 'returnConversation', 'activityView',
       'outputsView', 'overviewView', 'toolsView', 'detailNavigation', 'outputsUnavailable', 'updatedAt',
+      'ownerAccount', 'sourceNewConversation', 'submittingAcceptance', 'acceptanceUnknown',
+      'openAccepted', 'openOriginalReceipt', 'originalReceiptConfirmed', 'checkingWorkspaceAccess',
+      'accessCheckFailed', 'accessDeniedTitle', 'accessDeniedDescription',
+      'sourceReadFailed', 'nextTrackingAction', 'legacyReceipt',
     ].map(key => 'responsibilities.' + key)
     const entries = dictionaries[locale]
     expect(
@@ -361,6 +374,7 @@ it('opens an explicit Coworker reference without a write or persisted draft and 
   const view = page()
   const dialog = await screen.findByRole('dialog', { name: text('responsibilities.formTitle') })
   expect(window.location.search).toBe('?dt_workspace=ws_test')
+  expect(within(dialog).getByText('Owner account alice')).toBeVisible()
   expect(within(dialog).getByText('The selected coworker reply')).toBeInTheDocument()
   expect(within(dialog).getByLabelText(text('responsibilities.outcomeLabel'))).toHaveValue('')
   expect(http.posts).toHaveLength(0)
@@ -375,6 +389,181 @@ it('opens an explicit Coworker reference without a write or persisted draft and 
   expect(JSON.stringify(sessionStorage)).not.toContain('A reading conversation')
   expect(screen.queryByRole('dialog')).toBeNull()
   view.unmount()
+})
+
+it('names an untitled new Coworker conversation in its blank review', async () => {
+  window.history.replaceState(null, '', '/chat?dt_workspace=ws_test')
+  const href = stageResponsibilityDraft(
+    { principal: owner.principal, workspace: owner.workspace, proof: owner.reviewedContext! },
+    { sessionId: null },
+  )!
+  window.history.replaceState(null, '', href)
+  const http = server()
+  page()
+  const dialog = await screen.findByRole('dialog', { name: text('responsibilities.formTitle') })
+  expect(within(dialog).getByText('New conversation (no title)')).toBeVisible()
+  expect(within(dialog).getByRole('textbox', { name: text('responsibilities.outcomeLabel') })).toHaveValue('')
+  expect(http.posts).toHaveLength(0)
+})
+
+it('discards an open draft on same-route navigation and never restores its text', async () => {
+  const http = server()
+  const view = page()
+  const open = await screen.findByRole('button', { name: text('responsibilities.new') })
+  await waitFor(() => expect(open).toBeEnabled())
+  fireEvent.click(open)
+  fireEvent.change(screen.getByLabelText(text('responsibilities.titleLabel')), { target: { value: 'Private draft title' } })
+  const navigate = (href: string) => {
+    window.history.replaceState(null, '', href)
+    view.rerender(<I18nextProvider i18n={language}><ResponsibilitiesRoute /></I18nextProvider>)
+  }
+  navigate('/responsibilities?view=inbox&dt_workspace=ws_test')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  navigate('/responsibilities?dt_workspace=ws_test')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(http.posts).toHaveLength(0)
+})
+
+it('links a recovered admission to the canonical parent without submitting again', async () => {
+  const saved = detail().scope
+  remember(owner, {
+    protocol_version: '1.0',
+    command_id: commandId,
+    command: {
+      operation: 'admit',
+      request_id: requestId,
+      accept_tracking: true,
+      scope: { title: saved.title, outcome: saved.outcome, completion_criteria: saved.completion_criteria, execution_policy: 'tracking_only' },
+    },
+  }, epoch)
+  const http = server(detail())
+  http.original(receipt())
+  page()
+  const link = await screen.findByRole('link', { name: 'Open accepted responsibility' })
+  expect(link).toHaveAttribute('href', '/responsibilities?responsibility=' + parentId + '&view=overview&dt_workspace=ws_test')
+  expect(http.calls.filter(call => call.url.includes('/commands/')).map(call => call.url)).toEqual([
+    '/api/responsibilities/v1/commands/' + commandId + '?dt_workspace=ws_test',
+  ])
+  expect(http.posts).toHaveLength(0)
+  expect(listPending(owner, epoch)).toHaveLength(0)
+})
+
+it('rechecks the exact source conversation before returning from the accepted parent', async () => {
+  window.history.replaceState(null, '', '/chat/session_a?dt_workspace=ws_test')
+  const href = stageResponsibilityDraft(
+    { principal: owner.principal, workspace: owner.workspace, proof: owner.reviewedContext! },
+    { sessionId: 'session_a', title: 'Reading conversation' },
+  )!
+  window.history.replaceState(null, '', href)
+  const http = server()
+  const original = http.fetch.getMockImplementation()!
+  let sessionWorkspace = 'moved_workspace'
+  const conversationReads: string[] = []
+  http.fetch.mockImplementation(async (input, init) => {
+    const url = String(input)
+    if (url.includes('/api/sessions/session_a')) {
+      conversationReads.push(url)
+      expect(init?.method ?? 'GET').toBe('GET')
+      return Response.json({ session_id: 'session_a', content_workspace_id: sessionWorkspace })
+    }
+    return original(input, init)
+  })
+  const view = page()
+  const dialog = await screen.findByRole('dialog', { name: text('responsibilities.formTitle') })
+  fillDraft()
+  fireEvent.click(within(dialog).getByRole('button', { name: text('responsibilities.accept') }))
+  const detailPath = '/responsibilities?responsibility=' + parentId + '&view=overview&dt_workspace=ws_test'
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith(detailPath))
+  window.history.replaceState(null, '', detailPath)
+  view.rerender(<I18nextProvider i18n={language}><ResponsibilitiesRoute /></I18nextProvider>)
+  const source = await screen.findByRole('link', { name: text('responsibilities.returnConversation') })
+  fireEvent.click(source)
+  expect(await screen.findByText(text('responsibilities.sourceReadFailed'))).toBeVisible()
+  expect(navigation.push).not.toHaveBeenCalledWith('/chat/session_a?dt_workspace=ws_test')
+  sessionWorkspace = 'ws_test'
+  fireEvent.click(source)
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/chat/session_a?dt_workspace=ws_test'))
+  expect(conversationReads.map(url => new URL(url, window.location.origin).searchParams.get('dt_workspace'))).toEqual(['ws_test', 'ws_test'])
+  expect(http.posts).toHaveLength(1)
+})
+
+it('checks a settled original admission receipt from canonical activity history', async () => {
+  window.history.replaceState(null, '', '/responsibilities?responsibility=' + parentId + '&view=activity&dt_workspace=ws_test')
+  const http = server({ ...detail(), history: [history('tracking_accepted', 1)] })
+  http.original({ ...receipt(), transition_ids: [1] })
+  page()
+  const check = await screen.findByRole('button', { name: 'Open original receipt' })
+  expect(http.calls.some(call => call.url.includes('/commands/'))).toBe(false)
+  fireEvent.click(check)
+  expect(await screen.findByText(commandId)).toBeVisible()
+  expect(http.calls.filter(call => call.url.includes('/commands/'))).toHaveLength(1)
+  expect(http.posts).toHaveLength(0)
+})
+
+it('restores the list row and scroll only after a fresh scoped snapshot on return', async () => {
+  const initial = detail()
+  const http = server(initial)
+  const view = page()
+  const name = language.t('responsibilities.openDetail', { title: initial.scope.title })
+  const row = await screen.findByRole('link', { name })
+  const scroller = row.closest<HTMLElement>('[data-feature-page]')!
+  scroller.scrollTop = 80
+  const navigate = (href: string) => {
+    window.history.replaceState(null, '', href)
+    view.rerender(<I18nextProvider i18n={language}><ResponsibilitiesRoute /></I18nextProvider>)
+  }
+  // The route is committed below, as in the existing test router.
+  document.addEventListener('click', event => event.preventDefault(), { once: true })
+  fireEvent.click(row)
+  navigate(row.getAttribute('href')!)
+  await screen.findByRole('heading', { name: initial.scope.title })
+  const savedFetch = http.fetch.getMockImplementation()!
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const snapshotsBefore = http.calls.filter(call => call.url.includes('/snapshot')).length
+  http.fetch.mockImplementation(async (input, init) => {
+    if (String(input).includes('/snapshot')) await held
+    return savedFetch(input, init)
+  })
+  scroller.scrollTop = 0
+  navigate('/responsibilities?dt_workspace=ws_test')
+  expect(screen.getByRole('link', { name })).not.toHaveFocus()
+  expect(scroller.scrollTop).toBe(0)
+  release()
+  await waitFor(() => expect(screen.getByRole('link', { name })).toHaveFocus())
+  expect(scroller.scrollTop).toBe(80)
+  expect(http.calls.filter(call => call.url.includes('/snapshot'))).toHaveLength(snapshotsBefore + 1)
+})
+
+it('distinguishes submitting, checking and an unresolved original acceptance', async () => {
+  const http = server(null, 'unknown')
+  const standard = http.fetch.getMockImplementation()!
+  let finishSubmit!: () => void
+  let finishLookup!: () => void
+  const submitting = new Promise<void>(resolve => { finishSubmit = resolve })
+  const checking = new Promise<void>(resolve => { finishLookup = resolve })
+  http.fetch.mockImplementation(async (input, init) => {
+    if (init?.method === 'POST') await submitting
+    if (String(input).includes('/commands/')) await checking
+    return standard(input, init)
+  })
+  page()
+  const open = await screen.findByRole('button', { name: text('responsibilities.new') })
+  await waitFor(() => expect(open).toBeEnabled())
+  fireEvent.click(open)
+  const dialog = screen.getByRole('dialog')
+  fillDraft()
+  const accept = within(dialog).getByRole('button', { name: text('responsibilities.accept') })
+  fireEvent.click(accept)
+  expect(within(dialog).getByText('Submitting acceptance')).toBeVisible()
+  expect(accept).toBeDisabled()
+  finishSubmit()
+  expect(await within(dialog).findByText('Checking acceptance')).toBeVisible()
+  finishLookup()
+  expect(await within(dialog).findByText('Acceptance receipt still unknown')).toBeVisible()
+  expect(accept).toBeDisabled()
+  expect(http.posts).toHaveLength(1)
+  expect(listPending(owner, epoch)[0].command_id).toBe(http.posts[0].command_id)
 })
 
 it('renders the waiting blocker, immutable accepted scope, version labels, and distinct history entries', async () => {
@@ -585,7 +774,7 @@ it.each(['rejected', 'unknown'] as const)(
     ).toHaveValue('Summarize ideas')
     expect(h.posts).toHaveLength(1)
     if (reply === 'unknown') {
-      expect(listPending(owner)).toHaveLength(1)
+      expect(listPending(owner, epoch)).toHaveLength(1)
       expect(
         within(dialog).getByRole('button', { name: text('responsibilities.saveRevision') })
       ).toBeDisabled()
@@ -603,7 +792,7 @@ it.each(['rejected', 'unknown'] as const)(
           .every(call => call.url.includes(h.posts[0].command_id))
       ).toBe(true)
       expect(h.posts).toHaveLength(1)
-    } else expect(listPending(owner)).toEqual([])
+    } else expect(listPending(owner, epoch)).toEqual([])
   }
 )
 
@@ -622,7 +811,7 @@ it.each(['disabled', 'unknown', 'unverified'] as const)(
     })
     vi.stubGlobal('fetch', fetch)
     page()
-    await screen.findByRole('heading', { name: text('responsibilities.unavailableTitle') })
+    await screen.findByRole('heading', { name: mode === 'unknown' ? 'Could not check access' : text('responsibilities.unavailableTitle') })
     expect(
       screen.getByText(
         text(
@@ -639,6 +828,22 @@ it.each(['disabled', 'unknown', 'unverified'] as const)(
     expect(Feed.all).toHaveLength(0)
   }
 )
+
+it('keeps an exhausted native availability busy response distinct from confirmed unavailability', async () => {
+  const fetch = vi.fn(async () => Response.json({
+    ...availability,
+    available: false,
+    tracking_supported: false,
+    reason: 'queue_expired',
+  }))
+  vi.stubGlobal('fetch', fetch)
+  page()
+  await screen.findByRole('heading', { name: 'Could not check access' })
+  expect(screen.queryByRole('heading', { name: text('responsibilities.unavailableTitle') })).toBeNull()
+  expect(screen.getByRole('button', { name: text('responsibilities.retryRead') })).toBeEnabled()
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(Feed.all).toHaveLength(0)
+})
 
 it.each([1, 20])('preserves every criterion on a title-only revision of %i items', async count => {
   const initial = detail()
@@ -744,8 +949,8 @@ it('closes a reviewed draft on account mismatch before a local account notificat
   fillDraft()
   sessionAccount = 'bob'
   fireEvent.click(screen.getByRole('button', { name: text('responsibilities.accept') }))
-  await screen.findByRole('heading', { name: text('responsibilities.unavailableTitle') })
+  await screen.findByRole('heading', { name: text('responsibilities.accessDeniedTitle') })
   expect(observed).toEqual(['bob'])
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(listPending({ ...owner, workspace: '' })).toEqual([])
+  expect(listPending({ ...owner, workspace: '' }, epoch)).toEqual([])
 })

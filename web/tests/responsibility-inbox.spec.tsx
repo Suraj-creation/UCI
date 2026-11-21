@@ -14,7 +14,7 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-function page(pending: Lifecycle['pending'] = [], initialFilter: 'decisions' | 'results' = 'decisions') {
+function page(pending: Lifecycle['pending'] = [], initialFilter: 'decisions' | 'results' | 'reconciliation' = 'decisions') {
   const gate = { owner, availability, current: () => true }
   const lifecycle = { cut: { ...snapshot(1), records: [summary(1)] }, readCurrent: true, pending, recover, busy: false, storageFailed: false }
   render(<Inbox gate={gate} lifecycle={lifecycle} initialFilter={initialFilter} />)
@@ -70,6 +70,21 @@ it('recovers the exact saved lifecycle receipt through the existing controller',
   fireEvent.click(screen.getByRole('button', { name: 'responsibilitiesInbox.reconciliation' }))
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'responsibilities.checkReceipt' })))
   expect(recover).toHaveBeenCalledExactlyOnceWith(uuid(55))
+})
+
+it('reads the durable unknown attempt with empty browser storage and links only the original operation', async () => {
+  fetch.mockResolvedValue(Response.json({ read_only: false, has_more: false, next_after: null, items: [{
+    kind: 'reconciliation', responsibility_id: parentId, scope_version: 1, available_at: new Date().toISOString(),
+    intent_id: uuid(50), action_id: uuid(51), approval_id: uuid(52), attempt_id: uuid(53),
+    outcome: 'unknown', usage_state: 'unknown', stop_state: 'unknown', operation: 'document.update',
+  }] }))
+  page([], 'reconciliation')
+  const link = await screen.findByRole('link', { name: 'responsibilitiesInbox.viewOperation' })
+  expect(link).toHaveAttribute('href', expect.stringContaining('view=reconcile'))
+  expect(link).toHaveAttribute('href', expect.stringContaining('action=' + uuid(51) + '&approval=' + uuid(52) + '&attempt=' + uuid(53)))
+  expect(fetch.mock.calls[0][0]).toContain('/inbox?filter=reconciliation&dt_workspace=ws_test')
+  expect(fetch.mock.calls.every(call => call[1]?.method === 'GET')).toBe(true)
+  expect(recover).not.toHaveBeenCalled()
 })
 
 it('returns to the first filtered page when the server refuses a stale anchor', async () => {

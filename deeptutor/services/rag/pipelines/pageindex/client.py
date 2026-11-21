@@ -30,7 +30,7 @@ def _prefixed_model(prefix: str, model: str) -> str:
 
 
 def resolve_oss_sdk_config() -> tuple[str, dict[str, Any]]:
-    """Translate DeepTutor's active LLM into PageIndex's indexing lane."""
+    """Translate AVEN's active LLM into PageIndex's indexing lane."""
     from deeptutor.services.config import resolve_llm_runtime_config
 
     cfg = resolve_llm_runtime_config()
@@ -95,7 +95,7 @@ def resolve_oss_sdk_config() -> tuple[str, dict[str, Any]]:
 
 
 class PageIndexClient:
-    """Small async facade used by the DeepTutor RAG lifecycle."""
+    """Small async facade used by the AVEN RAG lifecycle."""
 
     def __init__(self, sdk_client: Any) -> None:
         self.sdk_client = sdk_client

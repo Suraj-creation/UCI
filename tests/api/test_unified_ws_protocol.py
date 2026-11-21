@@ -21,6 +21,60 @@ class _Turns:
         return {"turn_id": "turn-1", "status": "recovering", "owner_id": "worker-b"}
 
 
+def test_invalid_derived_start_preserves_its_submission_and_purpose(protocol_client):
+    client, _turns = protocol_client
+    with client.websocket_connect("/ws") as socket:
+        socket.send_json(
+            {
+                "type": "start_turn",
+                "protocol_version": "2.0",
+                "content": "",
+                "session_id": "source",
+                "client_submission_id": "derived-invalid",
+                "persist_user_message": False,
+                "explanation_request": {"invalid": True},
+            }
+        )
+        event = socket.receive_json()
+    assert event["type"] == "protocol_error"
+    assert event["execution_kind"] == "explanation_narration"
+    assert event["client_submission_id"] == "derived-invalid"
+
+
+def test_derived_source_rejection_is_a_scoped_protocol_error(protocol_client):
+    client, turns = protocol_client
+
+    async def rejected(_payload):
+        raise ValueError("Narration source revision changed")
+
+    turns.start_turn = rejected
+    with client.websocket_connect("/ws") as socket:
+        socket.send_json(
+            {
+                "type": "start_turn",
+                "protocol_version": "2.0",
+                "content": "",
+                "session_id": "source",
+                "client_submission_id": "derived-rejected",
+                "persist_user_message": False,
+                "explanation_request": {
+                    "source_message_id": 2,
+                    "source_revision": "a" * 64,
+                    "unit_id": "0-abcd1234",
+                    "unit_hash": "b" * 64,
+                    "branch_leaf_message_id": 2,
+                    "question_message_id": 1,
+                    "language": "en",
+                },
+            }
+        )
+        event = socket.receive_json()
+    assert event["type"] == "protocol_error"
+    assert event["execution_kind"] == "explanation_narration"
+    assert event["client_submission_id"] == "derived-rejected"
+    assert event["turn_id"] == ""
+
+
 @pytest.fixture
 def protocol_client(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, _Turns]:
     turns = _Turns()
@@ -114,3 +168,95 @@ def test_ws_requires_command_ids_for_retryable_mutations(protocol_client) -> Non
     assert frame["error_code"] == "invalid_command"
     assert frame["protocol_version"] == "2.0"
     assert turns.cancelled == []
+
+
+def test_ws_reports_named_retryable_admission_conflict(protocol_client) -> None:
+    from deeptutor.services.session.protocol import ActiveTurnConflict
+
+    client, turns = protocol_client
+
+    async def busy(_payload):
+        raise ActiveTurnConflict("Conversation is busy", turn_id="older-turn")
+
+    turns.start_turn = busy
+    with client.websocket_connect("/ws") as socket:
+        socket.send_json(
+            {
+                "type": "start_turn",
+                "content": "Newest question",
+                "session_id": "session-1",
+                "client_submission_id": "newest",
+                "explanation_intent": {
+                    "experience_id": "experience",
+                    "intent_id": "newest",
+                    "epoch": 2,
+                },
+                "protocol_version": "2.0",
+            }
+        )
+        frame = socket.receive_json()
+    assert frame["error_code"] == "active_turn_conflict"
+    assert frame["retryable"] is True
+    assert frame["session_id"] == "session-1"
+    assert frame["client_submission_id"] == "newest"
+
+
+def test_ws_keeps_legacy_busy_error_code_without_guarded_opt_in(protocol_client) -> None:
+    from deeptutor.services.session.protocol import ActiveTurnConflict
+
+    client, turns = protocol_client
+
+    async def busy(_payload):
+        raise ActiveTurnConflict("Conversation is busy", turn_id="older-turn")
+
+    turns.start_turn = busy
+    with client.websocket_connect("/ws") as socket:
+        socket.send_json(
+            {
+                "type": "start_turn",
+                "content": "Ordinary question",
+                "client_submission_id": "legacy",
+                "protocol_version": "2.0",
+            }
+        )
+        frame = socket.receive_json()
+    assert frame["error_code"] == "start_turn_rejected"
+    assert frame["retryable"] is True
+
+
+def test_ws_reports_scoped_derived_busy_without_claiming_admission(protocol_client) -> None:
+    from deeptutor.services.session.protocol import ActiveTurnConflict
+
+    client, turns = protocol_client
+
+    async def busy(_payload):
+        raise ActiveTurnConflict("Completed source owner is still tearing down")
+
+    turns.start_turn = busy
+    with client.websocket_connect("/ws") as socket:
+        socket.send_json(
+            {
+                "type": "start_turn",
+                "protocol_version": "2.0",
+                "content": "",
+                "session_id": "source",
+                "client_submission_id": "derived-busy",
+                "persist_user_message": False,
+                "explanation_request": {
+                    "source_message_id": 2,
+                    "source_revision": "a" * 64,
+                    "unit_id": "0-abcd1234",
+                    "unit_hash": "b" * 64,
+                    "branch_leaf_message_id": 2,
+                    "question_message_id": 1,
+                    "language": "en",
+                },
+            }
+        )
+        frame = socket.receive_json()
+    assert frame["error_code"] == "active_turn_conflict"
+    assert frame["retryable"] is True
+    assert frame["client_submission_id"] == "derived-busy"
+    assert frame["session_id"] == "source"
+    assert frame["execution_kind"] == "explanation_narration"
+    assert frame["turn_id"] == ""

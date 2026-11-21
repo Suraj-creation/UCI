@@ -22,7 +22,7 @@ from .effects_models import (
 )
 from .effects_schema import EFFECT_PAYLOADS, EFFECT_RECORDS
 from .handoff_models import HandoffParentCut
-from .inbox_models import InboxDecision
+from .inbox_models import InboxDecision, InboxReconciliation
 from .models import MAX_INTEGER
 
 INTENT = ("intent_id", "account_id", "workspace_id", "responsibility_id", "request_id", "request_fingerprint",
@@ -774,12 +774,10 @@ class EffectStore:
             "owner", "owner", lookup_id, self._now())
         return True
 
-    def inbox_decisions(self, actor, limit, *, after=None):
+    def _pending_review_query(self, actor):
         now = _date(self._now())
-        if now >= _date(self.profile_expiry):
-            if after is not None:
-                raise self._error("inbox_cursor_stale")
-            return []
+        if now >= _date(self.profile_expiry) or getattr(actor.trusted_scope, "archived", False):
+            return None
         linked = "EXISTS(SELECT 1 FROM n6_effect_links n WHERE n.intent_id=i.intent_id)" if self._notice_refusal else "0"
         query = f"""SELECT i.responsibility_id,r.scope_version,i.intent_id,a.action_id,
                 p.approval_id,p.review_revision,p.created_at,p.expires_at,{linked},
@@ -797,11 +795,33 @@ class EffectStore:
                 AND p.parent_control_version=r.control_version AND p.permission_version=g.version
                 AND g.forward_active=1 AND g.scope_version=r.scope_version
                 AND NOT EXISTS(SELECT 1 FROM effect_attempts t WHERE t.intent_id=i.intent_id)"""
-        params = (actor.principal_id, actor.workspace_id, now.isoformat())
+        return query, (actor.principal_id, actor.workspace_id, now.isoformat())
+
+    def _review_notice_current(self, intent_id, is_linked):
+        return not is_linked or self._notice_refusal(intent_id) is None
+
+    def pending_review_available(self, actor, detail):
+        if detail.historical or detail.approval is None or detail.approval.status != "pending":
+            return False
+        pending = self._pending_review_query(actor)
+        if pending is None:
+            return False
+        query, params = pending
+        rows = self._run(query + " AND i.responsibility_id=? AND p.approval_id=?",
+                         (*params, detail.responsibility_id, detail.approval.approval_id))
+        return bool(rows and self._review_notice_current(rows[0][2], rows[0][8]))
+
+    def inbox_decisions(self, actor, limit, *, after=None):
+        pending = self._pending_review_query(actor)
+        if pending is None:
+            if after is not None:
+                raise self._error("inbox_cursor_stale")
+            return []
+        query, params = pending
         seek = None
         if after is not None:
             anchor = self._run(query + " AND p.approval_id=?", (*params, after))
-            if not anchor or (anchor[0][8] and self._notice_refusal(anchor[0][2])):
+            if not anchor or not self._review_notice_current(anchor[0][2], anchor[0][8]):
                 raise self._error("inbox_cursor_stale")
             seek = (anchor[0][7], after)
 
@@ -811,7 +831,7 @@ class EffectStore:
                 + " ORDER BY p.expires_at,p.approval_id LIMIT ?", (*params, *(seek or ()), limit))
             for (rid, scope, intent, action, approval, revision, created, expires, is_linked,
                  operation, target, audience) in page:
-                if is_linked and self._notice_refusal(intent):
+                if not self._review_notice_current(intent, is_linked):
                     continue
                 decisions.append(InboxDecision(kind="decision", responsibility_id=rid, scope_version=scope, intent_id=intent,
                     action_id=action, approval_id=approval, review_revision=revision, available_at=created,
@@ -917,6 +937,37 @@ class EffectStore:
         intent = self.intent(key, intent_id[0][0])
         action = self.action(intent, action_id)
         return dict(self.approval(action["action_id"])) if action else None
+
+    def inbox_reconciliation(self, actor, limit, *, after=None, awaiting_completion=()):
+        """Project original attempts after observed completion or loss of its runner."""
+        query = """SELECT i.responsibility_id, p.parent_scope_version, i.intent_id,
+                          t.action_id, t.approval_id, t.attempt_id, t.admitted_at,
+                          json_extract(a.canonical_json,'$.operation'), t.outcome, t.usage_state, t.stop_state
+                   FROM effect_attempts t
+                   JOIN effect_intents i ON i.intent_id=t.intent_id
+                   JOIN effect_actions a ON a.action_id=t.action_id AND a.intent_id=i.intent_id
+                   JOIN effect_approvals p ON p.approval_id=t.approval_id AND p.action_id=t.action_id
+                   WHERE i.account_id=? AND i.workspace_id=?
+                       AND (t.outcome IN ('unknown','conflicted') OR t.usage_state<>'final' OR t.stop_state<>'stopped')"""
+        params = (actor.principal_id, actor.workspace_id)
+        if awaiting_completion:
+            placeholders = ",".join("?" for _ in awaiting_completion)
+            query += f" AND t.attempt_id NOT IN ({placeholders})"
+            params = (*params, *awaiting_completion)
+        if after is not None:
+            anchor = self._run(query + " AND t.attempt_id=?", (*params, after))
+            if not anchor:
+                raise self._error("inbox_cursor_stale")
+            query += " AND (t.admitted_at,t.attempt_id)>(?,?)"
+            params = (*params, anchor[0][6], after)
+        rows = self._run(query + " ORDER BY t.admitted_at,t.attempt_id LIMIT ?", (*params, limit))
+        return [
+            InboxReconciliation(kind="reconciliation", responsibility_id=rid, scope_version=scope,
+                                intent_id=intent, action_id=action, approval_id=approval,
+                                attempt_id=attempt, available_at=admitted, operation=operation, outcome=outcome,
+                                usage_state=usage, stop_state=stop)
+            for rid, scope, intent, action, approval, attempt, admitted, operation, outcome, usage, stop in rows
+        ]
 
     def verify(self):
         # Authentication/identity checks are deliberately independent of mutable

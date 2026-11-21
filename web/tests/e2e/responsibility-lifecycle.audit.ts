@@ -323,7 +323,8 @@ test('retains native scoped tracking, receipts and feed across process restart',
     const id = accepted.record!.responsibility_id
     await ready(page.getByRole('heading', { name: title }), false)
     await ready(button('Pause tracking'))
-    await expect(page.getByRole('link', { name: 'View ' + title })).toContainText('Waiting for execution support')
+    const selectedDetail = page.getByRole('region', { name: 'Current scope', exact: true })
+    await expect(selectedDetail.getByRole('status').filter({ hasText: 'Waiting for execution support' })).toBeVisible()
     await capture('accepted')
 
     // Commit a real pause and lose only its acknowledgement. With driver
@@ -350,7 +351,7 @@ test('retains native scoped tracking, receipts and feed across process restart',
     log('original route pause frame', { originalFeed, ...pauseFrame()!, lookupStatus: firstLookup.status() })
     // The unknown command does not refresh the cut. Only the real route-owned
     // feed can publish its committed pause while the original lookup is down.
-    await expect(page.getByRole('link', { name: 'View ' + title })).toContainText('Paused', { timeout: 20_000 })
+    await expect(selectedDetail.getByRole('status').filter({ hasText: 'Paused' })).toBeVisible({ timeout: 20_000 })
     const pending = page.waitForResponse(r => new URL(r.url()).pathname === prefix + '/commands/' + lost && r.status() === 503)
     await page.reload({ waitUntil: 'domcontentloaded' })
     await pending

@@ -15,22 +15,22 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/rag/pipelines/graphrag/completion_adapter.py` | GraphRAG completion adapter with a strict JSON-object compatibility fallback. |
 | `deeptutor/services/rag/pipelines/graphrag/ingestion.py` | Turn raw KB files into plain-text input for GraphRAG. |
 | `deeptutor/services/rag/pipelines/graphrag/pandas_compat.py` | Scoped compatibility for stale Pandas/Arrow extension registrations. |
-| `deeptutor/services/rag/pipelines/graphrag/provider.py` | Resolve DeepTutor model bindings at the GraphRAG/LiteLLM boundary. |
+| `deeptutor/services/rag/pipelines/graphrag/provider.py` | Resolve AVEN model bindings at the GraphRAG/LiteLLM boundary. |
 | `deeptutor/services/rag/pipelines/lightrag/block_policy.py` | Versioned MinerU block policy for LightRAG indexing. |
 | `deeptutor/services/rag/pipelines/lightrag/cache_reuse.py` | Seed a rebuild with content-bound LightRAG indexing responses (#1577). |
 | `deeptutor/services/rag/pipelines/lightrag/indexing_policy.py` | Immutable model identity for native LightRAG indexing writes. |
-| `deeptutor/services/rag/pipelines/lightrag/ingress.py` | Freeze DeepTutor parse results into version-local LightRAG ingress bundles. |
-| `deeptutor/services/rag/pipelines/lightrag/parser.py` | LightRAG parser that consumes frozen DeepTutor ingress bundles. |
-| `deeptutor/services/rag/pipelines/lightrag/sidecar.py` | Map frozen DeepTutor MinerU blocks to LightRAG's public Sidecar IR. |
+| `deeptutor/services/rag/pipelines/lightrag/ingress.py` | Freeze AVEN parse results into version-local LightRAG ingress bundles. |
+| `deeptutor/services/rag/pipelines/lightrag/parser.py` | LightRAG parser that consumes frozen AVEN ingress bundles. |
+| `deeptutor/services/rag/pipelines/lightrag/sidecar.py` | Map frozen AVEN MinerU blocks to LightRAG's public Sidecar IR. |
 | `deeptutor/services/rag/pipelines/lightrag/worker.py` | Event-loop isolation helpers for local LightRAG indexing. |
 | `deeptutor/services/rag/pipelines/lightrag/write_lock.py` | One nonblocking writer per knowledge base, shared across worker processes. |
 | `deeptutor/services/rag/pipelines/llamaindex/document_loader.py` | Document loading for the LlamaIndex RAG pipeline. |
-| `deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py` | LlamaIndex embedding adapter backed by DeepTutor's embedding service. |
+| `deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py` | LlamaIndex embedding adapter backed by AVEN's embedding service. |
 | `deeptutor/services/rag/pipelines/llamaindex/ingestion.py` | LlamaIndex ingestion helpers. |
 
 ## Interface
 
-LlamaIndexDocumentLoader creates Document/ImageNode objects from shared parser output; ingestion builds transformations and inserts embedded nodes once. CustomEmbedding adapts the scoped DeepTutor embedding client and progress callbacks. GraphRAG ingestion writes plain text; completion adapter validates structured JSON and can retry compatibility without switching the active catalog. LightRAG freeze_document copies digest-verified immutable bundles; the parser loads only verified published bundles and sidecar mapping rejects lossy block conversions. IndexingPolicySnapshot freezes initiating user, role models, limits and embedding config; role access is revalidated at write admission. Worker-loop jobs bridge selected callbacks/awaitables to the service owner loop.
+LlamaIndexDocumentLoader creates Document/ImageNode objects from shared parser output; ingestion builds transformations and inserts embedded nodes once. CustomEmbedding adapts the scoped AVEN embedding client and progress callbacks. GraphRAG ingestion writes plain text; completion adapter validates structured JSON and can retry compatibility without switching the active catalog. LightRAG freeze_document copies digest-verified immutable bundles; the parser loads only verified published bundles and sidecar mapping rejects lossy block conversions. IndexingPolicySnapshot freezes initiating user, role models, limits and embedding config; role access is revalidated at write admission. Worker-loop jobs bridge selected callbacks/awaitables to the service owner loop.
 
 The following selectors identify implementation owners. Signatures retain source defaults and annotations; class entries identify construction/value boundaries.
 
@@ -40,13 +40,13 @@ The following selectors identify implementation owners. Signatures retain source
 - `async probe_configured_completion_model(profile_id: str, model_id: str) -> dict` — [deeptutor/services/rag/pipelines/graphrag/compatibility.py:probe_configured_completion_model]. Probe one configured model by ID while leaving the active catalog unchanged.
 - `async probe_active_completion_model() -> dict` — [deeptutor/services/rag/pipelines/graphrag/compatibility.py:probe_active_completion_model]. Probe the globally active chat model without changing catalog state.
 - `clear_capability_cache() -> None` — [deeptutor/services/rag/pipelines/graphrag/completion_adapter.py:clear_capability_cache]. Clear process-local compatibility discoveries; intended for deterministic tests.
-- `register_completion_adapter() -> None` — [deeptutor/services/rag/pipelines/graphrag/completion_adapter.py:register_completion_adapter]. Register DeepTutor's completion type through GraphRAG's public factory API.
+- `register_completion_adapter() -> None` — [deeptutor/services/rag/pipelines/graphrag/completion_adapter.py:register_completion_adapter]. Register AVEN's completion type through GraphRAG's public factory API.
 - `async prepare_input(file_paths: Iterable[str], root_dir: Path, *, source_for_input: dict[str, str] | None=None) -> int` — [deeptutor/services/rag/pipelines/graphrag/ingestion.py:prepare_input]. Write parsed text for each supported file into ``root_dir/input``.
 - `prepare_pandas_arrow_extensions() -> None` — [deeptutor/services/rag/pipelines/graphrag/pandas_compat.py:prepare_pandas_arrow_extensions]. Import Pandas Arrow extensions, repairing stale registry entries.
-- `resolve_completion_provider(llm_cfg: Any) -> str` — [deeptutor/services/rag/pipelines/graphrag/provider.py:resolve_completion_provider]. Map a resolved DeepTutor provider to the narrow LiteLLM transport GraphRAG needs.
+- `resolve_completion_provider(llm_cfg: Any) -> str` — [deeptutor/services/rag/pipelines/graphrag/provider.py:resolve_completion_provider]. Map a resolved AVEN provider to the narrow LiteLLM transport GraphRAG needs.
 - `resolve_completion_model(llm_cfg: Any) -> str` — [deeptutor/services/rag/pipelines/graphrag/provider.py:resolve_completion_model]. Return the model identifier expected by the selected LiteLLM transport.
 - `resolve_completion_call_args(llm_cfg: Any) -> dict[str, Any]` — [deeptutor/services/rag/pipelines/graphrag/provider.py:resolve_completion_call_args]. Return the request options shared by GraphRAG probes and indexing.
-- `resolve_persisted_completion_provider(model_config: Any) -> str` — [deeptutor/services/rag/pipelines/graphrag/provider.py:resolve_persisted_completion_provider]. Recover a provider for old DeepTutor GraphRAG settings without rewriting them.
+- `resolve_persisted_completion_provider(model_config: Any) -> str` — [deeptutor/services/rag/pipelines/graphrag/provider.py:resolve_persisted_completion_provider]. Recover a provider for old AVEN GraphRAG settings without rewriting them.
 - `BlockPolicyDecision` — [deeptutor/services/rag/pipelines/lightrag/block_policy.py:BlockPolicyDecision]. Sanitized policy outcome plus an independent list for indexing.
 - `prepare_content_list(blocks: list[dict[str, Any]], *, engine: str, source_hash: str, parser_signature: str) -> BlockPolicyDecision` — [deeptutor/services/rag/pipelines/lightrag/block_policy.py:prepare_content_list]. Derive the indexable content list without mutating parser-owned blocks.
 - `write_decision_ledger(working_dir: Path, document_id: str, ledger: dict[str, Any], *, attempt_id: str | None=None) -> Path` — [deeptutor/services/rag/pipelines/lightrag/block_policy.py:write_decision_ledger]. Persist the accepted decision that corresponds to the current index.
@@ -94,13 +94,13 @@ The following selectors identify implementation owners. Signatures retain source
 - `LlamaIndexDocumentLoader` — [deeptutor/services/rag/pipelines/llamaindex/document_loader.py:LlamaIndexDocumentLoader]. Convert source files into LlamaIndex ``Document`` / ``ImageNode`` objects.
 - `LlamaIndexDocumentLoader.__init__(self, logger=None, image_concurrency: int=6) -> None` — [deeptutor/services/rag/pipelines/llamaindex/document_loader.py:LlamaIndexDocumentLoader.__init__].
 - `async LlamaIndexDocumentLoader.load(self, file_paths: Iterable[str], image_progress_callback: Callable[[int, int], None] | None=None, *, kb_dir: Path | None=None, visual_candidates: list[VisualAssetCandidate] | None=None) -> list[Any]` — [deeptutor/services/rag/pipelines/llamaindex/document_loader.py:LlamaIndexDocumentLoader.load].
-- `CustomEmbedding` (BaseEmbedding) — [deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py:CustomEmbedding]. Custom LlamaIndex embedding adapter for DeepTutor embedding providers.
+- `CustomEmbedding` (BaseEmbedding) — [deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py:CustomEmbedding]. Custom LlamaIndex embedding adapter for AVEN embedding providers.
 - `CustomEmbedding.__init__(self, **kwargs)` — [deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py:CustomEmbedding.__init__].
 - `current_embedding()` — [deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py:current_embedding].
-- `configure_llamaindex_settings(logger=None) -> None` — [deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py:configure_llamaindex_settings]. Configure LlamaIndex globals for DeepTutor's current embedding config.
+- `configure_llamaindex_settings(logger=None) -> None` — [deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py:configure_llamaindex_settings]. Configure LlamaIndex globals for AVEN's current embedding config.
 - `set_progress_callback(callback) -> None` — [deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py:set_progress_callback]. Bind a callback to this indexing context, not a shared adapter slot.
 - `async verify_embedding_connectivity(logger=None) -> None` — [deeptutor/services/rag/pipelines/llamaindex/embedding_adapter.py:verify_embedding_connectivity]. Quick smoke-test to catch embedding config/network issues before indexing.
-- `build_ingestion_pipeline() -> IngestionPipeline` — [deeptutor/services/rag/pipelines/llamaindex/ingestion.py:build_ingestion_pipeline]. Create the default DeepTutor ingestion pipeline.
+- `build_ingestion_pipeline() -> IngestionPipeline` — [deeptutor/services/rag/pipelines/llamaindex/ingestion.py:build_ingestion_pipeline]. Create the default AVEN ingestion pipeline.
 - `documents_to_nodes(documents: list[Any], *, show_progress: bool | None=None) -> list[Any]` — [deeptutor/services/rag/pipelines/llamaindex/ingestion.py:documents_to_nodes]. Convert LlamaIndex documents into embedded nodes.
 - `create_index_from_documents(documents: list[Any], storage_dir: Path, *, show_progress: bool | None=None) -> tuple[VectorStoreIndex, int]` — [deeptutor/services/rag/pipelines/llamaindex/ingestion.py:create_index_from_documents]. Create and persist a VectorStoreIndex from documents.
 - `insert_documents_into_index(index: Any, documents: list[Any], *, show_progress: bool | None=None) -> int` — [deeptutor/services/rag/pipelines/llamaindex/ingestion.py:insert_documents_into_index]. Transform documents once, then insert nodes into an existing index.
@@ -151,7 +151,7 @@ The table records surrounding local branch/exception contexts, not a claim that 
 | `if not isinstance(source_record, dict) or digest.hexdigest() != source_record.get('sha256')` | `IngressError` | [deeptutor/services/rag/pipelines/lightrag/parser.py:DeepTutorParser.parse] |
 | `if relative.is_absolute() or '..' in relative.parts` | `SidecarMappingError` | [deeptutor/services/rag/pipelines/lightrag/sidecar.py:_resolve_asset] |
 | `if len(candidates) > 1` | `SidecarMappingError` | [deeptutor/services/rag/pipelines/lightrag/sidecar.py:_resolve_asset] |
-| `else of _WORKER_LOOP is None; if _WORKER_THREAD is None or not _WORKER_THREAD.is_alive()` | `RuntimeError` — LightRAG worker loop stopped; restart DeepTutor. | [deeptutor/services/rag/pipelines/lightrag/worker.py:_worker_loop] |
+| `else of _WORKER_LOOP is None; if _WORKER_THREAD is None or not _WORKER_THREAD.is_alive()` | `RuntimeError` — LightRAG worker loop stopped; restart AVEN. | [deeptutor/services/rag/pipelines/lightrag/worker.py:_worker_loop] |
 | `if task is None` | `RuntimeError` — Worker loop has no current task | [deeptutor/services/rag/pipelines/lightrag/worker.py:_WorkerLoopController.bind_current_task] |
 | `if kb_dir.is_symlink()` | `IndexingPolicyError` — A writable knowledge-base directory cannot be a symbolic link. | [deeptutor/services/rag/pipelines/lightrag/write_lock.py:write_ownership] |
 | `if lock_dir.is_symlink()` | `IndexingPolicyError` — The indexing lock directory cannot be a symbolic link. | [deeptutor/services/rag/pipelines/lightrag/write_lock.py:write_ownership] |

@@ -3076,6 +3076,170 @@
         "title": "ChatStarterSettingsUpdate",
         "type": "object"
       },
+      "CheckpointBatch": {
+        "additionalProperties": false,
+        "properties": {
+          "contentRevision": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Contentrevision",
+            "type": "string"
+          },
+          "displayedUnitIds": {
+            "items": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 128,
+            "minItems": 1,
+            "title": "Displayedunitids",
+            "type": "array"
+          },
+          "messageId": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Messageid",
+            "type": "string"
+          },
+          "sessionId": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Sessionid",
+            "type": "string"
+          },
+          "turnId": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Turnid",
+            "type": "string"
+          },
+          "unitContract": {
+            "const": "lu1",
+            "title": "Unitcontract",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "messageId",
+          "turnId",
+          "contentRevision",
+          "unitContract",
+          "displayedUnitIds"
+        ],
+        "title": "CheckpointBatch",
+        "type": "object"
+      },
+      "CheckpointNarration": {
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "deliveryRole": {
+            "enum": [
+              "full",
+              "recap",
+              "clarification"
+            ],
+            "title": "Deliveryrole",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Revision",
+            "type": "string"
+          },
+          "scriptDigest": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Scriptdigest",
+            "type": "string"
+          },
+          "speechReceipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NarrationSpeechReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetRevision": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Targetrevision",
+            "type": "string"
+          },
+          "wholeDelivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointWholeDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "targetRevision",
+          "deliveryRole",
+          "scriptDigest",
+          "complete"
+        ],
+        "title": "CheckpointNarration",
+        "type": "object"
+      },
+      "CheckpointSource": {
+        "additionalProperties": false,
+        "properties": {
+          "messageId": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Messageid",
+            "type": "string"
+          },
+          "revision": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Revision",
+            "type": "string"
+          },
+          "sessionId": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Sessionid",
+            "type": "string"
+          },
+          "unitId": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Unitid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "messageId",
+          "unitId",
+          "revision"
+        ],
+        "title": "CheckpointSource",
+        "type": "object"
+      },
       "CheckpointSummary": {
         "additionalProperties": false,
         "properties": {
@@ -3118,6 +3282,114 @@
           "committed_at"
         ],
         "title": "CheckpointSummary",
+        "type": "object"
+      },
+      "CheckpointTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "home_unit",
+            "title": "Kind",
+            "type": "string"
+          },
+          "revision": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Revision",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CheckpointSource"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "revision",
+          "source"
+        ],
+        "title": "CheckpointTarget",
+        "type": "object"
+      },
+      "CheckpointUnit": {
+        "additionalProperties": false,
+        "properties": {
+          "narration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointNarration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "not_started",
+              "started",
+              "completed",
+              "uncertain"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CheckpointTarget"
+          }
+        },
+        "required": [
+          "target",
+          "state",
+          "narration"
+        ],
+        "title": "CheckpointUnit",
+        "type": "object"
+      },
+      "CheckpointWholeDelivery": {
+        "additionalProperties": false,
+        "properties": {
+          "attemptId": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Attemptid",
+            "type": "string"
+          },
+          "coverage": {
+            "const": "whole",
+            "title": "Coverage",
+            "type": "string"
+          },
+          "naturalEnd": {
+            "const": true,
+            "title": "Naturalend",
+            "type": "boolean"
+          },
+          "startedFromZero": {
+            "const": true,
+            "title": "Startedfromzero",
+            "type": "boolean"
+          },
+          "unskipped": {
+            "const": true,
+            "title": "Unskipped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attemptId",
+          "coverage",
+          "startedFromZero",
+          "naturalEnd",
+          "unskipped"
+        ],
+        "title": "CheckpointWholeDelivery",
         "type": "object"
       },
       "CodexOAuthCallbackPayload": {
@@ -6959,6 +7231,296 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "ExplanationIntent": {
+        "additionalProperties": false,
+        "description": "Opt-in admission ownership; it does not activate lesson/audio behavior.",
+        "properties": {
+          "epoch": {
+            "minimum": 1,
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "experience_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Experience Id",
+            "type": "string"
+          },
+          "intent_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Intent Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experience_id",
+          "intent_id",
+          "epoch"
+        ],
+        "title": "ExplanationIntent",
+        "type": "object"
+      },
+      "ExplanationRequest": {
+        "additionalProperties": false,
+        "description": "Stored target references only: source text is always resolved server-side.",
+        "properties": {
+          "answer_branch_leaf_message_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Answer Branch Leaf Message Id"
+          },
+          "answer_message_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Answer Message Id"
+          },
+          "answer_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Answer Revision"
+          },
+          "answer_turn_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Answer Turn Id"
+          },
+          "branch_leaf_message_id": {
+            "exclusiveMinimum": 0,
+            "title": "Branch Leaf Message Id",
+            "type": "integer"
+          },
+          "delivery_role": {
+            "default": "full",
+            "enum": [
+              "full",
+              "recap",
+              "clarification"
+            ],
+            "title": "Delivery Role",
+            "type": "string"
+          },
+          "language": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Language",
+            "type": "string"
+          },
+          "prompt_version": {
+            "const": "narration-v1",
+            "default": "narration-v1",
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "question_message_id": {
+            "exclusiveMinimum": 0,
+            "title": "Question Message Id",
+            "type": "integer"
+          },
+          "source_message_id": {
+            "exclusiveMinimum": 0,
+            "title": "Source Message Id",
+            "type": "integer"
+          },
+          "source_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Revision",
+            "type": "string"
+          },
+          "source_session_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Session Id"
+          },
+          "target_kind": {
+            "default": "home_unit",
+            "enum": [
+              "home_unit",
+              "exploration_answer"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          },
+          "unit_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Unit Hash",
+            "type": "string"
+          },
+          "unit_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Unit Id",
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_message_id",
+          "source_revision",
+          "unit_id",
+          "unit_hash",
+          "branch_leaf_message_id",
+          "question_message_id",
+          "language"
+        ],
+        "title": "ExplanationRequest",
+        "type": "object"
+      },
+      "ExplorationAnchor": {
+        "properties": {
+          "depth": {
+            "default": 1,
+            "title": "Depth",
+            "type": "integer"
+          },
+          "quote": {
+            "default": "",
+            "title": "Quote",
+            "type": "string"
+          },
+          "root_session_id": {
+            "default": "",
+            "title": "Root Session Id",
+            "type": "string"
+          },
+          "source_message_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Message Id"
+          },
+          "unit_contract": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Contract"
+          },
+          "unit_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Hash"
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Id"
+          }
+        },
+        "title": "ExplorationAnchor",
+        "type": "object"
+      },
+      "ExplorationThread": {
+        "properties": {
+          "anchor": {
+            "$ref": "#/components/schemas/ExplorationAnchor"
+          },
+          "anchor_state": {
+            "title": "Anchor State",
+            "type": "string"
+          },
+          "message_count": {
+            "default": 0,
+            "title": "Message Count",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "session_id",
+          "anchor",
+          "anchor_state"
+        ],
+        "title": "ExplorationThread",
+        "type": "object"
+      },
       "ExportDocxRequest": {
         "properties": {
           "content": {
@@ -8161,6 +8723,7 @@
               "discriminator": {
                 "mapping": {
                   "decision": "#/components/schemas/InboxDecision",
+                  "reconciliation": "#/components/schemas/InboxReconciliation",
                   "result": "#/components/schemas/InboxResult"
                 },
                 "propertyName": "kind"
@@ -8171,6 +8734,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/InboxResult"
+                },
+                {
+                  "$ref": "#/components/schemas/InboxReconciliation"
                 }
               ]
             },
@@ -8201,6 +8767,104 @@
           "next_after"
         ],
         "title": "InboxPage",
+        "type": "object"
+      },
+      "InboxReconciliation": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "approval_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "attempt_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "available_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Available At",
+            "type": "string"
+          },
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "reconciliation",
+            "title": "Kind",
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "message.send",
+              "document.update"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "unknown",
+              "succeeded",
+              "failed",
+              "conflicted"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "scope_version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Scope Version",
+            "type": "integer"
+          },
+          "stop_state": {
+            "enum": [
+              "unknown",
+              "stopped",
+              "conflicted"
+            ],
+            "title": "Stop State",
+            "type": "string"
+          },
+          "usage_state": {
+            "enum": [
+              "unknown",
+              "final",
+              "conflicted"
+            ],
+            "title": "Usage State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "responsibility_id",
+          "scope_version",
+          "intent_id",
+          "action_id",
+          "approval_id",
+          "attempt_id",
+          "operation",
+          "outcome",
+          "usage_state",
+          "stop_state",
+          "available_at"
+        ],
+        "title": "InboxReconciliation",
         "type": "object"
       },
       "InboxResult": {
@@ -8291,6 +8955,7 @@
               "discriminator": {
                 "mapping": {
                   "decision": "#/components/schemas/InboxDecision",
+                  "reconciliation": "#/components/schemas/InboxReconciliation",
                   "result": "#/components/schemas/InboxResult"
                 },
                 "propertyName": "kind"
@@ -8301,6 +8966,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/InboxResult"
+                },
+                {
+                  "$ref": "#/components/schemas/InboxReconciliation"
                 }
               ]
             },
@@ -9053,6 +9721,233 @@
           }
         },
         "title": "LearningCaptureUpdateRequest",
+        "type": "object"
+      },
+      "LearningExperienceCheckpoint": {
+        "additionalProperties": false,
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointBatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "experience_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Experience Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "quiet",
+              "interactive",
+              "default"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "return_unit": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Unit"
+          },
+          "revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/CheckpointUnit"
+            },
+            "maxItems": 128,
+            "title": "Units",
+            "type": "array"
+          },
+          "v": {
+            "const": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "v",
+          "mode",
+          "experience_id",
+          "batch",
+          "return_unit",
+          "units",
+          "revision"
+        ],
+        "title": "LearningExperienceCheckpoint",
+        "type": "object"
+      },
+      "LearningExperienceDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointBatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "experience_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Experience Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "quiet",
+              "interactive",
+              "default"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "return_unit": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Unit"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/CheckpointUnit"
+            },
+            "maxItems": 128,
+            "title": "Units",
+            "type": "array"
+          },
+          "v": {
+            "const": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "v",
+          "mode",
+          "experience_id",
+          "batch",
+          "return_unit",
+          "units"
+        ],
+        "title": "LearningExperienceDraft",
+        "type": "object"
+      },
+      "LearningExperienceWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "checkpoint": {
+            "$ref": "#/components/schemas/LearningExperienceDraft"
+          },
+          "expected_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "checkpoint"
+        ],
+        "title": "LearningExperienceWrite",
+        "type": "object"
+      },
+      "LessonContinue": {
+        "additionalProperties": false,
+        "description": "The learner pressed Continue under this stretch (spec/egm design TP4.4).\n\nIgnored unless ``lesson_experience.generation`` is on. The id is opaque:\nSQLite rowids are integers, PocketBase ids are strings.",
+        "properties": {
+          "stretch_message_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Stretch Message Id"
+          }
+        },
+        "required": [
+          "stretch_message_id"
+        ],
+        "title": "LessonContinue",
+        "type": "object"
+      },
+      "LessonExperienceFlags": {
+        "properties": {
+          "explainer": {
+            "default": false,
+            "title": "Explainer",
+            "type": "boolean"
+          },
+          "explorations": {
+            "default": false,
+            "title": "Explorations",
+            "type": "boolean"
+          },
+          "figures": {
+            "default": false,
+            "title": "Figures",
+            "type": "boolean"
+          },
+          "generation": {
+            "default": false,
+            "title": "Generation",
+            "type": "boolean"
+          },
+          "interactive": {
+            "default": false,
+            "title": "Interactive",
+            "type": "boolean"
+          },
+          "quiet": {
+            "default": false,
+            "title": "Quiet",
+            "type": "boolean"
+          },
+          "reader": {
+            "default": false,
+            "title": "Reader",
+            "type": "boolean"
+          },
+          "selection_actions": {
+            "default": false,
+            "title": "Selection Actions",
+            "type": "boolean"
+          }
+        },
+        "title": "LessonExperienceFlags",
         "type": "object"
       },
       "LightRagConfigUpdate": {
@@ -11156,6 +12051,157 @@
           "target_notebook_id"
         ],
         "title": "MoveRecordRequest",
+        "type": "object"
+      },
+      "NarrationAudioEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_base64": {
+            "title": "Audio Base64",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/NarrationSpeechReceipt"
+          }
+        },
+        "required": [
+          "audio_base64",
+          "media_type",
+          "receipt"
+        ],
+        "title": "NarrationAudioEnvelope",
+        "type": "object"
+      },
+      "NarrationSpeechReceipt": {
+        "additionalProperties": false,
+        "description": "Evidence for accepted synthesis input, without an acoustic quality claim.",
+        "properties": {
+          "audio_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Audio Sha256",
+            "type": "string"
+          },
+          "coverage": {
+            "const": "whole",
+            "default": "whole",
+            "title": "Coverage",
+            "type": "string"
+          },
+          "effective_budget": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 3000.0,
+            "title": "Effective Budget",
+            "type": "integer"
+          },
+          "media_type": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Media Type",
+            "type": "string"
+          },
+          "narration_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Narration Revision",
+            "type": "string"
+          },
+          "preparation_policy": {
+            "const": "spoken_prose_v1",
+            "default": "spoken_prose_v1",
+            "title": "Preparation Policy",
+            "type": "string"
+          },
+          "preparation_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Preparation Version",
+            "type": "integer"
+          },
+          "prepared_script_chars": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 3000.0,
+            "title": "Prepared Script Chars",
+            "type": "integer"
+          },
+          "prepared_script_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Prepared Script Sha256",
+            "type": "string"
+          },
+          "raw_script_chars": {
+            "exclusiveMinimum": 0.0,
+            "title": "Raw Script Chars",
+            "type": "integer"
+          },
+          "raw_script_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Raw Script Sha256",
+            "type": "string"
+          },
+          "target_revision": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Target Revision",
+            "type": "string"
+          },
+          "truncated": {
+            "const": false,
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "narration_revision",
+          "target_revision",
+          "raw_script_sha256",
+          "raw_script_chars",
+          "prepared_script_sha256",
+          "prepared_script_chars",
+          "effective_budget",
+          "audio_sha256",
+          "media_type"
+        ],
+        "title": "NarrationSpeechReceipt",
+        "type": "object"
+      },
+      "NarrationSpeechRequest": {
+        "additionalProperties": false,
+        "description": "Only an admitted result reference is accepted, never browser-authored prose.",
+        "properties": {
+          "expected_script_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Script Revision",
+            "type": "string"
+          },
+          "expected_target_revision": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Expected Target Revision",
+            "type": "string"
+          },
+          "narration_turn_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Narration Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "narration_turn_id",
+          "expected_target_revision",
+          "expected_script_revision"
+        ],
+        "title": "NarrationSpeechRequest",
         "type": "object"
       },
       "NetworkSettingsUpdate": {
@@ -15991,6 +17037,19 @@
         "title": "SessionKeyBody",
         "type": "object"
       },
+      "SessionLessonModeRequest": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "SessionLessonModeRequest",
+        "type": "object"
+      },
       "SessionOrganizationRequest": {
         "description": "User-controlled organization metadata stored with the conversation.",
         "properties": {
@@ -16106,6 +17165,41 @@
       },
       "SessionStoreCapabilities": {
         "properties": {
+          "atomic_submission_retirement": {
+            "default": false,
+            "title": "Atomic Submission Retirement",
+            "type": "boolean"
+          },
+          "explanation_narration": {
+            "default": false,
+            "title": "Explanation Narration",
+            "type": "boolean"
+          },
+          "grounded_exploration_anchors": {
+            "default": false,
+            "title": "Grounded Exploration Anchors",
+            "type": "boolean"
+          },
+          "learning_experience_cas": {
+            "default": false,
+            "title": "Learning Experience Cas",
+            "type": "boolean"
+          },
+          "lesson_experience": {
+            "$ref": "#/components/schemas/LessonExperienceFlags"
+          },
+          "selection_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selection Actions",
+            "type": "array"
+          },
+          "strict_narration": {
+            "default": false,
+            "title": "Strict Narration",
+            "type": "boolean"
+          },
           "submission_replacement": {
             "title": "Submission Replacement",
             "type": "boolean"
@@ -16776,6 +17870,76 @@
           "turn"
         ],
         "title": "SubmissionReplacementResponse",
+        "type": "object"
+      },
+      "SubmissionSettlementRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "retirement_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Retirement Id",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "submission_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Submission Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "submission_id",
+          "retirement_id"
+        ],
+        "title": "SubmissionSettlementRequest",
+        "type": "object"
+      },
+      "SubmissionSettlementResponse": {
+        "properties": {
+          "disposition": {
+            "enum": [
+              "waiting",
+              "settled",
+              "fenced_unadmitted"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id"
+          }
+        },
+        "required": [
+          "disposition",
+          "session_id"
+        ],
+        "title": "SubmissionSettlementResponse",
         "type": "object"
       },
       "SupplementRequest": {
@@ -17679,7 +18843,7 @@
         "type": "object"
       },
       "TopicSourceKind": {
-        "description": "What a learner may point a mastery goal at.\n\nEverything DeepTutor already holds for them is fair game: their library\n(``BOOK``), their notes (``NOTEBOOK``), an indexed corpus or one document\ninside it (``KNOWLEDGE_BASE`` / ``FILE``), and — added with the mastery\ngoal rework — the working history that shows what they have actually been\ndoing: past conversations, their own wrong answers, drafts they are\nwriting, and study partner transcripts.",
+        "description": "What a learner may point a mastery goal at.\n\nEverything AVEN already holds for them is fair game: their library\n(``BOOK``), their notes (``NOTEBOOK``), an indexed corpus or one document\ninside it (``KNOWLEDGE_BASE`` / ``FILE``), and — added with the mastery\ngoal rework — the working history that shows what they have actually been\ndoing: past conversations, their own wrong answers, drafts they are\nwriting, and study partner transcripts.",
         "enum": [
           "goal",
           "book",
@@ -17940,6 +19104,28 @@
             "default": null,
             "title": "Course Id"
           },
+          "explanation_intent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationIntent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "explanation_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "followup_question_context": {
             "anyOf": [
               {
@@ -17978,6 +19164,38 @@
             ],
             "default": null,
             "title": "Language"
+          },
+          "learning_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "quiet",
+                  "interactive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Learning Mode"
+          },
+          "lesson_continue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LessonContinue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "lesson_start": {
+            "default": false,
+            "title": "Lesson Start",
+            "type": "boolean"
           },
           "llm_selection": {
             "anyOf": [
@@ -21098,7 +22316,7 @@
     }
   },
   "info": {
-    "title": "DeepTutor API",
+    "title": "AVEN API",
     "version": "1.0.0"
   },
   "openapi": "3.1.0",
@@ -25803,7 +27021,7 @@
     },
     "/api/capabilities/registered": {
       "get": {
-        "description": "Describe every turn capability the deployment can execute.",
+        "description": "Describe capabilities off the event loop: plugin discovery reads package files.",
         "operationId": "list_registered_capabilities_api_capabilities_registered_get",
         "parameters": [
           {
@@ -35413,7 +36631,7 @@
     },
     "/api/marginnote4/pair": {
       "post": {
-        "description": "Pair a new MN4 device. Requires a DeepTutor session.\n\nReturns a one-time token the Add-on stores and presents on every sync.",
+        "description": "Pair a new MN4 device. Requires a AVEN session.\n\nReturns a one-time token the Add-on stores and presents on every sync.",
         "operationId": "pair_device_api_marginnote4_pair_post",
         "parameters": [
           {
@@ -52524,7 +53742,7 @@
     },
     "/api/reading/materials/{material_id}/export": {
       "get": {
-        "description": "Download the material with its annotations applied.\n\n``pdf`` writes real PDF annotations into a copy of the original, so the\nexport keeps working outside DeepTutor; ``markdown`` returns the marks as\ntext, which is what every non-PDF format gets.",
+        "description": "Download the material with its annotations applied.\n\n``pdf`` writes real PDF annotations into a copy of the original, so the\nexport keeps working outside AVEN; ``markdown`` returns the marks as\ntext, which is what every non-PDF format gets.",
         "operationId": "export_api_reading_materials__material_id__export_get",
         "parameters": [
           {
@@ -56134,7 +57352,8 @@
                   "enum": [
                     "decisions",
                     "results",
-                    "acknowledged"
+                    "acknowledged",
+                    "reconciliation"
                   ],
                   "type": "string"
                 },
@@ -60877,6 +62096,82 @@
         ]
       }
     },
+    "/api/sessions/submission-settlement": {
+      "post": {
+        "description": "Fence obsolete admission before observing its terminal/lease evidence.",
+        "operationId": "settle_submission_api_sessions_submission_settlement_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmissionSettlementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionSettlementResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Settle Submission",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
     "/api/sessions/{session_id}": {
       "delete": {
         "operationId": "delete_session_api_sessions__session_id__delete",
@@ -61253,6 +62548,253 @@
           }
         },
         "summary": "Update Branch Selection",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/explorations": {
+      "get": {
+        "description": "Selection Tutor threads anchored to this session (spec/egm/design_draft.md TP3.2).",
+        "operationId": "list_session_explorations_api_sessions__session_id__explorations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExplorationThread"
+                  },
+                  "title": "Response List Session Explorations Api Sessions  Session Id  Explorations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Session Explorations",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/learning-experience": {
+      "patch": {
+        "description": "Replace only the bounded checkpoint namespace under the store's CAS.",
+        "operationId": "update_learning_experience_api_sessions__session_id__learning_experience_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearningExperienceWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningExperienceCheckpoint"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Learning Experience",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/lesson-mode": {
+      "patch": {
+        "description": "Per-conversation lesson opt-in (owner decision OD1). Ignored unless the reader flag is on.",
+        "operationId": "update_session_lesson_mode_api_sessions__session_id__lesson_mode_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionLessonModeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Session Lesson Mode",
         "tags": [
           "sessions"
         ]
@@ -69388,7 +70930,7 @@
     },
     "/api/skills/hub/catalog": {
       "get": {
-        "description": "Proxy a skill hub's public catalog for the in-app browser.\n\nThe web \"Import from EduHub\" panel renders these rows in DeepTutor's own\nUI — no embedded iframe, no login — so users can browse, search, and\none-click download skills. Returns ``web_url`` (the hub's site origin) so\nthe panel can offer a \"view on EduHub\" link out.",
+        "description": "Proxy a skill hub's public catalog for the in-app browser.\n\nThe web \"Import from EduHub\" panel renders these rows in AVEN's own\nUI — no embedded iframe, no login — so users can browse, search, and\none-click download skills. Returns ``web_url`` (the hub's site origin) so\nthe panel can offer a \"view on EduHub\" link out.",
         "operationId": "hub_catalog_api_skills_hub_catalog_get",
         "parameters": [
           {
@@ -71747,7 +73289,7 @@
     },
     "/api/subagents/connections/{name}/message": {
       "post": {
-        "description": "Send a message straight to a connected subagent and stream its run.\n\nThis is the sidebar's \"talk to the agent directly\" path: it resumes the same\nlive session DeepTutor consults (shared via the cross-turn registry, keyed by\nchat session + connection), so the agent keeps full context. Streams the\nnative run as newline-delimited JSON, in the same channel shape the chat WS\nuses, so the sidebar transcript renders it identically.",
+        "description": "Send a message straight to a connected subagent and stream its run.\n\nThis is the sidebar's \"talk to the agent directly\" path: it resumes the same\nlive session AVEN consults (shared via the cross-turn registry, keyed by\nchat session + connection), so the agent keeps full context. Streams the\nnative run as newline-delimited JSON, in the same channel shape the chat WS\nuses, so the sidebar transcript renders it identically.",
         "operationId": "message_connection_api_subagents_connections__name__message_post",
         "parameters": [
           {
@@ -72030,7 +73572,7 @@
     },
     "/api/system/memory": {
       "get": {
-        "description": "Resident memory of the running DeepTutor process tree.\n\nDeliberately separate from ``/status``: that snapshot resolves the LLM,\nembedding and search configs and is fetched once per settings mount, while\nthis one is cheap enough for the status strip to poll.\n\nAdmin-only, for the same reason ``/status`` strips model names from\nnon-admins — process composition and host memory are operational detail a\ntenant has no need for.",
+        "description": "Resident memory of the running AVEN process tree.\n\nDeliberately separate from ``/status``: that snapshot resolves the LLM,\nembedding and search configs and is fetched once per settings mount, while\nthis one is cheap enough for the status strip to poll.\n\nAdmin-only, for the same reason ``/status`` strips model names from\nnon-admins — process composition and host memory are operational detail a\ntenant has no need for.",
         "operationId": "get_memory_usage_api_system_memory_get",
         "parameters": [
           {
@@ -75779,6 +77321,82 @@
         "summary": "Enable Visualizer",
         "tags": [
           "visualizers"
+        ]
+      }
+    },
+    "/api/voice/narration": {
+      "post": {
+        "description": "Fresh source/model authorization brackets synthesis and media validation.",
+        "operationId": "narration_to_speech_api_voice_narration_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NarrationSpeechRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NarrationAudioEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Narration To Speech",
+        "tags": [
+          "voice"
         ]
       }
     },

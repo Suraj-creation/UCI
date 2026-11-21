@@ -23,6 +23,7 @@ import {
   parentId,
   receipt,
   instance,
+  epoch,
   owner,
   snapshot,
 } from './fixtures/responsibilities'
@@ -272,7 +273,7 @@ it('reload resolves an old original receipt with reads only while keeping newer 
       },
       accept_tracking: true,
     },
-  })
+  }, epoch)
   vi.stubGlobal('EventSource', Source)
   let release!: () => void
   const wait = new Promise<void>(resolve => {
@@ -295,7 +296,7 @@ it('reload resolves an old original receipt with reads only while keeping newer 
     release()
     await wait
   })
-  await waitFor(() => expect(listPending(owner)).toEqual([]))
+  await waitFor(() => expect(listPending(owner, epoch)).toEqual([]))
   expect(result.current.cut?.records[0].scope_version).toBe(4)
   expect(fetch.mock.calls.every(args => args[1].method === 'GET')).toBe(true)
   unmount()
@@ -355,7 +356,7 @@ it('source and recovery identity must match before granting access, and logout c
       expected_record_version: 2,
       expected_scope_version: 1,
     },
-  })
+  }, epoch)
   sessionStorage.setItem('unrelated', 'keep')
   act(() => updateRecoveryPrincipal(null))
   await act(async () => {
@@ -364,7 +365,7 @@ it('source and recovery identity must match before granting access, and logout c
   })
   expect(result.current.qualified).toBeNull()
   expect(recoveryPrincipal()).toBeNull()
-  expect(listPending(owner)).toEqual([])
+  expect(listPending(owner, epoch)).toEqual([])
   expect(sessionStorage.getItem('unrelated')).toBe('keep')
   unmount()
   const denied = { ...availability, principal_id: 'bob' }
@@ -374,7 +375,7 @@ it('source and recovery identity must match before granting access, and logout c
     vi.fn(async () => Response.json(denied))
   )
   const mismatch = renderHook(() => useAvailability(auth))
-  await waitFor(() => expect(mismatch.result.current.status).toBe('off'))
+  await waitFor(() => expect(mismatch.result.current.status).toBe('unknown'))
   expect(mismatch.result.current.qualified).toBeNull()
   mismatch.unmount()
   updateRecoveryPrincipal(null)
@@ -391,6 +392,49 @@ function resetBrowser() {
   updateRecoveryPrincipal(null)
   window.history.replaceState(null, '', '/')
 }
+it('keeps a mounted access check unresolved after an auth transport loss and retries fresh', async () => {
+  authSource.invalidateAuthStatusCache()
+  scopedBrowser()
+  const restoredAuth = { enabled: true, authenticated: true, user_id: 'alice' }
+  const authRequests = vi.fn()
+    .mockRejectedValueOnce(new TypeError('auth transport lost'))
+    .mockResolvedValueOnce(Response.json(restoredAuth))
+  const requests = vi.fn(async (path: string) => {
+    if (path.includes('/auth/status')) return authRequests()
+    if (path.includes('/availability')) return Response.json(availability)
+    throw Error('Unexpected responsibility access request')
+  })
+  vi.stubGlobal('fetch', requests)
+  const mounted = renderHook(() => useAvailability(nativeAuth))
+  try {
+    await waitFor(() => expect(mounted.result.current.qualified).not.toBeNull())
+    const previous = mounted.result.current.qualified!
+    const saved = remember(owner, {
+      protocol_version: '1.0',
+      command_id: commandId,
+      command: {
+        operation: 'pause', responsibility_id: parentId,
+        expected_record_version: 2, expected_scope_version: 1, expected_control_version: 1,
+      },
+    }, epoch)
+    await act(async () => { expect(await authSource.fetchAuthStatus({ force: true })).toBeNull() })
+    expect(previous.current()).toBe(false)
+    expect(mounted.result.current.qualified).toBeNull()
+    expect(mounted.result.current.status).toBe('unknown')
+    expect(listPending(owner, epoch)).toEqual([saved])
+    expect(requests.mock.calls.filter(([path]) => path.includes('/availability'))).toHaveLength(1)
+    act(() => mounted.result.current.retry())
+    await waitFor(() => expect(mounted.result.current.status).toBe('ready'))
+    expect(authRequests).toHaveBeenCalledTimes(2)
+    expect(requests.mock.calls.filter(([path]) => path.includes('/availability'))).toHaveLength(2)
+    expect(listPending(owner, epoch)).toEqual([saved])
+  } finally {
+    mounted.unmount()
+    authSource.invalidateAuthStatusCache()
+    resetBrowser()
+  }
+})
+
 it('renders and submits a reviewed admission from a fresh authorized HTTP cut while SSE open is withheld', async () => {
   scopedBrowser()
   const posts = vi.fn()
@@ -636,9 +680,10 @@ it.each([
     vi.stubGlobal('fetch', fetch)
     const page = renderHook(() => useAvailability(failed))
     try {
-      await waitFor(() => expect(page.result.current.status).toBe('unknown'))
+      await waitFor(() => expect(page.result.current.status).toBe('denied'))
       act(() => page.result.current.retry())
       await waitFor(() => expect(status).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(page.result.current.status).toBe('denied'))
       expect(page.result.current.qualified).toBeNull()
       expect(fetch).not.toHaveBeenCalled()
     } finally {
@@ -665,7 +710,7 @@ it('retains the original while its lookup is missing or its reviewed account is 
     protocol_version: '1.0',
     command_id: commandId,
     command: { ...admission, request_id: requestId },
-  })
+  }, epoch)
   let staleCookie = false
   const lookups: string[] = []
   const fetch = vi.fn(async (path: string, init: RequestInit) => {
@@ -691,8 +736,8 @@ it('retains the original while its lookup is missing or its reviewed account is 
   const gate = { availability, owner, current: () => true }
   const hook = renderHook(() => useLifecycle(gate, null))
   try {
-    await waitFor(() => expect(hook.result.current.notice).toBe('receiptPending'))
-    expect(listPending(owner)).toEqual([original])
+    await waitFor(() => expect(hook.result.current.admissionPhase).toBe('unknown'))
+    expect(listPending(owner, epoch)).toEqual([original])
     await act(async () => {
       await hook.result.current.submit(admission)
     })
@@ -704,7 +749,7 @@ it('retains the original while its lookup is missing or its reviewed account is 
     })
     expect(lookups).toEqual([owner.reviewedContext, owner.reviewedContext])
     expect(hook.result.current.readCurrent).toBe(false)
-    expect(listPending(owner)).toEqual([original])
+    expect(listPending(owner, epoch)).toEqual([original])
     expect(fetch.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true)
   } finally {
     hook.unmount()

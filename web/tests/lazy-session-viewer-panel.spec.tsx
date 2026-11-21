@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import LazySessionViewerPanel, {
   type SessionViewerPanelHandle,
 } from "@/components/chat/home/LazySessionViewerPanel";
-import type { SessionViewerPanelProps } from "@/components/chat/home/SessionViewerPanel";
+import type { SessionViewerPanelProps, TutorPreparation } from "@/components/chat/home/SessionViewerPanel";
 
 const fixture = vi.hoisted(() => ({
   ready: false,
@@ -25,6 +25,11 @@ vi.mock("next/dynamic", async () => {
       openMarkdownNoteTab: () => fixture.calls.push("markdown"),
       openQuizFollowupTab: () => fixture.calls.push("quiz"),
       openSelectionTutorTab: () => fixture.calls.push("selection"),
+      prepareSelectionTutorTab: async () => {
+        fixture.calls.push("prepare");
+        return { status: "resolved_absent", tabId: "tab-1", context: {} as never };
+      },
+      revealTab: (tabId) => fixture.calls.push(`reveal:${tabId}`),
       openGeogebraTab: () => fixture.calls.push("geogebra"),
       openSubagentTab: () => fixture.calls.push("subagent"),
       focusActivityHome: () => fixture.calls.push("activity"),
@@ -88,6 +93,36 @@ it("replays viewer actions in order when the chunk loads", () => {
   fixture.ready = true;
   view.rerender(<LazySessionViewerPanel {...props} ref={ref} />);
   expect(fixture.calls).toEqual(["https://example.com", "activity"]);
+});
+
+it("queues a learning-action tab request and resolves it once the chunk loads", async () => {
+  const ref = createRef<SessionViewerPanelHandle>();
+  const props = {
+    open: false,
+    sessionId: "session-a",
+    activity: {} as SessionViewerPanelProps["activity"],
+    onClose: () => {},
+    onAutoOpen: () => {},
+  };
+  const view = render(<LazySessionViewerPanel {...props} ref={ref} />);
+  let prepared: Promise<TutorPreparation> | undefined;
+  act(() => {
+    prepared = ref.current?.prepareSelectionTutorTab(
+      {
+        selectedText: "x",
+        parentSessionId: "session-a",
+        sourceMessageId: 1,
+        sourceMessageText: "x",
+        sourceMessageRole: "assistant",
+      },
+      "en",
+    );
+    ref.current?.revealTab("tab-1");
+  });
+  fixture.ready = true;
+  view.rerender(<LazySessionViewerPanel {...props} ref={ref} />);
+  await expect(prepared).resolves.toMatchObject({ tabId: "tab-1" });
+  expect(fixture.calls).toEqual(["prepare", "reveal:tab-1"]);
 });
 
 it("drops queued actions from the previous session", () => {

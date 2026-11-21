@@ -26,7 +26,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 
 - `class LLMClientConfig()` [deeptutor/runtime/agentic/client.py:LLMClientConfig] — Provider-neutral handle for constructing an OpenAI-compatible client.
 - `async create(self, **kwargs: Any) -> Any` [deeptutor/runtime/agentic/client.py:_KeyRotatingCompletions.create].
-- `build_openai_client(config: LLMClientConfig) -> Any` [deeptutor/runtime/agentic/client.py:build_openai_client] — Return a bounded, event-loop-local OpenAI-compatible client. The chat, research and question pipelines build this handle per turn. The handle itself owns an HTTP connection pool, so reusing it is both faster and prevents a new allocator/socket high-water mark on every turn.
+- `build_openai_client(config: LLMClientConfig) -> Any` [deeptutor/runtime/agentic/client.py:build_openai_client] — Return a bounded, event-loop-local OpenAI-compatible client. The chat, research and question pipelines build this handle per turn. The handle itself owns an HTTP connection pool, so reusing it is both faster and prevents a new allocator/socket high-water mark on every turn. When `DEEPTUTOR_TURN_E2E_FIXTURE` is exactly `1`, it returns `deeptutor.testing.turn_fixture.ScriptedClient` before pooling and instrumentation ([testing](testing.md)).
 - `async close_agentic_client_pool() -> None` [deeptutor/runtime/agentic/client.py:close_agentic_client_pool].
 - `reset_agentic_client_pool() -> None` [deeptutor/runtime/agentic/client.py:reset_agentic_client_pool].
 - `agentic_client_pool_size() -> int` [deeptutor/runtime/agentic/client.py:agentic_client_pool_size].

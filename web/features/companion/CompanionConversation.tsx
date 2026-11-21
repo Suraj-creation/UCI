@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -28,7 +29,7 @@ import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { buildVisiblePath } from "@/lib/message-branches";
 import { randomUuid } from "@/lib/random-uuid";
 import { recoveryPrincipal } from "@/lib/recovery-principal";
-import { stageResponsibilityDraft } from "@/lib/responsibility-draft";
+import { retireResponsibilityDraftSource, stageResponsibilityDraft } from "@/lib/responsibility-draft";
 import { activeWorkspaceId, scopedUrl } from "@/lib/workspace-scope";
 import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
@@ -218,6 +219,7 @@ function Panel({
   ordinary,
   chatPath,
   editorLive,
+  sourceGeneration,
 }: {
   host: Host;
   chat: Chat;
@@ -229,12 +231,16 @@ function Panel({
   chatPath: string | null;
   /** Host mounted, same editor generation, same principal and workspace. */
   editorLive: (generation: number) => boolean;
+  sourceGeneration: symbol;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { access, auth, verify, minimize, dialogOwner } = host;
   const { principal, requestedWorkspace: rawWorkspace, workspace } =
     access.companion;
+  const account = auth.userId && principal === "user:" + auth.userId
+    ? auth.username?.trim() || auth.userId
+    : null;
   const state = chat.state;
   const binding = ownBinding(editor, chat.companionBinding);
   const visible = ready
@@ -257,27 +263,29 @@ function Panel({
     !state.isStreaming
       ? latest
       : null;
-  const draftContext = useRef({ reply, sessionId: editor.sessionId, title: state.sessionTitle });
+  const draftContext = useRef({ reply, sessionId: editor.sessionId, title: state.sessionTitle, sourceGeneration });
   useLayoutEffect(() => {
-    draftContext.current = { reply, sessionId: editor.sessionId, title: state.sessionTitle };
-  }, [reply, editor.sessionId, state.sessionTitle]);
+    draftContext.current = { reply, sessionId: editor.sessionId, title: state.sessionTitle, sourceGeneration };
+  }, [reply, editor.sessionId, state.sessionTitle, sourceGeneration]);
   async function createDraft(gate: Qualified, carryReply: boolean) {
     const chosen = draftContext.current;
     const checked = await verify();
     const proof = gate.owner.reviewedContext;
     if (
-      !checked || !proof || !gate.current() || gate.availability.read_only ||
+      !alive.current || !checked || !proof || !gate.current() || gate.availability.read_only ||
       Date.parse(gate.availability.evaluation_expires_at ?? "") <= Date.now() ||
       !editorLive(editor.generation) || window.location.pathname !== chatPath ||
+      chosen.sourceGeneration !== draftContext.current.sourceGeneration ||
       chosen.sessionId !== draftContext.current.sessionId ||
       (carryReply && (!chosen.sessionId || !chosen.reply || chosen.reply !== draftContext.current.reply))
     ) return false;
     const href = stageResponsibilityDraft(
       { principal, workspace: rawWorkspace, proof },
       chosen.sessionId ? {
-        sessionId: chosen.sessionId, title: chosen.title || t("New conversation"),
+        sessionId: chosen.sessionId, title: chosen.title || t("Untitled conversation"),
         reply: carryReply ? chosen.reply?.content : undefined,
-      } : null,
+      } : { sessionId: null },
+      chosen.sourceGeneration,
     );
     if (!href) return false;
     minimize();
@@ -609,11 +617,14 @@ function Panel({
               />
               <div className="min-w-0">
                 <p className="break-words text-sm font-semibold leading-5">
-                  {state.sessionTitle || t("New conversation")}
+                  {state.sessionTitle || t(editor.sessionId ? "Untitled conversation" : "New conversation")}
                 </p>
                 <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   <WorkspaceScopeLabel workspace={rawWorkspace} />
                 </p>
+                {account && <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  {t("responsibilities.ownerAccount", { name: account })}
+                </p>}
                 {chatPath === null ? (
                   <p className="break-words text-xs leading-5 text-muted-foreground">
                     {t("Continue in the workspace conversation")}
@@ -876,6 +887,13 @@ export function CompanionConversation(): ReactElement | null {
   const ordinary =
     !state.workspaceMode &&
     (!state.activeCapability || state.activeCapability === "chat");
+  const sourceGeneration = useMemo(
+    () => Symbol(),
+    // A new editor, branch selection or eligibility cut retires the previous offer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [current.generation, current.sessionKey, state.selectedBranches, ordinary, ready],
+  );
+  useLayoutEffect(() => () => retireResponsibilityDraftSource(sourceGeneration), [sourceGeneration]);
 
   const { open, requestOpen, stageHandoff, settleHandoff, handoff } = host;
   const principal = host.access.companion.principal;
@@ -988,6 +1006,7 @@ export function CompanionConversation(): ReactElement | null {
       ordinary={ordinary}
       chatPath={routed ? pathname : null}
       editorLive={editorLive}
+      sourceGeneration={sourceGeneration}
     />
   );
 }

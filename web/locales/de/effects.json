@@ -160,7 +160,7 @@
   "responsibilitiesU2.title": "U2-Lernressourcenstudie",
   "responsibilitiesU2.description": "Offline-Studie mit archivierten Quellen und fiktivem Lernprofil. Keine Anbieteraufrufe und kein externer Versand.",
   "responsibilitiesU2.refresh": "U2 aktualisieren",
-  "responsibilitiesU2.refreshAccess": "Downloadzugriff aktualisieren",
+  "responsibilitiesU2.refreshAccess": "Verfügbare Downloads prüfen",
   "responsibilitiesU2.checkingAccess": "Downloadzugriff wird überprüft …",
   "responsibilitiesU2.accessFailed": "Der Downloadzugriff konnte nicht bestätigt werden.",
   "responsibilitiesU2.stale": "Aktualisieren, sobald die Ansicht der Aufgabe auf dem neuesten Stand ist.",

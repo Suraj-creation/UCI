@@ -1,0 +1,341 @@
+{
+  "v": 1,
+  "type": "frozen PARTIAL six-topic evidence; qualityGatePass=false",
+  "originalAccountOutputBaseline": 0,
+  "outputTokenStop": 30000,
+  "cumulativeOutputTokens": 10150,
+  "cumulativeInputTokens": 96574,
+  "completionMeasurements": 60,
+  "estimatedMeasurements": 0,
+  "distinctLogicalStarts": 40,
+  "wireAttempts": 93,
+  "collectedTopics": [
+    "L05",
+    "L13",
+    "L10",
+    "L07",
+    "L14"
+  ],
+  "incompleteTopic": "L06",
+  "missingBayes": [
+    "three accepted richer scripts",
+    "Analogy/typed worked example",
+    "complete Close/return journey"
+  ],
+  "observedNewDerivedTurns": 9,
+  "observedNewCompletionAttempts": 9,
+  "observedNewReceipts": 9,
+  "privateReceiptBodiesRead": false,
+  "packetManifestSHA256": "8bcd7c883a57247dac3ac1cf1f592433957345300e33905eaa84fea45145630f",
+  "independentReviewScores": "blank/pending; reviewers receive identical frozen packets",
+  "noPhysicalVoiceOrInteractiveClaim": true,
+  "sourceProvenance": {
+    "allStages": "Initial TCP ordinary source completed (119 output plus8 title); its first derived start was rejected before admission, with historical reason uncaptured. Post-busy-fix TCP/photosynthesis completed; Bayes and vectors failed strict preparation; Bayes explicit Resume and vector instrumented diagnostic also failed. Final selected math/code journeys are fresh sources after the prompt-boundary fix, not recovery of those prior sources. The first post-JSON-fix fresh Bayes attempt also failed strict preparation; it is carried incomplete. This remaining-only experiment attempts vectors/recursion/SQL once each; missing rich scripts or journeys remain unrateable, never a six-topic quality pass.",
+    "L05": {
+      "acceptedStage": "post-busy-fix experiment, carried unchanged",
+      "earlierExperimentIncomplete": true,
+      "cleanOverallFirstAttempt": false
+    },
+    "L13": {
+      "acceptedStage": "post-busy-fix experiment, carried unchanged"
+    },
+    "L06": {
+      "acceptedStage": "no accepted rich journey: latest post-JSON-fix Bayes incomplete, carried unchanged",
+      "cleanOverallFirstAttempt": false,
+      "priorFailures": [
+        {
+          "turnId": "turn_4980c592f1894338b6bbd928ac320aa3",
+          "classification": "unsupported_format",
+          "source": "read-only exact application-message replay"
+        },
+        {
+          "turnId": "turn_9648a9f0cbdb412880112b7cb5a78867",
+          "classification": "unsupported_format",
+          "explicitResumeActions": 1,
+          "silentRestoreMs": 4210
+        }
+      ],
+      "noExactOldSourceRecoveryClaim": true,
+      "latestFailure": {
+        "rootSessionId": "unified_1793542639268_ea7a3a88",
+        "sourceMessageId": 20,
+        "sourceSHA256": "9c7415309ddcf04edb62e4f02e258b27e1c5d7464566cf9d66d1ad0eae5f0cfc",
+        "turnId": "turn_4cc6f49e37984d66b4f5c1bfb487cbe5",
+        "classification": "unsupported_format"
+      }
+    },
+    "L10": {
+      "acceptedStage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence",
+      "cleanOverallFirstAttempt": false,
+      "priorFailures": [
+        {
+          "turnId": "turn_63f457e6b09c44868d18e779390f9542",
+          "classification": "unsupported_format",
+          "source": "read-only exact application-message replay"
+        },
+        {
+          "turnId": "turn_a3e9767b4c774c4e8b992ed155b2d82b",
+          "classification": "unsupported_format",
+          "diagnosticOnly": true,
+          "explicitResumeActions": 1,
+          "silentRestoreMs": 4300
+        }
+      ],
+      "noExactOldSourceRecoveryClaim": true
+    },
+    "L07": {
+      "acceptedStage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence"
+    },
+    "L14": {
+      "acceptedStage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence"
+    }
+  },
+  "files": [
+    {
+      "file": "harness-at-start/collect-remaining-quality.mjs",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\collect-remaining-quality.mjs",
+      "sha256": "fcc629184ae549d746c3fcf8d41504d2cf65a264b57286ba1ea57912a85244e5",
+      "bytes": 32796
+    },
+    {
+      "file": "harness-at-start/remaining-accounting.mjs",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\remaining-accounting.mjs",
+      "sha256": "16c1cda0247f1faf2bb133b8862930d01150cabe6974a92886bfd5cecc35a769",
+      "bytes": 5150
+    },
+    {
+      "file": "harness-at-start/final-accounting.mjs",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\final-accounting.mjs",
+      "sha256": "7bf1ecee284da8daefcf5e1f393f667d4cf5ba00db863314ae3001f5f8a7cdbd",
+      "bytes": 6102
+    },
+    {
+      "file": "harness-at-start/continuation-accounting.mjs",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\continuation-accounting.mjs",
+      "sha256": "4e14a0cecf72fb321a4709a418bb9af03f212dd2ea1c8916336b393df48ef6f1",
+      "bytes": 11907
+    },
+    {
+      "file": "harness-at-start/prepare-partial-review.mjs",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\prepare-partial-review.mjs",
+      "sha256": "44a6f07b6f59b17046c9fde6a7ca4f2dc7666b5598a0bb81233b3016d6f5bf19",
+      "bytes": 8375
+    },
+    {
+      "file": "harness-at-start/browser-common.mjs",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\browser-common.mjs",
+      "sha256": "c7745a075d807fa6f6051777d13d018c231b652d7c45a018cf36cbde9cdc02ef",
+      "bytes": 27798
+    },
+    {
+      "file": "harness-at-start/i8_transport_fixture.py",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\i8_transport_fixture.py",
+      "sha256": "e3adb0ed5309654064c3512d082c5244e9147954cbcc8fb4d0acefa97c58a177",
+      "bytes": 9195
+    },
+    {
+      "file": "harness-at-start/i8_observed_remaining_server.py",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\i8_observed_remaining_server.py",
+      "sha256": "c2bc739627968fb89e68df97b0ade5a5d27a0bbfad45bcc0f53b423c5f15af50",
+      "bytes": 3729
+    },
+    {
+      "file": "production/deeptutor/capabilities/lesson/explainer.py",
+      "origin": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor\\deeptutor\\capabilities\\lesson\\explainer.py",
+      "sha256": "23f959461a173ac0dee786597d6bf2fb1e6dee01a0593385614553c49dcc1e30",
+      "bytes": 2338
+    },
+    {
+      "file": "production/deeptutor/capabilities/lesson/prompts/en/narration.md",
+      "origin": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor\\deeptutor\\capabilities\\lesson\\prompts\\en\\narration.md",
+      "sha256": "4faf8c961fce814e6d48b0861062b38e5a73ae73a0509a6457049b63584be72b",
+      "bytes": 1392
+    },
+    {
+      "file": "production/deeptutor/capabilities/lesson/prompts/zh/narration.md",
+      "origin": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor\\deeptutor\\capabilities\\lesson\\prompts\\zh\\narration.md",
+      "sha256": "3957433e8d7bf579839ba242918fd9c77cd09cc7400660a2950afe7df77b2e4e",
+      "bytes": 1266
+    },
+    {
+      "file": "production/tests/capabilities/test_narration_prompt_boundary.py",
+      "origin": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor\\tests\\capabilities\\test_narration_prompt_boundary.py",
+      "sha256": "5ebc98ea7a56e08ab04eeee1ce5e011a5ed7739e0eba67128e8f1da8abc8bd55",
+      "bytes": 2999
+    },
+    {
+      "file": "production/spec/backend/capabilities-lesson.md",
+      "origin": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor\\spec\\backend\\capabilities-lesson.md",
+      "sha256": "587748932da1c6c5d92fbe0771dbd15505553e3420d066122ef3edc8efab21ff",
+      "bytes": 8738
+    },
+    {
+      "file": "corpus/L05.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L05.json",
+      "sha256": "43e5871559f85e6de7f02deb337d957a6a5bfd621e82a7a040e64c22db63f5eb",
+      "bytes": 193706
+    },
+    {
+      "file": "corpus/L06.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L06.json",
+      "sha256": "078f84496344b87af2b11a5eed640a00b3301779b67eca48766937eb8bad1e4d",
+      "bytes": 111130
+    },
+    {
+      "file": "corpus/L07-home-debug.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L07-home-debug.json",
+      "sha256": "4fa4fef470c0c38575c368270fec375920b1a4a3d9ad023ba9f94d88be686ae0",
+      "bytes": 10805
+    },
+    {
+      "file": "corpus/L07-home.png",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L07-home.png",
+      "sha256": "307c3ac0919c1c5072f3820fbc37bccbed6aa46a00c7e06dc8bbeee281ce00aa",
+      "bytes": 125900
+    },
+    {
+      "file": "corpus/L07.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L07.json",
+      "sha256": "8bbd3c7c9fe95c4303e2d113c59e273481e59351bd0ce4fe4d63107d42cf3ab4",
+      "bytes": 192261
+    },
+    {
+      "file": "corpus/L10-home-debug.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L10-home-debug.json",
+      "sha256": "d7c63878f174a02735c1bf237787cd8a783a12c900c64ab7b8c2a7f940ec2e4a",
+      "bytes": 10989
+    },
+    {
+      "file": "corpus/L10-home.png",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L10-home.png",
+      "sha256": "dde1d5ad4c3a3529336bc6fa2be665eff9256db70c6ffe582f4bb7473a9a2866",
+      "bytes": 135708
+    },
+    {
+      "file": "corpus/L10.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L10.json",
+      "sha256": "51e1bf8d7d3ebc892a2a176f577c5f0a3ad7a86223da09d946f6452fa96c9c60",
+      "bytes": 195713
+    },
+    {
+      "file": "corpus/L13.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L13.json",
+      "sha256": "0284145159f8f2d4c299eab1967612114335f3ad1985ef8ad944a704085c2923",
+      "bytes": 194374
+    },
+    {
+      "file": "corpus/L14-home-debug.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L14-home-debug.json",
+      "sha256": "a7ec28e616413aa662744da74432782ecdebe38f5b4936bbbf08c4497615d29c",
+      "bytes": 10948
+    },
+    {
+      "file": "corpus/L14-home.png",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L14-home.png",
+      "sha256": "32160f5326d0e70520afea8fb06efc528e563f4ad070a380cbfd571d8d168391",
+      "bytes": 130613
+    },
+    {
+      "file": "corpus/L14.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\L14.json",
+      "sha256": "fcb6a9d33f149570c5e3b5f1f362fc76b1ae7c524391a7f605a179aca03c3d75",
+      "bytes": 197375
+    },
+    {
+      "file": "corpus/manifest.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\manifest.json",
+      "sha256": "045a5974667c525ad0a93663c6c2999285cb1dbe0a22810604b5dc483bfaf7c3",
+      "bytes": 20046
+    },
+    {
+      "file": "corpus/receipt-observer-before.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\receipt-observer-before.json",
+      "sha256": "7bf55b6de55be5904213ccceca998bdd48e6f6bff0a01116ed12f1df66ba53c1",
+      "bytes": 191
+    },
+    {
+      "file": "corpus/run-plan.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\run-plan.json",
+      "sha256": "03c5ffff722e9fe5b9f8702fcb88586c2ba4dd3f2686009de035be350d865cd1",
+      "bytes": 24310
+    },
+    {
+      "file": "corpus/usage-after-stop.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\usage-after-stop.json",
+      "sha256": "0dd39f8adca9cfd225180f6f0c1fb212728308397620b6507dcb51ef07a1348c",
+      "bytes": 50290
+    },
+    {
+      "file": "corpus/usage-baseline.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\usage-baseline.json",
+      "sha256": "ddd94181532eb17b743959b22dbe8f3b7e8f76308188168db65c3f5bab968e5f",
+      "bytes": 49109
+    },
+    {
+      "file": "corpus/usage-entry-snapshot.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\usage-entry-snapshot.json",
+      "sha256": "501a27dd5c862494db29334f3bca48f1634f4e1ffc92489e52a7c4d88a493a20",
+      "bytes": 50279
+    },
+    {
+      "file": "corpus/usage-latest.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\quality-real-remaining\\usage-latest.json",
+      "sha256": "1b6856716d59a66ec98177748f6e0762954df5161ac44efdc6e5e53c2bb96029",
+      "bytes": 109879
+    },
+    {
+      "file": "reviewer-packets/L05.md",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\reviewer-packets-partial-v1\\L05.md",
+      "sha256": "d5253771d3dba8cf8d8a0d27a9775489e510363050a5a726949eca82c6e071c5",
+      "bytes": 9819
+    },
+    {
+      "file": "reviewer-packets/L06.md",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\reviewer-packets-partial-v1\\L06.md",
+      "sha256": "ae68cee5f06e90442ed6f5b0363d5c1a0eb0bc9c7277475ea6ce762b69bb46b6",
+      "bytes": 3999
+    },
+    {
+      "file": "reviewer-packets/L07.md",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\reviewer-packets-partial-v1\\L07.md",
+      "sha256": "f46cd0f5b5c6a4164d0a78ce93f95101091ba22703116172890a589340fe1cd3",
+      "bytes": 7868
+    },
+    {
+      "file": "reviewer-packets/L10.md",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\reviewer-packets-partial-v1\\L10.md",
+      "sha256": "4c695db30003dec933d3a59335c76bb700d69ea7852160fceef1e263742e39b5",
+      "bytes": 9628
+    },
+    {
+      "file": "reviewer-packets/L13.md",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\reviewer-packets-partial-v1\\L13.md",
+      "sha256": "6087fdf6249b0db90cbf633bca23ffa412862b5e3615170095cd1f264b6e5cbe",
+      "bytes": 8975
+    },
+    {
+      "file": "reviewer-packets/L14.md",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\reviewer-packets-partial-v1\\L14.md",
+      "sha256": "e7c4f6809ac1655e018f30fb729bfb13951bfce5de0233b2ef940b5a987e6a42",
+      "bytes": 8717
+    },
+    {
+      "file": "reviewer-packets/packet-manifest.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\reviewer-packets-partial-v1\\packet-manifest.json",
+      "sha256": "8bcd7c883a57247dac3ac1cf1f592433957345300e33905eaa84fea45145630f",
+      "bytes": 25930
+    },
+    {
+      "file": "reviewer-packets/REVIEW-INSTRUCTIONS.md",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\reviewer-packets-partial-v1\\REVIEW-INSTRUCTIONS.md",
+      "sha256": "ef68cd878f20d77fd963baa4ac956b9121358a3564bb46d11fd75006d5eed1ad",
+      "bytes": 1896
+    },
+    {
+      "file": "reviewer-packets/review-score-template.json",
+      "origin": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\reviewer-packets-partial-v1\\review-score-template.json",
+      "sha256": "9b072a5ac6b7ec558724d1caffdf5f68ccc7e6863042ff84b023777c54833709",
+      "bytes": 2715
+    }
+  ]
+}

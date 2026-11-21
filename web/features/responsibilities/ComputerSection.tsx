@@ -75,6 +75,9 @@ const runReasons: Record<string, string> = {
   owner_restart_outcome_unknown: 'unconfirmed',
   owner_restart: 'restarted',
   cleanup_unconfirmed: 'cleanup',
+  process_stop_unconfirmed: 'processStop',
+  scratch_cleanup_unconfirmed: 'scratchCleanup',
+  profile_cleanup_unconfirmed: 'profileCleanup',
   job_identity_conflict: 'quarantined',
   account_access_lost: 'authority',
   scope_revised: 'authority',
@@ -185,6 +188,8 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
   const { t, i18n } = useTranslation()
   const titleId = useId()
   const cleanupHelpId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focusedAction = useRef<HTMLButtonElement | null>(null)
   const monitor = useRef<Monitor | null>(null)
   const [read, setRead] = useState<Read>({ kind: 'loading' })
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -193,6 +198,17 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
   const [storageFailed, setStorageFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [stopBusy, setStopBusy] = useState(false)
+  useLayoutEffect(() => {
+    const action = focusedAction.current
+    if (!action) return
+    if (action.isConnected) {
+      if (!busy && !stopBusy && read.kind !== 'checking') focusedAction.current = null
+      return
+    }
+    focusedAction.current = null
+    if (current() && document.activeElement === document.body)
+      heading.current?.focus({ preventScroll: true })
+  }, [busy, current, read, stopBusy])
   const reloadRecovery = useCallback(() => {
     try {
       setPending(readComputerRecovery(storageKey))
@@ -368,7 +384,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
     watch.refresh(true)
   }
 
-  function submit(action: ComputerAction) {
+  function submit(action: ComputerAction, origin?: HTMLButtonElement) {
     const stopping = action.operation === 'cancel'
     const allowed = stopping ? stoppable : action.operation === 'withdraw' ? writable : runnable
     if (!view || !allowed || !writeOpen()) return
@@ -390,6 +406,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
         setStorageFailed(true)
         return
       }
+      if (origin && document.activeElement === origin) focusedAction.current = origin
       if (stopping) setPendingStop(original)
       else setPending(original)
       await settle(watch, original, key, envelope)
@@ -446,12 +463,16 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
   if (!current() || read.kind === 'hidden' || read.kind === 'loading') return null
   const ownerForm = read.kind === 'checking' ? read.form : editableRun(view)
   const artifact = run?.status === 'completed' ? run.artifact : null
-  const showCleanupAction = !inspection && run && cleanupNeeded(run) && canCancel(run)
+  const cleanupRequired = run?.status === 'cleanup_required'
+  const cleanupRetrying = run?.status === 'stopping' && run.reason === 'cleanup_retry_in_progress'
+  const showCleanupAction = !inspection && cleanupRequired && canCancel(run)
+  const runReason = run?.reason && Object.hasOwn(runReasons, run.reason) ? runReasons[run.reason] : null
+  const statusKey = cleanupRetrying ? 'cleanupRetrying' : run ? 'status.' + run.status : 'idle'
   const date = (value: string) => new Date(value).toLocaleString(i18n.language)
   return (
     <section aria-labelledby={titleId} className="min-w-0 space-y-3 border-t border-border pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id={titleId} className={PAGE_SECTION_TITLE_CLASS}>
+        <h3 ref={heading} id={titleId} tabIndex={-1} className={PAGE_SECTION_TITLE_CLASS}>
           {t(prefix + 'title')}
         </h3>
         {viewHref && (
@@ -480,7 +501,10 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
       )}
       {(recoverForward || recoverStop) && (view || read.kind === 'failed') && (
         <InlineAlert tone="warning">
-          <p>{t(prefix + (recoverForward?.operation === 'takeover' ? 'takeoverUnresolved' : 'unresolved'))}</p>
+          {recoverForward && (
+            <p>{t(prefix + (recoverForward.operation === 'takeover' ? 'takeoverUnresolved' : 'unresolved'))}</p>
+          )}
+          {recoverStop && <p>{t(prefix + 'cancelUnresolved')}</p>}
           <div className="mt-2 flex flex-wrap gap-2">
             {recoverForward && (
               <Button variant="secondary" className={buttonClass}
@@ -512,7 +536,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
             <p className="break-all font-mono text-xs text-muted-foreground">SHA-256 {view.runtime.image_sha256}</p>
           </details>
           <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <StatusChip>{t(prefix + (run ? 'status.' + run.status : 'idle'))}</StatusChip>
+            <StatusChip>{t(prefix + statusKey)}</StatusChip>
             {run && queuedOrExecuting(run) && (
               <span>{t(prefix + (run.mode === 'agent' ? 'agentRun' : 'ownerStep'))}</span>
             )}
@@ -521,7 +545,12 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
               <span className="text-muted-foreground">{t(prefix + 'action.' + run.in_flight)}</span>
             )}
             {run?.status === 'stopping' && (
-              <p className="w-full text-muted-foreground">{t(prefix + 'awaitingStop')}</p>
+              <p className="w-full text-muted-foreground">
+                {t(prefix + (cleanupRetrying ? 'awaitingCleanup' : 'awaitingStop'))}
+              </p>
+            )}
+            {cleanupRequired && (
+              <p className="w-full text-muted-foreground">{t(prefix + 'reason.' + (runReason ?? 'cleanup'))}</p>
             )}
           </div>
           {!inspection && (
@@ -532,14 +561,14 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
                   disabled={!runnable}
                   onClick={() => submit({ operation: 'start', expected_runtime: view.runtime.qualification })}
                 >
-                  {t(prefix + 'start')}
+                  {t(prefix + (run?.status === 'cancelled' ? 'startNew' : 'start'))}
                 </Button>
               )}
               {view.runtime.available && run && queuedOrExecuting(run) && run.mode === 'agent' && (
                 <Button
                   className={buttonClass}
                   disabled={!runnable}
-                  onClick={() => submit({ operation: 'takeover', run_id: run.run_id })}
+                  onClick={event => submit({ operation: 'takeover', run_id: run.run_id }, event.currentTarget)}
                 >
                   {t(prefix + 'takeover')}
                 </Button>
@@ -550,7 +579,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
                   className={buttonClass}
                   disabled={!stoppable}
                   aria-describedby={showCleanupAction ? cleanupHelpId : undefined}
-                  onClick={() => submit({ operation: 'cancel', run_id: run.run_id })}
+                  onClick={event => submit({ operation: 'cancel', run_id: run.run_id }, event.currentTarget)}
                 >
                   {t(prefix + (cleanupNeeded(run) ? 'retryCleanup' : 'cancel'))}
                 </Button>
@@ -660,9 +689,9 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
               <p className="text-xs text-muted-foreground">
                 {t(prefix + 'expires', { time: date(run.expires_at) })}
               </p>
-              {run.reason && Object.hasOwn(runReasons, run.reason) && (
+              {runReason && !cleanupRequired && (
                 <p className="break-words text-muted-foreground [overflow-wrap:anywhere]">
-                  {t(prefix + 'reason.' + runReasons[run.reason])}
+                  {t(prefix + 'reason.' + runReason)}
                 </p>
               )}
               <ol className="divide-y divide-border">

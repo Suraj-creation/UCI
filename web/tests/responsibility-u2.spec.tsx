@@ -205,7 +205,7 @@ it('stops automatic access checks after the retry budget and offers an explicit 
   expect(screen.queryByRole('button', { name: /^Download / })).toBeNull()
   expect(screen.getByText('Fixture-supported')).toBeVisible()
   fetchMock.mockResolvedValueOnce(complete())
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh download access' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Check available downloads' }))
   await tick()
   expect(download()).toBeEnabled()
   expect(fetchMock).toHaveBeenCalledTimes(6)

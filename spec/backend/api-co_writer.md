@@ -36,13 +36,13 @@ Transport boundary: 14 explicit mounted method/path registrations. The table bel
 - `[deeptutor/api/routers/co_writer.py:get_history]`: `async get_history()`. Get all operation history
 - `[deeptutor/api/routers/co_writer.py:get_operation]`: `async get_operation(operation_id: str)`. Get single operation details
 - `[deeptutor/api/routers/co_writer.py:get_tool_call]`: `async get_tool_call(operation_id: str)`. Get tool call details
-- `[deeptutor/api/routers/co_writer.py:list_documents]`: `async list_documents() -> dict[str, list[DocumentSummaryResponse]]`. List all Co-Writer documents (summary view, sorted by recency). Imported DeepTutor calls: `get_co_writer_storage`.
-- `[deeptutor/api/routers/co_writer.py:create_document]`: `async create_document(request: CreateDocumentRequest) -> DocumentResponse`. Create a new Co-Writer document. Imported DeepTutor calls: `get_co_writer_storage`.
-- `[deeptutor/api/routers/co_writer.py:import_docx]`: `async import_docx(file: UploadFile=File(...)) -> DocumentResponse`. Imported DeepTutor calls: `get_co_writer_storage`.
+- `[deeptutor/api/routers/co_writer.py:list_documents]`: `async list_documents() -> dict[str, list[DocumentSummaryResponse]]`. List all Co-Writer documents (summary view, sorted by recency). Imported AVEN calls: `get_co_writer_storage`.
+- `[deeptutor/api/routers/co_writer.py:create_document]`: `async create_document(request: CreateDocumentRequest) -> DocumentResponse`. Create a new Co-Writer document. Imported AVEN calls: `get_co_writer_storage`.
+- `[deeptutor/api/routers/co_writer.py:import_docx]`: `async import_docx(file: UploadFile=File(...)) -> DocumentResponse`. Imported AVEN calls: `get_co_writer_storage`.
 - `[deeptutor/api/routers/co_writer.py:export_docx]`: `async export_docx(request: ExportDocxRequest) -> Response`.
-- `[deeptutor/api/routers/co_writer.py:get_document]`: `async get_document(doc_id: str) -> DocumentResponse`. Get a single Co-Writer document by id. Imported DeepTutor calls: `get_co_writer_storage`.
-- `[deeptutor/api/routers/co_writer.py:update_document]`: `async update_document(doc_id: str, request: UpdateDocumentRequest) -> DocumentResponse`. Update a Co-Writer document (title and/or content). Imported DeepTutor calls: `get_co_writer_storage`.
-- `[deeptutor/api/routers/co_writer.py:delete_document]`: `async delete_document(doc_id: str) -> dict[str, bool]`. Delete a Co-Writer document. Imported DeepTutor calls: `get_co_writer_storage`.
+- `[deeptutor/api/routers/co_writer.py:get_document]`: `async get_document(doc_id: str) -> DocumentResponse`. Get a single Co-Writer document by id. Imported AVEN calls: `get_co_writer_storage`.
+- `[deeptutor/api/routers/co_writer.py:update_document]`: `async update_document(doc_id: str, request: UpdateDocumentRequest) -> DocumentResponse`. Update a Co-Writer document (title and/or content). Imported AVEN calls: `get_co_writer_storage`.
+- `[deeptutor/api/routers/co_writer.py:delete_document]`: `async delete_document(doc_id: str) -> dict[str, bool]`. Delete a Co-Writer document. Imported AVEN calls: `get_co_writer_storage`.
 
 ### Local schema / class surface
 
@@ -61,7 +61,7 @@ Transport boundary: 14 explicit mounted method/path registrations. The table bel
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.co_writer.docx_converter`, `deeptutor.co_writer.edit_agent`, `deeptutor.co_writer.storage`, `deeptutor.multi_user.context`, `deeptutor.multi_user.model_access`, `deeptutor.multi_user.personal_models`, `deeptutor.runtime.stream_bus`, `deeptutor.services.config`, `deeptutor.services.llm`, `deeptutor.services.model_selection`, `deeptutor.services.model_selection.runtime`, `deeptutor.services.rag.pipelines.pageindex`, `deeptutor.services.rag.pipelines.pageindex.reasoning`, `deeptutor.services.settings.interface_settings`.
+- Direct AVEN imports: `deeptutor.co_writer.docx_converter`, `deeptutor.co_writer.edit_agent`, `deeptutor.co_writer.storage`, `deeptutor.multi_user.context`, `deeptutor.multi_user.model_access`, `deeptutor.multi_user.personal_models`, `deeptutor.runtime.stream_bus`, `deeptutor.services.config`, `deeptutor.services.llm`, `deeptutor.services.model_selection`, `deeptutor.services.model_selection.runtime`, `deeptutor.services.rag.pipelines.pageindex`, `deeptutor.services.rag.pipelines.pageindex.reasoning`, `deeptutor.services.settings.interface_settings`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

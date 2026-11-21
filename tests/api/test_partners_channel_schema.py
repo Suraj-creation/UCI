@@ -37,6 +37,7 @@ class TestChannelPayloadValidation:
         _validate_channels_payload({"weixin": {"enabled": False, "allow_from": []}})
 
     def test_rejects_a_malformed_discovered_channel_section(self) -> None:
+        pytest.importorskip("telegram")  # optional `partners` extra
         with pytest.raises(HTTPException) as exc_info:
             _validate_channels_payload(
                 {
@@ -57,11 +58,13 @@ class TestChannelPayloadValidation:
 
 class TestResolveConfigModel:
     def test_telegram_pairs_with_telegram_config(self) -> None:
+        pytest.importorskip("telegram")  # optional `partners` extra
         from deeptutor.partners.channels.telegram import TelegramChannel, TelegramConfig
 
         assert resolve_config_model(TelegramChannel) is TelegramConfig
 
     def test_slack_pairs_with_slack_config(self) -> None:
+        pytest.importorskip("slack_sdk")  # optional `partners` extra
         from deeptutor.partners.channels.slack import SlackChannel, SlackConfig
 
         assert resolve_config_model(SlackChannel) is SlackConfig
@@ -148,6 +151,7 @@ class TestCollectSecretFields:
 
 class TestChannelSchemaPayload:
     def test_telegram_payload_shape(self) -> None:
+        pytest.importorskip("telegram")  # optional `partners` extra
         from deeptutor.partners.channels.telegram import TelegramChannel
 
         payload = channel_schema_payload(TelegramChannel)
@@ -161,6 +165,7 @@ class TestChannelSchemaPayload:
         assert payload["default_config"]["enabled"] is False
 
     def test_slack_dm_subtree_inlined(self) -> None:
+        pytest.importorskip("slack_sdk")  # optional `partners` extra
         from deeptutor.partners.channels.slack import SlackChannel
 
         payload = channel_schema_payload(SlackChannel)
@@ -196,12 +201,14 @@ class TestEndpoint:
         assert "telegram" in body["channels"]
 
     def test_telegram_entry_has_secret_fields(self, client: TestClient) -> None:
+        pytest.importorskip("telegram")  # optional `partners` extra
         res = client.get("/api/partners/channels/schema")
         tg = res.json()["channels"]["telegram"]
         assert tg["secret_fields"] == ["token"]
         assert "token" in tg["json_schema"]["properties"]
 
     def test_delivery_flags_are_per_channel(self, client: TestClient) -> None:
+        pytest.importorskip("telegram")  # optional `partners` extra
         res = client.get("/api/partners/channels/schema")
         props = res.json()["channels"]["telegram"]["json_schema"]["properties"]
         assert "send_progress" in props

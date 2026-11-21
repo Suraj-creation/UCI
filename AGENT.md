@@ -1,4 +1,4 @@
-# DeepTutor: agent guide
+# AVEN: agent guide
 
 Agent-native learning platform: Python backend (`deeptutor/`), Next.js web app (`web/`), Typer CLI (`deeptutor_cli/`). No native mobile app; the web app is responsive.
 

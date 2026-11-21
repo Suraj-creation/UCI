@@ -7,6 +7,7 @@ allowing the rest of the codebase to be store-agnostic.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Protocol, runtime_checkable
 
 # Internal admission fields shared by the store and turn runtime. The runtime
@@ -33,6 +34,57 @@ class ActiveTurnConflict(RuntimeError):
     def __init__(self, message: str, *, turn_id: str = "") -> None:
         super().__init__(message)
         self.turn_id = turn_id
+
+
+@runtime_checkable
+class ExplainerAdmissionStore(Protocol):
+    """Optional atomic retirement/admission support; absent on PocketBase.
+
+    Scope/session reservation happens before admission. A retired receipt with
+    no turn id fences execution but does not assert coordinator lease release.
+    """
+
+    async def retire_submission(
+        self, submission_id: str, retirement_id: str, session_id: str | None = None
+    ) -> dict[str, Any]: ...
+
+    async def begin_explainer_turn(
+        self,
+        session_id: str,
+        capability: str = "",
+        *,
+        turn_id: str | None = None,
+        owner_id: str = "",
+        fencing_token: int = 0,
+        submission_id: str,
+        preference_patch: dict[str, Any] | None = None,
+    ) -> dict[str, Any]: ...
+
+    async def run_explainer_admission_effect(
+        self,
+        session_id: str,
+        *,
+        submission_id: str,
+        turn_id: str,
+        owner_id: str,
+        fencing_token: int,
+        effect: Callable[[], None],
+    ) -> None:
+        """Serialize bounded local dependency writes with retirement/admission.
+
+        The synchronous callback must not access this session database. Store
+        locking is retained through it even if the coordinator lease expires.
+        """
+        ...
+
+
+@runtime_checkable
+class LearningExperienceStore(Protocol):
+    """Optional protected-checkpoint CAS; legacy stores need not implement it."""
+
+    async def compare_and_swap_learning_experience(
+        self, session_id: str, expected_revision: int, checkpoint: dict[str, Any]
+    ) -> dict[str, Any]: ...
 
 
 @runtime_checkable
@@ -235,6 +287,8 @@ class SessionStoreProtocol(SessionRepository, TurnRepository, MessageRepository,
         workspace_id: str | None = None,
     ) -> list[dict[str, Any]]: ...
 
+    async def list_child_sessions(self, parent_session_id: str) -> list[dict[str, Any]]: ...
+
     async def search_sessions(
         self,
         query: str,
@@ -259,6 +313,7 @@ class SessionStoreProtocol(SessionRepository, TurnRepository, MessageRepository,
 
 
 __all__ = [
+    "LearningExperienceStore",
     "MessageRepository",
     "SessionRepository",
     "SessionStoreProtocol",

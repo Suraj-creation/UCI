@@ -12,14 +12,14 @@ Every source file owned by this contract is listed below; nested packages are in
 | --- | --- |
 | `deeptutor/services/__init__.py` | Services Layer ============== |
 | `deeptutor/services/app_update.py` | Version checks and durable, launcher-managed PyPI updates. |
-| `deeptutor/services/auth.py` | Authentication service for DeepTutor. |
+| `deeptutor/services/auth.py` | Authentication service for AVEN. |
 | `deeptutor/services/base_sync.py` | Abstract base class for background source-sync services. |
 | `deeptutor/services/chat_hints.py` | General ask-hints — the line the home composer offers before the user types. |
 | `deeptutor/services/codebuddy_auth.py` | Process-local coordinator for CodeBuddy SDK authentication. |
 | `deeptutor/services/codebuddy_credentials.py` | Read the CodeBuddy desktop/CLI login state without the Agent SDK. |
 | `deeptutor/services/courses.py` | Per-user study course registry — the container every learning surface hangs off. |
 | `deeptutor/services/courses_state.py` | Best-effort aggregation for the course learning container. |
-| `deeptutor/services/doctor.py` | Local and opt-in online diagnostics for the DeepTutor CLI. |
+| `deeptutor/services/doctor.py` | Local and opt-in online diagnostics for the AVEN CLI. |
 | `deeptutor/services/file_io.py` | Small, dependency-free helpers for durable service files. |
 | `deeptutor/services/generation_http.py` | Shared HTTP plumbing for media-generation providers (imagegen / videogen). |
 | `deeptutor/services/github_copilot_auth.py` | GitHub device login and Copilot token exchange. |
@@ -30,7 +30,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/office_preview.py` | Bounded, cached Office-to-PDF rendering for the file preview drawer. |
 | `deeptutor/services/path_service.py` | PathService - centralized runtime storage layout for ``data/user``. |
 | `deeptutor/services/pocketbase_client.py` | PocketBase client singleton. |
-| `deeptutor/services/provider_registry.py` | Provider registry for DeepTutor LLM routing. |
+| `deeptutor/services/provider_registry.py` | Provider registry for AVEN LLM routing. |
 | `deeptutor/services/reading_hints.py` | Dynamic composer questions for Immersive Reading. |
 | `deeptutor/services/singleflight_cache.py` | Small in-process TTL cache with one async producer per key. |
 | `deeptutor/services/suggestions.py` | Starter suggestions — the three lines offered under the home composer. |

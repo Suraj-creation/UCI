@@ -39,6 +39,10 @@ def preset(model: str, *, languages=None, formats=None, **kwargs) -> dict:
 
 
 def _tts_models(provider: str) -> tuple[list[dict], str]:
+    if provider == "azure_realtime":
+        return [preset("gpt-realtime", formats=["wav"], max_input_chars=3000)], (
+            "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/realtime-audio-websockets"
+        )
     if provider == "xiaomi_mimo":
         return [
             preset(
@@ -201,6 +205,8 @@ def voice_options(provider: str, service: str) -> dict:
             fallback = preset("", formats=["wav", "pcm16"], instructions=True)
         elif provider == "gemini":
             fallback = preset("", formats=["wav", "pcm"], instructions=True)
+        elif provider == "azure_realtime":
+            fallback = preset("", formats=["wav"], max_input_chars=3000)
     else:
         ids = {
             "openai": ["gpt-4o-mini-transcribe", "gpt-4o-transcribe", "whisper-1"],

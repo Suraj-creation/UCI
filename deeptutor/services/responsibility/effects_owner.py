@@ -96,14 +96,19 @@ class EffectsOwner:
                    _date(detail.permission.forward_expires_at),
                    _date(self.owner.profile.authority.evaluation_expires_at))
 
-    def _context(self, detail, session):
+    def _context(self, actor, detail, session):
+        if session.scope != actor.trusted_scope:
+            raise AccessError("scope_denied")
         if detail.action is None or detail.approval is None:
+            return None
+        expiry = self._expiry(detail, session)
+        if datetime.now(UTC) >= expiry:
             return None
         raw = canonical_json([1, self.owner._incarnation, self.owner._ledger.store_epoch,
             session.session_hash, detail.action.action_id, detail.action.digest,
             detail.approval.approval_id, detail.approval.review_revision,
             detail.parent.record_version, detail.parent.scope_version, detail.parent.control_version,
-            self._expiry(detail, session).isoformat()])
+            expiry.isoformat()])
         signature = hmac.new(self._context_key, raw, hashlib.sha256).digest()
         return base64.urlsafe_b64encode(raw + b"." + signature).rstrip(b"=").decode("ascii")
 
@@ -128,11 +133,11 @@ class EffectsOwner:
         if job.action == "effect_result":
             return ledger.effect_result(actor, *job.args)
         if job.action == "effect_detail":
-            result = ledger.effect_detail(actor, *job.args)
-            if result.approval is not None and result.approval.status == "pending" and not result.historical:
+            result, eligible = ledger.effect_detail(actor, *job.args, review_eligibility=True)
+            if eligible:
                 with self._session(job.proof, write=False) as session:
                     result = result.model_copy(update={"approval": result.approval.model_copy(
-                        update={"review_context": self._context(result, session)})})
+                        update={"review_context": self._context(actor, result, session)})})
             return result
         if job.action != "effect_command":
             raise RuntimeError("unknown effect owner operation")
@@ -145,7 +150,7 @@ class EffectsOwner:
         if command.operation in {"approve", "reject"}:
             detail = ledger.effect_detail(actor, rid, command.intent_id)
             with self._session(job.proof, write=True) as session:
-                expected = self._context(detail, session)
+                expected = self._context(actor, detail, session)
                 if expected is not None and hmac.compare_digest(expected, command.review_context):
                     authority = self._authority(actor, detail, session,
                         context_hash=hashlib.sha256(expected.encode()).hexdigest())

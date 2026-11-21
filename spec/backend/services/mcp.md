@@ -59,7 +59,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `OwnerTokenStorage` — [deeptutor/services/mcp/oauth.py:OwnerTokenStorage]. :class:`mcp.client.auth.TokenStorage` over one owner's secrets tree.
 - `OwnerTokenStorage.__init__(self, owner_id: str, server: str) -> None` — [deeptutor/services/mcp/oauth.py:OwnerTokenStorage.__init__].
 - `oauth_redirect_uri(origin: str='') -> str` — [deeptutor/services/mcp/oauth.py:oauth_redirect_uri]. The redirect URI to register and to expect the browser back on.
-- `client_metadata(redirect_uri: str) -> 'Any'` — [deeptutor/services/mcp/oauth.py:client_metadata]. How DeepTutor registers itself with an authorization server.
+- `client_metadata(redirect_uri: str) -> 'Any'` — [deeptutor/services/mcp/oauth.py:client_metadata]. How AVEN registers itself with an authorization server.
 - `build_auth(*, server_url: str, server_name: str, owner_id: str, redirect_uri: str, redirect_handler: Any=None, callback_handler: Any=None) -> 'httpx.Auth'` — [deeptutor/services/mcp/oauth.py:build_auth]. An ``httpx.Auth`` that authenticates MCP requests to *server_url*.
 - `refusing_handlers(server_name: str) -> tuple[Any, Any]` — [deeptutor/services/mcp/oauth.py:refusing_handlers]. The handler pair a *non-interactive* caller gets.
 - `async begin_authorization(*, server_url: str, server_name: str, owner_id: str, redirect_uri: str) -> str` — [deeptutor/services/mcp/oauth.py:begin_authorization]. Start a consent flow and return the URL to send the person to.

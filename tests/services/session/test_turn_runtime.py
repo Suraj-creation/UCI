@@ -450,9 +450,9 @@ class TestSelectionTutorContext:
         context = {"selected_text": "fork() returns twice", "parent_session_id": "main-1"}
         zh = _format_selection_tutor_context(context, language="zh")
         en = _format_selection_tutor_context(context, language="en")
-        assert "小老师" in zh
+        assert "Little Aven" in zh
         assert "fork() returns twice" in zh
-        assert "Little Tutor" in en
+        assert "Little Aven" in en
         assert "main-1" in en
 
 

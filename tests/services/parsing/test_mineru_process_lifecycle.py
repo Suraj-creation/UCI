@@ -68,6 +68,22 @@ def test_explicit_client_timeout_also_bounds_parent_runtime(tmp_path, monkeypatc
     assert deadline.read_text() == "1.2"
 
 
+def _dead(pid: int, wait: float = 0.3) -> bool:
+    """Killed, even if not yet reaped: an orphan killed by the cleanup is reaped by init
+    on its own schedule, and until then ``pid_exists`` still reports its zombie. The wait
+    stays far below the fixture child's natural 2 s lifetime, so an escaped child still fails."""
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            if psutil.Process(pid).status() == psutil.STATUS_ZOMBIE:
+                return True
+        except psutil.NoSuchProcess:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.02)
+
+
 def test_parent_exit_does_not_wait_for_descendant_stdout(tmp_path, monkeypatch):
     # A finite child keeps the red test bounded even with the old broken reader.
     code = (
@@ -83,7 +99,7 @@ def test_parent_exit_does_not_wait_for_descendant_stdout(tmp_path, monkeypatch):
         assert result.ok, result
         assert elapsed < 1.5, "Waiting for inherited stdout instead of parent exit"
         child = int((tmp_path / "out" / "lesson" / "child.pid").read_text())
-        assert not psutil.pid_exists(child), "Owned child escaped cleanup"
+        assert _dead(child), "Owned child escaped cleanup"
         assert unrelated.poll() is None, "Cleanup touched an unrelated process"
     finally:
         unrelated.terminate()

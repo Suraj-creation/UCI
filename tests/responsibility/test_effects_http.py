@@ -3,6 +3,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 import json
+from threading import Event
 from uuid import uuid4
 
 import pytest
@@ -83,9 +84,9 @@ def approve(record, detail):
         review_revision=detail["approval"]["review_revision"], review_context=detail["approval"]["review_context"], **cut(record))
 
 
-async def eventually(c, path, predicate):
+async def eventually(c, path, predicate, *, headers=None):
     for _ in range(120):
-        response = await c.get(path)
+        response = await c.get(path, headers=headers)
         assert response.status_code == 200, response.text
         if predicate(response.json()):
             return response.json()
@@ -102,7 +103,7 @@ async def test_inbox_indexes_distinct_exact_decisions_without_opening_or_consumi
     headers = await reviewed(client)
     record, first, path, commands = await prepared(surface)
     await asyncio.sleep(0.51)
-    _, second, _, _ = await prepared(surface, operation="document.update", record=record)
+    _, second, second_path, _ = await prepared(surface, operation="document.update", record=record)
     assert error(await client.get("inbox"), 403, "not_applied") == "scope_denied"
     assert error(await client.get("inbox", headers={**surface.headers[1], **headers}), 403, "not_applied") == "scope_denied"
     assert error(await client.get("inbox", headers={"X-Responsibility-Context": "unreviewed"}), 403,
@@ -159,6 +160,10 @@ async def test_inbox_indexes_distinct_exact_decisions_without_opening_or_consumi
     with monkeypatch.context() as time:
         time.setattr(ledger.SQLiteLedger, "_now", staticmethod(lambda: second["approval"]["expires_at"]))
         assert (await read(client, "inbox", headers))["items"] == []
+        expired = await read(client, second_path, headers)
+        assert second["approval"]["review_context"]
+        assert expired["action"] == second["action"]
+        assert expired["approval"] == {**second["approval"], "review_context": None}
         assert error(await client.get("inbox?filter=decisions&after=" + cursor, headers=headers),
                      409, "not_applied") == "inbox_cursor_stale"
 
@@ -217,11 +222,34 @@ async def test_native_scope_session_digest_and_strict_json_cannot_authorize(surf
 async def test_lost_result_original_lookup_never_resends_and_permission_can_stop_checks(surface):
     record, detail, path, command_path = await prepared(surface, operation="document.update")
     runtime = surface.owner._effects_runtime
+    from tests.responsibility.test_u2_http import read, reviewed
+
+    inbox = "inbox?filter=reconciliation"
+    headers = await reviewed(surface.client)
     runtime.receiver.scenario = "lost_result"
-    response = await surface.client.post(command_path, json=approve(record, detail))
-    assert response.status_code == 200
-    unknown = await eventually(surface.client, path, lambda d: d["attempt"] is not None)
-    assert unknown["attempt"]["outcome"] == "unknown"
+    runtime.receiver.completion_gate = gate = Event()
+    try:
+        response = await surface.client.post(command_path, json=approve(record, detail))
+        assert response.status_code == 200
+        unknown = await eventually(surface.client, path, lambda d: d["attempt"] is not None)
+        assert unknown["attempt"]["outcome"] == "unknown"
+        assert (await read(surface.client, inbox, headers))["items"] == []
+    finally:
+        gate.set()
+    pending = await eventually(surface.client, inbox, lambda d: bool(d["items"]), headers=headers)
+    assert [(item["kind"], item["attempt_id"], item["outcome"]) for item in pending["items"]] == [
+        ("reconciliation", unknown["attempt"]["attempt_id"], "unknown")
+    ]
+    original = pending["items"][0]
+    assert original["responsibility_id"] == record["responsibility_id"]
+    assert original["scope_version"] == record["scope_version"]
+    assert original["action_id"] == detail["action"]["action_id"]
+    assert original["approval_id"] == detail["approval"]["approval_id"]
+    assert original["intent_id"] == detail["intent"]["intent_id"]
+    assert original["operation"] == "document.update"
+    outsider = await reviewed(surface.client, surface.headers[1])
+    assert (await read(surface.client, inbox, outsider))["items"] == []
+    assert (await read(surface.client, inbox, headers))["items"] == [original]
     lookup = command("lookup", intent_id=detail["intent"]["intent_id"], action_id=detail["action"]["action_id"], **cut(record))
     held = runtime.dispatcher.reserve("lookup")
     busy = await surface.client.post(command_path, json=lookup)
@@ -235,6 +263,7 @@ async def test_lost_result_original_lookup_never_resends_and_permission_can_stop
     assert response.status_code == 200, response.text
     final = await eventually(surface.client, path, lambda d: d["attempt"]["outcome"] == "succeeded")
     assert len(final["lookups"]) == 1
+    assert (await read(surface.client, inbox, headers))["items"] == []
     assert final["attempt"]["observed_invocations"] == final["attempt"]["committed_effects"] == 1
     assert (await surface.client.post(command_path, json=lookup)).headers["x-responsibility-duplicate"] == "true"
     stopped = await surface.client.post(command_path, json=command("stop_outcome_checks", intent_id=detail["intent"]["intent_id"],

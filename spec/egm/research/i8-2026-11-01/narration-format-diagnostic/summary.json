@@ -1,0 +1,109 @@
+{
+  "date": "2026-11-01",
+  "status": "Reproduced strict format failure; root cause identified; source fix tested and reviewed, real-model post-fix validation pending",
+  "experiment": "One deliberate instrumented exact-source diagnostic, not a teaching-quality pass",
+  "targetSessionId": "unified_1793540771943_62340505",
+  "turnId": "turn_a3e9767b4c774c4e8b992ed155b2d82b",
+  "logicalStarts": 1,
+  "completionMeasurements": 2,
+  "cumulativeLogicalStarts": 20,
+  "cumulativeWireAttempts": 45,
+  "cumulativeOutputTokens": 5278,
+  "originalOutputBaseline": 0,
+  "outputStop": 30000,
+  "strictPreparation": "Both full scripts rejected; no trimming, symbol deletion, extra rewrite or audio receipt",
+  "observation": "Both scripts copied a Markdown heading and Next: Continue visual instruction from the learner question. The repeated heading, rather than math code points, triggered unsupported_format.",
+  "receipts": [
+    {
+      "file": "receipt-1.json",
+      "privateReceiptSHA256": "ee186f8306ffb37c347df2a349dd0d7c366bddc0fc828f6f7b8f919f627a7050",
+      "scriptSHA256": "ae7db82c32210be3e83ea2d675720af26433c86b1aa64b610ca9d3f2591535b0",
+      "scriptChars": 1073,
+      "finishReason": "stop",
+      "unsupportedCodepoints": [],
+      "unsupportedPatterns": [
+        {
+          "pattern": "[`|\\\\$^_*={}<>\\[\\]#]",
+          "start": 0,
+          "end": 1,
+          "matched": "#"
+        },
+        {
+          "pattern": "[`|\\\\$^_*={}<>\\[\\]#]",
+          "start": 1,
+          "end": 2,
+          "matched": "#"
+        },
+        {
+          "pattern": "[`|\\\\$^_*={}<>\\[\\]#]",
+          "start": 2,
+          "end": 3,
+          "matched": "#"
+        },
+        {
+          "pattern": "(?m)^(?: {4}|\\t)\\S|^\\s{0,3}(?:#{1,6}|>|[-+]|\\d+[.)])\\s",
+          "start": 0,
+          "end": 4,
+          "matched": "### "
+        }
+      ],
+      "visualHeadingPrefix": "### ",
+      "finalVisualLine": "Next: Continue",
+      "usage": {
+        "prompt_tokens": 368,
+        "completion_tokens": 194,
+        "total_tokens": 562,
+        "cache_read_input_tokens": 0,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "receipt-2.json",
+      "privateReceiptSHA256": "c84ee88383bb1c7e6c8d89be47a478472f0e3e1956c7f418e9f3c85fe5363c62",
+      "scriptSHA256": "dd1602f1e19914ecb9a1cdd3c3d4eac185eb146107c259e23db9c62f75da2192",
+      "scriptChars": 1329,
+      "finishReason": "stop",
+      "unsupportedCodepoints": [],
+      "unsupportedPatterns": [
+        {
+          "pattern": "[`|\\\\$^_*={}<>\\[\\]#]",
+          "start": 0,
+          "end": 1,
+          "matched": "#"
+        },
+        {
+          "pattern": "[`|\\\\$^_*={}<>\\[\\]#]",
+          "start": 1,
+          "end": 2,
+          "matched": "#"
+        },
+        {
+          "pattern": "[`|\\\\$^_*={}<>\\[\\]#]",
+          "start": 2,
+          "end": 3,
+          "matched": "#"
+        },
+        {
+          "pattern": "(?m)^(?: {4}|\\t)\\S|^\\s{0,3}(?:#{1,6}|>|[-+]|\\d+[.)])\\s",
+          "start": 0,
+          "end": 4,
+          "matched": "### "
+        }
+      ],
+      "visualHeadingPrefix": "### ",
+      "finalVisualLine": "Next: Continue",
+      "usage": {
+        "prompt_tokens": 603,
+        "completion_tokens": 269,
+        "total_tokens": 872,
+        "cache_read_input_tokens": 0,
+        "reasoning_tokens": 0
+      }
+    }
+  ],
+  "privacy": "Full generated scripts remain in private Temp; no credentials, configuration or human speech copied.",
+  "diagnosticFreezeSHA256": "4846f08faa14700180992ce641cdb40ea2d4de92af8b0bba7ead324db4c9b983",
+  "privateEvidenceDirectory": "C:\\Users\\Govin\\AppData\\Local\\Temp\\deeptutor-i8-evaluation\\format-diagnostic-vector",
+  "fix": "JSON context data boundary plus EN/ZH narrator authority over visual-format/Next instructions; existing whole-script validation and two-completion maximum retained",
+  "focusedChecks": "3 regression failures before fix; 86 related tests passed after fix; Ruff and bounded independent source review clean"
+}

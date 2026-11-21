@@ -64,6 +64,7 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
         "CommandEnvelope",
         "ResponsibilityTransportError",
         "AccessLost",
+        "InboxReconciliation",
     } <= schemas.keys()
     prefix = "/api/responsibilities/v1"
     ops = {
@@ -79,6 +80,7 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
             "commands_post",
             "command_get",
             "snapshot_get",
+            "inbox_get",
             "detail_get",
             "events_get",
             "planning_handoff_get",

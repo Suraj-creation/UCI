@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import type {
   SchemaCommandEnvelope,
+  SchemaCommandResult,
+  SchemaHistoryEntry,
   SchemaResponsibilityDetail,
   SchemaSnapshot,
 } from '@/contracts/generated/api'
@@ -21,6 +23,26 @@ import { watchFeed, type FeedStatus } from './stream'
 import { notifyAvailability, type Qualified } from './useAvailability'
 
 type Command = SchemaCommandEnvelope['command']
+const historyOperations: Record<string, Command['operation']> = {
+  tracking_accepted: 'admit',
+  paused: 'pause',
+  resumed: 'resume',
+  cancelled: 'cancel',
+  scope_revised: 'revise',
+  scope_reopened: 'revise',
+}
+export const canReadOriginalReceipt = (entry: SchemaHistoryEntry) => Object.hasOwn(historyOperations, entry.reason)
+export type AdmissionPhase = 'submitting' | 'checking' | 'unknown' | 'refused'
+export const admissionPhaseLabel: Record<AdmissionPhase, string> = {
+  submitting: 'responsibilities.submittingAcceptance',
+  checking: 'responsibilities.checkingAcceptance',
+  unknown: 'responsibilities.acceptanceUnknown',
+  refused: 'responsibilities.commandRefused',
+}
+type OriginalReceipt = {
+  commandId: string
+  phase: 'checking' | 'unknown' | 'confirmed'
+}
 export type ReviewedCommand =
   | Exclude<Command, { operation: 'admit' }>
   | Omit<Extract<Command, { operation: 'admit' }>, 'request_id'>
@@ -34,6 +56,9 @@ type View = {
   pending: Pending[]
   busy: boolean
   notice: string | null
+  admissionPhase: AdmissionPhase | null
+  accepted: SchemaCommandResult | null
+  originalReceipt: OriginalReceipt | null
   storageFailed: boolean
 }
 const empty: View = {
@@ -46,6 +71,9 @@ const empty: View = {
   pending: [],
   busy: false,
   notice: null,
+  admissionPhase: null,
+  accepted: null,
+  originalReceipt: null,
   storageFailed: false,
 }
 function createLifecycle(gate: Qualified) {
@@ -83,14 +111,14 @@ function createLifecycle(gate: Qualified) {
       update(empty)
     }
   }
-  function disable() {
+  function disable(confirmedDenial = true) {
     stop()
     update(empty)
-    notifyAvailability(owner)
+    notifyAvailability(owner, false, confirmedDenial)
   }
   function pending() {
     try {
-      const rows = listPending(owner)
+      const rows = listPending(owner, availability.store_epoch)
       update({ pending: rows, storageFailed: false })
       return rows
     } catch {
@@ -98,7 +126,7 @@ function createLifecycle(gate: Qualified) {
       return []
     }
   }
-  function finish(original: Pending, value: Disposition): Disposition {
+  function verifiedDisposition(value: Disposition): Disposition {
     if (value.kind === 'result') {
       const result = value.result
       if (!result.cursor || result.last_seq === null) return { kind: 'unknown' }
@@ -108,9 +136,13 @@ function createLifecycle(gate: Qualified) {
         return { kind: 'unknown' }
       }
     }
+    return value
+  }
+  function finish(original: Pending, raw: Disposition): Disposition {
+    const value = verifiedDisposition(raw)
     if (value.kind !== 'unknown') {
       try {
-        forget(owner, original.command_id)
+        forget(owner, original, availability.store_epoch)
         pending()
       } catch {
         update({ storageFailed: true, notice: 'receiptPending' })
@@ -124,6 +156,15 @@ function createLifecycle(gate: Qualified) {
     // A historical receipt settles only this operation. Snapshot + feed own the view.
     return value
   }
+  function showAdmission(disposition: Disposition) {
+    if (disposition.kind === 'unknown') {
+      update({ admissionPhase: 'unknown', accepted: null })
+    } else if (disposition.kind === 'result' && disposition.result.outcome === 'applied') {
+      update({ admissionPhase: null, accepted: disposition.result })
+    } else {
+      update({ admissionPhase: 'refused', accepted: null })
+    }
+  }
   async function recover(originalId?: string) {
     if (!current() || view.busy) return
     const signal = lifetime!.signal
@@ -133,6 +174,7 @@ function createLifecycle(gate: Qualified) {
     update({ busy: true })
     let notice: string | null = null
     for (const item of rows) {
+      if (item.operation === 'admit') update({ admissionPhase: 'checking', accepted: null })
       const raw = await lookupDisposition(owner, item, signal)
       if (!current(signal)) return
       const d = finish(item, raw)
@@ -140,13 +182,43 @@ function createLifecycle(gate: Qualified) {
         disable()
         return
       }
+      if (item.operation === 'admit') {
+        showAdmission(d)
+        continue
+      }
       if (d.kind === 'unknown') notice = 'receiptPending'
       else if (d.kind === 'not_applied' || d.result.outcome === 'rejected')
         notice ??= 'commandRefused'
-      else if (d.result.operation === 'admit') notice ??= 'accepted'
     }
     update({ busy: false, notice: view.storageFailed ? 'receiptPending' : notice })
     if (saved.length > view.pending.length) feed?.retry()
+  }
+  async function readOriginalReceipt(entry: SchemaHistoryEntry) {
+    const id = selection
+    if (
+      !current() || !id || !view.readCurrent || view.loadingDetail ||
+      view.detail?.record.responsibility_id !== id ||
+      !view.detail.history.includes(entry) || !canReadOriginalReceipt(entry)
+    ) return
+    const signal = lifetime!.signal
+    const checking: OriginalReceipt = { commandId: entry.command_id, phase: 'checking' }
+    update({ originalReceipt: checking })
+    const raw = await lookupDisposition(owner, {
+      command_id: entry.command_id,
+      operation: historyOperations[entry.reason],
+      target_id: id,
+    }, signal)
+    if (!current(signal) || selection !== id || view.originalReceipt !== checking) return
+    if (raw.kind !== 'result' && raw.denied) {
+      disable()
+      return
+    }
+    const disposition = verifiedDisposition(raw)
+    const confirmed = disposition.kind === 'result' &&
+      disposition.result.outcome === 'applied' &&
+      disposition.result.scope_version === entry.scope_version &&
+      disposition.result.transition_ids.includes(entry.transition_seq)
+    update({ originalReceipt: { commandId: entry.command_id, phase: confirmed ? 'confirmed' : 'unknown' } })
   }
   async function loadDetail(before?: number) {
     detailRead?.abort()
@@ -223,7 +295,7 @@ function createLifecycle(gate: Qualified) {
       },
       publish: receive,
       status: s => {
-        if (s === 'unavailable') disable()
+        if (s === 'unavailable') disable(false)
         else if (current()) update({ status: s })
       },
     })
@@ -234,7 +306,7 @@ function createLifecycle(gate: Qualified) {
     selection = id
     floor = null
     detailRead?.abort()
-    update({ detail: null, loadingDetail: false, detailError: id && !uuid(id) ? 'notFound' : null })
+    update({ detail: null, loadingDetail: false, detailError: id && !uuid(id) ? 'notFound' : null, originalReceipt: null })
     if (id && uuid(id) && view.cut) void loadDetail()
   }
   async function submit(reviewed: ReviewedCommand, onApplied?: (record: Summary) => void) {
@@ -288,7 +360,7 @@ function createLifecycle(gate: Qualified) {
         update({ notice: 'commandRefused' })
         return null
       }
-      item = remember(owner, env)
+      item = remember(owner, env, availability.store_epoch)
     } catch (e) {
       const code =
         e instanceof Error && ['randomnessUnavailable', 'pendingLimit'].includes(e.message)
@@ -298,7 +370,14 @@ function createLifecycle(gate: Qualified) {
       return null
     }
     if (onApplied) appliedCallbacks.set(item.command_id, onApplied)
-    update({ busy: true, pending: [...rows, item], notice: null })
+    update({
+      busy: true,
+      pending: [...rows, item],
+      notice: null,
+      ...(item.operation === 'admit'
+        ? { admissionPhase: 'submitting', accepted: null }
+        : { admissionPhase: null }),
+    })
     const raw = await commandDisposition(owner, env, signal)
     if (!current(signal)) return null
     const d = finish(item, raw)
@@ -306,6 +385,7 @@ function createLifecycle(gate: Qualified) {
       disable()
       return null
     }
+    if (item.operation === 'admit') showAdmission(d)
     const applied = d.kind === 'result' && d.result.outcome === 'applied'
     const notice =
       d.kind === 'unknown'
@@ -331,6 +411,7 @@ function createLifecycle(gate: Qualified) {
     select,
     submit,
     recover,
+    readOriginalReceipt,
     retry() {
       if (current()) {
         pending()
@@ -365,6 +446,7 @@ export function useLifecycle(gate: Qualified, selection: string | null) {
     ...view,
     submit: lifecycle.submit,
     recover: lifecycle.recover,
+    readOriginalReceipt: lifecycle.readOriginalReceipt,
     retry: lifecycle.retry,
     older: lifecycle.older,
   }

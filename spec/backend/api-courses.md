@@ -27,16 +27,16 @@ Transport boundary: 10 explicit mounted method/path registrations. The table bel
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/courses.py:list_courses]`: `async list_courses() -> dict[str, object]`. Imported DeepTutor calls: `get_course_service`.
-- `[deeptutor/api/routers/courses.py:create_course]`: `async create_course(payload: CreateCourseRequest) -> dict[str, object]`. Imported DeepTutor calls: `get_course_service`.
-- `[deeptutor/api/routers/courses.py:list_resource_candidates]`: `async list_resource_candidates() -> dict[str, object]`. Imported DeepTutor calls: `build_course_resource_candidates`.
-- `[deeptutor/api/routers/courses.py:update_course]`: `async update_course(course_id: str, payload: UpdateCourseRequest) -> dict[str, object]`. Imported DeepTutor calls: `get_course_service`.
-- `[deeptutor/api/routers/courses.py:set_course_syllabus]`: `async set_course_syllabus(course_id: str, payload: SetSyllabusRequest) -> dict[str, object]`. Imported DeepTutor calls: `get_course_service`.
-- `[deeptutor/api/routers/courses.py:update_syllabus_unit]`: `async update_syllabus_unit(course_id: str, unit_id: str, payload: UpdateSyllabusUnitRequest) -> dict[str, object]`. Imported DeepTutor calls: `get_course_service`.
-- `[deeptutor/api/routers/courses.py:attach_course_resource]`: `async attach_course_resource(course_id: str, payload: AttachCourseResourceRequest) -> dict[str, object]`. Imported DeepTutor calls: `get_course_service`.
-- `[deeptutor/api/routers/courses.py:detach_course_resource]`: `async detach_course_resource(course_id: str, resource_id: str) -> dict[str, object]`. Imported DeepTutor calls: `get_course_service`.
-- `[deeptutor/api/routers/courses.py:get_course_state]`: `async get_course_state(course_id: str) -> dict[str, object]`. Imported DeepTutor calls: `build_course_state`.
-- `[deeptutor/api/routers/courses.py:delete_course]`: `async delete_course(course_id: str) -> dict[str, object]`. Imported DeepTutor calls: `get_course_service`, `get_session_store`, `list_all_sessions_snapshot`.
+- `[deeptutor/api/routers/courses.py:list_courses]`: `async list_courses() -> dict[str, object]`. Imported AVEN calls: `get_course_service`.
+- `[deeptutor/api/routers/courses.py:create_course]`: `async create_course(payload: CreateCourseRequest) -> dict[str, object]`. Imported AVEN calls: `get_course_service`.
+- `[deeptutor/api/routers/courses.py:list_resource_candidates]`: `async list_resource_candidates() -> dict[str, object]`. Imported AVEN calls: `build_course_resource_candidates`.
+- `[deeptutor/api/routers/courses.py:update_course]`: `async update_course(course_id: str, payload: UpdateCourseRequest) -> dict[str, object]`. Imported AVEN calls: `get_course_service`.
+- `[deeptutor/api/routers/courses.py:set_course_syllabus]`: `async set_course_syllabus(course_id: str, payload: SetSyllabusRequest) -> dict[str, object]`. Imported AVEN calls: `get_course_service`.
+- `[deeptutor/api/routers/courses.py:update_syllabus_unit]`: `async update_syllabus_unit(course_id: str, unit_id: str, payload: UpdateSyllabusUnitRequest) -> dict[str, object]`. Imported AVEN calls: `get_course_service`.
+- `[deeptutor/api/routers/courses.py:attach_course_resource]`: `async attach_course_resource(course_id: str, payload: AttachCourseResourceRequest) -> dict[str, object]`. Imported AVEN calls: `get_course_service`.
+- `[deeptutor/api/routers/courses.py:detach_course_resource]`: `async detach_course_resource(course_id: str, resource_id: str) -> dict[str, object]`. Imported AVEN calls: `get_course_service`.
+- `[deeptutor/api/routers/courses.py:get_course_state]`: `async get_course_state(course_id: str) -> dict[str, object]`. Imported AVEN calls: `build_course_state`.
+- `[deeptutor/api/routers/courses.py:delete_course]`: `async delete_course(course_id: str) -> dict[str, object]`. Imported AVEN calls: `get_course_service`, `get_session_store`, `list_all_sessions_snapshot`.
 
 ### Local schema / class surface
 
@@ -49,7 +49,7 @@ Transport boundary: 10 explicit mounted method/path registrations. The table bel
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.services.courses`, `deeptutor.services.courses_state`, `deeptutor.services.session`, `deeptutor.services.session.organization`.
+- Direct AVEN imports: `deeptutor.services.courses`, `deeptutor.services.courses_state`, `deeptutor.services.session`, `deeptutor.services.session.organization`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/courses`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

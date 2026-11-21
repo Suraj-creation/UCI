@@ -22,11 +22,11 @@ Transport boundary: 1 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/capabilities.py:list_registered_capabilities]`: `async list_registered_capabilities() -> dict[str, list[dict[str, object]]]`. Describe every turn capability the deployment can execute.
+- `[deeptutor/api/routers/capabilities.py:list_registered_capabilities]`: `list_registered_capabilities() -> dict[str, list[dict[str, object]]]`. The synchronous handler runs in FastAPI's worker pool because registry/plugin discovery reads installed-package metadata. Discovery must not block the event loop that accepts turn WebSockets and serves health requests. The descriptor payload and authorization are unchanged.
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.runtime.registry.capability_registry`.
+- Direct AVEN imports: `deeptutor.runtime.registry.capability_registry`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/capabilities`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 
@@ -39,6 +39,8 @@ None: no local raise/assert contract was found; inherited dependencies and calle
 None explicitly implemented locally beyond framework request/response handling; see called dependency/service implementation for delegated effects.
 
 ## Verification
+
+- `tests/api/test_capabilities_router.py` holds package discovery pending while opening a WebSocket on the same application. The socket must be accepted before discovery is released. Existing cases retain sorted built-in/plugin descriptors and schema projection.
 
 - Static verification: route decorators, router constructors, application mounts, dependency expressions, full function ASTs, models, raises/assertions and I/O call sites were inspected without importing or executing the application. Compare every table row with its cited handler and the mount in `deeptutor/api/main.py`.
 - Suggested runtime verification (not executed in this documentation pass): `python -m pytest tests/api` from repository root. Test presence is not proof of route behavior.

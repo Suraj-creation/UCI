@@ -16,7 +16,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/partners/commands.py` | Slash commands for partner chat surfaces. |
 | `deeptutor/services/partners/drafts.py` | User-scoped Partner profile drafts produced by the chat engine. |
 | `deeptutor/services/partners/interaction.py` | Request-local ownership for a human's interaction with a Partner. |
-| `deeptutor/services/partners/links.py` | Linking a chat-channel account to a DeepTutor account. |
+| `deeptutor/services/partners/links.py` | Linking a chat-channel account to a AVEN account. |
 | `deeptutor/services/partners/manager.py` | Partner Manager — create / start / stop / manage in-process partners. |
 | `deeptutor/services/partners/model_runtime.py` | Helpers for resolving per-partner LLM model selection. |
 | `deeptutor/services/partners/runtime.py` | Partner agent runtime — drives the chat agent loop from IM messages. |

@@ -18,6 +18,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/session/event_preview.py` | Bounded event previews used by session-detail responses. |
 | `deeptutor/services/session/model_history.py` | Private, versioned model messages retained independently of display text. |
 | `deeptutor/services/session/organization.py` | Integrity helpers for session organization metadata. |
+| `deeptutor/services/session/explorations.py` | Selection Tutor exploration anchors (`build_exploration_anchor`), anchor states (`anchor_state`, `list_explorations`), `supports_grounded_anchors`, and the never-raising `turn_status_stamping_enabled` (PR1, spec/egm/design_draft.md TP3). |
 | `deeptutor/services/session/provider_response_state.py` | Validation and redaction for provider-private response replay state. |
 | `deeptutor/services/session/source_inventory.py` | Branch-isolated, cumulative source inventory for the chat capability. |
 | `deeptutor/services/session/usage_recovery.py` | Recover historical model attribution from recorded evidence, never current defaults. |

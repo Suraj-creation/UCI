@@ -590,6 +590,9 @@ class ResponsibilityOwner:
             elif job.action in {"responsibility_accounting", "u2_view", "u2_history", "occurrence_view", "memory_view",
                                 "computer_view", "inbox_view"}:
                 args = (*args, readonly)
+            if job.action == "inbox_view" and job.args[0] == "reconciliation":
+                dispatcher = self._effects_runtime.dispatcher if self._effects_runtime is not None else None
+                args = (*args, dispatcher.pending_completions() if dispatcher is not None else ())
             if job.action in {"computer_view", "computer_command"}:
                 args = (*args, self._computer_runtime is not None and self._computer_runtime.available)
             with self._ledger_context():

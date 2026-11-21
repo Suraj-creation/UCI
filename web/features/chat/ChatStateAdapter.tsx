@@ -50,6 +50,7 @@ import {
   updateBranchSelection,
   updateSessionTitle,
   updateSessionReplyLanguage,
+  updateSessionLessonMode,
   type MessageTracePage,
   type SessionMessage,
   type OrphanedFailedTurn,
@@ -67,6 +68,7 @@ import {
   repairChineseEmphasis,
 } from "@/lib/markdown-display";
 import { normalizeMessageContent } from "@/lib/message-content";
+import type { LessonUnitsMeta } from "@/lib/lesson-units";
 import {
   buildVisiblePath,
   persistedBranchSelections,
@@ -279,6 +281,12 @@ export interface SendMessageOptions {
    *  engine) without switching the conversation's own mode. Recorded in the
    *  turn's snapshot, so a regenerate runs in it again. */
   capability?: string;
+  /** Continue a lesson stretch (see StartTurnInput.lessonContinue). */
+  lessonContinue?: { stretchMessageId: number | string };
+  /** Start a step-by-step lesson from this message (see StartTurnInput.lessonStart). */
+  lessonStart?: boolean;
+  learningMode?: "quiet" | "interactive";
+  explanationIntent?: import("@/contracts/generated/turn-protocol").StartTurnCommand["explanation_intent"];
 }
 
 /** Per-conversation narrowing of the workspace's skill and MCP selections.
@@ -331,6 +339,9 @@ export interface ChatState {
   language: string;
   /** Explicit conversation choice; null follows the account reply language. */
   replyLanguageOverride: string | null;
+  /** Per-conversation lesson opt-in (`preferences.lesson_mode`). */
+  lessonMode?: boolean;
+  learningExperience?: unknown;
   /** Edit-branching: keyed by stringified parent_message_id (or "null"
    *  for the root). Empty means "default to latest sibling everywhere". */
   selectedBranches: Record<string, number>;
@@ -434,6 +445,12 @@ export interface MessageRequestSnapshot {
   watchingTurnFields?: { timed_media_id?: string; timed_media_viewport?: { time_seconds: number } };
   /** `capability` ran for this turn only (see SendMessageOptions.capability). */
   capabilityOnce?: boolean;
+  /** A Continue turn: replays send the same stretch id. */
+  lessonContinue?: { stretchMessageId: number | string };
+  /** A lesson-start turn: retries and regenerates keep the intent. */
+  lessonStart?: boolean;
+  learningMode?: "quiet" | "interactive";
+  explanationIntent?: import("@/contracts/generated/turn-protocol").StartTurnCommand["explanation_intent"];
 }
 
 export interface ReadingSelectionSnapshot {
@@ -441,15 +458,31 @@ export interface ReadingSelectionSnapshot {
   locator: number;
 }
 
+export interface LessonStretchMeta {
+  stretch: boolean;
+  next: string | null;
+}
+
 export interface MessageItem {
   suppressAutoplay?: true;
   recoveryDisplayAfter?: number | null;
+  turnStatus?: string;
+  turnId?: string;
   id?: number;
   role: "user" | "assistant" | "system";
   content: string;
   /** Original model text accumulated during a live stream. Kept separate from
    * `content`, which may be Markdown-normalized for display. */
   rawContent?: string;
+  /** Server-written instructional units (`metadata.lesson_units`); spans index `rawContent`. */
+  lessonUnits?: LessonUnitsMeta;
+  /** Stored `metadata.lesson_figures`, unvalidated: `LessonUnits` checks it before drawing. */
+  lessonFigures?: unknown;
+  /** `metadata.lesson`: this reply ends a stretch, and what comes next. */
+  lesson?: LessonStretchMeta;
+  /** A Continue user row (`metadata.lesson_summary` present, even when null):
+   *  rendered as a divider, not a bubble. */
+  lessonContinue?: boolean;
   capability?: string;
   events?: StreamEvent[];
   attachments?: MessageAttachment[];
@@ -513,6 +546,8 @@ interface SessionSnapshot {
   resourceSelection?: ResourceSelection;
   language?: string;
   replyLanguageOverride?: string | null;
+  lessonMode?: boolean;
+  learningExperience?: unknown;
   selectedBranches?: Record<string, number>;
 }
 
@@ -532,6 +567,7 @@ type Action =
   | { type: "SET_RESOURCE_SELECTION"; selection: ResourceSelection }
   | { type: "SET_LANGUAGE"; lang: string }
   | { type: "SET_REPLY_LANGUAGE_OVERRIDE"; key: string; language: string | null }
+  | { type: "SET_LESSON_MODE"; key: string; enabled: boolean }
   | {
       type: "ADD_USER_MSG";
       key: string;
@@ -553,6 +589,8 @@ type Action =
       type: "STREAM_END";
       key: string;
       status?: SessionRuntimeStatus;
+      /** Explicit DONE proof; ordinary runtime status may have a legacy fallback. */
+      terminalStatus?: "completed" | "failed" | "cancelled" | "rejected";
       errorMessage?: string;
       turnId?: string | null;
       /** The turn never left this tab: the WebSocket could not connect, so
@@ -576,6 +614,9 @@ type Action =
       turnId?: string | null;
       userMessageId?: number | null;
       assistantMessageId?: number | null;
+      lessonUnits?: LessonUnitsMeta | null;
+      lessonFigures?: unknown;
+      lesson?: LessonStretchMeta | null;
     }
   | {
       type: "SET_MESSAGE_TRACE";
@@ -927,6 +968,17 @@ function reducer(state: ProviderState, action: Action): ProviderState {
         },
       };
     }
+    case "SET_LESSON_MODE": {
+      const session = state.sessions[action.key];
+      if (!session) return state;
+      return {
+        ...state,
+        sessions: {
+          ...state.sessions,
+          [action.key]: { ...session, lessonMode: action.enabled },
+        },
+      };
+    }
     case "ADD_USER_MSG": {
       const session =
         state.sessions[action.key] ?? createSessionEntry(action.key);
@@ -955,6 +1007,9 @@ function reducer(state: ProviderState, action: Action): ProviderState {
                   : {}),
                 ...(action.requestSnapshot
                   ? { requestSnapshot: action.requestSnapshot }
+                  : {}),
+                ...(action.requestSnapshot?.lessonContinue
+                  ? { lessonContinue: true }
                   : {}),
                 ...(action.failedSubmissionId
                   ? { failedSubmissionId: action.failedSubmissionId }
@@ -1320,8 +1375,15 @@ function reducer(state: ProviderState, action: Action): ProviderState {
             metadata: { turn_terminal: true, status: action.status, retryable: action.status !== "cancelled" },
           }];
         }
-        if (repaired === last.content && trace === last.trace && events === last.events) return messages;
-        messages[index] = { ...last, content: repaired, trace, events };
+        // DONE is a control event, not an appended message event. Keep its
+        // exact terminal proof on the current assistant for display consumers.
+        const terminal = action.turnId && action.turnId === ending.activeTurnId
+          && (!last.turnId || last.turnId === action.turnId)
+          && (!last.trace?.turn_id || last.trace.turn_id === action.turnId)
+          && action.terminalStatus
+          ? { turnId: action.turnId, turnStatus: action.terminalStatus } : null;
+        if (repaired === last.content && trace === last.trace && events === last.events && !terminal) return messages;
+        messages[index] = { ...last, content: repaired, trace, events, ...terminal };
         return messages;
       })();
       const endedTurnId = action.turnId || ending?.activeTurnId || null;
@@ -1531,6 +1593,11 @@ function reducer(state: ProviderState, action: Action): ProviderState {
               action.replyLanguageOverride !== undefined
                 ? action.replyLanguageOverride
                 : existing.replyLanguageOverride,
+            lessonMode:
+              action.lessonMode !== undefined
+                ? action.lessonMode
+                : existing.lessonMode,
+            learningExperience: action.learningExperience ?? existing.learningExperience,
             selectedBranches,
             updatedAt: Date.now(),
           },
@@ -1596,14 +1663,36 @@ function reducer(state: ProviderState, action: Action): ProviderState {
           assistantMessageId: action.assistantMessageId,
         },
       );
-      if (!result.changed) return state;
+      // The server's spans index the stored (stripped) text, so align the live
+      // raw copy's outer whitespace before the renderer validates them.
+      const { lessonUnits, lessonFigures, lesson } = action;
+      const messages =
+        (lessonUnits || lesson) && action.assistantMessageId != null
+          ? result.messages.map((message) =>
+              message.role === "assistant" && message.id === action.assistantMessageId
+                ? {
+                    ...message,
+                    ...(lessonUnits
+                      ? {
+                          lessonUnits,
+                          // Figures only ever arrive with units (figure writer).
+                          lessonFigures,
+                          rawContent: (message.rawContent ?? message.content).trim(),
+                        }
+                      : {}),
+                    ...(lesson ? { lesson } : {}),
+                  }
+                : message,
+            )
+          : result.messages;
+      if (!result.changed && messages === result.messages) return state;
       return {
         ...state,
         sessions: {
           ...state.sessions,
           [action.key]: {
             ...session,
-            messages: result.messages,
+            messages,
             selectedBranches: result.selectedBranches,
             updatedAt: Date.now(),
           },
@@ -1833,6 +1922,9 @@ const POST_DONE_DISCONNECT_DELAY_MS = 15_000;
  * with no second chance, and the cost is one list fetch per turn.
  */
 const POST_DONE_TITLE_REFRESH_MS = 5_000;
+// After a cancel, waits before each check that the server has closed the turn
+// (about 5.5 s in total) before the stored partial is refetched.
+const CANCEL_REFETCH_DELAYS_MS = [0, 300, 700, 1500, 3000];
 
 export type CompanionRouteReady = { pathname: string; rawWorkspace: string; sessionKey: string };
 
@@ -1856,6 +1948,7 @@ interface ChatContextValue {
   setResourceSelection: (selection: ResourceSelection) => void;
   setLanguage: (lang: string) => void;
   setReplyLanguageOverride: (language: string | null) => Promise<void>;
+  setLessonMode: (enabled: boolean) => Promise<void>;
   sendMessage: (
     content: string,
     attachments?: OutgoingAttachment[],
@@ -1866,7 +1959,7 @@ interface ChatContextValue {
     questionNotebookReferences?: QuestionNotebookReferencePayload,
     persona?: string,
     memoryReferences?: MemoryReferencePayload,
-  ) => void;
+  ) => Promise<boolean>;
   cancelStreamingTurn: () => void;
   /**
    * Deliver the user's reply for a turn that is paused on an
@@ -2127,6 +2220,21 @@ function hydrateRequestSnapshot(
   if (timedMediaId) snapshot.timedMediaId = timedMediaId;
   if (readingSelection) snapshot.readingSelection = readingSelection;
   if (stored.capabilityOnce === true) snapshot.capabilityOnce = true;
+  if (stored.lessonStart === true) snapshot.lessonStart = true;
+  if (stored.learningMode === "quiet" || stored.learningMode === "interactive") snapshot.learningMode = stored.learningMode;
+  const explanationIntent = asRecord(stored.explanationIntent);
+  if (explanationIntent && typeof explanationIntent.experience_id === "string" && explanationIntent.experience_id.length > 0 && explanationIntent.experience_id.length <= 100
+    && typeof explanationIntent.intent_id === "string" && explanationIntent.intent_id.length > 0 && explanationIntent.intent_id.length <= 100
+    && typeof explanationIntent.epoch === "number" && Number.isSafeInteger(explanationIntent.epoch) && explanationIntent.epoch >= 1) {
+    snapshot.explanationIntent = { experience_id: explanationIntent.experience_id, intent_id: explanationIntent.intent_id, epoch: explanationIntent.epoch };
+  }
+  const lessonContinue = asRecord(stored.lessonContinue);
+  if (
+    typeof lessonContinue?.stretchMessageId === "number" ||
+    typeof lessonContinue?.stretchMessageId === "string"
+  ) {
+    snapshot.lessonContinue = { stretchMessageId: lessonContinue.stretchMessageId };
+  }
   return snapshot;
 }
 
@@ -2302,11 +2410,31 @@ export function ChatStateAdapterProvider({
           return {
             id: message.id,
             role: message.role,
-            ...(ownsActiveReply(message) && traceCursor(message.trace) ? { rawContent: raw } : {}),
+            turnStatus: typeof message.metadata?.turn_status === "string" ? message.metadata.turn_status : undefined,
+            turnId: typeof message.metadata?.turn_id === "string" ? message.metadata.turn_id : message.trace?.turn_id ?? undefined,
             content:
               message.role === "assistant"
                 ? normalizeMarkdownForDisplay(raw)
                 : raw,
+            ...(message.role === "assistant"
+              ? {
+                  // Settled lesson spans use raw text. An active replay without
+                  // a cursor must accumulate fresh text without appending to its saved preview.
+                  ...(!ownsActiveReply(message) || traceCursor(message.trace) ? { rawContent: raw } : {}),
+                  ...(message.metadata?.lesson_units &&
+                  typeof message.metadata.lesson_units === "object"
+                    ? { lessonUnits: message.metadata.lesson_units as LessonUnitsMeta }
+                    : {}),
+                  ...(message.metadata?.lesson_figures !== undefined
+                    ? { lessonFigures: message.metadata.lesson_figures }
+                    : {}),
+                  ...(message.metadata?.lesson && typeof message.metadata.lesson === "object"
+                    ? { lesson: message.metadata.lesson as LessonStretchMeta }
+                    : {}),
+                }
+              : message.metadata && "lesson_summary" in message.metadata
+                ? { lessonContinue: true }
+                : {}),
             capability: message.capability || "",
             events: Array.isArray(message.events) ? message.events : [],
             attachments,
@@ -2458,6 +2586,9 @@ export function ChatStateAdapterProvider({
         return;
       }
       if (event.type === "done") {
+        const explicitStatus = (event.metadata as { status?: unknown } | undefined)?.status;
+        const terminalStatus = explicitStatus === "completed" || explicitStatus === "failed"
+          || explicitStatus === "cancelled" || explicitStatus === "rejected" ? explicitStatus : undefined;
         const status = String(
           (event.metadata as { status?: string } | undefined)?.status ||
             "completed",
@@ -2490,6 +2621,7 @@ export function ChatStateAdapterProvider({
           type: "STREAM_END",
           key: effectiveKey,
           status: (status as SessionRuntimeStatus) || "completed",
+          terminalStatus,
           turnId: event.turn_id || null,
         });
         pendingRegenerateRef.current.delete(effectiveKey);
@@ -2526,6 +2658,9 @@ export function ChatStateAdapterProvider({
         const doneMeta = event.metadata as {
           user_message_id?: number;
           assistant_message_id?: number;
+          lesson_units?: LessonUnitsMeta;
+          lesson_figures?: unknown;
+          lesson?: LessonStretchMeta;
         } | null;
         const userMessageId = doneMeta?.user_message_id ?? null;
         const assistantMessageId = doneMeta?.assistant_message_id ?? null;
@@ -2539,6 +2674,9 @@ export function ChatStateAdapterProvider({
             turnId: event.turn_id || null,
             userMessageId,
             assistantMessageId,
+            lessonUnits: doneMeta?.lesson_units ?? null,
+            lessonFigures: doneMeta?.lesson_figures,
+            lesson: doneMeta?.lesson ?? null,
           });
           if (assistantMessageId != null) {
             // Compact the trace from the reducer, which sees the just-arrived
@@ -2690,46 +2828,48 @@ export function ChatStateAdapterProvider({
               );
             }
           },
-          target,
-          target || initialTurnId ? event => {
-            if (generation !== runtimeGeneration.current) return false;
-            const owner = runnersRef.current.get(record.key);
-            if (owner !== record) return false;
-            if (record.recoveryTurnId) {
-              if (event.turn_id !== record.recoveryTurnId) return false;
-              if (event.type === "active_turn_info") return !record.finished;
-              if (event.session_id && event.session_id !== record.key) return false;
-              if (event.type === "session" && (
-                (event.metadata?.turn_id && event.metadata.turn_id !== record.recoveryTurnId) ||
-                (event.metadata?.session_id && event.metadata.session_id !== record.key))) return false;
-            }
-            if (record.finished) return event.type === "session_meta" &&
-              (!event.session_id || event.session_id === record.key) &&
-              (!record.companion || !event.turn_id || event.turn_id === record.companion.binding.turnId);
-            const tracked = record.companion;
-            if (!tracked) return true;
-            const bound = tracked.binding;
-            if (tracked.writtenGeneration === null || bound.principal !== recoveryPrincipal() ||
-                bound.rawWorkspace !== activeWorkspaceId() ||
-                pendingSubmissionIdsRef.current.get(record.key)?.submissionId !== bound.submissionId) return false;
-            if (event.type === "active_turn_info") return !!bound.turnId && event.turn_id === bound.turnId;
-            if (!bound.turnId && tracked.writtenGeneration !== record.client.openGeneration) return false;
-            if (event.source === "transport" && event.type === "error" && bound.turnId &&
-                event.turn_id !== bound.turnId) return false;
-            return matchesCompanionEvent(bound, event);
-          } : undefined,
-          target ? () => {
-            const tracked = record.companion;
-            if (generation !== runtimeGeneration.current || runnersRef.current.get(record.key) !== record ||
-                !tracked || tracked.writtenGeneration === null || tracked.binding.turnId) return;
-            tracked.binding = { ...tracked.binding, phase: "unknown" };
-            dispatch({ type: "UPDATE_COMPANION", key: record.key, binding: tracked.binding });
-            // Recovery can read an existing session. An unbound first draft
-            // has no native destination to subscribe to until BIND is seen.
-            if (tracked.binding.sessionId) {
-              void loadSessionRef.current?.(tracked.binding.sessionId, { revalidate: true }).catch(() => {});
-            }
-          } : undefined,
+          {
+            scope: target,
+            acceptsStream: target || initialTurnId ? event => {
+              if (generation !== runtimeGeneration.current) return false;
+              const owner = runnersRef.current.get(record.key);
+              if (owner !== record) return false;
+              if (record.recoveryTurnId) {
+                if (event.turn_id !== record.recoveryTurnId) return false;
+                if (event.type === "active_turn_info") return !record.finished;
+                if (event.session_id && event.session_id !== record.key) return false;
+                if (event.type === "session" && (
+                  (event.metadata?.turn_id && event.metadata.turn_id !== record.recoveryTurnId) ||
+                  (event.metadata?.session_id && event.metadata.session_id !== record.key))) return false;
+              }
+              if (record.finished) return event.type === "session_meta" &&
+                (!event.session_id || event.session_id === record.key) &&
+                (!record.companion || !event.turn_id || event.turn_id === record.companion.binding.turnId);
+              const tracked = record.companion;
+              if (!tracked) return true;
+              const bound = tracked.binding;
+              if (tracked.writtenGeneration === null || bound.principal !== recoveryPrincipal() ||
+                  bound.rawWorkspace !== activeWorkspaceId() ||
+                  pendingSubmissionIdsRef.current.get(record.key)?.submissionId !== bound.submissionId) return false;
+              if (event.type === "active_turn_info") return !!bound.turnId && event.turn_id === bound.turnId;
+              if (!bound.turnId && tracked.writtenGeneration !== record.client.openGeneration) return false;
+              if (event.source === "transport" && event.type === "error" && bound.turnId &&
+                  event.turn_id !== bound.turnId) return false;
+              return matchesCompanionEvent(bound, event);
+            } : undefined,
+            onGenerationLost: target ? () => {
+              const tracked = record.companion;
+              if (generation !== runtimeGeneration.current || runnersRef.current.get(record.key) !== record ||
+                  !tracked || tracked.writtenGeneration === null || tracked.binding.turnId) return;
+              tracked.binding = { ...tracked.binding, phase: "unknown" };
+              dispatch({ type: "UPDATE_COMPANION", key: record.key, binding: tracked.binding });
+              // Recovery can read an existing session. An unbound first draft
+              // has no native destination to subscribe to until BIND is seen.
+              if (tracked.binding.sessionId) {
+                void loadSessionRef.current?.(tracked.binding.sessionId, { revalidate: true }).catch(() => {});
+              }
+            } : undefined,
+          },
         ),
       };
       runnersRef.current.set(key, record);
@@ -3169,6 +3309,8 @@ export function ChatStateAdapterProvider({
         // default. The dedicated selector is the durable conversation choice.
         language: replyLanguageOverride ?? readStoredResponseLanguage(),
         replyLanguageOverride,
+        lessonMode: session.preferences?.lesson_mode === true,
+        learningExperience: session.preferences?.learning_experience,
         selectedBranches: normalizeSelectedBranches(
           session.preferences?.selected_branches,
         ),
@@ -3386,6 +3528,14 @@ export function ChatStateAdapterProvider({
       const capabilityOnce = replaySnapshot
         ? replaySnapshot.capabilityOnce === true
         : Boolean(options?.capability);
+      const lessonContinue = replaySnapshot
+        ? replaySnapshot.lessonContinue
+        : options?.lessonContinue;
+      const lessonStart = replaySnapshot
+        ? replaySnapshot.lessonStart === true
+        : options?.lessonStart === true;
+      const learningMode = replaySnapshot ? replaySnapshot.learningMode : options?.learningMode;
+      const explanationIntent = replaySnapshot ? replaySnapshot.explanationIntent : options?.explanationIntent;
       const effectiveWorkspaceMode =
         exactReplay ? (replaySnapshot?.workspaceMode ?? null) :
         replaySnapshot?.workspaceMode ?? session.workspaceMode;
@@ -3564,6 +3714,10 @@ export function ChatStateAdapterProvider({
           ? { readingTurnFields: effectiveReadingTurnFields }
           : {}),
         ...(capabilityOnce ? { capabilityOnce: true } : {}),
+        ...(lessonContinue ? { lessonContinue } : {}),
+        ...(lessonStart ? { lessonStart: true } : {}),
+        ...(learningMode ? { learningMode } : {}),
+        ...(explanationIntent ? { explanationIntent } : {}),
         ...(effectiveTimedMediaId
           ? { timedMediaId: effectiveTimedMediaId }
           : {}),
@@ -3629,6 +3783,9 @@ export function ChatStateAdapterProvider({
         dispatch({ type: "STREAM_START", key, startedAt: Date.now() / 1000, companion: companion?.binding });
       };
       if (!replacesSubmissionId) showSubmission();
+      // The server persists lesson mode with the turn; mirror it locally on this
+      // session (the draft key is re-keyed to the session id with its fields).
+      if (lessonStart) dispatch({ type: "SET_LESSON_MODE", key, enabled: true });
       const {
         _persist_user_message: legacyPersistUserMessage,
         _course_id: _legacyCourseId,
@@ -3713,6 +3870,10 @@ export function ChatStateAdapterProvider({
             : null,
         autoRoute: typeof autoRoute === "boolean" ? autoRoute : null,
         capabilityOnce,
+        ...(lessonContinue ? { lessonContinue } : {}),
+        ...(lessonStart ? { lessonStart: true } : {}),
+        ...(learningMode ? { learningMode } : {}),
+        ...(explanationIntent ? { explanationIntent } : {}),
         attachments: effectiveAttachments,
         language: effectiveLanguage,
         // A draft has no session to PATCH yet. Persist its selector with the
@@ -3986,6 +4147,29 @@ export function ChatStateAdapterProvider({
         status: pendingSubmission && !turnId ? "failed" : "cancelled",
         submissionFailed: Boolean(pendingSubmission && !turnId),
       });
+      // The cancelled partial is stored server-side with its units; the
+      // client only learns them (and the message id) from a refetch. The
+      // server stores the partial before it closes the turn, so wait until it
+      // lists no active turn: refetching earlier would replace the partial on
+      // screen with a transcript that does not have it yet. Bounded; if the
+      // server never settles, the partial stays as shown (readable, units not
+      // explorable).
+      if (turnId && session.sessionId) {
+        const sessionId = session.sessionId;
+        void (async () => {
+          for (const delayMs of CANCEL_REFETCH_DELAYS_MS) {
+            if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+            if (generation !== runtimeGeneration.current) return;
+            const snapshot = await getSession(sessionId).catch(() => null);
+            if (snapshot && !(Array.isArray(snapshot.active_turns) && snapshot.active_turns.length)) {
+              await loadSessionRef.current?.(sessionId, { revalidate: true });
+              return;
+            }
+          }
+        })().catch(() => {
+          /* non-fatal: the partial stays readable, just not explorable */
+        });
+      }
     }
   }, [cancelCompanionTurn]);
 
@@ -4233,6 +4417,8 @@ export function ChatStateAdapterProvider({
       currentStage: current.currentStage,
       language: current.language,
       replyLanguageOverride: current.replyLanguageOverride,
+      lessonMode: current.lessonMode,
+      learningExperience: current.learningExperience,
       selectedBranches: current.selectedBranches,
       lastTurnFailed: isFailedTurnVisible(
         current.messages,
@@ -4342,6 +4528,19 @@ export function ChatStateAdapterProvider({
       key,
       language: isResponseLanguage(saved) ? saved : null,
     });
+  }, []);
+
+  const setLessonMode = useCallback(async (enabled: boolean) => {
+    const currentState = stateRef.current;
+    const key = currentState.selectedKey;
+    const session = key ? currentState.sessions[key] : undefined;
+    if (!key || !session?.sessionId) return;
+    const updated = await updateSessionLessonMode(
+      session.sessionId,
+      enabled,
+      session.workspaceId ?? undefined,
+    );
+    dispatch({ type: "SET_LESSON_MODE", key, enabled: updated.preferences?.lesson_mode === true });
   }, []);
 
   const renameSessionTitle = useCallback(async (title: string) => {
@@ -4613,6 +4812,7 @@ export function ChatStateAdapterProvider({
       setResourceSelection,
       setLanguage,
       setReplyLanguageOverride,
+      setLessonMode,
       sendMessage,
       companionBinding,
       submitCompanionText,
@@ -4653,6 +4853,7 @@ export function ChatStateAdapterProvider({
       setResourceSelection,
       setLanguage,
       setReplyLanguageOverride,
+      setLessonMode,
       sendMessage,
       companionBinding,
       submitCompanionText,

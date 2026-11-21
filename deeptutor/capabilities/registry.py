@@ -84,6 +84,7 @@ BUILTIN_LOOP_CAPABILITY_SPECS: tuple[LoopCapabilitySpec, ...] = (
         "partner_group",
         "deeptutor.capabilities.partner_group.capability:PartnerGroupCapability",
     ),
+    LoopCapabilitySpec("lesson", "deeptutor.capabilities.lesson.loop:LessonLoopCapability"),
     LoopCapabilitySpec(
         "visualization_generation",
         "deeptutor.visualizers.loop_capability:VisualizationLoopCapability",

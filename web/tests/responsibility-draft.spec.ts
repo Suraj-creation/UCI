@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   observeResponsibilityDraftRoute,
   RESPONSIBILITY_AVAILABILITY_CHANGED,
+  retireResponsibilityDraftSource,
   stageResponsibilityDraft,
   takeResponsibilityDraft,
 } from '@/lib/responsibility-draft'
@@ -58,4 +59,21 @@ it.each(['store', 'owner', 'route', 'query', 'workspace', 'access', 'deadline'])
 
 it('rejects a source conversation that does not match the live native URL', () => {
   expect(stageResponsibilityDraft(scope, { ...reference, sessionId: 'session_b' })).toBeNull()
+})
+
+it('drops the staged reference when the source generation changes before the handoff commits', () => {
+  const generation = Symbol()
+  const href = stageResponsibilityDraft(scope, reference, generation)!
+  retireResponsibilityDraftSource(Symbol())
+  retireResponsibilityDraftSource(generation)
+  window.history.replaceState(null, '', href)
+  expect(takeResponsibilityDraft(scope)).toBeNull()
+})
+
+it('keeps the exact handoff when the source unmounts after that destination commits', () => {
+  const generation = Symbol()
+  const href = stageResponsibilityDraft(scope, reference, generation)!
+  window.history.replaceState(null, '', href)
+  retireResponsibilityDraftSource(generation)
+  expect(takeResponsibilityDraft(scope)).toEqual(reference)
 })

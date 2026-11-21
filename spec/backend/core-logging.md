@@ -10,13 +10,13 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 
 | File | Role |
 | --- | --- |
-| [deeptutor/logging/__init__.py](../../deeptutor/logging/__init__.py) | DeepTutor Logging 2.0: stdlib core plus structured process-log events. |
+| [deeptutor/logging/__init__.py](../../deeptutor/logging/__init__.py) | AVEN Logging 2.0: stdlib core plus structured process-log events. |
 | [deeptutor/logging/adapters/__init__.py](../../deeptutor/logging/adapters/__init__.py) | Log Adapters |
 | [deeptutor/logging/adapters/llamaindex.py](../../deeptutor/logging/adapters/llamaindex.py) | Scoped LlamaIndex stdlib logging configuration. |
 | [deeptutor/logging/config.py](../../deeptutor/logging/config.py) | Logging configuration loaded from runtime settings. |
-| [deeptutor/logging/configure.py](../../deeptutor/logging/configure.py) | DeepTutor logging bootstrap. |
+| [deeptutor/logging/configure.py](../../deeptutor/logging/configure.py) | AVEN logging bootstrap. |
 | [deeptutor/logging/context.py](../../deeptutor/logging/context.py) | Request-scoped logging context. |
-| [deeptutor/logging/formatters.py](../../deeptutor/logging/formatters.py) | Formatters for DeepTutor's stdlib logging pipeline. |
+| [deeptutor/logging/formatters.py](../../deeptutor/logging/formatters.py) | Formatters for AVEN's stdlib logging pipeline. |
 | [deeptutor/logging/loguru_bridge.py](../../deeptutor/logging/loguru_bridge.py) | Bridge optional loguru records into stdlib logging. |
 | [deeptutor/logging/process_stream.py](../../deeptutor/logging/process_stream.py) | Process-log event capture for user-visible operational logs. |
 | [deeptutor/logging/stats/__init__.py](../../deeptutor/logging/stats/__init__.py) | Statistics Tracking |
@@ -24,7 +24,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 
 ## Interface
 
-- `class LlamaIndexLogForwarder(logging.Handler)` [deeptutor/logging/adapters/llamaindex.py:LlamaIndexLogForwarder] — Forward selected LlamaIndex records into a DeepTutor logger.
+- `class LlamaIndexLogForwarder(logging.Handler)` [deeptutor/logging/adapters/llamaindex.py:LlamaIndexLogForwarder] — Forward selected LlamaIndex records into a AVEN logger.
 - `LlamaIndexLogContext(logger_name: str | None=None, scene: str='llamaindex', min_level: str='INFO') -> Iterator[None]` [deeptutor/logging/adapters/llamaindex.py:LlamaIndexLogContext] — Forward noisy LlamaIndex records to a named stdlib logger while in scope.
 - `class LoggingConfig()` [deeptutor/logging/config.py:LoggingConfig].
 - `get_default_log_dir() -> Path` [deeptutor/logging/config.py:get_default_log_dir].

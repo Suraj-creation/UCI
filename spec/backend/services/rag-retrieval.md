@@ -40,8 +40,8 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/rag/pipelines/llamaindex/rerank.py` | Optional cross-encoder reranking for the LlamaIndex pipeline. |
 | `deeptutor/services/rag/pipelines/llamaindex/retrievers.py` | Retriever composition for the LlamaIndex RAG pipeline. |
 | `deeptutor/services/rag/pipelines/pageindex/client.py` | Async adapter around the synchronous PageIndex SDK clients. |
-| `deeptutor/services/rag/pipelines/pageindex/reasoning.py` | A small DeepTutor agent loop for workflow-owned PageIndex reading. |
-| `deeptutor/services/rag/pipelines/pageindex/tools.py` | Turn-scoped DeepTutor wrappers for PageIndex Cloud and OSS SDK tools. |
+| `deeptutor/services/rag/pipelines/pageindex/reasoning.py` | A small AVEN agent loop for workflow-owned PageIndex reading. |
+| `deeptutor/services/rag/pipelines/pageindex/tools.py` | Turn-scoped AVEN wrappers for PageIndex Cloud and OSS SDK tools. |
 | `deeptutor/services/rag/pipelines/weknora/client.py` | Thin HTTP client for Tencent WeKnora's documented REST API. |
 | `deeptutor/services/rag/pipelines/weknora/probe.py` | Validate a WeKnora endpoint, API key, and knowledge-base binding. |
 
@@ -163,7 +163,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `ImaNotesClient.__init__(self, config: ImaConfig, *, timeout: float=DEFAULT_TIMEOUT, transport: Optional[httpx.AsyncBaseTransport]=None) -> None` — [deeptutor/services/rag/pipelines/ima/notes.py:ImaNotesClient.__init__].
 - `ImaProbe` — [deeptutor/services/rag/pipelines/ima/probe.py:ImaProbe].
 - `async probe_knowledge_base(client_id: str, api_key: str, knowledge_base_id: str, *, client_factory=None) -> ImaProbe` — [deeptutor/services/rag/pipelines/ima/probe.py:probe_knowledge_base]. Check that *knowledge_base_id* is reachable with the given credentials.
-- `documents_to_sources(documents: Iterable[ImaDocument]) -> list[dict[str, Any]]` — [deeptutor/services/rag/pipelines/ima/sources.py:documents_to_sources]. Map matched IMA documents into DeepTutor's ``sources`` shape.
+- `documents_to_sources(documents: Iterable[ImaDocument]) -> list[dict[str, Any]]` — [deeptutor/services/rag/pipelines/ima/sources.py:documents_to_sources]. Map matched IMA documents into AVEN's ``sources`` shape.
 - `hydration_targets(sources: Sequence[dict[str, Any]], *, budget: int=DEFAULT_HYDRATION_BUDGET, min_chars: int=MIN_USEFUL_SNIPPET_CHARS) -> list[int]` — [deeptutor/services/rag/pipelines/ima/sources.py:hydration_targets]. Indices of the sources worth fetching in full, in priority order.
 - `render_context(sources: Sequence[dict[str, Any]]) -> str` — [deeptutor/services/rag/pipelines/ima/sources.py:render_context]. Flatten retrieved snippets into the grounded context block.
 - `build_headers(config: ImaConfig) -> dict[str, str]` — [deeptutor/services/rag/pipelines/ima/transport.py:build_headers]. The credential headers every IMA request carries.
@@ -182,7 +182,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `KiwixClient` — [deeptutor/services/rag/pipelines/kiwix/client.py:KiwixClient].
 - `KiwixClient.__init__(self, base_url: str, zim_name: str, *, transport: httpx.AsyncBaseTransport | None=None) -> None` — [deeptutor/services/rag/pipelines/kiwix/client.py:KiwixClient.__init__].
 - `async KiwixClient.search(self, query: str, *, top_k: int=5) -> list[tuple[KiwixHit, str]]` — [deeptutor/services/rag/pipelines/kiwix/client.py:KiwixClient.search].
-- `LightRagContractError` (RuntimeError) — [deeptutor/services/rag/pipelines/lightrag/engine.py:LightRagContractError]. Raised when the pinned SDK returns a shape DeepTutor cannot trust.
+- `LightRagContractError` (RuntimeError) — [deeptutor/services/rag/pipelines/lightrag/engine.py:LightRagContractError]. Raised when the pinned SDK returns a shape AVEN cannot trust.
 - `installed_version() -> str` — [deeptutor/services/rag/pipelines/lightrag/engine.py:installed_version].
 - `workspace_for(working_dir: Path) -> str` — [deeptutor/services/rag/pipelines/lightrag/engine.py:workspace_for].
 - `build_rag(working_dir: Path, *, io_bridge: OwnerLoopBridge | None=None, enable_vlm: bool=False, indexing_snapshot: Any | None=None, query_roles: dict[str, Any] | None=None, embedding_config: EmbeddingConfig | None=None) -> Any` — [deeptutor/services/rag/pipelines/lightrag/engine.py:build_rag]. Construct one exact-version, version-isolated LightRAG instance.
@@ -212,13 +212,13 @@ The following selectors identify implementation owners. Signatures retain source
 - `retrieve_scoped_nodes(index: Any, query: str, document_keys: list[str], *, top_k: int=8) -> list[Any]` — [deeptutor/services/rag/pipelines/llamaindex/retrievers.py:retrieve_scoped_nodes]. Restrict the corpus before retrieval, including the BM25 component.
 - `_UnstemmedPageRetriever.__init__(self, nodes: list[Any]) -> None` — [deeptutor/services/rag/pipelines/llamaindex/retrievers.py:_UnstemmedPageRetriever.__init__].
 - `retrieve_legacy_pages(directory: Path, query: str, *, top_k: int=8) -> list[Any]` — [deeptutor/services/rag/pipelines/llamaindex/retrievers.py:retrieve_legacy_pages].
-- `resolve_oss_sdk_config() -> tuple[str, dict[str, Any]]` — [deeptutor/services/rag/pipelines/pageindex/client.py:resolve_oss_sdk_config]. Translate DeepTutor's active LLM into PageIndex's indexing lane.
-- `PageIndexClient` — [deeptutor/services/rag/pipelines/pageindex/client.py:PageIndexClient]. Small async facade used by the DeepTutor RAG lifecycle.
+- `resolve_oss_sdk_config() -> tuple[str, dict[str, Any]]` — [deeptutor/services/rag/pipelines/pageindex/client.py:resolve_oss_sdk_config]. Translate AVEN's active LLM into PageIndex's indexing lane.
+- `PageIndexClient` — [deeptutor/services/rag/pipelines/pageindex/client.py:PageIndexClient]. Small async facade used by the AVEN RAG lifecycle.
 - `PageIndexClient.__init__(self, sdk_client: Any) -> None` — [deeptutor/services/rag/pipelines/pageindex/client.py:PageIndexClient.__init__].
 - `PageIndexReadingResult` — [deeptutor/services/rag/pipelines/pageindex/reasoning.py:PageIndexReadingResult].
 - `_ReadingHost.__init__(self, *, tool_context: PageIndexToolContext, context: UnifiedContext, stream: StreamBus, client: Any, model: str | None, binding: str, reasoning_effort: str | None, source: str, stage: str) -> None` — [deeptutor/services/rag/pipelines/pageindex/reasoning.py:_ReadingHost.__init__].
 - `async read_pageindex_with_agent(*, kb_name: str, system_prompt: str, user_prompt: str, context: UnifiedContext | None=None, stream: StreamBus | None=None, source: str, stage: str, max_iterations: int=8) -> PageIndexReadingResult` — [deeptutor/services/rag/pipelines/pageindex/reasoning.py:read_pageindex_with_agent]. Run the caller's reasoning stage with the selected PageIndex tools.
-- `pageindex_sources_from_text(text: str, *, provider: str, kb_name: str='', doc_ids: dict[str, str] | None=None) -> list[dict[str, Any]]` — [deeptutor/services/rag/pipelines/pageindex/tools.py:pageindex_sources_from_text]. Normalize real PageIndex page reads into DeepTutor source rows.
+- `pageindex_sources_from_text(text: str, *, provider: str, kb_name: str='', doc_ids: dict[str, str] | None=None) -> list[dict[str, Any]]` — [deeptutor/services/rag/pipelines/pageindex/tools.py:pageindex_sources_from_text]. Normalize real PageIndex page reads into AVEN source rows.
 - `PageIndexSDKTool` (BaseTool) — [deeptutor/services/rag/pipelines/pageindex/tools.py:PageIndexSDKTool].
 - `PageIndexSDKTool.__init__(self, sdk_tool: Any, *, provider: str, kb_name: str, doc_ids: dict[str, str]) -> None` — [deeptutor/services/rag/pipelines/pageindex/tools.py:PageIndexSDKTool.__init__].
 - `async PageIndexSDKTool.execute(self, **kwargs: Any) -> ToolResult` — [deeptutor/services/rag/pipelines/pageindex/tools.py:PageIndexSDKTool.execute].

@@ -32,19 +32,19 @@ Transport boundary: 14 explicit mounted method/path registrations. The table bel
 ### Handler contracts
 
 - `[deeptutor/api/routers/notebook.py:health_check]`: `async health_check()`. Health check
-- `[deeptutor/api/routers/notebook.py:list_notebooks]`: `async list_notebooks()`. Get all notebook list Imported DeepTutor calls: `notebook_manager.list_notebooks`.
-- `[deeptutor/api/routers/notebook.py:get_statistics]`: `async get_statistics()`. Get notebook statistics Imported DeepTutor calls: `notebook_manager.get_statistics`.
-- `[deeptutor/api/routers/notebook.py:create_notebook]`: `async create_notebook(request: CreateNotebookRequest)`. Create new notebook Imported DeepTutor calls: `notebook_manager.create_notebook`.
-- `[deeptutor/api/routers/notebook.py:get_notebook]`: `async get_notebook(notebook_id: str)`. Get notebook details Imported DeepTutor calls: `notebook_manager.get_notebook`.
-- `[deeptutor/api/routers/notebook.py:update_notebook]`: `async update_notebook(notebook_id: str, request: UpdateNotebookRequest)`. Update notebook information Imported DeepTutor calls: `notebook_manager.update_notebook`.
-- `[deeptutor/api/routers/notebook.py:delete_notebook]`: `async delete_notebook(notebook_id: str)`. Delete notebook Imported DeepTutor calls: `notebook_manager.delete_notebook`.
-- `[deeptutor/api/routers/notebook.py:add_record]`: `async add_record(request: AddRecordRequest)`. Add record to notebook Imported DeepTutor calls: `notebook_manager.add_record`.
+- `[deeptutor/api/routers/notebook.py:list_notebooks]`: `async list_notebooks()`. Get all notebook list Imported AVEN calls: `notebook_manager.list_notebooks`.
+- `[deeptutor/api/routers/notebook.py:get_statistics]`: `async get_statistics()`. Get notebook statistics Imported AVEN calls: `notebook_manager.get_statistics`.
+- `[deeptutor/api/routers/notebook.py:create_notebook]`: `async create_notebook(request: CreateNotebookRequest)`. Create new notebook Imported AVEN calls: `notebook_manager.create_notebook`.
+- `[deeptutor/api/routers/notebook.py:get_notebook]`: `async get_notebook(notebook_id: str)`. Get notebook details Imported AVEN calls: `notebook_manager.get_notebook`.
+- `[deeptutor/api/routers/notebook.py:update_notebook]`: `async update_notebook(notebook_id: str, request: UpdateNotebookRequest)`. Update notebook information Imported AVEN calls: `notebook_manager.update_notebook`.
+- `[deeptutor/api/routers/notebook.py:delete_notebook]`: `async delete_notebook(notebook_id: str)`. Delete notebook Imported AVEN calls: `notebook_manager.delete_notebook`.
+- `[deeptutor/api/routers/notebook.py:add_record]`: `async add_record(request: AddRecordRequest)`. Add record to notebook Imported AVEN calls: `notebook_manager.add_record`.
 - `[deeptutor/api/routers/notebook.py:add_record_with_summary]`: `async add_record_with_summary(request: AddRecordRequest)`. Add record to notebook and stream generated summary.
-- `[deeptutor/api/routers/notebook.py:remove_record]`: `async remove_record(notebook_id: str, record_id: str)`. Remove record from notebook Imported DeepTutor calls: `notebook_manager.remove_record`.
-- `[deeptutor/api/routers/notebook.py:update_record]`: `async update_record(notebook_id: str, record_id: str, request: UpdateRecordRequest)`. Update an existing notebook record in place. Imported DeepTutor calls: `notebook_manager.update_record`.
-- `[deeptutor/api/routers/notebook.py:copy_record]`: `async copy_record(notebook_id: str, record_id: str, request: MoveRecordRequest)`. Duplicate a record into another notebook under a fresh id. Imported DeepTutor calls: `notebook_manager.copy_record`.
-- `[deeptutor/api/routers/notebook.py:move_record]`: `async move_record(notebook_id: str, record_id: str, request: MoveRecordRequest)`. Move a record from this notebook into another one. Imported DeepTutor calls: `notebook_manager.move_record`.
-- `[deeptutor/api/routers/notebook.py:export_notebook]`: `async export_notebook(notebook_id: str)`. Render the whole notebook as a single Markdown document. Imported DeepTutor calls: `notebook_manager.export_markdown`.
+- `[deeptutor/api/routers/notebook.py:remove_record]`: `async remove_record(notebook_id: str, record_id: str)`. Remove record from notebook Imported AVEN calls: `notebook_manager.remove_record`.
+- `[deeptutor/api/routers/notebook.py:update_record]`: `async update_record(notebook_id: str, record_id: str, request: UpdateRecordRequest)`. Update an existing notebook record in place. Imported AVEN calls: `notebook_manager.update_record`.
+- `[deeptutor/api/routers/notebook.py:copy_record]`: `async copy_record(notebook_id: str, record_id: str, request: MoveRecordRequest)`. Duplicate a record into another notebook under a fresh id. Imported AVEN calls: `notebook_manager.copy_record`.
+- `[deeptutor/api/routers/notebook.py:move_record]`: `async move_record(notebook_id: str, record_id: str, request: MoveRecordRequest)`. Move a record from this notebook into another one. Imported AVEN calls: `notebook_manager.move_record`.
+- `[deeptutor/api/routers/notebook.py:export_notebook]`: `async export_notebook(notebook_id: str)`. Render the whole notebook as a single Markdown document. Imported AVEN calls: `notebook_manager.export_markdown`.
 
 ### Local schema / class surface
 
@@ -57,7 +57,7 @@ Transport boundary: 14 explicit mounted method/path registrations. The table bel
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.agents.notebook`, `deeptutor.services.llm`, `deeptutor.services.notebook`, `deeptutor.services.notebook.service`.
+- Direct AVEN imports: `deeptutor.agents.notebook`, `deeptutor.services.llm`, `deeptutor.services.notebook`, `deeptutor.services.notebook.service`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

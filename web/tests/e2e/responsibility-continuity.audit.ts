@@ -92,9 +92,24 @@ test('a desktop and a phone share one canonical parent and recover from stale ac
     const phonePage = await phone.newPage()
     const phoneNetwork = await phone.newCDPSession(phonePage)
     await phoneNetwork.send('Network.enable')
+    const phoneStreams = new Map<string, { cursor: string; lastHeartbeat: number }>()
+    const phoneChanges = new Map<string, string>()
     let heartbeats = 0
+    phoneNetwork.on('Network.responseReceived', ({ requestId, response }) => {
+      if (response.status !== 200 || response.mimeType !== 'text/event-stream') return
+      const url = new URL(response.url)
+      const cursor = url.searchParams.get('cursor')
+      if (url.origin === origin && url.pathname === prefix + '/events' &&
+        url.searchParams.get('dt_workspace') === workspace && cursor)
+        phoneStreams.set(requestId, { cursor, lastHeartbeat: 0 })
+    })
+    phoneNetwork.on('Network.loadingFinished', ({ requestId }) => { phoneStreams.delete(requestId) })
+    phoneNetwork.on('Network.loadingFailed', ({ requestId }) => { phoneStreams.delete(requestId) })
     phoneNetwork.on('Network.eventSourceMessageReceived', event => {
-      if (event.eventName === 'stream_heartbeat' && event.data === '{}') heartbeats++
+      const stream = phoneStreams.get(event.requestId)
+      if (!stream) return
+      if (event.eventName === 'stream_heartbeat' && event.data === '{}') stream.lastHeartbeat = ++heartbeats
+      if (event.eventName === 'responsibility_changed') phoneChanges.set(event.eventId, event.data)
     })
     await phonePage.goto(parentUrl)
     await ready(phonePage, button(phonePage, 'Cancel responsibility'))
@@ -103,6 +118,8 @@ test('a desktop and a phone share one canonical parent and recover from stale ac
     expect(await snapshot(phone)).toEqual(before)
     expect((await outsider.request.get(scoped(detail))).status()).toBe(403)
     expect((await outsider.request.get(detail)).status()).toBe(404)
+    await expect.poll(() => phoneStreams.size, { timeout: 30_000, message: 'Phone has an open scoped SSE connection' })
+      .toBeGreaterThan(0)
 
     // Delay a real phone command at transport so the desktop can commit a
     // competing control before the original request reaches the native owner.
@@ -124,9 +141,24 @@ test('a desktop and a phone share one canonical parent and recover from stale ac
     const pauseReply = await pause
     expect(pauseReply.status(), await pauseReply.text()).toBe(200)
     const paused: SchemaCommandResult = await pauseReply.json()
-    // The phone has not received its POST response, so it cannot update from
-    // receipt repair. Its list must observe the desktop's stream update.
-    await expect(phonePage.getByRole('link', { name: 'View ' + title })).toContainText('Paused', { timeout: 15_000 })
+    // The phone has not received its POST response. The visible selected detail
+    // must observe the desktop's stream update before that response is released.
+    expect(paused).toMatchObject({ outcome: 'applied', record: { responsibility_id: id, state: 'paused' } })
+    expect(paused.cursor).toBeTruthy()
+    await expect.poll(() => {
+      const frame = paused.cursor && phoneChanges.get(paused.cursor)
+      return frame ? JSON.parse(frame) : null
+    }, { timeout: 15_000, message: 'Phone received the exact pause over its scoped SSE connection' }).toMatchObject({
+      event: 'responsibility_changed',
+      cursor: paused.cursor,
+      seq: paused.last_seq,
+      command_id: paused.command_id,
+      record: paused.record,
+    })
+    const phoneDetail = phonePage.getByRole('region', { name: 'Current scope', exact: true })
+    await expect(phoneDetail.getByRole('status').filter({ hasText: 'Paused' })).toBeVisible({ timeout: 15_000 })
+    const versionLabel = 'Record version ' + paused.record!.record_version + ' · Scope version ' + paused.record!.scope_version
+    await expect(phoneDetail.getByText(versionLabel, { exact: true })).toBeVisible()
     releaseStale()
     const cancelReply = await remoteCancel
     expect(cancelReply.status(), await cancelReply.text()).toBe(409)
@@ -142,9 +174,13 @@ test('a desktop and a phone share one canonical parent and recover from stale ac
     expect(await replay.json()).toEqual(rejected)
     await ready(phonePage, button(phonePage, 'Resume tracking'))
     await expect(phonePage.getByRole('dialog').getByText(/This responsibility changed/)).toHaveCount(1)
-    // A backend/proxy shutdown can leave an SSE socket apparently open. Wait
-    // for the real negotiated pulse so the phone can detect ensuing silence.
-    await expect.poll(() => heartbeats, { timeout: 30_000 }).toBeGreaterThan(0)
+    // Resume can be ready from HTTP before the post-conflict SSE stream opens.
+    // A fresh pulse on that connection arms silence detection before shutdown.
+    await phonePage.bringToFront()
+    const heartbeatFloor = heartbeats
+    await expect.poll(() => [...phoneStreams.values()].some(stream =>
+      stream.cursor === paused.cursor && stream.lastHeartbeat > heartbeatFloor
+    ), { timeout: 30_000, message: 'Phone received a fresh heartbeat on the current paused stream' }).toBe(true)
 
     // The launcher replaces the actual owner against the retained store while
     // only the phone loses its ability to verify the reconnect.

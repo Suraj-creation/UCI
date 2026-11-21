@@ -1,5 +1,23 @@
 # Web components-chat-home
 
+## Staged Interactive presentation boundary (2026-11-02)
+
+The existing shared player uses the actual experience mode for its heading and
+Exit label; it remains the single teaching-control surface. Isolated
+`InteractiveVoiceControls` adds an explicit listening button, visible/live mic
+state, labelled recognized-text fields and deliberate text recovery. Pending
+routing, retained and unconfirmed requests cannot be resent through this surface.
+`LearningModePicker` provides native radio choices for Chat, Step by step, Quiet
+and Interactive in Home. Selecting a choice starts no work; Send and Enter use
+the selected path. Unavailable choices remain visible and disabled. The
+choices render as a compact, horizontally centered icon group inside the composer;
+each retains a localized accessible name and a tooltip with its mode description.
+The selected mode hint remains available to screen readers. Existing
+non-Home composer callers retain their prior controls. Interactive uses the same
+ordinary-recorder exclusion as Quiet, including before its first lesson starts.
+Quiet remains microphone-independent and its existing ordinary-recorder exclusion
+also protects any staged audio experience using the shared foundation.
+
 ## Overview
 
 Chat home/session presentation, composer/resource/model/agent selection, continuation cards, trace/activity panels and nested viewer bridges.
@@ -100,6 +118,97 @@ This contract owns 40 eligible files, including nested modules/assets listed bel
 - web/components/chat/home/TurnNavigator.tsx: `[web/components/chat/home/TurnNavigator.tsx:TurnNavigator]` — `TurnNavigator({ entries, scrollRootRef, onJump, onJumpToBottom, }: { entries: ChatOutlineEntry[]; scrollRootRef: React.RefObject<HTMLDivElement | null>; /** Scroll the bubble carrying ''key'' into view and flash it. */ onJump: (key: string) => void; onJumpToBottom: () => void; })`.
 - web/components/chat/home/composer-field.tsx: `[web/components/chat/home/composer-field.tsx:INPUT_CLS]`; `[web/components/chat/home/composer-field.tsx:Field]` — `Field({ label, width, children, }: { label: string; width?: string; children: ReactNode; })`; `[web/components/chat/home/composer-field.tsx:CollapsibleConfigSection]` — `CollapsibleConfigSection({ collapsed, summary, onToggleCollapsed, bodyClassName, children, }: { collapsed: boolean; summary?: string; onToggleCollapsed: () => void; bodyClassName?: string; children: ReactNode; })`.
 
+### Selection Tutor reattach (PR1, spec/egm/design_draft.md TP3.2–TP3.5)
+
+`SessionViewerPanel` behaves as below only while `lesson_experience.explorations` is on.
+- **Opening a tutor tab.**
+  - `openSelectionTutorTab` first looks up a per-session cached `listExplorations`.
+  - A matching thread is reopened with `followupSessionId`, so no duplicate child session is created. Otherwise a fresh tab opens.
+  - Opening is asynchronous; a failed lookup is not cached.
+  - A first-open request delivered through the lazy panel's imperative ref
+    survives development StrictMode effect replay. A real unmount fences its
+    pending lookup, so late history cannot reopen or send from the old viewer.
+- **Open tabs** persist under `dt:chat:viewer-tabs:${sessionId}` (`browserStorage`, inside try/catch). They are restored only for children the server still lists.
+- **Anchor state.**
+  - For `source_present`, the panel derives `ok` or `off_branch` from the `visibleMessageIds` prop (`buildVisiblePath` in `ChatWorkspace`).
+  - The result is passed to the tab as `anchorState`.
+- **Session change.** Tabs are wiped when the session changes, except when a draft (`null`) gets its first id.
+- **Known limit.** The first reply navigates from `/chat` to `/chat/<id>`, which remounts the page. A tutor tab opened before that, with no message sent yet, is lost. A thread that has messages is recovered.
+  A live explicit Quiet start names its first session through native history
+  instead, preserving its pending teaching owner and mounted views.
+
+### Lesson units renderer (PR2, spec/egm/design_draft.md TP2.5-TP2.6)
+
+- `[web/components/chat/home/LessonUnits.tsx:LessonUnits]` takes `rawContent`, the display `content`, `lessonUnits`, `streaming`, `onExplore(unit, text, question?)` (a figure's "Ask about this" passes the learner's `question`; the figure gets `onExplore` as `onAsk` only while the unit can be explored) and `exploreDisabledReason`, plus `lessonFigures` (the stored `metadata.lesson_figures`, untrusted) and `figureSource` (present only with the server flag `lesson_experience.figures` and the reader: the chat's explanation coordinator, which stepped figures read). Only for a settled message with authoritative units, a non-empty list and a source, each unit mounts a lazy `FigureForUnit` inside its own `UnitsBoundary` (with a `log` prop, fallback `null`); anything else mounts nothing and loads nothing. `FigureForUnit` (lazy) validates once per list with `validateLessonFigures` and draws the bound figure with `FigureView` (titled SVG, `role="img"`, a generated text version in a `<details>`, `data-selection-ignore` on the root; `process_flow_v1` draws role outlines and a key, `sequence_lanes_v1` draws lanes with lifelines and ordered message arrows, with a participants line before the sentences). A plan with `steps` follows narration: `deriveFigureStep` (`web/lib/figure-steps.ts`) reads the coordinator snapshot through `useSyncExternalStore` and never writes to it; reading mode shows the complete figure. Every figure button, disclosure summary, select and textarea is at least 44 x 44 CSS px (`min-h-11`; buttons also `min-w-11`), as asserted by the `figure-journeys` Playwright project. `SessionViewerPanel.openSelectionTutorTab(selection, language, question?)` sends a figure question on both paths. With the explainer, it goes to the anchored thread. Without it, it goes to the manual thread: the panel waits for the thread lookup and never opens a speculative tab, loads an existing thread first, and shows "still answering" while the thread streams. A thread that cannot be placed, or a refused send, shows the error with Retry, and the question is kept. A question that hits the anchor guard gets the generic "could not open" error, not the advice to ask in text. Spec: `spec/egm/teaching_board_rung0_2/figure_slice_spec.md`.
+- **What it renders.**
+  - Settled with valid `lesson_units`: one `AssistantResponse` per unit, fed `normalizeMarkdownForDisplay(sliceByCodePoints(raw, start, end))`, in an element with `data-unit-id`, `data-unit-kind`, a roving `tabindex` (ArrowUp/ArrowDown move focus) and `Enter` to explore.
+  - Streaming, or a legacy message with no `lesson_units`: provisional units from `lessonUnitsMetadata(raw)`. Display only.
+  - Invalid, `fallback` or empty units, a live `<think` block, or a render error (error boundary): the whole message through one `AssistantResponse` on `content`, with a single `console.info` reason.
+- **Explore.**
+  - There is one hover/focus-revealed button per non-`next` unit.
+  - `onExplore` fires only for settled units; while streaming the button is `aria-disabled` with "Available when this part finishes".
+- **Reconcile.**
+  - Units always use ordinal React keys (ids change as the last unit grows). On a match the DOM is unchanged.
+  - On a rebuild (server boundaries differ) the units keep their DOM nodes by position: an unchanged unit keeps its text nodes, so a selection inside it survives, and the browser's scroll anchoring keeps the viewport steady. If focus was in a unit, it moves to the settled unit that now holds that unit's start offset, else to the container. (Changed 2026-10-30: rebuilds used to remount every unit.)
+  - No custom scroll restoration beyond browser scroll anchoring; a selection inside a unit whose text changes is lost.
+
+### Opening a tutor tab while the thread lookup is slow (2026-10-30)
+
+- `openTutorTab` waits for the `/explorations` lookup (to reopen an existing thread) for at most `TUTOR_LOOKUP_WAIT_MS` (4 s). After that the tab opens as a new thread without unit fields, so a stalled lookup never swallows the click.
+- When the lookup then resolves with an existing thread and nothing has been sent from that tab yet, the tab adopts the existing thread (`followupSessionId`), so no duplicate is created. If the learner already sent a message, the new thread stays.
+
+### Learning actions on a selection (Slice 2, spec/egm/concepts_brief_slice2.md)
+
+I2 (2026-10-31) propagates boolean/async acceptance through `StandaloneComposer`,
+`ChatComposer` and `ComposerInput`. Only accepted submissions clear the submitted
+text/resources; version checks preserve edits made while preparation or acceptance
+was pending. Optional `allowRetainedInput` permits busy capture only when an
+explicit retention handler is active. Default lesson/chat busy behavior remains
+the existing path. This is an input/admission foundation; new learning modes and
+real explanation ports remain disabled.
+
+I1 (2026-10-31) mounts a disabled `ExplanationProvider` and portless bridge over
+the shared Home/Little Aven/floating subtree. Existing selection actions,
+generation, input and audio paths below remain the current behavior. The new
+ownership boundary is documented in
+[features-chat](features-chat.md#explanation-ownership-foundation-i1-2026-10-31);
+integration of real explanation actions is a later slice.
+
+Mounted by `ChatWorkspace` only while `GET /api/sessions/capabilities` lists `selection_actions`; otherwise the single "Ask Little Aven" button stays as before.
+- **`SelectionLearningLayer`** (`web/components/chat/home/SelectionLearningLayer.tsx`), rendered inside `QuizFollowupProvider`:
+  - **Menu.** `role="toolbar"` "Learning actions" beside the selection (bottom sheet below 768 px). It shows `selectionActionsFor(text, available)` from `web/lib/selection-actions.ts` (Derive only for a whole `$…$`/`$$…$$` formula, the server's own rule) plus "Ask Little Aven", which calls the existing `openSelectionTutor`. Selecting never sends anything. Buttons keep the selection (`pointerdown` default prevented). With `unavailableReason` (the source reply is live or unsaved) the actions are disabled and linked to the visible reason with `aria-describedby`.
+  - **Keys.** Alt+L focuses the first enabled action; ArrowLeft/Right move within the toolbar. Escape, handled in the capture phase before the panel's own listener, closes the menu first (the selection stays), then the answer window.
+  - **Run.** An action calls `viewerPanelRef.prepareSelectionTutorTab(selection, language)`, loads a stored thread with `loadFollowupThread`, refuses with a message while the thread is already answering, then `controller.sendMessage({questionKey, sessionId: followupSessionId, content: <server label>, config: buildSelectionTutorConfig(selection, action)})`. "Try another way" reuses the same tab context (no second lookup).
+  - **Return.** Closing (Escape, ×, or a press outside) returns focus to the passage's message element without scrolling. The passage is marked with the CSS Custom Highlight `aven-selection-passage` while its answer is open. A session switch closes the window.
+- **`SelectionAnswerWindow`** (`SelectionAnswerWindow.tsx`, loaded lazily): a non-modal `role="dialog"` named by the action label. It reads `useFollowupThread(questionKey)`, the same state as the side-panel tab, and renders the thread's latest assistant message with `AssistantThreadMessage` (exported from `QuizFollowupTabBody`). It shows the quoted passage, a loading state, errors with "Try again" (which clears the thread's stale error and stream flag), the other actions (disabled with "One answer at a time" while answering), "Earlier answers in Little Aven: N", and "Continue in Little Aven" (`revealTab`). Desktop: placed below the passage (above when there is more room there), clamped to the viewport, re-measured on scroll and resize from the live range. Phone: a bottom sheet. A polite status region announces loading, ready and failure.
+- **Panel handle additions.** `prepareSelectionTutorTab(selection, language)` waits for the thread lookup (no fallback timer, so no duplicate thread), adds the tab without opening the panel (an open tab for the passage keeps its context) and resolves `{tabId, context}`. `revealTab(tabId)` activates it and opens the panel. `LazySessionViewerPanel` queues both like the other calls.
+- **Thread loading.** `loadFollowupThread(controller, questionKey, sessionId)` in `QuizFollowupContext` is the one history loader; the tab body uses it too. `SendMessageInput.sessionId` continues a just-loaded stored thread before the thread state catches up.
+
+### Nested tutor tabs (PR2, spec/egm/design_draft.md TP3.3)
+
+- `SessionViewerPanel` opens tutor tabs through an internal `openTutorTab(selection, language, parent?)`. The public `openSelectionTutorTab` handle is unchanged and calls it without `parent`.
+- **Nested open.**
+  - The tab's `questionKey` is built from `selection.parentSessionId ?? sessionId`, so a nested selection is a child of the tutor thread.
+  - The existing-thread lookup uses `listExplorations(selection.parentSessionId)`.
+  - The tab's `tutorNesting` is `{depth: existing anchor depth ?? parent depth + 1, crumbs: [...parent crumbs, parent quote], parentTabId, root: parent root}`.
+  - A root tab gets `{depth: 1, crumbs: [], parentTabId: null, root: {messageId, unitId}}`; the active context's depth is then replaced by the listed anchor depth when the server lists the thread.
+- **Wiring into the body.** `QuizFollowupTabBody` receives `lessonReader` (from the reader capability), `onOpenNested` (only while the explorations flag is on) and `onBack` (only while the parent tab is open).
+- **Selection answer heading.** The action label (including Explain) keeps its localized text and uses a restrained message-with-text icon in place of the sparkle mark.
+- **Storage.** Only tabs with no `parentTabId` are persisted; nested tabs are not restored on reload.
+
+### Lesson Continue control (PR3, spec/egm/design_draft.md TP4.4)
+
+- `[web/components/chat/home/LessonContinue.tsx:LessonContinue]` takes `{next, disabled?, onContinue}` and renders one button named "Continue" inside `[data-lesson-continue]`. `next` is only the tooltip, because the reply already ends with its own "Next: ..." line.
+- `ChatMessageList` decides when it shows (see features-chat PR3). It sits below the message's action row.
+
+### Lesson-start button in the composer (PR3)
+
+- `ChatComposer` takes an optional `onSendLessonStart(content)`. Without it (the Little Aven composer, mastery, reading) nothing renders.
+- With it, a secondary icon button named "Teach me this step by step" sits in the action cluster before the voice button.
+  - It is disabled when the text is empty or an ordinary turn is streaming.
+  - A click uses the same admission checks and the same clear/focus-restore path as Send (`doSend`), then calls `onSendLessonStart`.
+  - A per-message ref makes a second click on the same text a no-op. It resets when the learner types again.
+
 ## Depends on / used by
 
 External imports: `framer-motion`, `lucide-react`, `next/dynamic`, `next/link`, `next/navigation`, `react`, `react-i18next`.
@@ -159,3 +268,74 @@ If another submission promotes the original draft, the surviving ordinary editor
 
 
 An editor save can pass its transaction comparison before another submission promotes the draft, then commit after the old lifetime retires. The surviving editor independently reads the store. It can use the predecessor's read-only completion result only for the same staged revision, handle, owner and unconsumed editor, preserving any truly unread portion. Aborts and a replacement revision provide no such match. This does not authorize the retired lifetime to clear, restore or save again.
+
+## I4 explicit Quiet start and displayed-unit evidence
+
+`ChatComposer` has separate actions for Step by step, Quiet and Interactive.
+These actions use the same editor claim as ordinary chat in the main workspace
+and consume the original unchanged draft at native admission.
+Send becomes available once the editor has a resolved session key and principal.
+`quietMode` hides capture and disables the recorder hook, including stale
+permission results, without acquiring permission.
+
+`LessonUnits.onDisplayed` runs only after a successful committed authoritative
+settled render, reporting ordered non-`next` concepts. Provisional, invalid or
+fallback content remains readable and produces no teaching receipt. Home forwards
+the persisted message/question/turn identities with those rendered units to its
+coordinator boundary; this callback itself grants neither source authorization
+nor speech-completion credit.
+
+## I5 verified cap activation
+
+`SessionViewerPanel.prepareSelectionTutorTab` returns `resolved_existing`,
+`resolved_absent`, `failed` or `unsupported`. Real lookup failure cannot become
+an empty result. Nested preparation queries the immediate tutor parent. Results
+are fenced by account/workspace/session; lazy queued preparations resolve failed
+when their scope is dropped instead of hanging.
+
+Explicit cap opening coalesces pending activation, hydrates stored history before
+deciding to send, reuses finished or pending answers, and otherwise sends one
+server-owned `explain` action. Automatic expansion requires the default-off
+Explainer flag, reader, explorations, grounding and advertised `explain`; policy
+is refreshed again before a new send. Unknown capabilities permit no speculative
+tab. Only a known legacy-off capability permits the old passive timeout/failure
+fallback. Failures show Retry without speculative generation; unsupported sources
+retain manual text with a reason. Existing unit/500-character thread matching,
+immutable anchors and depth-three restrictions are preserved.
+
+Panel dismissal, active-tab closure, Back and Activity navigation supply explicit
+destinations to the optional observer. Restore/reopen/mount never creates a new
+generation intent. `StandaloneComposer` forwards Quiet capture exclusion to the
+shared composer; selecting or revoking Quiet cannot request a microphone.
+
+## I6 floating presentation lifecycle
+
+The non-modal floating answer receives initial focus only after its desktop
+placement has committed visibly; the mobile sheet is ready at mount. Focus
+depends on that readiness transition, so scroll/resize placement changes and
+answer updates do not reclaim focus after the learner leaves. Mobile layout also
+retains safe placement coordinates, keeping visibility/readiness monotonic across
+the desktop breakpoint and preserving both inside and outside focus. StrictMode
+effect replay remains safe; dismissal still returns focus through SelectionLearningLayer.
+
+`SelectionLearningLayer` captures passage, immediate parent, source/unit context,
+authenticated scope and explicit activation before asynchronous preparation. It
+checks ownership after lookup and hydration, coalesces duplicate delivery, and
+reuses a matching audio-mode answer/pending request. A different action is not
+silently relabeled as the old answer. Default ordinary actions retain their path.
+
+`SelectionAnswerWindow` reads the existing provider thread and reports committed
+answers to the optional observer. Narration limitations/errors do not hide valid
+text. Promotion uses the activation's view handoff before revealing the already
+prepared tab; closing for promotion is distinct from dismissal. Dismissal returns
+through the coordinator; supersession/scope changes do not return an obsolete view
+Home. Unmount invalidates pending preparation and dismisses only its current view.
+Deferred results cannot hydrate/send/reveal across scopes. Unsupported preparation
+still offers the existing text tutor path with a reason. Unconfirmed retained
+requests are not blindly resent by the floating Retry button.
+
+Home selection carries unit context only when both DOM endpoints belong to the
+same validated authoritative rendered unit. The selected quote stays separate
+from its containing unit. Cross-unit, missing or provisional contracts remain
+quotes; original stored exploration anchors and existing matching rules are not
+migrated. Floating ownership does not add a second history or media engine.

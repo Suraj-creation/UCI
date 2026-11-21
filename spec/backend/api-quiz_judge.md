@@ -18,11 +18,11 @@ Transport boundary: 1 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/quiz_judge.py:websocket_quiz_judge]`: `async websocket_quiz_judge(websocket: WebSocket)`. Stream an AI judgment for a single quiz answer. Imported DeepTutor calls: `format_exception_message`, `get_response_language`, `llm_stream`.
+- `[deeptutor/api/routers/quiz_judge.py:websocket_quiz_judge]`: `async websocket_quiz_judge(websocket: WebSocket)`. Stream an AI judgment for a single quiz answer. Imported AVEN calls: `format_exception_message`, `get_response_language`, `llm_stream`.
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.auth`, `deeptutor.multi_user.context`, `deeptutor.services.config`, `deeptutor.services.llm`, `deeptutor.services.llm.capabilities`, `deeptutor.services.settings.interface_settings`, `deeptutor.services.storage`, `deeptutor.utils.error_utils`.
+- Direct AVEN imports: `deeptutor.api.routers.auth`, `deeptutor.multi_user.context`, `deeptutor.services.config`, `deeptutor.services.llm`, `deeptutor.services.llm.capabilities`, `deeptutor.services.settings.interface_settings`, `deeptutor.services.storage`, `deeptutor.utils.error_utils`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/ws`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

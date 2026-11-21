@@ -14,7 +14,7 @@
 
 ## Interface
 
-- `[deeptutor/api/main.py:app]`: FastAPI title `DeepTutor API`, API version `1.0.0`, `redirect_slashes=False`, `lifespan=lifespan`.
+- `[deeptutor/api/main.py:app]`: FastAPI title `AVEN API`, API version `1.0.0`, `redirect_slashes=False`, `lifespan=lifespan`.
 - `[deeptutor/api/main.py:validate_tool_consistency]`: compare every capability manifest's `tools_used` with the registered tool names and raise on drift or loader failure.
 - `[deeptutor/api/main.py:_build_cors_settings]`: localhost/frontend-port origins plus normalized configured origins; auth-enabled mode uses explicit origins, disabled mode permits HTTP(S) origins through its regex.
 - `[deeptutor/api/main.py:json_error_boundary]`: catch uncaught HTTP exceptions from the downstream stack and return JSON 500 `{detail,type}`.
@@ -62,7 +62,7 @@ On normal post-yield shutdown: mark not ready; remove progress ports; close back
 
 - `[deeptutor/api/main.py:validate_tool_consistency]` refuses startup when a manifest references unregistered tools.
 - `[deeptutor/api/main.py:health_ready]` requires both readiness state and coordinator health; liveness does not substitute for readiness.
-- `[deeptutor/api/run_server.py:main]` rejects reload with `backend_workers > 1`; it disables Uvicorn proxy-header trust, configures policy-derived WebSocket size/keep-alive, and uses Windows Proactor event-loop policy for subprocess support.
+- `[deeptutor/api/run_server.py:main]` rejects reload with `backend_workers > 1`; it disables Uvicorn proxy-header trust, configures policy-derived WebSocket size/keep-alive, and uses Windows Proactor event-loop policy for subprocess support. With `DEEPTUTOR_TURN_E2E_FIXTURE=1` it refuses to start, because it binds `0.0.0.0` ([testing](testing.md)).
 - `[deeptutor/api/main.py:app]` mounts public UI settings before the gated settings router. Router registration order and HTTP-versus-WebSocket auth differences are preserved in the route inventory.
 - `[deeptutor/api/security_guard.py:install_security_guard]` does not import/install optional guard middleware when disabled.
 

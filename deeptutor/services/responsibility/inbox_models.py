@@ -1,4 +1,4 @@
-"""Scoped Inbox metadata for existing native decision and result subjects."""
+"""Scoped Inbox metadata for native decisions, results and unresolved effects."""
 
 from typing import Annotated, Literal
 
@@ -9,7 +9,7 @@ from .models import PositiveInteger, StrictModel, UtcTimestamp, UUID4String
 from .occurrence_models import OccurrenceReport
 
 INBOX_LIMIT = 50
-InboxFilter = Literal["decisions", "results", "acknowledged"]
+InboxFilter = Literal["decisions", "results", "acknowledged", "reconciliation"]
 
 
 class InboxDecision(StrictModel):
@@ -39,7 +39,22 @@ class InboxResult(StrictModel):
     report: OccurrenceReport | None
 
 
-InboxItem = Annotated[InboxDecision | InboxResult, Field(discriminator="kind")]
+class InboxReconciliation(StrictModel):
+    kind: Literal["reconciliation"]
+    responsibility_id: UUID4String
+    scope_version: PositiveInteger
+    intent_id: UUID4String
+    action_id: UUID4String
+    approval_id: UUID4String
+    attempt_id: UUID4String
+    operation: Literal["message.send", "document.update"]
+    outcome: Literal["unknown", "succeeded", "failed", "conflicted"]
+    usage_state: Literal["unknown", "final", "conflicted"]
+    stop_state: Literal["unknown", "stopped", "conflicted"]
+    available_at: UtcTimestamp
+
+
+InboxItem = Annotated[InboxDecision | InboxResult | InboxReconciliation, Field(discriminator="kind")]
 
 
 class InboxView(StrictModel):

@@ -4,6 +4,14 @@
 
 Settings route visibility/navigation, shared staged settings/catalog/UI providers and per-section editors. The central store coordinates saved configuration, editable drafts, diagnostics and service readiness.
 
+Response-language picker data and the canonical `ResponseLanguage` union live in
+the dependency-free `web/lib/response-language-options.ts` module.
+`app-shell-storage` re-exports the union for existing consumers. `SettingsStore` re-exports the
+existing constant and type for compatibility; Chat imports the pure data module
+directly so its picker does not eagerly retain Settings providers, diagnostics
+and model-catalog editing code. The supported values, labels and order are
+unchanged.
+
 ## Key files
 
 This contract owns 41 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.

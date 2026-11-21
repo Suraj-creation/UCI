@@ -22,8 +22,8 @@ router = APIRouter()
 
 
 @router.get("/registered")
-async def list_registered_capabilities() -> dict[str, list[dict[str, object]]]:
-    """Describe every turn capability the deployment can execute."""
+def list_registered_capabilities() -> dict[str, list[dict[str, object]]]:
+    """Describe capabilities off the event loop: plugin discovery reads package files."""
     from deeptutor.runtime.registry.capability_registry import get_capability_registry
 
     descriptors: list[dict[str, object]] = []

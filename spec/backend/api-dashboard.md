@@ -24,17 +24,17 @@ Transport boundary: 7 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/dashboard.py:get_recent_activities]`: `async get_recent_activities(limit: int=50, type: str \| None=None)`. Imported DeepTutor calls: `get_session_store`.
+- `[deeptutor/api/routers/dashboard.py:get_recent_activities]`: `async get_recent_activities(limit: int=50, type: str \| None=None)`. Imported AVEN calls: `get_session_store`.
 - `[deeptutor/api/routers/dashboard.py:get_starter_suggestions]`: `async get_starter_suggestions()`. The three starting points for the home composer.
 - `[deeptutor/api/routers/dashboard.py:refresh_starter_suggestions]`: `async refresh_starter_suggestions()`. Generate a new set now. Backs the reroll control.
-- `[deeptutor/api/routers/dashboard.py:get_learning_index]`: `async get_learning_index()`. Read-only, account-wide entry points. Feature libraries remain scoped. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/dashboard.py:get_source_library]`: `async get_source_library(kind: str)`. Read account-owned source indexes; preserve the workspace on every row. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/dashboard.py:get_learning_library]`: `async get_learning_library(kind: str)`. Account-wide discovery. Items retain their source for scoped follow-up requests. Imported DeepTutor calls: `get_session_store`.
-- `[deeptutor/api/routers/dashboard.py:get_activity_entry]`: `async get_activity_entry(entry_id: str)`. Imported DeepTutor calls: `get_session_store`.
+- `[deeptutor/api/routers/dashboard.py:get_learning_index]`: `async get_learning_index()`. Read-only, account-wide entry points. Feature libraries remain scoped. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/dashboard.py:get_source_library]`: `async get_source_library(kind: str)`. Read account-owned source indexes; preserve the workspace on every row. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/dashboard.py:get_learning_library]`: `async get_learning_library(kind: str)`. Account-wide discovery. Items retain their source for scoped follow-up requests. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/dashboard.py:get_activity_entry]`: `async get_activity_entry(entry_id: str)`. Imported AVEN calls: `get_session_store`.
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.book`, `deeptutor.api.routers.co_writer`, `deeptutor.api.routers.mastery_path`, `deeptutor.api.routers.reading`, `deeptutor.multi_user.learning_access`, `deeptutor.services.notebook`, `deeptutor.services.session`, `deeptutor.services.session.organization`, `deeptutor.services.suggestions`, `deeptutor.services.workspace.knowledge`, `deeptutor.services.workspace.navigation`.
+- Direct AVEN imports: `deeptutor.api.routers.book`, `deeptutor.api.routers.co_writer`, `deeptutor.api.routers.mastery_path`, `deeptutor.api.routers.reading`, `deeptutor.multi_user.learning_access`, `deeptutor.services.notebook`, `deeptutor.services.session`, `deeptutor.services.session.organization`, `deeptutor.services.suggestions`, `deeptutor.services.workspace.knowledge`, `deeptutor.services.workspace.navigation`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/dashboard`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

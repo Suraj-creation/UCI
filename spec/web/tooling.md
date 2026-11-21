@@ -159,6 +159,16 @@ Observed direct importers: No direct importer found in the eligible JS/TS invent
 
 ## Invariants
 
+- `scripts/e2e-fixture-stack.mjs --explainer` explicitly selects the separate
+  Quiet browser project and test-only Python server. The default invocation
+  retains the legacy lesson project. The opt-in path refuses occupied ports,
+  seeds a temporary synthetic TTS catalog, enables Quiet prerequisites only in
+  that child process and keeps Interactive disabled. Completion timing/status
+  routes exist only in the test server and require a loopback nonce. Playwright
+  is spawned directly through Node so argument boundaries survive on Windows;
+  existing teardown restores generated Next inputs and removes owned temporary
+  home/build state.
+
 - Build/typecheck wrappers use temporary process-specific tsconfig paths and restore generated inputs in finally. These safeguards apply when scripts execute; no such execution occurred during documentation.
 - Generated contract checking compares formatted generated types against checked-in outputs using temporary files, exits nonzero for drift in check mode, and cleans temporary directories. It consumes saved schemas; it does not import the backend exporter.
 - Configured `check:fast` sequences contract, architecture, type, Node/unit tests, lint and i18n checks; `check` adds build and performance budget check. A script's existence is not evidence of a passing check.

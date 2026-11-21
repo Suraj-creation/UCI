@@ -10,7 +10,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 
 | File | Role |
 | --- | --- |
-| [deeptutor/partners/__init__.py](../../deeptutor/partners/__init__.py) | Partners — IM-connected companions driven by the DeepTutor chat agent loop. |
+| [deeptutor/partners/__init__.py](../../deeptutor/partners/__init__.py) | Partners — IM-connected companions driven by the AVEN chat agent loop. |
 | [deeptutor/partners/bus/__init__.py](../../deeptutor/partners/bus/__init__.py) | Message bus module for decoupled channel-agent communication. |
 | [deeptutor/partners/bus/events.py](../../deeptutor/partners/bus/events.py) | Event types for the message bus. |
 | [deeptutor/partners/bus/queue.py](../../deeptutor/partners/bus/queue.py) | Async message queue for decoupled channel-agent communication. |

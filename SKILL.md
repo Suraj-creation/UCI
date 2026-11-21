@@ -1,34 +1,34 @@
 ---
 name: deeptutor-cli
-description: Configure, manage, and use DeepTutor through its CLI, including capabilities, knowledge bases, partners, memory, sessions, notebooks, providers, skills, and the server or Web app.
+description: Configure, manage, and use AVEN through its CLI, including capabilities, knowledge bases, partners, memory, sessions, notebooks, providers, skills, and the server or Web app.
 ---
 
-# DeepTutor CLI Skill
+# AVEN CLI Skill
 
-> Teach your AI agent to configure, manage, and use DeepTutor — an intelligent learning platform — entirely through the command line.
+> Teach your AI agent to configure, manage, and use AVEN — an intelligent learning platform — entirely through the command line.
 
 ## When to Use
 
 Use this skill when the user wants to:
-- Set up or configure DeepTutor
-- Diagnose problems in an existing DeepTutor installation
-- Chat with DeepTutor or run a capability (deep solve, quiz generation, deep research, visualize, math animation, mastery path)
+- Set up or configure AVEN
+- Diagnose problems in an existing AVEN installation
+- Chat with AVEN or run a capability (deep solve, quiz generation, deep research, visualize, math animation, mastery path)
 - Create, manage, or search knowledge bases
 - Create, manage, or run Partners (IM-connected companions)
 - Search, install, or manage skills from a hub (EduHub or ClawHub)
 - Inspect or maintain interactive Books
 - View or manage learning memory, sessions, or notebooks
-- Start the DeepTutor API server or the full Web app
+- Start the AVEN API server or the full Web app
 
 ## Prerequisites
 
 - Python 3.11–3.14
-- DeepTutor installed: `pip install deeptutor` for the packaged full Web app, `pip install -e .` for a full source checkout, or `pip install -e ./packaging/deeptutor-cli` for CLI-only from source. Full source installs also need Node.js 22 LTS and `npm ci --legacy-peer-deps` in `web/`.
+- AVEN installed: `pip install deeptutor` for the packaged full Web app, `pip install -e .` for a full source checkout, or `pip install -e ./packaging/deeptutor-cli` for CLI-only from source. Full source installs also need Node.js 22 LTS and `npm ci --legacy-peer-deps` in `web/`.
 - Run `deeptutor init` for first-time interactive setup. It walks a guided wizard (ports → LLM → embedding → search → review) and writes the same settings as the Web Settings page under `data/user/settings`. Add `--cli` to skip the ports step for CLI-only use, or `--home <path>` to target a specific workspace.
 
 ## Agent Setup
 
-When the user asks you to install, configure, or troubleshoot DeepTutor, follow
+When the user asks you to install, configure, or troubleshoot AVEN, follow
 [docs-for-user/AGENT_SETUP.md](docs-for-user/AGENT_SETUP.md). It covers cloning,
 environment preparation, credential sources, optional RAG/search, startup,
 and verification, plus a [troubleshooting approach](docs-for-user/AGENT_SETUP.md#6-troubleshooting)
@@ -216,7 +216,7 @@ Inside `deeptutor chat`, use these:
 
 **First-time setup:**
 ```bash
-cd DeepTutor
+cd AVEN
 pip install -e .
 deeptutor init        # Interactive guided setup (add --cli for CLI-only)
 ```

@@ -1,4 +1,4 @@
-"""Map frozen DeepTutor MinerU blocks to LightRAG's public Sidecar IR."""
+"""Map frozen AVEN MinerU blocks to LightRAG's public Sidecar IR."""
 
 from __future__ import annotations
 

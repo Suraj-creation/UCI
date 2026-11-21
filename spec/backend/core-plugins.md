@@ -10,14 +10,14 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 
 | File | Role |
 | --- | --- |
-| [deeptutor/plugins/__init__.py](../../deeptutor/plugins/__init__.py) | DeepTutor plugin package — entry-point discovery lives in ``loader``. |
+| [deeptutor/plugins/__init__.py](../../deeptutor/plugins/__init__.py) | AVEN plugin package — entry-point discovery lives in ``loader``. |
 | [deeptutor/plugins/catalog.json](../../deeptutor/plugins/catalog.json) | Localized prompt or instruction resource. |
-| [deeptutor/plugins/catalog.py](../../deeptutor/plugins/catalog.py) | Read and search DeepTutor's vendored official plugin catalog. |
+| [deeptutor/plugins/catalog.py](../../deeptutor/plugins/catalog.py) | Read and search AVEN's vendored official plugin catalog. |
 | [deeptutor/plugins/distribution.py](../../deeptutor/plugins/distribution.py) | Download and install reviewed catalog artifact pins. |
 | [deeptutor/plugins/entry_points.py](../../deeptutor/plugins/entry_points.py) | Load an entry-point group without letting one bad plugin take the app down. |
 | [deeptutor/plugins/frontend.py](../../deeptutor/plugins/frontend.py) | Validated static frontend page contracts for managed plugins. |
 | [deeptutor/plugins/lifecycle.py](../../deeptutor/plugins/lifecycle.py) | Local plugin package lifecycle with isolated environments and rollback. |
-| [deeptutor/plugins/loader.py](../../deeptutor/plugins/loader.py) | Neutral plugin discovery for DeepTutor. |
+| [deeptutor/plugins/loader.py](../../deeptutor/plugins/loader.py) | Neutral plugin discovery for AVEN. |
 | [deeptutor/plugins/manifest.py](../../deeptutor/plugins/manifest.py) | Validation model for ``deeptutor.plugin.json``. |
 | [deeptutor/plugins/registry.py](../../deeptutor/plugins/registry.py) | Read-only plugin discovery and local enablement state. |
 | [deeptutor/plugins/runtime.py](../../deeptutor/plugins/runtime.py) | Typed runtime adapters for managed plugin worker packages. |
@@ -57,7 +57,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 - `class PluginPermissions()` [deeptutor/plugins/manifest.py:PluginPermissions].
 - `class PluginExtension()` [deeptutor/plugins/manifest.py:PluginExtension].
 - `class PluginManifestData()` [deeptutor/plugins/manifest.py:PluginManifestData].
-- `parse_manifest(raw: Mapping[str, Any] | None) -> PluginManifestData` [deeptutor/plugins/manifest.py:parse_manifest] — Validate and normalize one root manifest. Unknown top-level fields are rejected rather than silently ignored. This is the compatibility contract third-party packages will build against, so a typo such as ``entryPoints`` must fail during review instead of changing behavior between DeepTutor releases.
+- `parse_manifest(raw: Mapping[str, Any] | None) -> PluginManifestData` [deeptutor/plugins/manifest.py:parse_manifest] — Validate and normalize one root manifest. Unknown top-level fields are rejected rather than silently ignored. This is the compatibility contract third-party packages will build against, so a typo such as ``entryPoints`` must fail during review instead of changing behavior between AVEN releases.
 - `version_matches(version: Version, requirement: str | SpecifierSet) -> bool` [deeptutor/plugins/manifest.py:version_matches].
 - `is_sha256(value: str) -> bool` [deeptutor/plugins/manifest.py:is_sha256].
 - `permission_digest(permissions: PluginPermissions) -> str` [deeptutor/plugins/manifest.py:permission_digest] — Return a stable digest of the exact permission grant a user approved.

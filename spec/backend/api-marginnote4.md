@@ -29,11 +29,11 @@ Unauthenticated device requests use `MarginNoteStore.open_existing` and cannot c
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/marginnote4.py:pair_device]`: `async pair_device(body: PairRequest, request: Request) -> PairResponse`. Pair a new MN4 device. Requires a DeepTutor session. Imported DeepTutor calls: `resolve_db_path`.
+- `[deeptutor/api/routers/marginnote4.py:pair_device]`: `async pair_device(body: PairRequest, request: Request) -> PairResponse`. Pair a new MN4 device. Requires a AVEN session. Imported AVEN calls: `resolve_db_path`.
 - `[deeptutor/api/routers/marginnote4.py:list_devices]`: `async list_devices(request: Request) -> list[DeviceInfo]`. List all paired devices.
 - `[deeptutor/api/routers/marginnote4.py:revoke_device]`: `async revoke_device(device_id: str, request: Request) -> dict[str, str]`. Revoke a paired device.
 - `[deeptutor/api/routers/marginnote4.py:status]`: `async status(request: Request) -> dict[str, Any]`. Health check and summary stats.
-- `[deeptutor/api/routers/marginnote4.py:sync_objects]`: `async sync_objects(body: SyncRequest, request: Request, authorization: str \| None=Header(None)) -> SyncResponse`. Receive an incremental sync batch from a paired MN4 device. Imported DeepTutor calls: `MarginNoteObject`, `SyncBatch`.
+- `[deeptutor/api/routers/marginnote4.py:sync_objects]`: `async sync_objects(body: SyncRequest, request: Request, authorization: str \| None=Header(None)) -> SyncResponse`. Receive an incremental sync batch from a paired MN4 device. Imported AVEN calls: `MarginNoteObject`, `SyncBatch`.
 - `[deeptutor/api/routers/marginnote4.py:heartbeat]`: `async heartbeat(request: Request, authorization: str \| None=Header(None)) -> dict[str, Any]`. Lightweight liveness check. Updates last_seen for the device.
 
 ### Local schema / class surface
@@ -47,7 +47,7 @@ Unauthenticated device requests use `MarginNoteStore.open_existing` and cannot c
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.auth`, `deeptutor.capabilities.marginnote4.models`, `deeptutor.capabilities.marginnote4.store`, `deeptutor.services.path_service`.
+- Direct AVEN imports: `deeptutor.api.routers.auth`, `deeptutor.capabilities.marginnote4.models`, `deeptutor.capabilities.marginnote4.store`, `deeptutor.services.path_service`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/marginnote4`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

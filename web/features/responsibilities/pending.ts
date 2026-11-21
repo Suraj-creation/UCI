@@ -1,5 +1,5 @@
 import type { SchemaCommandEnvelope } from '@/contracts/generated/api'
-import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
+import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED, type RecoveryPrincipalResolution } from '@/lib/recovery-principal'
 import { uuid, type BrowserOwner } from './model'
 export type Pending = {
   command_id: string
@@ -7,6 +7,7 @@ export type Pending = {
   target_id?: string
   operation: SchemaCommandEnvelope['command']['operation']
   created_at: number
+  legacy?: true
 }
 function prefix(principal: string) {
   return 'deeptutor.responsibilities.v1.' + encodeURIComponent(principal) + '/'
@@ -64,23 +65,38 @@ function valid(v: unknown): v is Pending {
     uuid(v.target_id)
   )
 }
-export function listPending(owner: BrowserOwner): Pending[] {
+function readRows(store: Storage, itemKey: string): Pending[] {
+  const raw = store.getItem(itemKey)
+  if (raw === null) return []
+  const values: unknown = JSON.parse(raw)
+  if (
+    !Array.isArray(values) ||
+    values.length > 8 ||
+    !values.every(valid) ||
+    new Set(values.map(row => row.command_id)).size !== values.length
+  )
+    throw Error('storageUnavailable')
+  return values
+}
+function lifecycleKey(owner: BrowserOwner, epoch: string | null) {
+  if (!uuid(epoch)) throw Error('storageUnavailable')
+  return key(owner) + '/lifecycle/' + epoch
+}
+export function listPending(owner: BrowserOwner, epoch: string | null): Pending[] {
+  const itemKey = lifecycleKey(owner, epoch)
   return storage(store => {
-    const raw = store.getItem(key(owner))
-    if (raw === null) return []
-    const values: unknown = JSON.parse(raw)
-    if (
-      !Array.isArray(values) ||
-      values.length > 8 ||
-      !values.every(valid) ||
-      new Set(values.map(r => r.command_id)).size !== values.length
-    )
-      throw Error()
-    return values
+    const scoped = readRows(store, itemKey)
+    // The old format has no evidence of its originating store. Keep its
+    // exact receipt recoverable without writing it to any newer scope.
+    const legacy = readRows(store, key(owner)).map(row => ({ ...row, legacy: true as const }))
+    const rows = [...legacy, ...scoped]
+    if (new Set(rows.map(row => row.command_id)).size !== rows.length)
+      throw Error('storageUnavailable')
+    return rows
   })
 }
-export function remember(owner: BrowserOwner, env: SchemaCommandEnvelope): Pending {
-  const rows = listPending(owner)
+export function remember(owner: BrowserOwner, env: SchemaCommandEnvelope, epoch: string | null): Pending {
+  const rows = listPending(owner, epoch)
   if (rows.length >= 8 || rows.some(p => p.command_id === env.command_id))
     throw Error('pendingLimit')
   const cmd = env.command
@@ -93,14 +109,17 @@ export function remember(owner: BrowserOwner, env: SchemaCommandEnvelope): Pendi
       : { target_id: cmd.responsibility_id }),
   }
   if (!valid(pending)) throw Error('randomnessUnavailable')
-  storage(store => store.setItem(key(owner), JSON.stringify([...rows, pending])))
+  const scoped = rows.filter(row => !row.legacy)
+  storage(store => store.setItem(lifecycleKey(owner, epoch), JSON.stringify([...scoped, pending])))
   return pending
 }
-export function forget(owner: BrowserOwner, commandId: string) {
-  const left = listPending(owner).filter(p => p.command_id !== commandId)
-  storage(store =>
-    left.length ? store.setItem(key(owner), JSON.stringify(left)) : store.removeItem(key(owner))
-  )
+export function forget(owner: BrowserOwner, original: Pending, epoch: string | null) {
+  const itemKey = original.legacy ? key(owner) : lifecycleKey(owner, epoch)
+  storage(store => {
+    const left = readRows(store, itemKey).filter(row => row.command_id !== original.command_id)
+    if (left.length) store.setItem(itemKey, JSON.stringify(left))
+    else store.removeItem(itemKey)
+  })
 }
 export function clearPrincipal(principal: string) {
   storage(store => {
@@ -122,8 +141,9 @@ export function watchPendingOwner(principal: string) {
   )
     return
   watchedPrincipal = principal
-  const boundary = () => {
-    if (recoveryPrincipal() === principal) return
+  const boundary = (event: Event) => {
+    if (recoveryPrincipal() === principal ||
+      (event as CustomEvent<RecoveryPrincipalResolution>).detail === 'unavailable') return
     window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
     if (watchedPrincipal === principal) watchedPrincipal = null
     try {

@@ -1,7 +1,7 @@
 # components/memory
 
 ## Overview
-The "Memory" product surface: a three-layer view of what DeepTutor remembers about the learner.
+The "Memory" product surface: a three-layer view of what AVEN remembers about the learner.
 - **L1** = per-surface entity snapshots (notebook records, KB, books, partners, quiz sessions, ...) read from `/api/memory/snapshot/{surface}`, with pending-change diffs.
 - **L2** = per-surface synthesized markdown docs (`/api/memory/doc/L2/{surface}`).
 - **L3** = three slot docs (`profile`, `recent`, `scope`; `L3_SLOTS` in `@/lib/memory-graph`) that cite L2 files via footnotes.

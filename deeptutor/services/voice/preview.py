@@ -1,10 +1,42 @@
 """A transient TTS audition: explicit draft selection and no runtime writes."""
 
 from copy import deepcopy
+import json
 
 from .adapters import get_tts_adapter
 from .audio import _parse_pcm_content_type, _pcm16_to_wav
-from .base import VoiceProviderError, VoiceProviderHTTPError, synthesize_with_timeout
+from .base import (
+    VoiceProviderError,
+    VoiceProviderHTTPError,
+    VoiceProviderTimeout,
+    synthesize_with_timeout,
+)
+
+
+def narration_failure_detail(error: VoiceProviderError) -> dict[str, str]:
+    """Stable playback recovery codes; never expose a provider body or credential."""
+    code = "tts_unavailable"
+    if isinstance(error, VoiceProviderTimeout):
+        code = "tts_timeout"
+    elif isinstance(error, VoiceProviderHTTPError):
+        if error.status_code in {401, 403}:
+            code = "tts_auth"
+        elif error.status_code in {400, 404, 422}:
+            code = "tts_model"
+        elif error.status_code == 429:
+            code = "tts_rate_limit"
+            try:
+                upstream = json.loads(error.body).get("error", {})
+                values = {upstream.get("code"), upstream.get("type")}
+                if values & {
+                    "insufficient_quota",
+                    "credit_balance_exhausted",
+                    "billing_hard_limit_reached",
+                }:
+                    code = "tts_quota"
+            except (ValueError, TypeError, AttributeError):
+                pass
+    return {"code": code, "message": preview_failure_message(error)}
 
 
 def preview_failure_message(error: VoiceProviderError) -> str:

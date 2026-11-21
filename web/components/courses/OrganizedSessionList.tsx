@@ -362,7 +362,7 @@ export default function OrganizedSessionList({
           {child ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--muted)]/70 px-1.5 py-0.5 text-[9px] font-medium text-[var(--muted-foreground)]">
               <GraduationCap size={9} strokeWidth={1.8} />
-              {t("Little Tutor")}
+              {t("Little Aven")}
             </span>
           ) : null}
           {editing ? (

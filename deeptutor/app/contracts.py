@@ -2,8 +2,11 @@
 
 from deeptutor.core.turn_request import (
     BookReference,
+    ExplanationIntent,
+    ExplanationRequest,
     LLMSelection,
     MemoryReference,
+    NarrationResult,
     NotebookReference,
     OutgoingAttachment,
     ReadingReference,
@@ -14,6 +17,9 @@ from deeptutor.core.turn_request import (
 
 __all__ = [
     "BookReference",
+    "ExplanationIntent",
+    "ExplanationRequest",
+    "NarrationResult",
     "LLMSelection",
     "MemoryReference",
     "NotebookReference",

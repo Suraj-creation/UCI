@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from pathlib import Path
 import shlex
 import sys
 
@@ -101,7 +102,12 @@ def test_bwrap_mounts_only_the_active_virtualenv_read_only(tmp_path) -> None:
     assert (resolved_venv, resolved_venv) in ro_binds
     assert (str(workspace.resolve()), str(workspace.resolve())) not in ro_binds
     assert env["VIRTUAL_ENV"] == resolved_venv
-    assert env["PATH"] == f"{resolved_venv}/bin:/custom/bin:/usr/bin"
+    # The backend joins with os.pathsep and Path separators (bwrap itself is
+    # Linux-only), so compute the expectation the same way per platform.
+    expected_path = os.pathsep.join(
+        [str(Path(resolved_venv) / "bin"), *"/custom/bin:/usr/bin".split(os.pathsep)]
+    )
+    assert env["PATH"] == expected_path
 
 
 def test_bwrap_mounts_only_the_uv_python_runtime_roots(
@@ -113,7 +119,10 @@ def test_bwrap_mounts_only_the_uv_python_runtime_roots(
     runtime_alias = tmp_path / "uv" / "cpython-3.12-linux-x86_64"
     (runtime / "bin").mkdir(parents=True)
     (runtime / "lib").mkdir()
-    runtime_alias.symlink_to(runtime, target_is_directory=True)
+    try:
+        runtime_alias.symlink_to(runtime, target_is_directory=True)
+    except OSError:
+        pytest.skip("Creating symlinks is unavailable on this platform")
 
     monkeypatch.setattr("sys.prefix", str(venv))
     monkeypatch.setattr("sys.base_prefix", str(runtime))
@@ -183,10 +192,10 @@ async def test_restricted_subprocess_runs() -> None:
 def test_restricted_subprocess_prefers_configured_virtualenv(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Bare ``python``/``pip`` must resolve inside DeepTutor's own env.
+    """Bare ``python``/``pip`` must resolve inside AVEN's own env.
 
     A Windows desktop install can inherit MSYS Python before the interpreter
-    that launched DeepTutor.  That split makes ``pip install`` and the next
+    that launched AVEN.  That split makes ``pip install`` and the next
     ``python -c`` target different environments.
     """
     venv = tmp_path / "deeptutor-venv"
@@ -479,7 +488,10 @@ def test_runner_server_rejects_workdir_outside_allowed_roots(
 
     # Symlinks that point out of the allowed tree must not slip through.
     sneaky = allowed / "link"
-    sneaky.symlink_to(tmp_path)
+    try:
+        sneaky.symlink_to(tmp_path)
+    except OSError:
+        pytest.skip("Creating symlinks is unavailable on this platform")
     via_link = server.execute({"command": "true", "workdir": str(sneaky)})
     assert "outside the shared workspace roots" in via_link["error"]
 

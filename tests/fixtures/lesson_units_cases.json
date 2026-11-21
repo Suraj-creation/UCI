@@ -1,0 +1,894 @@
+{
+ "contract": "lu1",
+ "cases": [
+  {
+   "name": "empty",
+   "content": "",
+   "expected": {
+    "v": "lu1",
+    "status": "fallback",
+    "reason": "empty",
+    "units": []
+   }
+  },
+  {
+   "name": "whitespace_only",
+   "content": "  \n\n\t\n",
+   "expected": {
+    "v": "lu1",
+    "status": "fallback",
+    "reason": "empty",
+    "units": []
+   }
+  },
+  {
+   "name": "single_paragraph",
+   "content": "2 + 2 = 4.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-5a7bacd2",
+      "start": 0,
+      "end": 10,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r0_next_line_split_from_paragraph",
+   "content": "Recursion calls itself.\nNext: the call stack.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-7a069d05",
+      "start": 0,
+      "end": 23,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-1c0cd486",
+      "start": 24,
+      "end": 45,
+      "kind": "next"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r0_next_zh",
+   "content": "递归是函数调用自身。\n\n下一步：调用栈。",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-0112be18",
+      "start": 0,
+      "end": 10,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-d71b2c6d",
+      "start": 12,
+      "end": 20,
+      "kind": "next"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r0_not_final_line_stays",
+   "content": "Next: is a word here.\n\nMore text after it.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-ec051140",
+      "start": 0,
+      "end": 21,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-3d1afe89",
+      "start": 23,
+      "end": 42,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r1_heading_joins_next_block",
+   "content": "## Base case\n\nEvery recursive function needs a base case.\n\n## Recursive step\n\nIt calls itself on a smaller input.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-7ca6cdef",
+      "start": 0,
+      "end": 57,
+      "kind": "section"
+     },
+     {
+      "id": "2-535b3696",
+      "start": 59,
+      "end": 113,
+      "kind": "section"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r1_trailing_heading_alone",
+   "content": "Intro paragraph.\n\n## Lonely heading",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-d7891225",
+      "start": 0,
+      "end": 16,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-45ecd7e2",
+      "start": 18,
+      "end": 35,
+      "kind": "section"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r1_bold_pseudo_heading",
+   "content": "**1. What is a Language Model?**\n\nA model of text.\n\n**2. Tokens**\n\nPieces of words.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-59387c03",
+      "start": 0,
+      "end": 50,
+      "kind": "section"
+     },
+     {
+      "id": "2-0e76e5dd",
+      "start": 52,
+      "end": 83,
+      "kind": "section"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r1_heading_led_paragraph",
+   "content": "**Step 1: Forward pass**\nCompute the outputs layer by layer.\n\nThen keep the activations.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-ed7bfbc4",
+      "start": 0,
+      "end": 88,
+      "kind": "section"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r2_formula_lead_in_colon",
+   "content": "The loss is:\n\n$$L = (y - \\hat{y})^2$$\n\nUnrelated paragraph.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-0f7ec148",
+      "start": 0,
+      "end": 37,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-6698681e",
+      "start": 39,
+      "end": 59,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r2_formula_connective",
+   "content": "Thus\n\n$$a = b$$",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-399fac7e",
+      "start": 0,
+      "end": 15,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r2_formula_follow_on_where",
+   "content": "Some text that is not a lead in.\n\n$$E = mc^2$$\n\nwhere m is mass and c is the speed of light.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-72f67ad5",
+      "start": 0,
+      "end": 32,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-9b2796b0",
+      "start": 34,
+      "end": 92,
+      "kind": "formula"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r2_bracket_display_maths",
+   "content": "Rearranging\n\\[\nx = \\frac{-b}{2a}\n\\]",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-42efb93b",
+      "start": 0,
+      "end": 35,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r2_zh_lead_in",
+   "content": "由此可得\n\n$$P(A|B) = \\frac{P(B|A)P(A)}{P(B)}$$\n\n其中 P(A) 是先验。",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-d562c064",
+      "start": 0,
+      "end": 56,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r2_sometimes_is_not_so",
+   "content": "Sometimes\n\n$$x$$",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-5bca0e3d",
+      "start": 0,
+      "end": 9,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-cf4d7cb6",
+      "start": 11,
+      "end": 16,
+      "kind": "formula"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r3_list_run_cut_at_six",
+   "content": "- item 1\n- item 2\n- item 3\n- item 4\n- item 5\n- item 6\n- item 7\n- item 8",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-5105db4c",
+      "start": 0,
+      "end": 53,
+      "kind": "list"
+     },
+     {
+      "id": "2-060a73f0",
+      "start": 54,
+      "end": 71,
+      "kind": "list"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r3_nested_and_continuation",
+   "content": "1. First\n   continued line\n  - nested\n\n   after blank, indented\n2. Second\n\nParagraph after.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-6915f41e",
+      "start": 0,
+      "end": 73,
+      "kind": "list"
+     },
+     {
+      "id": "2-11b94c5a",
+      "start": 75,
+      "end": 91,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r4_code_table_quote_standalone",
+   "content": "Code:\n\n```python\nprint(1)\n\n# x\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n> quoted\n> more",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-5f09e1f7",
+      "start": 0,
+      "end": 5,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-a0de9c65",
+      "start": 7,
+      "end": 34,
+      "kind": "code"
+     },
+     {
+      "id": "3-6a9bcc97",
+      "start": 36,
+      "end": 65,
+      "kind": "table"
+     },
+     {
+      "id": "4-7f10324f",
+      "start": 67,
+      "end": 82,
+      "kind": "quote"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r4_heading_joins_code",
+   "content": "## Example\n\n```js\nf()\n```\n\nAfter.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-b5ba78d7",
+      "start": 0,
+      "end": 33,
+      "kind": "section"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r6_section_absorbs_until_cap",
+   "content": "## Section\n\nParagraph 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n\nParagraph 2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n\nParagraph 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n\nParagraph 4 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n\nParagraph 5 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-dded1184",
+      "start": 0,
+      "end": 952,
+      "kind": "section"
+     },
+     {
+      "id": "2-d11d22f2",
+      "start": 954,
+      "end": 1266,
+      "kind": "paragraph"
+     },
+     {
+      "id": "3-48775c18",
+      "start": 1268,
+      "end": 1580,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "r6_section_stops_at_heading_led",
+   "content": "## A\n\nText a.\n\n**B: bold lead**\nText b.\n\nText b2.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-a0551b7a",
+      "start": 0,
+      "end": 13,
+      "kind": "section"
+     },
+     {
+      "id": "2-2113a090",
+      "start": 15,
+      "end": 49,
+      "kind": "section"
+     }
+    ]
+   }
+  },
+  {
+   "name": "thematic_break_separates",
+   "content": "## A\n\nText a.\n\n---\n\nText after break.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-a0551b7a",
+      "start": 0,
+      "end": 13,
+      "kind": "section"
+     },
+     {
+      "id": "2-f5be71a5",
+      "start": 15,
+      "end": 37,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "unclosed_fence",
+   "content": "Intro.\n\n```\ncode without end\nmore",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-f5718c9c",
+      "start": 0,
+      "end": 6,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-8b39dc4a",
+      "start": 8,
+      "end": 33,
+      "kind": "code"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_astral_and_combining",
+   "content": "𝑥 is a variable 😀.\n\nCafé and 𝔽 field.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-83402dd7",
+      "start": 0,
+      "end": 18,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-b1d75151",
+      "start": 20,
+      "end": 38,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_cjk_and_zh_emphasis",
+   "content": "**重点** 是 递归。\n\n这是第二段。",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-84dd7b47",
+      "start": 0,
+      "end": 12,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-beec01ca",
+      "start": 14,
+      "end": 20,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_crlf",
+   "content": "Line one.\r\n\r\nLine two.\r\nNext: three.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-1ece456c",
+      "start": 0,
+      "end": 9,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-ba0b3dcf",
+      "start": 13,
+      "end": 22,
+      "kind": "paragraph"
+     },
+     {
+      "id": "3-c6929a63",
+      "start": 24,
+      "end": 36,
+      "kind": "next"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_leading_bom",
+   "content": "﻿BOM-led paragraph.\n\nSecond.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-ba2bdd3f",
+      "start": 1,
+      "end": 19,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-1e8bbbab",
+      "start": 21,
+      "end": 28,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_dollar_block_multiline",
+   "content": "Given:\n$$\na + b\n= c\n$$\nwhere a is first.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-ed837dd3",
+      "start": 0,
+      "end": 40,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "think_tag_in_text",
+   "content": "<think>hidden</think>Visible answer.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-5afccc9e",
+      "start": 0,
+      "end": 36,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "cross_ref_link_definition",
+   "content": "See [the docs][1].\n\n[1]: https://example.com",
+   "expected": {
+    "v": "lu1",
+    "status": "fallback",
+    "reason": "cross_unit_refs",
+    "units": []
+   }
+  },
+  {
+   "name": "cross_ref_footnote",
+   "content": "A claim[^1].\n\n[^1]: Source.",
+   "expected": {
+    "v": "lu1",
+    "status": "fallback",
+    "reason": "cross_unit_refs",
+    "units": []
+   }
+  },
+  {
+   "name": "cross_ref_html_block",
+   "content": "<details>\n<summary>More</summary>\nHidden\n</details>",
+   "expected": {
+    "v": "lu1",
+    "status": "fallback",
+    "reason": "cross_unit_refs",
+    "units": []
+   }
+  },
+  {
+   "name": "span_emoji_zwj_flags_skin_tones",
+   "content": "👩‍💻 codes; 🇮🇳 and 🇵🇱 flags.\n\n👍🏽 thumbs up with tone.\n\nNext: 🧑‍🏫 the teacher.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-9d597bb3",
+      "start": 0,
+      "end": 27,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-3710f272",
+      "start": 29,
+      "end": 52,
+      "kind": "paragraph"
+     },
+     {
+      "id": "3-e7204237",
+      "start": 54,
+      "end": 76,
+      "kind": "next"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_combining_marks_at_unit_edges",
+   "content": "é̂ starts herè\n\ńorphan mark leads this paragraph.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-0f6251f6",
+      "start": 0,
+      "end": 16,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-f023f289",
+      "start": 18,
+      "end": 52,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_astral_heading_and_list",
+   "content": "## 𝔽 fields 🧮\n\n- 𝑥 is real\n- 😀 is happy\n\n**𝛼 lead:**\nGreek in a lead line.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-457d6952",
+      "start": 0,
+      "end": 39,
+      "kind": "section"
+     },
+     {
+      "id": "2-e48046ee",
+      "start": 41,
+      "end": 74,
+      "kind": "section"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_fullwidth_colon_lead_in",
+   "content": "由公式可得：\n\n$$E = mc^2$$",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-77a21225",
+      "start": 0,
+      "end": 20,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_bom_mid_text",
+   "content": "Before﻿ mid BOM.\n\n﻿\n\nAfter.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-13820159",
+      "start": 0,
+      "end": 16,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-0306b48a",
+      "start": 21,
+      "end": 27,
+      "kind": "paragraph"
+     }
+    ]
+   }
+  },
+  {
+   "name": "span_cross_ref_with_emoji",
+   "content": "Link 😀 [docs][d].\n\n[d]: https://example.com",
+   "expected": {
+    "v": "lu1",
+    "status": "fallback",
+    "reason": "cross_unit_refs",
+    "units": []
+   }
+  },
+  {
+   "name": "spike_L2_backprop",
+   "content": "Great! Let’s start from the foundation: the **chain rule** in calculus, which is essential for understanding backpropagation.\n\n### 1. The Chain Rule\n\nThe chain rule helps us find the derivative of a composite function. Suppose you have two functions, $f$ and $g$, and a variable $x$. If $y = f(g(x))$, then the derivative of $y$ with respect to $x$ is:\n\n$$\n\\frac{dy}{dx} = \\frac{df}{dg} \\cdot \\frac{dg}{dx}\n$$\n\nThis means we first differentiate the outer function $f$ with respect to the inner function $g$, then multiply by the derivative of $g$ with respect to $x$.\n\n### 2. Intuition Behind the Chain Rule\n\nImagine $x$ changes by a small amount $\\Delta x$. This causes $g(x)$ to change by about $\\frac{dg}{dx} \\Delta x$. Then, $f(g)$ changes by about $\\frac{df}{dg} \\cdot \\frac{dg}{dx} \\Delta x$. So the total rate of change of $y$ with respect to $x$ is the product of these two rates.\n\n### 3. Applying the Chain Rule to Neural Networks\n\nIn neural networks, the output is a composition of many functions (layers). To find how changing an input affects the output, you apply the chain rule repeatedly through each layer.\n\nNext: How to express derivatives in vector/matrix form for layers in a neural network.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-27b3c6a4",
+      "start": 0,
+      "end": 125,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-15610503",
+      "start": 127,
+      "end": 567,
+      "kind": "section"
+     },
+     {
+      "id": "3-bcccce65",
+      "start": 569,
+      "end": 888,
+      "kind": "section"
+     },
+     {
+      "id": "4-864bbefd",
+      "start": 890,
+      "end": 1122,
+      "kind": "section"
+     },
+     {
+      "id": "5-9ba09a13",
+      "start": 1124,
+      "end": 1210,
+      "kind": "next"
+     }
+    ]
+   }
+  },
+  {
+   "name": "spike_L6_bayes",
+   "content": "Let's start by understanding the basics and deriving Bayes' theorem step-by-step.\n\n**1. Conditional Probability**  \nConditional probability is the probability of an event $A$ occurring given that event $B$ has occurred. It is written as $P(A|B)$ and defined as:  \n$$\nP(A|B) = \\frac{P(A \\cap B)}{P(B)}\n$$  \nHere, $P(A \\cap B)$ is the probability that both $A$ and $B$ happen, and $P(B)$ is the probability that $B$ happens.\n\n**2. Joint Probability Symmetry**  \nThe joint probability $P(A \\cap B)$ can also be expressed as:  \n$$\nP(A \\cap B) = P(B \\cap A) = P(B|A) P(A)\n$$  \nThis means the probability of both $A$ and $B$ happening can be found by multiplying the probability of $A$ happening by the probability of $B$ happening given $A$.\n\n**3. Deriving Bayes' Theorem**  \nUsing the two expressions for $P(A \\cap B)$:  \n$$\nP(A|B) P(B) = P(B|A) P(A)\n$$  \nRearranging to solve for $P(A|B)$ gives Bayes' theorem:  \n$$\n\\boxed{\nP(A|B) = \\frac{P(B|A) P(A)}{P(B)}\n}\n$$\n\n---\n\n### Explanation of each term:\n\n- $P(A|B)$: Posterior probability — the probability of $A$ after observing $B$.\n- $P(B|A)$: Likelihood — the probability of observing $B$ assuming $A$ is true.\n- $P(A)$: Prior probability — the initial belief about $A$ before seeing $B$.\n- $P(B)$: Evidence or marginal likelihood — the total probability of observing $B$ under all possible scenarios.\n\n---\n\n### Intuition with an example:\n\nSuppose you want to test if a patient has a disease $D$.  \n- $P(D)$ = 1% (prior: disease is rare)  \n- The test is positive with 99% probability if the patient has the disease: $P(\\text{Positive}|D) = 0.99$  \n- The test is positive with 5% probability if the patient does not have the disease: $P(\\text{Positive}|\\neg D) = 0.05$  \n\nYou want to find $P(D|\\text{Positive})$, the chance the patient has the disease given a positive test.\n\nCalculate $P(\\text{Positive})$ using total probability:  \n$$\nP(\\text{Positive}) = P(\\text{Positive}|D)P(D) + P(\\text{Positive}|\\neg D)P(\\neg D) = 0.99 \\times 0.01 + 0.05 \\times 0.99 = 0.0594\n$$  \nApply Bayes' theorem:  \n$$\nP(D|\\text{Positive}) = \\frac{0.99 \\times 0.01}{0.0594} \\approx 0.1667\n$$  \nSo even with a positive test, the probability of having the disease is about 16.7%, showing how prior probabilities and likelihood combine.\n\n---\n\nNext: How to interpret and use Bayes' theorem in decision-making and real-world problems.",
+   "expected": {
+    "v": "lu1",
+    "status": "ok",
+    "reason": null,
+    "units": [
+     {
+      "id": "1-5bc9bab7",
+      "start": 0,
+      "end": 81,
+      "kind": "paragraph"
+     },
+     {
+      "id": "2-e6549aeb",
+      "start": 83,
+      "end": 422,
+      "kind": "section"
+     },
+     {
+      "id": "3-d4d7e714",
+      "start": 424,
+      "end": 736,
+      "kind": "section"
+     },
+     {
+      "id": "4-916224bc",
+      "start": 738,
+      "end": 959,
+      "kind": "section"
+     },
+     {
+      "id": "5-abcfbd90",
+      "start": 961,
+      "end": 1347,
+      "kind": "section"
+     },
+     {
+      "id": "6-da807c94",
+      "start": 1349,
+      "end": 2258,
+      "kind": "section"
+     },
+     {
+      "id": "7-961d4579",
+      "start": 2260,
+      "end": 2354,
+      "kind": "next"
+     }
+    ]
+   }
+  }
+ ]
+}

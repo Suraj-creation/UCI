@@ -1,5 +1,102 @@
 # Web features-chat
 
+## Isolated Interactive candidate (2026-11-02)
+
+The coordinator accepts VOICE_ONSET only for the matching Interactive experience,
+epoch and exact target revision. It stops/aborts old teaching synchronously,
+preserves explicit run permission, and creates no placeholder request. The new
+capture model freezes original scope/experience/source/target/language/settings;
+late recognized text cannot become a newer runnable I2 question.
+
+`InteractiveQuestionRouting` uses strict prepare/hydrate ports and checks capture
+authority after awaits. `LittleAvenExplanation.retainCaptured` verifies the
+original source and hands the final DTO to the existing ledger with a new UUID.
+Its local receipt names the final submission and current request authority;
+server admission, settlement and playback completion remain separate. Existing
+ledger-owned turns retain one retirement owner. The one shared foundation supports
+both mode values, source maps, CAS, narration, player and within-batch return.
+Continue passes the actual experience mode and remains the only next-batch action.
+
+Home mounts `InteractiveLessonControls` inside the existing follow-up provider.
+Its dynamic chunk loads only after an explicit Interactive start or a matching
+silent restoration, keeping capture code out of Home's initial route budget.
+It owns the explicit voice hook, strict thread router, listening UI and deliberate
+original-source text recovery. The composer exposes all learning choices and
+passes the chosen mode into `prepareStart(mode)` without an asynchronous selector
+race. Pending labels use the selected mode; both checkpoint modes restore silently.
+The owner's local availability amendment enables this surface; synthetic
+onset → question → answer → richer audio → unfinished-B tests do not establish
+physical voice accuracy, echo rejection or cutoff qualification.
+
+## I8 first Quiet session binding
+
+Naming a newly admitted Quiet conversation updates the address bar with native
+`history.replaceState`, preserving the live page's coordinator, pending intent,
+retirement client and player. A route navigation at that boundary would remount
+the page before its first persisted displayed batch can activate teaching.
+Ordinary first-session navigation retains its existing router path.
+`useChatRouteSession` reads and decodes the bounded `/chat/<id>` pathname, so
+native history, reload, sidebar navigation and return to `/chat` agree on the
+current session even while framework route parameters still describe the draft.
+This preserves only an already explicit live activation. Remount/reload and
+persisted Quiet request metadata remain unable to authorize speech.
+
+The adapter consumes DONE as a control event rather than appending it to message
+history. `STREAM_END` therefore projects the explicit terminal `turnId` and
+`turnStatus` onto the matched current assistant, preserving exact existing turn
+links. The displayed-batch gate uses that proof; idle state or a disconnected
+socket never implies completion. Unsent submissions and mismatched old terminals
+cannot manufacture completion, and failed/cancelled answers cannot start teaching.
+Raw DONE metadata must explicitly name a known terminal status for this proof.
+The ordinary runtime's legacy `completed` fallback remains separate; missing,
+empty or unknown status never authorizes Quiet delivery.
+
+## Conversational explainer progress and return (I3, 2026-10-31)
+
+The existing explanation coordinator owns current-batch progress. Shared data
+types live in `web/features/chat/model/explanation-types.ts`; existing imports
+from `explanation.ts` remain supported. Renderer receipts can provide an exact,
+ordered `targets` mapping for the displayed batch. The model never invents a
+missing unit identity or revision. A changed source invalidates its incompatible
+progress and narration identity.
+
+During an authorized run, `RETURN_HOME` and a whole clarification completion
+select the first unfinished verified Home unit. Completed live A remains complete
+when interrupted B is selected. Unknown B delivery requests a grounded recap and
+then full teaching; the recap cannot complete B. Finishing known full teaching
+continues only inside the verified current batch. Only explicit Continue requests
+another batch. Pause, stop, audio failure, checkpoint conflict and restoration
+remove automatic run authority. A missing return source exposes
+`source_unverified` and remains paused. Closing a panel preserves retained input.
+
+`explanation-checkpoint.ts` defines the bounded checkpoint draft/parser and
+ownership helpers. Drafts contain mode, experience, batch, return unit and the
+four progress states with source/narration identities. They exclude audio,
+playback flags, microphone state and cursors; limits are 128 ordered units and
+64 KiB UTF-8. A null batch represents explicit pre-batch mode or default-mode exit.
+Checkpoint success/failure/conflict events require the original experience,
+epoch and intent. A failed write exposes `unavailable` without claiming a saved
+revision. A conflict pauses without merging another writer's completed marks;
+Resume or starting another experience in that root session cannot bypass it.
+
+`RESTORE_CHECKPOINT` requires independently verified current source/batch targets
+before any later explicit Resume can prepare work. Restoration itself emits no
+preparation or playback work. I3 has no durable whole-speech delivery receipt:
+saved started/completed states become uncertain even when narration metadata
+matches. Delivery verification on reload remains an I4 dependency. A changed
+`restorationSequence` identifies both successful and invalid restoration so
+adapters can suppress writes triggered by restoration. Readable live content
+survives unknown versions while automatic teaching remains disabled.
+
+The workspace host remains default-disabled and supplies no live ports. These
+contracts do not enable Quiet/Interactive, add narration/TTS, or prove real audio
+delivery or learner understanding.
+
+Explicit `EXIT_MODE` preserves readable context while setting `modeExited` and
+revoking local teaching. Its ordinary checkpoint draft contains default mode;
+Resume, coordinator input admission and Continue remain inactive until a new
+explicit activation. A restored default-mode checkpoint preserves that exit.
+
 ## Overview
 
 The workspace layout mounts one `[web/features/chat/ChatRuntimeProvider.tsx:ChatRuntimeProvider]` above route pages, so `/chat` → `/chat/[sessionId]` does not destroy the running client. Nested runtimes throw in development. `[web/components/workspaces/WorkspaceRuntimeBoundary.tsx:WorkspaceRuntimeBoundary]` keys this lifetime by URL workspace identity; account-principal changes also disconnect clients, abort trace requests, clear caches/pending state and reset the active session in `[web/features/chat/ChatStateAdapter.tsx:ChatStateAdapterProvider]`.
@@ -46,12 +143,79 @@ Quiet transport alone is not proof of a failed turn: `[web/lib/chat-idle-recover
 
 Chat feature owns the state adapter, workspace/message/trace presentation and validated durable v2 turn transport. The feature coordinates persisted sessions with live event reduction.
 
+Within the transcript, answer text, submission controls and speech ownership stay eager. Trace presentation, usage details, source-reference trees and credential/Partner draft cards load through explicit dynamic boundaries when their matching message metadata renders them. The transcript imports the small fold primitives directly. Chat and Mastery load the transcript in a separate client chunk, with session reads and the first Chat send warming the download. The scroll containers and chat runtime stay mounted while it loads. Turn navigation becomes available when the transcript commits. The Reading companion imports the transcript eagerly.
+
+### Explanation ownership foundation (I1, 2026-10-31)
+
+`ChatWorkspace` lazily creates one page-local explanation coordinator and mounts
+`ExplanationProvider` immediately inside `QuizFollowupProvider`, covering Home,
+Little Aven and floating answers. `ExplanationBridge` is mounted beside the
+existing follow-up bridge. Its production mount has **no ports** and the
+coordinator defaults to disabled. No capability flag, mode control, narration,
+voice, network call or change to existing chat/autoplay behavior is enabled by I1.
+
+`model/explanation.ts` imports no React, UI, transport or storage. Its public
+boundary is `dispatch`, stable immutable `getSnapshot`, `subscribe`, and a
+synchronous `subscribeEffects` channel. Dispatch installs new ownership before
+publishing stop/abort/preparation descriptors. Every work result must match the
+experience, intent epoch/ID, exact target revision, job and playback attempt;
+stale results do not publish a new snapshot. Home narration additionally needs
+a persisted, successful, displayed receipt for a unit in the current batch.
+
+The bridge injects typed work/cancellation ports; it stamps completion tokens,
+aborts superseded work and fences callbacks after each asynchronous boundary.
+It does not replay effects on mounting or rerendering. Control-port errors fail
+closed, and provider errors become a safe error code. Disposal revokes only its
+own current job, so explicit Resume can recover after port replacement. Old
+cleanup errors cannot be attributed to a newer intent. Handoff of the same answer
+changes only its view. Pause/stop/revocation/restoration remove run authority;
+unknown delivery progress uses a recap after explicit resume. Only matching
+whole delivery of full Home narration may mark a unit completed. Audio
+completion never emits `REQUEST_BATCH`; only explicit `CONTINUE_REQUESTED` can.
+Explicit Continue stops pending narration/playback for the displayed batch;
+another Continue is ignored while that batch request is pending.
+
+Input envelopes are immutable in-memory DTOs with sequence and submission
+identity. I1 does not implement the durable retention ledger, admission protocol,
+checkpoint CAS, verified narration/TTS, automatic return policy or real media
+adapters. Those remain I2–I7 in the
+[approved implementation design](../egm/conversational_explainer_implementation_design_v1.md).
+
+### Input retention and admission (I2, 2026-10-31)
+
+`model/retained-input.ts` owns immutable complete captures, one latest runnable
+slot and recoverable superseded inputs. It exposes local/session fidelity using
+the existing failed-submission store; incomplete recovered data is paused for
+review. Uncertain retries keep the same ID and exact dispatched DTO. Intentionally
+restored superseded input receives a new ID and intent. A matching failed/cancelled
+prior-turn proof can authorize another attempt; this is not exactly-once generation.
+
+`transport/SubmissionSettlementClient.ts` pins principal/workspace in settlement
+requests. Its injected admission pump fences older dispatched/uncertain work
+before current input starts, rechecks identity after every await, validates
+receipts against known bindings and uses bounded named-busy backoff. `waiting`
+keeps current input retained; `fenced_unadmitted` permits normal admission without
+asserting an old pre-begin lease was released. Unknown outcomes remain recoverable.
+
+Optional strict `TurnRuntimeClient` expectations bind the initial SESSION to its
+submission and pin the admitted session/turn before cursor adoption. Foreign
+CONTENT/ERROR/DONE and correlated admission errors cannot take a newer runner.
+`UnifiedTurnClient` preserves the named busy error and its submission identity.
+Existing ordinary clients keep their prior transport options. Controller and
+composer acceptance/draft semantics are described in [context](context.md) and
+[Home components](components-chat-home.md). No real explanation ports or mode
+flags are activated by this slice.
+
 ## Key files
 
-This contract owns 28 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
+This contract owns 33 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
 
 | Source file | Declared boundary |
 | --- | --- |
+| `web/features/chat/model/retained-input.ts` | Complete immutable ledger, fidelity, recovery and submission-generation receipts |
+| `web/features/chat/transport/SubmissionSettlementClient.ts` | Scope-pinned retirement client and injected latest-input admission pump |
+| `web/features/chat/model/explanation.ts` | Pure explanation state/events/effects, identity checks and `createExplanationCoordinator` |
+| `web/features/chat/components/ExplanationBridge.tsx` | `ExplanationBridge`, injected `ExplanationPorts`; no production ports in I1 |
 | `web/features/chat/ChatRuntimeProvider.tsx` | `ChatRuntimeProvider` |
 | `web/features/chat/ChatStateAdapter.tsx` | `SendMessageOptions`, `ResourceSelection`, `emptyResourceSelection`, `ChatState`, `SessionConfiguration`, `MessageAttachment`, `MessageRequestSnapshot`, `ReadingSelectionSnapshot`, `MessageItem`, `hydrateMessageAttachments`, `ChatStateAdapterProvider`, `useChatStateAdapter` |
 | `web/features/chat/components/ChatWorkspace.tsx` | `ChatWorkspace` |
@@ -62,6 +226,7 @@ This contract owns 28 eligible files, including nested modules/assets listed bel
 | `web/features/chat/controllers/reply-language-save.ts` | `waitForReplyLanguageSave` |
 | `web/features/chat/controllers/useChatRouteSession.ts` | `routeSessionId`, `shouldRevalidateCachedSession`, `useChatRouteSession` |
 | `web/features/chat/index.ts` | Re-export facade |
+| `web/features/chat/messages/LazyChatMessageList.tsx` | `LazyChatMessageList`, `preloadChatMessageList` |
 | `web/features/chat/messages/ChatMessageList.tsx` | `getModeBadgeLabel`, `GeneratedFileCards`, `AssistantMessage`, `RoughActionButton`, `CopyActionButton`, `PlayAudioButton`, `UserMessage`, `ChatMessageList` |
 | `web/features/chat/messages/UsageFooter.tsx` | `UsageFooter` |
 | `web/features/chat/messages/index.ts` | Re-export facade |
@@ -149,6 +314,59 @@ This contract owns 28 eligible files, including nested modules/assets listed bel
 - web/features/chat/transport/command-delivery.ts: `[web/features/chat/transport/command-delivery.ts:COMMAND_CONFIRMATION_FAILED]`; `[web/features/chat/transport/command-delivery.ts:CommandDeliveryError]` — `CommandDeliveryError { }`.
 - web/features/chat/transport/reconnect-policy.ts: `[web/features/chat/transport/reconnect-policy.ts:reconnectDelay]` — `reconnectDelay(attempt: number, random: () => number = Math.random): number`; `[web/features/chat/transport/reconnect-policy.ts:shouldReconnect]` — `shouldReconnect(input: { attempt: number; activeTurnId: string | null; pageVisible: boolean; }): boolean`.
 - web/features/chat/transport/socket.ts: `[web/features/chat/transport/socket.ts:SocketMessageEvent]`; `[web/features/chat/transport/socket.ts:TurnSocket]`; `[web/features/chat/transport/socket.ts:TurnSocketFactory]`; `[web/features/chat/transport/socket.ts:SOCKET_CONNECTING]`; `[web/features/chat/transport/socket.ts:SOCKET_OPEN]`; `[web/features/chat/transport/socket.ts:browserSocketFactory]` — `browserSocketFactory(url: string): TurnSocket`.
+
+### Selection triggers and visible path (PR1)
+
+- `ChatWorkspace.handleMessagesSelection` is also triggered by `onPointerUp` and by a 150 ms debounced document `selectionchange` scoped to the messages container. The min-length and same-message rules are unchanged, and there is still a single affordance.
+- `visibleMessageIds` (`buildVisiblePath(state.messages, state.selectedBranches)`) is passed to `SessionViewerPanel` for the `ok` / `off_branch` derivation.
+
+### Lesson reader (PR2, spec/egm/design_draft.md TP2.3-TP2.6)
+
+- **State (`ChatStateAdapter.tsx`).**
+  - `MessageItem.lessonUnits?: LessonUnitsMeta`; the session entry and `ChatState` carry `lessonMode` (`preferences.lesson_mode`), set on load and by `SET_LESSON_MODE`.
+  - Hydration keeps `rawContent` (the raw stored text) for assistant rows and copies `metadata.lesson_units`. Spans index `rawContent`, never the display `content`.
+  - `RECONCILE_TURN` carries `lessonUnits` (and `lessonFigures`, set only next to units, from the figure writer) from the DONE metadata and trims the live `rawContent` so its outer whitespace matches the server's stripped text.
+  - `cancelStreamingTurn` refetches after `STREAM_END(cancelled)` so the stored units and the message id arrive. The server stores the partial before it closes the turn, so the client polls `getSession` with delays `CANCEL_REFETCH_DELAYS_MS` (0, 0.3, 0.7, 1.5, 3 s) until the session lists no active turn, then calls `loadSessionRef.current(sessionId, { revalidate: true })`. Refetching earlier would replace the partial on screen with a transcript that does not have it yet. If the server never settles, nothing is refetched: the partial stays as shown, readable, with provisional units that cannot be explored.
+  - `setLessonMode(enabled)` calls `updateSessionLessonMode` and stores the saved value.
+- **`ChatWorkspace`.**
+  - It reads `getLessonCapabilities().reader`. While the flag is on, the header shows a "Lesson mode" toggle (disabled for a draft with no session id).
+  - `lessonReader = reader flag && state.lessonMode` is passed to `ChatMessageList`.
+  - `exploreLessonUnit(messageId, unit, text)` calls `openSelectionTutorTab` with `selectedText` = the unit text (normalised, cut to 500 code points), `sourceMessageId`, `unitContract: "lu1"`, `unitId` and `unitHash: unitHash(text)` (full SHA-256).
+  - **Learning actions (Slice 2).** It also reads `getLessonCapabilities().selection_actions`. When that list is non-empty, the selection prompt (which now also records the selection's bounding box, `rect`) is rendered by `SelectionLearningLayer` ([components-chat-home](components-chat-home.md)) instead of the single "Ask Little Aven" button. Actions are offered only on assistant messages; they are disabled with "Available when this reply finishes" while the source has a non-positive (optimistic) id or is the reply still streaming.
+- **`ChatMessageList` / `AssistantMessage`.**
+  - With `lessonReader`, the plain body, and a segment-layout answer block that equals the whole `msg.content`, render `LessonUnits` instead of `AssistantResponse`.
+  - Process fold, research, quiz and visualise branches are untouched.
+  - Only a positive integer message id can explore; otherwise `exploreDisabledReason` is "Available when this part finishes".
+- **Known limits.** There is no custom scroll restoration on a rebuild. A streamed message whose live text differs from the stored text beyond outer whitespace (think tags, zh emphasis repair) fails span validation and renders whole. A segment layout whose answer block is only part of the message renders as today.
+
+### Lesson Continue (PR3, spec/egm/design_draft.md TP4.3-TP4.4)
+
+- **Request.** `StartTurnInput.lessonContinue?: {stretchMessageId: number | string}`; `buildStartTurnInput` maps it to `lesson_continue: {stretch_message_id}` and omits it otherwise. `SendMessageOptions` and `MessageRequestSnapshot` carry it too, so a resend or regenerate of a Continue turn replays the same stretch id. The tutor thread's own `start_turn` never sends it, and the client never sends a summary.
+- **State.**
+  - `MessageItem.lesson?: {stretch, next}` comes from `metadata.lesson` on hydration and from the DONE metadata in `RECONCILE_TURN`.
+  - `MessageItem.lessonContinue` is true on a user row whose metadata has the key `lesson_summary` (even when null), and on the optimistic row of a Continue send.
+- **`ChatWorkspace`.**
+  - It reads `getLessonCapabilities().generation` and passes `lessonGeneration`, `lessonMode` and `onContinueLesson` to `ChatMessageList`.
+  - `continueLesson(id)` calls `sendMessage(t("Continue the lesson."), ..., {lessonContinue: {stretchMessageId: id}})`, the same call path as the mastery card replies, and does nothing while a turn is streaming.
+- **`ChatMessageList`.**
+  - Continue renders under the last assistant row on the visible path only when:
+    - the generation flag and `lessonMode` are on;
+    - no turn is streaming;
+    - `lesson.stretch === true` and `lesson.next` is non-empty;
+    - the id is a positive integer.
+  - A `lessonContinue` user row (not a failed submission) renders as a divider. The wrapper keeps `data-chat-message-id` and `data-chat-message-role`, and adds `data-lesson-continue-divider`.
+- **Known limit.** Continue is hidden in a reply language the server does not detect the marker for (anything but en and zh), because `lesson.next` is absent.
+
+### Teach me this step by step (PR3, spec/egm/design_draft.md TP4.2 fallback)
+
+- **Request.**
+  - `StartTurnInput.lessonStart?: boolean` maps to `lesson_start: true`, and the key is omitted otherwise, so ordinary sends are unchanged.
+  - `SendMessageOptions` and `MessageRequestSnapshot` carry `lessonStart`, which is also read back from a stored snapshot. A failed-submission retry, a resend and a regenerate therefore repeat the intent.
+- **Local state.** `sendMessage` dispatches `SET_LESSON_MODE` for the session key it sends on. The draft entry is re-keyed to the server session id by `BIND_SERVER_SESSION` with its fields, so `lessonMode` survives the `/chat` to `/chat/<id>` hop. The PATCH endpoint is not called; the server persists the mode with the turn. If the submission never reaches the server, the local flag is wrong until the next session load.
+- **`ChatWorkspace`.**
+  - `handleSend(content, lessonStart = false)` adds `lessonStart: true` to the `sendMessage` options only when set.
+  - `onSendLessonStart` is passed to the composer only when the generation flag is on, `workspaceMode` is empty and the active capability is plain chat.
+- **User row.** A user row whose `requestSnapshot.lessonStart` is true shows a small "Step-by-step lesson" label (`[data-lesson-start-label]`).
 
 ## Depends on / used by
 
@@ -247,3 +465,168 @@ The companion panel compares the tuple with the live pathname, raw workspace and
 ## Capability form persistence is per account — 2026-11-15
 
 `ChatWorkspace` keeps the per-session capability form (Quiz, Visualize and Research configuration and the confirmed flag, which can include free text such as a quiz topic or a paper path) under `dt:chat:capability-config:<encoded recovery principal>:<session id>`. Without a resolved principal nothing is persisted. The key follows the live principal, so another account on the same browser neither reads nor overwrites it. An entry written before this change (`dt:chat:capability-config:<session id>`, no owner) is removed when that session is next shown and is never adopted.
+
+## Quiet player placement (2026-11-02)
+
+The narration client now preserves an allowlisted speech-failure code through
+the existing bridge and owning coordinator snapshot. The player distinguishes
+quota, credentials, model/deployment, rate limit, timeout, malformed media,
+browser autoplay denial and playback failure, with specific recovery copy.
+Unknown provider text is discarded. Temporary policy confirmation failure has
+Retry/text recovery copy and retains the last confirmed capability; definite
+denial disables audio. Authorization deadlines are unchanged. Startup discovery
+uses uncached reads, retries temporary failures and refreshes on focus/online,
+so a cold request cannot permanently hide the lesson controls.
+
+`lib/explanation-errors.ts` contains only those codes and their safe exception
+boundary. Native `NotAllowedError` is classified by the shared playback owner
+and passed through the existing playback callback. It does not acquire a
+microphone, inspect input/headset devices, grant run authority, or complete a
+concept. All existing intent/attempt/source fences still apply.
+
+`components/QuietLessonPlayer.tsx` (loaded on demand by `ChatWorkspace` through `next/dynamic`, outside the static `/chat` bundle, and preloaded once Quiet or Interactive is allowed) presents the existing coordinator snapshot in
+one labelled control group below the chat header, outside both the transcript
+scrollport and the composer. It occupies normal flex flow, reserves its own
+height, and wraps within the lesson pane when the tutor or sidebar is open.
+There are no fixed overlays or additional playback owners.
+
+The status distinguishes preparation, audio preparation, actual playing, paused,
+stopped, failed/unavailable and completion. The current Home concept ordinal or
+Little Aven explanation identifies the source context. Only an actual `playing`
+snapshot claims playback. A single primary Pause, Resume or Retry action is
+shown as appropriate; Stop and explicit Exit remain separate. Resume/Retry obey
+the existing enabled, source, job and checkpoint-conflict guards. Failures keep
+the text lesson and offer Continue reading through the existing mode-exit
+handler. The player never advances a batch or completes a concept itself.
+The player uses a slim, wrapping toolbar with a mode icon, concept context,
+inline status, and a compact labelled Pause/Resume/Retry button. Stop and Exit
+use icon buttons with localized accessible names and tooltips; recovery guidance
+and Continue reading occupy a secondary row only when needed. Controls retain
+keyboard focus rings and 44px minimum touch targets on coarse pointers, with
+a polite atomic status announcement. Existing I4-I6 ownership and playback
+delivery requirements remain unchanged.
+
+## I4 Quiet foundation (default off)
+
+The Home host keeps its existing single `ExplanationCoordinator` and mounts the
+injected bridge with `useQuietFoundation` ports. A separate composer action is
+available only after the server advertises the complete Quiet capability set,
+reader support and grounded sources. Ordinary lesson-start requests still omit
+`learning_mode`; explicit Quiet starts add `learning_mode: quiet` and the existing
+typed `explanation_intent`. `ChatStateAdapter` retains these fields in its ordinary
+request snapshot and exact replay. No feature flag is enabled by this code.
+
+The pending experience binds only to its matching completed, positively persisted
+root result after `LessonUnits` commits authoritative settled units. A renderer
+receipt excludes `next` and provisional/fallback units. The source content SHA-256,
+lu1 unit hashes, question id and exact source turn identify ordered targets. Only
+the matching explicit start, an outstanding Continue intent, or the saved restore
+batch may install a batch; historical render callbacks cannot restart teaching.
+The shared checkpoint writer includes experience/epoch/intent in its change
+fingerprint and serializes CAS writes even when the new owner has the same draft.
+Narration waits for that writer's successful current-owner mode checkpoint.
+
+`ExplanationNarrationClient` uses the I2 retained-input ledger and admission pump,
+with a stable derived submission and existing session reservation/lease/journal.
+An exact correlated retryable `active_turn_conflict`, before any turn identity
+or SESSION admission, enters the pump's existing bounded 15-second busy backoff.
+This covers the completed source's still-owned post-DONE title tail. Each busy
+attempt closes its socket and abort listener before reuse; closed-attempt
+callbacks cannot settle the outer narration result or a later attempt. Retries
+keep the immutable submission and payload. Abort, retirement, newer input and
+scope fences still stop stale dispatch; unknown, mismatched or post-admission
+errors never authorize resend. The server retains the predecessor lease until
+normal teardown and fully revalidates each derived admission attempt.
+It negotiates `explanation_narration`, reads only matching completed RESULT/DONE,
+checks the script digest, then references that result in `/api/voice/narration`.
+Ordinary runtime consumers filter derived purpose before buffering, including
+recovered ERROR/DONE without SESSION. Derived reconnect requests explicitly carry
+the purpose marker. Purpose isolation continues when flags are disabled.
+
+The accepted script remains transient. Strict speech validation checks raw and
+permitted-prepared script hashes/counts, target/narration revisions, the whole
+nontruncated receipt, matching media types, base64 bounds and decoded audio SHA-256
+before audio creation. Only the current attempt's zero-start, unskipped continuous
+played ranges through natural end can complete a full Home narration. Missing
+receipt/attempt evidence, errors, seeking, gaps, implausibly short audio, recap or
+clarification cannot complete the source unit. Numeric range comparisons use a
+one-microsecond epsilon, rather than a perceptual allowance for missing audio.
+
+The Home input path stops local teaching synchronously, waits for the existing
+derived submission's retirement, and checks its activation/scope fence again just
+before dispatch. Unconfirmed retirement keeps the draft and old ledger. Continue
+also requires positive retirement and rechecks its owning token after waiting.
+Explicit narration retirement uses the retained ledger's own retirement ID and
+records its validated receipt there. Later derived admission reuses that proof
+instead of retiring the same Home submission under another ID. Retirement-ID conflicts
+remain failures; an independent retirement map cannot bypass the shared fence.
+Source-changing transcript controls are unavailable while Quiet owns teaching.
+Later cap/floating answer routing remains outside this foundation.
+
+Explicit exit still works after revocation and can persist default mode with CAS.
+Known checkpoints restore paused, preserving the CAS revision even for saved
+`default` mode. Source-verified old completed units remain uncertain unless
+independently retrieved authorized current narration identities and whole-delivery
+receipts match. Mount/restore never starts generation, synthesis, audio or capture.
+
+## I5 Little Aven integration
+
+`components/LittleAvenExplanationBridge.tsx` adapts
+`controllers/LittleAvenExplanation.ts` to the existing coordinator, checkpoint
+writer and Quiet narration/playback ports. There is no second conversation,
+history or audio owner. Translation changes preserve the adapter and ledger;
+subscriptions are acquired on mount and disposed safely across effect replay.
+
+An explicit cap stops old local teaching before lookup. Typed questions retain
+their complete request before clearing; superseded inputs remain visible and in
+the scoped I2 ledger. Unknown admission is never blindly resent. Target changes,
+pause/exit/revocation and disposal initiate bounded retirement. Home input, mode
+reselection, Home narration return and Continue await confirmed child retirement.
+An idle pump alone is insufficient: every dispatched record must have a validated
+non-waiting retirement receipt. Failure preserves input and cannot authorize a
+new start. Settlement remains permitted after activation policy is disabled.
+New child intents also invalidate pending Home sends.
+
+Persisted running expansions use captured scope/session/turn retirement
+references and an authoritatively bound submission ID. A newer optimistic user
+bubble cannot supply that ID. Journal replay may establish a missing binding;
+legacy jobs without one must reach matching terminal evidence before replacement.
+Drains snapshot their observations before awaiting, so an old drain cannot retire
+a newer cap's pending answer.
+
+Only a committed completed persisted answer can register exploration narration.
+The request uses the stored immutable anchor, immediate source parent, current
+question and exact answer/turn/content revisions. No anchor is migrated. Early
+renderer receipts may be reconsidered after explicit activation readiness.
+Stored answer identity uses the explicit canonical `trace.turn_id` emitted by
+the session API. Legacy metadata-only turn stamps remain readable; missing,
+malformed or conflicting explicit identities cannot authorize narration. The
+committed answer must still match its exact message ID, text and completed
+status, and backend narration rechecks the turn's canonical assistant-message
+link. No session-wide latest-turn inference or metadata stamp is introduced.
+The shared I4 client sends derived narration to the answer's child session and
+retains strict synthesis/playback receipts. Clarification cannot complete Home
+progress. Explicit navigation returns within the current batch; only Continue
+requests another batch. Floating handoff remains I6. Unsupported sends show a
+recoverable message. Interactive and production activation remain disabled.
+
+## I6 floating selection and view handoff
+
+The existing optional tutor observer now returns a scoped activation with separate
+lookup ownership and view ownership. `begin` accepts panel/floating presentation;
+retained requests carry that view locally, never as an extra server DTO field.
+A matching live passage/action can transfer presentation through VIEW_HANDOFF.
+Stopped/failed jobs require a fresh explicit activation. Ordinary activations are
+fenced against later audio experiences as well as account/workspace replacement.
+
+Promotion changes only the view: target, job, answer, narration, player attempt,
+progress and checkpoint remain identical. It does not retire, regenerate,
+resynthesize, replay or return Home. An old close callback cannot control the
+promoted view, a newer input, or a new Quiet run. Panel dismissal declares its
+origin view; closing a background panel cannot dismiss a floating owner.
+
+A different action/target remains a replacement input through I2 admission and
+retirement. Floating committed-render notifications enter the same I5 answer
+verification and I4 narration pipeline. Required child/derived retirement before
+Home narration or another input is unchanged. Ordinary/default-off action behavior
+and all release gates remain intact.

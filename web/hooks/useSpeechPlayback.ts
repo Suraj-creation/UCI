@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, apiUrl } from "@/lib/api";
+import { speechPlayback, type SpeechLease } from "@/lib/speech-playback";
 import { SPEECH_PLAYBACK_FAILURE_MESSAGE, SPEECH_TIMEOUT_MESSAGE } from "@/lib/voice-settings";
 
 export type MediaLease = { selection: string; current: () => boolean };
@@ -12,28 +13,37 @@ export type SpeechOptions = {
 };
 type Playback = {
   lease: MediaLease | null;
+  slot: SpeechLease;
   abort: AbortController;
   audio: HTMLAudioElement | null;
   url: string | null;
   stop: () => void;
 };
 let activePlayback: Playback | null = null;
-let recordingOwner: object | null = null;
+let recording: { owner: object; unsubscribe: () => void } | null = null;
 
 export function stopActiveChatPlayback() {
   activePlayback?.stop();
 }
 
 /** Capture exclusion includes permission and upload, not just live tracks. */
-export function beginChatRecording(owner: object) {
-  if (recordingOwner && recordingOwner !== owner) return false;
+export function beginChatRecording(owner: object, discard: () => void) {
+  if (recording || speechPlayback.isTeaching()) return false;
   stopActiveChatPlayback();
-  recordingOwner = owner;
+  recording = {
+    owner,
+    unsubscribe: speechPlayback.subscribe(() => {
+      if (speechPlayback.isTeaching()) discard();
+    }),
+  };
   return true;
 }
 
 export function endChatRecording(owner: object) {
-  if (recordingOwner === owner) recordingOwner = null;
+  if (recording?.owner === owner) {
+    recording.unsubscribe();
+    recording = null;
+  }
 }
 
 async function errorDetail(response: Response) {
@@ -95,24 +105,27 @@ export function useSpeechPlayback({ content, lease: supplier, onError }: SpeechO
     if (op) {
       if (activePlayback === op) activePlayback = null;
       release(op);
+      op.slot.stop();
     }
     if (mounted.current) setState("idle");
   }, []);
 
   const play = useCallback(async () => {
-    if (!mounted.current || committedOrigin.current !== origin || active.current || recordingOwner) return;
+    if (!mounted.current || committedOrigin.current !== origin || active.current || recording || speechPlayback.isTeaching()) return;
     const lease = origin.supplier?.() ?? null;
     if (origin.supplier && (!lease?.selection.trim() || !lease.current())) return;
-    if (!mounted.current || committedOrigin.current !== origin || active.current || recordingOwner) return;
+    if (!mounted.current || committedOrigin.current !== origin || active.current || recording || speechPlayback.isTeaching()) return;
     if (!origin.content.trim()) return;
     // Count raw Unicode code points, as Python does for native prepared input.
     if (origin.supplier && Array.from(origin.content).length > 4096) {
       onError("This reply exceeds the playback limit.");
       return;
     }
-    stopActiveChatPlayback();
+    const slot = speechPlayback.claim(active, "ordinary", { onStopped: stop });
+    if (!slot) return;
     const op: Playback = {
       lease,
+      slot,
       abort: new AbortController(),
       audio: null,
       url: null,

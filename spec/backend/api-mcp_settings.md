@@ -22,11 +22,11 @@ Transport boundary: 5 explicit mounted method/path registrations. The table belo
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/mcp_settings.py:get_mcp_settings]`: `async get_mcp_settings() -> dict[str, Any]`. Imported DeepTutor calls: `get_mcp_manager`, `load_mcp_config`.
-- `[deeptutor/api/routers/mcp_settings.py:update_mcp_settings]`: `async update_mcp_settings(payload: MCPSettingsPayload) -> dict[str, Any]`. Imported DeepTutor calls: `MCPConfig`, `get_mcp_manager`, `save_mcp_config`.
-- `[deeptutor/api/routers/mcp_settings.py:upsert_mcp_server]`: `async upsert_mcp_server(name: str, cfg: MCPServerConfig) -> dict[str, Any]`. Upsert one server, leaving every other entry byte-identical. Imported DeepTutor calls: `MCPConfig`, `get_mcp_manager`, `load_mcp_config`, `save_mcp_config`.
-- `[deeptutor/api/routers/mcp_settings.py:delete_mcp_server]`: `async delete_mcp_server(name: str) -> dict[str, Any]`. Imported DeepTutor calls: `MCPConfig`, `get_mcp_manager`, `load_mcp_config`, `save_mcp_config`.
-- `[deeptutor/api/routers/mcp_settings.py:test_mcp_server]`: `async test_mcp_server(cfg: MCPServerConfig) -> dict[str, Any]`. Imported DeepTutor calls: `probe_server`, `t`, `validate_mcp_url`.
+- `[deeptutor/api/routers/mcp_settings.py:get_mcp_settings]`: `async get_mcp_settings() -> dict[str, Any]`. Imported AVEN calls: `get_mcp_manager`, `load_mcp_config`.
+- `[deeptutor/api/routers/mcp_settings.py:update_mcp_settings]`: `async update_mcp_settings(payload: MCPSettingsPayload) -> dict[str, Any]`. Imported AVEN calls: `MCPConfig`, `get_mcp_manager`, `save_mcp_config`.
+- `[deeptutor/api/routers/mcp_settings.py:upsert_mcp_server]`: `async upsert_mcp_server(name: str, cfg: MCPServerConfig) -> dict[str, Any]`. Upsert one server, leaving every other entry byte-identical. Imported AVEN calls: `MCPConfig`, `get_mcp_manager`, `load_mcp_config`, `save_mcp_config`.
+- `[deeptutor/api/routers/mcp_settings.py:delete_mcp_server]`: `async delete_mcp_server(name: str) -> dict[str, Any]`. Imported AVEN calls: `MCPConfig`, `get_mcp_manager`, `load_mcp_config`, `save_mcp_config`.
+- `[deeptutor/api/routers/mcp_settings.py:test_mcp_server]`: `async test_mcp_server(cfg: MCPServerConfig) -> dict[str, Any]`. Imported AVEN calls: `probe_server`, `t`, `validate_mcp_url`.
 
 ### Local schema / class surface
 
@@ -34,7 +34,7 @@ Transport boundary: 5 explicit mounted method/path registrations. The table belo
 
 ## Depends on / used by
 
-- Direct DeepTutor imports: `deeptutor.api.routers.auth`, `deeptutor.services.i18n`, `deeptutor.services.mcp`, `deeptutor.services.mcp.manager`.
+- Direct AVEN imports: `deeptutor.api.routers.auth`, `deeptutor.services.i18n`, `deeptutor.services.mcp`, `deeptutor.services.mcp.manager`.
 - Used by `[deeptutor/api/main.py:app]` through `router` at `/api/settings/mcp`.
 - Referenced by the [complete route inventory](api-index.md); domain/service contracts own delegated business/storage behavior.
 

@@ -453,6 +453,77 @@ it('withholds a stale report across a scoped invalidation and keeps its acknowle
   click.mockRestore()
 })
 
+it.each([
+  {
+    name: 'a busy canonical read',
+    failure: async () => Response.json({
+      protocol_version: '1.0',
+      error: { code: 'queue_full', message: 'Queue full.', outcome: 'not_applied' },
+    }, { status: 503 }),
+    delays: [1_000, 2_000, 4_000],
+  },
+  {
+    name: 'a read timeout',
+    failure: async () => { throw new DOMException('Read timed out.', 'TimeoutError') },
+    delays: [1_000, 2_000, 4_000],
+  },
+  {
+    name: 'a confirmed read failure',
+    failure: async () => Response.json({
+      protocol_version: '1.0',
+      error: { code: 'storage_integrity_unavailable', message: 'Report unavailable.', outcome: 'not_applied' },
+    }, { status: 503 }),
+    delays: [],
+  },
+])('bounds occurrence repair after $name and offers a fresh read', async ({ failure, delays }) => {
+  const row = occurrence()
+  const report = { name: 'decision_report.md', sha256: row.notice.digest, bytes: 42 }
+  const completed = {
+    ...row,
+    run_id: '00000000-0000-4000-8000-000000000042',
+    report,
+    notice: { ...row.notice, state: 'acknowledged', acknowledged_at: stamp },
+  }
+  let withdrawn = false
+  let failing = false
+  fetchMock.mockImplementation(async (url, options) => {
+    expect(new URL(url, window.location.origin).pathname).toBe(path)
+    expect(options.method).toBe('GET')
+    if (failing) return failure()
+    return view({ occurrences: [{ ...completed, report: withdrawn ? null : report }] })
+  })
+  render(tree())
+  expect(await screen.findByRole('button', { name: 'Download decision report' })).toBeEnabled()
+  withdrawn = true
+  failing = true
+
+  vi.useFakeTimers()
+  try {
+    await act(async () => { window.dispatchEvent(new CustomEvent(artifactAccessChanged, { detail: owner.reviewedContext })) })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    for (const [index, delay] of delays.entries()) {
+      expect(screen.getByText('Access changed. Checking decision reports.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Download decision report' })).toBeNull()
+      await act(async () => { await vi.advanceTimersByTimeAsync(delay) })
+      expect(fetchMock).toHaveBeenCalledTimes(index + 3)
+    }
+    expect(screen.getByText('Current decision report access could not be checked.')).toBeInTheDocument()
+    expect(screen.getByText('Notice acknowledged')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Download decision report' })).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+    expect(fetchMock).toHaveBeenCalledTimes(2 + delays.length)
+
+    failing = false
+    await act(async () => { fireEvent.click(button('Check available downloads')) })
+    expect(fetchMock).toHaveBeenCalledTimes(3 + delays.length)
+    expect(screen.getByText('Decision report access was withdrawn.')).toBeInTheDocument()
+    expect(screen.getByText('Notice acknowledged')).toBeInTheDocument()
+    expect(posts()).toHaveLength(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('rejects a report that does not match its occurrence notice', async () => {
   fetchMock.mockResolvedValueOnce(view({
     occurrences: [{

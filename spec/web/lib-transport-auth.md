@@ -77,7 +77,7 @@ Observed direct importers: `web/app/(admin)/admin/users/page.tsx`, `web/app/(aut
 - `[web/lib/admin-api.ts:createUser]` has an explicit failure branch: `throw new Error(message);`.
 - `[web/lib/client-cache.ts:withClientCache]` has an explicit failure branch: `throw error;`.
 - `[web/lib/codebuddy-auth.ts:request]` has an explicit failure branch: `throw new Error('CodeBuddy auth request failed: HTTP ${response.status}');`.
-- `[web/lib/codex-oauth.ts:requestCodex]` has an explicit failure branch: `throw new CodexOAuthApiError( "invalid_response", "DeepTutor returned an invalid Codex OAuth response.", );`.
+- `[web/lib/codex-oauth.ts:requestCodex]` has an explicit failure branch: `throw new CodexOAuthApiError( "invalid_response", "AVEN returned an invalid Codex OAuth response.", );`.
 - `[web/lib/codex-oauth.ts:requestCodex]` has an explicit failure branch: `throw new CodexOAuthApiError(code, message);`.
 - `[web/lib/guardian-api.ts:request]` has an explicit failure branch: `throw new Error(extractDetail(data) ?? "Request failed");`.
 - `[web/lib/marginnote4-api.ts:pairMarginNote4Device]` has an explicit failure branch: `throw new Error(await readErrorDetail(res, "Failed to pair the device"));`.

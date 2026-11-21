@@ -7,6 +7,7 @@ import re
 from uuid import uuid4
 
 from .computer_models import (
+    CLEANUP_WITNESS_FAILURES,
     Action,
     ComputerArtifact,
     ComputerEvent,
@@ -402,6 +403,12 @@ class ComputerStore:
                 ComputerEvent(sequence=seq, status=status, stage=stage, action=action, at=at)
                 for seq, status, stage, action, at, _ in self._events(run)
             )
+            reason = run["reason"]
+            if requires is None and reason in CLEANUP_WITNESS_FAILURES:
+                reason = "cleanup_unconfirmed"
+            elif (requires is not None and run["status"] == "stopping"
+                  and len(events) > 1 and events[-2].status == "cleanup_required"):
+                reason = "cleanup_retry_in_progress"
             public = ComputerRun(
                 run_id=run["run_id"],
                 revision=run["revision"],
@@ -409,7 +416,7 @@ class ComputerStore:
                 mode=run["mode"],
                 stage=run["stage"],
                 in_flight=run["action"],
-                reason=run["reason"],
+                reason=reason,
                 created_at=run["created_at"],
                 updated_at=run["updated_at"],
                 expires_at=run["expires_at"],
@@ -560,7 +567,7 @@ class ComputerStore:
         )
 
     def _require_cleanup(self, run, now, *, target, reason):
-        if run["status"] == "cleanup_required" and run["stop_target"] == target:
+        if (run["status"], run["stop_target"], run["reason"]) == ("cleanup_required", target, reason):
             return
         self._run(
             "UPDATE n8_steps SET status='cleanup_required',reason=? WHERE job_id=?",
@@ -666,13 +673,12 @@ class ComputerStore:
         if run["job_id"] is None:
             self._transition(run, now, target, reason=reason)
         elif cleaned is not True:
+            fallback = run["reason"] if run["status"] == "cleanup_required" else "cleanup_unconfirmed"
             self._require_cleanup(
                 run,
                 now,
                 target=target,
-                reason=run["reason"]
-                if run["status"] == "cleanup_required"
-                else _safe_reason(cleanup_reason, "cleanup_unconfirmed"),
+                reason=_safe_reason(cleanup_reason, fallback),
             )
         else:
             self._settle_step(run, now, "discarded", reason)

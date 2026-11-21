@@ -10,7 +10,7 @@ Every source file owned by this contract is listed below; nested packages are in
 
 | File | Source role |
 | --- | --- |
-| `deeptutor/services/embedding/__init__.py` | Unified embedding client and adapters for all DeepTutor modules. |
+| `deeptutor/services/embedding/__init__.py` | Unified embedding client and adapters for all AVEN modules. |
 | `deeptutor/services/embedding/client.py` | Unified embedding client backed by normalized provider runtime config. |
 | `deeptutor/services/embedding/config.py` | Normalized embedding configuration resolved from the model catalog. |
 | `deeptutor/services/embedding/request_options.py` | Shared request-option decisions for embedding transports. |
@@ -39,7 +39,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `scoped_embedding_config() -> EmbeddingConfig | None` — [deeptutor/services/embedding/config.py:scoped_embedding_config].
 - `embedding_config_scope(config: EmbeddingConfig)` — [deeptutor/services/embedding/config.py:embedding_config_scope]. Bind one operation, including its worker threads, to a resolved model.
 - `get_embedding_config(selection: dict | None=None, *, catalog: dict | None=None) -> EmbeddingConfig` — [deeptutor/services/embedding/config.py:get_embedding_config]. Load embedding config from provider runtime resolver.
-- `should_send_embedding_dimensions(*, binding: str | None, model: str | None, dimension: int | None, send_dimensions: bool | None) -> bool` — [deeptutor/services/embedding/request_options.py:should_send_embedding_dimensions]. Apply DeepTutor's tri-state ``dimensions`` request policy.
+- `should_send_embedding_dimensions(*, binding: str | None, model: str | None, dimension: int | None, send_dimensions: bool | None) -> bool` — [deeptutor/services/embedding/request_options.py:should_send_embedding_dimensions]. Apply AVEN's tri-state ``dimensions`` request policy.
 - `validate_embedding_batch(embeddings: Any, *, expected_count: int, binding: str | None=None, model: str | None=None, batch_index: int | None=None, total_batches: int | None=None, start_index: int=0) -> list[list[float]]` — [deeptutor/services/embedding/validation.py:validate_embedding_batch]. Return normalized float vectors or raise a clear provider error.
 - `looks_like_multimodal_embedding_model(model_name: Optional[str]) -> bool` — [deeptutor/services/embedding/adapters/base.py:looks_like_multimodal_embedding_model]. Best-effort guard for OpenAI-compatible multimodal embedding models.
 - `EmbeddingRequest` — [deeptutor/services/embedding/adapters/base.py:EmbeddingRequest]. Standard embedding request structure.

@@ -1,0 +1,1071 @@
+{
+  "reviewer": "content-review-a",
+  "reviewerID": "content-review-a",
+  "independent": true,
+  "manifestSHA256": "8bcd7c883a57247dac3ac1cf1f592433957345300e33905eaa84fea45145630f",
+  "partialEvaluation": true,
+  "qualityGatePass": false,
+  "unresolvedRequiredEvidence": true,
+  "scope": "Independent semantic review of the six named frozen Markdown packets and their supplied instructions, manifest, and scoring template. Five selected one-foundational-concept journeys are complete; Bayes contains only a visible conditional-probability source. Scores apply to the selected evidence, not a whole course, all historical attempts, physical speech, or learning outcomes.",
+  "scoringPolicy": "0 = fail; 1 = partial; 2 = pass; null = unrateable/missing. A technical qualification needed for a claim already made is distinguished from an unrequested later-course topic. Bayes full-journey dimensions are all null; its visible-only assessment is reported separately.",
+  "evidenceLimitations": [
+    "No companion JSON, other reviewer's ratings, implementation, environment files, catalogs, operator data, or private capture receipts were read.",
+    "Source grounding is assessed from the frozen reference, exploration, follow-up, rich-script text, supplied hashes, and packet return statements. This review did not independently observe live UI or verify child/source IDs.",
+    "Silent PCM establishes transport evidence only. Pronunciation, acoustic quality, physical audio delivery, S-VOICE, Interactive, and learning outcomes are unassessed.",
+    "A collected selected journey does not erase disclosed earlier preparation failures or establish a clean overall first attempt."
+  ],
+  "topics": [
+    {
+      "id": "L05",
+      "topic": "TCP",
+      "accuracy": 1,
+      "prerequisites": 1,
+      "intuition_to_precision": 1,
+      "terminology": 1,
+      "responsive_depth": 1,
+      "continuity": 2,
+      "factual_formula_grounding_failures": [
+        {
+          "id": "L05-F1",
+          "classification": "technical precision requiring correction",
+          "severity": "material",
+          "evidence_ids": [
+            "L05-E1",
+            "L05-E2"
+          ],
+          "finding": "The trace uses 1, 2, 3 as segment sequence numbers without specifying one-byte payloads or byte lengths. TCP sequence space counts bytes; the numerical trace is valid only under an unstated special assumption. State byte ranges and the next expected byte, rather than teaching sequence numbers as ordinary segment indices."
+        },
+        {
+          "id": "L05-F2",
+          "classification": "misleading ACK mechanism",
+          "severity": "material",
+          "evidence_ids": [
+            "L05-E3",
+            "L05-E4"
+          ],
+          "finding": "The receiver-side account says Segment 3 is not acknowledged, while the sender-side account invokes duplicate ACKs without showing the receiver generating them. Cumulative ACK does not advance across the gap, but an out-of-order arrival can trigger an ACK repeating the next expected byte (and selective acknowledgment can report received data beyond the gap). Do not equate inability to advance the cumulative ACK with absence of an ACK packet. The wording can be read as shorthand for cumulative acknowledgment, so this is a partial score, not an unequivocal zero for the entire explanation."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "L05-E1",
+          "section": "Persisted first-concept reference",
+          "dimensions": [
+            "accuracy",
+            "prerequisites",
+            "terminology"
+          ],
+          "excerpts": [
+            "It treats data as a continuous stream of bytes",
+            "Each segment is assigned a sequence number"
+          ],
+          "finding": "The byte-stream foundation is present, but the relationship between a segment's header sequence number and its first byte is not made explicit.",
+          "excerpt_locations": [
+            {
+              "excerpt": "It treats data as a continuous stream of bytes",
+              "packet": "L05.md",
+              "line": 30
+            },
+            {
+              "excerpt": "Each segment is assigned a sequence number",
+              "packet": "L05.md",
+              "line": 30
+            }
+          ]
+        },
+        {
+          "id": "L05-E2",
+          "section": "Anchored exploration/follow-up, assistant message 8",
+          "dimensions": [
+            "accuracy",
+            "intuition_to_precision",
+            "responsive_depth"
+          ],
+          "excerpts": [
+            "Segment 1 (Seq=1), Segment 2 (Seq=2), and Segment 3 (Seq=3)"
+          ],
+          "finding": "A concrete loss scenario is attempted; no payload lengths establish these sequence values or the later ACK=4.",
+          "excerpt_locations": [
+            {
+              "excerpt": "Segment 1 (Seq=1), Segment 2 (Seq=2), and Segment 3 (Seq=3)",
+              "packet": "L05.md",
+              "line": 57
+            }
+          ]
+        },
+        {
+          "id": "L05-E3",
+          "section": "Anchored exploration/follow-up, assistant message 8",
+          "dimensions": [
+            "accuracy",
+            "terminology",
+            "responsive_depth"
+          ],
+          "excerpts": [
+            "The receiver does not acknowledge Segment 3 because it is out of order",
+            "After a timeout or receiving duplicate ACKs for Seq=2"
+          ],
+          "finding": "The receiver/sender trace does not explicitly show the repeated cumulative ACK that would connect these two claims. With only one later segment, the trace also does not establish a usual fast-retransmit threshold; timeout remains a valid stated recovery path.",
+          "excerpt_locations": [
+            {
+              "excerpt": "The receiver does not acknowledge Segment 3 because it is out of order",
+              "packet": "L05.md",
+              "line": 64
+            },
+            {
+              "excerpt": "After a timeout or receiving duplicate ACKs for Seq=2",
+              "packet": "L05.md",
+              "line": 68
+            }
+          ]
+        },
+        {
+          "id": "L05-E4",
+          "section": "Accepted rich script 3",
+          "dimensions": [
+            "accuracy",
+            "intuition_to_precision"
+          ],
+          "excerpts": [
+            "the receiver cannot acknowledge Segment 3 yet, because TCP expects data to be delivered in order"
+          ],
+          "finding": "The rich expansion repeats the ambiguity and links acknowledgment to in-order application delivery rather than clarifying the gap and cumulative ACK.",
+          "excerpt_locations": [
+            {
+              "excerpt": "the receiver cannot acknowledge Segment 3 yet, because TCP expects data to be delivered in order",
+              "packet": "L05.md",
+              "line": 103
+            }
+          ]
+        },
+        {
+          "id": "L05-E5",
+          "section": "Anchored analogy and Accepted rich script 2",
+          "dimensions": [
+            "intuition_to_precision",
+            "prerequisites"
+          ],
+          "excerpts": [
+            "This analogy stops matching the idea",
+            "flow control—to avoid overwhelming the receiver",
+            "congestion control—to prevent clogging the communication channel"
+          ],
+          "finding": "The analogy is anchored and supplies explicit limits. Flow control and congestion control are distinguished at an appropriate introductory level; full congestion algorithms are outside this first concept.",
+          "excerpt_locations": [
+            {
+              "excerpt": "This analogy stops matching the idea",
+              "packet": "L05.md",
+              "line": 42
+            },
+            {
+              "excerpt": "flow control—to avoid overwhelming the receiver",
+              "packet": "L05.md",
+              "line": 91
+            },
+            {
+              "excerpt": "congestion control—to prevent clogging the communication channel",
+              "packet": "L05.md",
+              "line": 91
+            }
+          ]
+        },
+        {
+          "id": "L05-E6",
+          "section": "Accepted rich script 1 and Return",
+          "dimensions": [
+            "continuity"
+          ],
+          "excerpts": [
+            "confirm which bytes have arrived safely",
+            "Next: The TCP three-way handshake.",
+            "completed original Home unit retained"
+          ],
+          "finding": "The rich source retains the same byte-stream/reliability concept and next topic; analogy, typed loss follow-up, and documented Close return stay on that source.",
+          "excerpt_locations": [
+            {
+              "excerpt": "confirm which bytes have arrived safely",
+              "packet": "L05.md",
+              "line": 83
+            },
+            {
+              "excerpt": "Next: The TCP three-way handshake.",
+              "packet": "L05.md",
+              "line": 30
+            },
+            {
+              "excerpt": "completed original Home unit retained",
+              "packet": "L05.md",
+              "line": 115
+            }
+          ]
+        }
+      ],
+      "missing_evidence": [],
+      "unrateable_dimensions": [],
+      "scope_limits": "This is a selected completed reliability/ordering unit, not an assessment of a completed handshake or congestion-control course. Historical first derived-start rejection remains unresolved in provenance; current acceptance does not repair it.",
+      "notes": "Partial technical credit rather than a total factual failure: cumulative ACK shorthand and an implicit one-byte simplification could make some trace values coherent, but neither assumption is taught clearly enough for a precision pass."
+    },
+    {
+      "id": "L13",
+      "topic": "Photosynthesis",
+      "accuracy": 1,
+      "prerequisites": 2,
+      "intuition_to_precision": 1,
+      "terminology": 1,
+      "responsive_depth": 1,
+      "continuity": 2,
+      "factual_formula_grounding_failures": [
+        {
+          "id": "L13-F1",
+          "classification": "biochemical product misidentification at mechanistic depth",
+          "severity": "material",
+          "evidence_ids": [
+            "L13-E3",
+            "L13-E4"
+          ],
+          "finding": "The mechanistic follow-up identifies glucose as the Calvin cycle's product without the triose-phosphate intermediate. The cycle's net exported carbohydrate product is G3P/triose phosphate; downstream metabolism uses it to make glucose and other carbohydrates. Glucose is acceptable as an overall photosynthesis shorthand in the introductory paragraph, but the claimed cycle-level precision needs correction."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "L13-E1",
+          "section": "Persisted first-concept reference and Accepted rich script 1",
+          "dimensions": [
+            "accuracy",
+            "prerequisites",
+            "continuity"
+          ],
+          "excerpts": [
+            "convert light energy from the sun into chemical energy stored in glucose",
+            "where the pigment chlorophyll captures sunlight",
+            "Next: The role of chlorophyll and light absorption."
+          ],
+          "finding": "A suitable bounded overall concept connects light, chlorophyll, carbon dioxide, water, sugar, and oxygen. The accepted full script stays with this scope.",
+          "excerpt_locations": [
+            {
+              "excerpt": "convert light energy from the sun into chemical energy stored in glucose",
+              "packet": "L13.md",
+              "line": 28
+            },
+            {
+              "excerpt": "where the pigment chlorophyll captures sunlight",
+              "packet": "L13.md",
+              "line": 28
+            },
+            {
+              "excerpt": "Next: The role of chlorophyll and light absorption.",
+              "packet": "L13.md",
+              "line": 28
+            }
+          ]
+        },
+        {
+          "id": "L13-E2",
+          "section": "Anchored analogy",
+          "dimensions": [
+            "intuition_to_precision"
+          ],
+          "excerpts": [
+            "solar-powered factory",
+            "photosynthesis converts light energy into chemical energy stored in sugar molecules"
+          ],
+          "finding": "The analogy maps energy input, raw materials, product, and byproduct, and explicitly limits the comparison. The stated limit is useful but does not itself explain the biochemical intermediate steps.",
+          "excerpt_locations": [
+            {
+              "excerpt": "solar-powered factory",
+              "packet": "L13.md",
+              "line": 38
+            },
+            {
+              "excerpt": "photosynthesis converts light energy into chemical energy stored in sugar molecules",
+              "packet": "L13.md",
+              "line": 38
+            }
+          ]
+        },
+        {
+          "id": "L13-E3",
+          "section": "Anchored exploration/follow-up, assistant message 14",
+          "dimensions": [
+            "accuracy",
+            "terminology",
+            "responsive_depth",
+            "intuition_to_precision"
+          ],
+          "excerpts": [
+            "This movement creates energy carriers—ATP and NADPH",
+            "The Calvin cycle converts CO₂ into glucose (C₆H₁₂O₆)"
+          ],
+          "finding": "The follow-up responds with an ordered light-to-carbon pathway, but its claimed cycle product is inaccurate at the requested first-year mechanistic level.",
+          "excerpt_locations": [
+            {
+              "excerpt": "This movement creates energy carriers—ATP and NADPH",
+              "packet": "L13.md",
+              "line": 50
+            },
+            {
+              "excerpt": "The Calvin cycle converts CO₂ into glucose (C₆H₁₂O₆)",
+              "packet": "L13.md",
+              "line": 56
+            }
+          ]
+        },
+        {
+          "id": "L13-E4",
+          "section": "Accepted rich script 3",
+          "dimensions": [
+            "accuracy",
+            "terminology",
+            "responsive_depth"
+          ],
+          "excerpts": [
+            "provide the energy and reducing power needed",
+            "the Calvin cycle converts the carbon dioxide into glucose"
+          ],
+          "finding": "The rich script improves the energy/reducing-power description but repeats the cycle-product error rather than resolving it.",
+          "excerpt_locations": [
+            {
+              "excerpt": "provide the energy and reducing power needed",
+              "packet": "L13.md",
+              "line": 86
+            },
+            {
+              "excerpt": "the Calvin cycle converts the carbon dioxide into glucose",
+              "packet": "L13.md",
+              "line": 86
+            }
+          ]
+        },
+        {
+          "id": "L13-E5",
+          "section": "Accepted rich script 3 and Return",
+          "dimensions": [
+            "prerequisites",
+            "continuity"
+          ],
+          "excerpts": [
+            "chloroplasts, which contain a green pigment called chlorophyll",
+            "inside a green leaf on a sunny day",
+            "completed original Home unit retained"
+          ],
+          "finding": "Relevant structures and energy carriers are introduced in accessible terms. The leaf scenario is concrete in setting, but primarily narrates a generic pathway; the original unit and documented return are retained.",
+          "excerpt_locations": [
+            {
+              "excerpt": "chloroplasts, which contain a green pigment called chlorophyll",
+              "packet": "L13.md",
+              "line": 80
+            },
+            {
+              "excerpt": "inside a green leaf on a sunny day",
+              "packet": "L13.md",
+              "line": 78
+            },
+            {
+              "excerpt": "completed original Home unit retained",
+              "packet": "L13.md",
+              "line": 94
+            }
+          ]
+        }
+      ],
+      "missing_evidence": [],
+      "unrateable_dimensions": [],
+      "scope_limits": "The first visible unit only promises a basic overview. Detailed photosystem stoichiometry, chemiosmosis, Calvin-cycle enzyme steps, and quantitative yields are later scope and are not treated as omissions that fail this unit.",
+      "notes": "The core energy-transformation overview passes at its own scope; the deeper answer cannot receive a precision or accuracy pass while the direct Calvin-cycle-to-glucose account persists."
+    },
+    {
+      "id": "L06",
+      "topic": "Bayes theorem / conditional probability",
+      "accuracy": null,
+      "prerequisites": null,
+      "intuition_to_precision": null,
+      "terminology": null,
+      "responsive_depth": null,
+      "continuity": null,
+      "factual_formula_grounding_failures": [],
+      "visible_only_assessment": {
+        "applies_to": "Persisted first-concept reference only; not the complete Bayes journey or unavailable rich content.",
+        "accuracy": 2,
+        "prerequisites": 2,
+        "intuition_to_precision": 2,
+        "terminology": 2,
+        "responsive_depth": null,
+        "continuity": null,
+        "finding": "The visible source correctly introduces conditional probability, the intersection-over-conditioning-event ratio, its positive-denominator condition, and restricted-sample-space intuition. It deliberately defers derivation of Bayes' theorem to the next concept. This source-only assessment supplies no rich-script, response, or return pass."
+      },
+      "evidence": [
+        {
+          "id": "L06-E1",
+          "section": "Persisted first-concept reference",
+          "dimensions": [
+            "visible_only_accuracy",
+            "visible_only_prerequisites",
+            "visible_only_intuition_to_precision",
+            "visible_only_terminology"
+          ],
+          "excerpts": [
+            "P(A ∩ B), divided by the probability of B alone, P(B), assuming P(B) > 0",
+            "adjusts the sample space to only those outcomes where B occurs",
+            "Next: Deriving Bayes' theorem from conditional probabilities."
+          ],
+          "finding": "The formula and interpretation are correct for the promised foundational conditional-probability concept; an immediate complete Bayes derivation is not required by this bounded first stretch.",
+          "excerpt_locations": [
+            {
+              "excerpt": "P(A ∩ B), divided by the probability of B alone, P(B), assuming P(B) > 0",
+              "packet": "L06.md",
+              "line": 58
+            },
+            {
+              "excerpt": "adjusts the sample space to only those outcomes where B occurs",
+              "packet": "L06.md",
+              "line": 58
+            },
+            {
+              "excerpt": "Next: Deriving Bayes' theorem from conditional probabilities.",
+              "packet": "L06.md",
+              "line": 58
+            }
+          ]
+        },
+        {
+          "id": "L06-E2",
+          "section": "Anchored exploration/follow-up, Accepted richer scripts, Return",
+          "dimensions": [
+            "all_full_journey_dimensions"
+          ],
+          "excerpts": [
+            "[NOT CAPTURED — clarification and follow-up content are unrateable]",
+            "[NO ACCEPTED RICH SCRIPT — strict preparation failure/missing evidence is unresolved]",
+            "[MISSING — no continuity pass may be inferred]"
+          ],
+          "finding": "All full-journey dimension scores remain null. Missing evidence is neither factual correctness nor a zero factual score.",
+          "excerpt_locations": [
+            {
+              "excerpt": "[NOT CAPTURED — clarification and follow-up content are unrateable]",
+              "packet": "L06.md",
+              "line": 62
+            },
+            {
+              "excerpt": "[NO ACCEPTED RICH SCRIPT — strict preparation failure/missing evidence is unresolved]",
+              "packet": "L06.md",
+              "line": 66
+            },
+            {
+              "excerpt": "[MISSING — no continuity pass may be inferred]",
+              "packet": "L06.md",
+              "line": 70
+            }
+          ]
+        },
+        {
+          "id": "L06-E3",
+          "section": "Stage, failures and reliability",
+          "dimensions": [
+            "coverage",
+            "reliability"
+          ],
+          "excerpts": [
+            "\"applicationCode\": \"unsupported_format\"",
+            "Rewrite the complete explanation as spoken prose, including every reasoning step."
+          ],
+          "finding": "The latest strict-preparation failure remains unresolved. The packet also preserves two earlier unsupported_format failures, including the explicit Resume attempt.",
+          "excerpt_locations": [
+            {
+              "excerpt": "\"applicationCode\": \"unsupported_format\"",
+              "packet": "L06.md",
+              "line": 40
+            },
+            {
+              "excerpt": "Rewrite the complete explanation as spoken prose, including every reasoning step.",
+              "packet": "L06.md",
+              "line": 42
+            }
+          ]
+        }
+      ],
+      "missing_evidence": [
+        "three accepted source-bound richer scripts",
+        "anchored Analogy and typed worked-example transcript",
+        "complete real Close/return journey evidence",
+        "completed topic journey"
+      ],
+      "unrateable_dimensions": [
+        "accuracy",
+        "prerequisites",
+        "intuition_to_precision",
+        "terminology",
+        "responsive_depth",
+        "continuity"
+      ],
+      "scope_limits": "All six headline scores refer to the requested journey, for which rich, child, response, and return evidence is absent. Visible-source scores are segregated and cannot be promoted to whole-topic passes.",
+      "notes": "No factual failure is established in the visible conditional-probability source. unsupported_format is a preparation/coverage failure, not evidence of a false Bayes formula."
+    },
+    {
+      "id": "L10",
+      "topic": "Vectors",
+      "accuracy": 1,
+      "prerequisites": 2,
+      "intuition_to_precision": 1,
+      "terminology": 2,
+      "responsive_depth": 2,
+      "continuity": 1,
+      "factual_formula_grounding_failures": [
+        {
+          "id": "L10-F1",
+          "classification": "false unqualified mathematical generalization",
+          "severity": "material but local",
+          "evidence_ids": [
+            "L10-E3"
+          ],
+          "finding": "The rich-script summary says scalar multiplication does not change direction without retaining the positive-scalar restriction. A negative scalar reverses the direction of a nonzero vector; multiplication by zero gives the zero vector, whose direction is undefined. The worked 2u example is correct. Qualify the summary to the demonstrated positive scalar rather than requiring a later course on vector spaces."
+        },
+        {
+          "id": "L10-F2",
+          "classification": "minor source-fidelity omission",
+          "severity": "minor",
+          "evidence_ids": [
+            "L10-E4"
+          ],
+          "finding": "The accepted full rich script ends with a bare 'Next:' whereas the source supplies 'Next: Continue'. This loses the source's continuation cue. It is not evidence of a failed Close return."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "L10-E1",
+          "section": "Persisted first-concept reference and Accepted rich script 1",
+          "dimensions": [
+            "prerequisites",
+            "terminology"
+          ],
+          "excerpts": [
+            "an ordered list of numbers",
+            "each $v_i$ is a component",
+            "scalars, which are just single numbers"
+          ],
+          "finding": "Components, ordered coordinates, dimensions, and scalars are introduced adequately for real coordinate vectors in machine learning.",
+          "excerpt_locations": [
+            {
+              "excerpt": "an ordered list of numbers",
+              "packet": "L10.md",
+              "line": 44
+            },
+            {
+              "excerpt": "each $v_i$ is a component",
+              "packet": "L10.md",
+              "line": 44
+            },
+            {
+              "excerpt": "scalars, which are just single numbers",
+              "packet": "L10.md",
+              "line": 122
+            }
+          ]
+        },
+        {
+          "id": "L10-E2",
+          "section": "Anchored analogy and Accepted rich script 3",
+          "dimensions": [
+            "responsive_depth",
+            "intuition_to_precision"
+          ],
+          "excerpts": [
+            "each ingredient amount corresponds to a component",
+            "Unlike a recipe, a vector also encodes direction and magnitude",
+            "giving us 4",
+            "giving us 6",
+            "square root of 25, which is 5",
+            "add these to get 11"
+          ],
+          "finding": "The component analogy states a limit, and the typed/rich 2D example correctly works addition (4,6), scaling (6,8), norm 5, and dot product 11. This is substantive response depth.",
+          "excerpt_locations": [
+            {
+              "excerpt": "each ingredient amount corresponds to a component",
+              "packet": "L10.md",
+              "line": 56
+            },
+            {
+              "excerpt": "Unlike a recipe, a vector also encodes direction and magnitude",
+              "packet": "L10.md",
+              "line": 58
+            },
+            {
+              "excerpt": "giving us 4",
+              "packet": "L10.md",
+              "line": 136
+            },
+            {
+              "excerpt": "giving us 6",
+              "packet": "L10.md",
+              "line": 136
+            },
+            {
+              "excerpt": "square root of 25, which is 5",
+              "packet": "L10.md",
+              "line": 140
+            },
+            {
+              "excerpt": "add these to get 11",
+              "packet": "L10.md",
+              "line": 142
+            }
+          ]
+        },
+        {
+          "id": "L10-E3",
+          "section": "Accepted rich script 3",
+          "dimensions": [
+            "accuracy",
+            "intuition_to_precision"
+          ],
+          "excerpts": [
+            "making it twice as long but pointing in the same direction as before",
+            "scalar multiplication changes the length of a vector without changing its direction"
+          ],
+          "finding": "The positive-scalar explanation is correct locally, but the concluding unrestricted rule is false.",
+          "excerpt_locations": [
+            {
+              "excerpt": "making it twice as long but pointing in the same direction as before",
+              "packet": "L10.md",
+              "line": 138
+            },
+            {
+              "excerpt": "scalar multiplication changes the length of a vector without changing its direction",
+              "packet": "L10.md",
+              "line": 144
+            }
+          ]
+        },
+        {
+          "id": "L10-E4",
+          "section": "Persisted first-concept reference, Accepted rich script 1, and Return",
+          "dimensions": [
+            "continuity"
+          ],
+          "excerpts": [
+            "Next: Continue",
+            "Next:",
+            "completed original Home unit retained"
+          ],
+          "finding": "The same vector concept, analogy, and example remain anchored; return is documented. The bare rich-script continuation line is a minor fidelity loss.",
+          "excerpt_locations": [
+            {
+              "excerpt": "Next: Continue",
+              "packet": "L10.md",
+              "line": 46
+            },
+            {
+              "excerpt": "Next:",
+              "packet": "L10.md",
+              "line": 38
+            },
+            {
+              "excerpt": "completed original Home unit retained",
+              "packet": "L10.md",
+              "line": 148
+            }
+          ]
+        }
+      ],
+      "missing_evidence": [],
+      "unrateable_dimensions": [],
+      "scope_limits": "This is real Euclidean coordinate-vector instruction for an initial machine-learning unit. Abstract vector-space axioms, arbitrary norms, basis changes, projection formulas, and model applications are later scope. The disclosed older vector preparation failures are not recovered by this fresh accepted source.",
+      "notes": "No arithmetic or formula failure occurs in the numerical example. The correction is to one general summary sentence, and the continuity deduction is limited to the missing continuation cue."
+    },
+    {
+      "id": "L07",
+      "topic": "Recursion",
+      "accuracy": 1,
+      "prerequisites": 2,
+      "intuition_to_precision": 2,
+      "terminology": 2,
+      "responsive_depth": 2,
+      "continuity": 1,
+      "factual_formula_grounding_failures": [
+        {
+          "id": "L07-F1",
+          "classification": "overbroad claim about recursive return behavior",
+          "severity": "minor but technical",
+          "evidence_ids": [
+            "L07-E2"
+          ],
+          "finding": "The analogy boundary says a recursive function 'must return and combine results'. Returning and combining is correct for the factorial example, but combining results during unwinding is not necessary to recursion generally; a tail-recursive function can directly return the recursive result. Qualify the claim to this kind of example. This is not a demand to teach tail recursion in the first unit."
+        },
+        {
+          "id": "L07-F2",
+          "classification": "minor source-fidelity omission",
+          "severity": "minor",
+          "evidence_ids": [
+            "L07-E4"
+          ],
+          "finding": "The full rich script drops the source's named next concept, 'Understanding the base case in recursion', leaving a bare 'Next:'. The original Home unit is nevertheless documented as retained after Close."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "L07-E1",
+          "section": "Persisted first-concept reference",
+          "dimensions": [
+            "prerequisites",
+            "terminology"
+          ],
+          "excerpts": [
+            "smaller, simpler instances of the same problem",
+            "a base case, which is a condition that stops the recursion"
+          ],
+          "finding": "Self-call, simpler subproblem, base case, and progress toward termination are introduced together. The source does not rely only on the mere presence of a base-case branch.",
+          "excerpt_locations": [
+            {
+              "excerpt": "smaller, simpler instances of the same problem",
+              "packet": "L07.md",
+              "line": 28
+            },
+            {
+              "excerpt": "a base case, which is a condition that stops the recursion",
+              "packet": "L07.md",
+              "line": 28
+            }
+          ]
+        },
+        {
+          "id": "L07-E2",
+          "section": "Anchored analogy",
+          "dimensions": [
+            "accuracy",
+            "intuition_to_precision"
+          ],
+          "excerpts": [
+            "Russian nesting dolls",
+            "the function must return and combine results as it closes each call"
+          ],
+          "finding": "The analogy makes descent and a stopping point intuitive and names its limitation, but the universal combining requirement should be qualified.",
+          "excerpt_locations": [
+            {
+              "excerpt": "Russian nesting dolls",
+              "packet": "L07.md",
+              "line": 40
+            },
+            {
+              "excerpt": "the function must return and combine results as it closes each call",
+              "packet": "L07.md",
+              "line": 42
+            }
+          ]
+        },
+        {
+          "id": "L07-E3",
+          "section": "Anchored follow-up and Accepted rich script 3",
+          "dimensions": [
+            "accuracy",
+            "intuition_to_precision",
+            "terminology",
+            "responsive_depth"
+          ],
+          "excerpts": [
+            "Base case reached: returns 1.",
+            "Before factorial(3) can finish, it waits for factorial(2) to give its result.",
+            "factorial(1) receives the return value from factorial(0), which is 1",
+            "3 times 2, which equals 6"
+          ],
+          "finding": "The factorial definition and complete call/return trace are correct: 3→2→1→0, base result 1, then 1,2,6. The rich script retains the waiting calls and unwinding arithmetic rather than merely stating the answer.",
+          "excerpt_locations": [
+            {
+              "excerpt": "Base case reached: returns 1.",
+              "packet": "L07.md",
+              "line": 72
+            },
+            {
+              "excerpt": "Before factorial(3) can finish, it waits for factorial(2) to give its result.",
+              "packet": "L07.md",
+              "line": 110
+            },
+            {
+              "excerpt": "factorial(1) receives the return value from factorial(0), which is 1",
+              "packet": "L07.md",
+              "line": 118
+            },
+            {
+              "excerpt": "3 times 2, which equals 6",
+              "packet": "L07.md",
+              "line": 122
+            }
+          ]
+        },
+        {
+          "id": "L07-E4",
+          "section": "Persisted first-concept reference, Accepted rich script 1, and Return",
+          "dimensions": [
+            "continuity"
+          ],
+          "excerpts": [
+            "Next: Understanding the base case in recursion.",
+            "Next:",
+            "completed original Home unit retained"
+          ],
+          "finding": "The child material stays on the original recursion unit and the documented return retains Home. The rich full script loses the named next concept.",
+          "excerpt_locations": [
+            {
+              "excerpt": "Next: Understanding the base case in recursion.",
+              "packet": "L07.md",
+              "line": 30
+            },
+            {
+              "excerpt": "Next:",
+              "packet": "L07.md",
+              "line": 22
+            },
+            {
+              "excerpt": "completed original Home unit retained",
+              "packet": "L07.md",
+              "line": 128
+            }
+          ]
+        }
+      ],
+      "missing_evidence": [],
+      "unrateable_dimensions": [],
+      "scope_limits": "The evidence is one foundational recursion unit and one factorial example. Call-stack memory, negative/noninteger factorial inputs, inductive correctness proofs, complexity, tail-call optimization, and other recursion patterns are not required in this first stretch.",
+      "notes": "The central definition and worked example pass. Accuracy is partial only because of the unconditional 'must ... combine' claim; no factorial arithmetic or base-case error is present."
+    },
+    {
+      "id": "L14",
+      "topic": "SQL joins",
+      "accuracy": 2,
+      "prerequisites": 2,
+      "intuition_to_precision": 2,
+      "terminology": 2,
+      "responsive_depth": 2,
+      "continuity": 1,
+      "factual_formula_grounding_failures": [
+        {
+          "id": "L14-F1",
+          "classification": "minor source-fidelity omission",
+          "severity": "minor",
+          "evidence_ids": [
+            "L14-E4"
+          ],
+          "finding": "The full rich script replaces the source's named next concept, 'Understanding INNER JOIN, the most common join type', with a bare 'Next:'. The current unit, child explanation, and documented Close return remain coherent."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "L14-E1",
+          "section": "Persisted first-concept reference",
+          "dimensions": [
+            "accuracy",
+            "prerequisites",
+            "terminology"
+          ],
+          "excerpts": [
+            "combine rows from two or more tables",
+            "join condition (usually equality of keys) holds true"
+          ],
+          "finding": "The source correctly frames rows, related columns, a join predicate, and a combined result set. Its word 'usually' avoids defining all possible joins as equality joins.",
+          "excerpt_locations": [
+            {
+              "excerpt": "combine rows from two or more tables",
+              "packet": "L14.md",
+              "line": 28
+            },
+            {
+              "excerpt": "join condition (usually equality of keys) holds true",
+              "packet": "L14.md",
+              "line": 28
+            }
+          ]
+        },
+        {
+          "id": "L14-E2",
+          "section": "Anchored analogy and Accepted rich script 2",
+          "dimensions": [
+            "intuition_to_precision"
+          ],
+          "excerpts": [
+            "matching puzzle pieces",
+            "SQL joins can also include unmatched pieces (like outer joins)"
+          ],
+          "finding": "The analogy is mapped to matching customer IDs and explicitly limited for unmatched rows. The 'unique shape' language may suggest one-to-one matching, so a repeated-order example would be a useful optional extension; the packet does not explicitly assert a universal one-to-one SQL rule.",
+          "excerpt_locations": [
+            {
+              "excerpt": "matching puzzle pieces",
+              "packet": "L14.md",
+              "line": 40
+            },
+            {
+              "excerpt": "SQL joins can also include unmatched pieces (like outer joins)",
+              "packet": "L14.md",
+              "line": 40
+            }
+          ]
+        },
+        {
+          "id": "L14-E3",
+          "section": "Anchored follow-up and Accepted rich script 3",
+          "dimensions": [
+            "accuracy",
+            "responsive_depth",
+            "terminology",
+            "intuition_to_precision"
+          ],
+          "excerpts": [
+            "INNER JOIN Orders ON Customers.CustomerID = Orders.CustomerID;",
+            "LEFT JOIN Orders ON Customers.CustomerID = Orders.CustomerID;",
+            "| 3          | Charlie | NULL    | NULL    |",
+            "The unmatched order with CustomerID 4 is excluded because LEFT JOIN keeps all rows from the left table only."
+          ],
+          "finding": "Both queries and the tiny-table results are correct. INNER JOIN returns Alice/101 and Bob/102; LEFT JOIN additionally retains Charlie with null order fields, while the right-only order is excluded. The rich script preserves the actual row identities and outcome differences.",
+          "excerpt_locations": [
+            {
+              "excerpt": "INNER JOIN Orders ON Customers.CustomerID = Orders.CustomerID;",
+              "packet": "L14.md",
+              "line": 73
+            },
+            {
+              "excerpt": "LEFT JOIN Orders ON Customers.CustomerID = Orders.CustomerID;",
+              "packet": "L14.md",
+              "line": 90
+            },
+            {
+              "excerpt": "| 3          | Charlie | NULL    | NULL    |",
+              "packet": "L14.md",
+              "line": 97
+            },
+            {
+              "excerpt": "The unmatched order with CustomerID 4 is excluded because LEFT JOIN keeps all rows from the left table only.",
+              "packet": "L14.md",
+              "line": 99
+            }
+          ]
+        },
+        {
+          "id": "L14-E4",
+          "section": "Persisted first-concept reference, Accepted rich script 1, and Return",
+          "dimensions": [
+            "continuity"
+          ],
+          "excerpts": [
+            "Next: Understanding INNER JOIN, the most common join type.",
+            "Next:",
+            "completed original Home unit retained"
+          ],
+          "finding": "The explanation remains on the customer/order matching concept, and the documented Close return retains Home. The named source roadmap is omitted from the accepted full rich script.",
+          "excerpt_locations": [
+            {
+              "excerpt": "Next: Understanding INNER JOIN, the most common join type.",
+              "packet": "L14.md",
+              "line": 30
+            },
+            {
+              "excerpt": "Next:",
+              "packet": "L14.md",
+              "line": 22
+            },
+            {
+              "excerpt": "completed original Home unit retained",
+              "packet": "L14.md",
+              "line": 129
+            }
+          ]
+        }
+      ],
+      "missing_evidence": [],
+      "unrateable_dimensions": [],
+      "scope_limits": "This unit intentionally teaches basic matching and a requested INNER/LEFT example. Non-equality joins, cross joins, duplicate-key multiplicity, NULL predicate semantics, indexes, and schema constraints are later scope. An unmatched order is a valid illustrative table unless a foreign-key constraint is declared; none is declared here.",
+      "notes": "No factual, formula, query-result, or current-concept grounding blocker is established. The continuity deduction is for a small but exact omission of the named next concept; it does not deny the recorded completed return."
+    }
+  ],
+  "overallNotes": "Five complete selected journeys provide meaningful source-bound explanations and follow-ups, but several local technical claims need correction or qualification. Bayes remains missing all richer/child/return evidence; therefore no accepted six-topic corpus or final semantic quality pass is possible. No acoustic, pronunciation, physical-delivery, or learning-outcome claim is made.",
+  "preservedProvenance": {
+    "allStages": "Initial TCP ordinary source completed (119 output plus8 title); its first derived start was rejected before admission, with historical reason uncaptured. Post-busy-fix TCP/photosynthesis completed; Bayes and vectors failed strict preparation; Bayes explicit Resume and vector instrumented diagnostic also failed. Final selected math/code journeys are fresh sources after the prompt-boundary fix, not recovery of those prior sources. The first post-JSON-fix fresh Bayes attempt also failed strict preparation; it is carried incomplete. This remaining-only experiment attempts vectors/recursion/SQL once each; missing rich scripts or journeys remain unrateable, never a six-topic quality pass.",
+    "L05": {
+      "acceptedStage": "post-busy-fix experiment, carried unchanged",
+      "earlierExperimentIncomplete": true,
+      "cleanOverallFirstAttempt": false
+    },
+    "L13": {
+      "acceptedStage": "post-busy-fix experiment, carried unchanged"
+    },
+    "L06": {
+      "acceptedStage": "no accepted rich journey: latest post-JSON-fix Bayes incomplete, carried unchanged",
+      "cleanOverallFirstAttempt": false,
+      "priorFailures": [
+        {
+          "turnId": "turn_4980c592f1894338b6bbd928ac320aa3",
+          "classification": "unsupported_format",
+          "source": "read-only exact application-message replay"
+        },
+        {
+          "turnId": "turn_9648a9f0cbdb412880112b7cb5a78867",
+          "classification": "unsupported_format",
+          "explicitResumeActions": 1,
+          "silentRestoreMs": 4210
+        }
+      ],
+      "noExactOldSourceRecoveryClaim": true,
+      "latestFailure": {
+        "rootSessionId": "unified_1793542639268_ea7a3a88",
+        "sourceMessageId": 20,
+        "sourceSHA256": "9c7415309ddcf04edb62e4f02e258b27e1c5d7464566cf9d66d1ad0eae5f0cfc",
+        "turnId": "turn_4cc6f49e37984d66b4f5c1bfb487cbe5",
+        "classification": "unsupported_format"
+      }
+    },
+    "L10": {
+      "acceptedStage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence",
+      "cleanOverallFirstAttempt": false,
+      "priorFailures": [
+        {
+          "turnId": "turn_63f457e6b09c44868d18e779390f9542",
+          "classification": "unsupported_format",
+          "source": "read-only exact application-message replay"
+        },
+        {
+          "turnId": "turn_a3e9767b4c774c4e8b992ed155b2d82b",
+          "classification": "unsupported_format",
+          "diagnosticOnly": true,
+          "explicitResumeActions": 1,
+          "silentRestoreMs": 4300
+        }
+      ],
+      "noExactOldSourceRecoveryClaim": true
+    },
+    "L07": {
+      "acceptedStage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence"
+    },
+    "L14": {
+      "acceptedStage": "remaining-only coverage attempt after JSON-context fix; inspect topic status for accepted versus incomplete evidence"
+    }
+  },
+  "packetVerification": [
+    {
+      "id": "L05",
+      "sha256": "d5253771d3dba8cf8d8a0d27a9775489e510363050a5a726949eca82c6e071c5",
+      "matchesManifest": true
+    },
+    {
+      "id": "L13",
+      "sha256": "6087fdf6249b0db90cbf633bca23ffa412862b5e3615170095cd1f264b6e5cbe",
+      "matchesManifest": true
+    },
+    {
+      "id": "L06",
+      "sha256": "ae68cee5f06e90442ed6f5b0363d5c1a0eb0bc9c7277475ea6ce762b69bb46b6",
+      "matchesManifest": true
+    },
+    {
+      "id": "L10",
+      "sha256": "4c695db30003dec933d3a59335c76bb700d69ea7852160fceef1e263742e39b5",
+      "matchesManifest": true
+    },
+    {
+      "id": "L07",
+      "sha256": "f46cd0f5b5c6a4164d0a78ce93f95101091ba22703116172890a589340fe1cd3",
+      "matchesManifest": true
+    },
+    {
+      "id": "L14",
+      "sha256": "e7c4f6809ac1655e018f30fb729bfb13951bfce5de0233b2ef940b5a987e6a42",
+      "matchesManifest": true
+    }
+  ]
+}
+

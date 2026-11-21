@@ -1,5 +1,6 @@
+import { withSessionStorage } from '@/shared/storage'
 import { apiFetch } from '@/shared/api/client'
-import { ReadFailure, url } from './api'
+import { ReadFailure, ReadTransportFailure, url } from './api'
 import {
   bool,
   digest,
@@ -327,9 +328,19 @@ export function occurrenceAccessDenied(error: unknown) {
   return error instanceof ReadFailure && (error.status === 401 || error.status === 403)
 }
 export async function readOccurrences(owner: BrowserOwner, id: string, signal: AbortSignal) {
-  const response = await request(owner, parentPath(id) + '/occurrences', signal)
+  let response: Response
+  try {
+    response = await request(owner, parentPath(id) + '/occurrences', signal)
+  } catch (error) {
+    if (signal.aborted || error instanceof ReadFailure) throw error
+    throw new ReadTransportFailure('occurrence_read_disconnected', { cause: error })
+  }
   if (response.status === 404) return null
-  if (!response.ok) throw new ReadFailure(response.status, 'occurrences_read_failed')
+  if (!response.ok) {
+    let code = 'occurrences_read_failed'
+    try { code = parseError(await response.json()).code } catch { /* An intermediary can return an untyped error. */ }
+    throw new ReadFailure(response.status, code)
+  }
   const value: unknown = await response.json()
   if (
     !isView(value) ||
@@ -403,7 +414,7 @@ export function occurrenceStorage(owner: BrowserOwner, epoch: string | null, id:
     '/' +
     id
   function read() {
-    const raw = window.sessionStorage.getItem(key)
+    const raw = withSessionStorage(storage => storage.getItem(key))
     if (raw === null) return null
     const value: unknown = JSON.parse(raw)
     if (!isOriginal(value)) return fail()
@@ -413,10 +424,10 @@ export function occurrenceStorage(owner: BrowserOwner, epoch: string | null, id:
     read,
     remember(original: OriginalOccurrenceCommand) {
       if (!isOriginal(original) || read()) return fail()
-      window.sessionStorage.setItem(key, JSON.stringify(original))
+      withSessionStorage(storage => storage.setItem(key, JSON.stringify(original)))
     },
     forget(id: string) {
-      if (read()?.command_id === id) window.sessionStorage.removeItem(key)
+      if (read()?.command_id === id) withSessionStorage(storage => storage.removeItem(key))
     },
   }
 }

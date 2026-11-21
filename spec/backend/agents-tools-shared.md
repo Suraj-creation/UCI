@@ -15,9 +15,9 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 | [deeptutor/tools/__init__.py](../../deeptutor/tools/__init__.py) | Public entry points for the tool layer. |
 | [deeptutor/tools/ask_user.py](../../deeptutor/tools/ask_user.py) | Build the payload for the ``ask_user`` tool. |
 | [deeptutor/tools/brainstorm.py](../../deeptutor/tools/brainstorm.py) | Brainstorm tool - stateless breadth-first idea exploration. |
-| [deeptutor/tools/builtin_specs.py](../../deeptutor/tools/builtin_specs.py) | Import-cheap catalog for DeepTutor's built-in tools. |
+| [deeptutor/tools/builtin_specs.py](../../deeptutor/tools/builtin_specs.py) | Import-cheap catalog for AVEN's built-in tools. |
 | [deeptutor/tools/cron_tool.py](../../deeptutor/tools/cron_tool.py) | Implementation behind the built-in ``cron`` tool. |
-| [deeptutor/tools/exec_tool.py](../../deeptutor/tools/exec_tool.py) | The single sandboxed execution tool exposed to DeepTutor agents. |
+| [deeptutor/tools/exec_tool.py](../../deeptutor/tools/exec_tool.py) | The single sandboxed execution tool exposed to AVEN agents. |
 | [deeptutor/tools/file_tools.py](../../deeptutor/tools/file_tools.py) | Workspace file tools for chat skill/script workflows. |
 | [deeptutor/tools/github_query.py](../../deeptutor/tools/github_query.py) | Read-only GitHub queries via the ``gh`` CLI. |
 | [deeptutor/tools/knowledge_frontier.py](../../deeptutor/tools/knowledge_frontier.py) | AI-assisted frontier discovery for an existing knowledge base. |

@@ -483,6 +483,9 @@ class TestStreamDispatch:
 
 
 def test_channel_registry_discovers_builtin_channels() -> None:
+    # Discovery leaves out channels whose SDK (the optional `partners` extra) is missing.
+    pytest.importorskip("telegram")
+    pytest.importorskip("slack_sdk")
     from deeptutor.partners.channels.base import BaseChannel
     from deeptutor.partners.channels.registry import discover_all, discover_channel_names
 

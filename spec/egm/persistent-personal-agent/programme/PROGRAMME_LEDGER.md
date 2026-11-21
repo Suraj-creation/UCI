@@ -1,6 +1,6 @@
 # AVEN programme ledger
 
-Last updated: 2026-11-20 (production gap audit and native continuity). Branch `work`. This ledger records status and sequencing; it replaces neither owner decisions nor linked evidence. Historical results remain historical; broader qualification blockers are explicit.
+Last updated: 2026-11-21 (Coworker, Inbox and recovery convergence). Branch `work`. This ledger records status and sequencing; it replaces neither owner decisions nor linked evidence. Historical results remain historical; broader qualification blockers are explicit.
 
 ## 1. Current state
 
@@ -205,3 +205,7 @@ The verified N6 implementation was normally pushed to `origin/work` as `320cfe56
 One existing native ledger owner governs pending proposals, approved versions, scoped recall and deletion. N5 artifact publication, download, N6 completion or acknowledgment and the retained delivery history grant no authority to publish a memory. A native owner reviews exact text and provenance and approves that one operation. Artifact withdrawal revokes the original download and clears dependent N7 content, with operational bytes and receipts retained under their current class. The bounded inspection cut preserves lineage and original effect uncertainty and refuses prior holders, changed data and executable restore.
 
 Windows qualification passed 404 backend regressions, 113 N4 effects cases, 138 responsibilities frontend cases and both browser workflows. Desktop Chromium and Pixel 7 emulation exercised real workers, scoped publications, stop-confirmed owner replacement and lost-response recovery. [Design and requirement mapping](../implementation/slice_07_design.md) · [Qualification, review closure and remaining gates](../implementation/slice_07_results.md)
+
+## Coworker and recovery convergence — 2026-11-21
+
+The [implementation and qualification record](../implementation/coworker_convergence_2026-11-21.md) covers the native Coworker handoff, store-scoped admission recovery, Inbox review and original-operation reconciliation, artifact access rechecks, and closed worksheet recovery. Use the named verification rows for deployment and qualification scope. Whole A–G acceptance, independent decision notices, linked native authority, broader computer execution, and coordinated writable restore remain open.

@@ -1,5 +1,31 @@
 # Web hooks
 
+## Isolated Interactive input lifecycle (2026-11-02)
+
+Home mounts `useInteractiveVoiceInput` through `InteractiveLessonControls`. Explicit start rechecks
+policy before permission; mount, restore, reconnect and healthy refresh never arm.
+A separate arm owns permission/resources and per-onset immutable identities own
+capture/STT/routing. Pause/Stop/Exit, disable, scope/root/mode replacement,
+background transitions including pending permission, offline, device loss and
+unmount disarm and fence late callbacks. Completed transient WAV clips use the
+existing configured STT endpoint, with a 15 s recovery timeout and safe errors.
+No raw audio or permission state enters checkpoints.
+
+Recognized text is kept locally by its original capture. Stale results become
+recoverable superseded text; they never call runnable I2 retention. Routing text
+is locked while responsibility is uncertain. A final local retention receipt
+names its separate submission; Stop during handoff cannot unlock an already
+retained request. Old route failure cannot disarm newer speech. Editing/text
+recovery is deliberate; uncertain admission remains with existing I2 recovery.
+
+`useQuietFoundation` keeps its existing API name and defaults to Quiet, while an
+explicit Interactive host uses the same source, narration, CAS and return
+ports. Its voice policy registrations are independent of playback run authority.
+The two-second poll/deadline heartbeat revokes owned microphone registrations even
+when teaching epochs change or foreground STT checks are cancelled; newer
+registrations and newer teaching intents remain fenced. No automatic resume is
+added. Quiet's policy/checkpoint recovery and ordinary recorder behavior remain.
+
 ## Overview
 
 Shared React lifecycle adapters for auth/resources, responsive media queries, composer/chat scrolling, knowledge progress, reading/mastery, MCP/setup, voice, modal/drag/picker and workspace state.
@@ -138,10 +164,10 @@ Observed direct importers: `web/app/(workspace)/kanban/page.tsx`, `web/app/(work
 ## 2026-11-13 companion C4 media contract
 
 `MediaLease = { selection: string; current: () => boolean }` captures the
-individual operation. `RecorderOptions` adds optional `lease`, `maxMs` and
-`maxBytes`; `useVoiceRecorder(onTranscript, options?)` preserves the original
-`RecorderState`, error, toggle, start and stop and adds `requesting`, `discard`
-and `errorKey`. A present supplier returning null, empty selection or stale
+individual operation. `RecorderOptions` accepts `enabled`, `lease`, `maxMs` and
+`maxBytes`. The hook returns the recorder state, errors, capture actions and
+whether permission is pending. Disabling the recorder discards pending input,
+including capture that is still waiting for permission. A present supplier returning null, empty selection or stale
 lease refuses; omission preserves unguarded ordinary calls. Guarded capture
 caps at 60 seconds/8 MiB (or a smaller requested limit), discards at limits and
 uses native webm/ogg/mp4 actual MIME with parameters stripped. Only Finish/stop
@@ -160,6 +186,8 @@ All body/blob/play continuations check the captured lease and owner. Cleanup
 detaches audio handlers, aborts, pauses/releases audio and revokes its URL once.
 The shared capture exclusion spans permission, recording and transcription;
 opening the mic first stops chat playback and speech cannot overlap capture.
+Lesson playback holds retire standard capture and ordinary playback across
+both chat and the companion.
 No passive hook effect requests microphone, STT or TTS. Component media tests
 and native voice tests use controlled synthetic boundaries; actual browser,
 hardware and provider behavior remain separate qualification work.
@@ -195,3 +223,68 @@ cannot acquire or deliver against a removed owner. The guarded raw playback
 ceiling counts Unicode code points, not UTF-16 code units: 4,096 supplementary
 characters can occupy 8,192 code units. This is separate from the server's
 possibly stricter prepared-text cap; it changes no HTTP schema or provider rule.
+
+## I4 speech and active policy boundaries
+
+`lib/speech-playback.ts` is the one lazy speech arbiter used by manual ordinary
+reading, fresh ordinary autoplay and explanation playback. It owns each audio
+object, object URL, request abort and attempt; replacement fences delayed request
+bodies and play promises. Teaching holds suppress ordinary playback without
+changing saved autoplay preferences. Fresh concise replies encountered during a
+hold are consumed, so releasing the hold cannot backfill old speech.
+
+`useExplainerPlayback` creates media only for a current verified PLAY effect. It
+issues whole-delivery evidence only for an unskipped natural end whose continuous
+played ranges cover zero through duration; the minimum duration guard is an
+engineering rejection of absurdly short results, not an acoustic quality claim.
+
+`useQuietFoundation` supplies Home renderer/narration/speech/persistence ports to
+the existing coordinator. It keeps explicit pending mode and source maps local,
+restores known checkpoints paused, and uses the same serialized bridge CAS writer.
+`createExplanationPolicyMonitor` polls every two seconds while an experience has
+run authority, skipping polls while an authorization is pending. Each uncached
+request has a two-second deadline; false, unknown or failed policy stops local
+media within the declared four-second foreground bound. Definite denial disables
+the feature. Temporary failure publishes `policy_unavailable`, cancels work and
+keeps the last confirmed capability and target for explicit Retry. Obsolete
+epochs and disposed/aborted owners cannot change a newer intent.
+Fresh affirmative checks are also required before generation, synthesis and
+playback. A later successful refresh never grants automatic Resume.
+
+Checkpoint persistence failure is separately classified as
+`checkpoint_unavailable`; it cannot masquerade as policy denial. Retry still
+requires a saved checkpoint before fresh policy and provider/media checks.
+
+`useVoiceRecorder` retains its ordinary default behavior. Its optional `enabled`
+revocation guard prevents a pending old permission result from constructing a
+recorder after Quiet begins; Quiet hides the ordinary capture control. No Quiet
+path requests microphone permission or creates a recorder.
+
+## I5 shared child retirement
+
+`useQuietFoundation` accepts one registered question-retirement port from the
+Little Aven bridge. Mode reselection, Home input and REQUEST_BATCH await this
+port as well as derived narration retirement; unconfirmed drain refuses the new
+request. Input fences include coordinator epoch while recognizing only their own
+pending-start policy transition. A cap can cancel an armed, unbound Quiet start.
+
+Displayed exploration answer requests register beside Home source receipts in
+the same map and use the existing narration client and playback arbiter. The
+answer child session owns the derived turn; the immutable source parent remains
+separate. Quote-only or unverifiable anchors remain text-only, with a message.
+
+## I7 ordinary recorder cancellation seam
+
+`useVoiceRecorder` adds explicit `cancel()` while retaining `idle`, `recording`
+and `transcribing` and ordinary Stop-to-transcribe behavior. Cancel, disable and
+unmount invalidate the capture generation, abort pending STT, detach recorder
+callbacks before stopping, discard unsent chunks and release tracks. Late
+permission streams are released; obsolete media, transcript, failure and final
+state callbacks cannot affect a newer attempt. A pending permission also blocks
+duplicate Start calls. Permission/device/STT failure requires explicit retry.
+
+This is F22 lifecycle plumbing, not hands-free input or an Interactive state
+machine. HTTP abort is best effort and does not prove provider-side retirement.
+No transcript is automatically admitted as an Explainer question. F21 and its
+onset-bound routing/retirement remain blocked until the separate real S-VOICE
+spike selects a viable mechanism. No VAD dependency or mode activation is added.

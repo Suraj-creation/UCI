@@ -1,7 +1,7 @@
-# Set Up and Troubleshoot DeepTutor with Your Agent
+# Set Up and Troubleshoot AVEN with Your Agent
 
 This guide is for an external agent installing, configuring, and verifying
-DeepTutor for a user, or investigating problems in an existing installation.
+AVEN for a user, or investigating problems in an existing installation.
 For an existing problem, start with [Troubleshooting](#6-troubleshooting) rather
 than repeating installation. Read [SKILL.md](../SKILL.md) for the CLI overview. You need
 terminal and file access; this flow does not require MCP or an agent-specific
@@ -12,7 +12,7 @@ plugin.
 Ask only for missing information and continue independent preparation while
 waiting:
 
-- Installation folder and any existing DeepTutor checkout.
+- Installation folder and any existing AVEN checkout.
 - Full Web app or CLI-only; default to the full app for the README setup prompt.
 - LLM provider, exact model ID, and any custom/local endpoint.
 - Credential source: an existing environment variable, a private local file
@@ -31,7 +31,7 @@ For a new full-app source installation (macOS/Linux example):
 
 ```bash
 git clone https://github.com/HKUDS/DeepTutor.git
-cd DeepTutor
+cd AVEN
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
@@ -97,7 +97,7 @@ with the user's choice:
 
 The variable named by `api_key_env` must exist in the CLI process's environment.
 Read it from the user's authorized source without echoing it. The JSON contains
-a variable name, not a literal key. Resolved keys are saved in DeepTutor's
+a variable name, not a literal key. Resolved keys are saved in AVEN's
 private settings for later launches. Project-root `.env` files are not loaded
 automatically.
 
@@ -162,7 +162,7 @@ deeptutor provider login openai-codex
 # Other supported flows: github-copilot, codebuddy
 ```
 
-OpenAI Codex uses DeepTutor's own OAuth credentials; the external agent's login
+OpenAI Codex uses AVEN's own OAuth credentials; the external agent's login
 is not automatically reused. Login does not select a model.
 
 ## 5. Verify and start

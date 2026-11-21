@@ -274,13 +274,13 @@ test("flow fence: layout hints are not edge labels", () => {
 
 test("seq fence: converts messages and notes", () => {
   const input = [
-    "Student->DeepTutor: Ask for help",
-    "Note right of DeepTutor: Collect memory\\nand context",
-    "DeepTutor-->Student: Respond",
+    "Student->AVEN: Ask for help",
+    "Note right of AVEN: Collect memory\\nand context",
+    "AVEN-->Student: Respond",
   ].join("\n");
   const result = convertSequenceFenceToMermaid(input);
   assert.ok(result, "conversion should succeed");
   assert.ok(result.startsWith("sequenceDiagram"));
-  assert.ok(result.includes("Student->>DeepTutor: Ask for help"));
+  assert.ok(result.includes("Student->>AVEN: Ask for help"));
   assert.ok(result.includes("Collect memory<br/>and context"));
 });

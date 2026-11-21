@@ -160,7 +160,7 @@
   "responsibilitiesU2.title": "Дослідження навчальних ресурсів U2",
   "responsibilitiesU2.description": "Офлайн-дослідження на основі збережених джерел і вигаданого профілю учня. Без звернень до постачальників чи зовнішнього надсилання.",
   "responsibilitiesU2.refresh": "Оновити U2",
-  "responsibilitiesU2.refreshAccess": "Оновити доступ до завантаження",
+  "responsibilitiesU2.refreshAccess": "Перевірити доступні завантаження",
   "responsibilitiesU2.checkingAccess": "Перевіряємо поточний доступ до завантаження…",
   "responsibilitiesU2.accessFailed": "Не вдалося підтвердити доступ до завантаження.",
   "responsibilitiesU2.stale": "Оновіть, щойно подання завдання буде актуальним.",

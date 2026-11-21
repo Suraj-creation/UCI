@@ -6,17 +6,83 @@ import { invalidateClientCache, withClientCache } from "@/lib/client-cache";
 import type { LLMSelection, StreamEvent } from "@/features/chat/model/protocol";
 import { browserReturnPath, loginHref } from "@/shared/auth/return-url";
 
+export interface LessonCapabilities {
+  explorations: boolean;
+  reader: boolean;
+  generation: boolean;
+  grounded_exploration_anchors: boolean;
+  /** Learning-action ids the server accepts now; empty or absent means none. */
+  selection_actions?: string[];
+  explainer?: boolean;
+  quiet?: boolean;
+  interactive?: boolean;
+  /** Typed lesson figures; optional so an older server reads as off. */
+  figures?: boolean;
+  explanation_narration?: boolean;
+  strict_narration?: boolean;
+  atomic_retirement?: boolean;
+  guarded_admission?: boolean;
+  checkpoint_cas?: boolean;
+}
+
+interface SessionStoreCapabilities extends LessonCapabilities {
+  submission_replacement: boolean;
+}
+
+/** Discovery fails closed; fresh checks distinguish unavailable transport from denial. */
+async function sessionStoreCapabilities(options: { fresh?: boolean; signal?: AbortSignal } = {}): Promise<SessionStoreCapabilities> {
+  const disabled = {
+    submission_replacement: false, explorations: false, reader: false, generation: false,
+    grounded_exploration_anchors: false, selection_actions: [],
+    explainer: false, quiet: false, interactive: false, explanation_narration: false, strict_narration: false,
+    atomic_retirement: false, guarded_admission: false, checkpoint_cas: false,
+  };
+  try {
+    const load = async () => {
+      const response = await apiFetch(apiUrl(scopedUrl("/api/sessions/capabilities")),
+        options.fresh ? { cache: "no-store", signal: options.signal, skipAuthRedirect: true } : { signal: options.signal });
+      if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) return disabled;
+      if (!response.ok) throw new Error("Session capabilities unavailable");
+      const raw = (await response.json()) as Record<string, unknown> | null;
+      const lesson = (raw?.lesson_experience ?? {}) as Record<string, unknown>;
+      return {
+        submission_replacement: raw?.submission_replacement === true,
+        explorations: lesson.explorations === true,
+        reader: lesson.reader === true,
+        generation: lesson.generation === true,
+        explainer: lesson.explainer === true,
+        quiet: lesson.quiet === true,
+        interactive: lesson.interactive === true,
+        figures: lesson.figures === true,
+        explanation_narration: raw?.explanation_narration === true,
+        strict_narration: raw?.strict_narration === true,
+        atomic_retirement: raw?.atomic_submission_retirement === true,
+        guarded_admission: raw?.atomic_submission_retirement === true,
+        checkpoint_cas: raw?.learning_experience_cas === true,
+        grounded_exploration_anchors: raw?.grounded_exploration_anchors === true,
+        selection_actions: Array.isArray(raw?.selection_actions)
+          ? (raw.selection_actions as unknown[]).filter(
+              (item): item is string => typeof item === "string",
+            )
+          : [],
+      };
+    };
+    return options.fresh ? await load() : await withClientCache("session-store-capabilities", load);
+  } catch (error) {
+    if (options.fresh) throw error;
+    return disabled;
+  }
+}
+
 /** Fail closed when the configured backend cannot fence an uncertain send. */
 export async function supportsSubmissionReplacement(): Promise<boolean> {
-  try {
-    return await withClientCache("session-store-capabilities", async () => {
-      const response = await apiFetch(apiUrl(scopedUrl("/api/sessions/capabilities")));
-      if (!response.ok) throw new Error("Session capabilities unavailable");
-      const capabilities: unknown = await response.json();
-      return typeof capabilities === "object" && capabilities !== null &&
-        "submission_replacement" in capabilities && capabilities.submission_replacement === true;
-    });
-  } catch { return false; }
+  return (await sessionStoreCapabilities()).submission_replacement;
+}
+
+export async function getLessonCapabilities(options: { fresh?: boolean; signal?: AbortSignal } = {}): Promise<LessonCapabilities> {
+  const { submission_replacement: _replacement, ...capabilities } = await sessionStoreCapabilities(options);
+  void _replacement;
+  return capabilities;
 }
 
 export interface SessionMessage {
@@ -88,7 +154,35 @@ export interface MessageTracePage {
   complete: boolean;
 }
 
+export interface ExplorationAnchor {
+  source_message_id: number | null;
+  quote: string;
+  unit_contract: string | null;
+  unit_id: string | null;
+  unit_hash: string | null;
+  root_session_id: string;
+  depth: number;
+}
+
+/** "source_present" still needs the browser's visible-path check. */
+export type ExplorationAnchorState =
+  | "source_present"
+  | "source_deleted"
+  | "ungrounded"
+  | "source_unverified";
+
+export interface SessionExploration {
+  session_id: string;
+  title: string;
+  message_count: number;
+  updated_at: number;
+  anchor: ExplorationAnchor;
+  anchor_state: ExplorationAnchorState;
+}
+
 export interface SessionPreferences {
+  /** Opaque restoration data; validate its version before use. Writes require checkpoint CAS. */
+  learning_experience?: unknown;
   workspace_id?: string | null;
   capability?: string;
   timed_media_id?: string;
@@ -100,6 +194,8 @@ export interface SessionPreferences {
   language?: string;
   /** Null/absent follows the account default; a code fixes this conversation. */
   reply_language_override?: string | null;
+  /** Per-conversation lesson opt-in (reader flag must also be on). */
+  lesson_mode?: boolean;
   llm_selection?: LLMSelection | null;
   /** Persistent mastery state associated with this conversation. */
   mastery_path_id?: string;
@@ -119,6 +215,8 @@ export interface SessionPreferences {
   course_id?: string;
   /** Source conversation for nested selected-text tutor threads. */
   parent_session_id?: string;
+  /** Written once by the server when a tutor thread's first message creates it. */
+  exploration_anchor?: ExplorationAnchor;
   session_kind?: "chat" | "selection_tutor" | "immersive_reading";
   /** Owning Immersive Reading workspace, present only for reading sessions. */
   reading_workspace_id?: string;
@@ -320,6 +418,17 @@ export async function getSession(
   return expectJson<SessionDetail>(response);
 }
 
+/** Direct selection-tutor threads of a session; empty when the flag is off. */
+export async function listExplorations(
+  sessionId: string,
+): Promise<SessionExploration[]> {
+  const response = await apiFetch(
+    apiUrl(`/api/sessions/${sessionId}/explorations`),
+    { cache: "no-store" },
+  );
+  return expectJson<SessionExploration[]>(response);
+}
+
 export type SubmissionReplacementReceipt = {
   status: "started"; session_id: string; submission_id: string;
   turn: { id: string; status: string };
@@ -391,6 +500,24 @@ export async function updateSessionReplyLanguage(
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ language }),
+    },
+  );
+  const data = await expectJson<{ session: { preferences?: SessionPreferences } }>(response);
+  invalidateClientCache("sessions:");
+  return data.session;
+}
+
+export async function updateSessionLessonMode(
+  sessionId: string,
+  enabled: boolean,
+  workspaceId?: string,
+): Promise<{ preferences?: SessionPreferences }> {
+  const response = await apiFetch(
+    apiUrl(scopedUrl(`/api/sessions/${sessionId}/lesson-mode`, workspaceId)),
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
     },
   );
   const data = await expectJson<{ session: { preferences?: SessionPreferences } }>(response);
@@ -496,6 +623,6 @@ export async function updateBranchSelection(
   await expectJson<{ selected_branches: Record<string, number> }>(response);
 }
 
-export function sessionWorkspaceId(session?: SessionSummary): string {
+export function sessionWorkspaceId(session?: Pick<SessionSummary, "content_workspace_id" | "preferences">): string {
   return session?.content_workspace_id ?? session?.preferences?.workspace_id ?? '';
 }

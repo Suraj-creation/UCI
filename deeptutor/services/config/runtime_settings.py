@@ -39,6 +39,21 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
     # Conservative chat -> deep_question routing. Explicit requests only, and
     # callers can still pass config.auto_route=false for a single turn.
     "capability_routing_enabled": False,
+    # Supported lesson features are available by default, except `figures`
+    # (typed lesson figures), which is opt-in and off until enabled. Explicit
+    # disable is respected. Audio requires the compatible store and narration
+    # contracts; choosing a mode and granting microphone access remain explicit.
+    # Read per call.
+    "lesson_experience": {
+        "explorations": True,
+        "reader": True,
+        "generation": True,
+        "selection_actions": True,
+        "explainer": True,
+        "quiet": True,
+        "interactive": True,
+        "figures": False,
+    },
     # Reference policy applied after every web-search provider. This belongs in
     # runtime JSON so packaged installs and the settings service share one
     # source of truth; project main.yaml is intentionally not an operator
@@ -193,7 +208,7 @@ _DEFAULT_MINERU_ENGINE: dict[str, Any] = {
     "api_token": "",
     # Optional explicit path to a local MinerU executable. Empty = auto-detect
     # from PATH. Lets users install MinerU in an isolated env (uv tool / pipx /
-    # separate conda) so its heavy deps never conflict with DeepTutor's.
+    # separate conda) so its heavy deps never conflict with AVEN's.
     "local_cli_path": "",
     # Where local-mode model weights download from. ``model_download_endpoint``
     # is a custom HuggingFace mirror (HF_ENDPOINT, e.g. https://hf-mirror.com);
@@ -226,7 +241,7 @@ _DEFAULT_DOCLING_ENGINE: dict[str, Any] = {
 }
 
 # markitdown engine slice. Pure-Python, no model downloads. Optionally uses
-# DeepTutor's VLM to describe images.
+# AVEN's VLM to describe images.
 _DEFAULT_MARKITDOWN_ENGINE: dict[str, Any] = {
     "enable_llm_image_description": False,
 }
@@ -258,7 +273,7 @@ _DEFAULT_TIKA_ENGINE: dict[str, Any] = {
 }
 
 # Built-in text-only engine slice. It deliberately has no knobs: it reuses
-# DeepTutor's legacy text extractors for PDF / Office / text-like files.
+# AVEN's legacy text extractors for PDF / Office / text-like files.
 _DEFAULT_TEXT_ONLY_ENGINE: dict[str, Any] = {}
 
 # Legacy flat keys that mark a v1 ``mineru.json`` (these live only at the top
@@ -390,7 +405,7 @@ DEFAULT_GRAPHRAG_SETTINGS: dict[str, Any] = {
 # LightRAG retrieval + indexing knobs (HKUDS/LightRAG native SDK). ``top_k``
 # is the number of entities/relations the query pulls; ``response_type`` mirrors
 # GraphRAG's. These ride into ``QueryParam`` and the pinned SDK constructor.
-# ``max_concurrent_files`` sizes the native parser worker pool after DeepTutor
+# ``max_concurrent_files`` sizes the native parser worker pool after AVEN
 # has frozen each ParseService result; pre-parsing itself remains serial.
 # Stable catalog references let LightRAG use a dedicated LLM while the global
 # active chat model remains unchanged for ordinary chat.
@@ -419,7 +434,7 @@ DEFAULT_LIGHTRAG_SERVER_SETTINGS: dict[str, Any] = {
 
 IGNORE_PROCESS_OVERRIDES_ENV = "DEEPTUTOR_IGNORE_PROCESS_ENV_OVERRIDES"
 
-# Names of the variables a parent DeepTutor process rendered out of the settings
+# Names of the variables a parent AVEN process rendered out of the settings
 # files, handed to its children so they can tell "our own launcher derived this
 # from system.json" from "an operator set this in the deployment". Without it the
 # launcher's export looks like a deployment override to the backend and the file
@@ -846,7 +861,7 @@ class RuntimeSettingsService:
         if self._ignore_process_overrides():
             return ""
         if key in self._settings_derived_keys:
-            # A parent DeepTutor process rendered this out of the settings files,
+            # A parent AVEN process rendered this out of the settings files,
             # so the files stay in charge and a later save takes effect live
             # (#1536). An operator-set variable is never on that list.
             return ""
@@ -940,6 +955,20 @@ class RuntimeSettingsService:
             payload["chat_attachment_max_chars_total"] = value
         if value := self._process_env_value("CHAT_PRIOR_IMAGE_REINJECT_MAX"):
             payload["chat_prior_image_reinject_max"] = value
+        lesson = dict(payload.get("lesson_experience") or {})
+        for env_name, key in (
+            ("DEEPTUTOR_LESSON_EXPLORATIONS", "explorations"),
+            ("DEEPTUTOR_LESSON_READER", "reader"),
+            ("DEEPTUTOR_LESSON_GENERATION", "generation"),
+            ("DEEPTUTOR_LESSON_SELECTION_ACTIONS", "selection_actions"),
+            ("DEEPTUTOR_LESSON_EXPLAINER", "explainer"),
+            ("DEEPTUTOR_LESSON_QUIET", "quiet"),
+            ("DEEPTUTOR_LESSON_INTERACTIVE", "interactive"),
+            ("DEEPTUTOR_LESSON_FIGURES", "figures"),
+        ):
+            if value := self._process_env_value(env_name):
+                lesson[key] = value
+        payload["lesson_experience"] = lesson
         guard = dict(payload.get("security_guard") or {})
         for env_name, key in _SECURITY_GUARD_ENV_KEYS:
             if value := self._process_env_value(env_name):
@@ -1372,6 +1401,8 @@ class RuntimeSettingsService:
             {"mode": "inspection", "profile": "evaluation-v1"},
         ):
             lifecycle = {"mode": "invalid", "profile": None}
+        raw_lesson = settings.get("lesson_experience")
+        lesson = raw_lesson if isinstance(raw_lesson, dict) else {}
         raw_guard = settings.get("security_guard")
         guard = raw_guard if isinstance(raw_guard, dict) else {}
         guard_defaults = DEFAULT_SYSTEM_SETTINGS["security_guard"]
@@ -1394,6 +1425,10 @@ class RuntimeSettingsService:
             "capability_routing_enabled": _coerce_bool(
                 settings.get("capability_routing_enabled"), False
             ),
+            "lesson_experience": {
+                key: _coerce_bool(lesson.get(key), default)
+                for key, default in DEFAULT_SYSTEM_SETTINGS["lesson_experience"].items()
+            },
             "web_search_source_filtering": {
                 "enabled": _coerce_bool(source_filter.get("enabled"), True),
                 "blocked_domains": _string_or_list(source_filter.get("blocked_domains")),
@@ -1520,6 +1555,16 @@ def ensure_runtime_settings_files() -> None:
 
 def load_system_settings() -> dict[str, Any]:
     return get_runtime_settings_service().load_system()
+
+
+def lesson_flags() -> dict[str, bool]:
+    """The explorable-lesson switches, read at call time.
+
+    Each key defaults to its ``DEFAULT_SYSTEM_SETTINGS`` value: the supported
+    features are on, ``figures`` is off.
+    """
+    flags = load_system_settings().get("lesson_experience") or {}
+    return {key: bool(flags.get(key)) for key in DEFAULT_SYSTEM_SETTINGS["lesson_experience"]}
 
 
 @dataclass(frozen=True)
@@ -1690,4 +1735,5 @@ __all__ = [
     "load_mineru_settings",
     "load_query_rewrite_settings",
     "load_system_settings",
+    "lesson_flags",
 ]

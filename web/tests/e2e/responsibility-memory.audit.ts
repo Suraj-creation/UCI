@@ -1,4 +1,4 @@
-import { expect, test, type Route } from '@playwright/test'
+import { expect, test, type Response, type Route } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -354,13 +354,16 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
   await panel.getByLabel('Memory text', { exact: true }).fill('Synthetic draft to discard.')
   await send('Review proposal')
   let rejectionId: string | undefined
+  let rejectedReviewId: string | undefined
   const commandPath = (address: URL) => address.pathname === memoryPath + '/commands'
   const cutReply = async (route: Route) => {
     const request = route.request()
-    if (request.method() === 'POST' && request.postDataJSON().command.operation === 'reject') {
+    const submitted = request.method() === 'POST' ? request.postDataJSON() : null
+    if (submitted?.command.operation === 'reject') {
       const reply = await route.fetch({ maxRetries: 0 })
       expect(reply.status()).toBe(200)
-      rejectionId = request.postDataJSON().command_id
+      rejectionId = submitted.command_id
+      rejectedReviewId = submitted.command.review_id
       await route.abort('failed')
     } else {
       await route.continue()
@@ -370,14 +373,72 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
   await control('Reject proposal').click()
   await expect(control('Check original result')).toBeEnabled({ timeout: 25_000 })
   expect(rejectionId).toBeTruthy()
+  expect(rejectedReviewId).toBeTruthy()
   await page.unroute(commandPath, cutReply)
+  const waitForRead = (path: string) => page.waitForResponse(reply => {
+    const address = new URL(reply.url())
+    return reply.request().method() === 'GET' && address.origin === origin && address.pathname === path
+  })
+  const assertReadScope = async (reply: Response) => {
+    expect((await reply.request().allHeaders())['x-responsibility-context']).toBe(headers['X-Responsibility-Context'])
+    expect(new URL(reply.url()).searchParams.get('dt_workspace') ?? '').toBe(workspace)
+  }
+  const firstDetail = waitForRead(parent)
   await page.reload({ waitUntil: 'domcontentloaded' })
+  let detail = await firstDetail
+  const scope = page.getByRole('region', { name: 'Current scope', exact: true })
+  for (const backoff of [150, 350]) {
+    if (detail.status() !== 503) break
+    await assertReadScope(detail)
+    const refusal = await detail.json()
+    expect(refusal).toMatchObject({
+      protocol_version: '1.0',
+      error: { code: 'operation_unfinished', outcome: 'unknown' },
+    })
+    expect(refusal.error.command_id ?? null).toBeNull()
+    await expect(scope.getByText('Could not load responsibilities.', { exact: true })).toBeVisible()
+    const retry = scope.getByRole('button', { name: 'Retry loading', exact: true })
+    await expect(retry).toBeEnabled()
+    console.log(JSON.stringify({ project: info.project.name, delayedParentRead: record.responsibility_id, recheckAfterMs: backoff }))
+    await delay(backoff)
+    const repaired = waitForRead(parent)
+    await retry.click()
+    detail = await repaired
+  }
+  expect(detail.status()).toBe(200)
+  await assertReadScope(detail)
+  expect(await detail.json()).toMatchObject({
+    record: { responsibility_id: record.responsibility_id, scope_version: record.scope_version },
+    scope: { instance_id: authority.instance_id },
+  })
   await expect(control('Check original result')).toBeEnabled({ timeout: 45_000 })
-  const recovered = page.waitForResponse(
-    reply => new URL(reply.url()).pathname === memoryPath + '/commands/' + rejectionId
-  )
-  await control('Check original result').click()
-  expect((await recovered).status()).toBe(200)
+  await expect(control('Retry exact command')).toHaveCount(0)
+  const checkOriginal = async () => {
+    const received = waitForRead(memoryPath + '/commands/' + rejectionId)
+    await control('Check original result').click()
+    const receipt = await received
+    await assertReadScope(receipt)
+    return receipt
+  }
+  let recovered = await checkOriginal()
+  for (const backoff of [150, 350]) {
+    if (recovered.status() !== 503) break
+    expect(await recovered.json()).toMatchObject({
+      protocol_version: '1.0',
+      error: { code: 'queue_full', outcome: 'unknown', command_id: rejectionId },
+    })
+    await expect(panel.getByText('The result is unknown. Check the original command before starting another change.', { exact: true })).toBeVisible()
+    await expect(control('Check original result')).toBeEnabled()
+    console.log(JSON.stringify({ project: info.project.name, busyReceipt: rejectionId, recheckAfterMs: backoff }))
+    await delay(backoff)
+    recovered = await checkOriginal()
+  }
+  expect(recovered.status()).toBe(200)
+  expect(await recovered.json()).toMatchObject({
+    command_id: rejectionId,
+    operation: 'reject',
+    subject_id: rejectedReviewId,
+  })
   await expect(panel.getByText('Memory change confirmed.', { exact: true })).toBeVisible()
   expect((await memoryView()).reviews).toEqual([])
 

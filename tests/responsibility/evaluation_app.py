@@ -912,7 +912,10 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
                     setattr(SQLiteLedger, name, slowed(method))
             if n8:
                 from deeptutor.services.responsibility.computer_browser import _Pipe
-                from deeptutor.services.responsibility.computer_sandbox import SandboxError, SandboxJob
+                from deeptutor.services.responsibility.computer_sandbox import (
+                    SandboxError,
+                    SandboxJob,
+                )
 
                 original_computer_open = _Pipe.open
                 original_computer_clean = SandboxJob.clean
@@ -931,14 +934,14 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
                         time.sleep(0.025)
 
                 def cut_cleanup(job):
-                    # The test arms this after the real job starts. stop() has
-                    # already terminated the job before it calls clean().
+                    # Test only: stop() has already confirmed that the real Job
+                    # has zero active processes. Simulate a scratch removal failure.
                     try:
                         cleanup_cut.unlink()
                     except FileNotFoundError:
                         original_computer_clean(job)
                     else:
-                        raise SandboxError("injected_cleanup_unconfirmed")
+                        raise SandboxError("scratch_cleanup_unconfirmed")
 
                 _Pipe.open = observed_open
                 SandboxJob.clean = cut_cleanup

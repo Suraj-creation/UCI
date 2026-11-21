@@ -1,4 +1,4 @@
-# DeepTutor existing EGM contract audit
+# AVEN existing EGM contract audit
 
 Preparation snapshot: 2026-10-29 (Asia/Calcutta). See the [preparation plan](EGM_PREPARATION.md), [package scope](EGM_PACKAGE_SCOPE.md), and [original handoff](CODEX_HANDOFF.md).
 

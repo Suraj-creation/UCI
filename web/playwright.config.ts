@@ -41,6 +41,9 @@ export default defineConfig({
         "**/e2e/responsibility-occurrences.audit.ts",
         "**/e2e/responsibility-memory.audit.ts",
         "**/e2e/responsibility-computer.audit.ts",
+        "**/e2e/lesson-journeys.audit.ts",
+        "**/e2e/explainer-journeys.audit.ts",
+        "**/e2e/figure-journeys.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -154,6 +157,26 @@ export default defineConfig({
       name: "companion-mobile",
       testMatch: "**/e2e/companion.audit.ts",
       use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      // Deterministic model fixture (spec/egm/design_draft_slice1.md TP14). Start the
+      // stack with `node scripts/e2e-fixture-stack.mjs`, which runs this project.
+      name: "lesson-journeys",
+      testMatch: "**/e2e/lesson-journeys.audit.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Opt-in only: node scripts/e2e-fixture-stack.mjs --explainer.
+      name: "explainer-journeys",
+      testMatch: "**/e2e/explainer-journeys.audit.ts",
+      retries: 0,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Stored lesson figures, no model call: node scripts/e2e-fixture-stack.mjs --figures.
+      name: "figure-journeys",
+      testMatch: "**/e2e/figure-journeys.audit.ts",
+      use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "critical-turns",

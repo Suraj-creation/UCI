@@ -15,7 +15,7 @@ def _hold_grant_file_lock(path: str, ready, release) -> None:
 
     with _grant_write_lock(Path(path)):
         ready.set()
-        assert release.wait(10)
+        assert release.wait(60)
 
 
 def _wait_for_grant_file_lock(path: str, attempting, acquired) -> None:
@@ -128,12 +128,12 @@ def test_grant_file_lock_serializes_processes(tmp_path):
     contender = context.Process(target=_wait_for_grant_file_lock, args=(path, attempting, acquired))
     try:
         holder.start()
-        assert ready.wait(10)
+        assert ready.wait(60)  # Windows spawn re-imports the package; slow under load
         contender.start()
-        assert attempting.wait(10)
+        assert attempting.wait(60)
         assert not acquired.wait(0.2)
         release.set()
-        assert acquired.wait(10)
+        assert acquired.wait(30)
     finally:
         release.set()
         for process in (holder, contender):

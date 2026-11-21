@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import shutil
 import subprocess
 
+import pytest
 
+
+@pytest.mark.skipif(shutil.which("sh") is None, reason="The hook is a POSIX sh script")
 def test_hook_stops_when_repo_hygiene_fails(tmp_path: Path) -> None:
     repo_root = Path(__file__).resolve().parents[2]
     calls = tmp_path / "calls"

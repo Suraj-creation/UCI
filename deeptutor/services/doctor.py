@@ -1,4 +1,4 @@
-"""Local and opt-in online diagnostics for the DeepTutor CLI."""
+"""Local and opt-in online diagnostics for the AVEN CLI."""
 
 from __future__ import annotations
 

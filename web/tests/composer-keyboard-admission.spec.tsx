@@ -42,10 +42,10 @@ function composer(overrides: Partial<ComponentProps<typeof ChatComposer>> = {}) 
     onCancelStreaming: noop,
     ...overrides,
   };
-  render(<ChatComposer {...props} />);
+  const view = render(<ChatComposer {...props} />);
   const input = screen.getByRole("textbox");
   fireEvent.change(input, { target: { value: "Explain limits" } });
-  return { input, onSend, onRequestConfigConfirm };
+  return { input, onSend, onRequestConfigConfirm, view, props };
 }
 
 it("opens the required configuration on Enter and preserves the unsent draft", async () => {
@@ -76,4 +76,31 @@ it("sends confirmed configuration and keeps Shift Enter available", () => {
   expect(onSend).not.toHaveBeenCalled();
   fireEvent.keyDown(input, { key: "Enter" });
   expect(onSend).toHaveBeenCalledExactlyOnceWith("Explain limits");
+});
+
+it("shows labeled learning choices and sends Enter through the chosen Interactive path without requesting a microphone", () => {
+  const interactive = vi.fn(), quiet = vi.fn(), startLesson = vi.fn();
+  const { input, onSend } = composer({ showLearningModes: true, onSendInteractiveLesson: interactive,
+    onSendQuietLesson: quiet, onSendLessonStart: startLesson });
+  expect(screen.getByRole("radio", { name: "Chat" })).toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: "Interactive" }));
+  expect(interactive).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Record voice" })).toBeNull();
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(interactive).toHaveBeenCalledExactlyOnceWith("Explain limits");
+  expect(onSend).not.toHaveBeenCalled(); expect(quiet).not.toHaveBeenCalled();
+});
+
+it("keeps unavailable learning choices visible and disables selecting them", () => {
+  composer({ showLearningModes: true, onSendQuietLesson: vi.fn() });
+  expect(screen.getByRole("radio", { name: "Interactive" })).toBeDisabled();
+  expect(screen.getByRole("radio", { name: "Quiet" })).toBeEnabled();
+});
+
+it.each(["Quiet", "Interactive"])("restores ordinary dictation when a %s choice is no longer applicable", label => {
+  const { view, props } = composer({ showLearningModes: true, onSendQuietLesson: vi.fn(), onSendInteractiveLesson: vi.fn() });
+  fireEvent.click(screen.getByRole("radio", { name: label }));
+  expect(screen.queryByRole("button", { name: "Record voice" })).toBeNull();
+  view.rerender(<ChatComposer {...props} showLearningModes={false} />);
+  expect(screen.getByRole("button", { name: "Record voice" })).toBeEnabled();
 });

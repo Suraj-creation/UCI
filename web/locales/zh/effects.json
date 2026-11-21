@@ -160,7 +160,7 @@
   "responsibilitiesU2.title": "U2 学习资源调研",
   "responsibilitiesU2.description": "离线调研使用已留存的来源和模拟学习者档案。不会调用服务提供商，也不会向外部发送结果。",
   "responsibilitiesU2.refresh": "刷新 U2",
-  "responsibilitiesU2.refreshAccess": "刷新下载权限",
+  "responsibilitiesU2.refreshAccess": "检查可用下载",
   "responsibilitiesU2.checkingAccess": "正在检查当前下载权限…",
   "responsibilitiesU2.accessFailed": "无法确认下载权限。",
   "responsibilitiesU2.stale": "请在职责视图更新后刷新。",

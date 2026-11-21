@@ -137,6 +137,11 @@ class TurnExecutor:
 
     @workspace_writer
     async def _run_turn(self, execution: _TurnExecution) -> None:
+        if execution.capability == "explanation_narration":
+            from .narration import run_narration
+
+            await run_narration(self, execution)
+            return
         payload = execution.payload
         session_id = execution.session_id
         capability_name = execution.capability
@@ -149,6 +154,8 @@ class TurnExecutor:
         assistant_content = ""
         provider_response_state: dict[str, Any] | None = None
         context: UnifiedContext | None = None
+        selection_tutor_context: dict[str, Any] | None = None
+        lesson_continue: dict[str, Any] | None = None
         # Per-round content segments + retracted call_ids: every chat-loop
         # round's text is captured live and kept, commentary written before a
         # tool call included. Only a round a capability retracted is dropped
@@ -406,7 +413,7 @@ class TurnExecutor:
                 _attachment_progress(
                     str(record.get("id") or ""),
                     "received",
-                    "PDF uploaded to DeepTutor",
+                    "PDF uploaded to AVEN",
                 )
 
             attachment_records, document_texts = await parse_chat_pdf_attachments(
@@ -528,6 +535,7 @@ class TurnExecutor:
                 sidebar_system_context = _format_selection_tutor_context(
                     selection_tutor_context,
                     language=str(payload.get("language", "en") or "en"),
+                    learning_mode=payload.get("_learning_mode"),
                 )
 
             # Quiz follow-up context is part of the child session's durable
@@ -867,6 +875,41 @@ class TurnExecutor:
             # SQLite returns integer rowids; PocketBase returns its string
             # record ids. Both are opaque to this layer — they only flow into
             # ``parent_message_id`` chaining and the DONE reconcile metadata.
+            # Continue (design TP4.4): the exploration summary is context for
+            # this one turn and an audit record on the Continue row, never
+            # history. The preparer already dropped it if generation is off.
+            lesson_continue = payload.get("lesson_continue") or None
+            lesson_summary: dict[str, Any] | None = None
+            if lesson_continue and persist_user_message and not is_regenerate:
+                # A Continue must follow the stretch it names: the pinned branch
+                # parent, or else the latest message the store appends to. A
+                # stale one (another reply came after it) is an ordinary turn.
+                from deeptutor.services.session.explorations import continue_follows_stretch
+
+                stretch_id = lesson_continue.get("stretch_message_id")
+                follows = continue_follows_stretch(
+                    stretch_id,
+                    pinned_parent=branch_parent_id if branch_parent_explicit else None,
+                    pinned=branch_parent_explicit,
+                    stored_messages=(
+                        [] if branch_parent_explicit else await self.store.get_messages(session_id)
+                    ),
+                )
+                if not follows:
+                    logger.info(
+                        "lesson.continue rejected stretch=%s (not the latest reply)", stretch_id
+                    )
+                    lesson_continue = None
+            if lesson_continue:
+                from deeptutor.capabilities.lesson.summary import build_exploration_summary
+
+                try:
+                    lesson_summary = await build_exploration_summary(
+                        self.store, session_id, lesson_continue["stretch_message_id"]
+                    )
+                except Exception:
+                    logger.warning("lesson summary not built", exc_info=True)
+
             new_user_message_id: int | str | None = None
             if persist_user_message:
                 # Pass parent explicitly only when the FE pinned it (covers
@@ -901,6 +944,12 @@ class TurnExecutor:
                         # A recovered worker_lost turn may never have an
                         # assistant row. Keep its exact user-row association.
                         "turn_id": turn_id,
+                        **({"lesson_summary": lesson_summary} if lesson_continue else {}),
+                        **(
+                            {"selection_action": selection_tutor_context["action"]}
+                            if selection_tutor_context and selection_tutor_context.get("action")
+                            else {}
+                        ),
                     },
                     **parent_kwargs,
                 )
@@ -920,9 +969,10 @@ class TurnExecutor:
                 session_id=session_id,
                 user_message=effective_user_message,
                 conversation_history=conversation_history,
-                enabled_tools=payload.get("tools"),
-                # Selected-text tutoring must stay isolated from global
-                # memory and every other auto-mounted built-in.
+                # Selected-text tutoring must stay isolated from global memory,
+                # every auto-mounted built-in and every requested tool (the
+                # preparer already clears ``tools``; this holds for any caller).
+                enabled_tools=[] if selection_tutor_context else payload.get("tools"),
                 allowed_builtin_tools=[] if selection_tutor_context else None,
                 active_capability=payload.get("capability"),
                 knowledge_bases=payload.get("knowledge_bases", []),
@@ -960,6 +1010,13 @@ class TurnExecutor:
                     "turn_id": turn_id,
                     "question_followup_context": followup_question_context or {},
                     "selection_tutor_context": selection_tutor_context or {},
+                    "lesson": {
+                        "learning_mode": payload.get("_learning_mode"),
+                        "mode": bool(payload.get("_lesson_mode")),
+                        "continue": bool(lesson_continue),
+                        "start": bool(payload.get("lesson_start")),
+                        "summary": (lesson_summary or {}).get("text"),
+                    },
                     "notebook_references": notebook_references,
                     "history_references": history_references,
                     "partner_group_references": partner_group_references,
@@ -1111,6 +1168,71 @@ class TurnExecutor:
                 _persisted_answer(),
                 str(payload.get("language", "en") or "en"),
             )
+            # turn_status (spec/egm/design_draft.md TP4.5): written once at
+            # insert. _resolve_turn_outcome is pure over these two inputs, which
+            # are final here; it is called again after the insert unchanged.
+            from deeptutor.services.session.explorations import (
+                lesson_figures_for_insert,
+                lesson_marker_for_insert,
+                lesson_units_for_insert,
+                turn_status_stamping_enabled,
+            )
+
+            if turn_status_stamping_enabled():
+                stamped_status, _ = _resolve_turn_outcome(assistant_events, pending_done_event)
+                assistant_provider_metadata = {
+                    **(assistant_provider_metadata or {}),
+                    "turn_status": stamped_status,
+                }
+            # Units over the final stored text (design TP2.3), also sent on DONE.
+            lesson_insert_meta = lesson_units_for_insert(
+                assistant_content,
+                lesson_mode=bool(payload.get("_lesson_mode")),
+                tutor=bool(selection_tutor_context),
+            )
+            lesson_insert_meta = {
+                **lesson_insert_meta,
+                **lesson_marker_for_insert(
+                    assistant_content,
+                    lesson_mode=bool(payload.get("_lesson_mode")),
+                    # Continue and an explicit start are lesson turns by
+                    # request: the reply is a stretch even without the marker.
+                    is_continue=bool(lesson_continue or payload.get("lesson_start")),
+                ),
+            }
+            # Live figure writer: one bounded call, stored with the row and sent on DONE.
+            try:
+                figure_meta = await lesson_figures_for_insert(
+                    assistant_content,
+                    lesson_insert_meta,
+                    config=llm_config,
+                    language=str(payload.get("language", "en") or "en"),
+                    tutor=bool(selection_tutor_context),
+                )
+            except asyncio.CancelledError:
+                # The answer is already complete, so a learner's Stop during the
+                # figure call only skips the figure. Shutdown, a lost lease or a
+                # second cancel request still unwind as before.
+                task = asyncio.current_task()
+                if (
+                    execution.lease_lost
+                    or execution.shutdown_requested
+                    or task is None
+                    or task.cancelling() != 1
+                ):
+                    raise
+                task.uncancel()
+                logger.info(
+                    "lesson.figure skipped: turn %s stopped during the figure call",
+                    execution.turn_id,
+                )
+                figure_meta = {}
+            lesson_insert_meta.update(figure_meta)
+            if lesson_insert_meta:
+                assistant_provider_metadata = {
+                    **(assistant_provider_metadata or {}),
+                    **lesson_insert_meta,
+                }
 
             # Assistant continues the same branch as the user message it
             # answers. If we just persisted a new user row we chain off
@@ -1200,7 +1322,11 @@ class TurnExecutor:
                 if value
             }
             if persisted_ids:
-                pending_done_event.metadata = {**pending_done_event.metadata, **persisted_ids}
+                pending_done_event.metadata = {
+                    **pending_done_event.metadata,
+                    **persisted_ids,
+                    **lesson_insert_meta,
+                }
             # Commit all non-terminal events and the terminal row before DONE
             # becomes visible. The DONE envelope itself is then appended and
             # synchronously flushed, so a reconnect can never observe a
@@ -1291,6 +1417,29 @@ class TurnExecutor:
             # suppressed separately so the status update below always runs —
             # a turn left "running" gets mislabelled as a restart orphan.
             partial_content = _persisted_answer()
+            # Decided before the suppressed insert so it can never drop the row.
+            from deeptutor.services.session.explorations import (
+                lesson_marker_for_insert,
+                lesson_units_for_insert,
+                turn_status_stamping_enabled,
+            )
+
+            cancel_status_meta = {
+                **({"turn_status": terminal_status} if turn_status_stamping_enabled() else {}),
+                **lesson_units_for_insert(
+                    partial_content,
+                    lesson_mode=bool(payload.get("_lesson_mode")),
+                    tutor=bool(selection_tutor_context),
+                ),
+                # A cancelled reply is a stretch only if its own text ends with
+                # the marker; a cancelled Continue is not, so regenerate (which
+                # repeats the Continue) stays the way forward.
+                **lesson_marker_for_insert(
+                    partial_content,
+                    lesson_mode=bool(payload.get("_lesson_mode")),
+                    is_continue=False,
+                ),
+            }
             if partial_content or generated_attachments or assistant_events:
                 with contextlib.suppress(Exception):
                     assistant_message_id = await asyncio.shield(
@@ -1313,6 +1462,7 @@ class TurnExecutor:
                                         if context and context.runtime.model_turn
                                         else {}
                                     ),
+                                    **cancel_status_meta,
                                 }
                                 or None
                             ),

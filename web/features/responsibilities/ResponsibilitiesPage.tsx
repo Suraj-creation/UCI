@@ -1,10 +1,10 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
-import type { SchemaResponsibilityDetail } from '@/contracts/generated/api'
+import type { SchemaResponsibilityDetail, SchemaSnapshot } from '@/contracts/generated/api'
 import { FeaturePage, PageHeader, PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel'
 import { useAuthStatus } from '@/hooks/useAuthStatus'
@@ -16,7 +16,7 @@ import { AccountingSection } from './AccountingSection'
 import { PlanningHandoffSection } from './PlanningHandoffSection'
 import { ResponsibilityForm } from './ResponsibilityForm'
 import { useAvailability, type Qualified } from './useAvailability'
-import { useLifecycle } from './useLifecycle'
+import { admissionPhaseLabel, canReadOriginalReceipt, useLifecycle } from './useLifecycle'
 import { uuid, type Summary } from './model'
 
 const EffectsSection = dynamic(() => import('./EffectsSection'))
@@ -47,11 +47,13 @@ const historyKeys: Record<string, string> = {
 function stateKey(record: Summary) {
   return record.state === 'waiting' ? 'waitingExecutorUnavailable' : record.state
 }
-function Loading() {
+function Loading({ checkingAccess = false }: { checkingAccess?: boolean }) {
   const { t } = useTranslation()
   return (
     <div role="status">
-      <span className="sr-only">{t('responsibilities.loading')}</span>
+      <span className={checkingAccess ? 'mb-2 block text-sm text-muted-foreground' : 'sr-only'}>
+        {t(checkingAccess ? 'responsibilities.checkingWorkspaceAccess' : 'responsibilities.loading')}
+      </span>
       <Skeleton className="mb-2 h-5 w-48" />
       <Skeleton className="h-4 w-32" />
     </div>
@@ -59,10 +61,21 @@ function Loading() {
 }
 type Editor = {
   base: SchemaResponsibilityDetail | null
-  selection: string | null
+  route: string
   reference?: ResponsibilityDraftReference | null
 }
-function Workspace({ gate }: { gate: Qualified }) {
+type ListReturn = {
+  id: string
+  scroll: number
+  opened: boolean
+  before?: SchemaSnapshot | null
+}
+function editorRoute(search: URLSearchParams | Readonly<URLSearchParams> | string) {
+  const params = new URLSearchParams(search)
+  params.delete('draft')
+  return params.toString()
+}
+function Workspace({ gate, ownerAccount }: { gate: Qualified; ownerAccount: string }) {
   const { t, i18n } = useTranslation()
   const router = useRouter(),
     query = useSearchParams(),
@@ -73,16 +86,22 @@ function Workspace({ gate }: { gate: Qualified }) {
   const inboxOpen = !selected && view === 'inbox'
   const reviewFocus = view === 'review'
   const resultFocus = view === 'result'
-  const fromInbox = reviewFocus || resultFocus
+  const recoveryFocus = view === 'reconcile'
+  const fromInbox = reviewFocus || resultFocus || recoveryFocus
   const overview = view !== 'activity' && view !== 'outputs' && !fromInbox
   const tools = overview && view !== 'overview'
   const inboxFrom = query.get('inbox_from')
   const inboxFilter = query.get('filter') === 'results' ? 'results' : query.get('filter') === 'reconciliation' ? 'reconciliation' : 'decisions'
   const acknowledged = inboxFilter === 'results' && query.get('acknowledged') === '1'
   const inboxRoute = '/responsibilities?view=inbox' + (inboxFrom === 'acknowledged'
-    ? '&filter=results&acknowledged=1' : inboxFrom === 'results' ? '&filter=results' : '')
+    ? '&filter=results&acknowledged=1'
+    : inboxFrom === 'results' ? '&filter=results'
+      : recoveryFocus ? '&filter=reconciliation' : '')
   const inboxHref = scopedUrl(inboxRoute, gate.owner.workspace)
   const intent = query.get('intent'), action = query.get('action'), approval = query.get('approval')
+  const originalAttempt = query.get('attempt')
+  const recovery = recoveryFocus && uuid(intent) && uuid(action) && uuid(approval) && uuid(originalAttempt)
+    ? { intent, action, approval, attempt: originalAttempt } : undefined
   const rawRevision = query.get('revision') ?? ''
   const revision = /^[1-9]\d*$/.test(rawRevision) ? Number(rawRevision) : 0
   const review = reviewFocus && uuid(intent) && uuid(action) && uuid(approval) && Number.isSafeInteger(revision) && revision > 0
@@ -90,11 +109,18 @@ function Workspace({ gate }: { gate: Qualified }) {
   const occurrence = query.get('occurrence'), inboxNotice = query.get('notice')
   const result = resultFocus && uuid(occurrence) && uuid(inboxNotice) ? { occurrence, notice: inboxNotice } : undefined
   const lifecycle = useLifecycle(gate, selected)
-  const { cut, status, notice } = lifecycle
+  const { cut, status, notice, retry: retryLifecycle } = lifecycle
+  const route = editorRoute(query)
   const [editor, setEditor] = useState<Editor | null>(null)
-  const [confirm, setConfirm] = useState<Confirmation | null>(null)
+  const [confirm, setConfirm] = useState<{ route: string; value: Confirmation } | null>(null)
   const handledDraft = useRef<string | null>(null)
   const [source, setSource] = useState<{ parent: string; conversation: string } | null>(null)
+  const [sourceReadFailed, setSourceReadFailed] = useState<string | null>(null)
+  const sourceRead = useRef<AbortController | null>(null)
+  const listRoot = useRef<HTMLDivElement>(null)
+  const listReturn = useRef<ListReturn | null>(null)
+  if (editor && editor.route !== route) setEditor(null)
+  if (confirm && confirm.route !== route) setConfirm(null)
   const closeEditor = useCallback(() => setEditor(null), [])
   const closeConfirm = useCallback(() => setConfirm(null), [])
   const href = (id: string | null, selectedView?: DetailView) =>
@@ -103,6 +129,8 @@ function Workspace({ gate }: { gate: Qualified }) {
       gate.owner.workspace
     )
   const detail = lifecycle.detail?.record.responsibility_id === selected ? lifecycle.detail : null
+  const acceptedParent = lifecycle.accepted?.record?.responsibility_id
+  const admissionStatus = lifecycle.admissionPhase ? admissionPhaseLabel[lifecycle.admissionPhase] : null
   const baseDisabled =
     !lifecycle.readCurrent ||
     lifecycle.busy ||
@@ -111,6 +139,69 @@ function Workspace({ gate }: { gate: Qualified }) {
   const controlDisabled =
     baseDisabled || lifecycle.loadingDetail || lifecycle.pending.some(p => p.target_id === selected)
   const admitDisabled = baseDisabled || lifecycle.pending.some(p => p.operation === 'admit')
+  useEffect(() => () => {
+    sourceRead.current?.abort()
+    sourceRead.current = null
+  }, [route])
+  async function returnToConversation(event: MouseEvent<HTMLAnchorElement>, conversation: string) {
+    const current = () => gate.current() && window.location.pathname === '/responsibilities' &&
+      editorRoute(window.location.search) === route
+    if (!current() || !lifecycle.readCurrent || lifecycle.loadingDetail) {
+      event.preventDefault()
+      return
+    }
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    if (sourceRead.current) return
+    const request = new AbortController()
+    sourceRead.current = request
+    setSourceReadFailed(null)
+    const timer = setTimeout(() => request.abort(), 8_000)
+    try {
+      const { getSession, sessionWorkspaceId } = await import('@/lib/session-api')
+      if (!current() || sourceRead.current !== request) return
+      const session = await getSession(encodeURIComponent(conversation), request.signal)
+      if (!current() || sourceRead.current !== request) return
+      if (request.signal.aborted || (session.session_id || session.id) !== conversation || sessionWorkspaceId(session) !== gate.owner.workspace)
+        throw Error('conversation_scope_changed')
+      router.push(scopedUrl('/chat/' + encodeURIComponent(conversation), gate.owner.workspace))
+    } catch {
+      if (current() && sourceRead.current === request) setSourceReadFailed(conversation)
+    } finally {
+      clearTimeout(timer)
+      if (sourceRead.current === request) sourceRead.current = null
+    }
+  }
+  useEffect(() => {
+    const saved = listReturn.current
+    if (!saved) return
+    if (selected === saved.id) {
+      saved.opened = true
+      return
+    }
+    if (inboxOpen || selected) {
+      listReturn.current = null
+      return
+    }
+    if (!saved.opened) return
+    if (saved.before === undefined) {
+      saved.before = cut
+      retryLifecycle()
+      return
+    }
+    if (!lifecycle.readCurrent || !cut || cut === saved.before) return
+    const frame = requestAnimationFrame(() => {
+      if (!gate.current() || listReturn.current !== saved || editorRoute(window.location.search) !== route) return
+      listReturn.current = null
+      const root = listRoot.current
+      const row = root?.querySelector<HTMLAnchorElement>('a[data-responsibility-id="' + saved.id + '"]')
+      if (!row || (document.activeElement !== document.body && document.activeElement !== row)) return
+      const scroll = root?.closest<HTMLElement>('[data-feature-page]')
+      if (scroll) scroll.scrollTop = saved.scroll
+      row.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [cut, gate, inboxOpen, lifecycle.readCurrent, retryLifecycle, route, selected])
   useEffect(() => {
     if (selected || inboxOpen || !uuid(draftHint) || handledDraft.current === draftHint || admitDisabled) return
     let cancelled = false
@@ -126,7 +217,7 @@ function Workspace({ gate }: { gate: Qualified }) {
       const reference = takeResponsibilityDraft({ principal: owner.principal, workspace: owner.workspace, proof: owner.reviewedContext })
       next.searchParams.delete('draft')
       window.history.replaceState(null, '', next.pathname + next.search)
-      setEditor({ base: null, selection: null, reference })
+      setEditor({ base: null, route: editorRoute(next.search), reference })
     })
     return () => { cancelled = true }
   }, [admitDisabled, draftHint, gate, inboxOpen, selected])
@@ -140,7 +231,7 @@ function Workspace({ gate }: { gate: Qualified }) {
           !gate.availability.read_only && !inboxOpen && (
             <Button
               disabled={admitDisabled}
-              onClick={() => setEditor({ base: null, selection: selected })}
+              onClick={() => setEditor({ base: null, route })}
             >
               {t('responsibilities.new')}
             </Button>
@@ -182,10 +273,24 @@ function Workspace({ gate }: { gate: Qualified }) {
             )}
           </InlineAlert>
         )}
-        {notice && notice !== 'receiptPending' && (
-          <InlineAlert tone={notice === 'accepted' ? 'success' : 'warning'}>
-            {t('responsibilities.' + (notice === 'accepted' ? 'trackingAccepted' : notice))}
+        {acceptedParent && (
+          <InlineAlert tone="success">
+            <span>{t('responsibilities.trackingAccepted')}</span>
+            {selected !== acceptedParent && (
+              <Link className="ml-2 inline-flex min-h-11 items-center underline underline-offset-4"
+                href={href(acceptedParent, 'overview')} prefetch={false}>
+                {t('responsibilities.openAccepted')}
+              </Link>
+            )}
           </InlineAlert>
+        )}
+        {notice && notice !== 'accepted' && notice !== 'receiptPending' && !admissionStatus && (
+          <InlineAlert tone="warning">
+            {t('responsibilities.' + notice)}
+          </InlineAlert>
+        )}
+        {admissionStatus && !lifecycle.pending.some(row => row.operation === 'admit') && (
+          <InlineAlert tone="warning">{t(admissionStatus)}</InlineAlert>
         )}
         {!inboxOpen && lifecycle.pending.map(p => (
           <InlineAlert
@@ -201,8 +306,9 @@ function Workspace({ gate }: { gate: Qualified }) {
               </Button>
             }
           >
-            {t(p.operation === 'admit' ? 'responsibilities.checkingAcceptance' : 'responsibilities.receiptPending')}{' '}
+            {t((p.operation === 'admit' && admissionStatus) || 'responsibilities.receiptPending')}{' '}
             <span className="break-all text-xs">{p.command_id}</span>
+            {p.legacy && <p className="text-xs">{t('responsibilities.legacyReceipt')}</p>}
           </InlineAlert>
         ))}
         {lifecycle.storageFailed && (
@@ -220,7 +326,7 @@ function Workspace({ gate }: { gate: Qualified }) {
             selected ? 'grid min-w-0 gap-6 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]' : ''
           }
         >
-          <div className={selected ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
+          <div ref={listRoot} className={selected ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
             {!cut.records.length && (
               <EmptyState
                 title={t('responsibilities.emptyTitle')}
@@ -233,6 +339,16 @@ function Workspace({ gate }: { gate: Qualified }) {
                   <Link
                     href={href(record.responsibility_id)}
                     prefetch={false}
+                    data-responsibility-id={record.responsibility_id}
+                    onClick={event => {
+                      if (selected || !lifecycle.readCurrent || !gate.current() ||
+                        event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                      listReturn.current = {
+                        id: record.responsibility_id,
+                        scroll: listRoot.current?.closest('[data-feature-page]')?.scrollTop ?? 0,
+                        opened: false,
+                      }
+                    }}
                     aria-current={record.responsibility_id === selected ? 'page' : undefined}
                     aria-label={t('responsibilities.openDetail', { title: record.title })}
                       className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-3 py-3 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted"
@@ -284,15 +400,20 @@ function Workspace({ gate }: { gate: Qualified }) {
                       ·{' '}
                       {t('responsibilities.scopeVersion', { version: detail.scope.scope_version })}
                     </p>
-                    {source?.parent === selected && lifecycle.readCurrent && (
-                      <Link
+                    {source?.parent === selected && lifecycle.readCurrent && !lifecycle.loadingDetail && (
+                      <>
+                        <Link
                         href={scopedUrl('/chat/' + encodeURIComponent(source.conversation), gate.owner.workspace)}
                         prefetch={false}
                         className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
-                        onClick={event => { if (!gate.current()) event.preventDefault() }}
+                        onClick={event => void returnToConversation(event, source.conversation)}
                       >
                         {t('responsibilities.returnConversation')}
-                      </Link>
+                        </Link>
+                        {sourceReadFailed === source.conversation && (
+                          <p role="status" className="text-sm text-muted-foreground">{t('responsibilities.sourceReadFailed')}</p>
+                        )}
+                      </>
                     )}
                   </header>
                   {!fromInbox && <nav aria-label={t('responsibilities.detailNavigation')} className="flex flex-wrap gap-x-4 border-b border-border">
@@ -327,6 +448,10 @@ function Workspace({ gate }: { gate: Qualified }) {
                           : 'responsibilities.waitingExplanation'
                         : 'responsibilities.noExecution'
                     )}
+                    {overview && !controlDisabled && detail.record.state === 'waiting' &&
+                      detail.record.allowed_commands.includes('revise') && (
+                        <p className="mt-1">{t('responsibilities.nextTrackingAction')}</p>
+                    )}
                   </InlineAlert>
                   {overview && <>
                   <div className="space-y-2">
@@ -355,8 +480,8 @@ function Workspace({ gate }: { gate: Qualified }) {
                       disabled={controlDisabled}
                       onChoose={op =>
                         op === 'revise'
-                          ? setEditor({ base: detail, selection: selected })
-                          : setConfirm({ operation: op, record: detail.record })
+                          ? setEditor({ base: detail, route })
+                          : setConfirm({ route, value: { operation: op, record: detail.record } })
                       }
                     />
                   )}
@@ -405,6 +530,9 @@ function Workspace({ gate }: { gate: Qualified }) {
                   {reviewFocus && (review ? (
                     <ExactReview gate={gate} record={detail.record} readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail} review={review} />
                   ) : <InlineAlert tone="warning">{t('responsibilitiesInbox.changedReview')}</InlineAlert>)}
+                  {recoveryFocus && (recovery ? (
+                    <ExactReview gate={gate} record={detail.record} readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail} review={recovery} />
+                  ) : <InlineAlert tone="warning">{t('responsibilitiesInbox.changedOperation')}</InlineAlert>)}
                   {resultFocus && (result ? (
                     <OccurrencesSection gate={gate} record={detail.record} readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
                       writeDisabled={controlDisabled} focus={result} />
@@ -431,6 +559,24 @@ function Workspace({ gate }: { gate: Qualified }) {
                               {new Date(h.committed_at).toLocaleString(i18n.language)}
                             </time>
                           </div>
+                          {canReadOriginalReceipt(h) && (
+                            <div className="space-y-1">
+                              <Button variant="ghost" className="min-h-11 px-1.5"
+                                disabled={!lifecycle.readCurrent || lifecycle.loadingDetail ||
+                                  (lifecycle.originalReceipt?.commandId === h.command_id && lifecycle.originalReceipt.phase === 'checking')}
+                                onClick={() => void lifecycle.readOriginalReceipt(h)}>
+                                {t('responsibilities.openOriginalReceipt')}
+                              </Button>
+                              {lifecycle.originalReceipt?.commandId === h.command_id && lifecycle.readCurrent && (
+                                <InlineAlert title={t(
+                                  lifecycle.originalReceipt.phase === 'confirmed' ? 'responsibilities.originalReceiptConfirmed' :
+                                  lifecycle.originalReceipt.phase === 'checking' ? 'responsibilities.checkReceipt' : 'responsibilities.receiptPending'
+                                )}>
+                                  <code className="break-all text-xs">{h.command_id}</code>
+                                </InlineAlert>
+                              )}
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ol>
@@ -451,27 +597,28 @@ function Workspace({ gate }: { gate: Qualified }) {
           )}
         </div>
       )}
-      {editor && editor.selection === selected && (
+      {editor && editor.route === route && (
         <ResponsibilityForm
           initial={editor.base}
           latest={detail}
           lifecycle={lifecycle}
           availability={gate.availability}
+          ownerAccount={ownerAccount}
           disabled={editor.base ? controlDisabled : admitDisabled}
           reference={editor.reference}
           onClose={closeEditor}
           onApplied={id => {
-            if (gate.current()) {
-              if (editor.reference) setSource({ parent: id, conversation: editor.reference.sessionId })
+            if (gate.current() && window.location.pathname === '/responsibilities' && editorRoute(window.location.search) === editor.route) {
+              if (editor.reference?.sessionId) setSource({ parent: id, conversation: editor.reference.sessionId })
               closeEditor()
               router.push(href(id, editor.reference ? 'overview' : undefined))
             }
           }}
         />
       )}
-      {confirm && confirm.record.responsibility_id === selected && (
+      {confirm && confirm.route === route && confirm.value.record.responsibility_id === selected && (
         <ConfirmControl
-          confirmation={confirm}
+          confirmation={confirm.value}
           latest={detail?.record ?? null}
           lifecycle={lifecycle}
           disabled={controlDisabled}
@@ -489,6 +636,10 @@ export default function ResponsibilitiesPage() {
     return (
       <Workspace
         gate={access.qualified}
+        ownerAccount={
+          (access.qualified.availability.principal_id === auth.userId ? auth.username?.trim() : undefined) ||
+          access.qualified.availability.principal_id!
+        }
         key={JSON.stringify([access.qualified.owner, access.qualified.availability.store_epoch])}
       />
     )
@@ -496,15 +647,21 @@ export default function ResponsibilitiesPage() {
     <FeaturePage>
       <PageHeader title={t('responsibilities.title')} />
       {auth.loading || access.status === 'loading' ? (
-        <Loading />
+        <Loading checkingAccess />
       ) : (
         <EmptyState
-          title={t('responsibilities.unavailableTitle')}
+          title={t(
+            access.status === 'unknown' ? 'responsibilities.accessCheckFailed' :
+            access.status === 'denied' ? 'responsibilities.accessDeniedTitle' :
+            access.workspaceUnavailable ? 'Workspace unavailable' : 'responsibilities.unavailableTitle'
+          )}
           description={t(
             access.expired
               ? 'responsibilities.expiredProfile'
               : access.status === 'unknown'
                 ? 'responsibilities.availabilityUnknown'
+                : access.status === 'denied'
+                  ? 'responsibilities.accessDeniedDescription'
                 : 'responsibilities.unavailableDescription'
           )}
           action={

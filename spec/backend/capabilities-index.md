@@ -9,6 +9,7 @@ Package contracts describe source boundaries, exact interfaces, invariants and e
 - [Ask Questions](capabilities-ask_questions.md) — 5 owned source/resource files.
 - [Audio Overview](capabilities-audio_overview.md) — 3 owned source/resource files.
 - [Course Study](capabilities-course_study.md) — 6 owned source/resource files.
+- [Explorable lessons](capabilities-lesson.md) — 12 owned source/resource files.
 - [Attached-source exploration](capabilities-explore_context.md) — 5 owned source/resource files.
 - [Tencent IMA library extension](capabilities-ima.md) — 6 owned source/resource files.
 - [MarginNote 4 extension](capabilities-marginnote4.md) — 8 owned source/resource files.

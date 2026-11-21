@@ -1,0 +1,15 @@
+commit: 002965f2077617d82f096bf74f84b05ed81d78b1
+started: 2026-10-29T19:39:33+05:30
+cmd: npm run check:fast
+
+> opentutor-web@1.0.0 check:fast
+> npm run contracts:check && npm run architecture:check && npm run typecheck && npm run test:node && npm run test:unit && npm run lint && npm run i18n:check
+
+
+> opentutor-web@1.0.0 contracts:check
+> node ./scripts/generate-contracts.mjs --check
+
+Generated contract is stale: contracts/generated/api.ts
+Generated contract is stale: contracts/generated/turn-protocol.ts
+exit: 1
+finished: 2026-10-29T19:40:43+05:30

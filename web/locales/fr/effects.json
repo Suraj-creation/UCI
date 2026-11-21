@@ -160,7 +160,7 @@
   "responsibilitiesU2.title": "Étude U2 sur les ressources d’apprentissage",
   "responsibilitiesU2.description": "Étude hors ligne à partir de sources archivées et d’un profil d’apprenant fictif. Aucun appel à un fournisseur ni envoi externe.",
   "responsibilitiesU2.refresh": "Actualiser U2",
-  "responsibilitiesU2.refreshAccess": "Actualiser l’accès aux téléchargements",
+  "responsibilitiesU2.refreshAccess": "Vérifier les téléchargements disponibles",
   "responsibilitiesU2.checkingAccess": "Vérification des droits de téléchargement…",
   "responsibilitiesU2.accessFailed": "L’accès aux téléchargements n’a pas pu être confirmé.",
   "responsibilitiesU2.stale": "Actualisez une fois la vue de la responsabilité à jour.",

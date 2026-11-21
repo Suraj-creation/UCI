@@ -3,13 +3,17 @@ import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from './recovery-princi
 import { activeWorkspaceId, scopedUrl } from './workspace-scope'
 
 export type ResponsibilityDraftScope = { principal: string; workspace: string; proof: string }
-export type ResponsibilityDraftReference = { sessionId: string; title: string; reply?: string }
+export type ResponsibilityDraftReference =
+  | { sessionId: null }
+  | { sessionId: string; title: string; reply?: string }
 export const RESPONSIBILITY_AVAILABILITY_CHANGED = 'deeptutor:responsibility-availability'
 type Offer = {
   scope: ResponsibilityDraftScope
   reference: ResponsibilityDraftReference | null
+  generation: symbol
   source: string
   destination: string
+  expiresAt: number
   discard: () => void
 }
 
@@ -29,13 +33,14 @@ function sameAccountWorkspace(scope: ResponsibilityDraftScope) {
 export function stageResponsibilityDraft(
   scope: ResponsibilityDraftScope,
   reference: ResponsibilityDraftReference | null,
+  generation = Symbol(),
 ): string | null {
   const source = locationKey()
   const pathname = window.location.pathname
   if (
     !sameAccountWorkspace(scope) ||
     !/^\/chat(?:\/[\w-]+)?$/.test(pathname) ||
-    (reference && pathname !== '/chat/' + reference.sessionId)
+    (reference && pathname !== (reference.sessionId ? '/chat/' + reference.sessionId : '/chat'))
   ) return null
   const destination = scopedUrl('/responsibilities?draft=' + randomUuid(), scope.workspace)
   offer?.discard()
@@ -50,10 +55,15 @@ export function stageResponsibilityDraft(
     if (offer?.discard === discard) offer = null
   }
   const timer = setTimeout(discard, draftLifetimeMs)
-  offer = { scope, reference, source, destination, discard }
+  offer = { scope, reference, generation, source, destination, expiresAt: Date.now() + draftLifetimeMs, discard }
   for (const event of navigationEvents) window.addEventListener(event, discard, { once: true })
   window.addEventListener(RESPONSIBILITY_AVAILABILITY_CHANGED, availabilityChanged)
   return destination
+}
+
+/** A source can retire its generation while the navigation is still pending. */
+export function retireResponsibilityDraftSource(generation: symbol) {
+  if (offer?.generation === generation && locationKey() !== offer.destination) offer.discard()
 }
 
 /** Called by the root navigator after a route commit. Only this transition may keep the offer. */
@@ -69,7 +79,7 @@ export function takeResponsibilityDraft(scope: ResponsibilityDraftScope): Respon
   if (!staged) return null
   staged.discard()
   if (
-    locationKey() !== staged.destination || !sameAccountWorkspace(scope) ||
+    Date.now() >= staged.expiresAt || locationKey() !== staged.destination || !sameAccountWorkspace(scope) ||
     scope.principal !== staged.scope.principal || scope.workspace !== staged.scope.workspace ||
     scope.proof !== staged.scope.proof
   ) return null

@@ -1,3 +1,4 @@
+import { withSessionStorage } from '@/shared/storage'
 import { apiFetch } from '@/shared/api/client'
 import { ReadFailure, url } from './api'
 import {
@@ -198,7 +199,7 @@ export function computerRecoveryKey(owner: BrowserOwner, epoch: string | null, i
 }
 
 export function readComputerRecovery(key: string): ComputerRecovery | null {
-  const raw = window.sessionStorage.getItem(key)
+  const raw = withSessionStorage(storage => storage.getItem(key))
   if (raw === null) return null
   const value: unknown = JSON.parse(raw)
   if (!recovery(value) || (value.operation === 'start') !== (value.run_id === null)) return fail()
@@ -213,13 +214,13 @@ export function rememberComputerCommand(key: string, envelope: ComputerEnvelope)
     operation: command.operation,
     run_id: 'run_id' in command ? command.run_id : null,
   }
-  window.sessionStorage.setItem(key, JSON.stringify(original))
+  withSessionStorage(storage => storage.setItem(key, JSON.stringify(original)))
   return original
 }
 
 export function forgetComputerCommand(key: string, original: ComputerRecovery) {
   if (readComputerRecovery(key)?.command_id === original.command_id)
-    window.sessionStorage.removeItem(key)
+    withSessionStorage(storage => storage.removeItem(key))
 }
 
 function request(

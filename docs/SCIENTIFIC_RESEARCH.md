@@ -1,6 +1,6 @@
 # Scientific research workflows
 
-DeepTutor mounts `preprint`, `research_audit` and `research_lit` for scientific
+AVEN mounts `preprint`, `research_audit` and `research_lit` for scientific
 paper requests, paper-search-enabled chat, and Deep Research. They are
 context-gated tools; the seven user-toggleable tools remain unchanged.
 

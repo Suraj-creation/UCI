@@ -24,8 +24,8 @@ const fontSerif = Lora({
 });
 
 export const metadata: Metadata = {
-  title: "DeepTutor",
-  description: "Agent-native intelligent learning companion",
+  title: "AVEN",
+  description: "A lifelong pursuit of understanding.",
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },

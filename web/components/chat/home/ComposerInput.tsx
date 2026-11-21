@@ -22,6 +22,8 @@ import { shouldSubmitOnEnter } from "@/lib/composer-keyboard";
 import { useAutoSizedTextarea } from "@/lib/use-auto-sized-textarea";
 import { useImeComposing } from "@/lib/use-ime-composing";
 
+export type ComposerSendResult = boolean | void | Promise<boolean | void>;
+
 interface ComposerInputProps {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   isVisualizeMode: boolean;
@@ -30,7 +32,7 @@ interface ComposerInputProps {
   // send even if the text body is empty. Without this, Enter would silently
   // do nothing for an attachment-only message.
   canSendEmpty: boolean;
-  onSend: (content: string) => boolean | void;
+  onSend: (content: string) => ComposerSendResult;
   onInputChange: (content: string) => void;
   onPaste: (e: React.ClipboardEvent) => void;
   selectedCounts: ChatSpaceSelectionCounts;
@@ -98,7 +100,7 @@ interface ComposerInputProps {
 }
 
 export interface ComposerInputHandle {
-  clear: () => void;
+  clear: (expectedVersion?: number) => boolean;
   getValue: () => string;
   getRevision: () => number;
   /**
@@ -240,12 +242,16 @@ export const ComposerInput = memo(
     useImperativeHandle(
       ref,
       () => ({
-        clear: () => {
+        clear: (expectedVersion?: number) => {
+          if (expectedVersion !== undefined && editRevision.current !== expectedVersion) {
+            return false;
+          }
           setInputBoth("");
           onInputChange("");
           setShowAtPopup(false);
           setShowSlashPopup(false);
           setShowLanguagePopup(false);
+          return true;
         },
         getRevision: () => editRevision.current,
         getValue: () => inputRef.current,
@@ -333,12 +339,25 @@ export const ComposerInput = memo(
       // references queued (canSendEmpty). This matches the send-button's
       // own enablement logic in ChatComposer (`canSend`).
       if (!content && !canSendEmpty) return;
-      if (onSend(content) === false) return;
-      setInputBoth("");
-      onInputChange("");
-      setShowAtPopup(false);
-      setShowSlashPopup(false);
-      setShowLanguagePopup(false);
+      const draftVersion = editRevision.current;
+      const finish = (accepted: boolean | void) => {
+        if (accepted === false || editRevision.current !== draftVersion) return;
+        setInputBoth("");
+        onInputChange("");
+        setShowAtPopup(false);
+        setShowSlashPopup(false);
+        setShowLanguagePopup(false);
+      };
+      try {
+        const result = onSend(content);
+        if (typeof result === "object") {
+          void result.then(finish, () => undefined);
+        } else {
+          finish(result);
+        }
+      } catch {
+        // Rejected submission leaves the current draft available to retry.
+      }
     }, [canSendEmpty, onSend, setInputBoth, onInputChange]);
 
     const clearTrailingMention = useCallback(() => {

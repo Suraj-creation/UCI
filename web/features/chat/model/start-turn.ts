@@ -9,6 +9,7 @@ import type {
   ReadingReference,
   ReadingViewport,
   TimedMediaViewport,
+  StartTurnCommand,
 } from "@/contracts/generated/turn-protocol";
 
 export interface StartTurnInput {
@@ -62,6 +63,15 @@ export interface StartTurnInput {
   autoRoute?: boolean | null;
   /** Run `capability` for this turn only; the session keeps its own mode. */
   capabilityOnce?: boolean;
+  /** Continue a lesson stretch; the server builds the summary and ignores it
+   *  unless generation is on and the session is in lesson mode. */
+  lessonContinue?: { stretchMessageId: number | string };
+  /** "Teach me this step by step": the server honours it only for an ordinary
+   *  chat turn with generation on, and then puts the conversation in lesson mode. */
+  lessonStart?: boolean;
+  learningMode?: "quiet" | "interactive";
+  explanationIntent?: StartTurnCommand["explanation_intent"];
+  explanationRequest?: StartTurnCommand["explanation_request"];
 }
 
 export interface LegacySendMessageArguments {

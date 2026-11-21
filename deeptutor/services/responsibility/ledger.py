@@ -3596,34 +3596,45 @@ class SQLiteLedger:
             raise LedgerError('inbox_cursor_stale') from None
         return anchor
 
-    def inbox_view(self, actor, filter_, after, read_only):
+    def inbox_view(self, actor, filter_, after, read_only, awaiting_completion=()):
         self._effect_check(actor=actor)
         if self._occurrences is not None:
             self._occurrence_check(actor)
             self._u2_check(actor)
         with self._transaction(write=False):
             anchor = self._inbox_anchor(actor, filter_, after) if after is not None else None
-            if anchor and (read_only if filter_ == 'decisions' else self._occurrences is None):
-                raise LedgerError('inbox_cursor_stale')
-            decisions = (
-                self._effects.inbox_decisions(actor, INBOX_LIMIT + 1, after=anchor)
-                if not read_only and filter_ in (None, 'decisions') else []
-            )
-            remaining = INBOX_LIMIT + 1 - len(decisions)
-            notice_state = {'results': 'available', 'acknowledged': 'acknowledged'}.get(filter_)
-            results = (
-                self._occurrences.inbox_results(actor, remaining, self._occurrence_report,
-                                                state=notice_state, after=anchor)
-                if self._occurrences is not None and remaining and filter_ != 'decisions' else []
-            )
-            items = (*decisions, *results)
+            if filter_ == 'reconciliation':
+                items = tuple(self._effects.inbox_reconciliation(
+                    actor, INBOX_LIMIT + 1, after=anchor, awaiting_completion=awaiting_completion,
+                ))
+            else:
+                if anchor and (read_only if filter_ == 'decisions' else self._occurrences is None):
+                    raise LedgerError('inbox_cursor_stale')
+                decisions = (
+                    self._effects.inbox_decisions(actor, INBOX_LIMIT + 1, after=anchor)
+                    if not read_only and filter_ in (None, 'decisions') else []
+                )
+                remaining = INBOX_LIMIT + 1 - len(decisions)
+                notice_state = {'results': 'available', 'acknowledged': 'acknowledged'}.get(filter_)
+                results = (
+                    self._occurrences.inbox_results(actor, remaining, self._occurrence_report,
+                                                    state=notice_state, after=anchor)
+                    if self._occurrences is not None and remaining and filter_ != 'decisions' else []
+                )
+                items = (*decisions, *results)
             has_more = len(items) > INBOX_LIMIT
             if filter_ is None:
                 return InboxView(items=items[:INBOX_LIMIT], read_only=read_only, has_more=has_more)
             next_after = None
             if has_more:
                 last = items[INBOX_LIMIT - 1]
-                anchor = last.approval_id if last.kind == 'decision' else last.notice_id
+                match last.kind:
+                    case 'decision':
+                        anchor = last.approval_id
+                    case 'result':
+                        anchor = last.notice_id
+                    case 'reconciliation':
+                        anchor = last.attempt_id
                 next_after = self._inbox_cursor(actor, filter_, anchor)
             return InboxPage(items=items[:INBOX_LIMIT], read_only=read_only, has_more=has_more,
                              next_after=next_after)
@@ -3633,10 +3644,13 @@ class SQLiteLedger:
         with self._transaction(write=False):
             return self._effects.view(actor, responsibility_id, read_only=self.read_only)
 
-    def effect_detail(self, actor, responsibility_id, intent_id, action_id=None, approval_id=None):
+    def effect_detail(self, actor, responsibility_id, intent_id, action_id=None, approval_id=None, *, review_eligibility=False):
         self._effect_check(actor=actor)
         with self._transaction(write=False):
-            return self._effects.detail(actor, responsibility_id, intent_id, action_id=action_id, approval_id=approval_id)
+            detail = self._effects.detail(actor, responsibility_id, intent_id, action_id=action_id, approval_id=approval_id)
+            if review_eligibility:
+                return detail, not self.read_only and self._effects.pending_review_available(actor, detail)
+            return detail
 
     def effect_command(self, actor, responsibility_id, envelope, *, authority=None, owner_refusal=None):
         self._effect_check(actor=actor, write=True)

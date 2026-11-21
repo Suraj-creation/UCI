@@ -12,6 +12,7 @@ import re
 import time
 from uuid import UUID
 
+from .computer_models import CLEANUP_WITNESS_FAILURES
 from .computer_sandbox import SandboxError, SandboxJob, recover_job
 
 VERSION = "143.0.7499.4"
@@ -51,6 +52,12 @@ class ComputerResult:
     succeeded: bool
     artifact: bytes | None
     reason: str | None
+
+
+def _cleanup_reason(exc):
+    if isinstance(exc, SandboxError) and str(exc) in CLEANUP_WITNESS_FAILURES:
+        return str(exc)
+    return "cleanup_unconfirmed"
 
 
 class _Pipe:
@@ -189,8 +196,8 @@ def run_browser_step(executable, scratch_root, assignment, *, permit, cancelled)
         job.stop()
     except Exception as exc:
         log.warning("Computer step %s cleanup unconfirmed (%s %s)",
-                    assignment.job_id, type(exc).__name__, getattr(exc, "winerror", None))
-        reason = "job_identity_conflict" if job.conflict else "cleanup_unconfirmed"
+                    assignment.job_id, type(exc).__name__, getattr(exc.__cause__ or exc, "winerror", None))
+        reason = "job_identity_conflict" if job.conflict else _cleanup_reason(exc)
         return ComputerResult(False, False, None, reason)
     return ComputerResult(True, completed, artifact, reason)
 
@@ -199,6 +206,6 @@ def clean_browser_step(scratch_root, job_id):
     identity = UUID(job_id)
     try:
         recover_job(scratch_root / identity.hex, identity)
-    except Exception:
-        return ComputerResult(False, False, None, "cleanup_unconfirmed")
+    except Exception as exc:
+        return ComputerResult(False, False, None, _cleanup_reason(exc))
     return ComputerResult(True, False, None, "step_unconfirmed")

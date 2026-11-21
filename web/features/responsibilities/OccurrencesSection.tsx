@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
 import { Button, Dialog, Field, InlineAlert, StatusChip } from '@/shared/ui'
-import { ReadFailure } from './api'
+import { isAvailabilityBusy, ReadFailure, ReadTransportFailure } from './api'
 import { useEffectsStrings } from './effectsStrings'
 import type { Summary } from './model'
 import {
@@ -47,6 +47,8 @@ type Feedback =
   'confirmed' | 'refused' | 'retryRefused' | 'unresolved' | 'storageFailed' | 'downloadFailed'
 
 const prefix = 'responsibilitiesOccurrences.'
+const accessRetryDelays = [1_000, 2_000, 4_000]
+const readTimeout = 5_000
 const inputClass =
   'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 const controlOperations = ['pause', 'resume', 'revoke'] as const
@@ -82,6 +84,7 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: P
   const lifetime = useRef<AbortController | null>(null)
   const request = useRef<AbortSignal | null>(null)
   const reportDownload = useRef<AbortController | null>(null)
+  const repairReportAccess = useRef<(() => void) | null>(null)
   const freshness = useRef(0)
   const readSequence = useRef(0)
   const accessRevision = useRef(0)
@@ -102,13 +105,15 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: P
     setReview(null)
   }, [])
   const load = useCallback(
-    async (signal: AbortSignal, preserveHistory = false) => {
+    async (signal: AbortSignal, preserveHistory = false, onTransientFailure?: () => void) => {
       const sequence = ++readSequence.current
       const revision = accessRevision.current
       const currentRead = () =>
         live(signal) && sequence === readSequence.current && revision === accessRevision.current
+      const deadline = AbortSignal.timeout(readTimeout)
       try {
-        const view = await readOccurrences(owner, id, signal)
+        const view = await readOccurrences(owner, id, AbortSignal.any([signal, deadline]))
+        deadline.throwIfAborted()
         if (!currentRead()) return
         if (!view) {
           hide()
@@ -128,6 +133,10 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: P
       } catch (error) {
         if (!currentRead()) return
         if (occurrenceAccessDenied(error)) hide()
+        else if (onTransientFailure && (
+          deadline.aborted || error instanceof ReadTransportFailure ||
+          (error instanceof ReadFailure && error.status === 503 && isAvailabilityBusy(error.code))
+        )) onTransientFailure()
         else {
           setReportAccess('failed')
           setRead(previous => preserveHistory && previous.kind === 'ready' ? previous : { kind: 'failed' })
@@ -147,31 +156,51 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: P
     setOriginal(null)
     setStorageFailed(false)
     setFeedback(null)
+    let checking = false
+    let timer: ReturnType<typeof setTimeout> | undefined
     const boundary = () => {
       if (current()) return
       abort.abort()
+      clearTimeout(timer)
       hide()
     }
-    let checking = false
-    const changed = async (event: Event) => {
-      if (!live(abort.signal) || (event as CustomEvent).detail !== owner.reviewedContext) return
+    async function checkReportAccess(attempt: number) {
+      if (!live(abort.signal)) return
+      const revision = accessRevision.current
+      const delay = accessRetryDelays[attempt]
+      let transientFailure = false
+      checking = true
+      await load(abort.signal, true, delay === undefined ? undefined : () => { transientFailure = true })
+      checking = false
+      if (!live(abort.signal)) return
+      if (revision !== accessRevision.current) {
+        if (delay === undefined) setReportAccess('failed')
+        else void checkReportAccess(attempt + 1)
+      } else if (transientFailure) {
+        timer = setTimeout(() => {
+          timer = undefined
+          void checkReportAccess(attempt + 1)
+        }, delay)
+      }
+    }
+    const repair = () => {
+      if (!live(abort.signal)) return
       accessRevision.current += 1
       reportDownload.current?.abort()
       setReportAccess('checking')
-      if (checking) return
-      checking = true
-      let revision: number
-      do {
-        revision = accessRevision.current
-        await load(abort.signal, true)
-      } while (live(abort.signal) && revision !== accessRevision.current)
-      checking = false
+      if (!checking && timer === undefined) void checkReportAccess(0)
     }
+    const changed = (event: Event) => {
+      if ((event as CustomEvent).detail === owner.reviewedContext) repair()
+    }
+    repairReportAccess.current = repair
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
     window.addEventListener(artifactAccessChanged, changed)
     void load(abort.signal)
     return () => {
       abort.abort()
+      clearTimeout(timer)
+      repairReportAccess.current = null
       window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
       window.removeEventListener(artifactAccessChanged, changed)
     }
@@ -336,11 +365,8 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: P
       } catch (error) {
         if (!stillCurrent()) return
         if (occurrenceAccessDenied(error)) hide()
-        else if (error instanceof ReadFailure && error.status === 404) {
-          accessRevision.current += 1
-          setReportAccess('checking')
-          await load(signal, true)
-        } else setFeedback('downloadFailed')
+        else if (error instanceof ReadFailure && error.status === 404) repairReportAccess.current?.()
+        else setFeedback('downloadFailed')
       } finally {
         if (reportDownload.current === abort) reportDownload.current = null
       }
@@ -349,6 +375,8 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: P
 
   const title = t(prefix + 'title')
   const policy = view?.policy
+  const hasCompletedReports = view?.occurrences.some(row => row.work_state === 'complete')
+  const checkDownloads = hasCompletedReports && reportAccess !== 'current'
   const rows = view?.occurrences.filter(row => !focus || (
     row.occurrence_id === focus.occurrence && row.notice?.notice_id === focus.notice &&
     (row.notice.state === 'available' || row.notice.state === 'acknowledged')
@@ -359,17 +387,17 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: P
         <h3 className={PAGE_SECTION_TITLE_CLASS}>{title}</h3>
         <Button
           variant="secondary"
-          disabled={busy}
-          onClick={() => void work(signal => load(signal, reportAccess !== 'current'))}
+          disabled={busy || reportAccess === 'checking'}
+          onClick={() => checkDownloads ? repairReportAccess.current?.() : void work(signal => load(signal))}
         >
-          {t(prefix + 'refresh')}
+          {checkDownloads ? t('responsibilitiesU2.refreshAccess') : t(prefix + 'refresh')}
         </Button>
       </div>
       {inspection && <InlineAlert>{t(prefix + 'inspection')}</InlineAlert>}
       {read.kind === 'failed' && (
         <InlineAlert tone="warning">{t(prefix + 'readFailed')}</InlineAlert>
       )}
-      {view?.occurrences.some(row => row.work_state === 'complete') && reportAccess !== 'current' && (
+      {checkDownloads && (
         <InlineAlert tone={reportAccess === 'failed' ? 'warning' : 'info'}>
           {t(prefix + (reportAccess === 'failed' ? 'reportReadFailed' : 'reportChecking'))}
         </InlineAlert>

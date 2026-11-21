@@ -269,17 +269,29 @@ def _stop_job(handle):
 
 def _reap_scratch(scratch, name):
     deadline = time.monotonic() + 4
-    while os.path.lexists(scratch):
-        try:
-            shutil.rmtree(ordinary_directory(scratch))
-        except OSError as exc:
-            # Job accounting may already be zero while Windows closes the
-            # last filesystem references during process rundown.
-            if exc.winerror != 32 or time.monotonic() >= deadline:
-                raise
-            time.sleep(0.025)
+    try:
+        ordinary_directory(scratch.parent)
+        while True:
+            try:
+                directory = ordinary_directory(scratch)
+            except FileNotFoundError:
+                # Only a missing path qualifies as absent. A denied inspection retains the reservation.
+                break
+            try:
+                shutil.rmtree(directory)
+            except OSError as exc:
+                # Job accounting may already be zero while Windows closes the
+                # last filesystem references during process rundown.
+                if getattr(exc, "winerror", None) != 32 or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.025)
+    except (OSError, SandboxError) as exc:
+        raise SandboxError("scratch_cleanup_unconfirmed") from exc
     if name is not None:
-        _delete_profile(name)
+        try:
+            _delete_profile(name)
+        except (OSError, SandboxError) as exc:
+            raise SandboxError("profile_cleanup_unconfirmed") from exc
 
 
 def recover_job(scratch, job_id):
@@ -291,12 +303,15 @@ def recover_job(scratch, job_id):
         handle = win32job.OpenJobObject(0x000C, False, _job_name(name))  # QUERY | TERMINATE
     except pywintypes.error as exc:
         if exc.winerror != 2:  # ERROR_FILE_NOT_FOUND
-            raise
+            raise SandboxError("process_stop_unconfirmed") from exc
     else:
         try:
-            _stop_job(handle)
-        finally:
-            handle.Close()
+            try:
+                _stop_job(handle)
+            finally:
+                handle.Close()
+        except (OSError, SandboxError, pywintypes.error) as exc:
+            raise SandboxError("process_stop_unconfirmed") from exc
     _reap_scratch(scratch, name)
 
 
@@ -420,5 +435,8 @@ class SandboxJob:
             _reap_scratch(self.scratch, self.name if self.profile_created else None)
 
     def stop(self):
-        self.terminate()
+        try:
+            self.terminate()
+        except (OSError, SandboxError, pywintypes.error) as exc:
+            raise SandboxError("process_stop_unconfirmed") from exc
         self.clean()

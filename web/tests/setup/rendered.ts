@@ -1,6 +1,12 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
+
+// Many chat components are `next/dynamic` imports. Under a full parallel run on a
+// few cores, a first dynamic import can take longer than Testing Library's 1 s
+// default, which made `findBy`/`waitFor` fail at random. Waits that succeed
+// sooner are unaffected. (vitest.config.mts raises the per-test timeout to match.)
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no layout/ResizeObserver implementation. Geometry-specific tests
 // replace this with a controlled observer; unrelated component tests need only

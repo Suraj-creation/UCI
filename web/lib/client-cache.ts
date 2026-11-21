@@ -11,6 +11,7 @@ const clientCache = new Map<string, CacheEntry<unknown>>();
 interface CacheOptions {
   ttlMs?: number;
   force?: boolean;
+  shareInFlight?: boolean;
 }
 
 export async function withClientCache<T>(
@@ -18,7 +19,7 @@ export async function withClientCache<T>(
   loader: () => Promise<T>,
   options: CacheOptions = {},
 ): Promise<T> {
-  const { ttlMs = 30_000, force = false } = options;
+  const { ttlMs = 30_000, force = false, shareInFlight = false } = options;
 
   if (typeof window === "undefined") {
     return loader();
@@ -27,12 +28,12 @@ export async function withClientCache<T>(
   const now = Date.now();
   key = `${key}:workspace=${activeWorkspaceId()}`;
   const cached = clientCache.get(key) as CacheEntry<T> | undefined;
+  if (cached?.promise && (!force || shareInFlight)) {
+    return cached.promise;
+  }
   if (!force && cached) {
     if (cached.data !== undefined && cached.expiresAt > now) {
       return cached.data;
-    }
-    if (cached.promise) {
-      return cached.promise;
     }
   }
 
