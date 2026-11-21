@@ -11872,22 +11872,6 @@ export interface components {
       /** Title */
       readonly title: string;
     };
-    /** _Conversation */
-    readonly _Conversation: {
-      /** Branch Id */
-      readonly branch_id?: number | null;
-      /** Id */
-      readonly id: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      readonly kind: "conversation";
-      /** Message Id */
-      readonly message_id: number;
-      /** View */
-      readonly view?: "companion" | null;
-    };
     /** _OwnerAction */
     readonly _OwnerAction: {
       /**
@@ -11905,27 +11889,6 @@ export interface components {
       readonly note: string;
       /** Revision */
       readonly revision: number;
-    };
-    /** _Review */
-    readonly _Review: {
-      /**
-       * Id
-       * Format: uuid
-       */
-      readonly id: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      readonly kind: "review";
-      /** Revision */
-      readonly revision: number;
-      /**
-       * Section
-       * @enum {string}
-       */
-      readonly section:
-        "overview" | "recap" | "example" | "practice" | "checks";
     };
     /** _Selection */
     readonly _Selection: {
@@ -14189,10 +14152,47 @@ export interface components {
       /** Server Url */
       readonly server_url: string;
     };
+    /** ContinueConversationPlace */
+    readonly ContinueConversationPlace: {
+      /** Branch Id */
+      readonly branch_id?: number | null;
+      /** Id */
+      readonly id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly kind: "conversation";
+      /** Message Id */
+      readonly message_id: number;
+      /** View */
+      readonly view?: "companion" | null;
+    };
     /** ContinueList */
     readonly ContinueList: {
       /** Items */
       readonly items: readonly components["schemas"]["ContinueTarget"][];
+    };
+    /** ContinueReviewPlace */
+    readonly ContinueReviewPlace: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      readonly id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly kind: "review";
+      /** Revision */
+      readonly revision: number;
+      /**
+       * Section
+       * @enum {string}
+       */
+      readonly section:
+        "overview" | "recap" | "example" | "practice" | "checks";
     };
     /** ContinueTarget */
     readonly ContinueTarget: {
@@ -21483,9 +21483,7 @@ export interface components {
   pathItems: never;
 }
 export type SchemaAdmission = components["schemas"]["_Admission"];
-export type SchemaConversation = components["schemas"]["_Conversation"];
 export type SchemaOwnerAction = components["schemas"]["_OwnerAction"];
-export type SchemaReview = components["schemas"]["_Review"];
 export type SchemaSelection = components["schemas"]["_Selection"];
 export type SchemaAcceptedScope = components["schemas"]["AcceptedScope"];
 export type SchemaAccessLost = components["schemas"]["AccessLost"];
@@ -21671,7 +21669,11 @@ export type SchemaConnectSubagentRequest =
   components["schemas"]["ConnectSubagentRequest"];
 export type SchemaConnectWeKnoraRequest =
   components["schemas"]["ConnectWeKnoraRequest"];
+export type SchemaContinueConversationPlace =
+  components["schemas"]["ContinueConversationPlace"];
 export type SchemaContinueList = components["schemas"]["ContinueList"];
+export type SchemaContinueReviewPlace =
+  components["schemas"]["ContinueReviewPlace"];
 export type SchemaContinueTarget = components["schemas"]["ContinueTarget"];
 export type SchemaCreateBookRequest =
   components["schemas"]["CreateBookRequest"];
@@ -22068,7 +22070,7 @@ export type SchemaResumeBookRequest =
 export type SchemaResumeOccurrences =
   components["schemas"]["ResumeOccurrences"];
 export type SchemaRetainedSource = components["schemas"]["RetainedSource"];
-export type SchemaReview_2 = components["schemas"]["Review"];
+export type SchemaReview = components["schemas"]["Review"];
 export type SchemaReviewRequest = components["schemas"]["ReviewRequest"];
 export type SchemaReviewSettingsRequest =
   components["schemas"]["ReviewSettingsRequest"];
@@ -24830,8 +24832,8 @@ export interface operations {
     readonly requestBody: {
       readonly content: {
         readonly "application/json":
-          | components["schemas"]["_Conversation"]
-          | components["schemas"]["_Review"];
+          | components["schemas"]["ContinueConversationPlace"]
+          | components["schemas"]["ContinueReviewPlace"];
       };
     };
     readonly responses: {

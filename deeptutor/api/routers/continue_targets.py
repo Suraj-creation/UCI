@@ -34,7 +34,7 @@ class _Place(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class _Conversation(_Place):
+class ContinueConversationPlace(_Place):
     kind: Literal["conversation"]
     id: _SAFE_ID
     message_id: _POSITIVE
@@ -42,7 +42,7 @@ class _Conversation(_Place):
     view: Literal["companion"] | None = None
 
 
-class _Review(_Place):
+class ContinueReviewPlace(_Place):
     kind: Literal["review"]
     id: UUID
     revision: _POSITIVE
@@ -286,12 +286,12 @@ async def list_targets(request: Request, response: Response, payload=Depends(req
 @router.put("/place", status_code=204)
 async def keep_place(
     request: Request,
-    body: Annotated[_Conversation | _Review, Field(discriminator="kind")],
+    body: Annotated[ContinueConversationPlace | ContinueReviewPlace, Field(discriminator="kind")],
     payload=Depends(require_auth),
 ):
     _privacy(payload)
     places = _places()
-    if isinstance(body, _Conversation):
+    if isinstance(body, ContinueConversationPlace):
         store = get_session_store()
         row = await store.get_session(body.id)
         if not _is_conversation(row, current_workspace_id()) or not await _message_exists(

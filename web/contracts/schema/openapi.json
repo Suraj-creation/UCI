@@ -5142,6 +5142,61 @@
         "title": "ConnectWeKnoraRequest",
         "type": "object"
       },
+      "ContinueConversationPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 9007199254740991.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Id"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[\\w-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "conversation",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "Message Id",
+            "type": "integer"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "const": "companion",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "message_id"
+        ],
+        "title": "ContinueConversationPlace",
+        "type": "object"
+      },
       "ContinueList": {
         "properties": {
           "items": {
@@ -5156,6 +5211,46 @@
           "items"
         ],
         "title": "ContinueList",
+        "type": "object"
+      },
+      "ContinueReviewPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "review",
+            "title": "Kind",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "section": {
+            "enum": [
+              "overview",
+              "recap",
+              "example",
+              "practice",
+              "checks"
+            ],
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "revision",
+          "section"
+        ],
+        "title": "ContinueReviewPlace",
         "type": "object"
       },
       "ContinueTarget": {
@@ -22455,61 +22550,6 @@
         "title": "_Admission",
         "type": "object"
       },
-      "_Conversation": {
-        "additionalProperties": false,
-        "properties": {
-          "branch_id": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 9007199254740991.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Branch Id"
-          },
-          "id": {
-            "maxLength": 128,
-            "minLength": 1,
-            "pattern": "^[\\w-]+$",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "const": "conversation",
-            "title": "Kind",
-            "type": "string"
-          },
-          "message_id": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 9007199254740991.0,
-            "title": "Message Id",
-            "type": "integer"
-          },
-          "view": {
-            "anyOf": [
-              {
-                "const": "companion",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "View"
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "message_id"
-        ],
-        "title": "_Conversation",
-        "type": "object"
-      },
       "_OwnerAction": {
         "additionalProperties": false,
         "properties": {
@@ -22553,46 +22593,6 @@
           "action"
         ],
         "title": "_OwnerAction",
-        "type": "object"
-      },
-      "_Review": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "const": "review",
-            "title": "Kind",
-            "type": "string"
-          },
-          "revision": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 9007199254740991.0,
-            "title": "Revision",
-            "type": "integer"
-          },
-          "section": {
-            "enum": [
-              "overview",
-              "recap",
-              "example",
-              "practice",
-              "checks"
-            ],
-            "title": "Section",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "revision",
-          "section"
-        ],
-        "title": "_Review",
         "type": "object"
       },
       "_Selection": {
@@ -27754,17 +27754,17 @@
               "schema": {
                 "discriminator": {
                   "mapping": {
-                    "conversation": "#/components/schemas/_Conversation",
-                    "review": "#/components/schemas/_Review"
+                    "conversation": "#/components/schemas/ContinueConversationPlace",
+                    "review": "#/components/schemas/ContinueReviewPlace"
                   },
                   "propertyName": "kind"
                 },
                 "oneOf": [
                   {
-                    "$ref": "#/components/schemas/_Conversation"
+                    "$ref": "#/components/schemas/ContinueConversationPlace"
                   },
                   {
-                    "$ref": "#/components/schemas/_Review"
+                    "$ref": "#/components/schemas/ContinueReviewPlace"
                   }
                 ],
                 "title": "Body"
