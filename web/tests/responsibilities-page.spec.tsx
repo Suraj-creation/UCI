@@ -375,6 +375,11 @@ it('opens an explicit Coworker reference without a write or persisted draft and 
   const dialog = await screen.findByRole('dialog', { name: text('responsibilities.formTitle') })
   expect(window.location.search).toBe('?dt_workspace=ws_test')
   expect(within(dialog).getByText('Owner account alice')).toBeVisible()
+  expect(
+    within(dialog).getByText(text('responsibilities.trackingOnly')).compareDocumentPosition(
+      within(dialog).getByLabelText(text('responsibilities.titleLabel'))
+    ) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy()
   expect(within(dialog).getByText('The selected coworker reply')).toBeInTheDocument()
   expect(within(dialog).getByLabelText(text('responsibilities.outcomeLabel'))).toHaveValue('')
   expect(http.posts).toHaveLength(0)

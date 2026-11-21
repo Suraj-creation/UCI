@@ -1959,6 +1959,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   language,
   onCopyAssistantMessage,
   onRegenerateMessage,
+  onPrepareReview,
   canResendLastTurn = false,
   onResendLastTurn,
   onConfirmOutline,
@@ -1994,6 +1995,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   language?: string;
   onCopyAssistantMessage: CopyHandler;
   onRegenerateMessage: () => void;
+  onPrepareReview?: (messageId: number) => void;
   allowSourceChanges?: boolean;
   /** True when the last turn failed (not cancelled) and streaming has
    *  stopped. Drives the Resend affordance on the trailing assistant. */
@@ -2513,6 +2515,13 @@ export const ChatMessageList = memo(function ChatMessageList({
                         label={t("Regenerate")}
                         onClick={() => onRegenerateMessage()}
                       />
+                    )}
+                    {onPrepareReview && showActions && !terminalError && !stopped && typeof msg.id === "number" &&
+                      Number.isSafeInteger(msg.id) && msg.id > 0 && (
+                        <button type="button" onClick={() => onPrepareReview(msg.id!)}
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          {t("studyReview.replyPicker")}
+                        </button>
                     )}
                     {showResend && (
                       <RoughActionButton

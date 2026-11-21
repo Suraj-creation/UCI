@@ -69,6 +69,19 @@ COWORKER_WEB_CREATES = (
     "web/tests/responsibility-effect-diff.spec.tsx",
     "web/tests/responsibility-inbox.spec.tsx",
 )
+STUDY_REVIEW_WEB_CREATES = (
+    "web/features/study-review/ChatStudyReview.tsx",
+    "web/features/study-review/ReviewCards.tsx",
+    "web/features/study-review/ReviewDialog.tsx",
+    "web/features/study-review/StudyReviewInbox.tsx",
+    "web/features/study-review/StudyReviewResultPage.tsx",
+    "web/features/study-review/api.ts",
+    "web/features/study-review/model.ts",
+    "web/features/study-review/pending.ts",
+    "web/features/study-review/useStudyReview.ts",
+    "web/tests/e2e/study-review.audit.ts",
+    "web/tests/study-review.spec.tsx",
+)
 OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
 # Optional explicit browser location for hosts without the pinned Playwright build.
 BROWSER_KEYS = ["PW_CHROMIUM_PATH"]
@@ -277,6 +290,7 @@ def approved_creates():
             *N7_WEB_CREATES,
             *N8_WEB_CREATES,
             *COWORKER_WEB_CREATES,
+            *STUDY_REVIEW_WEB_CREATES,
         )
         if os.path.lexists(ROOT / path)
     ]
@@ -1215,6 +1229,7 @@ def browser(
     n7=False,
     n8=False,
     continuity=False,
+    study_review=False,
     companion_dev=False,
     packaged_browser=False,
 ):
@@ -1252,8 +1267,12 @@ def browser(
         raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
     # Only the explicit opt-in phase starts the separate companion fixture mode.
     fixture_args = ["--mode", "companion"] if companion else []
+    if study_review:
+        fixture_args.append("--study-review")
     projects = (
-        ("native-continuity",)
+        ("study-review-cross-device",)
+        if study_review
+        else ("native-continuity",)
         if continuity
         else ("n8-desktop", "n8-mobile")
         if n8
@@ -1405,7 +1424,7 @@ def browser(
             # already uses local fallbacks when the mock table is empty.
             offline_fonts = home / "offline-fonts.cjs"
             responses = {}
-            if packaged:
+            if packaged or study_review:
                 responses = {
                     "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap": "@font-face { font-family: 'Geist'; src: local('Arial'); }",
                     "https://fonts.googleapis.com/css2?family=Lora:wght@400..700&display=swap": "@font-face { font-family: 'Lora'; src: local('Georgia'); }",
@@ -1462,7 +1481,14 @@ def browser(
 
         wait_instance(frontend_base, fixture["instance"], backend, home, frontend)
         companion_routes = None
-        if companion_dev:
+        if study_review and not packaged:
+            scope = fixture["study_review"]["workspace"]
+            companion_routes = [
+                "/chat?dt_workspace=" + scope,
+                "/chat/evaluation-warmup?dt_workspace=" + scope,
+                "/responsibilities?view=inbox&filter=results&dt_workspace=" + scope,
+            ]
+        elif companion_dev:
             # Measure the handoff after the exact source and destination routes
             # compile. Warming /settings alone leaves its [section] route cold.
             scope = fixture["workspaces"][0]
@@ -1545,7 +1571,7 @@ def browser(
         report = json.loads(result.read_text(encoding="utf-8"))
         stats = report["stats"]
         print("Playwright", stats, "ready marker SHA256", ready, flush=True)
-        if companion:
+        if companion and not study_review:
             # Per-project counters the audit prints (never hidden): reloads, projection 503s, console errors.
             def counters(suite):
                 for spec in suite.get("specs", []):
@@ -1563,7 +1589,7 @@ def browser(
             for top in report["suites"]:
                 for name, values in counters(top):
                     print("Companion counters", name, json.dumps(values), flush=True)
-        required_journeys = 1 if continuity else 2
+        required_journeys = 1 if continuity or study_review else 2
         if (
             playwright.returncode
             or stats["expected"] != required_journeys
@@ -1651,7 +1677,15 @@ def browser(
         if (
             summary["outbound_attempts"]
             or summary["patches_restored"] is not True
-            or summary["engine_turns"] != COMPANION_TURNS_PER_PROJECT * len(projects)
+            or summary["engine_turns"]
+            != (1 if study_review else COMPANION_TURNS_PER_PROJECT * len(projects))
+            or (
+                study_review
+                and (
+                    summary["review_stages"] != ["draft", "verifying", "verified"]
+                    or summary["review_patch_restored"] is not True
+                )
+            )
         ):
             raise RuntimeError(f"Companion fixture summary rejected. Inspect {evidence}")
 
@@ -1860,6 +1894,7 @@ def main():
             "contracts",
             "browser",
             "companion-browser",
+            "study-review-browser",
             "handoff-browser",
             "accounting-browser",
             *HANDOFF_PHASES,
@@ -1881,7 +1916,7 @@ def main():
     p.add_argument(
         "--companion-dev",
         action="store_true",
-        help="Use Next development mode instead of the packaged companion browser runtime",
+        help="Use Next development mode instead of the packaged companion or study-review runtime",
     )
     p.add_argument(
         "--packaged-browser",
@@ -1891,8 +1926,8 @@ def main():
     a = p.parse_args()
     if a.check and a.phase != "contracts":
         p.error("--check applies to the contracts phase")
-    if a.companion_dev and a.phase != "companion-browser":
-        p.error("--companion-dev applies to the companion-browser phase")
+    if a.companion_dev and a.phase not in ("companion-browser", "study-review-browser"):
+        p.error("--companion-dev applies to companion-browser and study-review-browser")
     if a.packaged_browser and a.phase != "n6-browser":
         p.error("--packaged-browser applies to the n6-browser phase")
     python = qualified_interpreter(a.qualified_python)
@@ -1922,6 +1957,7 @@ def main():
             "http",
             "browser",
             "companion-browser",
+            "study-review-browser",
             "handoff-browser",
             "accounting-browser",
             "effects-browser",
@@ -2003,6 +2039,10 @@ def main():
             browser(python, env, home, n8=True)
         elif a.phase == "continuity-browser":
             browser(python, env, home, continuity=True)
+        elif a.phase == "study-review-browser":
+            browser(
+                python, env, home, companion=True, study_review=True, companion_dev=a.companion_dev
+            )
         else:
             browser(
                 python, env, home, a.phase == "companion-browser", companion_dev=a.companion_dev

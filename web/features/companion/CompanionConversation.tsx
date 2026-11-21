@@ -638,26 +638,6 @@ function Panel({
               </InlineAlert>
             ) : (
               <>
-                <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-                  {t("Conversation model")}
-                  <select
-                    className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm"
-                    value={choice ?? ""}
-                    onChange={(event) =>
-                      setEditor((prev) => ({
-                        ...prev,
-                        choice: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">{t("Choose a model")}</option>
-                    {access.options.map((row) => (
-                      <option key={pairId(row)} value={pairId(row)}>
-                        {row.model_name + " · " + row.profile_name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
                 {latest ? (
                   <div className="max-h-48 min-w-0 overflow-y-auto rounded-xl border border-border bg-muted/40 px-3 py-2">
                     <p className="whitespace-pre-wrap break-words text-sm leading-6">
@@ -709,6 +689,26 @@ function Panel({
                       }));
                     }}
                   />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
+                  {t("Conversation model")}
+                  <select
+                    className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm"
+                    value={choice ?? ""}
+                    onChange={(event) =>
+                      setEditor((prev) => ({
+                        ...prev,
+                        choice: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">{t("Choose a model")}</option>
+                    {access.options.map((row) => (
+                      <option key={pairId(row)} value={pairId(row)}>
+                        {row.model_name + " · " + row.profile_name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 {!access.companion.stt ? (
                   <p className="text-xs leading-5 text-muted-foreground">

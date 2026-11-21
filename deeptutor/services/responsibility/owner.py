@@ -221,6 +221,7 @@ class ResponsibilityOwner:
         self._native_enabled, self._access = native_enabled, access
         self._workers, self._reload = workers, reload
         self._mutex = threading.Lock()
+        self._study_review_ledger = None
         self._queue = queue.SimpleQueue()
         self._control_queue = queue.SimpleQueue()
         self._control_wake_queued = False
@@ -287,6 +288,35 @@ class ResponsibilityOwner:
     @property
     def u2_worker_incarnation(self):
         return self._incarnation if self._u2_binding is not None else None
+
+    def study_review_ledger(self):
+        """Own the fresh pilot store independently of historical fixture schemas."""
+        from .config import ProfileError, qualify_storage
+        from .ledger import inspect_sqlite_runtime
+        from .study_review_ledger import StudyReviewLedger
+
+        with self._mutex:
+            if self._closing:
+                raise OwnerError("owner_closed")
+            if self._study_review_ledger is None:
+                if self._reload or type(self._workers) is not int or self._workers != 1:
+                    raise ProfileError("unsupported_topology")
+                if not inspect_sqlite_runtime().version_admissible:
+                    raise ProfileError("unsupported_sqlite_runtime")
+                directory = qualify_storage(self._home)
+                database = directory / "study-reviews-v1.sqlite3"
+                paths = (database, *(directory / (database.name + suffix) for suffix in (
+                    "-wal", "-shm", "-journal",
+                )))
+                if any(
+                    path.is_symlink() or (
+                        os.name == "nt" and path.exists() and path.lstat().st_file_attributes & 0x400
+                    )
+                    for path in paths
+                ):
+                    raise ProfileError("unsupported_storage_path")
+                self._study_review_ledger = StudyReviewLedger(database)
+            return self._study_review_ledger
 
     async def start(self):
         with self._mutex:

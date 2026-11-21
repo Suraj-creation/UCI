@@ -29,6 +29,7 @@ from deeptutor.services.session.scope import store_scope
 from deeptutor.services.session.turn_runtime import TurnRuntimeManager
 
 from .service import TurnApplicationService
+from .study_review import StudyReviewService
 
 
 @dataclass(frozen=True, repr=False)
@@ -292,8 +293,9 @@ class ApplicationContainer:
         self.responsibility_access = NativeResponsibilityAccess()
         # Keep the original runtime home spelling for symlink/junction checks.
         configured_home = os.environ.get("DEEPTUTOR_HOME")
+        home = Path(configured_home).absolute() if configured_home else get_runtime_home()
         self.responsibility_owner = ResponsibilityOwner(
-            Path(configured_home).absolute() if configured_home else get_runtime_home(),
+            home,
             system.get("responsibility_lifecycle", {"mode": "off", "profile": None}),
             native_enabled=self.responsibility_access.enabled,
             workers=system.get("backend_workers", 1),
@@ -310,6 +312,10 @@ class ApplicationContainer:
         self.capability_registry.load_plugins()
         self.turn_engine = TurnEngine(self.capability_registry)
         self.store_provider = StoreProvider()
+        self.study_reviews = StudyReviewService(
+            home, self.responsibility_owner, self.responsibility_access,
+            self.store_provider, self.turn_engine,
+        )
         self.runtime_registry = RuntimeRegistry(coordinator, worker_id, self.turn_engine)
         self.turns = TurnApplicationService(
             self.store_provider,
@@ -353,6 +359,7 @@ class ApplicationContainer:
         self._started = True
 
     async def close(self) -> None:
+        await self.study_reviews.close()
         await self.responsibility_owner.close()
         if not self._started:
             return

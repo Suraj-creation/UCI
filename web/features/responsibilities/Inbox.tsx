@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { scopedUrl } from '@/lib/workspace-scope'
+import StudyReviewInbox from '@/features/study-review/StudyReviewInbox'
+import type { ReviewScope } from '@/features/study-review/model'
 import { Button, EmptyState, InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
 import { get, ReadFailure } from './api'
 import { bool, digest, fail, list, nonnegative, nullable, object, one, positive, target, text, utc } from './effectsValidation'
@@ -135,8 +137,8 @@ function subjectLink(item: Item, workspace: string) {
 }
 
 type InboxLifecycle = Pick<Lifecycle, 'cut' | 'readCurrent' | 'pending' | 'recover' | 'busy' | 'storageFailed'>
-export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', initialHistory = false }: {
-  gate: Qualified; lifecycle: InboxLifecycle; initialFilter?: Filter; initialHistory?: boolean
+export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', initialHistory = false, studyReviewScope }: {
+  gate: Qualified; lifecycle: InboxLifecycle; initialFilter?: Filter; initialHistory?: boolean; studyReviewScope?: ReviewScope | null
 }) {
   const { t, i18n } = useTranslation()
   const { owner, availability, current } = gate
@@ -289,7 +291,7 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
           {filters.map(option => (
             <Button key={option} variant={filter === option ? 'secondary' : 'ghost'} className="min-h-11 whitespace-normal"
               aria-pressed={filter === option} onClick={() => choose(option)}>
-              {t(prefix + option)}
+              {t(option === 'results' && studyReviewScope ? 'studyReview.ready' : prefix + option)}
             </Button>
           ))}
         </div>
@@ -301,6 +303,9 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
       </div>
       {pageChanged && (
         <InlineAlert>{t('responsibilitiesInbox.pageChanged')}</InlineAlert>
+      )}
+      {studyReviewScope && ((filter === 'results' && !history) || filter === 'reconciliation') && (
+        <StudyReviewInbox scope={studyReviewScope} filter={filter === 'results' ? 'ready' : 'commands'} />
       )}
       {filter === 'reconciliation' && lifecycle.pending.length > 0 && (
           <ul className="divide-y divide-border border-y border-border">

@@ -1,0 +1,81 @@
+import { scopedUrl } from '@/lib/workspace-scope'
+
+export type ReviewTarget = { id: string; revision: number }
+export type ReviewScope = { principal: string; workspace: string }
+export type ReviewStatus = 'queued' | 'working' | 'ready' | 'partial' | 'failed' | 'blocked' |
+  'stopping' | 'stop_not_confirmed' | 'cancelled' | 'completed' | 'accepted_partial' | 'withdrawn'
+
+export type ReviewMetadata = ReviewTarget & {
+  title: string | null
+  session_id: string | null
+  source_title: string | null
+  status: ReviewStatus
+  phase?: string | null
+  reason?: string | null
+  created_at: string | number
+  updated_at: string | number
+  older_source: boolean
+  source_revision?: string | null
+  branch_id?: number | null
+  message_ids?: number[]
+}
+
+export type SourceMessage = { id: number; role: 'user' | 'assistant'; text: string; created_at: number | null }
+export type ReviewSource = {
+  session_id: string; source_title: string; branch_id: number | null; messages: SourceMessage[]
+}
+export type SourceSelection = { session_id: string; branch_id?: number; message_ids: number[] }
+export type ReviewedSource = {
+  source_revision: string; title: string; source_title: string; criteria: string[]; message_count: number
+}
+export type ReviewAdmission = SourceSelection & {
+  source_revision: string; command_id: string; title: string; criteria: string[]
+}
+export type ReviewAction = 'complete' | 'accept_partial' | 'request_changes' | 'cancel' | 'retry'
+export type Citation = { message_id: number; quote: string }
+export type CitedText = { text: string; citations: Citation[] }
+export type ReviewResult = {
+  recap: CitedText[]
+  questions: { question: string; answer: string; citations: Citation[] }[]
+  worked_example: CitedText
+  checks: { criterion: string; status: 'met' | 'not_met' | 'unchecked'; detail: string }[]
+}
+export type ReviewDetail = ReviewMetadata & { result: ReviewResult | null }
+
+export function reviewHref(target: ReviewTarget, workspace: string): string {
+  const params = new URLSearchParams({ study_review: target.id, revision: String(target.revision) })
+  return scopedUrl('/responsibilities?' + params.toString(), workspace)
+}
+
+export function reviewTarget(query: Pick<URLSearchParams, 'get'>): ReviewTarget | null {
+  const id = query.get('study_review')
+  const rawRevision = query.get('revision') ?? ''
+  if (!id || !/^[A-Za-z0-9_-]{1,128}$/.test(id) || !/^[1-9]\d*$/.test(rawRevision)) return null
+  const revision = Number(rawRevision)
+  return Number.isSafeInteger(revision) ? { id, revision } : null
+}
+
+export function reviewInboxHref(workspace: string, filter: 'results' | 'reconciliation' = 'results') {
+  return scopedUrl('/responsibilities?view=inbox&filter=' + filter, workspace)
+}
+
+export function studyConversationHref(sessionId: string, workspace: string, messageId?: number) {
+  const path = '/chat/' + encodeURIComponent(sessionId)
+  return scopedUrl(messageId === undefined ? path : `${path}?study_message=${messageId}`, workspace)
+}
+
+export function selectedMessageIds(messages: readonly SourceMessage[], selection: readonly number[]) {
+  const remaining = new Set(selection)
+  return messages.filter(message => Number.isSafeInteger(message.id) && message.id > 0 && remaining.delete(message.id))
+    .map(message => message.id)
+}
+
+export function hasReviewResult(status: ReviewStatus) {
+  return status === 'ready' || status === 'partial' || status === 'completed' || status === 'accepted_partial'
+}
+
+export function asDate(value: number | string | null | undefined): Date | null {
+  if (value == null) return null
+  const date = new Date(typeof value === 'number' && value < 1e12 ? value * 1000 : value)
+  return Number.isNaN(date.getTime()) ? null : date
+}

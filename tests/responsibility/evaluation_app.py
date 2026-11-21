@@ -3,7 +3,7 @@
 import argparse
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import json
 import os
@@ -20,6 +20,10 @@ MODES = ("responsibility", "companion")
 COMPANION_PAIR = dict(profile_id="companion-eval", model_id="deterministic-v1")
 COMPANION_REPLY = (
     "Deterministic evaluation reply. A test-only engine produced this text, not a model."
+)
+STUDY_REVIEW_PROMPT = "What are the inputs and outputs of photosynthesis?"
+STUDY_REVIEW_REPLY = (
+    "Photosynthesis uses light energy to turn carbon dioxide and water into glucose and oxygen."
 )
 # Slice 2 handoff fixture: the two registered synthetic planner workers.
 HANDOFF_WORKERS = ("w_alpha", "w_beta")
@@ -52,6 +56,7 @@ def bootstrap(
     n6=False,
     n7=False,
     n8=False,
+    study_review=False,
 ):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
@@ -112,6 +117,29 @@ def bootstrap(
                     write_computer_file(home, marker, Path(os.environ["N8_TEST_CHROMIUM"]))
     if mode == "companion":
         fixture["companion"] = seed_companion(accounts[1]["uid"])
+    if study_review:
+        start = datetime.now(UTC)
+        private_file(
+            home / "data/system/aven/study-review-pilot.json",
+            dict(
+                version=1,
+                enabled=True,
+                starts_at=(start - timedelta(seconds=10)).isoformat(),
+                ends_at=(start + timedelta(hours=2)).isoformat(),
+                retention_days=7,
+                members=[
+                    dict(
+                        account_id=accounts[1]["uid"],
+                        workspace_id=workspaces[0],
+                        adult_confirmed=True,
+                        **COMPANION_PAIR,
+                    ),
+                ],
+            ),
+        )
+        fixture["study_review"] = dict(
+            workspace=workspaces[0], prompt=STUDY_REVIEW_PROMPT, reply=STUDY_REVIEW_REPLY
+        )
     with (home / "browser-fixture.json").open("x", encoding="utf-8") as output:
         json.dump(fixture, output)
     print("Synthetic native accounts and workspaces", marker["synthetic_uids"], workspaces)
@@ -504,6 +532,118 @@ class CompanionObservations:
                 engine_turns=self.engine_turns,
                 patches_restored=self.patches_restored,
             )
+
+
+class StudyReviewObservations(CompanionObservations):
+    def __init__(self):
+        super().__init__()
+        self.review_stages = []
+        self.review_patch_restored = None
+
+    def stage(self, value):
+        with self.lock:
+            self.review_stages.append(value)
+
+    def snapshot(self):
+        snapshot = super().snapshot()
+        with self.lock:
+            return dict(
+                snapshot,
+                review_stages=list(self.review_stages),
+                review_patch_restored=self.review_patch_restored,
+            )
+
+
+def study_review_completion(home, observations):
+    """Replace only the provider leaf while exercising both production passes."""
+    from deeptutor.services.llm.factory import CompletionReceipt
+
+    passages = (
+        ("What energy source powers photosynthesis?", "Light energy.", "light energy"),
+        ("Which gas does photosynthesis use?", "Carbon dioxide.", "carbon dioxide"),
+        ("Which other input does photosynthesis use?", "Water.", "water"),
+        ("What sugar does photosynthesis produce?", "Glucose.", "glucose"),
+        ("Which gas is released?", "Oxygen.", "oxygen"),
+    )
+
+    async def complete(_engine, selection, content, instructions):
+        try:
+            payload = json.loads(content)
+            verifying = "draft" in payload
+            expected = {"messages", "criteria", "note"} | ({"draft"} if verifying else set())
+            messages = payload["messages"]
+            criteria = payload["criteria"]
+            if (
+                selection != COMPANION_PAIR
+                or set(payload) != expected
+                or payload["note"] != ""
+                or not isinstance(criteria, list)
+                or not criteria
+                or not all(isinstance(criterion, str) and criterion for criterion in criteria)
+                or [(row["role"], row["text"]) for row in messages]
+                != [("user", STUDY_REVIEW_PROMPT), ("assistant", STUDY_REVIEW_REPLY)]
+                or any(
+                    set(row) != {"id", "role", "text", "created_at"}
+                    or type(row["id"]) is not int
+                    or row["id"] <= 0
+                    for row in messages
+                )
+                or messages[0]["id"] >= messages[1]["id"]
+            ):
+                raise ValueError
+            answer_id = messages[1]["id"]
+
+            def cite(quote):
+                return [dict(message_id=answer_id, quote=quote)]
+
+            draft = dict(
+                recap=[
+                    dict(
+                        text="Plants use light energy to make glucose and release oxygen.",
+                        citations=cite(STUDY_REVIEW_REPLY),
+                    )
+                ],
+                questions=[
+                    dict(question=question, answer=answer, citations=cite(quote))
+                    for question, answer, quote in passages
+                ],
+                worked_example=dict(
+                    text="Given light, water, and carbon dioxide, a plant can make glucose and oxygen.",
+                    citations=cite(STUDY_REVIEW_REPLY),
+                ),
+            )
+            if verifying:
+                if "Independently verify" not in instructions or payload["draft"] != draft:
+                    raise ValueError
+            elif "only the selected messages" not in instructions:
+                raise ValueError
+        except (TypeError, KeyError, IndexError, ValueError):
+            observations.stage("invalid_payload")
+            raise RuntimeError("The review fixture received an unexpected source payload") from None
+
+        if verifying:
+            observations.stage("verifying")
+            async with asyncio.timeout(50):
+                while not (home / "study-review-release").is_file():
+                    await asyncio.sleep(0.05)
+            result = dict(
+                source_supported=True,
+                checks=[
+                    dict(index=index, status="met", detail="Checked against the selected source.")
+                    for index, _ in enumerate(criteria)
+                ],
+            )
+            observations.stage("verified")
+        else:
+            result = draft
+            observations.stage("draft")
+        return CompletionReceipt(
+            content=json.dumps(result, ensure_ascii=False),
+            finish_reason="stop",
+            usage={"input_tokens": 150, "output_tokens": 100, "total_tokens": 250},
+        )
+
+    return complete
 
 
 def deny_outbound(observations):
@@ -994,8 +1134,9 @@ def fault_listener_class(home, observations, *, u2=False):
 class CompanionEngine:
     """Test-only TurnEngine leaf: one deterministic CONTENT, then DONE."""
 
-    def __init__(self, observations):
+    def __init__(self, observations, reply=COMPANION_REPLY):
         self.observations = observations
+        self.reply = reply
 
     async def execute(self, context):
         from deeptutor.core.stream import StreamEvent, StreamEventType
@@ -1004,7 +1145,7 @@ class CompanionEngine:
             self.observations.engine_turns += 1
         yield StreamEvent(
             type=StreamEventType.CONTENT,
-            content=COMPANION_REPLY,
+            content=self.reply,
             source="chat",
             metadata={"call_kind": "llm_final_response"},
         )
@@ -1071,6 +1212,7 @@ def make_app(
     n6=False,
     n7=False,
     n8=False,
+    study_review=False,
 ):
     import sqlite3
 
@@ -1136,6 +1278,7 @@ def make_app(
 
     container = SimpleNamespace(responsibility_owner=owner, responsibility_access=access)
     registry = None
+    review_provider = None
     if handoff:
         worker_methods = {
             name: getattr(SQLiteLedger, name) for name in ("worker_execute", "worker_renew_check")
@@ -1174,11 +1317,32 @@ def make_app(
         from deeptutor.runtime.coordination import MemoryCoordinator
 
         coordinator = MemoryCoordinator()
-        registry = RuntimeRegistry(
-            coordinator, "companion-eval", turn_engine=CompanionEngine(observations)
+        store_provider = StoreProvider()
+        engine = CompanionEngine(
+            observations, STUDY_REVIEW_REPLY if study_review else COMPANION_REPLY
         )
-        container.turns = TurnApplicationService(StoreProvider(), registry, coordinator)
+        registry = RuntimeRegistry(coordinator, "companion-eval", turn_engine=engine)
+        container.turns = TurnApplicationService(store_provider, registry, coordinator)
         container.coordinator = coordinator
+        if study_review:
+            from unittest.mock import patch
+
+            from deeptutor.api.routers import study_reviews
+            from deeptutor.app.study_review import StudyReviewService
+            from deeptutor.runtime.turn_engine import TurnEngine, get_turn_engine
+
+            fixture = json.loads((home / "browser-fixture.json").read_text(encoding="utf-8"))
+            review_account = fixture["alice"]["uid"]
+            review_workspace = fixture["study_review"]["workspace"]
+            container.study_reviews = StudyReviewService(
+                home, owner, access, store_provider, get_turn_engine()
+            )
+            original_review_provider = TurnEngine.complete_private_study_review
+            review_provider = patch.object(
+                TurnEngine,
+                "complete_private_study_review",
+                study_review_completion(home, observations),
+            )
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -1232,6 +1396,26 @@ def make_app(
                 _Pipe.open = observed_open
                 SandboxJob.clean = cut_cleanup
             await owner.start()
+            if study_review:
+                reviews = container.study_reviews
+                profile = reviews.profile()
+                member = profile.member(review_account, review_workspace) if profile else None
+                if (
+                    not profile
+                    or not profile.active()
+                    or profile.retention_days != 7
+                    or len(profile.members) != 1
+                    or not member
+                    or member.selection() != COMPANION_PAIR
+                ):
+                    raise RuntimeError(
+                        "The review evaluation pilot profile was not seeded correctly"
+                    )
+                with access.current_account(review_account, review_workspace, write=True):
+                    reviews.assert_model(member.selection())
+                    reviews.ledger()
+                review_provider.start()
+                reviews.start()
             if effects and not owner.effects_enabled:
                 print("Effects fixture unavailable", owner._reason, flush=True)
             if effects and owner.effects_enabled:
@@ -1263,11 +1447,20 @@ def make_app(
             streams.close()
             closed = False
             try:
-                await owner.close()
+                try:
+                    if study_review:
+                        await container.study_reviews.close()
+                finally:
+                    await owner.close()
                 closed = True
                 if handoff:
                     observations.note("lifecycle", "owner_closed")
             finally:
+                if review_provider is not None:
+                    review_provider.stop()
+                    observations.review_patch_restored = (
+                        TurnEngine.complete_private_study_review is original_review_provider
+                    )
                 if close_effects_faults is not None:
                     close_effects_faults()
                 if original_computer_open is not None:
@@ -1336,10 +1529,19 @@ def make_app(
         app.include_router(sessions.router, prefix="/api/sessions", dependencies=guarded)
         app.include_router(voice.router, prefix="/api/voice", dependencies=guarded)
         app.include_router(unified_ws.router)
+        if study_review:
+            app.include_router(study_reviews.router)
 
         @app.get("/api/evaluation-companion")
         def companion_state():
-            return observations.snapshot()
+            snapshot = observations.snapshot()
+            if study_review:
+                with access.current_account(review_account, review_workspace, write=False):
+                    rows = container.study_reviews.ledger().list(
+                        review_account, review_workspace, ready_only=True
+                    )
+                snapshot["ready_reviews"] = sum(row["status"] == "ready" for row in rows)
+            return snapshot
 
     @app.get("/api/evaluation-instance")
     def instance():
@@ -1399,6 +1601,7 @@ async def serve(
     n6=False,
     n7=False,
     n8=False,
+    study_review=False,
 ):
     import uvicorn
 
@@ -1407,7 +1610,7 @@ async def serve(
     observations = None
     profile_cleanup = None
     if mode == "companion":
-        observations = CompanionObservations()
+        observations = StudyReviewObservations() if study_review else CompanionObservations()
         deny_outbound(observations)
     elif handoff:
         # As the companion fixture: refuse and count outbound connections; also
@@ -1419,7 +1622,7 @@ async def serve(
         )
     # The default fixture is built exactly as before.
     if mode == "companion":
-        app = make_app(home, mode, observations)
+        app = make_app(home, mode, observations, study_review=study_review)
     elif handoff:
         app = make_app(
             home,
@@ -1485,6 +1688,7 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=["bootstrap", "serve"])
     parser.add_argument("--port", type=int)
     parser.add_argument("--mode", choices=MODES, default="responsibility")
+    parser.add_argument("--study-review", action="store_true")
     # Slice 2: a version 2 store (registration before the first start) and its listener.
     parser.add_argument("--handoff", action="store_true")
     parser.add_argument("--listener-port", type=int)
@@ -1497,6 +1701,8 @@ if __name__ == "__main__":
     parser.add_argument("--n7", action="store_true")
     parser.add_argument("--n8", action="store_true")
     args = parser.parse_args()
+    if args.study_review and args.mode != "companion":
+        parser.error("--study-review applies to the companion mode")
     if args.n8:
         args.n7 = True
     if args.n7:
@@ -1536,7 +1742,7 @@ if __name__ == "__main__":
         elif args.handoff:
             bootstrap(home, args.mode, args.listener_port)
         else:
-            bootstrap(home, args.mode)
+            bootstrap(home, args.mode, study_review=args.study_review)
     elif args.handoff:
         asyncio.run(
             serve(
@@ -1552,4 +1758,4 @@ if __name__ == "__main__":
             )
         )
     else:
-        asyncio.run(serve(home, args.port, args.mode))
+        asyncio.run(serve(home, args.port, args.mode, study_review=args.study_review))

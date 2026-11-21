@@ -4,6 +4,8 @@
 
 ## Recommended order and why it changed
 
+The [implementation plan](coworker-implementation-plan.md) maps the release sequence to the current code and verification checkpoints. It also records the remaining Paper artboards.
+
 The previous hypothesis for the first milestone holds: a user selects one learning session, accepts a private study review, and receives a verified outcome that survives an interruption and resumes on another browser. The code trace and the review change four things about how to get there.
 
 1. **The first milestone is larger than it looked.** Acceptance saves tracking scope only. Every work tool depends on that non-executing state. Routines, memory and the worksheet run only in the test harness. Learners are excluded. So Milestone 1 needs an execution policy, server-only run transitions, a run executor, a pinned source, a result document, owner closure, persisted origin and resume targets, and a durable pilot profile ([gap §1.3](agent-capability-gap-analysis.md#13-what-has-to-change-for-a-learners-own-outcome-to-run-and-complete)). It stays first because every later milestone reuses these pieces.
@@ -33,7 +35,7 @@ The previous hypothesis for the first milestone holds: a user selects one learni
 - Verify whether the admin’s `PUT /settings` applies to other users. If it doesn’t, make deployment-wide settings actually global, or change the label.
 - Tests: denial on both the message route and the consultation tool in multi-user mode, process-tree stop with a grandchild, timeout, ephemeral resume refusal, settings scope across users.
 
-**Rollback:** a deployment setting that re-enables shared-host execution explicitly, with a warning naming the shared identity. It defaults off in multi-user mode.
+**Rollback:** retain the shared-host refusal. A future qualified runner needs its own enable and disable control, including access and stop verification.
 
 ## Milestone 1 — A private study review that finishes and follows you
 

@@ -1,0 +1,85 @@
+import { scopedUrl } from '@/lib/workspace-scope'
+import { apiFetch } from '@/shared/api/client'
+import type {
+  ReviewAction, ReviewAdmission, ReviewDetail, ReviewMetadata, ReviewedSource, ReviewSource, ReviewTarget, SourceSelection,
+} from './model'
+
+export class StudyReviewHttpError extends Error {
+  constructor(readonly status: number, readonly code?: string) {
+    super(`Study review request failed (${status})`)
+  }
+}
+
+export function studyReviewDenied(error: unknown) {
+  return error instanceof StudyReviewHttpError && [401, 403, 404].includes(error.status)
+}
+
+async function fetchReview(workspace: string, path: string, signal: AbortSignal, data?: object) {
+  const response = await apiFetch(scopedUrl('/api/study-reviews' + path, workspace), {
+    credentials: 'include', cache: 'no-store', skipAuthRedirect: true, signal,
+    ...(data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}),
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => null)
+    const code = typeof error?.detail?.code === 'string' ? error.detail.code : undefined
+    throw new StudyReviewHttpError(response.status, code)
+  }
+  return response
+}
+
+async function json<T>(workspace: string, path: string, signal: AbortSignal, data?: object): Promise<T> {
+  return (await fetchReview(workspace, path, signal, data)).json()
+}
+
+export async function reviewEnabled(workspace: string, signal: AbortSignal) {
+  const status = await json<{enabled: boolean; can_prepare?: boolean}>(workspace, '/availability', signal)
+  return { enabled: status.enabled === true, canPrepare: status.enabled === true && status.can_prepare !== false }
+}
+
+export async function readReviewSource(workspace: string, sessionId: string, branchId: number | undefined, signal: AbortSignal) {
+  const query = new URLSearchParams({ session_id: sessionId })
+  if (branchId !== undefined) query.set('branch_id', String(branchId))
+  const source = await json<ReviewSource>(workspace, '/source?' + query.toString(), signal)
+  if (source.session_id !== sessionId || !Array.isArray(source.messages)) throw new StudyReviewHttpError(404)
+  return source
+}
+
+export function previewStudyReview(workspace: string, source: SourceSelection, signal: AbortSignal) {
+  return json<ReviewedSource>(workspace, '/preview', signal, source)
+}
+
+export function admitStudyReview(workspace: string, command: ReviewAdmission, signal: AbortSignal) {
+  return json<ReviewMetadata>(workspace, '', signal, command)
+}
+
+export async function listStudyReviews(workspace: string, query: { sessionId: string } | 'ready' | 'commands', signal: AbortSignal) {
+  const path = query === 'ready' ? '?ready_only=true' : query === 'commands' ? '/commands'
+    : '?' + new URLSearchParams({ session_id: query.sessionId }).toString()
+  const response = await json<{items: ReviewMetadata[]}>(workspace, path, signal)
+  if (!Array.isArray(response.items)) throw new Error('Invalid study review list')
+  return typeof query === 'object' ? response.items.filter(item => item.session_id === query.sessionId) : response.items
+}
+
+export function checkReviewCommand(workspace: string, commandId: string, signal: AbortSignal) {
+  return json<ReviewMetadata>(workspace, '/commands/' + encodeURIComponent(commandId), signal)
+}
+
+function reviewPath(target: ReviewTarget, suffix = '') {
+  return '/' + encodeURIComponent(target.id) + suffix + '?revision=' + target.revision
+}
+
+export async function readStudyReview(workspace: string, target: ReviewTarget, signal: AbortSignal) {
+  const detail = await json<ReviewDetail>(workspace, reviewPath(target), signal)
+  if (detail.id !== target.id || detail.revision !== target.revision) throw new StudyReviewHttpError(404)
+  return detail
+}
+
+export function submitReviewAction(workspace: string, target: ReviewTarget, action: ReviewAction, signal: AbortSignal, note?: string) {
+  return json<ReviewMetadata>(workspace, '/' + encodeURIComponent(target.id) + '/action', signal, {
+    revision: target.revision, action, ...(note ? { note } : {}),
+  })
+}
+
+export async function downloadStudyReview(workspace: string, target: ReviewTarget, signal: AbortSignal) {
+  return (await fetchReview(workspace, reviewPath(target, '/download'), signal)).blob()
+}

@@ -1,0 +1,327 @@
+from __future__ import annotations
+
+import asyncio
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+import json
+from types import SimpleNamespace
+from uuid import uuid4
+
+from fastapi import FastAPI
+import httpx
+import pytest
+
+from deeptutor.runtime.turn_engine import TurnEngine
+
+pytestmark = pytest.mark.asyncio
+
+
+async def test_private_completion_resolves_pinned_model_without_chat_tools(monkeypatch):
+    from deeptutor.services.llm import factory
+    from deeptutor.services.model_selection import runtime
+    from deeptutor.services.session.turns import model_selection
+
+    selection = {"profile_id": "pilot-provider", "model_id": "pilot-model"}
+    config = object()
+    calls = []
+    monkeypatch.setattr(model_selection, "resolve_turn_model_selection", lambda value: value)
+    monkeypatch.setattr(runtime, "resolve_llm_config_for_selection", lambda value: config)
+
+    async def complete(resolved, prompt, **kwargs):
+        calls.append((resolved, prompt, kwargs))
+        return SimpleNamespace(content="{}", finish_reason="stop", usage={})
+
+    monkeypatch.setattr(factory, "complete_with_config_receipt", complete)
+
+    response = await TurnEngine().complete_private_study_review(
+        selection, "Selected text only", "Write a source-grounded review"
+    )
+
+    assert response.content == "{}"
+    assert calls == [
+        (
+            config,
+            "Selected text only",
+            {
+                "system_prompt": "Write a source-grounded review",
+                "max_retries": 0,
+                "max_tokens": 3072,
+                "allow_image_fallback": False,
+            },
+        )
+    ]
+
+
+@pytest.fixture
+def execution(tmp_path, monkeypatch):
+    from deeptutor.app.study_review import StudyReviewService
+    from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
+
+    profile_path = tmp_path / "data/system/aven/study-review-pilot.json"
+    profile_path.parent.mkdir(parents=True)
+    now = datetime.now(timezone.utc)
+    selection = {"profile_id": "pilot", "model_id": "qualified"}
+    profile = {
+        "version": 1,
+        "enabled": True,
+        "starts_at": (now - timedelta(hours=1)).isoformat(),
+        "ends_at": (now + timedelta(hours=1)).isoformat(),
+        "retention_days": 7,
+        "members": [
+            {
+                "account_id": "adult",
+                "workspace_id": "",
+                "adult_confirmed": True,
+                **selection,
+            }
+        ],
+    }
+    profile_path.write_text(json.dumps(profile), encoding="utf-8")
+    ledger = StudyReviewLedger(profile_path.with_suffix(".sqlite3"))
+
+    class Access:
+        @contextmanager
+        def current_account(self, owner, workspace, *, write):
+            assert (owner, workspace) == ("adult", "") and write
+            yield
+
+    service = StudyReviewService(
+        tmp_path,
+        SimpleNamespace(study_review_ledger=lambda: ledger),
+        Access(),
+        None,
+        None,
+    )
+    source = {
+        "session_id": "chat-1",
+        "source_title": "Plant Biology",
+        "message_ids": [5],
+        "branch_id": 5,
+        "digest": "c" * 64,
+        "older_source": False,
+        "messages": [
+            {
+                "id": 5,
+                "role": "assistant",
+                "text": "Chlorophyll absorbs light.",
+                "created_at": 1,
+            }
+        ],
+    }
+
+    async def read_source(workspace, session_id, **options):
+        assert (workspace, session_id) == ("", "chat-1")
+        assert options["message_ids"] == [5]
+        return source
+
+    monkeypatch.setattr(service, "source", read_source)
+    monkeypatch.setattr(service, "assert_model", lambda _: None)
+    review = ledger.admit(
+        "adult",
+        "",
+        "7e2dfbbc-94da-4ce9-8d5b-824b8241326c",
+        {
+            key: source[key]
+            for key in ("session_id", "source_title", "message_ids", "branch_id", "digest")
+        },
+        "Review Plant Biology",
+        ["Explain the concept"],
+        selection,
+        retention_seconds=604800,
+    )
+    return service, ledger, review, source, profile_path, profile
+
+
+def _draft(message_id=5):
+    cite = [{"message_id": message_id, "quote": "Chlorophyll absorbs light."}]
+    return {
+        "recap": [{"text": "Chlorophyll absorbs light.", "citations": cite}],
+        "worked_example": {
+            "text": "For example, light is absorbed by chlorophyll.",
+            "citations": cite,
+        },
+        "questions": [
+            {
+                "question": f"Explain light absorption ({n}).",
+                "answer": "Chlorophyll.",
+                "citations": cite,
+            }
+            for n in range(5)
+        ],
+    }
+
+
+def _receipt(value):
+    return SimpleNamespace(
+        content=json.dumps(value), finish_reason="stop", usage={"output_tokens": 10}
+    )
+
+
+async def test_executor_checks_two_passes_and_projects_only_the_saved_revision(execution):
+    service, ledger, review, *_ = execution
+    calls = []
+
+    async def complete(selection, text, instructions):
+        payload = json.loads(text)
+        calls.append(payload)
+        assert [row["id"] for row in payload["messages"]] == [5]
+        if "draft" not in payload:
+            return _receipt(_draft())
+        return _receipt(
+            {
+                "source_supported": True,
+                "checks": [{"index": 0, "status": "met", "detail": "The source explains it."}],
+            }
+        )
+
+    service.engine = SimpleNamespace(complete_private_study_review=complete)
+    await service._work(ledger.claim({("adult", "")}), ledger)
+
+    saved = ledger.get("adult", "", review["id"], 1)
+    assert saved["status"] == "ready"
+    assert len(calls) == 2
+    assert saved["result"]["usage"]["draft"]["output_tokens"] == 10
+    projected = await service.project(saved, detail=True)
+    assert projected["revision"] == 1 and len(projected["result"]["questions"]) == 5
+    assert "usage" not in projected["result"] and "draft" not in projected
+    assert ledger.list("adult", "", session_id="chat-1")[0]["id"] == review["id"]
+    assert ledger.list("adult", "", ready_only=True)[0]["revision"] == 1
+
+
+async def test_revocation_during_verification_prevents_publication(execution):
+    service, ledger, review, _, profile_path, profile = execution
+    verifying = asyncio.Event()
+    release = asyncio.Event()
+
+    async def complete(selection, text, instructions):
+        if "draft" not in json.loads(text):
+            return _receipt(_draft())
+        verifying.set()
+        await release.wait()
+        return _receipt(
+            {
+                "source_supported": True,
+                "checks": [{"index": 0, "status": "met", "detail": "Checked."}],
+            }
+        )
+
+    service.engine = SimpleNamespace(complete_private_study_review=complete)
+    task = asyncio.create_task(service._work(ledger.claim({("adult", "")}), ledger))
+    try:
+        await asyncio.wait_for(verifying.wait(), 3)
+        profile_path.write_text(json.dumps({**profile, "members": []}), encoding="utf-8")
+    finally:
+        release.set()
+        await task
+    saved = ledger.get("adult", "", review["id"], 1)
+    assert saved["status"] == "blocked" and saved["result"] is None
+    assert not ledger.list("adult", "", ready_only=True)
+
+
+async def test_unselected_citation_fails_without_calling_verifier(execution):
+    service, ledger, review, *_ = execution
+    calls = []
+
+    async def complete(selection, text, instructions):
+        calls.append(text)
+        return _receipt(_draft(message_id=18))
+
+    service.engine = SimpleNamespace(complete_private_study_review=complete)
+    await service._work(ledger.claim({("adult", "")}), ledger)
+    saved = ledger.get("adult", "", review["id"], 1)
+    assert saved["status"] == "failed" and saved["result"] is None
+    assert len(calls) == 1
+
+
+async def test_revoked_scope_after_source_read_never_reaches_provider(execution, monkeypatch):
+    service, ledger, review, source, profile_path, profile = execution
+    calls = []
+
+    async def read_source(*args, **kwargs):
+        profile_path.write_text(json.dumps({**profile, "members": []}), encoding="utf-8")
+        return source
+
+    async def complete(*args):
+        calls.append(args)
+        return _receipt(_draft())
+
+    monkeypatch.setattr(service, "source", read_source)
+    service.engine = SimpleNamespace(complete_private_study_review=complete)
+    await service._work(ledger.claim({("adult", "")}), ledger)
+    saved = ledger.get("adult", "", review["id"], 1)
+    assert saved["status"] == "blocked" and not calls
+
+
+async def test_api_replays_one_original_and_refuses_a_foreign_reader(execution, monkeypatch):
+    from deeptutor.api.routers import study_reviews
+
+    service, _, _, _, _, _ = execution
+
+    @contextmanager
+    def current(proof, *, write):
+        yield SimpleNamespace(archived=False)
+
+    monkeypatch.setattr(service.access, "current", current, raising=False)
+    monkeypatch.setattr(
+        study_reviews,
+        "_capture",
+        lambda request, _: SimpleNamespace(
+            principal_id=request.headers["X-Fixture-Actor"],
+            workspace_id="",
+        ),
+    )
+    app = FastAPI()
+    app.state.application_container = SimpleNamespace(study_reviews=service)
+    app.dependency_overrides[study_reviews.require_auth] = lambda: None
+    app.include_router(study_reviews.router)
+    path = "/api/study-reviews"
+    command = str(uuid4())
+    selected = {"session_id": "chat-1", "branch_id": 9, "message_ids": [5]}
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        headers={"X-Fixture-Actor": "adult"},
+    ) as client:
+        unknown = await client.get(path + "/commands/" + command)
+        assert unknown.status_code == 404
+        assert unknown.json()["detail"]["code"] == "receipt_missing"
+
+        preview = await client.post(path + "/preview", json=selected)
+        assert preview.status_code == 200 and preview.json()["message_count"] == 1
+        body = {
+            **selected,
+            "command_id": command,
+            "source_revision": preview.json()["source_revision"],
+            "title": preview.json()["title"],
+            "criteria": preview.json()["criteria"],
+        }
+        first = await client.post(path, json=body)
+        replay = await client.post(path, json=body)
+        assert first.status_code == replay.status_code == 201
+        assert first.json() == replay.json()
+        assert first.headers["Cache-Control"] == "private, no-store"
+        recovered = await client.get(path + "/commands/" + command)
+        assert recovered.json()["id"] == first.json()["id"]
+        assert recovered.json()["revision"] == 1
+        conflict = await client.post(path, json={**body, "title": "A changed title"})
+        assert conflict.status_code == 409
+        detail = path + "/" + first.json()["id"] + "?revision=1"
+        authorized = await client.get(detail)
+        assert authorized.json()["branch_id"] == 5
+        assert authorized.json()["source_revision"] == body["source_revision"]
+        foreign = await client.get(detail, headers={"X-Fixture-Actor": "other"})
+        assert foreign.status_code == 404 and first.json()["title"] not in foreign.text
+
+        async def unreadable(*args, **kwargs):
+            raise study_reviews.StudySourceUnavailable("unavailable")
+
+        monkeypatch.setattr(service, "source", unreadable)
+        cancel_id = str(uuid4())
+        cancelled = await client.post(
+            path + "/" + first.json()["id"] + "/action",
+            json={"revision": 1, "action": "cancel", "command_id": cancel_id},
+        )
+        assert cancelled.status_code == 200 and cancelled.json()["status"] == "cancelled"
+        assert first.json()["title"] not in cancelled.text
+        recovery = await client.get(path + "/commands/" + cancel_id)
+        assert recovery.json() == cancelled.json()

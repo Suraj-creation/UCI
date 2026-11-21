@@ -137,6 +137,7 @@ async def lifespan(app: FastAPI):
                 app.state.ready = False
                 await _close_worker_listener(app)
                 streams.close()
+                await application_container.study_reviews.close()
                 await application_container.responsibility_owner.close()
     except BaseException:
         # Includes startup failures after acquiring the native owner lock.
@@ -180,6 +181,7 @@ async def _running_application(app: FastAPI, application_container):
         emit_task_event=get_task_stream_manager().emit,
     )
     migration_reports = await application_container.run_startup_data_migrations()
+    application_container.study_reviews.start()
     legacy_reports = migration_reports["legacy_chat"]
     migrated_reports = [report for report in legacy_reports if report.get("source_hash")]
     if migrated_reports:
@@ -621,6 +623,7 @@ from deeptutor.api.routers import (
     responsibility_memory,
     responsibility_occurrences,
     responsibility_u2,
+    study_reviews,
     sessions,
     settings,
     skills,
@@ -648,6 +651,7 @@ app.include_router(responsibility_memory.router)
 app.include_router(responsibility_computer.router)
 app.include_router(responsibility_occurrences.router)
 app.include_router(responsibility_u2.router)
+app.include_router(study_reviews.router)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(outputs.router, prefix="/files/outputs", tags=["outputs"])
 app.include_router(

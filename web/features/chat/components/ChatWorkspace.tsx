@@ -11,6 +11,8 @@ import { watchingRoute } from "@/lib/learning-routes";
 import { useChatWorkspaces } from "@/hooks/useChatWorkspaces";
 import { useComposerResources } from "@/hooks/useComposerResources";
 import { useWorkspaceBinding } from "@/hooks/useWorkspaceBinding";
+import { useStudyReviewAvailability } from "@/features/study-review/useStudyReview";
+import type { ReviewLaunch } from "@/features/study-review/ChatStudyReview";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
@@ -33,6 +35,7 @@ import { waitForReplyLanguageSave } from "@/features/chat/controllers/reply-lang
 
 import {
   AlertCircle,
+  ClipboardCheck,
   GraduationCap,
   NotebookPen,
   PenLine,
@@ -291,6 +294,8 @@ function subscribeRecoveryPrincipal(listener: () => void) {
   return () => window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, listener);
 }
 
+const ChatStudyReview = dynamic(() => import("@/features/study-review/ChatStudyReview"), { ssr: false });
+
 export default function ChatWorkspace() {
   const account = useSyncExternalStore(subscribeRecoveryPrincipal, recoveryAccountRevision, () => 0);
   return <AccountChatWorkspace key={account} />;
@@ -311,6 +316,10 @@ function AccountChatWorkspace() {
   const { router, sessionId: sessionIdParam } = useChatRouteSession();
   const searchParams = useSearchParams();
   const requestedWorkspaceId = searchParams.get("dt_workspace") ?? searchParams.get("workspace") ?? null;
+  const reviewWorkspace = requestedWorkspaceId ?? "";
+  const reviewScope = useStudyReviewAvailability(reviewWorkspace);
+  const [reviewLaunch, setReviewLaunch] = useState<(ReviewLaunch & { sessionId: string; workspace: string }) | null>(null);
+  const closeReview = useCallback(() => setReviewLaunch(null), []);
   const { t } = useTranslation();
   const {
     capabilities,
@@ -1388,6 +1397,35 @@ function AccountChatWorkspace() {
       : state.sessionId === sessionIdParam && !sessionLoadFailed)
       ? routeSelection.key
       : null;
+  const reviewSession = routeReadyKey && sessionIdParam && (state.workspaceId ?? "") === reviewWorkspace && reviewScope
+    ? sessionIdParam : null;
+  const reviewBranchId = visibleMessageIds.filter(id => Number.isSafeInteger(id) && id > 0).at(-1);
+  const canStartReview = !!reviewScope?.canPrepare && !!reviewSession && !state.isStreaming && !quiet.active;
+  const lastReviewReply = useMemo(() => {
+    if (!canStartReview) return undefined;
+    const visible = new Set(visibleMessageIds);
+    return state.messages.filter(message => message.role === "assistant" && message.content.trim() &&
+      typeof message.id === "number" && Number.isSafeInteger(message.id) && message.id > 0 && visible.has(message.id) &&
+      !["failed", "cancelled", "rejected"].includes(message.turnStatus ?? "") &&
+      !message.events?.some(event => event.type === "error" && event.stage === "turn_terminal")).at(-1)?.id;
+  }, [canStartReview, state.messages, visibleMessageIds]);
+  if (reviewLaunch && (reviewLaunch.sessionId !== sessionIdParam || reviewLaunch.workspace !== reviewWorkspace ||
+    (reviewBranchId !== undefined && reviewLaunch.branchId !== reviewBranchId))) setReviewLaunch(null);
+  const openStudyReview = useCallback((messageId: number) => {
+    if (reviewSession && reviewScope?.canPrepare) {
+      setReviewLaunch({ sessionId: reviewSession, workspace: reviewWorkspace, branchId: reviewBranchId, messageId });
+    }
+  }, [reviewBranchId, reviewScope, reviewSession, reviewWorkspace]);
+  const reviewMessageAnchor = searchParams.get("study_message");
+  useEffect(() => {
+    if (!routeReadyKey || !transcriptReady || !reviewMessageAnchor || !/^[1-9]\d*$/.test(reviewMessageAnchor)) return;
+    const node = messagesContainerRef.current?.querySelector<HTMLElement>(`[data-chat-message-id="${reviewMessageAnchor}"]`);
+    if (!node) return;
+    shouldAutoScrollRef.current = false;
+    node.tabIndex = -1;
+    node.focus({ preventScroll: true });
+    node.scrollIntoView?.({ block: "center" });
+  }, [routeReadyKey, transcriptReady, reviewMessageAnchor, messagesContainerRef, shouldAutoScrollRef]);
   useLayoutEffect(() => {
     if (!routeReadyKey) return;
     const pathname = window.location.pathname;
@@ -2864,6 +2902,14 @@ function AccountChatWorkspace() {
               </div>
             </div>
             <div className="flex w-full flex-1 min-h-0 flex-col">
+              {lastReviewReply !== undefined && (
+                <div className="mx-auto flex w-full max-w-[960px] justify-end px-6">
+                  <button type="button" onClick={() => openStudyReview(lastReviewReply)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <ClipboardCheck size={17} aria-hidden />{t("studyReview.openPicker")}
+                  </button>
+                </div>
+              )}
               {quiet.active ? (
                 <QuietLessonPlayer
                   snapshot={quiet.snapshot}
@@ -2964,6 +3010,7 @@ function AccountChatWorkspace() {
                         language={state.language}
                         onCopyAssistantMessage={copyAssistantMessage}
                         onRegenerateMessage={handleRegenerateMessage}
+                        onPrepareReview={canStartReview ? openStudyReview : undefined}
                         allowSourceChanges={!quiet.active}
                         canResendLastTurn={state.lastTurnFailed && !quiet.active}
                         onResendLastTurn={quiet.active ? undefined : handleResendMessage}
@@ -3010,6 +3057,10 @@ function AccountChatWorkspace() {
                           knowledgeBasesLoaded ? kbDisplayNames : undefined
                         }
                       />
+                      {reviewScope && reviewSession && <ChatStudyReview key={reviewScope.principal + ':' + reviewWorkspace + ':' + reviewSession}
+                        scope={reviewScope} sessionId={reviewSession} canPrepare={reviewScope.canPrepare}
+                        launch={reviewLaunch?.sessionId === reviewSession && reviewLaunch.workspace === reviewWorkspace ? reviewLaunch : null}
+                        close={closeReview} />}
                       <div
                         ref={messagesEndRef}
                         className="h-px w-full shrink-0"

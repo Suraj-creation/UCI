@@ -2,6 +2,24 @@
 
 Implementation contract, 2026-11-12. Owns `deeptutor/api/routers/responsibilities.py` and `deeptutor/api/contracts/responsibility_protocol.py`; [service](services/responsibility.md), [browser](../web/features-responsibilities.md), [evaluation](../../docs-for-user/responsibility-lifecycle-evaluation.md).
 
+## Private study review pilot
+
+`/api/study-reviews` uses the existing native actor proof and workspace selector. An operator-confirmed adult account/workspace pair and an approved model are required. All responses that project protected review data use private, no-store caching. A read repeats source access and the pinned selection check. A confirmed withdrawal returns its limited title and status. An unknown or revoked scope withholds the item.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/availability` | Read eligibility and whether new reviews can be accepted. |
+| GET | `/source` | Eligible persisted messages on the requested conversation branch. |
+| POST | `/preview` | The exact selected-source digest and default review brief. |
+| POST | Root | Serialize one private acceptance with the original command ID and source digest. Replays resolve the same revision. Conflicting reuse and a stale digest return 409. |
+| GET | Root | Origin status items or eligible Ready items when `ready_only=true`. |
+| GET | `/commands` or `/commands/{command_id}` | Owner/workspace-scoped original dispositions. An authenticated lookup with confirmed absence returns `receipt_missing`. |
+| GET | `/{id}?revision=N` | Redacted status or that exact protected result revision. |
+| POST | `/{id}/action` | Versioned completion, partial acceptance, change request, retry, or stop. |
+| GET | `/{id}/download?revision=N` | Markdown for the requested live and authorized revision. |
+
+Chat and Inbox use the same resource identity. The API keeps the draft checkpoint, model references, and usage outside user result responses.
+
 | Method | Path under `/api/responsibilities/v1` | Result |
 | --- | --- | --- |
 | GET | `/availability` | Current mode, scope/instance/epoch, read-only/expiry and reason; execution_supported is always false. |

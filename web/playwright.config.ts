@@ -34,6 +34,7 @@ export default defineConfig({
         "**/e2e/responsibility-lifecycle.audit.ts",
         "**/e2e/responsibility-continuity.audit.ts",
         "**/e2e/companion.audit.ts",
+        "**/e2e/study-review.audit.ts",
         "**/e2e/planning-handoff.audit.ts",
         "**/e2e/responsibility-accounting.audit.ts",
         "**/e2e/responsibility-effects.audit.ts",
@@ -157,6 +158,15 @@ export default defineConfig({
       name: "companion-mobile",
       testMatch: "**/e2e/companion.audit.ts",
       use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "study-review-cross-device",
+      testMatch: "**/e2e/study-review.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
     },
     {
       // Deterministic model fixture (spec/egm/design_draft_slice1.md TP14). Start the

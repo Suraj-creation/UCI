@@ -2,6 +2,10 @@
 
 Implementation contract, 2026-11-12. [API](../backend/api-responsibilities.md), [service](../backend/services/responsibility.md), [evaluation](../../docs-for-user/responsibility-lifecycle-evaluation.md).
 
+## Private study review
+
+Eligible Chat presents a scoped message picker and a private brief. The accepted command stays associated with its original ID through interrupted transport. The conversation card and Inbox **Ready** use the same workspace URL with the exact study review ID and result revision. The result view rechecks access before showing the recap, worked example, practice answers, citations, or owner actions. The pilot Ready view can open independently of the historical tracking profile.
+
 | Owned source | Responsibility |
 | --- | --- |
 | `web/app/(workspace)/responsibilities/page.tsx` | Additive workspace route; query `responsibility` selects detail and dt_workspace retains scope. |
@@ -19,6 +23,8 @@ All abbreviated feature paths share `web/features/responsibilities/`. Sidebar in
 Positive current native auth and lifecycle availability must match UID/workspace before mounting data/feed or enabling commands; learners, unresolved/failed/off/mismatched availability do not fetch lifecycle content. Retry can reverify a failed native status. Scope/principal/generation change clears the old view, aborts reads and closes subscriptions; logout removes prior principal pending metadata. Expanded, folded More and visible rail destinations preserve dt_workspace and learning-policy visibility.
 
 Admission explicitly accepts tracking_only and displays waiting/execution_unavailable. UI uses shared forms/dialogs/status/alerts/skeletons, escaped user text and localized absolute expiry/inspection times. Confirmation captures record/scope/control tuple; stale confirmation refuses. Conflict preserves editable draft and presents the latest accepted title/outcome/all criteria/version. Load latest rebind is explicit and sends nothing. Paused revision stays paused by default; cancelled reopening is an explicit unchecked choice. No execution/completion/autonomy promise or action grant is presented.
+
+The admission dialog displays the tracking-only notice before the scope fields and keeps **Accept and track** in its footer.
 
 Fresh parsed and scope-matching HTTP snapshot establishes readCurrent; selected controls also require current matching detail, allowed command and all three versions. A socket open never grants a write. Plain socket failure preserves a confirmed HTTP cut during backoff; malformed/gapped changes, read repair in progress/failure and access loss invalidate it. Monotonic validation rejects behind snapshots and foreign epoch/scope/cursor. v1 cursor payload is inspected only to correlate scope/epoch/sequence; the intact server cursor is echoed, never synthesized as authority. Automatic repair is at 1/2/4 seconds, reads only, with explicit Retry after exhaustion; no command resubmission.
 

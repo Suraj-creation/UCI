@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING
 
 from deeptutor.core.context import UnifiedContext
 from deeptutor.core.stream import StreamEvent
+
+if TYPE_CHECKING:
+    from deeptutor.services.llm.factory import CompletionReceipt
 
 
 class TurnEngine:
@@ -26,6 +30,30 @@ class TurnEngine:
         )
         async for event in orchestrator.handle(context):
             yield event
+
+    async def complete_private_study_review(
+        self, selection: dict[str, str], content: str, instructions: str
+    ) -> CompletionReceipt:
+        """Invoke the pinned model without chat tools, history, or public events."""
+        from deeptutor.services.llm.factory import complete_with_config_receipt
+        from deeptutor.services.model_selection.runtime import resolve_llm_config_for_selection
+        from deeptutor.services.session.turns.model_selection import resolve_turn_model_selection
+
+        resolved = resolve_turn_model_selection(selection)
+        keys = ("profile_id", "model_id")
+        if not resolved or any(
+            not selection.get(key) or resolved.get(key) != selection[key] for key in keys
+        ):
+            raise PermissionError("The selected review model is no longer available.")
+        config = resolve_llm_config_for_selection(resolved)
+        return await complete_with_config_receipt(
+            config,
+            content,
+            system_prompt=instructions,
+            max_retries=0,
+            max_tokens=3072,
+            allow_image_fallback=False,
+        )
 
 
 _default_engine: TurnEngine | None = None

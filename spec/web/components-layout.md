@@ -47,6 +47,8 @@ Depends on: `@/hooks/useDevice`, `next/image` (`/logo.png`, `/banner.png`), `nex
 
 ## Companion host delta — 2026-11-12 (C2)
 
+The launcher displays the localized Coworker name with its avatar. The conversation panel presents the message draft before model selection, after the scoped conversation identity.
+
 `AppShell({sidebar, children, floating?: ReactNode})` has an optional route-local floating slot, removed entirely while its mobile navigation drawer is open. The slot reserves a separate bottom-end rail with a safe-area inset at every width so it cannot cover the primary composer or task controls, including on compact desktops. An empty slot has no painted rail. It does not add a capability gate or another locked notice.
 
 The workspace layout mounts `CompanionHost` inside its existing keyed `WorkspaceRuntimeBoundary`, single `ChatRuntimeProvider` and `ReadingProvider`, preserving `TaskBoardRuntime`. The utility layout mounts handoff mode without a chat adapter or runtime. Standalone Settings keeps its own route gate and navigation; its nested layout supplies a handoff host through SettingsMain's own flow slot, documented in [components-settings](components-settings.md). It never receives another `AppShell`. Root, authentication, admin, public and session-handoff trees own no companion runtime or launcher.

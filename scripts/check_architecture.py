@@ -255,13 +255,19 @@ def architecture_violations(project_root: Path) -> list[str]:
             and any(_within(edge.imported, prefix) for prefix in RESPONSIBILITY_EFFECT_IMPORTS)
         ):
             reject(edge, "responsibility lifecycle must not depend on effectful executors/adapters")
+        responsibility_ledgers = {
+            RESPONSIBILITY_PACKAGE + ".ledger",
+            RESPONSIBILITY_PACKAGE + ".study_review_ledger",
+        }
         if (
             in_responsibility
             and _within(edge.imported, "sqlite3")
-            and edge.importer != RESPONSIBILITY_PACKAGE + ".ledger"
+            and edge.importer not in responsibility_ledgers
         ):
-            reject(edge, "responsibility sqlite3 ownership belongs only to private ledger.py")
-        if not in_responsibility and _within(edge.imported, RESPONSIBILITY_PACKAGE + ".ledger"):
+            reject(edge, "responsibility sqlite3 ownership belongs only to private ledgers")
+        if not in_responsibility and any(
+            _within(edge.imported, ledger) for ledger in responsibility_ledgers
+        ):
             reject(edge, "canonical ledger is private; adapters must use the owner port")
         if in_responsibility and _within(edge.imported, WORKER_PACKAGE):
             reject(edge, "responsibility tracking must not import separately run workers")

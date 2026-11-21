@@ -2,6 +2,12 @@
 
 Implementation contract, 2026-11-12. Sources are the actual tracking implementation, not an SDK execution promise. [Evaluation](../../../docs-for-user/responsibility-lifecycle-evaluation.md), [HTTP contract](../api-responsibilities.md), [results](../../egm/persistent-personal-agent/implementation/slice_01_results.md).
 
+## Private study review pilot
+
+`ResponsibilityOwner` opens the separate versioned `study-reviews-v1.sqlite3` ledger for study work. The store binds commands, immutable result revisions, and leases to the native account/workspace. A bounded checkpoint can be resumed after a lost lease. Fenced writers cannot publish. An ended provider request can settle a stop, while an uncertain provider disposition stays unconfirmed. Expiry retires protected fields and leaves command and stop evidence.
+
+`deeptutor/app/study_review.py` drives the leased work and rechecks the active pilot, exact account/workspace, selected model, and source digest at each protected stage. `deeptutor/app/study_review_source.py` reads the current authorized conversation branch and qualifies settled persisted messages. The durable branch anchor is the last selected message so an unrelated tail does not invalidate the accepted scope. The private TurnEngine completion path sends only the approved selection with the brief, without ordinary chat tools, transcript writes, or public completion events. An independent model pass checks the draft against the same bounded source before publication. Each model call reserves its bounded output before dispatch and reconciles the provider's measured usage by original attempt and stage.
+
 ## Owned files and responsibilities
 
 | Source | Ownership |

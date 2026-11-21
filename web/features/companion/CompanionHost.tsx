@@ -367,13 +367,14 @@ function EligibleHost({
           onClick={() => {
             void act(false);
           }}
-          className="min-h-11 min-w-11 rounded-full p-1"
+          className="min-h-11 min-w-11 rounded-full px-3"
         >
           <PartnerAvatar
             name={t("companion.name")}
             color="var(--primary)"
-            size={36}
+            size={26}
           />
+          <span>{t("companion.name")}</span>
         </Button>
       ) : null}
       {mode === "workspace" ? (

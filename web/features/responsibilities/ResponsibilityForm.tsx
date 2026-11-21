@@ -101,27 +101,19 @@ export function ResponsibilityForm({
       closeOnBackdrop={false}
       className="max-h-[calc(100dvh-2rem)]"
       footer={
-        <div className="w-full min-w-0 space-y-3">
-          {!record && (
-            <div className="space-y-0.5 text-xs leading-5">
-              <p className="font-semibold">{t('responsibilities.trackingOnly')}</p>
-              <p className="text-muted-foreground">{t('responsibilities.trackingReviewDescription')}</p>
-            </div>
-          )}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" className="min-h-11" disabled={lifecycle.busy} onClick={onClose}>
-              {t('responsibilities.close')}
-            </Button>
-            <Button
-              className="min-h-11 whitespace-normal"
-              form="responsibility-scope"
-              type="submit"
-              disabled={!!blocked}
-              loading={lifecycle.busy}
-            >
-              {t(record ? 'responsibilities.saveRevision' : 'responsibilities.accept')}
-            </Button>
-          </div>
+        <div className="flex w-full min-w-0 flex-wrap justify-end gap-2">
+          <Button variant="secondary" className="min-h-11" disabled={lifecycle.busy} onClick={onClose}>
+            {t('responsibilities.close')}
+          </Button>
+          <Button
+            className="min-h-11 whitespace-normal"
+            form="responsibility-scope"
+            type="submit"
+            disabled={!!blocked}
+            loading={lifecycle.busy}
+          >
+            {t(record ? 'responsibilities.saveRevision' : 'responsibilities.accept')}
+          </Button>
         </div>
       }
     >
@@ -133,6 +125,11 @@ export function ResponsibilityForm({
           void save()
         }}
       >
+        {!record && (
+          <InlineAlert title={t('responsibilities.trackingOnly')}>
+            {t('responsibilities.trackingReviewDescription')}
+          </InlineAlert>
+        )}
         <div className="space-y-1 rounded-lg bg-muted/45 px-3 py-2 text-sm [overflow-wrap:anywhere]">
           <p className="font-medium"><WorkspaceScopeLabel workspace={availability.workspace_id ?? ''} /></p>
           {ownerAccount && <p className="text-muted-foreground">{t('responsibilities.ownerAccount', { name: ownerAccount })}</p>}

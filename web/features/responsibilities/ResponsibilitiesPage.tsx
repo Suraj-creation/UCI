@@ -7,7 +7,9 @@ import { useTranslation } from 'react-i18next'
 import type { SchemaResponsibilityDetail, SchemaSnapshot } from '@/contracts/generated/api'
 import { FeaturePage, PageHeader, PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel'
-import { useAuthStatus } from '@/hooks/useAuthStatus'
+import { useAuthStatus, type AuthStatusState } from '@/hooks/useAuthStatus'
+import { reviewTarget, type ReviewScope } from '@/features/study-review/model'
+import { useStudyReviewAvailability, useStudyReviewScope } from '@/features/study-review/useStudyReview'
 import { takeResponsibilityDraft, type ResponsibilityDraftReference } from '@/lib/responsibility-draft'
 import { scopedUrl } from '@/lib/workspace-scope'
 import { Button, EmptyState, InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
@@ -26,6 +28,8 @@ const MemorySection = dynamic(() => import('./MemorySection'))
 const ComputerSection = dynamic(() => import('./ComputerSection'))
 const U2Section = dynamic(() => import('./U2Section'))
 const Inbox = dynamic(() => import('./Inbox'))
+const StudyReviewInboxPage = dynamic(() => import('@/features/study-review/StudyReviewInbox').then(module => module.StudyReviewInboxPage))
+const StudyReviewResultPage = dynamic(() => import('@/features/study-review/StudyReviewResultPage'))
 const detailViews = ['overview', 'activity', 'outputs', 'tools'] as const
 type DetailView = (typeof detailViews)[number] | 'computer'
 const viewNames = {
@@ -75,7 +79,7 @@ function editorRoute(search: URLSearchParams | Readonly<URLSearchParams> | strin
   params.delete('draft')
   return params.toString()
 }
-function Workspace({ gate, ownerAccount }: { gate: Qualified; ownerAccount: string }) {
+function Workspace({ gate, ownerAccount, studyReviewScope }: { gate: Qualified; ownerAccount: string; studyReviewScope: ReviewScope | null }) {
   const { t, i18n } = useTranslation()
   const router = useRouter(),
     query = useSearchParams(),
@@ -318,7 +322,7 @@ function Workspace({ gate, ownerAccount }: { gate: Qualified; ownerAccount: stri
         )}
       </div>
       {inboxOpen && <Inbox key={inboxFilter + ':' + acknowledged} gate={gate} lifecycle={lifecycle}
-        initialFilter={inboxFilter} initialHistory={acknowledged} />}
+        initialFilter={inboxFilter} initialHistory={acknowledged} studyReviewScope={studyReviewScope} />}
       {!inboxOpen && !cut && status !== 'stale' && <Loading />}
       {!inboxOpen && cut && (
         <div
@@ -629,13 +633,29 @@ function Workspace({ gate, ownerAccount }: { gate: Qualified; ownerAccount: stri
   )
 }
 export default function ResponsibilitiesPage() {
-  const auth = useAuthStatus(),
-    access = useAvailability(auth),
-    { t } = useTranslation()
+  const auth = useAuthStatus()
+  const query = useSearchParams()
+  const workspace = query.get('dt_workspace') ?? query.get('workspace') ?? ''
+  const scope = useStudyReviewScope(workspace, auth)
+  const target = reviewTarget(query)
+  const resultAccess = useStudyReviewAvailability(workspace, auth, target !== null)
+  if (query.has('study_review')) {
+    return <StudyReviewResultPage key={JSON.stringify([target, workspace, scope?.principal])} scope={scope} target={target}
+      workspace={workspace} checking={auth.loading} canWrite={resultAccess?.canPrepare === true} />
+  }
+  return <ResponsibilitiesHome auth={auth} workspace={workspace}
+    inbox={query.get('view') === 'inbox' && !query.get('responsibility')} reconciliation={query.get('filter') === 'reconciliation'} />
+}
+
+function ResponsibilitiesHome({ auth, workspace, inbox, reconciliation }: { auth: AuthStatusState; workspace: string; inbox: boolean; reconciliation: boolean }) {
+  const access = useAvailability(auth, workspace)
+  const studyReviewScope = useStudyReviewAvailability(workspace, auth, inbox)
+  const { t } = useTranslation()
   if (access.qualified)
     return (
       <Workspace
         gate={access.qualified}
+        studyReviewScope={studyReviewScope}
         ownerAccount={
           (access.qualified.availability.principal_id === auth.userId ? auth.username?.trim() : undefined) ||
           access.qualified.availability.principal_id!
@@ -643,6 +663,7 @@ export default function ResponsibilitiesPage() {
         key={JSON.stringify([access.qualified.owner, access.qualified.availability.store_epoch])}
       />
     )
+  if (studyReviewScope) return <StudyReviewInboxPage scope={studyReviewScope} filter={reconciliation ? 'commands' : 'ready'} />
   return (
     <FeaturePage>
       <PageHeader title={t('responsibilities.title')} />

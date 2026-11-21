@@ -48,6 +48,8 @@ import {
   navVisibleUnderPolicy,
 } from "@/components/sidebar/nav-entries";
 import { useAvailability } from "@/features/responsibilities/useAvailability";
+import { useStudyReviewAvailability } from "@/features/study-review/useStudyReview";
+import { reviewInboxHref } from "@/features/study-review/model";
 import { activeWorkspaceId, scopedUrl } from "@/lib/workspace-scope";
 import { useAuthStatus } from "@/hooks/useAuthStatus";
 import { Tooltip } from "@/shared/ui/Tooltip";
@@ -61,10 +63,6 @@ import {
   writeNavLayout,
   type SidebarNavLayout,
 } from "@/lib/sidebar-layout";
-
-function navDestination(href: string) {
-  return href === "/responsibilities" ? scopedUrl(href) : href;
-}
 
 const MODULE_NAV_HREFS = PRIMARY_NAV_HREFS.filter((href) => href !== "/chat");
 
@@ -131,15 +129,20 @@ export function SidebarNav({
   const { learningPolicy } = auth;
   const [workspace, setWorkspace] = useState(activeWorkspaceId);
   const lifecycleAvailable = !!useAvailability(auth, workspace).qualified;
+  const studyReviewAvailable = !!useStudyReviewAvailability(workspace, auth);
+  function navDestination(href: string) {
+    if (href !== "/responsibilities") return href;
+    return studyReviewAvailable && !lifecycleAvailable ? reviewInboxHref(workspace) : scopedUrl(href, workspace);
+  }
   const workspaceObserver = auth.enabled && auth.authenticated ? (
     <Suspense><NavWorkspace onChange={setWorkspace} /></Suspense>
   ) : null;
   const moduleHrefs = useMemo(
     () =>
       MODULE_NAV_HREFS.filter((href) =>
-        (href !== "/responsibilities" || lifecycleAvailable) && navVisibleUnderPolicy(href, learningPolicy?.allowedSurfaces ?? null),
+        (href !== "/responsibilities" || lifecycleAvailable || studyReviewAvailable) && navVisibleUnderPolicy(href, learningPolicy?.allowedSurfaces ?? null),
       ),
-    [learningPolicy, lifecycleAvailable],
+    [learningPolicy, lifecycleAvailable, studyReviewAvailable],
   );
   const resolved = useMemo(
     () => resolveNavLayout(moduleHrefs, layout, DEFAULT_COLLAPSED_NAV),
@@ -234,6 +237,7 @@ export function SidebarNav({
           <RailRow
             key={href}
             href={href}
+                destination={navDestination(href)}
             active={isNavActive(pathname, href)}
             locked={isLocked(href)}
             lockedTooltip={lockedTooltip}
@@ -631,12 +635,14 @@ export function SidebarHome({
 
 function RailRow({
   href,
+  destination = href,
   active,
   locked,
   lockedTooltip,
   onHomeClick,
 }: {
   href: string;
+  destination?: string;
   active: boolean;
   locked: boolean;
   lockedTooltip: string;
@@ -675,7 +681,7 @@ function RailRow({
   return (
     <Tooltip label={label} description={description} side="right">
       <Link
-        href={navDestination(href)}
+        href={destination}
         prefetch={false}
         onClick={href === "/chat" ? onHomeClick : undefined}
         aria-label={label}

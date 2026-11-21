@@ -478,6 +478,15 @@ afterEach(() => {
 /* -------------------------------------------------------------------------- */
 
 describe("route readiness", () => {
+  it("names the launcher and places the draft before model selection", async () => {
+    await mountApp();
+    expect(within(launcher()!).getByText("Coworker")).toBeVisible();
+
+    await openPanel();
+    const model = panel().getByRole("combobox", { name: "Conversation model" });
+    expect(editor().compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("shows the editor only once the real chat page has selected its fresh draft", async () => {
     await mountApp(CHAT, false);
     await openPanel();
