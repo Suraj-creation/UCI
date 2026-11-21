@@ -646,6 +646,7 @@ describe("a voice and text turn", () => {
     await mountApp();
     await openPanel();
     const socket = await completeTurn();
+    await act(async () => { await vi.dynamicImportSettled(); });
     await settle(5_000);
     expect(ttsCalls()).toHaveLength(0);
     expect(Speaker.instances).toHaveLength(0);
@@ -656,7 +657,9 @@ describe("a voice and text turn", () => {
     // Control: the preference is live, so an unrelated ordinary reply does autoplay.
     act(() => { chat.sendMessage("Ordinary follow-up"); });
     const other = await open();
-    expect(socket.readyState).toBe(3);
+    expect(other).not.toBe(socket);
+    // The completed socket can receive its title while the new turn owns the conversation.
+    expect(socket.readyState).toBe(1);
     act(() => {
       other.event("session", 1, {}, "ordinary");
       other.event("content", 2, {}, "ordinary", "Ordinary reply.");
@@ -664,6 +667,8 @@ describe("a voice and text turn", () => {
     });
     await settle(5_000);
     expect(ttsCalls().length).toBeGreaterThan(1);
+    await settle(15_000);
+    expect(socket.readyState).toBe(3);
   });
 });
 
@@ -1071,7 +1076,9 @@ describe("authorisation of Play and Cancel", () => {
 
     act(() => { chat.sendMessage("Ordinary follow-up"); });
     const other = await open();
-    expect(socket.readyState).toBe(3);
+    expect(other).not.toBe(socket);
+    // The completed socket can receive its title while the new turn owns the conversation.
+    expect(socket.readyState).toBe(1);
     await settle();
     expect(play()).toBeNull();
     expect(cancelButton()).toBeNull();
@@ -1083,6 +1090,8 @@ describe("authorisation of Play and Cancel", () => {
     await settle();
     expect(panel().getByText("Ordinary reply.")).toBeVisible();
     expect(play()).toBeNull();
+    await settle(15_000);
+    expect(socket.readyState).toBe(3);
   });
 
   describe("Cancel response", () => {

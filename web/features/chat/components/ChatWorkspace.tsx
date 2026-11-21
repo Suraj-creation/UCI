@@ -25,6 +25,7 @@ import {
 } from "react";
 import {
   RECOVERY_PRINCIPAL_CHANGED,
+  recoveryAccountRevision,
   recoveryPrincipal,
 } from "@/lib/recovery-principal";
 import { useChatRouteSession } from "@/features/chat/controllers/useChatRouteSession";
@@ -291,6 +292,11 @@ function subscribeRecoveryPrincipal(listener: () => void) {
 }
 
 export default function ChatWorkspace() {
+  const account = useSyncExternalStore(subscribeRecoveryPrincipal, recoveryAccountRevision, () => 0);
+  return <AccountChatWorkspace key={account} />;
+}
+
+function AccountChatWorkspace() {
   const [explanationCoordinator] = useState(() => createExplanationCoordinator());
   const [quietAllowed, setQuietAllowed] = useState(false);
   const [interactiveAllowed, setInteractiveAllowed] = useState(false);
@@ -1155,7 +1161,7 @@ export default function ChatWorkspace() {
     scrollToBottom,
     handleScroll: handleMessagesScroll,
   } = useChatAutoScroll({
-    hasMessages,
+    hasMessages: hasMessages && transcriptReady,
     isStreaming: state.isStreaming,
     composerHeight,
     messageCount: state.messages.length,
@@ -1268,6 +1274,9 @@ export default function ChatWorkspace() {
       const ctrl = new AbortController();
       loadAbortRef.current = ctrl;
       const cached = showCachedSession(sid);
+      // A cold selection follows the newly committed transcript. Background
+      // revalidation must preserve a reader who has already scrolled away.
+      if (!cached) shouldAutoScrollRef.current = true;
       // A cached selection is this route's session already; a cold load owns
       // nothing until its own fetch settles as the current load.
       setRouteSelection(cached ? { route: sid, key: sid } : null);
@@ -1290,26 +1299,6 @@ export default function ChatWorkspace() {
             loadAbortRef.current = null;
             setSessionLoading(false);
             setRouteSelection({ route: sid, key: sid });
-            // Settle at the bottom once the transcript is really laid out.
-            // The layout-effect pin runs as the messages first render, when
-            // lazily-loaded images (ChatMessages `loading="lazy"`) and the
-            // `next/dynamic` capability viewers have not contributed their
-            // heights yet, so its `scrollHeight` is short and the viewport
-            // stops above the true bottom. One frame later those are in.
-            //
-            // Only on a cold open. A cached session is already painted at
-            // the bottom and this resolves after a background revalidate —
-            // re-arming there would yank a reader who had scrolled up.
-            if (!cached) {
-              shouldAutoScrollRef.current = true;
-              requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                  // A newer session may have superseded this one while the
-                  // two frames elapsed; that load owns the viewport now.
-                  if (!ctrl.signal.aborted) scrollToBottom("instant");
-                });
-              });
-            }
           }
         })
         .catch(() => {
@@ -1327,7 +1316,7 @@ export default function ChatWorkspace() {
           setSessionLoadFailed(true);
         });
     },
-    [loadSession, showCachedSession, scrollToBottom, shouldAutoScrollRef],
+    [loadSession, showCachedSession, shouldAutoScrollRef],
   );
 
   const retrySessionLoad = useCallback(() => {

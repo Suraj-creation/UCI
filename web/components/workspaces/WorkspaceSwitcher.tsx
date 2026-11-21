@@ -68,7 +68,7 @@ export function WorkspaceSwitcher() {
       )}
       {draftError ? (
         <p role="alert" className="mt-1 text-xs text-[var(--destructive)]">
-          {t('Could not save the draft. Free browser storage before switching workspaces.')}
+          {t('Could not save the draft. Your changes are still here.')}
         </p>
       ) : null}
     </div>

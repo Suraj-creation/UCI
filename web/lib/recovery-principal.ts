@@ -7,6 +7,15 @@ type RecoveryPrincipalSnapshot = Readonly<{
 }>;
 let snapshot: RecoveryPrincipalSnapshot = { principal: null, resolution: "confirmed" };
 
+let lastConfirmedPrincipal: string | null | undefined;
+let accountRevision = 0;
+
+/** The first verified account may adopt input typed during startup. Subsequent
+ * account changes and confirmed sign-out each retire the previous editor. */
+export function recoveryAccountRevision(): number {
+  return accountRevision;
+}
+
 export function recoveryPrincipal(): string | null {
   return snapshot.principal;
 }
@@ -22,6 +31,10 @@ export function updateRecoveryPrincipal(status: {
     : status?.enabled === true && status.authenticated === true &&
       typeof status.user_id === "string" && status.user_id.trim()
       ? "user:" + status.user_id : null;
+  if (nextResolution === "confirmed") {
+    if (lastConfirmedPrincipal !== undefined && next !== lastConfirmedPrincipal) accountRevision += 1;
+    lastConfirmedPrincipal = next;
+  }
   if (next === snapshot.principal && nextResolution === snapshot.resolution) return;
   snapshot = { principal: next, resolution: nextResolution };
   if (typeof window !== "undefined")

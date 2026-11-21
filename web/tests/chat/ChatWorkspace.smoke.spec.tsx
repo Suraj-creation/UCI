@@ -50,6 +50,7 @@ const fixture = vi.hoisted(() => ({
     setCourseId: vi.fn(),
   },
   routeSessionId: null as string | null,
+  transcriptGate: null as Promise<void> | null,
   router: { push: vi.fn(), replace: vi.fn() },
   composerProps: null as Record<string, unknown> | null,
   listProps: null as {
@@ -199,6 +200,7 @@ vi.mock('@/features/chat/messages/ChatMessageList', () => ({
     isStreaming: boolean
     canResendLastTurn: boolean
   }) => {
+    if (fixture.transcriptGate) throw fixture.transcriptGate
     fixture.listProps = props
     return (
       <div data-testid="message-list" data-streaming={props.isStreaming ? 'true' : 'false'}>
@@ -217,7 +219,7 @@ vi.mock('@/components/chat/home/StarterSuggestions', () => ({
 }))
 
 vi.mock('@/components/chat/home/TurnNavigator', () => ({
-  TurnNavigator: () => null,
+  TurnNavigator: ({ entries }: { entries: unknown[] }) => <output data-testid="turn-count">{entries.length}</output>,
 }))
 
 vi.mock('@/components/chat/preview/FilePreviewDrawer', () => ({
@@ -315,6 +317,44 @@ describe('ChatWorkspace smoke', () => {
     await waitFor(() => expect(fixture.composerProps?.onSendQuietLesson).toBeTypeOf('function'))
     expect(fixture.adapter.sendMessage).not.toHaveBeenCalled()
     view.unmount()
+  })
+
+  it('aligns a cold saved session when the deferred transcript commits', async () => {
+    fixture.routeSessionId = 'saved'
+    window.history.replaceState(null, '', '/chat/saved')
+    applyState({ sessionKey: 'saved', sessionId: 'saved',
+      messages: [{ id: 1, role: 'user', content: 'Saved question' }] })
+    let release!: () => void
+    fixture.transcriptGate = new Promise(resolve => { release = resolve })
+    // Drain the old load-time frames while only the placeholder has a height.
+    const frames: FrameRequestCallback[] = []
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback))
+    const view = renderWorkspace()
+    try {
+      await act(async () => {})
+      const root = view.container.querySelector<HTMLElement>('[data-chat-scroll-root]')!
+      let top = 0
+      Object.defineProperties(root, {
+        clientHeight: { value: 200 },
+        scrollHeight: { get: () => root.querySelector('[data-testid="message-list"]') ? 1200 : 200 },
+        scrollTop: { get: () => top, set: (value: number) => { top = Math.min(value, root.scrollHeight - root.clientHeight) } },
+      })
+      act(() => { while (frames.length) frames.shift()!(performance.now()) })
+      expect(screen.queryByTestId('message-list')).toBeNull()
+      expect(screen.getByTestId('turn-count')).toHaveTextContent('0')
+      await act(async () => { fixture.transcriptGate = null; release() })
+      expect(within(screen.getByTestId('message-list')).getByText('Saved question')).toBeInTheDocument()
+      expect(screen.getByTestId('turn-count')).toHaveTextContent('1')
+      expect(root.scrollTop).toBe(1000)
+      fireEvent.wheel(root, { deltaY: -50 })
+      root.scrollTop = 300
+      act(() => { while (frames.length) frames.shift()!(performance.now()) })
+      expect(root.scrollTop).toBe(300)
+    } finally {
+      fixture.transcriptGate = null
+      view.unmount()
+      raf.mockRestore()
+    }
   })
 
   it('renders the empty draft home and bootstraps a new session', async () => {

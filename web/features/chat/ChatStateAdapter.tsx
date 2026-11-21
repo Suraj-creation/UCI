@@ -167,7 +167,7 @@ export type CancelDisposition = "unavailable" | "acknowledged" | "refused" | "un
 interface SessionRunner {
   key: string;
   client: UnifiedTurnClient;
-  finished?: boolean;
+  finished?: { turnId?: string };
   recoveryTurnId?: string;
   scope?: Pick<CompanionTarget, "principal" | "rawWorkspace" | "workspace">;
   companion?: {
@@ -2266,6 +2266,16 @@ export function ChatStateAdapterProvider({
   }, []);
   const runtimeGeneration = useRef(0);
   const runnersRef = useRef(new Map<string, SessionRunner>());
+  // DONE relinquishes the write slot. Its socket can still receive the title
+  // until its original deadline, even after a successor takes the session key.
+  const titleTails = useRef(new Map<SessionRunner, number>());
+  const disconnectRunners = useCallback(() => {
+    for (const timer of titleTails.current.values()) window.clearTimeout(timer);
+    const sockets = new Set([...runnersRef.current.values(), ...titleTails.current.keys()]);
+    for (const runner of sockets) runner.client.disconnect();
+    titleTails.current.clear();
+    runnersRef.current.clear();
+  }, []);
   const startSlots = useRef(new Map<string, symbol>());
   const navigationEpoch = useRef(0);
   const selectingSessions = useRef(new Set<symbol>());
@@ -2306,8 +2316,7 @@ export function ChatStateAdapterProvider({
       if (principal !== null) principalResolvedRef.current = true;
       if (!firstResolution) {
         runtimeGeneration.current += 1;
-        runnersRef.current.forEach(({ client }) => client.disconnect());
-        runnersRef.current.clear();
+        disconnectRunners();
         retryTimersRef.current.forEach(retire => retire());
         startSlots.current.clear();
         selectingSessions.current.clear();
@@ -2330,7 +2339,7 @@ export function ChatStateAdapterProvider({
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, onPrincipalChanged);
     onPrincipalChanged();
     return () => window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, onPrincipalChanged);
-  }, []);
+  }, [disconnectRunners]);
 
   useLayoutEffect(() => {
     stateRef.current = state;
@@ -2362,15 +2371,14 @@ export function ChatStateAdapterProvider({
   useEffect(
     () => () => {
       runtimeGeneration.current += 1;
-      runnersRef.current.forEach(({ client }) => client.disconnect());
-      runnersRef.current.clear();
+      disconnectRunners();
       retryTimersRef.current.forEach(retire => retire());
       startSlots.current.clear();
       retryTimersRef.current.clear();
       traceRequestsRef.current.forEach((controller) => controller.abort());
       traceRequestsRef.current.clear();
     },
-    [],
+    [disconnectRunners],
   );
 
   const makeDraftKey = useCallback(() => {
@@ -2470,10 +2478,7 @@ export function ChatStateAdapterProvider({
       const runner = runnersRef.current.get(runnerKey);
       const effectiveKey = runner?.key || runnerKey;
       const tracked = runner?.companion;
-      if (runner?.finished) {
-        if (event.type !== "session_meta" || (event.session_id && event.session_id !== effectiveKey) ||
-            (tracked && event.turn_id && event.turn_id !== tracked.binding.turnId)) return;
-      } else if (tracked) {
+      if (tracked) {
         const bound = tracked.binding;
         const pending = pendingSubmissionIdsRef.current.get(effectiveKey);
         if (!pending || pending.submissionId !== bound.submissionId ||
@@ -2633,12 +2638,12 @@ export function ChatStateAdapterProvider({
         // the title model can take a couple of seconds — disconnecting
         // synchronously on ``done`` would race that publish.
         if (runner) {
-          runner.finished = true;
-          window.setTimeout(() => {
-            if (runnersRef.current.get(effectiveKey) !== runner) return;
-            runnersRef.current.delete(effectiveKey);
+          runner.finished = { turnId: event.turn_id };
+          titleTails.current.set(runner, window.setTimeout(() => {
+            titleTails.current.delete(runner);
+            if (runnersRef.current.get(effectiveKey) === runner) runnersRef.current.delete(effectiveKey);
             runner.client.disconnect();
-          }, POST_DONE_DISCONNECT_DELAY_MS);
+          }, POST_DONE_DISCONNECT_DELAY_MS));
         }
         // Pick up a title written after this point — see
         // POST_DONE_TITLE_REFRESH_MS.
@@ -2767,10 +2772,7 @@ export function ChatStateAdapterProvider({
   const ensureRunner = useCallback(
     (key: string, target?: CompanionTarget, initialTurnId?: string | null) => {
       const existing = runnersRef.current.get(key);
-      if (existing?.finished) {
-        runnersRef.current.delete(key);
-        existing.client.disconnect();
-      } else if (existing) {
+      if (existing && !existing.finished) {
         const session = stateRef.current.sessions[key];
         if (session && !existing.recoveryTurnId && (!existing.companion || existing.companion.binding.turnId === session.activeTurnId)) {
           existing.client.setResumeState(session.activeTurnId, session.lastSeq);
@@ -2779,6 +2781,13 @@ export function ChatStateAdapterProvider({
         return existing;
       }
       const generation = runtimeGeneration.current;
+      const workspace = activeWorkspaceId();
+      const principal = recoveryPrincipal();
+      const matchesTitleTail = (event: StreamEvent) =>
+        titleTails.current.has(record) && principal === recoveryPrincipal() && workspace === activeWorkspaceId() &&
+        event.session_id === record.key && !!record.finished?.turnId &&
+        event.turn_id === record.finished.turnId &&
+        (!event.metadata?.session_id || event.metadata.session_id === record.key);
       const record: SessionRunner = {
         recoveryTurnId: initialTurnId ?? undefined,
         ...(target ? { scope: { principal: target.principal, rawWorkspace: target.rawWorkspace, workspace: target.workspace } } : {}),
@@ -2786,9 +2795,14 @@ export function ChatStateAdapterProvider({
         client: new UnifiedTurnClient(
           (event) => {
             if (generation !== runtimeGeneration.current) return;
-            const owner = runnersRef.current.get(record.key);
-            if (owner !== record) return;
-            handleRunnerEvent(record.key, event);
+            if (record.finished) {
+              const title = event.metadata?.title;
+              if (event.type === "session_meta" && matchesTitleTail(event) && typeof title === "string" && title.trim()) {
+                dispatch({ type: "SET_SESSION_TITLE", key: record.key, title: title.trim() });
+              }
+              return;
+            }
+            if (runnersRef.current.get(record.key) === record) handleRunnerEvent(record.key, event);
           },
           () => {
             if (generation !== runtimeGeneration.current || runnersRef.current.get(record.key) !== record) return;
@@ -2830,21 +2844,22 @@ export function ChatStateAdapterProvider({
           },
           {
             scope: target,
-            acceptsStream: target || initialTurnId ? event => {
+            acceptsStream: event => {
               if (generation !== runtimeGeneration.current) return false;
-              const owner = runnersRef.current.get(record.key);
-              if (owner !== record) return false;
+              if (record.finished) {
+                // Consume the old turn's ordered suffix on its own cursor.
+                // Only its addressed title may reach shared session state.
+                return event.type !== "active_turn_info" && matchesTitleTail(event);
+              }
+              if (runnersRef.current.get(record.key) !== record) return false;
               if (record.recoveryTurnId) {
                 if (event.turn_id !== record.recoveryTurnId) return false;
-                if (event.type === "active_turn_info") return !record.finished;
+                if (event.type === "active_turn_info") return true;
                 if (event.session_id && event.session_id !== record.key) return false;
                 if (event.type === "session" && (
                   (event.metadata?.turn_id && event.metadata.turn_id !== record.recoveryTurnId) ||
                   (event.metadata?.session_id && event.metadata.session_id !== record.key))) return false;
               }
-              if (record.finished) return event.type === "session_meta" &&
-                (!event.session_id || event.session_id === record.key) &&
-                (!record.companion || !event.turn_id || event.turn_id === record.companion.binding.turnId);
               const tracked = record.companion;
               if (!tracked) return true;
               const bound = tracked.binding;
@@ -2856,7 +2871,7 @@ export function ChatStateAdapterProvider({
               if (event.source === "transport" && event.type === "error" && bound.turnId &&
                   event.turn_id !== bound.turnId) return false;
               return matchesCompanionEvent(bound, event);
-            } : undefined,
+            },
             onGenerationLost: target ? () => {
               const tracked = record.companion;
               if (generation !== runtimeGeneration.current || runnersRef.current.get(record.key) !== record ||
@@ -2878,7 +2893,7 @@ export function ChatStateAdapterProvider({
         // Queue the authoritative read before connect. The first B stream
         // frame establishes its cursor; reconnect before then repeats only B.
         record.client.send({ type: "subscribe_turn", turn_id: initialTurnId, after_seq: 0 });
-      } else if (initialTurnId !== null && session?.activeTurnId) {
+      } else if (!existing?.finished && initialTurnId !== null && session?.activeTurnId) {
         record.client.setResumeState(session.activeTurnId, session.lastSeq);
       }
       record.client.connect();
@@ -2904,7 +2919,7 @@ export function ChatStateAdapterProvider({
       const previous = runnersRef.current.get(key);
       const newTurn = msg.type === "start_turn" || msg.type === "message" || msg.type === "regenerate";
       const replaceReadOwner = !options.guarded && newTurn && previous?.recoveryTurnId;
-      if (replaceReadOwner) {
+      if (replaceReadOwner && !previous.finished) {
         runnersRef.current.delete(key);
         previous.client.disconnect();
       }
@@ -3133,7 +3148,7 @@ export function ChatStateAdapterProvider({
         if (options?.revalidate && recovering && !wasFinished) return;
         // The decision comes from the verified active ID, even after the
         // earlier runner retired and only the selected snapshot remains.
-        if (recovering) {
+        if (recovering && !recovering.finished) {
           runnersRef.current.delete(key);
           recovering.client.disconnect();
         }
@@ -4029,7 +4044,7 @@ export function ChatStateAdapterProvider({
     let attempted = false;
     let accepted = false;
     try {
-      if (previous && !matchesScope(previous.scope, target)) {
+      if (previous && !previous.finished && !matchesScope(previous.scope, target)) {
         runnersRef.current.delete(key);
         previous.client.disconnect();
       }

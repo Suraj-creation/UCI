@@ -87,6 +87,11 @@ function currentOwner(owner: DraftOwner, current: () => boolean) {
     activeWorkspaceId() === owner.workspace && window.location.pathname === owner.pathname
 }
 
+function ownerKey(owner: DraftOwner): string {
+  const account = owner.principal === 'single-user' ? 'local-admin' : owner.principal.slice('user:'.length)
+  return `${account}:${owner.workspace}:${owner.pathname}`
+}
+
 async function verifiedKey(owner: DraftOwner, current: () => boolean) {
   if (!currentOwner(owner, current)) return null
   const status = await fetchAuthStatus({ force: true })
@@ -94,7 +99,7 @@ async function verifiedKey(owner: DraftOwner, current: () => boolean) {
     status?.enabled === true && status.authenticated === true &&
       typeof status.user_id === 'string' && status.user_id.trim() ? 'user:' + status.user_id : null
   if (!status || principal !== owner.principal || !currentOwner(owner, current)) return null
-  return `${status.enabled ? status.user_id : 'local-admin'}:${owner.workspace}:${owner.pathname}`
+  return ownerKey(owner)
 }
 
 function validRecord(record: unknown): record is StoredDraft {
@@ -153,7 +158,9 @@ export async function writeOwnedWorkspaceDraft(
   onPutStaged?: (candidate: DraftReceipt) => void
 ): Promise<DraftReceipt | null> {
   const { owner, key } = expected
-  if (await verifiedKey(owner, current) !== key || !currentOwner(owner, current)) return null
+  // The receipt was read under a verified account. Recheck the local owner
+  // and compare the stored revision without a network dependency.
+  if (!currentOwner(owner, current) || key !== ownerKey(owner)) return null
   const db = await database()
   try {
     if (!currentOwner(owner, current)) return null

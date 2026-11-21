@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -21,8 +22,15 @@ import {
   writeOwnedWorkspaceDraft,
 } from "@/lib/workspace-drafts";
 import { LearningModePicker, type LearningChoice } from "./LearningModePicker";
-import { recoveryPrincipal, RECOVERY_PRINCIPAL_CHANGED } from "@/lib/recovery-principal";
+import { recoveryPrincipal, recoveryPrincipalSnapshot, RECOVERY_PRINCIPAL_CHANGED } from "@/lib/recovery-principal";
 import { activeWorkspaceId } from "@/lib/workspace-scope";
+import { fetchAuthStatus } from "@/lib/auth";
+import { notify } from "@/lib/notifications";
+
+function subscribePrincipal(onChange: () => void) {
+  window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, onChange);
+  return () => window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, onChange);
+}
 
 interface RepresentedDraft {
   handle: ComposerInputHandle;
@@ -598,10 +606,36 @@ export default memo(function ChatComposer({
   const previousLocation = useRef<{
     key: string; pathname: string; principal: string; workspace: string;
     stagedPuts: Set<StagedEditorPut>;
+    authUnavailable: boolean;
   } | null>(null);
-  const principal = managed ? recoveryPrincipal() : null;
+  const principal = useSyncExternalStore(subscribePrincipal, recoveryPrincipal, () => null);
   const rawWorkspace = managed ? activeWorkspaceId() : "";
   const pathname = managed && typeof window !== "undefined" ? window.location.pathname : "";
+  useEffect(() => {
+    if (!managed || principal) return;
+    let active = true;
+    let delay = 1_000;
+    let timer: number | undefined;
+    async function check(force = false) {
+      const status = await fetchAuthStatus({ force });
+      if (!active || status !== null) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { void check(true); }, delay);
+      delay = Math.min(delay * 2, 10_000);
+    }
+    const retry = () => {
+      window.clearTimeout(timer);
+      delay = 1_000;
+      void check(true);
+    };
+    void check();
+    window.addEventListener("online", retry);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [managed, principal]);
   const restoreContents = useCallback(async (draft: WorkspaceDraft, currentOwner?: () => boolean) => {
     const restoreText = () => {
       const current = inputHandleRef.current?.getValue() || "";
@@ -642,17 +676,35 @@ export default memo(function ChatComposer({
     consumptions: number;
   } | null>(null);
   useLayoutEffect(() => {
-    if (!managed || !editorKey) return;
+    if (!managed) return;
     const owner = captureDraftOwner();
-    if (!owner) return;
+    if (!owner || !editorKey || owner.principal !== principal) {
+      const preserveUnownedDraft = (event: Event) => {
+        const draft = collectDraft();
+        if (draft.text || draft.attachments.length) {
+          (event as CustomEvent<Promise<void>[]>).detail.push(
+            Promise.reject(new Error("The account for this draft could not be confirmed")),
+          );
+        }
+      };
+      window.addEventListener("deeptutor:before-workspace-switch", preserveUnownedDraft);
+      return () => window.removeEventListener("deeptutor:before-workspace-switch", preserveUnownedDraft);
+    }
     const prior = previousLocation.current;
-    const otherPromotion = !!prior && prior.key === unrelatedOrigin && prior.pathname === pathname &&
-      prior.principal === principal && prior.workspace === rawWorkspace && editorKey !== prior.key;
-    const previousDraft = otherPromotion ? representedDraft.current : null;
-    const predecessorPuts = otherPromotion ? [...prior.stagedPuts] : [];
+    const sameLocation = !!prior && prior.pathname === pathname &&
+      prior.principal === principal && prior.workspace === rawWorkspace;
+    const otherPromotion = sameLocation && prior.key === unrelatedOrigin && editorKey !== prior.key;
+    const accountRecovered = sameLocation && prior.authUnavailable;
+    const inheritEvidence = otherPromotion || accountRecovered;
+    const previousDraft = inheritEvidence ? representedDraft.current : null;
+    const predecessorPuts = inheritEvidence ? [...prior.stagedPuts] : [];
     representedDraft.current = null;
     const stagedPuts = new Set<StagedEditorPut>();
-    previousLocation.current = { key: editorKey, pathname, principal: owner.principal, workspace: rawWorkspace, stagedPuts };
+    const location = {
+      key: editorKey, pathname, principal: owner.principal, workspace: rawWorkspace, stagedPuts,
+      authUnavailable: false,
+    };
+    previousLocation.current = location;
     let alive = true;
     const retire = () => { alive = false; };
     const current = () => alive && recoveryPrincipal() === owner.principal &&
@@ -668,13 +720,14 @@ export default memo(function ChatComposer({
       const staged = predecessorPuts.find(put => sameDraftReceipt(put.candidate, receipt));
       const representation = staged ? await staged.committed : previousDraft;
       if (!current()) return;
-      const survived = representation && representation.handle === handle && handle === inputHandleRef.current &&
-        sameDraftReceipt(representation.receipt, receipt);
-      if (otherPromotion) lifetime.unrestored = survived ? representation.unread : receipt.record;
+      const sameEditor = representation && representation.handle === handle && handle === inputHandleRef.current;
+      const survived = sameEditor && sameDraftReceipt(representation.receipt, receipt);
+      const keepCurrentInput = otherPromotion || (accountRecovered && sameEditor);
+      if (keepCurrentInput) lifetime.unrestored = survived ? representation.unread : receipt.record;
       else if (receipt.record) lifetime.unrestored = await restoreContents(receipt.record, current);
       if (!current()) return;
       lifetime.receipt = receipt;
-      if (handle && inputHandleRef.current === handle && (!otherPromotion || survived)) {
+      if (handle && inputHandleRef.current === handle && (!keepCurrentInput || survived)) {
         representedDraft.current = { handle, receipt, unread: lifetime.unrestored };
       }
     }).catch(() => {
@@ -737,8 +790,14 @@ export default memo(function ChatComposer({
     };
     const retireAccount = () => {
       retire();
-      representedDraft.current = null;
-      previousLocation.current = null;
+      const snapshot = recoveryPrincipalSnapshot();
+      if (snapshot.resolution === "unavailable") {
+        // Keep display evidence for the same account after revalidation.
+        location.authUnavailable = true;
+      } else if (snapshot.principal !== owner.principal) {
+        representedDraft.current = null;
+        previousLocation.current = null;
+      }
     };
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, retireAccount);
     window.addEventListener("deeptutor:before-workspace-switch", save);
@@ -922,14 +981,19 @@ export default memo(function ChatComposer({
         const submit = send === onSend ? onSendWithAdmission : send;
         const lifetime = managedDraft.current;
         const handle = inputHandleRef.current;
-        if (!lifetime || !handle) return false;
+        if (!handle) return false;
+        if (!lifetime) {
+          notify(t("Your draft is still here. Check the conversation before sending again."), { tone: "error" });
+          return false;
+        }
         const restoringAtClick = lifetime.restoring;
         const serial = ++submissionSerial.current;
         const revision = handle.getRevision();
         const attachments = draftAttachmentsRef.current;
         let claimed = false;
-        const current = () => !claimed && serial === submissionSerial.current && lifetime.current() &&
-          lifetime === managedDraft.current && handle === inputHandleRef.current &&
+        const sameEditor = () => serial === submissionSerial.current && lifetime.current() &&
+          lifetime === managedDraft.current && handle === inputHandleRef.current;
+        const current = () => !claimed && sameEditor() &&
           handle.getRevision() === revision && attachments === draftAttachmentsRef.current;
         const consume = (submissionId?: string) => {
           if (!current()) return false;
@@ -954,10 +1018,19 @@ export default memo(function ChatComposer({
           }
           return true;
         };
-        void lifetime.ready.then(() => {
-          if (restoringAtClick && lifetime.receipt?.record) return;
-          if (current()) return submit(content, { current, consume });
-        }).catch(() => {});
+        const reportUnconfirmed = () => {
+          if (!claimed && sameEditor()) {
+            notify(t("Your draft is still here. Check the conversation before sending again."), { tone: "error" });
+          }
+        };
+        void lifetime.ready.then(async () => {
+          if (!sameEditor()) return;
+          if (restoringAtClick && lifetime.receipt?.record) {
+            notify(t("Draft restored. Review it before sending."));
+          } else if (!current() || await submit(content, { current, consume }) === false) {
+            reportUnconfirmed();
+          }
+        }).catch(reportUnconfirmed);
         // ComposerInput also owns an immediate keyboard clear in legacy mode.
         // A managed submission clears only through its original claim.
         return false;
@@ -994,7 +1067,7 @@ export default memo(function ChatComposer({
     },
     [allowRetainedInput, awaitingUserReply, capabilityConfigConfirmed, capabilityNeedsConfig,
       focusTextarea, isStreaming, onRequestConfigConfirm, onSend, onSendWithAdmission, managedSessionKey, promotedDraft, learningChoice, showLearningModes,
-      onSendInteractiveLesson, onSendQuietLesson, onSendLessonStart],
+      onSendInteractiveLesson, onSendQuietLesson, onSendLessonStart, t],
   );
 
   const handleLessonStart = useCallback(() => {

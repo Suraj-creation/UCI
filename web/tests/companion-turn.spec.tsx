@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChatStateAdapterProvider, useChatStateAdapter } from "@/features/chat/ChatStateAdapter";
 import ChatWorkspace from "@/features/chat/components/ChatWorkspace";
 import { ChatMessageList } from "@/features/chat/messages/ChatMessageList";
+import ToastViewport from "@/components/common/ToastViewport";
 import { initI18n } from "@/i18n/init";
 import { updateRecoveryPrincipal } from "@/lib/recovery-principal";
 import { apiFetch } from "@/lib/api";
@@ -192,7 +193,7 @@ it("binds one reviewed submission during the physical write and suppresses fresh
 
   act(() => { chat.sendMessage("Ordinary follow-up"); });
   const other = await open();
-  expect(socket.readyState).toBe(3);
+  expect(other).not.toBe(socket);
   expect(other.sent[0].parent_message_id).toBe(42);
   expect(chat.companionBinding).toBeNull();
   act(() => socket.event("done", 99, { user_message_id: 811, assistant_message_id: 812 }));
@@ -205,6 +206,112 @@ it("binds one reviewed submission during the physical write and suppresses fresh
   expect(chat.state.messages[1].suppressAutoplay).toBe(true);
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });
   expect(speechRequests()).toHaveLength(1);
+});
+
+it("keeps a finished ordinary runner on its original cursor before a successor exists", async () => {
+  mount();
+  act(() => { chat.sendMessage("First question"); });
+  const first = await open(); bind(first); finish(first);
+  act(() => first.event("session_meta", 1, { title: "Foreign title" }, "foreign-turn"));
+  expect(chat.state.sessionTitle).toBe("");
+  act(() => {
+    first.event("content", 4, {}, "native-turn", "Extra old content");
+    first.event("session_meta", 5, { title: "Original title", mastery_session_mode: "outline" });
+  });
+  expect(chat.state.sessionTitle).toBe("Original title");
+  expect(chat.state.masterySessionMode).toBeNull();
+  expect(chat.state.messages.at(-1)?.content).toBe("Native reply.");
+  act(() => first.close());
+  await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+  const reopened = await open();
+  expect(reopened.sent).toEqual([{ type: "resume_from", protocol_version: "2.0", turn_id: "native-turn", seq: 5 }]);
+});
+
+it.each(["direct", "unavailable", "logout"] as const)("isolates editor text and staged files on a %s account switch", async route => {
+  const db = new DraftDatabase(); db.install();
+  const bobKey = "bob:builtinGeneral:/chat";
+  db.records.set(bobKey, { text: "Bob's saved question", attachments: [] });
+  const alice = { enabled: true, authenticated: true, user_id: "alice" };
+  const bob = { enabled: true, authenticated: true, user_id: "bob" };
+  const { fetchAuthStatus } = await import("@/lib/auth");
+  let status: Awaited<ReturnType<typeof fetchAuthStatus>> = alice;
+  await vi.mocked(fetchAuthStatus).withImplementation(async () => status, async () => {
+    updateRecoveryPrincipal(alice);
+    const { view, editor } = await mountWorkspace();
+    const picker = view.container.querySelector<HTMLInputElement>('input[type="file"][multiple]')!;
+    fireEvent.change(editor, { target: { value: "Alice's private question" } });
+    await act(async () => { fireEvent.change(picker, { target: { files: [new File(["private"], "alice.txt", { type: "text/plain" })] } }); });
+    expect(screen.getByRole("button", { name: "Remove alice.txt" })).toBeVisible();
+    if (route === "unavailable") {
+      status = null;
+      await act(async () => { updateRecoveryPrincipal(null, "unavailable"); });
+      expect(screen.getByRole("textbox")).toHaveValue("Alice's private question");
+    }
+    if (route === "logout") {
+      status = { enabled: true, authenticated: false };
+      await act(async () => { updateRecoveryPrincipal(status); });
+      expect(screen.getByRole("textbox")).toHaveValue("");
+      expect(screen.queryByRole("button", { name: "Remove alice.txt" })).toBeNull();
+    }
+    status = bob;
+    await act(async () => { updateRecoveryPrincipal(bob); });
+    const nextEditor = screen.getByRole("textbox");
+    expect(nextEditor).toHaveValue("Bob's saved question");
+    expect(screen.queryByRole("button", { name: "Remove alice.txt" })).toBeNull();
+    fireEvent.change(nextEditor, { target: { value: "Edited by Bob" } });
+    await act(async () => { await saveOnSwitch(); });
+    expect(db.records.get(bobKey)).toMatchObject({ text: "Edited by Bob", attachments: [] });
+  });
+});
+
+it.each(["ordinary", "companion"] as const)("delivers the first turn's title during the %s follow-up", async origin => {
+  mount();
+  act(() => { chat.sendMessage("First question"); });
+  const first = await open(); bind(first); finish(first);
+  await act(async () => { await vi.advanceTimersByTimeAsync(5_100); });
+  if (origin === "ordinary") act(() => { chat.sendMessage("Follow-up question"); });
+  else start({ ...input(), text: "Follow-up question" });
+  const next = await open();
+  expect(next).not.toBe(first);
+  expect(next.sent.map(frame => frame.type)).toEqual(["start_turn"]);
+  act(() => {
+    next.event("session", 1, {}, "next-turn");
+    first.event("session_meta", 1, { title: "Foreign title" }, "foreign-turn");
+    first.receive({ type: "session_meta", seq: 4, turn_id: "native-turn", session_id: "elsewhere",
+      metadata: { title: "Foreign session" }, timestamp: 4 });
+  });
+  expect(chat.state.sessionTitle).toBe("");
+  act(() => {
+    first.event("content", 4, {}, "native-turn", "Obsolete answer");
+    first.event("session_meta", 5, { title: "Generated title", mastery_session_mode: "outline" });
+    first.event("done", 6, { user_message_id: 81, assistant_message_id: 82 });
+    next.event("content", 2, {}, "next-turn", "Follow-up answer");
+  });
+  expect(chat.state.sessionTitle).toBe("Generated title");
+  expect(chat.state.masterySessionMode).toBeNull();
+  expect(chat.state.isStreaming).toBe(true);
+  expect(chat.state.messages.at(-1)?.content).toBe("Follow-up answer");
+  await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
+  expect(first.readyState).toBe(3);
+  expect(next.readyState).toBe(1);
+  act(() => next.close());
+  await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+  const reopened = await open();
+  expect(reopened.sent).toEqual([{ type: "resume_from", protocol_version: "2.0", turn_id: "next-turn", seq: 2 }]);
+});
+
+it.each(["principal", "unmount"])("closes a detached title socket on %s change", async change => {
+  const view = mount();
+  const sent = start(); const first = await open(); await sent; bind(first); finish(first);
+  act(() => { chat.sendMessage("Follow-up"); });
+  const next = await open();
+  expect(first.readyState).toBe(1);
+  act(() => {
+    if (change === "unmount") view.unmount();
+    else updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: "other" });
+  });
+  expect(first.readyState).toBe(3);
+  expect(next.readyState).toBe(3);
 });
 
 it.each(["principal", "selection", "generation", "unmount"] as const)(
@@ -432,7 +539,7 @@ async function mountWorkspace() {
   vi.mocked(apiFetch).mockImplementation(async () => new Response("{}", {
     headers: { "content-type": "application/json" },
   }));
-  const view = render(<ChatStateAdapterProvider><Observer /><ChatWorkspace /></ChatStateAdapterProvider>);
+  const view = render(<ChatStateAdapterProvider><Observer /><ChatWorkspace /><ToastViewport /></ChatStateAdapterProvider>);
   await act(async () => { await Promise.resolve(); });
   return { view, editor: screen.getByRole("textbox") as HTMLTextAreaElement };
 }
@@ -577,6 +684,9 @@ it.each(["edit-away-back", "prefill", "dictation", "language", "new-session", "w
     });
     await act(async () => { wait.resolve(change !== "language"); });
     expect(Socket.instances).toHaveLength(0);
+    if (change === "configuration") {
+      expect(screen.getByText("Your draft is still here. Check the conversation before sending again.")).toBeVisible();
+    }
     if (["edit-away-back", "prefill", "dictation", "language", "configuration"].includes(change)) {
       expect(editor).toHaveValue(change === "prefill" ? "Newer" : change === "dictation" ? "Original dictated text" : "Original");
     }
@@ -635,10 +745,9 @@ it("keeps a restored legacy draft and a later same-content writer independently 
   expect(await storage.readWorkspaceDraft("destination", "/chat")).toEqual(original);
 });
 
-it.each(["auth", "open", "get", "commit", "abort"] as const)(
+it.each(["principal", "open", "get", "commit", "abort"] as const)(
   "fences an owned nonempty save and reports the transaction outcome (%s)", async boundary => {
     const storage = await import("@/lib/workspace-drafts");
-    const { fetchAuthStatus } = await import("@/lib/auth");
     const db = new DraftDatabase(); db.install();
     const owner = storage.captureDraftOwner()!;
     const expected = (await storage.readOwnedWorkspaceDraft(owner, () => true))!;
@@ -646,11 +755,7 @@ it.each(["auth", "open", "get", "commit", "abort"] as const)(
     db.records.set(replacementKey, { text: "private replacement", attachments: [] });
     const pause = deferred<void>();
     let live = true;
-    if (boundary === "auth") vi.mocked(fetchAuthStatus).mockImplementationOnce(async () => {
-      await pause.promise;
-      return { enabled: true, authenticated: true, user_id: "different" };
-    });
-    if (boundary === "open") db.openGate = pause.promise;
+    if (boundary === "principal" || boundary === "open") db.openGate = pause.promise;
     if (boundary === "get") db.getGate = pause.promise;
     if (boundary === "commit") db.commitGate = pause.promise;
     if (boundary === "abort") db.abortNext = true;
@@ -661,7 +766,7 @@ it.each(["auth", "open", "get", "commit", "abort"] as const)(
       void write.then(() => { settled = true; });
       await act(async () => { await Promise.resolve(); });
       expect(settled).toBe(false);
-      if (boundary === "auth") updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: "different" });
+      if (boundary === "principal") updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: "different" });
       if (boundary === "open") window.history.replaceState(null, "", "/another-route?dt_workspace=builtinGeneral");
       if (boundary === "get") live = false;
       pause.resolve();
@@ -683,6 +788,7 @@ it("retires a click during initial restoration and preserves the merged draft", 
   fireEvent.keyDown(editor, { key: "Enter" });
   await act(async () => { pending.resolve(); });
   expect(editor).toHaveValue("saved before\nnow");
+  expect(screen.getByText("Draft restored. Review it before sending.")).toBeVisible();
   expect(Socket.instances).toHaveLength(0);
   expect(db.records.get("local-admin:builtinGeneral:/chat")?.text).toBe("saved before");
 });
@@ -714,6 +820,79 @@ function saveOnSwitch() {
   window.dispatchEvent(new CustomEvent("deeptutor:before-workspace-switch", { detail: pending }));
   return Promise.all(pending);
 }
+
+it("restores the draft when a failed account check succeeds on retry", async () => {
+  const { fetchAuthStatus } = await import("@/lib/auth");
+  const db = new DraftDatabase();
+  db.install();
+  db.records.set("local-admin:builtinGeneral:/chat", { text: "Draft after reconnect", attachments: [] });
+  updateRecoveryPrincipal(null, "unavailable");
+  const status = { enabled: false, authenticated: true };
+  vi.mocked(fetchAuthStatus).mockResolvedValueOnce(null).mockImplementation(async () => {
+    updateRecoveryPrincipal(status);
+    return status;
+  });
+  try {
+    const { editor } = await mountWorkspace();
+    expect(editor).toHaveValue("");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_200); });
+    expect(editor).toHaveValue("Draft after reconnect");
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  } finally {
+    vi.mocked(fetchAuthStatus).mockReset().mockResolvedValue(status);
+  }
+});
+
+it("keeps typed text in the editor if a workspace switch cannot identify its owner", async () => {
+  const { fetchAuthStatus } = await import("@/lib/auth");
+  updateRecoveryPrincipal(null, "unavailable");
+  vi.mocked(fetchAuthStatus).mockResolvedValue(null);
+  try {
+    const { editor } = await mountWorkspace();
+    fireEvent.change(editor, { target: { value: "Do not lose this draft" } });
+    await expect(saveOnSwitch()).rejects.toThrow(/account/i);
+    expect(editor).toHaveValue("Do not lose this draft");
+  } finally {
+    vi.mocked(fetchAuthStatus).mockReset().mockResolvedValue({ enabled: false, authenticated: true });
+  }
+});
+
+it("keeps existing edits exactly once when the same account recovers", async () => {
+  const { fetchAuthStatus } = await import("@/lib/auth");
+  const db = new DraftDatabase();
+  db.install();
+  db.records.set("local-admin:builtinGeneral:/chat", { text: "Saved draft", attachments: [] });
+  const { editor } = await mountWorkspace();
+  expect(editor).toHaveValue("Saved draft");
+  fireEvent.change(editor, { target: { value: "Saved draft with unsent edits" } });
+  const restoreAccount = deferred<{ enabled: boolean; authenticated: boolean }>();
+  vi.mocked(fetchAuthStatus).mockReturnValueOnce(restoreAccount.promise);
+  await act(async () => { updateRecoveryPrincipal(null, "unavailable"); });
+  await act(async () => {
+    updateRecoveryPrincipal({ enabled: false, authenticated: true });
+    restoreAccount.resolve({ enabled: false, authenticated: true });
+  });
+  expect(screen.getByRole("textbox")).toHaveValue("Saved draft with unsent edits");
+  expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+});
+
+it("saves a draft under its verified owner when account status goes offline", async () => {
+  const { fetchAuthStatus } = await import("@/lib/auth");
+  const db = new DraftDatabase();
+  db.install();
+  const key = "local-admin:builtinGeneral:/chat";
+  db.records.set(key, { text: "Verified draft", attachments: [] });
+  const { editor } = await mountWorkspace();
+  expect(editor).toHaveValue("Verified draft");
+  vi.mocked(fetchAuthStatus).mockResolvedValue(null);
+  try {
+    fireEvent.change(editor, { target: { value: "Edited offline" } });
+    await act(async () => { await saveOnSwitch(); });
+    expect(db.records.get(key)?.text).toBe("Edited offline");
+  } finally {
+    vi.mocked(fetchAuthStatus).mockReset().mockResolvedValue({ enabled: false, authenticated: true });
+  }
+});
 
 it("retains unread saved content across failed restoration, a repeated managed save and later admission", async () => {
   const db = new DraftDatabase(); db.install();
@@ -753,17 +932,15 @@ it("refuses a stale failed-restore merge at the transaction after the editor cha
 
 it("preserves a successor record when another writer commits ahead of delayed managed cleanup", async () => {
   const storage = await import("@/lib/workspace-drafts");
-  const { fetchAuthStatus } = await import("@/lib/auth");
+  const db = new DraftDatabase(); db.install();
   await storage.saveWorkspaceDraft({ text: "Recovered", attachments: [] });
   const { editor } = await mountWorkspace();
   expect(editor).toHaveValue("Recovered");
   const gate = deferred<void>();
-  vi.mocked(fetchAuthStatus).mockImplementationOnce(async () => {
-    await gate.promise;
-    return { enabled: false, authenticated: true };
-  });
+  db.openGate = gate.promise;
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
   expect(editor).toHaveValue("");
+  db.openGate = undefined;
   await storage.saveWorkspaceDraft({ text: "Replacement", attachments: [] });
   await act(async () => { gate.resolve(); });
   expect(await storage.readWorkspaceDraft()).toEqual({ text: "Replacement", attachments: [] });
@@ -1011,12 +1188,10 @@ it.each(["own", "different", "own-newer", "own-rewritten"])(
     const key = "local-admin:builtinGeneral:/chat";
     db.records.set(key, { text: "Initial", attachments: [] });
     const { editor } = await mountWorkspace();
-    const { fetchAuthStatus } = await import("@/lib/auth");
     const delayed = deferred<void>();
-    vi.mocked(fetchAuthStatus).mockImplementationOnce(async () => {
-      await delayed.promise; return { enabled: false, authenticated: true };
-    });
+    db.openGate = delayed.promise;
     await act(async () => { fireEvent.keyDown(editor, { key: "Enter" }); });
+    db.openGate = undefined;
     let socket = Socket.instances[0];
     if (which === "different") {
       await act(async () => { await vi.advanceTimersByTimeAsync(12_500); });
