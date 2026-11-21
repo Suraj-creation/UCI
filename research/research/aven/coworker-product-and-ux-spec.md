@@ -164,6 +164,8 @@ Every surface asks the server before rendering protected content; no surface rel
 
 ### 3.3 The resume target
 
+Step 1b uses AVEN's current turn, responsibility, decision and study-review owners to populate the Chat home list. Saving a place is an explicit action. In Chat it uses the saved message at the current reading position and the current branch. In Coworker it saves the visible reply and reopens Coworker. In a study review, the learner can keep Recap, Worked example, Practice or Checks from that revision. The list shows current work alongside kept places from older review revisions. A result open from an ordinary Chat or Inbox link starts at the result overview. Continue and device links with a saved section open and focus that section. [Step 1b implementation contract](coworker-implementation-plan.md#step-1b--continue).
+
 A resume target is created or updated by the server when one of these happens: a work item is accepted, a run changes user-visible state, a decision or question opens, a result revision is created, or the user explicitly selects **Keep my place**. It contains:
 
 - account, workspace, kind (`conversation | work_item | decision | question | result | offer`), object id, revision;
@@ -171,6 +173,8 @@ A resume target is created or updated by the server when one of these happens: a
 - **no message text and no draft text.**
 
 The **Continue** card shows up to three targets: title, state chip, source label, “updated 12:31 on another device” when it changed elsewhere, and one primary action (**Open**, **Answer**, **Review**). Opening a target revalidates access. If revalidation fails, the card explains why (§3.4) and offers the recovery.
+
+Step 1b shows the saved section or message and the actual activity date. It uses an update notice when a newer review revision exists. Named device attribution needs a device history and remains a later capability. The list refreshes while visible. A live or parked turn uses the existing replay once a visible Chat learns about it through a scoped activity read.
 
 ### 3.4 Edge cases
 

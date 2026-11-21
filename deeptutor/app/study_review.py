@@ -258,6 +258,7 @@ class StudyReviewService:
                 else None
             )
             if not withdrawn:
+                payload["latest_revision"] = record.get("latest_revision", record["revision"])
                 payload["source_revision"] = source["digest"]
                 payload["branch_id"] = source["branch_id"]
                 payload["message_ids"] = source["message_ids"]

@@ -6,6 +6,8 @@ Implementation contract, 2026-11-12. [API](../backend/api-responsibilities.md), 
 
 Eligible Chat presents a scoped message picker and a private brief. The accepted command stays associated with its original ID through interrupted transport. The conversation card and Inbox **Ready** use the same workspace URL with the exact study review ID and result revision. The result view rechecks access before showing the recap, worked example, practice answers, citations, or owner actions. The pilot Ready view can open independently of the historical tracking profile.
 
+Continue reuses that same revision route. **Keep my place** beside a result section writes the revision and section ID. The section-specific URL focuses and scrolls to its heading after a successful authorized read. Answer visibility remains local. When the authorized detail reports a newer revision, the current revision stays open with an explicit link to the newer one. Source citations carry the conversation branch so that a reopened message lands on the correct path.
+
 | Owned source | Responsibility |
 | --- | --- |
 | `web/app/(workspace)/responsibilities/page.tsx` | Additive workspace route; query `responsibility` selects detail and dt_workspace retains scope. |

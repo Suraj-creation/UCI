@@ -9,11 +9,12 @@ export interface SessionHandoff {
 
 export async function createSessionHandoff(
   publicOrigin: string,
+  next?: string,
 ): Promise<SessionHandoff> {
   const response = await apiFetch(apiUrl("/api/auth/session-handoff"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ public_origin: publicOrigin }),
+    body: JSON.stringify({ public_origin: publicOrigin, next }),
     skipAuthRedirect: true,
   });
   const body = await response.json().catch(() => ({}));

@@ -595,6 +595,7 @@ from deeptutor.api.routers import (
     capabilities,
     capabilities_settings,
     co_writer,
+    continue_targets,
     courses,
     dashboard,
     file_preview,
@@ -623,12 +624,12 @@ from deeptutor.api.routers import (
     responsibility_memory,
     responsibility_occurrences,
     responsibility_u2,
-    study_reviews,
     sessions,
     settings,
     skills,
     space_cli_apps,
     space_mcp,
+    study_reviews,
     subagents,
     system,
     task_board,
@@ -652,6 +653,7 @@ app.include_router(responsibility_computer.router)
 app.include_router(responsibility_occurrences.router)
 app.include_router(responsibility_u2.router)
 app.include_router(study_reviews.router)
+app.include_router(continue_targets.router)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(outputs.router, prefix="/files/outputs", tags=["outputs"])
 app.include_router(

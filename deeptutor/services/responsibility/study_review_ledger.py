@@ -260,7 +260,6 @@ class StudyReviewLedger:
         if row is None or row["retired"] or row["expires_at"] <= now:
             return None
         record = dict(row)
-        record.pop("latest_revision")
         record.pop("stop_target")
         record.pop("retired")
         has_draft = record.pop("has_draft")

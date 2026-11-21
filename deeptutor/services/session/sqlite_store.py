@@ -3004,6 +3004,35 @@ class SQLiteSessionStore:
     async def get_message_path(self, session_id: str, leaf_message_id: int) -> list[dict[str, Any]]:
         return await self._run(self._get_message_path_sync, session_id, int(leaf_message_id))
 
+    async def has_conversation_anchor(
+        self,
+        session_id: str,
+        message_id: int,
+        leaf_id: int,
+    ) -> bool:
+        """Check an exact saved place without selecting message or event content."""
+
+        def read():
+            with self._connect() as conn:
+                return (
+                    conn.execute(
+                        """
+                    WITH RECURSIVE branch(id, parent_id, role) AS (
+                        SELECT id, parent_message_id, role FROM messages
+                        WHERE id = ? AND session_id = ?
+                        UNION
+                        SELECT m.id, m.parent_message_id, m.role FROM messages m
+                        JOIN branch b ON m.id = b.parent_id WHERE m.session_id = ?
+                    )
+                    SELECT 1 FROM branch WHERE id = ? AND role IN ('user', 'assistant')
+                    """,
+                        (leaf_id, session_id, session_id, message_id),
+                    ).fetchone()
+                    is not None
+                )
+
+        return await self._run(read)
+
     async def usage_records(self, start_at: float, end_at: float) -> list[dict[str, Any]]:
         """Read usage from canonical turn events, with legacy message fallback."""
         from .usage_statistics import summaries_from_events

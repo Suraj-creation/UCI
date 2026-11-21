@@ -1530,7 +1530,10 @@ def make_app(
         app.include_router(voice.router, prefix="/api/voice", dependencies=guarded)
         app.include_router(unified_ws.router)
         if study_review:
+            from deeptutor.api.routers import continue_targets
+
             app.include_router(study_reviews.router)
+            app.include_router(continue_targets.router)
 
         @app.get("/api/evaluation-companion")
         def companion_state():

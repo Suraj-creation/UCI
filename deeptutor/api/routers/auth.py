@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import time
+from urllib.parse import unquote, urlencode, urlsplit
 
 from fastapi import (
     APIRouter,
@@ -249,6 +250,25 @@ class SessionHandoffCreateRequest(BaseModel):
     """Private request that starts a one-time public handoff."""
 
     public_origin: str = Field(min_length=8, max_length=2048)
+    next: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("next")
+    @classmethod
+    def internal_destination(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if any(ord(char) < 32 or char in "\\\x7f" for char in value):
+            raise ValueError("Choose a Chat or Responsibilities destination")
+        parts = urlsplit(value)
+        path = unquote(parts.path)
+        if (
+            parts.scheme
+            or parts.netloc
+            or value.startswith("//")
+            or not re.fullmatch(r"/chat(?:/[\w-]+)?/?|/responsibilities/?", path)
+        ):
+            raise ValueError("Choose a Chat or Responsibilities destination")
+        return value
 
 
 class SessionHandoffExchangeRequest(BaseModel):
@@ -674,6 +694,7 @@ def _learning_surface_for_path(
         ("/api/question", "chat"),
         ("/api/question-notebook", "chat"),
         ("/api/sessions", "chat"),
+        ("/api/continue", "chat"),
         # Task cards are private to the learner's current content workspace.
         ("/api/task-board", "chat"),
         # Mastery Path progress/topics are the learner's own per-user data;
@@ -1023,10 +1044,13 @@ async def create_session_handoff(
         payload.username,
         target_host,
     )
+    link_query = {"code": record.code}
+    if body.next is not None:
+        link_query["next"] = body.next
     return {
         "ok": True,
         "code": record.code,
-        "handoff_url": f"{target_origin}/handoff?code={record.code}",
+        "handoff_url": f"{target_origin}/handoff?{urlencode(link_query)}",
         "expires_at": record.expires_at,
         "expires_in": CODE_LIFETIME_SECONDS,
     }

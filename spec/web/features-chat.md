@@ -1,5 +1,11 @@
 # Web features-chat
 
+## Cross-device Continue on Chat home
+
+Chat home uses the active account and URL workspace to render the server's three most recent Continue targets. The list refetches while visible and on return to the tab. A chat link can carry a stable message ID and saved branch tip. After the scoped transcript loads, Chat reapplies the branch locally, then moves focus and scroll to the message. Coworker can reopen over the same transcript and show the saved reply with its own device-local editor. **Keep my place** saves the current reading position in Chat or the shown reply in Coworker. The save confirmation can open the existing device sign-in form with the same destination.
+
+An idle activity check cannot navigate away from an open editor on `401`. The normal login route preserves the saved destination. Coworker's unsent editor stays in memory on that device and is available while that editor remains open.
+
 ## Isolated Interactive candidate (2026-11-02)
 
 The coordinator accepts VOICE_ONSET only for the matching Interactive experience,
@@ -102,6 +108,25 @@ explicit activation. A restored default-mode checkpoint preserves that exit.
 The workspace layout mounts one `[web/features/chat/ChatRuntimeProvider.tsx:ChatRuntimeProvider]` above route pages, so `/chat` → `/chat/[sessionId]` does not destroy the running client. Nested runtimes throw in development. `[web/components/workspaces/WorkspaceRuntimeBoundary.tsx:WorkspaceRuntimeBoundary]` keys this lifetime by URL workspace identity; account-principal changes also disconnect clients, abort trace requests, clear caches/pending state and reset the active session in `[web/features/chat/ChatStateAdapter.tsx:ChatStateAdapterProvider]`.
 
 The request path is UI → `[web/features/chat/controllers/buildStartTurnInput.ts:buildStartTurnInput]` → state adapter runner → `[web/features/chat/transport/UnifiedTurnClient.ts:UnifiedTurnClient]` → `[web/features/chat/transport/TurnRuntimeClient.ts:TurnRuntimeClient]` → scoped `/ws`. The backend counterpart is `[deeptutor/api/routers/unified_ws.py:unified_websocket]`, which authenticates before accepting and dispatches the canonical v2 command models. Disconnect removes subscriptions, while backend turn execution has its own durable lifetime. The browser does not execute the turn locally.
+
+### Open conversation on another browser
+
+The published, visible saved Chat route checks scoped session activity every
+three seconds and on focus, visibility restoration, or reconnect. A changed
+server marker causes a background snapshot read when the local runtime is idle.
+This discovers both a fast turn that already finished and a parked question in
+an active turn. The existing turn subscription replays from its own turn ID
+and continues receiving events. An active local submission keeps its runtime,
+and the normal send path keeps the original submission ID for recovery.
+
+The browser aborts a probe when its route leaves or becomes hidden and checks
+the current route, account, workspace, and runtime generation before it applies
+the response. Authorization loss clears the cached transcript and closes its
+transport. Reopen the route or retry its load to check restored access. Drafts
+remain browser-local. A saved message anchor can restore an
+ancestral branch in the current browser. The current branch stays visible
+during background refresh, and only an explicit branch switch persists a new
+branch choice.
 
 ### Command boundary
 

@@ -1,4 +1,5 @@
 import { scopedUrl } from '@/lib/workspace-scope'
+import type { ReviewSection } from '@/features/continue/model'
 
 export type ReviewTarget = { id: string; revision: number }
 export type ReviewScope = { principal: string; workspace: string }
@@ -40,10 +41,11 @@ export type ReviewResult = {
   worked_example: CitedText
   checks: { criterion: string; status: 'met' | 'not_met' | 'unchecked'; detail: string }[]
 }
-export type ReviewDetail = ReviewMetadata & { result: ReviewResult | null }
+export type ReviewDetail = ReviewMetadata & { result: ReviewResult | null; latest_revision?: number }
 
-export function reviewHref(target: ReviewTarget, workspace: string): string {
-  const params = new URLSearchParams({ study_review: target.id, revision: String(target.revision) })
+export function reviewHref(target: ReviewTarget, workspace: string, section?: ReviewSection): string {
+  const params = new URLSearchParams({ study_review: target.id, revision: String(target.revision), dt_workspace: workspace })
+  if (section && section !== 'overview') params.set('section', section)
   return scopedUrl('/responsibilities?' + params.toString(), workspace)
 }
 
@@ -59,9 +61,12 @@ export function reviewInboxHref(workspace: string, filter: 'results' | 'reconcil
   return scopedUrl('/responsibilities?view=inbox&filter=' + filter, workspace)
 }
 
-export function studyConversationHref(sessionId: string, workspace: string, messageId?: number) {
+export function studyConversationHref(sessionId: string, workspace: string, messageId?: number, branchId?: number | null) {
   const path = '/chat/' + encodeURIComponent(sessionId)
-  return scopedUrl(messageId === undefined ? path : `${path}?study_message=${messageId}`, workspace)
+  const params = new URLSearchParams()
+  if (messageId !== undefined) params.set('study_message', String(messageId))
+  if (branchId && messageId !== undefined) params.set('branch', String(branchId))
+  return scopedUrl(params.size ? `${path}?${params}` : path, workspace)
 }
 
 export function selectedMessageIds(messages: readonly SourceMessage[], selection: readonly number[]) {

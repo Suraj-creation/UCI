@@ -123,10 +123,11 @@ it('reveals checked answers on demand and removes result content when access is 
   const target = { id: metadata.id, revision: metadata.revision }
   const reference = { message_id: 12, quote: 'Source quote' }
   let allowed = true
+  let latestRevision = 2
   fetch.mockImplementation(async input => {
     const url = new URL(String(input), window.location.origin)
     expect(url.searchParams.get('revision')).toBe('2')
-    return allowed ? Response.json({ ...metadata, result: {
+    return allowed ? Response.json({ ...metadata, latest_revision: latestRevision, result: {
       recap: [{ text: 'Checked content', citations: [reference] }],
       worked_example: { text: 'Example', citations: [] },
       questions: [{ question: 'How is ATP made?', answer: 'Hidden answer', citations: [reference] }],
@@ -140,6 +141,11 @@ it('reveals checked answers on demand and removes result content when access is 
   expect(screen.queryByText('Hidden answer')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Show answer' }))
   expect(screen.getByText('Hidden answer')).toBeVisible()
+  latestRevision = 3
+  act(() => invalidateStudyReviews(scope.workspace))
+  expect(await screen.findByRole('link', { name: 'Open revision 3' })).toHaveAttribute('href', reviewHref({ ...target, revision: 3 }, scope.workspace))
+  expect(screen.queryByRole('button', { name: 'Ask for changes' })).toBeNull()
+  expect(screen.getByText('Checked content')).toBeVisible()
   fireEvent.click(screen.getAllByRole('button', { name: 'Open source message 12' })[0])
   expect(screen.getByRole('dialog', { name: 'Source message' })).toHaveTextContent('Source quote')
   allowed = false

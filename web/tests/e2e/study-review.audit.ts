@@ -75,10 +75,10 @@ async function isolateBrowser(context: BrowserContext, origin: string, outside: 
 
 test.use({ locale: 'en-US', serviceWorkers: 'block' })
 
-test('one private study review finishes away from its browser and opens from Chat and Inbox', async ({
+test('Continue restores Coworker and a private review across signed-in browsers', async ({
   baseURL, browser, context, page, request,
 }, info) => {
-  test.setTimeout(240_000)
+  test.setTimeout(300_000)
   const home = process.env.DEEPTUTOR_HOME
   if (!home || !basename(home).startsWith('aven-evaluation-') ||
       readFileSync(join(home, '.evaluation-owner'), 'utf8') !== basename(home) || !baseURL) {
@@ -116,6 +116,7 @@ test('one private study review finishes away from its browser and opens from Cha
 
   await test.step('Sign in to the seeded workspace and persist a real completed chat', async () => {
     await login(page, fixture.alice, chatStart)
+    expect(await read(context.request, scoped('/api/continue', workspace))).toEqual({ items: [] })
     expect(await read(context.request, scoped(REVIEWS + '/availability', workspace)))
       .toEqual({ enabled: true, can_prepare: true })
     await page.getByRole('button', { name: 'Open coworker', exact: true }).click()
@@ -139,6 +140,14 @@ test('one private study review finishes away from its browser and opens from Cha
     assistantId = session.messages[1].id
     expect(userId).toBeGreaterThan(0)
     expect(assistantId).toBeGreaterThan(userId)
+    await panel.getByRole('button', { name: 'Keep my place', exact: true }).click()
+    await expect(panel.getByText('Saved for your other devices.', { exact: true })).toBeVisible()
+    const deviceLink = await panel.getByRole('link', { name: 'Create device link' }).getAttribute('href')
+    const next = new URL(origin + deviceLink).searchParams.get('next')
+    const target = new URL(origin + next)
+    expect(target.pathname).toBe('/chat/' + sessionId)
+    expect(target.searchParams.get('message')).toBe(String(assistantId))
+    expect(target.searchParams.get('companion')).toBe('open')
     await panel.getByRole('button', { name: 'Close coworker' }).first().click()
     await expect(page.getByText(reply, { exact: true }).first()).toBeVisible()
   })
@@ -190,9 +199,10 @@ test('one private study review finishes away from its browser and opens from Cha
   })
 
   const phoneContext = await browser.newContext({
-    baseURL, viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true,
+    baseURL, viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true,
     deviceScaleFactor: 2, locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block',
   })
+  let savedPractice = ''
   await phoneContext.addInitScript(() => {
     // Only the text workflow is under test. Mobile browsers can lack the
     // media API entirely, independent of any connected audio accessory.
@@ -201,14 +211,40 @@ test('one private study review finishes away from its browser and opens from Cha
   try {
     await isolateBrowser(phoneContext, origin, outside)
     const phone = await phoneContext.newPage()
+    phone.on('pageerror', error => console.error('Phone browser error:', error.message))
     const chat = scoped('/chat/' + encodeURIComponent(sessionId), workspace)
-    await test.step('Sign in separately on a 360px phone and open the original conversation result', async () => {
+    await test.step('Sign in on a phone and reopen the exact conversation and review from Continue', async () => {
       expect((await phoneContext.cookies()).length).toBe(0)
-      await login(phone, fixture.alice, chat)
-      await expect(phone).toHaveURL(origin + chat)
-      await expect(phone.getByText(reply, { exact: true }).first()).toBeVisible()
+      await login(phone, fixture.alice, chatStart)
       expect(await phone.evaluate(() => innerWidth)).toBe(360)
       expect(await phone.evaluate(() => typeof navigator.mediaDevices)).toBe('undefined')
+      const list = phone.getByRole('region', { name: 'Continue', exact: true })
+      const fromContinue = list.getByRole('link', { name: 'Open review — ' + TITLE, exact: true })
+      await expect(fromContinue).toHaveAttribute('href', canonical)
+      expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361)
+      await capture(phone, 'phone-continue')
+      await fromContinue.click()
+      await expect(phone).toHaveURL(origin + canonical)
+      await expect(phone.getByRole('heading', { name: TITLE })).toBeVisible()
+      await phone.goto(chatStart)
+      const openChat = list.getByRole('link', { name: /^Open chat — / })
+      const href = new URL(origin + (await openChat.getAttribute('href')))
+      expect(href.pathname).toBe('/chat/' + sessionId)
+      expect(href.searchParams.get('message')).toBe(String(assistantId))
+      expect(href.searchParams.get('branch')).toBe(String(assistantId))
+      await openChat.click()
+      const panel = phone.locator('[data-companion-dialog-owner]').getByRole('dialog')
+      try {
+        await expect.poll(() => new URL(phone.url()).pathname).toBe(href.pathname)
+        await expect(phone.locator(`[data-chat-message-id="${assistantId}"]`)).toBeAttached()
+        await expect(panel.getByText(reply, { exact: true })).toBeVisible()
+      } catch (error) {
+        await capture(phone, 'phone-chat-return-failure')
+        throw error
+      }
+      await expect(panel.getByRole('textbox', { name: 'Message draft' })).toHaveValue('')
+      await panel.getByRole('button', { name: 'Close coworker' }).first().click()
+      await expect(phone.getByText(reply, { exact: true }).first()).toBeVisible()
       const card = phone.locator(`[data-study-review-id="${receipt!.id}"]`)
       await expect(card).toHaveAttribute('data-study-review-revision', '1')
       await expect(card.getByRole('heading', { name: TITLE })).toBeVisible()
@@ -230,7 +266,7 @@ test('one private study review finishes away from its browser and opens from Cha
       await expect(citation).toBeVisible()
       await expect(citation.getByText(/light energy/i)).toBeVisible()
       await expect(citation.getByRole('link', { name: /open conversation/i }))
-        .toHaveAttribute('href', scoped('/chat/' + encodeURIComponent(sessionId) + '?study_message=' + assistantId, workspace))
+        .toHaveAttribute('href', scoped('/chat/' + encodeURIComponent(sessionId) + '?study_message=' + assistantId + '&branch=' + assistantId, workspace))
       await capture(phone, 'phone-citation')
       await citation.getByRole('button', { name: /close/i }).click()
     })
@@ -252,6 +288,58 @@ test('one private study review finishes away from its browser and opens from Cha
       await expect(phone).toHaveURL(origin + canonical)
       await expect(phone.getByText(QUESTION, { exact: true })).toBeVisible()
     })
+
+    await test.step('Keep a review section on the phone and reopen it on a fresh laptop', async () => {
+      const practice = phone.getByRole('heading', { name: 'Practice', exact: true })
+      await practice.locator('..').getByRole('button', { name: 'Keep my place', exact: true }).click()
+      await expect(phone.getByText('Saved for your other devices.', { exact: true })).toBeVisible()
+      savedPractice = canonical + '&section=practice'
+      const laptopContext = await browser.newContext({
+        baseURL, viewport: { width: 1280, height: 800 }, locale: 'en-US', serviceWorkers: 'block',
+      })
+      try {
+        await isolateBrowser(laptopContext, origin, outside)
+        const laptop = await laptopContext.newPage()
+        await login(laptop, fixture.alice, chatStart)
+        const list = laptop.getByRole('region', { name: 'Continue', exact: true })
+        const resume = list.getByRole('link', { name: 'Open review — ' + TITLE, exact: true })
+        await expect(resume).toHaveAttribute('href', savedPractice)
+        await capture(laptop, 'laptop-continue')
+        await resume.click()
+        await expect(laptop).toHaveURL(origin + savedPractice)
+        await expect(laptop.getByRole('heading', { name: 'Practice', exact: true })).toBeFocused()
+        await expect(laptop.getByText(ANSWER, { exact: true })).toHaveCount(0)
+
+        await laptopContext.clearCookies()
+        await laptop.goto(origin + savedPractice)
+        await expect(laptop).toHaveURL(/\/login\?/)
+        expect(new URL(laptop.url()).searchParams.get('next')).toBe(savedPractice)
+        await login(laptop, fixture.alice, savedPractice)
+        await expect(laptop.getByRole('heading', { name: 'Practice', exact: true })).toBeFocused()
+
+        await laptop.goto(chat)
+        await expect(laptop.getByText(reply, { exact: true }).first()).toBeVisible()
+        await laptop.getByRole('button', { name: 'Open coworker', exact: true }).click()
+        const laptopPanel = laptop.locator('[data-companion-dialog-owner]').getByRole('dialog')
+        const draft = laptopPanel.getByRole('textbox', { name: 'Message draft' })
+        await draft.fill('A draft that belongs to this laptop')
+        await phone.goto(chat)
+        await phone.getByRole('button', { name: 'Open coworker', exact: true }).click()
+        const phonePanel = phone.locator('[data-companion-dialog-owner]').getByRole('dialog')
+        const phoneDraft = phonePanel.getByRole('textbox', { name: 'Message draft' })
+        await expect(phoneDraft).toHaveValue('')
+        const followUp = 'Connect the light reactions to the next step.'
+        await phoneDraft.fill(followUp)
+        await phonePanel.getByRole('button', { name: 'Send', exact: true }).click()
+        await expect.poll(async () => (await observe()).engine_turns).toBe(2)
+        await expect(laptop.locator('[data-chat-message-role="user"]').filter({ hasText: followUp })).toBeAttached()
+        await expect(draft).toHaveValue('A draft that belongs to this laptop')
+        await laptopPanel.getByRole('button', { name: 'Close coworker' }).first().click()
+        await expect(laptop.getByText(followUp, { exact: true })).toBeVisible()
+      } finally {
+        await laptopContext.close()
+      }
+    })
   } finally {
     await phoneContext.close()
   }
@@ -266,6 +354,11 @@ test('one private study review finishes away from its browser and opens from Cha
       const response = await outsider.request.get(detailPath, { maxRedirects: 0 })
       expect(response.status()).toBe(404)
       expect(await response.text()).not.toContain(TITLE)
+      const resumeList = await outsider.request.get(scoped('/api/continue', workspace), { maxRedirects: 0 })
+      expect(resumeList.status()).toBe(404)
+      expect(await resumeList.text()).not.toContain(TITLE)
+      const otherWorkspace = await read<{ items: { id: string }[] }>(outsider.request, scoped('/api/continue', ''))
+      expect(otherWorkspace.items.map(item => item.id)).not.toContain(receipt!.id)
       await other.goto(canonical, { waitUntil: 'domcontentloaded' })
       await expect(other.getByText('This review is unavailable.', { exact: true })).toBeVisible()
       await expect(other.getByText(TITLE, { exact: true })).toHaveCount(0)

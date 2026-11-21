@@ -21,6 +21,8 @@ import {
   type CompanionBinding,
 } from "@/features/chat/ChatStateAdapter";
 import type { LLMSelection } from "@/features/chat/model/protocol";
+import KeepPlaceButton from "@/features/continue/KeepPlaceButton";
+import { savedMessageId } from "@/features/continue/model";
 import { availableFor } from "@/features/responsibilities/model";
 import { useAvailability, type Qualified } from "@/features/responsibilities/useAvailability";
 import type { AuthStatusState } from "@/hooks/useAuthStatus";
@@ -220,6 +222,7 @@ function Panel({
   chatPath,
   editorLive,
   sourceGeneration,
+  savedMessage,
 }: {
   host: Host;
   chat: Chat;
@@ -232,6 +235,7 @@ function Panel({
   /** Host mounted, same editor generation, same principal and workspace. */
   editorLive: (generation: number) => boolean;
   sourceGeneration: symbol;
+  savedMessage?: number;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -250,6 +254,7 @@ function Panel({
   const latest = visible.findLast(
     (row) => row.role === "assistant" && row.content.trim(),
   );
+  const shownReply = (savedMessage ? visible.find(row => row.id === savedMessage) : undefined) ?? latest;
   // Only the positively identified, completed, still visible reply of the
   // tracked submission may be spoken from here.
   const reply =
@@ -638,13 +643,19 @@ function Panel({
               </InlineAlert>
             ) : (
               <>
-                {latest ? (
+                {shownReply ? (
                   <div className="max-h-48 min-w-0 overflow-y-auto rounded-xl border border-border bg-muted/40 px-3 py-2">
                     <p className="whitespace-pre-wrap break-words text-sm leading-6">
-                      {latest.content}
+                      {shownReply.content}
                     </p>
                   </div>
                 ) : null}
+                {editor.sessionId && chatPath && shownReply?.id && shownReply.id > 0 && (
+                  <KeepPlaceButton key={shownReply.id} workspace={rawWorkspace} place={{
+                    kind: "conversation", id: editor.sessionId, message_id: shownReply.id,
+                    branch_id: tail?.id && tail.id > 0 ? tail.id : undefined, view: "companion",
+                  }} />
+                )}
                 {reply ? (
                   access.companion.tts ? (
                     <div className="flex flex-wrap gap-2">
@@ -916,21 +927,31 @@ export function CompanionConversation(): ReactElement | null {
       activeWorkspaceId() === rawWorkspace,
     [principal, rawWorkspace],
   );
-  // Utility/settings hand over with a presentation hint. It is consumed once,
-  // and only after this page selected its own fresh draft.
-  const hinted = pathname === "/chat" && search.get("companion") === "open";
-  const consumed = useRef(false);
+  // A handoff can reopen either this route's fresh draft or a saved conversation.
+  const hinted = !!routed && search.get("companion") === "open";
+  const consumedHint = useRef(false);
+  const [hintAttempt, setHintAttempt] = useState(0);
   useEffect(() => {
-    if (!hinted || !routeReady || !destination || consumed.current) return;
-    const { pathname: livePath, search: liveSearch, hash } = window.location;
-    const params = new URLSearchParams(liveSearch);
-    if (livePath !== pathname || params.get("companion") !== "open") return;
-    consumed.current = true;
-    params.delete("companion");
-    const query = params.toString();
-    window.history.replaceState(null, "", livePath + (query ? "?" + query : "") + hash);
-    if (!open) void requestOpen();
-  }, [hinted, routeReady, destination, open, requestOpen, pathname]);
+    if (!hinted || !routeReady || !destination || consumedHint.current) return;
+    const consume = () => {
+      const { pathname: livePath, search: liveSearch, hash } = window.location;
+      const params = new URLSearchParams(liveSearch);
+      if (livePath !== pathname || params.get("companion") !== "open") return;
+      consumedHint.current = true;
+      params.delete("companion");
+      const query = params.toString();
+      window.history.replaceState(null, "", livePath + (query ? "?" + query : "") + hash);
+    };
+    if (open) { consume(); return; }
+    let retired = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    void requestOpen().then(opened => {
+      if (retired) return;
+      if (opened) consume();
+      else if (hintAttempt < 2) retry = setTimeout(() => setHintAttempt(hintAttempt + 1), 500);
+    });
+    return () => { retired = true; clearTimeout(retry); };
+  }, [hinted, routeReady, destination, open, requestOpen, pathname, hintAttempt]);
 
   // Own-BIND promotion: stage the exact original key, submission and editor
   // for the host that /chat/<id> will mount; adopt it there after reverifying.
@@ -1007,6 +1028,7 @@ export function CompanionConversation(): ReactElement | null {
       chatPath={routed ? pathname : null}
       editorLive={editorLive}
       sourceGeneration={sourceGeneration}
+      savedMessage={savedMessageId(search.get("message"))}
     />
   );
 }

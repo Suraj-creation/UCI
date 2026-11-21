@@ -237,7 +237,7 @@ export interface SessionSummary {
   message_count: number;
   last_message: string;
   status?:
-    "idle" | "running" | "completed" | "failed" | "cancelled" | "rejected";
+    "idle" | "queued" | "running" | "waiting_input" | "completed" | "failed" | "cancelled" | "rejected";
   active_turn_id?: string;
   preferences?: SessionPreferences;
 }
@@ -261,7 +261,7 @@ export interface ActiveTurnSummary {
   turn_id: string;
   session_id: string;
   capability: string;
-  status: "running" | "completed" | "failed" | "cancelled" | "rejected";
+  status: "queued" | "running" | "waiting_input" | "completed" | "failed" | "cancelled" | "rejected";
   error: string;
   created_at: number;
   updated_at: number;
@@ -276,7 +276,7 @@ export interface SessionDetail {
   created_at: number;
   updated_at: number;
   status?:
-    "idle" | "running" | "completed" | "failed" | "cancelled" | "rejected";
+    "idle" | "queued" | "running" | "waiting_input" | "completed" | "failed" | "cancelled" | "rejected";
   active_turn_id?: string;
   compressed_summary?: string;
   summary_up_to_msg_id?: number | string;
@@ -416,6 +416,21 @@ export async function getSession(
     signal,
   });
   return expectJson<SessionDetail>(response);
+}
+
+export interface SessionActivity {
+  updated_at: number;
+  active_turn_id: string | null;
+}
+
+export async function getSessionActivity(
+  sessionId: string,
+  signal: AbortSignal,
+): Promise<SessionActivity | null> {
+  const path = `/api/sessions/${encodeURIComponent(sessionId)}/activity`;
+  const response = await apiFetch(apiUrl(path), { cache: "no-store", signal, skipAuthRedirect: true });
+  if (response.status === 403 || response.status === 404) return null;
+  return expectJson<SessionActivity>(response);
 }
 
 /** Direct selection-tutor threads of a session; empty when the flag is off. */

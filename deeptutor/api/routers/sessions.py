@@ -16,7 +16,11 @@ from deeptutor.core.turn_request import TurnRequest
 from deeptutor.learning.storage import LearningStore
 from deeptutor.reading.catalog_store import ReadingCatalogStore
 from deeptutor.response_languages import validate_reply_language_override
-from deeptutor.services.session import get_session_store, get_sqlite_session_store
+from deeptutor.services.session import (
+    SQLiteSessionStore,
+    get_session_store,
+    get_sqlite_session_store,
+)
 from deeptutor.services.session.learning_experience import (
     CheckpointConflict,
     LearningExperienceCheckpoint,
@@ -577,6 +581,30 @@ async def get_session(session_id: str):
     _redact_private_message_metadata(session.get("messages", []))
     _truncate_oversized_events(session.get("messages", []))
     return session
+
+
+class SessionActivity(BaseModel):
+    updated_at: float
+    active_turn_id: str | None
+
+
+@router.get("/{session_id}/activity", response_model=SessionActivity)
+async def get_session_activity(session_id: str, response: Response) -> SessionActivity:
+    """Check for changes without reading messages or starting turn recovery."""
+    store = get_session_store()
+    session = await store.get_session(session_id)
+    if session is None or session.get("deleted_at") is not None:
+        raise HTTPException(
+            status_code=404, detail="Session not found", headers={"Cache-Control": "no-store"}
+        )
+    active_turn_id = session.get("active_turn_id")
+    if not active_turn_id and not isinstance(store, SQLiteSessionStore):
+        # Remote session summaries can contain an empty placeholder for this field.
+        active = await store.get_active_turn(session_id)
+        if active and active.get("capability") != "explanation_narration":
+            active_turn_id = active.get("id") or active.get("turn_id")
+    response.headers["Cache-Control"] = "no-store"
+    return SessionActivity(updated_at=session["updated_at"], active_turn_id=active_turn_id or None)
 
 
 @router.get("/{session_id}/messages/{message_id}/events")

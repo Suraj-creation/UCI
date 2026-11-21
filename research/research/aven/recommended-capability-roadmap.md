@@ -125,7 +125,7 @@ The edit revision token prevents silent overwrite. Markdown is the only export i
 
 ### Step 1b — Continue everywhere
 
-Add resume targets and the **Continue** card across conversations, work items, decisions and results, plus the session subscription for idle tabs and `next` on the device handoff link ([spec §3](coworker-product-and-ux-spec.md#3-experience-a--continue-on-another-device)). Acceptance: the four entry points of spec §3.1 land on the same target, and §2.5 rules hold on the Continue card.
+The **Continue** list uses native conversation, work, decision and private review owners. The signed-in user can keep a message and branch or a section of one exact review revision. A visible idle Chat discovers active work and uses the existing replay. The device sign-in link carries the saved destination. The Chat origin, Inbox → Ready and Continue must identify the same result revision. Continue and its device link preserve the saved section. The notification entry point belongs to GAP-40, and generic Outputs remains scoped to the responsibility types supported by the existing owner. [Product spec](coworker-product-and-ux-spec.md#3-experience-a--continue-on-another-device) · [Build and acceptance](coworker-implementation-plan.md#step-1b--continue).
 
 ## Milestone 2 — Proactive, adaptive learning help
 

@@ -44,6 +44,7 @@ import { UnifiedTurnClient } from "@/features/chat/transport/UnifiedTurnClient";
 import { buildStartTurnInput } from "@/features/chat/controllers/buildStartTurnInput";
 import {
   getSession,
+  getSessionActivity,
   replaceSubmission,
   getMessageTrace,
   deleteMessage,
@@ -52,6 +53,7 @@ import {
   updateSessionReplyLanguage,
   updateSessionLessonMode,
   type MessageTracePage,
+  type SessionActivity,
   type SessionMessage,
   type OrphanedFailedTurn,
 } from "@/lib/session-api";
@@ -115,7 +117,7 @@ import {
 } from "@/lib/reading-references";
 
 type SessionRuntimeStatus =
-  "idle" | "running" | "completed" | "failed" | "cancelled" | "rejected" | "unknown";
+  "idle" | "running" | "waiting_input" | "completed" | "failed" | "cancelled" | "rejected" | "unknown";
 
 interface OutgoingAttachment {
   type: string;
@@ -308,6 +310,8 @@ export interface ChatState {
   sessionKey: string;
   sessionId: string | null;
   sessionTitle: string;
+  /** The current account or workspace can no longer read this session. */
+  sessionUnavailable?: boolean;
   enabledTools: string[];
   activeCapability: string | null;
   /** Stable product surface; per-turn capability selection is orthogonal. */
@@ -503,6 +507,9 @@ export interface MessageItem {
 interface SessionEntry extends Omit<ChatState, "sessionKey"> {
   companionBinding?: CompanionBinding;
   recoveryTurnId?: string;
+  serverActivity?: SessionActivity;
+  storedBranches?: Record<string, number>;
+  branchViewRestored?: boolean;
   key: string;
   status: SessionRuntimeStatus;
   /** Runtime status underneath locally restored unsent messages. */
@@ -527,6 +534,8 @@ interface ProviderState {
 interface SessionSnapshot {
   key: string;
   sessionId: string;
+  serverActivity: SessionActivity;
+  preserveBranchView?: boolean;
   recoveryTurnId?: string;
   title?: string;
   messages: MessageItem[];
@@ -553,6 +562,7 @@ interface SessionSnapshot {
 
 type Action =
   | { type: "RESET_ACCOUNT" }
+  | { type: "SESSION_UNAVAILABLE"; key: string }
   | { type: "SET_TOOLS"; tools: string[] }
   | { type: "SET_CAPABILITY"; cap: string | null }
   | { type: "SET_KB"; kbs: string[] }
@@ -607,6 +617,7 @@ type Action =
   | ({ type: "LOAD_SESSION" } & SessionSnapshot)
   | ({ type: "REVALIDATE_SESSION" } & SessionSnapshot)
   | { type: "SELECT_SESSION"; key: string }
+  | { type: "RESTORE_BRANCH_VIEW"; key: string; branches: Record<string, number> }
   | { type: "SET_SESSION_TITLE"; key: string; title: string }
   | {
       type: "RECONCILE_TURN";
@@ -649,6 +660,7 @@ type Action =
       key: string;
       parentKey: string;
       childId: number;
+      storedBranches?: Record<string, number>;
     }
   | {
       type: "REPLACE_SELECTED_BRANCHES";
@@ -1462,6 +1474,21 @@ function reducer(state: ProviderState, action: Action): ProviderState {
       if (state.selectedKey === action.key) return state;
       return { ...state, selectedKey: action.key };
     }
+    case "SESSION_UNAVAILABLE": {
+      const session = state.sessions[action.key];
+      if (!session || session.sessionUnavailable) return state;
+      return {
+        ...state,
+        sessions: {
+          ...state.sessions,
+          [action.key]: {
+            ...createSessionEntry(action.key, session.sessionId),
+            sessionUnavailable: true,
+          },
+        },
+        sidebarRefreshToken: state.sidebarRefreshToken + 1,
+      };
+    }
     case "LOAD_SESSION":
     case "REVALIDATE_SESSION": {
       if (action.type === "REVALIDATE_SESSION") {
@@ -1528,8 +1555,13 @@ function reducer(state: ProviderState, action: Action): ProviderState {
           }
         }
       }
-      const selectedBranches = messages === existing.messages ? existing.selectedBranches :
-        action.selectedBranches ?? existing.selectedBranches;
+      const storedBranches = action.selectedBranches ?? existing.storedBranches;
+      let selectedBranches = storedBranches ?? existing.selectedBranches;
+      if (messages === existing.messages) {
+        selectedBranches = existing.selectedBranches;
+      } else if (existing.branchViewRestored || action.preserveBranchView) {
+        selectedBranches = { ...storedBranches, ...existing.selectedBranches };
+      }
       if (companionBinding && !action.activeTurnId &&
           hasNewerSelectedTurn(messages, selectedBranches, companionBinding)) companionBinding = undefined;
       return {
@@ -1542,6 +1574,9 @@ function reducer(state: ProviderState, action: Action): ProviderState {
             ...existing,
             key: action.key,
             sessionId: action.sessionId,
+            sessionUnavailable: false,
+            serverActivity: action.serverActivity,
+            storedBranches,
             sessionTitle:
               action.title !== undefined ? action.title : existing.sessionTitle,
             enabledTools: action.tools ?? existing.enabledTools,
@@ -1772,6 +1807,29 @@ function reducer(state: ProviderState, action: Action): ProviderState {
         },
       };
     }
+    case "RESTORE_BRANCH_VIEW": {
+      const session = state.sessions[action.key];
+      if (state.selectedKey !== action.key || session?.sessionId !== action.key ||
+          session.sessionUnavailable) return state;
+      const messages = new Map(session.messages.map(message => [message.id, message]));
+      const valid = Object.entries(action.branches).filter(([parent, id]) => {
+        const child = messages.get(id);
+        return child && Number.isSafeInteger(id) && id > 0 &&
+          String(child.parentMessageId ?? null) === parent;
+      });
+      if (!valid.length) return state;
+      return {
+        ...state,
+        sessions: {
+          ...state.sessions,
+          [action.key]: {
+            ...session,
+            branchViewRestored: true,
+            selectedBranches: { ...session.selectedBranches, ...Object.fromEntries(valid) },
+          },
+        },
+      };
+    }
     case "SET_SELECTED_BRANCH": {
       const session = state.sessions[action.key];
       if (!session) return state;
@@ -1781,6 +1839,7 @@ function reducer(state: ProviderState, action: Action): ProviderState {
           ...state.sessions,
           [action.key]: {
             ...session,
+            storedBranches: action.storedBranches ?? session.storedBranches,
             selectedBranches: {
               ...session.selectedBranches,
               [action.parentKey]: action.childId,
@@ -2001,6 +2060,8 @@ interface ChatContextValue {
   retryFailedSubmission: (messageId: number) => Promise<boolean>;
   /** Switch which sibling is currently visible at a branch point. */
   switchBranch: (parentMessageId: number | null, childId: number) => void;
+  /** Open the saved message ancestry in this browser's current conversation. */
+  restoreBranchView: (sessionId: string, branches: Record<string, number>) => void;
   renameSessionTitle: (title: string) => Promise<void>;
   newSession: (configuration?: SessionConfiguration) => string;
   /** Apply route-owned preferences to an explicit loaded session (or the
@@ -3112,7 +3173,7 @@ export function ChatStateAdapterProvider({
   const readSession = useCallback(
     async (
       sessionId: string,
-      options?: { signal?: AbortSignal; revalidate?: boolean },
+      options?: { signal?: AbortSignal; revalidate?: boolean; observing?: () => boolean },
     ) => {
       const generation = runtimeGeneration.current;
       const recovering = runnersRef.current.get(sessionId);
@@ -3124,6 +3185,9 @@ export function ChatStateAdapterProvider({
       if (options?.signal?.aborted || generation !== runtimeGeneration.current) return;
       const key = session.session_id || session.id;
       const liveOwner = runnersRef.current.get(key);
+      if (options?.observing && (key !== sessionId || !options.observing() ||
+          liveOwner !== recovering || startSlots.current.has(key) ||
+          pendingSubmissionIdsRef.current.has(key) || liveOwner?.client.hasPendingCommands)) return;
       if (cachedBinding && (key !== sessionId || recovering !== liveOwner ||
           stateRef.current.sessions[key]?.companionBinding !== cachedBinding ||
           recoveryPrincipal() !== cachedBinding.principal || activeWorkspaceId() !== cachedBinding.rawWorkspace)) return;
@@ -3193,6 +3257,13 @@ export function ChatStateAdapterProvider({
         const local = stateRef.current.sessions[key];
         if (!local || ((local.isStreaming || local.status === "running") && recoveryBinding?.phase !== "unknown")) return;
       }
+      if (options?.observing && activeTurnId && liveOwner && !wasFinished &&
+          !liveOwner.recoveryTurnId && !liveOwner.companion) {
+        // A rejected local start can leave an idle writer socket. Give the
+        // discovered turn its own replay cursor, preserving the retained send.
+        runnersRef.current.delete(key);
+        liveOwner.client.disconnect();
+      }
       traceCacheRef.current.clear();
       const ownerTurn = !liveOwner?.finished ? liveOwner?.recoveryTurnId : undefined;
       const historyTurn = activeTurnId || ownerTurn;
@@ -3218,10 +3289,11 @@ export function ChatStateAdapterProvider({
       // (crash, restart) would otherwise open the conversation into a
       // permanent "answering" state: Stop instead of Send, with no stream to
       // stop and no way back except starting a new conversation.
+      const storedStatus = activeTurn?.status ?? session.status ?? (activeTurn ? "running" : "idle");
+      const latestActivity = Math.max(Number(session.updated_at) || 0, Number(activeTurn?.updated_at) || 0);
       const loadedStatus = resolveLoadedRunStatus(
-        (session.status as SessionRuntimeStatus | undefined) ||
-          (activeTurn ? "running" : "idle"),
-        Number(session.updated_at) > 0 ? Number(session.updated_at) * 1000 : 0,
+        storedStatus === "queued" ? "running" : storedStatus,
+        latestActivity * 1_000,
         Date.now(),
         readStoredChatResponseTimeout() * 1000,
       );
@@ -3270,12 +3342,14 @@ export function ChatStateAdapterProvider({
       }
       const ownerAtLoad = runnersRef.current.get(key);
       const startRecovery = activeTurnId && (!ownerAtLoad || ownerAtLoad.finished) &&
-        (loadedStatus === "running" || String(session.status) === "waiting_input");
+        (loadedStatus === "running" || loadedStatus === "waiting_input");
       dispatch({
         type: options?.revalidate ? "REVALIDATE_SESSION" : "LOAD_SESSION",
         recoveryTurnId: startRecovery ? activeTurnId : !ownerAtLoad?.finished ? ownerAtLoad?.recoveryTurnId : undefined,
         key,
         sessionId: key,
+        serverActivity: { updated_at: session.updated_at, active_turn_id: activeTurnId || null },
+        preserveBranchView: !!options?.observing,
         title: session.title || "",
         messages: restoredMessages,
         activeTurnId: activeTurn?.turn_id || activeTurn?.id || null,
@@ -3333,10 +3407,10 @@ export function ChatStateAdapterProvider({
       if (startRecovery) {
         // Every new read owner starts with this response's ID. A cached
         // unanswered card must never seed the successor's first socket.
-        if (String(session.status) === "waiting_input") resumedParkedTurnsRef.current.add(`${key}:${activeTurnId}`);
+        if (loadedStatus === "waiting_input") resumedParkedTurnsRef.current.add(`${key}:${activeTurnId}`);
         ensureRunner(key, undefined, activeTurnId);
       } else if (activeTurnId && recovering && !wasFinished && activeTurnId === recoveryBinding?.turnId &&
-          (loadedStatus === "running" || String(session.status) === "waiting_input")) {
+          (loadedStatus === "running" || loadedStatus === "waiting_input")) {
         const stillOwned = () => runtimeGeneration.current === generation &&
           runnersRef.current.get(key) === recovering && recovering.companion?.binding === recoveryBinding &&
           !recovering.finished && recoveryBinding.principal === recoveryPrincipal() &&
@@ -3359,7 +3433,7 @@ export function ChatStateAdapterProvider({
           turn_id: activeTurnId,
           after_seq: 0,
         });
-      } else if (activeTurnId && String(session.status || "") === "waiting_input") {
+      } else if (activeTurnId && loadedStatus === "waiting_input") {
         // A parked turn still owns the conversation's lease, and its ask_user
         // card only lives in the live event stream: nothing about the pause is
         // persisted as a message until the turn settles. Without a
@@ -3402,6 +3476,89 @@ export function ChatStateAdapterProvider({
   useLayoutEffect(() => {
     loadSessionRef.current = loadSession;
   }, [loadSession]);
+
+  const selectedSessionId = state.selectedKey ? state.sessions[state.selectedKey]?.sessionId : null;
+  useEffect(() => {
+    const route = routePublisher?.route;
+    if (!route || !selectedSessionId || route.sessionKey !== selectedSessionId) return;
+    const sessionId = selectedSessionId;
+    const { pathname, rawWorkspace } = route;
+    let request: AbortController | null = null;
+    let disposed = false;
+
+    async function observe() {
+      const principal = recoveryPrincipal();
+      const generation = runtimeGeneration.current;
+      const current = () => !disposed && recoveryPrincipal() === principal &&
+        runtimeGeneration.current === generation && stateRef.current.selectedKey === sessionId &&
+        window.location.pathname === pathname && activeWorkspaceId() === rawWorkspace;
+      if (request || !principal || document.visibilityState === "hidden" || !current()) return;
+      const controller = new AbortController();
+      request = controller;
+      const deadline = window.setTimeout(() => controller.abort(), 8_000);
+      const observing = () => current() && !controller.signal.aborted;
+      try {
+        const activity = await getSessionActivity(sessionId, controller.signal);
+        if (!observing()) return;
+        const local = stateRef.current.sessions[sessionId];
+        if (!local) return;
+        const runner = runnersRef.current.get(sessionId);
+        if (!activity) {
+          if (local.sessionUnavailable) return;
+          runnersRef.current.delete(sessionId);
+          runner?.client.disconnect();
+          for (const [tail, timer] of titleTails.current) {
+            if (tail.key !== sessionId) continue;
+            window.clearTimeout(timer);
+            titleTails.current.delete(tail);
+            tail.client.disconnect();
+          }
+          for (const [key, trace] of traceRequestsRef.current) {
+            if (!key.startsWith(`${sessionId}:`)) continue;
+            trace.abort();
+            traceRequestsRef.current.delete(key);
+          }
+          traceCacheRef.current.clear();
+          startSlots.current.delete(sessionId);
+          pendingSubmissionIdsRef.current.delete(sessionId);
+          pendingRegenerateRef.current.delete(sessionId);
+          pendingResendRef.current.delete(sessionId);
+          dispatch({ type: "SESSION_UNAVAILABLE", key: sessionId });
+          return;
+        }
+        // Active local turns already have an ordered event stream. Polling
+        // only discovers new work and revalidates an idle transcript.
+        if (local.isStreaming || startSlots.current.has(sessionId) ||
+            (!runner?.finished && runner?.recoveryTurnId === activity.active_turn_id)) return;
+        const loaded = local.serverActivity;
+        if (loaded?.updated_at === activity.updated_at && loaded.active_turn_id === activity.active_turn_id) return;
+        await readSession(sessionId, { signal: controller.signal, revalidate: true, observing });
+      } catch {
+        // A network failure is not a permission change. The next visible
+        // check retries without discarding the transcript or local draft.
+      } finally {
+        window.clearTimeout(deadline);
+        request = null;
+      }
+    }
+
+    const visibilityChanged = () => {
+      if (document.visibilityState === "hidden") request?.abort();
+      else void observe();
+    };
+    const timer = window.setInterval(() => void observe(), 3_000);
+    window.addEventListener("focus", observe);
+    window.addEventListener("online", observe);
+    document.addEventListener("visibilitychange", visibilityChanged);
+    return () => {
+      disposed = true;
+      request?.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", observe);
+      window.removeEventListener("online", observe);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+    };
+  }, [readSession, routePublisher, selectedSessionId]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -3988,7 +4145,9 @@ export function ChatStateAdapterProvider({
     const key = stateRef.current.selectedKey;
     if (!key) return args[5]?.onAdmission ? false : invokeSendMessage(...args);
     const owner = runnersRef.current.get(key);
-    if (startSlots.current.has(key) || stateRef.current.sessions[key]?.isStreaming ||
+    const session = stateRef.current.sessions[key];
+    if (startSlots.current.has(key) || session?.isStreaming || session?.sessionUnavailable ||
+        (session?.activeTurnId && owner?.recoveryTurnId === session.activeTurnId && !owner.finished) ||
         (owner?.companion && !owner.finished)) return false;
     const slot = Symbol();
     startSlots.current.set(key, slot);
@@ -4017,7 +4176,7 @@ export function ChatStateAdapterProvider({
     if (!input.current() || !input.text.trim() || !input.submissionId.trim() ||
         !input.selection.model_id?.trim() || !input.selection.profile_id?.trim() ||
         state.selectedKey !== key || !matchesDestination(target, session) ||
-        selectingSessions.current.size || !session || session.workspaceMode ||
+        selectingSessions.current.size || !session || session.sessionUnavailable || session.workspaceMode ||
         (session.activeCapability && session.activeCapability !== "chat") ||
         session.isStreaming || session.activeTurnId || session.status === "running" ||
         session.status === "failed" || session.status === "rejected" ||
@@ -4245,7 +4404,8 @@ export function ChatStateAdapterProvider({
     const session = currentState.sessions[key];
     if (!session || !session.sessionId) return;
     const owner = runnersRef.current.get(key);
-    if (session.isStreaming || startSlots.current.has(key) ||
+    if (session.isStreaming || session.sessionUnavailable || startSlots.current.has(key) ||
+        (session.activeTurnId && owner?.recoveryTurnId === session.activeTurnId && !owner.finished) ||
         (owner?.companion && !owner.finished)) return;
     const lastUser = [...session.messages]
       .reverse()
@@ -4415,6 +4575,7 @@ export function ChatStateAdapterProvider({
       sessionKey: current.key,
       sessionId: current.sessionId,
       sessionTitle: current.sessionTitle,
+      sessionUnavailable: current.sessionUnavailable,
       enabledTools: current.enabledTools,
       activeCapability: current.activeCapability,
       workspaceMode: current.workspaceMode,
@@ -4736,23 +4897,23 @@ export function ChatStateAdapterProvider({
       const key = currentState.selectedKey;
       if (!key) return;
       const session = currentState.sessions[key];
-      if (!session) return;
+      if (!session || session.sessionUnavailable) return;
       navigationEpoch.current++;
       const parentKey =
         parentMessageId == null ? "null" : String(parentMessageId);
+      const sessionId = session.sessionId;
+      const nextSelections = sessionId && childId > 0 ? persistedBranchSelections({
+        ...(session.branchViewRestored ? session.storedBranches : session.selectedBranches),
+        [parentKey]: childId,
+      }) : undefined;
       dispatch({
         type: "SET_SELECTED_BRANCH",
         key,
         parentKey,
         childId,
+        storedBranches: nextSelections,
       });
-      const sessionId = session.sessionId;
-      if (!sessionId || childId < 0) return;
-      const nextSelections = persistedBranchSelections({
-        ...session.selectedBranches,
-        [parentKey]: childId,
-      });
-      if (Object.keys(nextSelections).length === 0) return;
+      if (!sessionId || !nextSelections || Object.keys(nextSelections).length === 0) return;
       // Fire-and-forget — local state is the source of truth for the UI;
       // the server copy only matters for reload-time hydration.
       updateBranchSelection(sessionId, nextSelections).catch((err) => {
@@ -4761,6 +4922,10 @@ export function ChatStateAdapterProvider({
     },
     [],
   );
+
+  const restoreBranchView = useCallback((sessionId: string, branches: Record<string, number>) => {
+    dispatch({ type: "RESTORE_BRANCH_VIEW", key: sessionId, branches });
+  }, []);
 
   const deleteTurn = useCallback(
     async (messageId: number) => {
@@ -4841,6 +5006,7 @@ export function ChatStateAdapterProvider({
       retryFailedSubmission,
       editMessage,
       switchBranch,
+      restoreBranchView,
       renameSessionTitle,
       newSession,
       configureSession,
@@ -4882,6 +5048,7 @@ export function ChatStateAdapterProvider({
       retryFailedSubmission,
       editMessage,
       switchBranch,
+      restoreBranchView,
       renameSessionTitle,
       newSession,
       configureSession,

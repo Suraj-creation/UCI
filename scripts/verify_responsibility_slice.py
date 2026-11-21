@@ -1690,7 +1690,7 @@ def browser(
             summary["outbound_attempts"]
             or summary["patches_restored"] is not True
             or summary["engine_turns"]
-            != (1 if study_review else COMPANION_TURNS_PER_PROJECT * len(projects))
+            != (2 if study_review else COMPANION_TURNS_PER_PROJECT * len(projects))
             or (
                 study_review
                 and (

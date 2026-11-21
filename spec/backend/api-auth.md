@@ -12,6 +12,8 @@ Transport boundary: 29 explicit mounted method/path registrations. The table bel
 
 `[deeptutor/api/routers/auth.py:ws_require_auth]` runs before accept, closes invalid auth/workspace handshakes and returns the context reset token. Login/register/handoff and avatar/device/admin-account endpoints have distinct handler policies; the table records them rather than calling this whole public mount unauthenticated. Private-frontend checks trust only the configured immediate proxy peers, not arbitrary forwarded/Host assertions. Session handoff exchanges one-time host-bound code/ticket state and issues HttpOnly cookies through the normal auth path.
 
+`POST /api/auth/session-handoff` can include a `next` Chat or Responsibilities path. The server validates the internal route and carries it as an encoded query parameter on the host-bound handoff link. The browser clears the pairing code and retains the safe destination. The destination uses its normal account and workspace authorization after sign-in.
+
 ## Key files
 
 - `deeptutor/api/routers/auth.py` — route declarations, handlers, request/response models and local helpers.

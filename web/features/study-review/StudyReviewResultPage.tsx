@@ -3,9 +3,11 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Check, ChevronDown, Download, LockKeyhole, MessageSquareText, Pencil } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FeaturePage, PageHeader } from '@/components/layout/FeaturePage'
+import KeepPlaceButton from '@/features/continue/KeepPlaceButton'
+import type { ReviewSection } from '@/features/continue/model'
 import { Button, Field, InlineAlert, StatusChip } from '@/shared/ui'
 import { downloadStudyReview, readStudyReview, StudyReviewHttpError, studyReviewDenied, submitReviewAction } from './api'
 import { ReviewDate, ReviewLoadState, ReviewProgress, ReviewStatusChip } from './ReviewCards'
@@ -38,11 +40,21 @@ function Question({ entry, open }: { entry: ReviewResult['questions'][number]; o
   </li>
 }
 
-function Checks({ items }: { items: ReviewResult['checks'] }) {
+function SectionHeading({ section, id, keep }: { section: ReviewSection; id?: string; keep?: ReactNode }) {
+  const { t } = useTranslation()
+  return <div className="flex flex-wrap items-center justify-between gap-x-2">
+    <h2 id={id} data-continue-section={section} tabIndex={-1} className="scroll-mt-5 rounded-sm font-serif text-2xl font-semibold focus-visible:outline-ring">
+      {t('studyReview.' + section)}
+    </h2>
+    {keep}
+  </div>
+}
+
+function Checks({ items, keep }: { items: ReviewResult['checks']; keep?: ReactNode }) {
   const { t } = useTranslation()
   const id = useId()
   return <section aria-labelledby={id} className="min-w-0 rounded-xl border border-border p-4 [overflow-wrap:anywhere]">
-    <h2 id={id} className="mb-3 font-serif text-xl font-semibold">{t('studyReview.checks')}</h2>
+    <div className="mb-3"><SectionHeading section="checks" id={id} keep={keep} /></div>
     <ol className="divide-y divide-border text-sm">
       {items.map((check, i) => <li className="space-y-2 py-3 first:pt-0 last:pb-0" key={i}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><p className="font-medium">{check.criterion}</p>
@@ -54,22 +66,21 @@ function Checks({ items }: { items: ReviewResult['checks'] }) {
   </section>
 }
 
-function ResultSections({ result, open }: { result: ReviewResult; open: OpenCitation }) {
-  const { t } = useTranslation()
+function ResultSections({ result, open, keep }: { result: ReviewResult; open: OpenCitation; keep: (section: ReviewSection) => ReactNode }) {
   return <div className="grid min-w-0 items-start gap-6 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,1fr)_18rem]">
     <div className="min-w-0 space-y-6">
     <section className="space-y-2">
-      <h2 className="font-serif text-2xl font-semibold">{t('studyReview.recap')}</h2>
+      <SectionHeading section="recap" keep={keep('recap')} />
       {result.recap.map((part, i) => <p key={i} className="whitespace-pre-wrap text-[15px] leading-relaxed sm:text-base">{part.text} <References citations={part.citations} open={open} /></p>)}
     </section>
     <section className="space-y-2">
-      <h2 className="font-serif text-2xl font-semibold">{t('studyReview.example')}</h2>
+      <SectionHeading section="example" keep={keep('example')} />
       {result.worked_example?.text && <p className="whitespace-pre-wrap text-[15px] leading-relaxed sm:text-base">{result.worked_example.text} <References citations={result.worked_example.citations} open={open} /></p>}
     </section>
     </div>
-    <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-2"><Checks items={result.checks} /></aside>
+    <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-2"><Checks items={result.checks} keep={keep('checks')} /></aside>
     <section className="space-y-3 lg:col-start-1">
-      <h2 className="font-serif text-2xl font-semibold">{t('studyReview.practice')}</h2>
+      <SectionHeading section="practice" keep={keep('practice')} />
       <ol className="space-y-2.5">
         {result.questions.map((entry, i) => <Question entry={entry} open={open} key={i} />)}
       </ol>
@@ -82,8 +93,8 @@ function noticeKey(status: ReviewStatus) {
   return null
 }
 
-export default function StudyReviewResultPage({ scope, target, workspace, checking = false, canWrite = true }: {
-  scope: ReviewScope | null; target: ReviewTarget | null; workspace: string; checking?: boolean; canWrite?: boolean
+export default function StudyReviewResultPage({ scope, target, workspace, section, checking = false, canWrite = true }: {
+  scope: ReviewScope | null; target: ReviewTarget | null; workspace: string; section?: ReviewSection; checking?: boolean; canWrite?: boolean
 }) {
   const { t } = useTranslation()
   const router = useRouter()
@@ -97,6 +108,8 @@ export default function StudyReviewResultPage({ scope, target, workspace, checki
   const [note, setNote] = useState('')
   const [citation, setCitation] = useState<Citation | null>(null)
   const controller = useRef<AbortController | null>(null)
+  const scrollRoot = useRef<HTMLElement | null>(null)
+  const focusedSection = useRef<ReviewSection | undefined>(undefined)
   useEffect(() => () => {
     const operation = controller.current
     controller.current = null
@@ -108,9 +121,20 @@ export default function StudyReviewResultPage({ scope, target, workspace, checki
   const status = detail?.status
   const notice = status && noticeKey(status)
   const conversation = detail?.session_id && status !== 'withdrawn' ? studyConversationHref(detail.session_id, workspace) : null
+  const latestRevision = detail?.latest_revision ?? 0
+  const canChange = canWrite && !!detail && latestRevision <= detail.revision
+  const resultReady = !!result
+  useEffect(() => {
+    if (!section || !resultReady || focusedSection.current === section) return
+    const heading = scrollRoot.current?.querySelector<HTMLElement>(`[data-continue-section="${section}"]`)
+    if (!heading) return
+    focusedSection.current = section
+    heading.focus({ preventScroll: true })
+    heading.scrollIntoView?.({ block: 'start' })
+  }, [resultReady, section])
 
   async function run(action: ReviewAction | 'download') {
-    if (!scope || !target || !detail || controller.current || !isReviewScopeCurrent(scope) || (action !== 'download' && !canWrite)) return
+    if (!scope || !target || !detail || controller.current || !isReviewScopeCurrent(scope) || (action !== 'download' && !canChange)) return
     const operation = new AbortController()
     controller.current = operation
     const timeout = setTimeout(() => operation.abort(), 10_000)
@@ -151,7 +175,7 @@ export default function StudyReviewResultPage({ scope, target, workspace, checki
     }
   }
 
-  return <FeaturePage className="[&>[data-page-container]]:px-4 md:[&>[data-page-container]]:px-9">
+  return <FeaturePage scrollRef={scrollRoot} className="[&>[data-page-container]]:px-4 md:[&>[data-page-container]]:px-9">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
       <Link href={reviewInboxHref(workspace)} prefetch={false} className={textLink}><ArrowLeft aria-hidden size={16} />{t('studyReview.backInbox')}</Link>
       {conversation && <Link href={conversation} prefetch={false} className={textLink}>{t('studyReview.backConversation')}</Link>}
@@ -161,6 +185,9 @@ export default function StudyReviewResultPage({ scope, target, workspace, checki
     {detail && <div data-study-review-id={detail.id} data-study-review-revision={detail.revision} className="min-w-0 space-y-5">
       <p role="status"><ReviewStatusChip status={detail.status} /></p>
       {status === 'withdrawn' ? <InlineAlert tone="warning">{t('studyReview.withdrawn')}</InlineAlert> : <>
+        {latestRevision > detail.revision && <InlineAlert tone="info" action={
+          <Link href={reviewHref({ id: detail.id, revision: latestRevision }, workspace, section)} prefetch={false} className={textLink}>{t('continue.openNewRevision', { revision: latestRevision })}</Link>
+        }><span role="status">{t('continue.newRevision', { revision: latestRevision })}</span></InlineAlert>}
         {detail.older_source && <InlineAlert tone="info">{t('studyReview.olderSource')}</InlineAlert>}
         {notice && <InlineAlert tone="warning">{t(notice)}</InlineAlert>}
         {error && <InlineAlert tone="warning" action={<Button variant="secondary" onClick={refresh}>{t('studyReview.checkStatus')}</Button>}>{t('studyReview.' + error)}</InlineAlert>}
@@ -175,27 +202,30 @@ export default function StudyReviewResultPage({ scope, target, workspace, checki
           </div>
         </div>
         <ReviewProgress item={detail} />
-        {result && <ResultSections result={result} open={setCitation} />}
+        {result && <ResultSections result={result} open={setCitation} keep={value => scope && (
+          <KeepPlaceButton workspace={workspace} place={{ kind: 'review', id: detail.id, revision: detail.revision, section: value }} />
+        )} />}
         <div className="sticky bottom-0 flex min-w-0 flex-wrap items-center gap-2 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11">
-          {canWrite && (status === 'ready' || status === 'partial') && <>
+          {canChange && (status === 'ready' || status === 'partial') && <>
             <Button onClick={() => void run(status === 'ready' ? 'complete' : 'accept_partial')} disabled={busy}>
               <Check aria-hidden size={16} />{t(status === 'ready' ? 'studyReview.complete' : 'studyReview.acceptPartial')}
             </Button>
             <Button variant="secondary" onClick={() => setChanges(true)} disabled={busy}><Pencil aria-hidden size={15} />{t('studyReview.changes')}</Button>
           </>}
           {result && <Button variant="ghost" onClick={() => void run('download')} disabled={busy}><Download aria-hidden size={16} />{t('studyReview.markdown')}</Button>}
-          {canWrite && (status === 'queued' || status === 'working' || status === 'blocked' || status === 'partial') && <Button variant="secondary" onClick={() => void run('cancel')} disabled={busy}>{t('studyReview.cancel')}</Button>}
-          {canWrite && status === 'failed' && <Button onClick={() => void run('retry')} disabled={busy}>{t('studyReview.tryAgain')}</Button>}
+          {canChange && (status === 'queued' || status === 'working' || status === 'blocked' || status === 'partial') && <Button variant="secondary" onClick={() => void run('cancel')} disabled={busy}>{t('studyReview.cancel')}</Button>}
+          {canChange && status === 'failed' && <Button onClick={() => void run('retry')} disabled={busy}>{t('studyReview.tryAgain')}</Button>}
           {(status === 'stopping' || status === 'stop_not_confirmed') && <Button variant="secondary" onClick={refresh}>{t('studyReview.checkStatus')}</Button>}
         </div>
-        {canWrite && changes && result && <ReviewDialog open title={t('studyReview.changes')} onClose={() => setChanges(false)} busy={busy}
-          footer={<Button disabled={busy} onClick={() => void run('request_changes')}>{t('studyReview.sendChanges')}</Button>}>
+        {changes && result && <ReviewDialog open title={t('studyReview.changes')} onClose={() => setChanges(false)} busy={busy}
+          footer={<Button disabled={busy || !canChange} onClick={() => void run('request_changes')}>{t('studyReview.sendChanges')}</Button>}>
+          {!canChange && latestRevision > detail.revision && <InlineAlert tone="info">{t('continue.newRevision', { revision: latestRevision })}</InlineAlert>}
           <Field label={t('studyReview.changeNote')}><textarea data-autofocus rows={4} maxLength={600} value={note} onChange={event => setNote(event.target.value)}
             className="w-full rounded-lg border border-border bg-background p-3" disabled={busy} /></Field>
         </ReviewDialog>}
         {citation && result && <ReviewDialog open title={t('studyReview.sourceMessage')} onClose={() => setCitation(null)}>
           <blockquote className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{citation.quote}</blockquote>
-          {detail.session_id && <Link href={studyConversationHref(detail.session_id, workspace, citation.message_id)} prefetch={false} className={textLink}>{t('studyReview.openConversation')}</Link>}
+          {detail.session_id && <Link href={studyConversationHref(detail.session_id, workspace, citation.message_id, detail.branch_id)} prefetch={false} className={textLink}>{t('studyReview.openConversation')}</Link>}
         </ReviewDialog>}
       </>}
     </div>}

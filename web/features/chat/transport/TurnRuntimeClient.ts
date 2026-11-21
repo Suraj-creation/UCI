@@ -403,6 +403,14 @@ export class TurnRuntimeClient {
       if (this.options.expectedExecutionKind === "explanation_narration" ? purpose !== "explanation_narration"
         : purpose !== undefined && purpose !== "conversation") return;
       if (this.options.expectedSubmissionId && event.client_submission_id !== this.options.expectedSubmissionId) return;
+      if (event.client_submission_id &&
+          (event.error_code === "start_turn_rejected" || event.error_code === "active_turn_conflict")) {
+        // This request was refused before it had a stream sequence to retire
+        // its queue entry. Its device-local copy can still be retried explicitly.
+        this.pending = this.pending.filter(({ command }) =>
+          (command.type !== "start_turn" && command.type !== "message") ||
+          command.client_submission_id !== event.client_submission_id);
+      }
       this.options.onDiagnostic?.(
         `turn protocol error; code=${event.error_code}; retryable=${String(event.retryable)}`,
       );

@@ -13,6 +13,8 @@ import { useComposerResources } from "@/hooks/useComposerResources";
 import { useWorkspaceBinding } from "@/hooks/useWorkspaceBinding";
 import { useStudyReviewAvailability } from "@/features/study-review/useStudyReview";
 import type { ReviewLaunch } from "@/features/study-review/ChatStudyReview";
+import { branchAtMessage, messageAtReadingPosition, savedMessageId } from "@/features/continue/model";
+import KeepPlaceButton from "@/features/continue/KeepPlaceButton";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
@@ -295,6 +297,7 @@ function subscribeRecoveryPrincipal(listener: () => void) {
 }
 
 const ChatStudyReview = dynamic(() => import("@/features/study-review/ChatStudyReview"), { ssr: false });
+const ContinueCard = dynamic(() => import("@/features/continue/ContinueCard"), { ssr: false });
 
 export default function ChatWorkspace() {
   const account = useSyncExternalStore(subscribeRecoveryPrincipal, recoveryAccountRevision, () => 0);
@@ -317,6 +320,8 @@ function AccountChatWorkspace() {
   const searchParams = useSearchParams();
   const requestedWorkspaceId = searchParams.get("dt_workspace") ?? searchParams.get("workspace") ?? null;
   const reviewWorkspace = requestedWorkspaceId ?? "";
+  const principal = useSyncExternalStore(subscribeRecoveryPrincipal, recoveryPrincipal, () => null);
+  const continueEnabled = principal?.startsWith("user:") === true;
   const reviewScope = useStudyReviewAvailability(reviewWorkspace);
   const [reviewLaunch, setReviewLaunch] = useState<(ReviewLaunch & { sessionId: string; workspace: string }) | null>(null);
   const closeReview = useCallback(() => setReviewLaunch(null), []);
@@ -349,6 +354,7 @@ function AccountChatWorkspace() {
     retryFailedSubmission,
     editMessage,
     switchBranch,
+    restoreBranchView,
     newSession,
     loadSession,
     showCachedSession,
@@ -1394,7 +1400,7 @@ function AccountChatWorkspace() {
     routeSelection.key === selectedSessionKey &&
     (sessionIdParam === null
       ? state.sessionId === null
-      : state.sessionId === sessionIdParam && !sessionLoadFailed)
+      : state.sessionId === sessionIdParam && !sessionLoadFailed && !state.sessionUnavailable)
       ? routeSelection.key
       : null;
   const reviewSession = routeReadyKey && sessionIdParam && (state.workspaceId ?? "") === reviewWorkspace && reviewScope
@@ -1416,16 +1422,45 @@ function AccountChatWorkspace() {
       setReviewLaunch({ sessionId: reviewSession, workspace: reviewWorkspace, branchId: reviewBranchId, messageId });
     }
   }, [reviewBranchId, reviewScope, reviewSession, reviewWorkspace]);
-  const reviewMessageAnchor = searchParams.get("study_message");
+  const continueAnchor = savedMessageId(searchParams.get("message"));
+  const messageAnchor = continueAnchor ?? savedMessageId(searchParams.get("study_message"));
+  const anchorBranch = savedMessageId(searchParams.get("branch"));
+  const restored = useRef<{ key: string; branch: boolean; focused: boolean } | null>(null);
+  const [unavailablePlace, setUnavailablePlace] = useState<string | null>(null);
+  const anchorKey = routeReadyKey && messageAnchor ? `${routeReadyKey}:${messageAnchor}:${anchorBranch ?? ""}` : null;
   useEffect(() => {
-    if (!routeReadyKey || !transcriptReady || !reviewMessageAnchor || !/^[1-9]\d*$/.test(reviewMessageAnchor)) return;
-    const node = messagesContainerRef.current?.querySelector<HTMLElement>(`[data-chat-message-id="${reviewMessageAnchor}"]`);
-    if (!node) return;
+    if (!anchorKey || !sessionIdParam || !messageAnchor) { restored.current = null; return; }
+    if (!transcriptReady || sessionLoading) return;
+    if (restored.current?.key !== anchorKey) restored.current = { key: anchorKey, branch: false, focused: false };
+    const attempt = restored.current;
+    if (attempt.focused) return;
+    if (!attempt.branch && (!visibleMessageIds.includes(messageAnchor) ||
+      (anchorBranch && !visibleMessageIds.includes(anchorBranch)))) {
+      attempt.branch = true;
+      const choices = branchAtMessage(state.messages, anchorBranch ?? messageAnchor, messageAnchor) ??
+        branchAtMessage(state.messages, messageAnchor, messageAnchor);
+      if (choices && restoreBranchView) {
+        restoreBranchView(sessionIdParam, choices);
+        return;
+      }
+    }
+    const node = messagesContainerRef.current?.querySelector<HTMLElement>(`[data-chat-message-id="${messageAnchor}"]`);
+    if (!node) { setUnavailablePlace(anchorKey); return; }
+    attempt.focused = true;
+    setUnavailablePlace(null);
     shouldAutoScrollRef.current = false;
     node.tabIndex = -1;
     node.focus({ preventScroll: true });
-    node.scrollIntoView?.({ block: "center" });
-  }, [routeReadyKey, transcriptReady, reviewMessageAnchor, messagesContainerRef, shouldAutoScrollRef]);
+    node.scrollIntoView?.({ block: "start" });
+  }, [anchorKey, anchorBranch, messageAnchor, messagesContainerRef, restoreBranchView, sessionIdParam, sessionLoading,
+    shouldAutoScrollRef, state.messages, transcriptReady, visibleMessageIds]);
+
+  const keepConversationPlace = () => {
+    const messageId = messageAtReadingPosition(messagesContainerRef.current);
+    return sessionIdParam && messageId ? {
+      kind: "conversation" as const, id: sessionIdParam, message_id: messageId, branch_id: reviewBranchId,
+    } : undefined;
+  };
   useLayoutEffect(() => {
     if (!routeReadyKey) return;
     const pathname = window.location.pathname;
@@ -2901,14 +2936,20 @@ function AccountChatWorkspace() {
                 />
               </div>
             </div>
-            <div className="flex w-full flex-1 min-h-0 flex-col">
-              {lastReviewReply !== undefined && (
-                <div className="mx-auto flex w-full max-w-[960px] justify-end px-6">
-                  <button type="button" onClick={() => openStudyReview(lastReviewReply)}
+            <div className={`flex w-full flex-1 min-h-0 flex-col ${!sessionIdParam && !hasMessages ? "overflow-y-auto" : ""}`}>
+              {((continueEnabled && routeReadyKey && sessionIdParam && hasMessages && !quiet.active) || lastReviewReply !== undefined) && (
+                <div className="mx-auto flex w-full max-w-[960px] shrink-0 flex-wrap items-center justify-end gap-x-3 px-6">
+                  {continueEnabled && routeReadyKey && sessionIdParam && hasMessages && !quiet.active && (
+                    <KeepPlaceButton key={routeReadyKey} workspace={reviewWorkspace} place={keepConversationPlace} />
+                  )}
+                  {lastReviewReply !== undefined && <button type="button" onClick={() => openStudyReview(lastReviewReply)}
                     className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <ClipboardCheck size={17} aria-hidden />{t("studyReview.openPicker")}
-                  </button>
+                  </button>}
                 </div>
+              )}
+              {anchorKey && unavailablePlace === anchorKey && (
+                <p role="status" className="mx-auto w-full max-w-[960px] px-6 py-2 text-sm text-muted-foreground">{t("continue.placeChanged")}</p>
               )}
               {quiet.active ? (
                 <QuietLessonPlayer
@@ -2927,7 +2968,12 @@ function AccountChatWorkspace() {
                     tools: state.enabledTools, attachments: [], knowledge_bases: state.knowledgeBases,
                     persona: state.personaSelection, llm_selection: state.llmSelection, language: state.language }} />
               ) : null}
-              {sessionLoading || sessionLoadFailed ? (
+              {state.sessionUnavailable ? (
+                <div className="mx-auto w-full max-w-[960px] flex-1 px-6 py-10">
+                  <p role="status" className="text-sm text-muted-foreground">{t("continue.chatUnavailable")}</p>
+                  <Link href={scopedUrl("/chat", reviewWorkspace)} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{t("continue.backToChat")}</Link>
+                </div>
+              ) : sessionLoading || sessionLoadFailed ? (
                 <div className="flex w-full flex-1 min-h-0 justify-center px-6">
                   <div className="h-full w-full max-w-[960px]">
                     <SessionLoadingView
@@ -2938,7 +2984,7 @@ function AccountChatWorkspace() {
                   </div>
                 </div>
               ) : !hasMessages ? (
-                <div className="flex w-full flex-1 min-h-0 items-end justify-center pb-14 animate-fade-in px-6">
+                <div className="flex w-full flex-1 min-h-[104px] items-end justify-center px-6 pb-5 pt-6 animate-fade-in sm:pb-14">
                   <div className="w-full max-w-[960px] flex items-center justify-center gap-4">
                     <img
                       src="/logo_black.png"
@@ -2948,7 +2994,7 @@ function AccountChatWorkspace() {
                       className="h-10 w-10 select-none"
                       draggable={false}
                     />
-                    <h1 className="font-serif text-[40px] font-medium leading-[1.1] tracking-[-0.015em] text-[var(--foreground)]">
+                    <h1 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.015em] text-[var(--foreground)] sm:text-[40px]">
                       {t(welcomeGreeting)}
                     </h1>
                   </div>
@@ -3137,6 +3183,9 @@ function AccountChatWorkspace() {
                   </div>
                 </div>
               ) : null}
+              {!sessionIdParam && !hasMessages && continueEnabled && principal && (
+                <ContinueCard workspace={reviewWorkspace} principal={principal} key={principal + "\0" + reviewWorkspace} />
+              )}
               <ChatComposer
                 composerRef={composerRef}
                 capMenuRef={capMenuRef}
@@ -3282,7 +3331,7 @@ function AccountChatWorkspace() {
                 it through the normal send path: this page is already a draft
                 session when it has no messages, so that both creates the
                 session and starts it on the topic. */}
-              {!hasMessages ? (
+              {!hasMessages && !state.sessionUnavailable ? (
                 <StarterSuggestions
                   workspaceId={state.workspaceId || ""}
                   onPick={(prompt) => void handleSend(prompt)}

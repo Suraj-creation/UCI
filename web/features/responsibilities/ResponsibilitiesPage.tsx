@@ -1,4 +1,6 @@
 'use client'
+
+import { reviewSection } from '@/features/continue/model'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
@@ -641,7 +643,7 @@ export default function ResponsibilitiesPage() {
   const resultAccess = useStudyReviewAvailability(workspace, auth, target !== null)
   if (query.has('study_review')) {
     return <StudyReviewResultPage key={JSON.stringify([target, workspace, scope?.principal])} scope={scope} target={target}
-      workspace={workspace} checking={auth.loading} canWrite={resultAccess?.canPrepare === true} />
+      workspace={workspace} section={reviewSection(query.get('section'))} checking={auth.loading} canWrite={resultAccess?.canPrepare === true} />
   }
   return <ResponsibilitiesHome auth={auth} workspace={workspace}
     inbox={query.get('view') === 'inbox' && !query.get('responsibility')} reconciliation={query.get('filter') === 'reconciliation'} />

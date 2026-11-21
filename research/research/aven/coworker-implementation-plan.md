@@ -63,7 +63,23 @@ The live check used the configured Azure OpenAI chat deployment and a synthetic 
 
 ## 6. Build on the same boundaries
 
-- **Continue** extends the proven result route with server-owned resume targets. Store object IDs and readable anchors under the account and workspace.
+### Step 1b — Continue
+
+**Learner outcome.** A person can stop halfway through a Coworker conversation or a study review and return from another signed-in browser. Chat home puts up to three meaningful items near the composer. A parked question offers **Answer**, a verified result offers **Open review**, and a conversation or in-progress review opens at its current place. Opening an item leaves the learner in the real conversation, decision or result view with the controls they already know. [Product journey and access rules](coworker-product-and-ux-spec.md#3-experience-a--continue-on-another-device).
+
+**What AVEN remembers.** Current turns, work states, pending decisions and latest results come from their owners. **Keep my place** adds a scoped record containing the conversation, message and branch IDs or the exact review ID, revision and section, plus the save time. Review keys include the revision. A newer revision can appear independently, while links to the saved older revision remain exact. AVEN rechecks the target on every list and destination read. A deleted branch can recover to a surviving message or the conversation, with an explanation. Withdrawn reviews show only title and status. Revoked items are absent. Draft text, answer visibility, raw scroll offsets and device credentials stay out of Continue.
+
+**Interface.** Follow the existing Paper Coworker and phone Inbox artboards. Use the same serif headings, quiet borders, scoped source labels, review status chips and blue primary action. Chat home puts Continue above the composer so a saved item is close to the top on a phone. On narrow screens use a single-column list with touch-sized links and vertical scrolling. On keyboard return, focus the saved message or section. Refresh open work while its view is visible and keep the reader’s current position when a review revision or conversation changes elsewhere. Use the same canonical result URL for Chat, Inbox and Continue. A dated or section-specific link can also be paired through the existing public-device sign-in flow. [Paper reference](https://paper.design/file/01KSDM15APFZW9Q5G9WXKM1ABJ).
+
+**Build order and acceptance.**
+
+1. Test the scoped resume store and projection, including branch membership, deleted anchors, withdrawal, access loss, concurrent saves and old review revisions. Add the bounded store and reuse session, review and native responsibility authorization. There is no separate execution path for Continue.
+2. Add the home list, chat and review place controls, and canonical return links. Exercise focus, long titles, a narrow layout and two workspaces. Verify that a review revision change prompts a choice to open the new revision.
+3. Reuse turn replay to keep an idle, visible conversation current and rejoin parked questions. Preserve device-local drafts and existing first-reply-wins and busy-send behavior. Carry a validated internal destination through login and public-device handoff.
+4. Exercise a packaged app from separately authenticated desktop and phone-sized browser contexts. Close the first browser, compare IDs and revisions across entry points, then reverse direction and verify focus. Cover saved-response recovery and unavailable destinations. Qualify Windows and Linux separately, and record a physical phone result if that handset takes part.
+
+### Later milestones
+
 - **Review offers** begin with Mastery shadow evaluation of eligibility and timing. Visible offers open the existing Mastery practice flow. Only unaided answers count toward independent learning evidence. Use a later unaided check and a holdout for pilot measurement.
 - **Contextual research and formats** use the same custody, approved source scope and versioned result. Export Markdown, then qualify DOCX and PDF renders from the same revision. Condensed editions carry their own review.
 - **Qualified CLI hosts** require per-user credentials, runtime isolation, job custody, revocation and stop verification. Prove one adapter first.
