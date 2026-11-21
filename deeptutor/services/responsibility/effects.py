@@ -18,15 +18,20 @@ class EffectValidationError(ValueError):
 
 
 def canonical_json(value) -> bytes:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-                      allow_nan=False).encode("utf-8")
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
 
 
 def canonical_action(context: ActionContext, draft) -> tuple[bytes, str]:
     try:
         context = ActionContext.model_validate(context.model_dump(mode="json"))
-        draft = DRAFT_ADAPTER.validate_python(draft.model_dump(mode="json") if hasattr(draft, "model_dump") else draft)
-        action = ACTION_ADAPTER.validate_python({**context.model_dump(mode="json"), **draft.model_dump(mode="json")})
+        draft = DRAFT_ADAPTER.validate_python(
+            draft.model_dump(mode="json") if hasattr(draft, "model_dump") else draft
+        )
+        action = ACTION_ADAPTER.validate_python(
+            {**context.model_dump(mode="json"), **draft.model_dump(mode="json")}
+        )
         raw = canonical_json(action.model_dump(mode="json"))
         if len(raw) > 16384:
             raise ValueError()
@@ -44,15 +49,18 @@ def fact_body(fact: ProviderFact) -> bytes:
 
 
 def sign_fact(fact: ProviderFact, key: bytes) -> ProviderFact:
-    signature = hmac.new(key, b"aven-effects-receiver-v1\n" + fact_body(fact), hashlib.sha256).hexdigest()
+    signature = hmac.new(
+        key, b"aven-effects-receiver-v1\n" + fact_body(fact), hashlib.sha256
+    ).hexdigest()
     return fact.model_copy(update={"signature": signature})
 
 
 def authenticate_fact(fact: ProviderFact, key: bytes) -> bool:
     try:
         fact = ProviderFact.model_validate(fact.model_dump(mode="json"))
-        return (len(canonical_json(fact.model_dump(mode="json"))) <= 4096
-            and hmac.compare_digest(fact.signature, sign_fact(fact, key).signature))
+        return len(canonical_json(fact.model_dump(mode="json"))) <= 4096 and hmac.compare_digest(
+            fact.signature, sign_fact(fact, key).signature
+        )
     except (ValueError, TypeError, UnicodeError):
         return False
 
@@ -85,10 +93,22 @@ def verify_fact(fact: ProviderFact, key: bytes) -> bool:
 
 def lookup_query(lookup_id, original, *, target=None):
     """The complete bounded local original-query request encoding."""
-    value = {name: getattr(original, name) for name in
-        ("receiver_id", "store_epoch", "operation_id", "action_id", "attempt_id", "digest")}
-    value.update(protocol_version="1.0", lookup_id=lookup_id,
-                 target=target if target is not None else original.target)
+    value = {
+        name: getattr(original, name)
+        for name in (
+            "receiver_id",
+            "store_epoch",
+            "operation_id",
+            "action_id",
+            "attempt_id",
+            "digest",
+        )
+    }
+    value.update(
+        protocol_version="1.0",
+        lookup_id=lookup_id,
+        target=target if target is not None else original.target,
+    )
     raw = canonical_json(value)
     if len(raw) > 4096:
         raise ValueError("lookup_frame_too_large")
@@ -96,8 +116,14 @@ def lookup_query(lookup_id, original, *, target=None):
 
 
 def lookup_response(lookup_id, query, fact):
-    raw = canonical_json(dict(protocol_version="1.0", lookup_id=lookup_id,
-        request_digest=hashlib.sha256(query).hexdigest(), fact=fact.model_dump(mode="json")))
+    raw = canonical_json(
+        dict(
+            protocol_version="1.0",
+            lookup_id=lookup_id,
+            request_digest=hashlib.sha256(query).hexdigest(),
+            fact=fact.model_dump(mode="json"),
+        )
+    )
     if len(raw) > 4096:
         raise ValueError("lookup_frame_too_large")
     return raw
@@ -139,9 +165,13 @@ class EvidenceState:
 
     def __post_init__(self):
         if self.fixture_unknown is None:
-            object.__setattr__(self, "fixture_unknown", max(0, self.reserved_fixture_units - self.fixture_consumed))
+            object.__setattr__(
+                self, "fixture_unknown", max(0, self.reserved_fixture_units - self.fixture_consumed)
+            )
         if self.bytes_unknown is None:
-            object.__setattr__(self, "bytes_unknown", max(0, self.reserved_bytes - self.bytes_consumed))
+            object.__setattr__(
+                self, "bytes_unknown", max(0, self.reserved_bytes - self.bytes_consumed)
+            )
         if self.slots_held is None:
             object.__setattr__(self, "slots_held", self.reserved_slots)
 
@@ -153,13 +183,24 @@ def reduce_evidence(state: EvidenceState, fact: EvidenceObservation) -> Evidence
     use. This deliberately may exceed the original bound; an incident, rather
     than a discount on future admissions, is required to persist that truth.
     """
-    if fact.outcome not in {"unknown", "succeeded", "failed"} or any(
-        n is not None and (type(n) is not int or n < 0) for n in (fact.fixture_units, fact.byte_count)
-    ) or (fact.usage_final and (fact.fixture_units is None or fact.byte_count is None)):
+    if (
+        fact.outcome not in {"unknown", "succeeded", "failed"}
+        or any(
+            n is not None and (type(n) is not int or n < 0)
+            for n in (fact.fixture_units, fact.byte_count)
+        )
+        or (fact.usage_final and (fact.fixture_units is None or fact.byte_count is None))
+    ):
         raise ValueError("invalid_evidence")
     outcome = state.outcome
     if fact.outcome != "unknown":
-        outcome = fact.outcome if outcome == "unknown" else outcome if outcome == fact.outcome else "conflicted"
+        outcome = (
+            fact.outcome
+            if outcome == "unknown"
+            else outcome
+            if outcome == fact.outcome
+            else "conflicted"
+        )
     fixture = max(state.fixture_consumed, fact.fixture_units or 0)
     nbytes = max(state.bytes_consumed, fact.byte_count or 0)
     usage = state.usage_state
@@ -174,7 +215,9 @@ def reduce_evidence(state: EvidenceState, fact: EvidenceObservation) -> Evidence
         usage = "conflicted"
     overrun = fixture > state.reserved_fixture_units or nbytes > state.reserved_bytes
     if usage == "conflicted":
-        fixture_unknown = max(state.fixture_unknown, max(0, state.reserved_fixture_units - (final_fixture or 0)))
+        fixture_unknown = max(
+            state.fixture_unknown, max(0, state.reserved_fixture_units - (final_fixture or 0))
+        )
         bytes_unknown = max(state.bytes_unknown, max(0, state.reserved_bytes - (final_bytes or 0)))
     elif usage == "final":
         fixture_unknown = bytes_unknown = 0
@@ -192,20 +235,40 @@ def reduce_evidence(state: EvidenceState, fact: EvidenceObservation) -> Evidence
             stop = "conflicted"
     held = 0 if stop == "stopped" else state.reserved_slots
     quarantine = state.payer_quarantined or usage == "conflicted" or stop == "conflicted" or overrun
-    return replace(state, outcome=outcome, usage_state=usage, stop_state=stop,
-                   fixture_consumed=fixture, bytes_consumed=nbytes,
-                   fixture_unknown=fixture_unknown, bytes_unknown=bytes_unknown, slots_held=held,
-                   final_fixture=final_fixture, final_bytes=final_bytes, seen_stopped=seen,
-                   payer_quarantined=quarantine,
-                   provider_quarantined=state.provider_quarantined or quarantine or outcome == "conflicted")
+    return replace(
+        state,
+        outcome=outcome,
+        usage_state=usage,
+        stop_state=stop,
+        fixture_consumed=fixture,
+        bytes_consumed=nbytes,
+        fixture_unknown=fixture_unknown,
+        bytes_unknown=bytes_unknown,
+        slots_held=held,
+        final_fixture=final_fixture,
+        final_bytes=final_bytes,
+        seen_stopped=seen,
+        payer_quarantined=quarantine,
+        provider_quarantined=state.provider_quarantined or quarantine or outcome == "conflicted",
+    )
 
 
 def quarantine_bound_violation(state: EvidenceState) -> EvidenceState:
     """Unexpected qualified frame counts cannot carry new release authority."""
-    return replace(state, usage_state="conflicted", stop_state="conflicted",
-        fixture_unknown=max(state.fixture_unknown, max(0, state.reserved_fixture_units - (state.final_fixture or 0))),
-        bytes_unknown=max(state.bytes_unknown, max(0, state.reserved_bytes - (state.final_bytes or 0))),
-        slots_held=state.reserved_slots, payer_quarantined=True, provider_quarantined=True)
+    return replace(
+        state,
+        usage_state="conflicted",
+        stop_state="conflicted",
+        fixture_unknown=max(
+            state.fixture_unknown, max(0, state.reserved_fixture_units - (state.final_fixture or 0))
+        ),
+        bytes_unknown=max(
+            state.bytes_unknown, max(0, state.reserved_bytes - (state.final_bytes or 0))
+        ),
+        slots_held=state.reserved_slots,
+        payer_quarantined=True,
+        provider_quarantined=True,
+    )
 
 
 def qualification_bound(ledger_bytes: int) -> int:
@@ -218,6 +281,7 @@ def qualification_bound(ledger_bytes: int) -> int:
     claims are retained as text evidence and never enter those aggregates.
     """
     from .models import MAX_INTEGER
+
     if type(ledger_bytes) is not int or ledger_bytes <= 0:
         raise ValueError("invalid qualification bound")
     return MAX_INTEGER // (64 * ledger_bytes)
@@ -229,21 +293,42 @@ def reduce_recorded_evidence(state, fact, source):
     if source == "receiver_range_violation":
         # This raw amount never qualified as confirmed usage. Previously
         # qualified stop/outcome evidence stays independent and unchanged.
-        return replace(state, usage_state="conflicted", payer_quarantined=True, provider_quarantined=True,
-            fixture_unknown=max(state.fixture_unknown, max(0, state.reserved_fixture_units - (state.final_fixture or 0))),
-            bytes_unknown=max(state.bytes_unknown, max(0, state.reserved_bytes - (state.final_bytes or 0))))
+        return replace(
+            state,
+            usage_state="conflicted",
+            payer_quarantined=True,
+            provider_quarantined=True,
+            fixture_unknown=max(
+                state.fixture_unknown,
+                max(0, state.reserved_fixture_units - (state.final_fixture or 0)),
+            ),
+            bytes_unknown=max(
+                state.bytes_unknown, max(0, state.reserved_bytes - (state.final_bytes or 0))
+            ),
+        )
     final = fact.usage_final and fact.fixture_units is not None and fact.byte_count is not None
-    observation = EvidenceObservation(fact.outcome, fact.fixture_units, fact.byte_count, final, fact.stopped)
+    observation = EvidenceObservation(
+        fact.outcome, fact.fixture_units, fact.byte_count, final, fact.stopped
+    )
     result = reduce_evidence(state, observation)
     if source == "receiver_protocol_conflict":
         # An altered receipt/protocol-invalid body may increase conservative
         # high-water use or contradict a release, but cannot qualify a new one.
         if state.usage_state == "unknown" and result.usage_state == "final":
-            result = replace(result, usage_state="unknown", final_fixture=state.final_fixture, final_bytes=state.final_bytes,
+            result = replace(
+                result,
+                usage_state="unknown",
+                final_fixture=state.final_fixture,
+                final_bytes=state.final_bytes,
                 fixture_unknown=max(0, state.reserved_fixture_units - result.fixture_consumed),
-                bytes_unknown=max(0, state.reserved_bytes - result.bytes_consumed))
+                bytes_unknown=max(0, state.reserved_bytes - result.bytes_consumed),
+            )
         if state.stop_state != "stopped" and result.stop_state == "stopped":
-            result = replace(result, stop_state=state.stop_state, seen_stopped=state.seen_stopped,
-                             slots_held=state.slots_held)
+            result = replace(
+                result,
+                stop_state=state.stop_state,
+                seen_stopped=state.seen_stopped,
+                slots_held=state.slots_held,
+            )
         result = replace(result, outcome="conflicted", provider_quarantined=True)
     return result

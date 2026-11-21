@@ -6,12 +6,16 @@ import json
 import re
 
 _TARGET = re.compile(r"test-[a-z0-9][a-z0-9-]{0,62}")
-_FIELDS = {"message.send": {"operation", "target", "audience", "subject", "body"},
-           "document.update": {"operation", "target", "expected_version", "content"}}
+_FIELDS = {
+    "message.send": {"operation", "target", "audience", "subject", "body"},
+    "document.update": {"operation", "target", "expected_version", "content"},
+}
 
 
 def canonical_json(value):
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
 
 
 def prepare(draft):
@@ -25,7 +29,10 @@ def prepare(draft):
                 raise ValueError()
             text = (draft["subject"], draft["body"])
         else:
-            if type(draft["expected_version"]) is not int or not 1 <= draft["expected_version"] <= (1 << 63) - 2:
+            if (
+                type(draft["expected_version"]) is not int
+                or not 1 <= draft["expected_version"] <= (1 << 63) - 2
+            ):
                 raise ValueError()
             text = (draft["content"],)
         if any(not isinstance(value, str) or len(value) > 16384 for value in text):

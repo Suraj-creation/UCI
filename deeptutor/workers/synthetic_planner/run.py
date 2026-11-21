@@ -6,7 +6,10 @@ import sys
 import time
 
 from deeptutor.workers.synthetic_planner.client import (
-    ImpostorError, Refused, TerminalRefusal, Unavailable,
+    ImpostorError,
+    Refused,
+    TerminalRefusal,
+    Unavailable,
 )
 
 EXIT_TERMINAL, EXIT_IMPOSTOR, EXIT_UNAVAILABLE = 71, 72, 73
@@ -76,7 +79,9 @@ def _work(client, planner, hooks, stop, handle):
     ids = (assignment, attempt, fence)
     contact, seq = time.monotonic(), 0
     try:
-        for kind, payload in planner.plan_steps(claimed["released_scope"], claimed.get("prior_checkpoints")):
+        for kind, payload in planner.plan_steps(
+            claimed["released_scope"], claimed.get("prior_checkpoints")
+        ):
             # One fixture unit per step sent in this attempt, so the cumulative count is `seq`.
             if stop.is_set():
                 if client.reports_units:

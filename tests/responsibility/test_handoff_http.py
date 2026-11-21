@@ -1,7 +1,7 @@
 """Public planning-handoff read over real native auth, on version 1 and 2 stores."""
 
-from contextlib import asynccontextmanager
 import base64
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 import json
 from uuid import uuid4
@@ -38,7 +38,9 @@ def qualified(require_qualified_storage):
 
 
 @pytest_asyncio.fixture(name="surface")
-async def handoff_surface(tmp_path, write_marker, write_registration, monkeypatch, require_qualified_storage):
+async def handoff_surface(
+    tmp_path, write_marker, write_registration, monkeypatch, require_qualified_storage
+):
     qualified(require_qualified_storage)
     async with handoff_http(tmp_path, write_marker, write_registration, monkeypatch) as surface:
         yield surface
@@ -61,8 +63,12 @@ async def claimed(surface, rid):
     view = (await surface.client.get(handoff_path(rid))).json()
     aid = view["assignments"][0]["assignment_id"]
     hello = await surface.owner.worker_hello("w_alpha")
-    proof = WorkerProof(worker_id="w_alpha", instance_id=hello.instance_id,
-                        owner_incarnation=hello.owner_incarnation, sequence=1)
+    proof = WorkerProof(
+        worker_id="w_alpha",
+        instance_id=hello.instance_id,
+        owner_incarnation=hello.owner_incarnation,
+        sequence=1,
+    )
     result = await surface.owner.worker_command(proof, envelope("claim", aid))
     assert result.outcome == "applied", result
     return aid, result
@@ -82,16 +88,37 @@ async def test_planning_handoff_returns_parent_cut_and_assignments(surface):
     PlanningHandoffView.model_validate(view)
     detail = (await c.get("responsibilities/" + rid)).json()["record"]
     assert view["responsibility_id"] == rid
-    assert view["parent"] == {key: detail[key] for key in (
-        "state", "blocker", "record_version", "scope_version", "control_version", "last_seq")}
-    assert (view["synthetic_exercise"], view["plan_adopted"], view["min_read_interval_ms"]) == (True, False, 2000)
+    assert view["parent"] == {
+        key: detail[key]
+        for key in (
+            "state",
+            "blocker",
+            "record_version",
+            "scope_version",
+            "control_version",
+            "last_seq",
+        )
+    }
+    assert (view["synthetic_exercise"], view["plan_adopted"], view["min_read_interval_ms"]) == (
+        True,
+        False,
+        2000,
+    )
     (assignment,) = view["assignments"]
-    assert (assignment["status"], assignment["ownership"], assignment["scope_version"]) == ("queued", "absent", 1)
+    assert (assignment["status"], assignment["ownership"], assignment["scope_version"]) == (
+        "queued",
+        "absent",
+        1,
+    )
     assert view["handoff_version"] == assignment["handoff_version"] >= 1
     aid, _ = await claimed(surface, rid)
     after = (await c.get(handoff_path(rid))).json()
     current = after["assignments"][0]
-    assert (current["assignment_id"], current["status"], current["ownership"]) == (aid, "active", "active")
+    assert (current["assignment_id"], current["status"], current["ownership"]) == (
+        aid,
+        "active",
+        "active",
+    )
     assert current["holder_worker_id"] == "w_alpha" and current["attempts"][0]["status"] == "open"
     assert after["handoff_version"] > view["handoff_version"]
     # The parent is unchanged by the handoff.
@@ -112,7 +139,9 @@ async def test_planning_handoff_v1_store_is_handoff_unsupported(
         response = await surface.client.get(handoff_path(record["responsibility_id"]))
         assert error(response, 404, "not_applied") == "handoff_unsupported"
         # Every existing route still answers as before.
-        assert (await surface.client.get("responsibilities/" + record["responsibility_id"])).status_code == 200
+        assert (
+            await surface.client.get("responsibilities/" + record["responsibility_id"])
+        ).status_code == 200
 
 
 @pytest.mark.asyncio
@@ -152,7 +181,10 @@ async def test_handoff_view_shows_expired_before_closure_without_write(surface, 
     for view in (first, second):
         current = view["assignments"][0]
         assert (current["status"], current["ownership"]) == ("active", "expired")
-        assert current["attempts"][0]["status"] == "open" and current["attempts"][0]["close_basis"] is None
+        assert (
+            current["attempts"][0]["status"] == "open"
+            and current["attempts"][0]["close_basis"] is None
+        )
     assert first["handoff_version"] == second["handoff_version"]
 
 
@@ -186,7 +218,13 @@ async def test_reviewed_context_applies_to_handoff_read(surface):
     c = surface.client
     rid = (await admitted(surface))["responsibility_id"]
     context = (await c.get("availability")).json()
-    fields = [1, context["principal_id"], context["workspace_id"], context["instance_id"], context["store_epoch"]]
+    fields = [
+        1,
+        context["principal_id"],
+        context["workspace_id"],
+        context["instance_id"],
+        context["store_epoch"],
+    ]
 
     def encode(values):
         data = json.dumps(values, separators=(",", ":"), ensure_ascii=False).encode()
@@ -197,12 +235,16 @@ async def test_reviewed_context_applies_to_handoff_read(surface):
     reviewed = await c.get(handoff_path(rid), headers={header: encode(fields)})
     assert reviewed.status_code == 200
     assert {**reviewed.json(), "observed_at": None} == {**plain, "observed_at": None}
-    for supplied in ([(header, encode([*fields[:4], str(uuid4())]))], [(header, "")],
-                     [(header, encode(fields)), (header, encode(fields))]):
+    for supplied in (
+        [(header, encode([*fields[:4], str(uuid4())]))],
+        [(header, "")],
+        [(header, encode(fields)), (header, encode(fields))],
+    ):
         refused = await c.get(handoff_path(rid), headers=supplied)
         reference = await c.get("responsibilities/" + rid, headers=supplied)
         assert error(refused, 403, "not_applied") == "scope_denied"
         assert refused.json() == reference.json()
     parameters = surface.app.openapi()["paths"][
-        "/api/responsibilities/v1/responsibilities/{id}/planning-handoff"]["get"]["parameters"]
+        "/api/responsibilities/v1/responsibilities/{id}/planning-handoff"
+    ]["get"]["parameters"]
     assert "X-Responsibility-Context" in {p["name"] for p in parameters}

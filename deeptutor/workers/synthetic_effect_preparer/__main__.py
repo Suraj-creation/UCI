@@ -14,18 +14,28 @@ from . import guard
 
 
 def main(argv):
-    worker, secret, port = (os.environ.get(name, "") for name in
-                           ("AVEN_WORKER_ID", "AVEN_WORKER_SECRET", "AVEN_LISTENER_PORT"))
-    if (any(name.upper() not in SANITIZED_ENV for name in os.environ)
-        or not re.fullmatch(r"w_[a-z0-9-]{1,32}", worker) or not re.fullmatch(r"[0-9a-f]{64}", secret)
-        or not port.isdigit() or not 1024 <= int(port) <= 65535 or any(arg != "--once" for arg in argv)):
+    worker, secret, port = (
+        os.environ.get(name, "")
+        for name in ("AVEN_WORKER_ID", "AVEN_WORKER_SECRET", "AVEN_LISTENER_PORT")
+    )
+    if (
+        any(name.upper() not in SANITIZED_ENV for name in os.environ)
+        or not re.fullmatch(r"w_[a-z0-9-]{1,32}", worker)
+        or not re.fullmatch(r"[0-9a-f]{64}", secret)
+        or not port.isdigit()
+        or not 1024 <= int(port) <= 65535
+        or any(arg != "--once" for arg in argv)
+    ):
         sys.stderr.write("aven-effects-worker: sanitized worker environment required\n")
         return 64
     workers = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    guard.install(int(port), [sys.base_prefix, sys.prefix, sys.base_exec_prefix, workers, os.getcwd()])
+    guard.install(
+        int(port), [sys.base_prefix, sys.prefix, sys.base_exec_prefix, workers, os.getcwd()]
+    )
     import signal
 
     from . import client, prepare, run
+
     stop = run.Stop()
     signal.signal(signal.SIGTERM, stop.set)
     signal.signal(signal.SIGINT, stop.set)

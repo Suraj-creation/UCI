@@ -48,7 +48,12 @@ class ComputerOwner:
             expiry = datetime.fromisoformat(assignment.expires_at)
 
             def check():
-                if cancelled.is_set() or owner._closing or owner._terminal or datetime.now(UTC) >= expiry:
+                if (
+                    cancelled.is_set()
+                    or owner._closing
+                    or owner._terminal
+                    or datetime.now(UTC) >= expiry
+                ):
                     raise SandboxError("fenced")
 
             with ExitStack() as stack:
@@ -66,8 +71,12 @@ class ComputerOwner:
                 # resume/input. The thread has no ledger handle or authority.
                 if check_account:
                     current, _ = read_profile(qualify_storage(owner._home))
-                    if (current.initialization != "ready" or current.authority != owner.profile.authority
-                            or current.read_only(owner.mode) or not self.available):
+                    if (
+                        current.initialization != "ready"
+                        or current.authority != owner.profile.authority
+                        or current.read_only(owner.mode)
+                        or not self.available
+                    ):
                         raise SandboxError("computer_authority_changed")
                     owner._check_registration(current)
                     stack.enter_context(owner._recheck(*assignment.key[:2], write=True))
@@ -79,7 +88,9 @@ class ComputerOwner:
                 if assignment is None:
                     value = self.runtime.reap(job_id)
                 else:
-                    value = self.runtime.execute(assignment, permit=permit, cancelled=cancelled.is_set)
+                    value = self.runtime.execute(
+                        assignment, permit=permit, cancelled=cancelled.is_set
+                    )
             except Exception:
                 value = ComputerResult(False, False, None, "cleanup_unconfirmed")
             result.set_result(value)
@@ -96,7 +107,11 @@ class ComputerOwner:
             except Exception:
                 self.task.cancelled.set()
                 raise
-            if active is None or active["status"] == "stopping" or active["job_id"] != self.task.job_id:
+            if (
+                active is None
+                or active["status"] == "stopping"
+                or active["job_id"] != self.task.job_id
+            ):
                 self.task.cancelled.set()
 
     def tick(self):
@@ -121,9 +136,13 @@ class ComputerOwner:
                     task = self.task = None
                 if active is None:
                     return
-                if (task is not None and not task.result.done()
-                        and not task.cancelled.is_set() and active["status"] == "executing"
-                        and datetime.now(UTC) < datetime.fromisoformat(active["expires_at"])):
+                if (
+                    task is not None
+                    and not task.result.done()
+                    and not task.cancelled.is_set()
+                    and active["status"] == "executing"
+                    and datetime.now(UTC) < datetime.fromisoformat(active["expires_at"])
+                ):
                     # The holder revalidates under G at actual input. No
                     # account probe or write transaction on a quiet tick.
                     return
@@ -142,7 +161,9 @@ class ComputerOwner:
                     return
 
                 def drive(denied):
-                    assignment = ledger.computer_advance(active, denied=denied, fence_only=not self.available)
+                    assignment = ledger.computer_advance(
+                        active, denied=denied, fence_only=not self.available
+                    )
                     if assignment is not None:
                         if task is not None:
                             task.cancelled.set()
@@ -158,7 +179,12 @@ class ComputerOwner:
                         task.thread.join()
                         self.task = None
                         ledger.checkpoint()
-                    elif task is None and current and current["job_id"] and current["status"] != "cleanup_required":
+                    elif (
+                        task is None
+                        and current
+                        and current["job_id"]
+                        and current["status"] != "cleanup_required"
+                    ):
                         # Reserved without a known local holder, or an
                         # explicit cleanup retry. Clean only, never replay.
                         self._launch(current["job_id"])
@@ -183,7 +209,9 @@ class ComputerOwner:
                 return
             result = self.task.result.result()
             self.task.thread.join()
-            self.owner._ledger.computer_restart(cleaned=result.cleaned, cleanup_reason=result.reason)
+            self.owner._ledger.computer_restart(
+                cleaned=result.cleaned, cleanup_reason=result.reason
+            )
             self.task = None
             self.cleanup_after = time.monotonic() + 2
             return
@@ -203,14 +231,20 @@ class ComputerOwner:
             return
         result = None
         if active["job_id"] is not None:
-            if (previous is not None and previous.job_id == active["job_id"] and previous.result.done()
-                    and previous.result.result().reason == "job_identity_conflict"):
+            if (
+                previous is not None
+                and previous.job_id == active["job_id"]
+                and previous.result.done()
+                and previous.result.result().reason == "job_identity_conflict"
+            ):
                 result = previous.result.result()
             else:
                 result = self.runtime.reap(active["job_id"])
         if owner.mode == "evaluation":
-            owner._ledger.computer_restart(cleaned=result is None or result.cleaned,
-                                           cleanup_reason=result.reason if result is not None else None)
+            owner._ledger.computer_restart(
+                cleaned=result is None or result.cleaned,
+                cleanup_reason=result.reason if result is not None else None,
+            )
             owner._ledger.checkpoint()
 
     def close(self):

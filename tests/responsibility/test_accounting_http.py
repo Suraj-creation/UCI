@@ -22,13 +22,24 @@ from tests.responsibility.test_http import error, evaluation_http
 from tests.responsibility.test_owner import admit
 
 VIEW_KEYS = {
-    "protocol_version", "responsibility_id", "observed_at", "synthetic_exercise", "parent",
-    "accounting_revision", "units", "attempts", "waiting", "constraint", "uncertain_resolution",
+    "protocol_version",
+    "responsibility_id",
+    "observed_at",
+    "synthetic_exercise",
+    "parent",
+    "accounting_revision",
+    "units",
+    "attempts",
+    "waiting",
+    "constraint",
+    "uncertain_resolution",
 }
 
 
 @asynccontextmanager
-async def accounting_http(tmp_path, write_marker, write_registration, write_accounting, monkeypatch):
+async def accounting_http(
+    tmp_path, write_marker, write_registration, write_accounting, monkeypatch
+):
     """test_http's surface on a level 3 store: both users are members of one payer with one slot."""
 
     def marker_registration_and_accounting(uids):
@@ -39,14 +50,21 @@ async def accounting_http(tmp_path, write_marker, write_registration, write_acco
         write_accounting(marker, accounting_file(values, registration))
         return marker
 
-    async with evaluation_http(tmp_path, marker_registration_and_accounting, monkeypatch) as surface:
+    async with evaluation_http(
+        tmp_path, marker_registration_and_accounting, monkeypatch
+    ) as surface:
         surface.owner._monotonic = surface.clock = Clock()
         yield surface
 
 
 @pytest_asyncio.fixture(name="surface")
 async def level3_surface(
-    tmp_path, write_marker, write_registration, write_accounting, monkeypatch, require_qualified_storage
+    tmp_path,
+    write_marker,
+    write_registration,
+    write_accounting,
+    monkeypatch,
+    require_qualified_storage,
 ):
     qualified(require_qualified_storage)
     async with accounting_http(
@@ -66,8 +84,11 @@ async def admitted(surface, user=0):
     )
     assert response.status_code == 200, response.text
     rid = response.json()["record"]["responsibility_id"]
-    handoff = (await surface.client.get(
-        f"responsibilities/{rid}/planning-handoff", headers=surface.headers[user])).json()
+    handoff = (
+        await surface.client.get(
+            f"responsibilities/{rid}/planning-handoff", headers=surface.headers[user]
+        )
+    ).json()
     return rid, handoff["assignments"][0]["assignment_id"]
 
 
@@ -75,8 +96,12 @@ async def worker(surface):
     from deeptutor.services.responsibility.handoff_models import WorkerProof
 
     hello = await surface.owner.worker_hello("w_alpha")
-    return WorkerProof(worker_id="w_alpha", instance_id=hello.instance_id,
-                       owner_incarnation=hello.owner_incarnation, sequence=1)
+    return WorkerProof(
+        worker_id="w_alpha",
+        instance_id=hello.instance_id,
+        owner_incarnation=hello.owner_incarnation,
+        sequence=1,
+    )
 
 
 async def claimed(surface, proof, aid):
@@ -101,14 +126,26 @@ async def test_second_user_cannot_read_another_users_accounting(surface):
     ResponsibilityAccountingView.model_validate(view)
     detail = (await c.get("responsibilities/" + rid)).json()["record"]
     assert set(view) == VIEW_KEYS and view["responsibility_id"] == rid
-    assert view["parent"] == {key: detail[key] for key in (
-        "state", "blocker", "record_version", "scope_version", "control_version", "last_seq")}
+    assert view["parent"] == {
+        key: detail[key]
+        for key in (
+            "state",
+            "blocker",
+            "record_version",
+            "scope_version",
+            "control_version",
+            "last_seq",
+        )
+    }
     units = {unit["unit"]: unit for unit in view["units"]}
     assert (units["attempts"]["in_use_now"], units["fixture_units"]["in_use_now"]) == (1, 16)
     assert [(a["attempt_no"], a["state"]) for a in view["attempts"]] == [(1, "open")]
     # Never writes: a second read changes nothing but its own timestamp.
     before = surface.owner._ledger._connection.total_changes
-    assert {**(await c.get(accounting_path(rid))).json(), "observed_at": None} == {**view, "observed_at": None}
+    assert {**(await c.get(accounting_path(rid))).json(), "observed_at": None} == {
+        **view,
+        "observed_at": None,
+    }
     assert surface.owner._ledger._connection.total_changes == before
 
     other = surface.headers[1]
@@ -127,7 +164,13 @@ async def test_second_user_cannot_read_another_users_accounting(surface):
     # The reviewed-context header is a deny-only equality check, as for detail.
     c.headers.update(surface.headers[0])
     context = (await c.get("availability")).json()
-    fields = [1, context["principal_id"], context["workspace_id"], context["instance_id"], context["store_epoch"]]
+    fields = [
+        1,
+        context["principal_id"],
+        context["workspace_id"],
+        context["instance_id"],
+        context["store_epoch"],
+    ]
 
     def encode(values):
         data = json.dumps(values, separators=(",", ":"), ensure_ascii=False).encode()
@@ -135,9 +178,15 @@ async def test_second_user_cannot_read_another_users_accounting(surface):
 
     header = "X-Responsibility-Context"
     reviewed = await c.get(accounting_path(rid), headers={header: encode(fields)})
-    assert reviewed.status_code == 200 and {**reviewed.json(), "observed_at": None} == {**view, "observed_at": None}
-    for supplied in ([(header, encode([*fields[:4], str(uuid4())]))], [(header, "")],
-                     [(header, encode(fields)), (header, encode(fields))]):
+    assert reviewed.status_code == 200 and {**reviewed.json(), "observed_at": None} == {
+        **view,
+        "observed_at": None,
+    }
+    for supplied in (
+        [(header, encode([*fields[:4], str(uuid4())]))],
+        [(header, "")],
+        [(header, encode(fields)), (header, encode(fields))],
+    ):
         refused = await c.get(accounting_path(rid), headers=supplied)
         same = await c.get("responsibilities/" + rid, headers=supplied)
         assert error(refused, 403, "not_applied") == "scope_denied"
@@ -172,7 +221,10 @@ async def test_shared_contention_exposes_only_the_permitted_contention_fact(surf
     assert set(view) == VIEW_KEYS
     assert (view["waiting"], view["constraint"]) == (["shared_capacity_in_use"], "shared")
     assert view["responsibility_id"] == bob and view["attempts"] == []
-    assert all((u["used"], u["in_use_now"], u["uncertain"], u["overrun"]) == (0, 0, 0, 0) for u in view["units"])
+    assert all(
+        (u["used"], u["in_use_now"], u["uncertain"], u["overrun"]) == (0, 0, 0, 0)
+        for u in view["units"]
+    )
     assert [u["remaining"] for u in view["units"]] == [u["remaining"] for u in idle["units"]]
     # Nothing but the permitted fact: no payer, no account, no worker, no other parent or attempt.
     for forbidden in ("p_shared", "payer", alice, a_aid, "w_alpha", surface.users[0].id):
@@ -203,22 +255,31 @@ def key_names(value):
 
 
 @pytest.mark.asyncio
-async def test_accounting_read_on_level2_store_is_unsupported(tmp_path, monkeypatch, require_qualified_storage):
+async def test_accounting_read_on_level2_store_is_unsupported(
+    tmp_path, monkeypatch, require_qualified_storage
+):
     qualified(require_qualified_storage)
     for name, handoff in (("v2", True), ("v1", False)):
         home = tmp_path / name
         home.mkdir()
-        async with evaluation_http(home, store_writer(home, handoff=handoff), monkeypatch) as surface:
+        async with evaluation_http(
+            home, store_writer(home, handoff=handoff), monkeypatch
+        ) as surface:
             assert surface.owner.handoff_enabled is handoff and not surface.owner.accounting_enabled
             admitted_ = await surface.client.post("commands", json=admit().model_dump(mode="json"))
             rid = admitted_.json()["record"]["responsibility_id"]
             response = await surface.client.get(accounting_path(rid))
             assert error(response, 404, "not_applied") == "accounting_unsupported"
             # The store-level fact does not depend on who asks or whether the id exists.
-            for path, headers in ((accounting_path(rid), surface.headers[1]), (accounting_path(str(uuid4())), None)):
+            for path, headers in (
+                (accounting_path(rid), surface.headers[1]),
+                (accounting_path(str(uuid4())), None),
+            ):
                 reply = await surface.client.get(path, **({"headers": headers} if headers else {}))
                 assert error(reply, 404, "not_applied") == "accounting_unsupported"
             # Every existing read answers as before.
             assert (await surface.client.get("responsibilities/" + rid)).status_code == 200
             expected = 200 if handoff else 404
-            assert (await surface.client.get(f"responsibilities/{rid}/planning-handoff")).status_code == expected
+            assert (
+                await surface.client.get(f"responsibilities/{rid}/planning-handoff")
+            ).status_code == expected

@@ -42,12 +42,12 @@ def run(client, *, once=False, stop=None, monotonic=time.monotonic):
         needs_hello, recovery_deadline, prior_incarnation = True, None, None
         while not stop.is_set():
             if recovery_deadline is not None and monotonic() >= recovery_deadline:
-                raise Unavailable('recovery_window_exhausted')
+                raise Unavailable("recovery_window_exhausted")
             try:
                 if needs_hello:
                     client.challenge_hello()
                     if prior_incarnation == client.holder[1]:
-                        raise TerminalRefusal('stale_instance')
+                        raise TerminalRefusal("stale_instance")
                     needs_hello, recovery_deadline = False, None
                 _step(client, stop)
             except StaleHolder:

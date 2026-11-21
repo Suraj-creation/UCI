@@ -12,9 +12,21 @@ import hashlib
 import json
 
 from .models import (
-    MAX_INTEGER, AcceptedScope, Admit, Cancel, Command, CommandEnvelope,
-    HistoryEdge, MutationPlan, Pause, ResponsibilityState, ResponsibilitySummary,
-    Resume, Revise, ScopeAuthority, ScopeInput,
+    MAX_INTEGER,
+    AcceptedScope,
+    Admit,
+    Cancel,
+    Command,
+    CommandEnvelope,
+    HistoryEdge,
+    MutationPlan,
+    Pause,
+    ResponsibilityState,
+    ResponsibilitySummary,
+    Resume,
+    Revise,
+    ScopeAuthority,
+    ScopeInput,
 )
 
 # Complete parent relation from the approved concept. This is a relation, not
@@ -22,19 +34,42 @@ from .models import (
 PARENT_RELATION = {
     "proposed": frozenset({"accepted", "cancelled"}),
     "accepted": frozenset({"planning", "waiting", "paused", "cancelled"}),
-    "planning": frozenset({"running", "waiting", "paused", "cancelled", "completed", "partially_completed", "failed"}),
-    "running": frozenset({"planning", "waiting", "paused", "cancelled", "completed", "partially_completed", "failed"}),
-    "waiting": frozenset({"planning", "running", "paused", "cancelled", "completed", "partially_completed", "failed"}),
+    "planning": frozenset(
+        {"running", "waiting", "paused", "cancelled", "completed", "partially_completed", "failed"}
+    ),
+    "running": frozenset(
+        {"planning", "waiting", "paused", "cancelled", "completed", "partially_completed", "failed"}
+    ),
+    "waiting": frozenset(
+        {"planning", "running", "paused", "cancelled", "completed", "partially_completed", "failed"}
+    ),
     "paused": frozenset({"planning", "running", "waiting", "cancelled"}),
-    "completed": frozenset(), "partially_completed": frozenset(),
-    "failed": frozenset(), "cancelled": frozenset(),
+    "completed": frozenset(),
+    "partially_completed": frozenset(),
+    "failed": frozenset(),
+    "cancelled": frozenset(),
 }
-REVISION_STATES = frozenset({"accepted", "planning", "running", "waiting", "paused", "completed", "partially_completed", "failed", "cancelled"})
+REVISION_STATES = frozenset(
+    {
+        "accepted",
+        "planning",
+        "running",
+        "waiting",
+        "paused",
+        "completed",
+        "partially_completed",
+        "failed",
+        "cancelled",
+    }
+)
 
 
 def is_permitted_edge(
-    from_state: ResponsibilityState | str, to_state: ResponsibilityState | str,
-    *, revision: bool = False, resume_authorized: bool = False,
+    from_state: ResponsibilityState | str,
+    to_state: ResponsibilityState | str,
+    *,
+    revision: bool = False,
+    resume_authorized: bool = False,
     reopen_cancelled: bool = False,
 ) -> bool:
     """Check relation plus explicit revision/resume/reopening guard flags.
@@ -63,7 +98,9 @@ def validate_scope(scope: ScopeInput) -> ScopeInput:
 
 
 def _digest(payload: dict) -> str:
-    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    encoded = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -81,7 +118,8 @@ def decide_transition(
     current: ResponsibilitySummary | None,
     current_scope: AcceptedScope | None,
     command: CommandEnvelope | Command,
-    *, authority: ScopeAuthority | None = None,
+    *,
+    authority: ScopeAuthority | None = None,
 ) -> MutationPlan:
     """Return an immutable complete decision; do not perform any I/O.
 
@@ -93,7 +131,8 @@ def decide_transition(
 
     def reject(reason: str) -> MutationPlan:
         return MutationPlan(
-            outcome="rejected", reason=reason,
+            outcome="rejected",
+            reason=reason,
             state=current.state if current else None,
             blocker=current.blocker if current else None,
             record_version=current.record_version if current else 0,
@@ -107,17 +146,39 @@ def decide_transition(
         if authority is None:
             raise ValueError("server scope authority is required for admission")
         new_scope = AcceptedScope(
-            **validate_scope(operation.scope).model_dump(), **authority.model_dump(), scope_version=1,
+            **validate_scope(operation.scope).model_dump(),
+            **authority.model_dump(),
+            scope_version=1,
         )
         return MutationPlan(
-            outcome="applied", reason="tracking_accepted_execution_unavailable",
-            state="waiting", blocker="execution_unavailable",
-            record_version=2, scope_version=1, control_version=1,
+            outcome="applied",
+            reason="tracking_accepted_execution_unavailable",
+            state="waiting",
+            blocker="execution_unavailable",
+            record_version=2,
+            scope_version=1,
+            control_version=1,
             new_scope=new_scope,
             edges=(
-                HistoryEdge(from_state="proposed", to_state="accepted", scope_version=1, record_version=1, control_version=1, reason="tracking_accepted"),
-                HistoryEdge(from_state="accepted", to_state="waiting", scope_version=1, record_version=2, control_version=1, reason="execution_unavailable"),
-            ), planning_intent="blocked", projection_intent="pending",
+                HistoryEdge(
+                    from_state="proposed",
+                    to_state="accepted",
+                    scope_version=1,
+                    record_version=1,
+                    control_version=1,
+                    reason="tracking_accepted",
+                ),
+                HistoryEdge(
+                    from_state="accepted",
+                    to_state="waiting",
+                    scope_version=1,
+                    record_version=2,
+                    control_version=1,
+                    reason="execution_unavailable",
+                ),
+            ),
+            planning_intent="blocked",
+            projection_intent="pending",
         )
     if current is None:
         return reject("unknown_responsibility")
@@ -127,8 +188,14 @@ def decide_transition(
         raise ValueError("unsupported command type")
     if operation.responsibility_id != current.responsibility_id:
         return reject("unknown_responsibility")
-    if (operation.expected_record_version, operation.expected_scope_version, operation.expected_control_version) != (
-        current.record_version, current.scope_version, current.control_version,
+    if (
+        operation.expected_record_version,
+        operation.expected_scope_version,
+        operation.expected_control_version,
+    ) != (
+        current.record_version,
+        current.scope_version,
+        current.control_version,
     ):
         return reject("version_conflict")
 
@@ -152,7 +219,15 @@ def decide_transition(
     else:
         # Running/planning records require later execution-aware revision
         # handling; this tracking slice refuses them rather than reviving work.
-        if state not in {"accepted", "waiting", "paused", "cancelled", "completed", "partially_completed", "failed"}:
+        if state not in {
+            "accepted",
+            "waiting",
+            "paused",
+            "cancelled",
+            "completed",
+            "partially_completed",
+            "failed",
+        }:
             return reject("invalid_transition")
         if state == "cancelled" and not operation.reopen_cancelled:
             return reject("reopening_required")
@@ -162,20 +237,32 @@ def decide_transition(
                 changes.append(("paused", "waiting", "resumed"))
                 resume = True
         else:
-            changes = [(state, "accepted", "scope_reopened" if state == "cancelled" else "scope_revised"),
-                       ("accepted", "waiting", "execution_unavailable")]
+            changes = [
+                (state, "accepted", "scope_reopened" if state == "cancelled" else "scope_revised"),
+                ("accepted", "waiting", "execution_unavailable"),
+            ]
 
     count = len(changes)
-    if current.record_version > MAX_INTEGER - count or current.control_version > MAX_INTEGER - count or (revision and current.scope_version == MAX_INTEGER):
+    if (
+        current.record_version > MAX_INTEGER - count
+        or current.control_version > MAX_INTEGER - count
+        or (revision and current.scope_version == MAX_INTEGER)
+    ):
         return reject("version_exhausted")
     scope_version = current.scope_version + int(revision)
     if revision:
         binding = {key: getattr(current_scope, key) for key in ScopeAuthority.model_fields}
-        new_scope = AcceptedScope(**validate_scope(operation.scope).model_dump(), **binding, scope_version=scope_version)
+        new_scope = AcceptedScope(
+            **validate_scope(operation.scope).model_dump(), **binding, scope_version=scope_version
+        )
     edges = tuple(
         HistoryEdge(
-            from_state=source, to_state=target, reason=reason, scope_version=scope_version,
-            record_version=current.record_version + index, control_version=current.control_version + index,
+            from_state=source,
+            to_state=target,
+            reason=reason,
+            scope_version=scope_version,
+            record_version=current.record_version + index,
+            control_version=current.control_version + index,
         )
         for index, (source, target, reason) in enumerate(changes, start=1)
     )
@@ -190,9 +277,18 @@ def decide_transition(
         blocker = None
         planning, projection, delivery = "withdrawn", "pending", "unchanged"
     return MutationPlan(
-        outcome="applied", reason=edges[-1].reason, state=final_state, blocker=blocker,
-        record_version=edges[-1].record_version, scope_version=scope_version,
-        control_version=edges[-1].control_version, new_scope=new_scope, edges=edges,
-        planning_intent=planning, projection_intent=projection, delivery_intent=delivery,
-        invalidate_authority=True, resume_authorized=resume,
+        outcome="applied",
+        reason=edges[-1].reason,
+        state=final_state,
+        blocker=blocker,
+        record_version=edges[-1].record_version,
+        scope_version=scope_version,
+        control_version=edges[-1].control_version,
+        new_scope=new_scope,
+        edges=edges,
+        planning_intent=planning,
+        projection_intent=projection,
+        delivery_intent=delivery,
+        invalidate_authority=True,
+        resume_authorized=resume,
     )

@@ -32,8 +32,11 @@ import subprocess
 import sys
 import time
 
-WORKERS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                       "deeptutor", "workers")
+WORKERS = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "deeptutor",
+    "workers",
+)
 
 
 def report(event, **fields):
@@ -94,11 +97,15 @@ def main(argv):
     worker_id = os.environ.get("AVEN_WORKER_ID", "")
     secret = os.environ.get("AVEN_WORKER_SECRET", "")
     port = os.environ.get("AVEN_LISTENER_PORT", "")
-    if not (worker_id and secret and port.isdigit() and 1024 <= int(port) <= 65535 and len(secret) == 64):
+    if not (
+        worker_id and secret and port.isdigit() and 1024 <= int(port) <= 65535 and len(secret) == 64
+    ):
         return 64
     from deeptutor.workers.synthetic_planner import guard
 
-    guard.install(int(port), [sys.base_prefix, sys.prefix, sys.base_exec_prefix, WORKERS, os.getcwd()])
+    guard.install(
+        int(port), [sys.base_prefix, sys.prefix, sys.base_exec_prefix, WORKERS, os.getcwd()]
+    )
     report("guarded", worker_id=worker_id)
     if args.probe:
         return probe(args.probe)
@@ -136,12 +143,22 @@ def main(argv):
             status, parsed = super()._send(op, body, challenge)
             if op not in ("challenge", "hello"):
                 error = parsed.get("error") if isinstance(parsed, dict) else None
-                report("reply", op=op, status=status, command_id=body.get("command_id"),
-                       code=error.get("code") if isinstance(error, dict) else parsed.get("reason"),
-                       outcome=error.get("outcome") if isinstance(error, dict) else parsed.get("outcome"))
+                report(
+                    "reply",
+                    op=op,
+                    status=status,
+                    command_id=body.get("command_id"),
+                    code=error.get("code") if isinstance(error, dict) else parsed.get("reason"),
+                    outcome=error.get("outcome")
+                    if isinstance(error, dict)
+                    else parsed.get("outcome"),
+                )
             elif op == "hello" and status == 200:
-                report("hello", instance_id=parsed.get("instance_id"),
-                       owner_incarnation=parsed.get("owner_incarnation"))
+                report(
+                    "hello",
+                    instance_id=parsed.get("instance_id"),
+                    owner_incarnation=parsed.get("owner_incarnation"),
+                )
             return status, parsed
 
     link = Link(worker_id, secret, int(port))
@@ -156,13 +173,26 @@ def main(argv):
         def after_claim(self, result):
             self.claimed = result
             scope = result.get("released_scope")
-            report("claim", outcome=result.get("outcome"), reason=result.get("reason"),
-                   command_id=result.get("command_id"), duplicate=result.get("duplicate"),
-                   assignment_id=result.get("assignment_id"), attempt_no=result.get("attempt_no"),
-                   fence=result.get("fence"), scope=scope,
-                   prior=[dict(attempt_no=item["attempt_no"], seq=item["seq"], digest=item["digest"],
-                               payload_digest=planner.payload_digest(item["payload"]))
-                          for item in result.get("prior_checkpoints") or ()])
+            report(
+                "claim",
+                outcome=result.get("outcome"),
+                reason=result.get("reason"),
+                command_id=result.get("command_id"),
+                duplicate=result.get("duplicate"),
+                assignment_id=result.get("assignment_id"),
+                attempt_no=result.get("attempt_no"),
+                fence=result.get("fence"),
+                scope=scope,
+                prior=[
+                    dict(
+                        attempt_no=item["attempt_no"],
+                        seq=item["seq"],
+                        digest=item["digest"],
+                        payload_digest=planner.payload_digest(item["payload"]),
+                    )
+                    for item in result.get("prior_checkpoints") or ()
+                ],
+            )
 
         def before_write(self, op):
             report("write", op=op)
@@ -171,8 +201,13 @@ def main(argv):
             report("checkpoint", attempt_no=attempt_no, seq=seq)
             if args.hold_after_checkpoint == seq and not self.held:
                 self.held = True
-                wait_for_harness("held", attempt_no=attempt_no, seq=seq,
-                                 assignment_id=self.claimed["assignment_id"], fence=self.claimed["fence"])
+                wait_for_harness(
+                    "held",
+                    attempt_no=attempt_no,
+                    seq=seq,
+                    assignment_id=self.claimed["assignment_id"],
+                    fence=self.claimed["fence"],
+                )
                 if args.stale_twin:
                     self.stale_write(seq + 1)
 
@@ -181,10 +216,20 @@ def main(argv):
             payload = {"stale_twin": True, "seq": seq}
             try:
                 # At protocol 1.1 the write carries its cumulative count (seq); at 1.0 none is sent.
-                result = link.checkpoint(claimed["assignment_id"], claimed["attempt_no"], claimed["fence"],
-                                         seq, payload, fixture_units=seq)
-                report("stale_write", outcome=result.get("outcome"), reason=result.get("reason"),
-                       fence=claimed["fence"])
+                result = link.checkpoint(
+                    claimed["assignment_id"],
+                    claimed["attempt_no"],
+                    claimed["fence"],
+                    seq,
+                    payload,
+                    fixture_units=seq,
+                )
+                report(
+                    "stale_write",
+                    outcome=result.get("outcome"),
+                    reason=result.get("reason"),
+                    fence=claimed["fence"],
+                )
             except client.WorkerError as error:
                 report("stale_write", outcome="error", reason=error.code, fence=claimed["fence"])
 
@@ -214,9 +259,14 @@ def flood(link, seconds):
                 break
         else:
             time.sleep(link.retry_s)
-    report("claim", outcome=claimed.get("outcome"), reason=claimed.get("reason"),
-           assignment_id=claimed.get("assignment_id"), attempt_no=claimed.get("attempt_no"),
-           fence=claimed.get("fence"))
+    report(
+        "claim",
+        outcome=claimed.get("outcome"),
+        reason=claimed.get("reason"),
+        assignment_id=claimed.get("assignment_id"),
+        attempt_no=claimed.get("attempt_no"),
+        fence=claimed.get("fence"),
+    )
     # Flood only once the harness says every flood holds its claim, so the
     # floods overlap (one flood's renewals must not starve another's hello).
     wait_for_harness("claimed", assignment_id=claimed["assignment_id"])
@@ -229,9 +279,16 @@ def flood(link, seconds):
         except client.Refused:
             refused += 1
     # A flood writes no planning step, so its count is 0 (sent only at protocol 1.1).
-    released = link.release(claimed["assignment_id"], claimed["attempt_no"], claimed["fence"], fixture_units=0)
-    report("flooded", renewals=renewals, refused=refused, released=released.get("outcome"),
-           elapsed=round(time.monotonic() - started, 3))
+    released = link.release(
+        claimed["assignment_id"], claimed["attempt_no"], claimed["fence"], fixture_units=0
+    )
+    report(
+        "flooded",
+        renewals=renewals,
+        refused=refused,
+        released=released.get("outcome"),
+        elapsed=round(time.monotonic() - started, 3),
+    )
     return 0
 
 

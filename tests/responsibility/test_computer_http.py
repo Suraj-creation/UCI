@@ -14,15 +14,22 @@ from tests.responsibility.test_memory_http import proposal, recall, reviewed
 from tests.responsibility.test_u2_http import admitted, read
 
 pytest_plugins = ("tests.responsibility.test_occurrences_http",)
-windows_image = pytest.mark.skipif(os.name != "nt" or not os.getenv("N8_TEST_CHROMIUM"),
-                                    reason="Run the n8-native phase with the pinned Windows image")
+windows_image = pytest.mark.skipif(
+    os.name != "nt" or not os.getenv("N8_TEST_CHROMIUM"),
+    reason="Run the n8-native phase with the pinned Windows image",
+)
 
 
 def command(view, operation, **fields):
-    return dict(command_id=str(uuid4()), command=dict(
-        operation=operation, expected_scope_version=view["scope_version"],
-        expected_control_version=view["control_version"], **fields,
-    ))
+    return dict(
+        command_id=str(uuid4()),
+        command=dict(
+            operation=operation,
+            expected_scope_version=view["scope_version"],
+            expected_control_version=view["control_version"],
+            **fields,
+        ),
+    )
 
 
 async def send(client, path, headers, envelope, status=200):
@@ -61,7 +68,9 @@ async def test_level_7_has_no_computer_authority(occurrence_surface):
 @windows_image
 @pytest.mark.asyncio
 @pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
-async def test_automatic_report_charged_with_scoped_withdrawal_and_exact_memory_review(occurrence_surface):
+async def test_automatic_report_charged_with_scoped_withdrawal_and_exact_memory_review(
+    occurrence_surface,
+):
     client = occurrence_surface.client
     headers = await reviewed(client)
     outsider = await reviewed(client, occurrence_surface.headers[1])
@@ -97,7 +106,11 @@ async def test_automatic_report_charged_with_scoped_withdrawal_and_exact_memory_
     await send(client, path, headers, malformed, 422)
     final = await wait_run(client, path, headers, "completed", "generated")
     run = final["run"]
-    assert [e["action"] for e in run["events"] if e["status"] == "executing"] == ["open", "fill", "generate"]
+    assert [e["action"] for e in run["events"] if e["status"] == "executing"] == [
+        "open",
+        "fill",
+        "generate",
+    ]
     asset = path + "/runs/" + run["run_id"] + "/artifact"
     report = await client.get(asset, headers=headers)
     body = b"Reading room: North reading room\nWindow: morning\n"
@@ -106,17 +119,32 @@ async def test_automatic_report_charged_with_scoped_withdrawal_and_exact_memory_
     assert (await client.get(asset, headers=outsider)).status_code == 404
     assert (await read(client, memory, headers))["reviews"] == []
     assert await recall(client, memory, headers, "reading") == []
-    unsupported = proposal("Evidence from computer", source=dict(
-        kind="computer", run_id=run["run_id"], name="reading-report.txt", sha256=sha256(body).hexdigest(),
-    ))
+    unsupported = proposal(
+        "Evidence from computer",
+        source=dict(
+            kind="computer",
+            run_id=run["run_id"],
+            name="reading-report.txt",
+            sha256=sha256(body).hexdigest(),
+        ),
+    )
     await send(client, memory, headers, unsupported, 422)
     await send(client, memory, headers, proposal("I prefer morning reading."))
     assert await recall(client, memory, headers, "reading") == []
     [preview] = (await read(client, memory, headers))["reviews"]
-    await send(client, memory, headers,
-               memory_command("approve", review_id=preview["review_id"], review_digest="0" * 64), 409)
-    await send(client, memory, headers,
-               memory_command("approve", review_id=preview["review_id"], review_digest=preview["digest"]))
+    await send(
+        client,
+        memory,
+        headers,
+        memory_command("approve", review_id=preview["review_id"], review_digest="0" * 64),
+        409,
+    )
+    await send(
+        client,
+        memory,
+        headers,
+        memory_command("approve", review_id=preview["review_id"], review_digest=preview["digest"]),
+    )
     assert len(await recall(client, memory, headers, "reading")) == 1
     accounting = await read(client, parent + "/accounting", headers)
     usage = next(x for x in accounting["attribution"] if x["source"] == "computer")
@@ -150,7 +178,8 @@ async def test_automatic_report_charged_with_scoped_withdrawal_and_exact_memory_
 @pytest.mark.asyncio
 @pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
 async def test_takeover_waits_for_real_profile_cleanup_discards_late_step_and_rejects_stale_input(
-    occurrence_surface, monkeypatch,
+    occurrence_surface,
+    monkeypatch,
 ):
     from deeptutor.services.responsibility.computer_browser import _Pipe
 
@@ -179,8 +208,14 @@ async def test_takeover_waits_for_real_profile_cleanup_discards_late_step_and_re
         scratch = occurrence_surface.db.parents[1] / "aven-computer/work"
         assert len(list(scratch.iterdir())) == 1
         assert pending["run"]["mode"] == "agent"
-        stale = command(pending, "fill", run_id=run["run_id"], expected_revision=run["revision"],
-                        draft="Early input", window="morning")
+        stale = command(
+            pending,
+            "fill",
+            run_id=run["run_id"],
+            expected_revision=run["revision"],
+            draft="Early input",
+            window="morning",
+        )
         await send(client, path, headers, stale, 409)
         assert (await send(client, path, headers, takeover))["duplicate"]
     finally:
@@ -191,24 +226,38 @@ async def test_takeover_waits_for_real_profile_cleanup_discards_late_step_and_re
 
     assert owner["run"]["mode"] == "owner"
     await send(client, path, headers, stale, 409)
-    fill = command(owner, "fill", run_id=run["run_id"], expected_revision=owner["run"]["revision"],
-                   draft="Owner reading room", window="afternoon")
+    fill = command(
+        owner,
+        "fill",
+        run_id=run["run_id"],
+        expected_revision=owner["run"]["revision"],
+        draft="Owner reading room",
+        window="afternoon",
+    )
     await send(client, path, headers, fill)
     filled = await wait_run(client, path, headers, "owner_control", "filled")
-    await send(client, path, headers, command(filled, "generate", run_id=run["run_id"],
-                                             expected_revision=filled["run"]["revision"]))
+    await send(
+        client,
+        path,
+        headers,
+        command(
+            filled, "generate", run_id=run["run_id"], expected_revision=filled["run"]["revision"]
+        ),
+    )
     complete = await wait_run(client, path, headers, "completed")
     assert complete["run"]["draft"] == "Owner reading room"
-    assert (await client.get(path + "/runs/" + run["run_id"] + "/artifact", headers=headers)).content == (
-        b"Reading room: Owner reading room\nWindow: afternoon\n"
-    )
+    assert (
+        await client.get(path + "/runs/" + run["run_id"] + "/artifact", headers=headers)
+    ).content == (b"Reading room: Owner reading room\nWindow: afternoon\n")
     assert list(scratch.iterdir()) == []
 
 
 @windows_image
 @pytest.mark.asyncio
 @pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
-async def test_held_windows_file_blocks_takeover_and_retains_original_cleanup(occurrence_surface, monkeypatch):
+async def test_held_windows_file_blocks_takeover_and_retains_original_cleanup(
+    occurrence_surface, monkeypatch
+):
     import win32con
     import win32file
     import win32job
@@ -256,24 +305,33 @@ async def test_held_windows_file_blocks_takeover_and_retains_original_cleanup(oc
         run_id = executing["run"]["run_id"]
         held_file = job.scratch / "held-by-test.txt"
         with ExitStack() as witness:
-            handle = win32job.OpenJobObject(0x0004, False, computer_sandbox._job_name(job.name))  # QUERY
+            handle = win32job.OpenJobObject(
+                0x0004, False, computer_sandbox._job_name(job.name)
+            )  # QUERY
             witness.callback(handle.Close)
 
             def active_processes():
                 return win32job.QueryInformationJobObject(
-                    handle, win32job.JobObjectBasicAccountingInformation,
+                    handle,
+                    win32job.JobObjectBasicAccountingInformation,
                 )["ActiveProcesses"]
 
             assert active_processes() > 0
             with ExitStack() as file_reference:
                 # Share reads and writes without allowing Windows to delete this synthetic file.
                 locked = win32file.CreateFile(
-                    str(held_file), win32con.GENERIC_READ | win32con.GENERIC_WRITE,
+                    str(held_file),
+                    win32con.GENERIC_READ | win32con.GENERIC_WRITE,
                     win32con.FILE_SHARE_READ | win32con.FILE_SHARE_WRITE,
-                    None, win32con.CREATE_NEW, win32con.FILE_ATTRIBUTE_NORMAL, None,
+                    None,
+                    win32con.CREATE_NEW,
+                    win32con.FILE_ATTRIBUTE_NORMAL,
+                    None,
                 )
                 file_reference.callback(locked.Close)
-                takeover = await send(client, path, headers, command(executing, "takeover", run_id=run_id))
+                takeover = await send(
+                    client, path, headers, command(executing, "takeover", run_id=run_id)
+                )
                 release.set()
                 blocked = await wait_run(client, runtime_path, headers, "cleanup_required", "blank")
                 assert active_processes() == 0
@@ -282,8 +340,14 @@ async def test_held_windows_file_blocks_takeover_and_retains_original_cleanup(oc
                 assert blocked["run"]["reason"] == "scratch_cleanup_unconfirmed"
                 assert (await read(client, path, headers))["run"]["reason"] == "cleanup_unconfirmed"
                 assert blocked["run"]["mode"] == "agent" and not blocked["can_start"]
-                early_fill = command(blocked, "fill", run_id=run_id, expected_revision=blocked["run"]["revision"],
-                                     draft="Owner reading room", window="morning")
+                early_fill = command(
+                    blocked,
+                    "fill",
+                    run_id=run_id,
+                    expected_revision=blocked["run"]["revision"],
+                    draft="Owner reading room",
+                    window="morning",
+                )
                 await send(client, path, headers, early_fill, 409)
 
                 cancel = command(blocked, "cancel", run_id=run_id)
@@ -294,12 +358,17 @@ async def test_held_windows_file_blocks_takeover_and_retains_original_cleanup(oc
                 blocked = await wait_run(client, runtime_path, headers, "cleanup_required", "blank")
                 assert blocked["run"]["reason"] == "scratch_cleanup_unconfirmed"
                 assert blocked["run"]["run_id"] == run_id and not blocked["can_start"]
-                assert await read(client, path + "/commands/" + cancel["command_id"], headers) == cancel_receipt
+                assert (
+                    await read(client, path + "/commands/" + cancel["command_id"], headers)
+                    == cancel_receipt
+                )
                 assert (await send(client, path, headers, cancel))["duplicate"]
 
             refuse_profile_delete.set()
             await send(client, path, headers, command(blocked, "cancel", run_id=run_id))
-            profile_pending = await wait_run(client, runtime_path, headers, "cleanup_required", "blank")
+            profile_pending = await wait_run(
+                client, runtime_path, headers, "cleanup_required", "blank"
+            )
             assert active_processes() == 0 and not job.scratch.exists() and profile_deleted == []
             assert profile_pending["run"]["reason"] == "profile_cleanup_unconfirmed"
             assert profile_pending["run"]["mode"] == "agent" and not profile_pending["can_start"]
@@ -311,7 +380,10 @@ async def test_held_windows_file_blocks_takeover_and_retains_original_cleanup(oc
             assert profile_deleted == [job.name]
             assert cancelled["run"]["run_id"] == run_id and cancelled["run"]["artifact"] is None
             assert cancelled["can_start"]
-            assert await read(client, path + "/commands/" + takeover["command_id"], headers) == takeover
+            assert (
+                await read(client, path + "/commands/" + takeover["command_id"], headers)
+                == takeover
+            )
             await send(client, path, headers, early_fill, 409)
     finally:
         refuse_profile_delete.clear()
@@ -321,7 +393,9 @@ async def test_held_windows_file_blocks_takeover_and_retains_original_cleanup(oc
 @windows_image
 @pytest.mark.asyncio
 @pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
-async def test_browser_input_rechecks_the_canonical_registration_after_reservation(occurrence_surface, monkeypatch):
+async def test_browser_input_rechecks_the_canonical_registration_after_reservation(
+    occurrence_surface, monkeypatch
+):
     from deeptutor.services.responsibility.computer_browser import _Pipe
     from deeptutor.services.responsibility.config import ProfileError
 
@@ -355,7 +429,9 @@ async def test_browser_input_rechecks_the_canonical_registration_after_reservati
 @windows_image
 @pytest.mark.asyncio
 @pytest.mark.parametrize("occurrence_surface", ["computer"], indirect=True)
-async def test_replacement_reaps_original_scratch_with_the_image_unavailable(occurrence_surface, monkeypatch):
+async def test_replacement_reaps_original_scratch_with_the_image_unavailable(
+    occurrence_surface, monkeypatch
+):
     from deeptutor.services.responsibility.computer_browser import ComputerResult, _Pipe
     from deeptutor.services.responsibility.computer_sandbox import SandboxError, SandboxJob
 
@@ -383,8 +459,14 @@ async def test_replacement_reaps_original_scratch_with_the_image_unavailable(occ
     current_runtime = occurrence_surface.owner._computer_runtime.runtime
     with monkeypatch.context() as faults:
         faults.setattr(SandboxJob, "clean", fail_cleanup)
-        faults.setattr(current_runtime, "reap", lambda _: ComputerResult(False, False, None, "cleanup_unconfirmed"))
-        started = await send(client, path, headers, command(await read(client, path, headers), "start"))
+        faults.setattr(
+            current_runtime,
+            "reap",
+            lambda _: ComputerResult(False, False, None, "cleanup_unconfirmed"),
+        )
+        started = await send(
+            client, path, headers, command(await read(client, path, headers), "start")
+        )
         assert await asyncio.to_thread(observed.wait, 12)
         await occurrence_surface.owner.close()
     assert len(list((base / "work").iterdir())) == 1

@@ -47,8 +47,12 @@ def native(tmp_path, write_marker, write_registration, monkeypatch, require_qual
         marker, handoff_registration(json.loads(marker.read_text()), workers=("w_alpha", "w_beta"))
     )
     owner = ResponsibilityOwner(
-        tmp_path, {"mode": "evaluation", "profile": "evaluation-v1"},
-        native_enabled=access.enabled, workers=1, reload=False, access=access,
+        tmp_path,
+        {"mode": "evaluation", "profile": "evaluation-v1"},
+        native_enabled=access.enabled,
+        workers=1,
+        reload=False,
+        access=access,
     )
     owner._monotonic = Clock()
 
@@ -58,8 +62,13 @@ def native(tmp_path, write_marker, write_registration, monkeypatch, require_qual
         identity.USERS_FILE.write_text(json.dumps(data))
 
     return SimpleNamespace(
-        owner=owner, access=access, names=names, records=records, users=users,
-        proofs=proofs, patch_record=patch_record,
+        owner=owner,
+        access=access,
+        names=names,
+        records=records,
+        users=users,
+        proofs=proofs,
+        patch_record=patch_record,
     )
 
 
@@ -97,8 +106,13 @@ def create_workspace(user, name, *, archive=False):
 @pytest.mark.parametrize(
     "case",
     [
-        "absent_record", "disabled", "learner_preset", "learning_policy", "not_allowlisted",
-        "workspace_not_owned", "workspace_archived_on_write",
+        "absent_record",
+        "disabled",
+        "learner_preset",
+        "learning_policy",
+        "not_allowlisted",
+        "workspace_not_owned",
+        "workspace_archived_on_write",
     ],
 )
 async def test_token_free_recheck_applies_every_slice1_predicate_except_token(native, case):
@@ -152,7 +166,8 @@ async def test_expired_browser_session_does_not_stop_planning(native):
         record, aid = await admitted(n)
         expired = jwt.encode(
             {"sub": n.names[0], "uid": n.records[0]["id"], "role": "user", "exp": 1},
-            auth.AUTH_SECRET, algorithm="HS256",
+            auth.AUTH_SECRET,
+            algorithm="HS256",
         )
         browser = n.proofs[0].model_copy(update={"token": SecretStr(expired)})
         with pytest.raises(AccessError, match="authentication_required"):
@@ -164,8 +179,10 @@ async def test_expired_browser_session_does_not_stop_planning(native):
         step = await n.owner.worker_command(proof, checkpoint_env(aid, 1, claimed.fence, 1))
         assert step.outcome == "applied"
         renewed = await n.owner.worker_renew(
-            proof, RenewRequest(protocol_version="1.0", assignment_id=aid, attempt_no=1,
-                                fence=claimed.fence),
+            proof,
+            RenewRequest(
+                protocol_version="1.0", assignment_id=aid, attempt_no=1, fence=claimed.fence
+            ),
         )
         assert renewed.lease_remaining_ms == 30000
     finally:
@@ -219,12 +236,16 @@ async def test_transient_identity_or_workspace_failure_refuses_not_applied_and_l
         expected = "workspace_unavailable" if source == "workspace" else "native_source_unavailable"
         with monkeypatch.context() as m:
             if source == "identity":
+
                 def broken(uid):
                     raise identity.NativeIdentityStorageError("native_identity_unavailable")
+
                 m.setattr(identity, "read_current_native_record", broken)
             elif source == "grant":
+
                 def broken(uid):
                     raise grants.GrantStorageError("unavailable")
+
                 m.setattr(grants, "load_grant", broken)
             if source == "workspace":
                 with user_context(n.users[0]), data_activity(exclusive=True):
@@ -259,7 +280,9 @@ async def test_recheck_runs_under_g_before_canonical_transaction(native, monkeyp
         proof = await hello(n.owner)
         observations = []
         read, acquire, run = (
-            identity.read_current_native_record, activity.acquire_activity, SQLiteLedger._run
+            identity.read_current_native_record,
+            activity.acquire_activity,
+            SQLiteLedger._run,
         )
 
         def observed_read(uid):
@@ -281,7 +304,10 @@ async def test_recheck_runs_under_g_before_canonical_transaction(native, monkeyp
         assert (await n.owner.worker_command(proof, envelope("claim", aid))).outcome == "applied"
         # Identity pre-read, then the native recheck, then one decision transaction.
         assert observations == [
-            ("BEGIN", True), ("source", True), ("activity", True), ("BEGIN IMMEDIATE", True),
+            ("BEGIN", True),
+            ("source", True),
+            ("activity", True),
+            ("BEGIN IMMEDIATE", True),
         ]
     finally:
         await n.owner.close()

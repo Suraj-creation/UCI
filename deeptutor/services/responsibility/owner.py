@@ -18,6 +18,8 @@ import threading
 import time
 from uuid import uuid4
 
+from deeptutor.u2_fixture.identity import WORKER_STAGES
+
 from .access import DEFINITE_DENIALS, AccessError, NativeAccess
 from .accounting_models import PayerResolution
 from .arbitration import CONTROL, ControlBusy
@@ -32,6 +34,8 @@ from .config import (
     read_registration,
     record_initialization,
 )
+from .effects_config import read_effects
+from .effects_owner import EffectsOwner
 from .handoff_models import (
     CheckedWorker,
     DiscoverResult,
@@ -44,13 +48,10 @@ from .handoff_models import (
 )
 from .leases import LeaseRefused, LeaseTable
 from .ledger import LedgerError, LedgerOpenCleanupError, SQLiteLedger, inspect_sqlite_runtime
-from .models import ActorProof, Availability, CheckedActor
-from .effects_config import read_effects
-from .effects_owner import EffectsOwner
-from .occurrence_config import qualify_occurrences, read_occurrences
 from .memory_config import read_memory
+from .models import ActorProof, Availability, CheckedActor
+from .occurrence_config import qualify_occurrences, read_occurrences
 from .u2_config import qualify_u2, read_u2
-from deeptutor.u2_fixture.identity import WORKER_STAGES
 
 
 class OwnerError(RuntimeError):
@@ -93,8 +94,17 @@ class _Lifetime:
                 raise OwnerError("owner_busy") from None
             raise
 
-    def bind(self, profile, registration=None, accounting=None, effects=None, u2=None, occurrences=None, memory=None,
-             computer=None):
+    def bind(
+        self,
+        profile,
+        registration=None,
+        accounting=None,
+        effects=None,
+        u2=None,
+        occurrences=None,
+        memory=None,
+        computer=None,
+    ):
         # Byte zero is the live kernel lock on Windows. The retained fingerprint
         # after it prevents a restarted profile from extending dates or membership.
         # A version 2 store also retains the registration digest after it, and a
@@ -124,12 +134,22 @@ class _Lifetime:
         elif tail != expected:
             if memory is not None and tail[:384] == prefix + memory_pin:
                 raise OwnerError("computer_binding_mismatch")
-            if occurrences is not None and tail[:320] == digest + pinned + effect_pin + u2_pin + occurrence_pin:
+            if (
+                occurrences is not None
+                and tail[:320] == digest + pinned + effect_pin + u2_pin + occurrence_pin
+            ):
                 raise OwnerError("memory_binding_mismatch")
-            if u2 is not None and tail[:256] == digest + pinned + effect_pin + u2_pin and (
-                    occurrences is not None or len(tail) > 256):
+            if (
+                u2 is not None
+                and tail[:256] == digest + pinned + effect_pin + u2_pin
+                and (occurrences is not None or len(tail) > 256)
+            ):
                 raise OwnerError("occurrence_binding_mismatch")
-            if effects is not None and tail[:192] == digest + pinned + effect_pin and (u2 is not None or len(tail) >= 256):
+            if (
+                effects is not None
+                and tail[:192] == digest + pinned + effect_pin
+                and (u2 is not None or len(tail) >= 256)
+            ):
                 raise OwnerError("u2_binding_mismatch")
             if tail[:128] == digest + pinned and (effects is not None or len(tail) == 192):
                 raise OwnerError("effects_binding_mismatch")
@@ -340,15 +360,23 @@ class ResponsibilityOwner:
             # The level is chosen by which operator files exist; an accounting
             # file without a registration refuses (accounting_requires_handoff).
             accounting = read_accounting(self._home, profile, registration)
-            effects = read_effects(self._home, profile, registration, accounting, u2=wants_u2,
-                                   occurrences=wants_occurrences)
+            effects = read_effects(
+                self._home,
+                profile,
+                registration,
+                accounting,
+                u2=wants_u2,
+                occurrences=wants_occurrences,
+            )
             u2 = read_u2(self._home, profile, effects)
             occurrences = read_occurrences(self._home, profile, u2)
             memory = read_memory(self._home, profile, occurrences)
             computer = read_computer(self._home, profile, memory)
             if occurrences is not None and not callable(self._occurrence_clock):
                 raise OwnerError("occurrence_clock_unavailable")
-            lifetime.bind(profile, registration, accounting, effects, u2, occurrences, memory, computer)
+            lifetime.bind(
+                profile, registration, accounting, effects, u2, occurrences, memory, computer
+            )
             if fresh:
                 record_initialization(directory, data, "pending")
             with self._ledger_context():
@@ -395,7 +423,9 @@ class ResponsibilityOwner:
                         if memory is not None:
                             self._ledger.expire_memory()
                         self._ledger.checkpoint()
-                    self._next_sweep = self._monotonic() + registration.limits.sweep_interval_ms / 1000
+                    self._next_sweep = (
+                        self._monotonic() + registration.limits.sweep_interval_ms / 1000
+                    )
                 self._handoff_ready = True
             if effects is not None:
                 self._effects_runtime = EffectsOwner(self, effects)
@@ -440,7 +470,11 @@ class ResponsibilityOwner:
                 self._maybe_sweep()
                 if self._computer_runtime is not None:
                     self._computer_runtime.tick()
-                if self._effects_runtime is not None and self._control_queue.empty() and self._queue.empty():
+                if (
+                    self._effects_runtime is not None
+                    and self._control_queue.empty()
+                    and self._queue.empty()
+                ):
                     self._effects_runtime.tick()
         except LedgerOpenCleanupError as exc:
             self._ledger = exc.ledger
@@ -552,14 +586,19 @@ class ResponsibilityOwner:
                 trusted_scope=scope,
                 owner_incarnation=self._incarnation,
             )
-            if (job.action.startswith(("u2_", "occurrence_", "memory_", "computer_", "inbox_"))
-                    and job.reviewed_context is None):
+            if (
+                job.action.startswith(("u2_", "occurrence_", "memory_", "computer_", "inbox_"))
+                and job.reviewed_context is None
+            ):
                 raise AccessError("scope_denied")
             if job.reviewed_context is not None:
                 # Exact comparison to the canonical encoding of strictly validated native
                 # fields rejects every other encoding and never parses untrusted JSON.
                 fields = [
-                    1, actor.principal_id, actor.workspace_id, actor.instance_id,
+                    1,
+                    actor.principal_id,
+                    actor.workspace_id,
+                    actor.instance_id,
                     self._ledger.store_epoch,
                 ]
                 canonical = json.dumps(fields, ensure_ascii=False, separators=(",", ":")).encode()
@@ -587,14 +626,26 @@ class ResponsibilityOwner:
             if job.action == "planning_handoff":
                 leases = self._leases.snapshot(self._monotonic()) if self._leases else {}
                 args = (*args, leases, readonly)
-            elif job.action in {"responsibility_accounting", "u2_view", "u2_history", "occurrence_view", "memory_view",
-                                "computer_view", "inbox_view"}:
+            elif job.action in {
+                "responsibility_accounting",
+                "u2_view",
+                "u2_history",
+                "occurrence_view",
+                "memory_view",
+                "computer_view",
+                "inbox_view",
+            }:
                 args = (*args, readonly)
             if job.action == "inbox_view" and job.args[0] == "reconciliation":
-                dispatcher = self._effects_runtime.dispatcher if self._effects_runtime is not None else None
+                dispatcher = (
+                    self._effects_runtime.dispatcher if self._effects_runtime is not None else None
+                )
                 args = (*args, dispatcher.pending_completions() if dispatcher is not None else ())
             if job.action in {"computer_view", "computer_command"}:
-                args = (*args, self._computer_runtime is not None and self._computer_runtime.available)
+                args = (
+                    *args,
+                    self._computer_runtime is not None and self._computer_runtime.available,
+                )
             with self._ledger_context():
                 try:
                     if job.action.startswith("effect_") and self._effects_runtime is not None:
@@ -603,24 +654,35 @@ class ResponsibilityOwner:
                         result = getattr(self._ledger, job.action)(actor, *args)
                     if job.write:
                         job.write_may_have_applied = True
-                        if self._computer_runtime is not None and job.action in {"execute", "computer_command"}:
+                        if self._computer_runtime is not None and job.action in {
+                            "execute",
+                            "computer_command",
+                        }:
                             self._computer_runtime.fence_if_needed()
                         # Leases of attempts this control closed end after commit.
                         self._drop(getattr(result, "closed_attempts", ()))
                         if self._effects_runtime is not None:
-                            self._effects_runtime.preparations.drop(getattr(result, "closed_preparations", ()))
+                            self._effects_runtime.preparations.drop(
+                                getattr(result, "closed_preparations", ())
+                            )
                             self._effects_runtime.sync_witnesses()
                         self._ledger.checkpoint()
                     return result
                 except LedgerError as exc:
                     if job.write and exc.outcome == "unknown":
                         job.write_may_have_applied = True
-                        if self._computer_runtime is not None and job.action in {"execute", "computer_command"}:
+                        if self._computer_runtime is not None and job.action in {
+                            "execute",
+                            "computer_command",
+                        }:
                             self._computer_runtime.fence_if_needed()
                     raise
                 except BaseException:
                     job.write_may_have_applied = job.write
-                    if self._computer_runtime is not None and job.action in {"execute", "computer_command"}:
+                    if self._computer_runtime is not None and job.action in {
+                        "execute",
+                        "computer_command",
+                    }:
                         self._computer_runtime.fence_if_needed()
                     raise
                 finally:
@@ -652,8 +714,14 @@ class ResponsibilityOwner:
         if digest != (self._accounting and self._accounting.digest):
             raise ProfileError("accounting_binding_mismatch")
         try:
-            found = read_effects(self._home, profile, self._registration, self._accounting,
-                                 u2=self._u2_binding is not None, occurrences=self._occurrence_binding is not None)
+            found = read_effects(
+                self._home,
+                profile,
+                self._registration,
+                self._accounting,
+                u2=self._u2_binding is not None,
+                occurrences=self._occurrence_binding is not None,
+            )
             digest = found and found.digest
         except ProfileError:
             digest = "invalid"
@@ -663,13 +731,17 @@ class ResponsibilityOwner:
         if (found and found.digest) != (self._u2_binding and self._u2_binding.digest):
             raise ProfileError("u2_binding_mismatch")
         occurrences = read_occurrences(self._home, profile, found)
-        if (occurrences and occurrences.digest) != (self._occurrence_binding and self._occurrence_binding.digest):
+        if (occurrences and occurrences.digest) != (
+            self._occurrence_binding and self._occurrence_binding.digest
+        ):
             raise ProfileError("occurrence_binding_mismatch")
         memory = read_memory(self._home, profile, occurrences)
         if (memory and memory.digest) != (self._memory_binding and self._memory_binding.digest):
             raise ProfileError("memory_binding_mismatch")
         computer = read_computer(self._home, profile, memory)
-        if (computer and computer.digest) != (self._computer_binding and self._computer_binding.digest):
+        if (computer and computer.digest) != (
+            self._computer_binding and self._computer_binding.digest
+        ):
             raise ProfileError("computer_binding_mismatch")
 
     def _drop(self, keys):
@@ -723,13 +795,13 @@ class ResponsibilityOwner:
     def _planning_worker(self, proof):
         worker = self._checked_worker(proof)
         if self._u2_binding is not None and worker.worker_id in WORKER_STAGES:
-            raise OwnerError('worker_credential_required')
+            raise OwnerError("worker_credential_required")
         return worker
 
     def _u2_worker(self, proof):
         worker = self._checked_worker(proof)
         if self._u2_binding is None or worker.worker_id not in WORKER_STAGES:
-            raise OwnerError('worker_credential_required')
+            raise OwnerError("worker_credential_required")
         return worker
 
     def _sweep_u2(self):
@@ -752,9 +824,15 @@ class ResponsibilityOwner:
                 break
             self._occurrence_cursor = key
             try:
-                changed |= self._with_account(key, lambda denied: self._ledger.occurrence_tick(key, denied=denied))
+                changed |= self._with_account(
+                    key, lambda denied: self._ledger.occurrence_tick(key, denied=denied)
+                )
             except (AccessError, LedgerError) as error:
-                if error.code not in ("native_source_unavailable", "workspace_unavailable", "capacity_exhausted"):
+                if error.code not in (
+                    "native_source_unavailable",
+                    "workspace_unavailable",
+                    "capacity_exhausted",
+                ):
                     raise
         return changed
 
@@ -794,7 +872,9 @@ class ResponsibilityOwner:
         """Close lapsed leases as a worker-budget job, only while writable."""
         if self._next_sweep is None or self._monotonic() < self._next_sweep:
             return
-        if datetime.now(UTC) >= datetime.fromisoformat(self.profile.authority.evaluation_expires_at):
+        if datetime.now(UTC) >= datetime.fromisoformat(
+            self.profile.authority.evaluation_expires_at
+        ):
             self._next_sweep = None  # Normal retirement follows the pinned cutoff.
             return
         with self._mutex:
@@ -861,8 +941,10 @@ class ResponsibilityOwner:
                 _log.warning("AVEN maintenance blocked phase=%s reason=%s", phase, reason)
         else:
             if self._reported_sweep_failures:
-                _log.info("AVEN maintenance sweep completed after failures phases=%s",
-                          ",".join(sorted(self._reported_sweep_failures)))
+                _log.info(
+                    "AVEN maintenance sweep completed after failures phases=%s",
+                    ",".join(sorted(self._reported_sweep_failures)),
+                )
                 self._reported_sweep_failures.clear()
         finally:
             with self._mutex:
@@ -903,12 +985,25 @@ class ResponsibilityOwner:
             self._counts[proof.principal_id] += 1
             wait = limits["queue_wait_ms"] / 1000
             future = Future()
-            job = _Request(action, proof, args, time.monotonic() + wait, future, write, reviewed_context)
-            is_control = (self._effects_runtime is not None and
-                ((action == "execute" and args[0].command.operation in {"pause", "cancel", "revise"})
-                 or (action == "effect_command" and args[1].command.operation in {"revoke_permission", "stop_outcome_checks", "reject"})
-                 or (action == "memory_command" and args[1].command.operation in {"delete", "withdraw", "reject"})
-                 or (action == "computer_command" and args[1].command.operation in {"takeover", "cancel", "withdraw"})))
+            job = _Request(
+                action, proof, args, time.monotonic() + wait, future, write, reviewed_context
+            )
+            is_control = self._effects_runtime is not None and (
+                (action == "execute" and args[0].command.operation in {"pause", "cancel", "revise"})
+                or (
+                    action == "effect_command"
+                    and args[1].command.operation
+                    in {"revoke_permission", "stop_outcome_checks", "reject"}
+                )
+                or (
+                    action == "memory_command"
+                    and args[1].command.operation in {"delete", "withdraw", "reject"}
+                )
+                or (
+                    action == "computer_command"
+                    and args[1].command.operation in {"takeover", "cancel", "withdraw"}
+                )
+            )
             if is_control:
                 self._control_queue.put(job)
                 if not self._control_wake_queued:
@@ -951,7 +1046,11 @@ class ResponsibilityOwner:
 
     async def command_with_metadata(self, proof, envelope, reviewed_context=None):
         return await self._submit(
-            "execute", proof, envelope, write=True, reserved=envelope.command.operation != "admit",
+            "execute",
+            proof,
+            envelope,
+            write=True,
+            reserved=envelope.command.operation != "admit",
             reviewed_context=reviewed_context,
         )
 
@@ -961,7 +1060,11 @@ class ResponsibilityOwner:
     async def get_command(self, proof, command_id, reviewed_context=None):
         try:
             return await self._submit(
-                "command_result", proof, command_id, reserved=True, reviewed_context=reviewed_context
+                "command_result",
+                proof,
+                command_id,
+                reserved=True,
+                reviewed_context=reviewed_context,
             )
         except (AccessError, OwnerError, LedgerError, ProfileError) as exc:
             raise OwnerError(exc.code, outcome="unknown") from None
@@ -970,9 +1073,13 @@ class ResponsibilityOwner:
         return await self._submit("snapshot", proof, reviewed_context=reviewed_context)
 
     async def inbox(self, proof, reviewed_context, filter_=None, after=None):
-        return await self._submit("inbox_view", proof, filter_, after, reviewed_context=reviewed_context)
+        return await self._submit(
+            "inbox_view", proof, filter_, after, reviewed_context=reviewed_context
+        )
 
-    async def detail(self, proof, responsibility_id, before=None, limit=None, reviewed_context=None):
+    async def detail(
+        self, proof, responsibility_id, before=None, limit=None, reviewed_context=None
+    ):
         return await self._submit(
             "detail", proof, responsibility_id, before, limit, reviewed_context=reviewed_context
         )
@@ -994,78 +1101,180 @@ class ResponsibilityOwner:
         )
 
     async def effects(self, proof, responsibility_id, reviewed_context=None):
-        return await self._submit("effect_view", proof, responsibility_id, reviewed_context=reviewed_context)
+        return await self._submit(
+            "effect_view", proof, responsibility_id, reviewed_context=reviewed_context
+        )
 
-    async def effect_detail(self, proof, responsibility_id, intent_id, reviewed_context=None, *, action_id=None, approval_id=None):
-        return await self._submit("effect_detail", proof, responsibility_id, intent_id, action_id, approval_id,
-                                  reviewed_context=reviewed_context)
+    async def effect_detail(
+        self,
+        proof,
+        responsibility_id,
+        intent_id,
+        reviewed_context=None,
+        *,
+        action_id=None,
+        approval_id=None,
+    ):
+        return await self._submit(
+            "effect_detail",
+            proof,
+            responsibility_id,
+            intent_id,
+            action_id,
+            approval_id,
+            reviewed_context=reviewed_context,
+        )
 
     async def effect_command(self, proof, responsibility_id, envelope, reviewed_context=None):
-        return await self._submit("effect_command", proof, responsibility_id, envelope, write=True,
-            reserved=envelope.command.operation not in {"request_intent", "revise_intent"}, reviewed_context=reviewed_context)
+        return await self._submit(
+            "effect_command",
+            proof,
+            responsibility_id,
+            envelope,
+            write=True,
+            reserved=envelope.command.operation not in {"request_intent", "revise_intent"},
+            reviewed_context=reviewed_context,
+        )
 
     async def effect_result(self, proof, responsibility_id, command_id, reviewed_context=None):
-        return await self._submit("effect_result", proof, responsibility_id, command_id, reserved=True,
-                                  reviewed_context=reviewed_context)
+        return await self._submit(
+            "effect_result",
+            proof,
+            responsibility_id,
+            command_id,
+            reserved=True,
+            reviewed_context=reviewed_context,
+        )
 
     async def u2_view(self, proof, responsibility_id, reviewed_context, *, current_delivery=False):
-        return await self._submit("u2_view", proof, responsibility_id, current_delivery,
-                                  reviewed_context=reviewed_context)
+        return await self._submit(
+            "u2_view", proof, responsibility_id, current_delivery, reviewed_context=reviewed_context
+        )
 
-    async def u2_history(self, proof, responsibility_id, run_id, reviewed_context, *, current_delivery=False):
-        return await self._submit("u2_history", proof, responsibility_id, run_id, current_delivery,
-                                  reviewed_context=reviewed_context)
+    async def u2_history(
+        self, proof, responsibility_id, run_id, reviewed_context, *, current_delivery=False
+    ):
+        return await self._submit(
+            "u2_history",
+            proof,
+            responsibility_id,
+            run_id,
+            current_delivery,
+            reviewed_context=reviewed_context,
+        )
 
     async def u2_start(self, proof, responsibility_id, command, reviewed_context):
-        return await self._submit("u2_start", proof, responsibility_id, command, write=True, reviewed_context=reviewed_context)
+        return await self._submit(
+            "u2_start",
+            proof,
+            responsibility_id,
+            command,
+            write=True,
+            reviewed_context=reviewed_context,
+        )
 
     async def u2_receipt(self, proof, responsibility_id, command_id, reviewed_context):
-        return await self._submit("u2_receipt", proof, responsibility_id, command_id, reserved=True, reviewed_context=reviewed_context)
+        return await self._submit(
+            "u2_receipt",
+            proof,
+            responsibility_id,
+            command_id,
+            reserved=True,
+            reviewed_context=reviewed_context,
+        )
 
     async def u2_artifact(self, proof, responsibility_id, run_id, name, reviewed_context):
-        return await self._submit("u2_artifact", proof, responsibility_id, run_id, name, reviewed_context=reviewed_context)
+        return await self._submit(
+            "u2_artifact", proof, responsibility_id, run_id, name, reviewed_context=reviewed_context
+        )
 
     async def occurrence_view(self, proof, responsibility_id, reviewed_context):
-        return await self._submit("occurrence_view", proof, responsibility_id, reviewed_context=reviewed_context)
+        return await self._submit(
+            "occurrence_view", proof, responsibility_id, reviewed_context=reviewed_context
+        )
 
     async def occurrence_command(self, proof, responsibility_id, envelope, reviewed_context):
-        return await self._submit("occurrence_command", proof, responsibility_id, envelope,
-                                  write=True, reviewed_context=reviewed_context)
+        return await self._submit(
+            "occurrence_command",
+            proof,
+            responsibility_id,
+            envelope,
+            write=True,
+            reviewed_context=reviewed_context,
+        )
 
     async def occurrence_receipt(self, proof, responsibility_id, command_id, reviewed_context):
-        return await self._submit("occurrence_receipt", proof, responsibility_id, command_id,
-                                  reserved=True, reviewed_context=reviewed_context)
+        return await self._submit(
+            "occurrence_receipt",
+            proof,
+            responsibility_id,
+            command_id,
+            reserved=True,
+            reviewed_context=reviewed_context,
+        )
 
     async def memory_view(self, proof, responsibility_id, offset, reviewed_context):
-        return await self._submit("memory_view", proof, responsibility_id, offset, reviewed_context=reviewed_context)
+        return await self._submit(
+            "memory_view", proof, responsibility_id, offset, reviewed_context=reviewed_context
+        )
 
     async def memory_recall(self, proof, responsibility_id, query, reviewed_context):
-        return await self._submit("memory_recall", proof, responsibility_id, query, reviewed_context=reviewed_context)
+        return await self._submit(
+            "memory_recall", proof, responsibility_id, query, reviewed_context=reviewed_context
+        )
 
     async def memory_command(self, proof, responsibility_id, envelope, reviewed_context):
         cleanup = envelope.command.operation in {"delete", "withdraw", "reject"}
-        return await self._submit("memory_command", proof, responsibility_id, envelope,
-                                  write=True, reserved=cleanup, reviewed_context=reviewed_context)
+        return await self._submit(
+            "memory_command",
+            proof,
+            responsibility_id,
+            envelope,
+            write=True,
+            reserved=cleanup,
+            reviewed_context=reviewed_context,
+        )
 
     async def memory_receipt(self, proof, responsibility_id, command_id, reviewed_context):
-        return await self._submit("memory_receipt", proof, responsibility_id, command_id,
-                                  reserved=True, reviewed_context=reviewed_context)
+        return await self._submit(
+            "memory_receipt",
+            proof,
+            responsibility_id,
+            command_id,
+            reserved=True,
+            reviewed_context=reviewed_context,
+        )
 
     async def computer_view(self, proof, responsibility_id, reviewed_context, *, requires=None):
-        return await self._submit("computer_view", proof, responsibility_id, requires, reviewed_context=reviewed_context)
+        return await self._submit(
+            "computer_view", proof, responsibility_id, requires, reviewed_context=reviewed_context
+        )
 
     async def computer_command(self, proof, responsibility_id, envelope, reviewed_context):
-        return await self._submit("computer_command", proof, responsibility_id, envelope,
-                                  write=True, reserved=envelope.command.operation in {"takeover", "cancel", "withdraw"},
-                                  reviewed_context=reviewed_context)
+        return await self._submit(
+            "computer_command",
+            proof,
+            responsibility_id,
+            envelope,
+            write=True,
+            reserved=envelope.command.operation in {"takeover", "cancel", "withdraw"},
+            reviewed_context=reviewed_context,
+        )
 
     async def computer_receipt(self, proof, responsibility_id, command_id, reviewed_context):
-        return await self._submit("computer_receipt", proof, responsibility_id, command_id,
-                                  reserved=True, reviewed_context=reviewed_context)
+        return await self._submit(
+            "computer_receipt",
+            proof,
+            responsibility_id,
+            command_id,
+            reserved=True,
+            reviewed_context=reviewed_context,
+        )
 
     async def computer_artifact(self, proof, responsibility_id, run_id, reviewed_context):
-        return await self._submit("computer_artifact", proof, responsibility_id, run_id,
-                                  reviewed_context=reviewed_context)
+        return await self._submit(
+            "computer_artifact", proof, responsibility_id, run_id, reviewed_context=reviewed_context
+        )
 
     async def worker_u2_claim(self, proof):
         def run(job):
@@ -1074,13 +1283,15 @@ class ResponsibilityOwner:
             polling = self._discovery[worker.instance_id]
             now = self._monotonic()
             if polling[0] is not None and now - polling[0] < limits.discovery_interval_ms / 1000:
-                raise OwnerError('discovery_rate_limited')
+                raise OwnerError("discovery_rate_limited")
             polling[0] = now
             if self._sweep_u2():
                 job.write_may_have_applied = True
                 self._ledger.checkpoint()
             deadline = now + limits.worker_transaction_ms / 1000
-            held, candidates = self._ledger.u2_candidates(worker, self._u2_cursors.get(worker.worker_id))
+            held, candidates = self._ledger.u2_candidates(
+                worker, self._u2_cursors.get(worker.worker_id)
+            )
             for index, candidate in enumerate(candidates):
                 if index and self._monotonic() >= deadline:
                     break
@@ -1088,11 +1299,17 @@ class ResponsibilityOwner:
                     *_, run_id, started_at = candidate
                     self._u2_cursors[worker.worker_id] = (started_at, run_id)
                 try:
-                    result = self._with_account(candidate, lambda denied: self._ledger.u2_claim(
-                        candidate, worker, denied=denied, leased=self._u2_lease_live,
-                    ))
+                    result = self._with_account(
+                        candidate,
+                        lambda denied: self._ledger.u2_claim(
+                            candidate,
+                            worker,
+                            denied=denied,
+                            leased=self._u2_lease_live,
+                        ),
+                    )
                 except AccessError as exc:
-                    if exc.code not in ('native_source_unavailable', 'workspace_unavailable'):
+                    if exc.code not in ("native_source_unavailable", "workspace_unavailable"):
                         raise
                     continue
                 job.write_may_have_applied = True
@@ -1100,9 +1317,14 @@ class ResponsibilityOwner:
                     continue
                 assignment, granted = result
                 if granted:
-                    self._u2_leases.grant(assignment['fence'], assignment['attempt_no'], worker.instance_id, self._monotonic())
+                    self._u2_leases.grant(
+                        assignment["fence"],
+                        assignment["attempt_no"],
+                        worker.instance_id,
+                        self._monotonic(),
+                    )
                     self._ledger.checkpoint()
-                if not self._u2_lease_live(assignment['fence']):
+                if not self._u2_lease_live(assignment["fence"]):
                     if self._sweep_u2():
                         self._ledger.checkpoint()
                     return None
@@ -1116,12 +1338,20 @@ class ResponsibilityOwner:
             worker = self._u2_worker(proof)
             candidate = self._ledger.u2_checkpoint_identity(worker, submission)
 
-            accepted = self._with_account(candidate, lambda denied: self._ledger.u2_checkpoint(
-                candidate, worker, submission, denied=denied, leased=lambda: self._u2_lease_live(submission.fence)))
+            accepted = self._with_account(
+                candidate,
+                lambda denied: self._ledger.u2_checkpoint(
+                    candidate,
+                    worker,
+                    submission,
+                    denied=denied,
+                    leased=lambda: self._u2_lease_live(submission.fence),
+                ),
+            )
             job.write_may_have_applied = True
             self._ledger.checkpoint()
             if not accepted:
-                raise OwnerError('attempt_closed')
+                raise OwnerError("attempt_closed")
             self._u2_leases.drop((submission.fence,))
 
         return await self._submit_worker(run, write=True)
@@ -1138,7 +1368,9 @@ class ResponsibilityOwner:
                 raise OwnerError("discovery_rate_limited")
             instance_id = str(uuid4())
             try:
-                result = self._ledger.register_instance(self._worker(worker_id, instance_id), worker_id)
+                result = self._ledger.register_instance(
+                    self._worker(worker_id, instance_id), worker_id
+                )
             except LedgerError:
                 raise
             except BaseException:
@@ -1204,7 +1436,8 @@ class ResponsibilityOwner:
             payer = {}
             if self._accounting is not None and command.command.operation == "claim":
                 payer["payer"] = (
-                    self._accounting.resolve(identity[0]) if identity is not None
+                    self._accounting.resolve(identity[0])
+                    if identity is not None
                     else PayerResolution(status="none", payer_id=None)
                 )
 
@@ -1213,9 +1446,14 @@ class ResponsibilityOwner:
                 calls = self._discovery[worker.instance_id][1]
                 try:
                     outcome = self._ledger.worker_execute(
-                        worker, command, self._leases.expired(now), denied,
-                        self._leases.snapshot(now), discovery_calls=calls,
-                        renewals=dict(self._renewals), **payer,
+                        worker,
+                        command,
+                        self._leases.expired(now),
+                        denied,
+                        self._leases.snapshot(now),
+                        discovery_calls=calls,
+                        renewals=dict(self._renewals),
+                        **payer,
                     )
                 except LedgerError:
                     raise
@@ -1301,7 +1539,13 @@ class ResponsibilityOwner:
             state[0], state[1] = now, state[1] + 1
             handles, verdicts = [], {}
             deadline = now + limits.worker_transaction_ms / 1000
-            for intent_id, account, workspace, rid, generation in self._ledger.effect_prepare_candidates(self.profile.limits["history_max"]):
+            for (
+                intent_id,
+                account,
+                workspace,
+                rid,
+                generation,
+            ) in self._ledger.effect_prepare_candidates(self.profile.limits["history_max"]):
                 identity = account, workspace
                 if identity not in verdicts:
                     if verdicts and self._monotonic() >= deadline:
@@ -1316,19 +1560,26 @@ class ResponsibilityOwner:
                     if len(handles) >= limits.discovery_rows:
                         break
             return dict(protocol_version="1.0", handles=handles)
+
         return await self._submit_worker(run, write=False)
 
     async def worker_effect_command(self, proof, envelope):
         from .effects_models import EffectPreparationEnvelope
+
         def run(job):
             worker = self._effect_worker(proof)
             checked = EffectPreparationEnvelope.model_validate(envelope.model_dump(mode="json"))
             runtime = self._effects_runtime
             identity = self._ledger.effect_intent_identity(checked.command.intent_id)
+
             def execute(denied):
                 runtime.sweep()
-                outcome = self._ledger.effect_prepare_execute(worker, checked,
-                    lease_view=runtime.preparations.snapshot(self._monotonic()), denied=denied)
+                outcome = self._ledger.effect_prepare_execute(
+                    worker,
+                    checked,
+                    lease_view=runtime.preparations.snapshot(self._monotonic()),
+                    denied=denied,
+                )
                 job.write_may_have_applied = True
                 runtime.preparations.drop(outcome.closed)
                 if outcome.granted is not None:
@@ -1336,30 +1587,45 @@ class ResponsibilityOwner:
                     runtime.preparations.grant(key, fence, holder, self._monotonic())
                 self._ledger.checkpoint()
                 return outcome.result
+
             return execute(False) if identity is None else self._with_account(identity, execute)
+
         return await self._submit_worker(run, write=True)
 
     async def worker_effect_renew(self, proof, request):
         from .effects_models import EffectPreparationRenew
+
         def run(job):
             worker = self._effect_worker(proof)
             checked = EffectPreparationRenew.model_validate(request.model_dump(mode="json"))
             identity = self._ledger.effect_intent_identity(checked.intent_id)
             if identity is None:
                 raise OwnerError("stale_preparation_holder")
+
             def renew(denied):
                 if denied:
                     raise OwnerError("account_access_lost")
                 runtime = self._effects_runtime
-                key = self._ledger.effect_prepare_renew_check(worker, checked,
-                    lease_view=runtime.preparations.snapshot(self._monotonic()))
+                key = self._ledger.effect_prepare_renew_check(
+                    worker, checked, lease_view=runtime.preparations.snapshot(self._monotonic())
+                )
                 try:
-                    remaining = runtime.preparations.renew(key, checked.fence, self._monotonic(), contact_at=_wall())
+                    remaining = runtime.preparations.renew(
+                        key, checked.fence, self._monotonic(), contact_at=_wall()
+                    )
                 except LeaseRefused as exc:
                     raise OwnerError(exc.reason) from None
-                return dict(protocol_version="1.0", intent_id=checked.intent_id, generation=checked.generation,
-                    preparation_no=checked.preparation_no, fence=checked.fence, lease_remaining_ms=remaining)
+                return dict(
+                    protocol_version="1.0",
+                    intent_id=checked.intent_id,
+                    generation=checked.generation,
+                    preparation_no=checked.preparation_no,
+                    fence=checked.fence,
+                    lease_remaining_ms=remaining,
+                )
+
             return self._with_account(identity, renew, write=False)
+
         return await self._submit_worker(run, write=True)
 
     async def worker_effect_result(self, proof, command_id):
@@ -1368,15 +1634,23 @@ class ResponsibilityOwner:
             identity = self._ledger.effect_prepare_result_identity(worker, command_id)
             if identity is None:
                 return None
+
             def recover(denied):
                 readonly = self.profile.read_only(self.mode)
                 if denied and not readonly:
                     closed = self._ledger.effect_close_scoped_preparations(identity)
                     job.write_may_have_applied = True
                     self._effects_runtime.preparations.drop(closed)
-                return self._ledger.effect_prepare_result(worker, command_id,
-                    lease_view={} if denied or readonly else self._effects_runtime.preparations.snapshot(self._monotonic()))
+                return self._ledger.effect_prepare_result(
+                    worker,
+                    command_id,
+                    lease_view={}
+                    if denied or readonly
+                    else self._effects_runtime.preparations.snapshot(self._monotonic()),
+                )
+
             return self._with_account(identity, recover, write=True)
+
         try:
             return await self._submit_worker(run, write=False)
         except (AccessError, OwnerError, LedgerError, ProfileError) as exc:

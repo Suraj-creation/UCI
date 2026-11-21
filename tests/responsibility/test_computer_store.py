@@ -221,6 +221,7 @@ def test_earlier_scope_report_can_be_withdrawn_without_restoring_read_access(own
     assert owner.store.view(PARENT, False).previous_reports == ()
     assert owner.run("SELECT body FROM n8_artifacts WHERE run_id=?", (original,)) == [(None,)]
 
+
 def test_takeover_discards_late_observation_and_owner_can_fill_from_blank(owner):
     started = owner.command("start")
     opened = owner.advance()
@@ -377,9 +378,13 @@ def test_expiry_keeps_collision_evidence_until_the_ledger_accepts_it():
 
     result = Future()
     result.set_result(ComputerResult(False, False, None, "job_identity_conflict"))
-    task = SimpleNamespace(cancelled=Event(), result=result, thread=SimpleNamespace(join=lambda: None))
+    task = SimpleNamespace(
+        cancelled=Event(), result=result, thread=SimpleNamespace(join=lambda: None)
+    )
     runtime = ComputerOwner.__new__(ComputerOwner)
-    runtime.owner = SimpleNamespace(mode="evaluation", _ledger=SimpleNamespace(computer_restart=restart))
+    runtime.owner = SimpleNamespace(
+        mode="evaluation", _ledger=SimpleNamespace(computer_restart=restart)
+    )
     runtime.task = task
     with pytest.raises(Refused, match="rollback"):
         runtime._expired()

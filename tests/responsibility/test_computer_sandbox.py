@@ -25,14 +25,20 @@ def test_browser_close_hint_failure_still_reaps_the_job(tmp_path, monkeypatch):
         raise SandboxError("assignment_incomplete")
 
     job = SimpleNamespace(
-        scratch=tmp_path, launch=lambda *args, **kwargs: None,
-        write=close_hint, stop=lambda: stopped.append(True),
+        scratch=tmp_path,
+        launch=lambda *args, **kwargs: None,
+        write=close_hint,
+        stop=lambda: stopped.append(True),
     )
     monkeypatch.setattr(computer_browser, "SandboxJob", lambda *_: job)
     monkeypatch.setattr(computer_browser._Pipe, "open", lambda _: None)
     assignment = SimpleNamespace(job_id=str(uuid4()), action="open")
     result = computer_browser.run_browser_step(
-        tmp_path / "browser.exe", tmp_path, assignment, permit=None, cancelled=lambda: False,
+        tmp_path / "browser.exe",
+        tmp_path,
+        assignment,
+        permit=None,
+        cancelled=lambda: False,
     )
     assert stopped == [True]
     assert result.cleaned and result.succeeded
@@ -99,8 +105,9 @@ def test_existing_job_name_is_quarantined_without_cleanup(tmp_path, monkeypatch)
     monkeypatch.setattr(computer_sandbox, "_delete_profile", unexpected_cleanup)
     try:
         assignment = SimpleNamespace(job_id=str(job_id), action="open")
-        result = run_browser_step(tmp_path / "unused.exe", tmp_path, assignment,
-                                  permit=None, cancelled=lambda: False)
+        result = run_browser_step(
+            tmp_path / "unused.exe", tmp_path, assignment, permit=None, cancelled=lambda: False
+        )
         assert not result.cleaned and not result.succeeded and result.artifact is None
         assert result.reason == "job_identity_conflict"
     finally:
@@ -128,7 +135,11 @@ def test_appcontainer_denies_host_file_and_loopback_and_reaps_job(tmp_path, monk
         server.listen()
         job = SandboxJob(scratch, job_id)
         try:
-            job.launch(executable, ["-e", """
+            job.launch(
+                executable,
+                [
+                    "-e",
+                    """
                 const fs = require("node:fs"), net = require("node:net");
                 let read = false, write = false;
                 try { fs.readFileSync(process.argv[1]); read = true; } catch {}
@@ -141,7 +152,12 @@ def test_appcontainer_denies_host_file_and_loopback_and_reaps_job(tmp_path, monk
                 };
                 client.once("connect", () => report(true));
                 client.once("error", () => report(false));
-            """, str(protected), str(server.getsockname()[1])], b"")
+            """,
+                    str(protected),
+                    str(server.getsockname()[1]),
+                ],
+                b"",
+            )
             result = json.loads(job.read_line(timeout=12, limit=256))
             assert result == dict(read=False, write=False, connected=False, secret=False)
             assert job.active_processes() >= 1
@@ -149,14 +165,22 @@ def test_appcontainer_denies_host_file_and_loopback_and_reaps_job(tmp_path, monk
             peer_id = uuid4()
             peer = SandboxJob(tmp_path / peer_id.hex, peer_id)
             try:
-                peer.launch(executable, ["-e", """
+                peer.launch(
+                    executable,
+                    [
+                        "-e",
+                        """
                     try {
                       require("node:fs").readFileSync(process.argv[1]);
                       console.log("cross-workspace read");
                     } catch {
                       console.log("access denied");
                     }
-                """, str(scratch / "allowed.txt")], b"")
+                """,
+                        str(scratch / "allowed.txt"),
+                    ],
+                    b"",
+                )
                 assert peer.read_line(timeout=8, limit=64).strip() == b"access denied"
             finally:
                 peer.stop()
@@ -183,7 +207,11 @@ def test_named_job_stops_on_supervisor_crash_and_reaps_original_workspace(tmp_pa
     identity = uuid4()
     scratch = tmp_path / identity.hex
     supervisor = subprocess.Popen(
-        [sys.executable, "-u", "-c", """
+        [
+            sys.executable,
+            "-u",
+            "-c",
+            """
 from pathlib import Path
 import sys, time
 from uuid import UUID
@@ -192,8 +220,14 @@ job = SandboxJob(Path(sys.argv[2]), UUID(sys.argv[3]))
 job.launch(Path(sys.argv[1]), ["-e", "console.log(process.pid);setInterval(()=>{},1000)"], b"")
 print(int(job.read_line(timeout=8, limit=64)), flush=True)
 time.sleep(300)
-""", str(executable), str(scratch), str(identity)],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+""",
+            str(executable),
+            str(scratch),
+            str(identity),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     child = None
     try:

@@ -11,9 +11,9 @@ from .models import (
     UUID4String,
 )
 
-ArtifactName = Literal['decision_report.md', 'comparison.csv', 'sources.jsonl', 'verification.md']
-Stage = Literal['learning', 'access', 'synthesis', 'challenge']
-Substantive = Literal['fixture_supported', 'inconclusive']
+ArtifactName = Literal["decision_report.md", "comparison.csv", "sources.jsonl", "verification.md"]
+Stage = Literal["learning", "access", "synthesis", "challenge"]
+Substantive = Literal["fixture_supported", "inconclusive"]
 
 
 class U2Assumptions(StrictModel):
@@ -51,7 +51,7 @@ class U2Receipt(StrictModel):
 class U2Attempt(StrictModel):
     stage: Stage
     attempt_no: PositiveInteger
-    status: Literal['running', 'done', 'interrupted', 'blocked']
+    status: Literal["running", "done", "interrupted", "blocked"]
     started_at: UtcTimestamp
     finished_at: UtcTimestamp | None
     reason: str | None
@@ -67,12 +67,12 @@ class U2Artifact(StrictModel):
 
 
 class U2Verification(StrictModel):
-    mechanical: Literal['passed'] = 'passed'
+    mechanical: Literal["passed"] = "passed"
     substantive: Substantive
-    human_acceptance: Literal['not_recorded'] = 'not_recorded'
-    delivery: Literal['owner_download_available', 'owner_download_partial', 'owner_download_withdrawn'] = (
-        'owner_download_available'
-    )
+    human_acceptance: Literal["not_recorded"] = "not_recorded"
+    delivery: Literal[
+        "owner_download_available", "owner_download_partial", "owner_download_withdrawn"
+    ] = "owner_download_available"
 
 
 class U2RunState(StrictModel):
@@ -81,7 +81,7 @@ class U2RunState(StrictModel):
     artifacts: tuple[U2Artifact, ...] = ()
     verification: U2Verification | None = None
     # Read-time authority is separate from slots still held by durable attempts.
-    execution_authority: Literal['frozen', 'expired'] | None = None
+    execution_authority: Literal["frozen", "expired"] | None = None
     retained_execution_slots: NonnegativeInteger = 0
 
 
@@ -90,7 +90,9 @@ class U2View(U2RunState):
     scope_version: PositiveInteger
     control_version: PositiveInteger
     read_only: bool
-    status: Literal['not_started', 'queued', 'running', 'paused', 'blocked', 'complete', 'cancelled']
+    status: Literal[
+        "not_started", "queued", "running", "paused", "blocked", "complete", "cancelled"
+    ]
     run_id: UUID4String | None = None
     started_at: UtcTimestamp | None = None
     deadline_at: UtcTimestamp | None = None
@@ -104,4 +106,4 @@ class U2RunHistory(U2RunState):
     run_id: UUID4String
     started_at: UtcTimestamp
     deadline_at: UtcTimestamp
-    status: Literal['queued', 'running', 'paused', 'blocked', 'complete', 'cancelled']
+    status: Literal["queued", "running", "paused", "blocked", "complete", "cancelled"]

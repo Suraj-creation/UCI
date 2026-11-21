@@ -89,7 +89,9 @@ def _verify_profile_acl(paths, package):
     expected = {win32security.ConvertSidToStringSid(user), package}
     for path in paths:
         descriptor = win32security.GetNamedSecurityInfo(
-            str(path), win32security.SE_FILE_OBJECT, win32security.DACL_SECURITY_INFORMATION,
+            str(path),
+            win32security.SE_FILE_OBJECT,
+            win32security.DACL_SECURITY_INFORMATION,
         )
         acl = descriptor.GetSecurityDescriptorDacl()
         if acl is None:
@@ -109,8 +111,12 @@ def _transfer_profile(profile, package):
     # process, after the previous SandboxJob.stop() returned successfully.
     paths = check_profile(profile)
     sid = C.c_void_p()
-    derive = _call("userenv", "DeriveAppContainerSidFromAppContainerName", W.LONG,
-                   (W.LPCWSTR, C.POINTER(C.c_void_p)))
+    derive = _call(
+        "userenv",
+        "DeriveAppContainerSidFromAppContainerName",
+        W.LONG,
+        (W.LPCWSTR, C.POINTER(C.c_void_p)),
+    )
     if derive(package, C.byref(sid)) != 0:
         raise ProbeError("unable to resolve the new job's package SID")
     try:
@@ -132,7 +138,9 @@ def _browser_holder(executable, root, profile):
         yield
 
     try:
-        job.launch(executable, [*_FLAGS, "--user-data-dir=" + str(profile)], b"", cdp=True, permit=permit)
+        job.launch(
+            executable, [*_FLAGS, "--user-data-dir=" + str(profile)], b"", cdp=True, permit=permit
+        )
         pipe = _Pipe(job, _permit, lambda: False)
         pipe.open()
         yield pipe, str(identity)
@@ -167,7 +175,11 @@ def _read_terminal_report(root, profile, report, node):
     identity = uuid4()
     job = SandboxJob(root / identity.hex, identity)
     try:
-        job.launch(node, ["-e", """
+        job.launch(
+            node,
+            [
+                "-e",
+                """
             const fs = require('node:fs');
             try {
                 fs.openSync(process.argv[1], 'r');
@@ -180,7 +192,11 @@ def _read_terminal_report(root, profile, report, node):
                 body: fs.readFileSync('report.txt', 'utf8'),
                 foreign_profile_file_read_denied: true
             }) + '\\n');
-        """, str(protected)], report)
+        """,
+                str(protected),
+            ],
+            report,
+        )
         result = json.loads(job.read_line(timeout=8, limit=512))
         if result != {"body": report.decode("ascii"), "foreign_profile_file_read_denied": True}:
             raise ProbeError("terminal observation mismatch")
@@ -219,8 +235,12 @@ def profile_probe(executable, root):
     if len({first_job, owner_job, handback_job}) != 3:
         raise ProbeError("a browser holder identity was reused")
     check_profile(profile)
-    return {"profile_continuity": True, "fresh_browser_jobs": 3, "foreign_profile_file_read_denied": True,
-            "terminal_report_sha256": sha256(report).hexdigest()}
+    return {
+        "profile_continuity": True,
+        "fresh_browser_jobs": 3,
+        "foreign_profile_file_read_denied": True,
+        "terminal_report_sha256": sha256(report).hexdigest(),
+    }
 
 
 def main():

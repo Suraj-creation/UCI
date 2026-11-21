@@ -169,7 +169,7 @@ class NoticeView(StrictModel):
 
 
 class OccurrenceReport(U2Artifact):
-    name: Literal['decision_report.md']
+    name: Literal["decision_report.md"]
 
 
 class OccurrenceEntry(StrictModel):

@@ -38,8 +38,10 @@ OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE AP
 LEASE_S, SWEEP_S, QUEUE_WAIT_S = 30.0, 5.0, 2.0
 REFUSED_STALE = {"stale_fence", "attempt_closed"}
 
-pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"),
-                                reason="real-process kill evidence is Linux-only; the harness reports NOT RUN")
+pytestmark = pytest.mark.skipif(
+    not sys.platform.startswith("linux"),
+    reason="real-process kill evidence is Linux-only; the harness reports NOT RUN",
+)
 
 
 def qualified(config):
@@ -95,10 +97,14 @@ class Group:
         sink = log.open("wb") if log else subprocess.PIPE
         try:
             self.process = subprocess.Popen(
-                [str(arg) for arg in argv], cwd=cwd, env=env,
-                stdin=subprocess.PIPE if stdin else subprocess.DEVNULL, stdout=sink,
+                [str(arg) for arg in argv],
+                cwd=cwd,
+                env=env,
+                stdin=subprocess.PIPE if stdin else subprocess.DEVNULL,
+                stdout=sink,
                 stderr=subprocess.STDOUT if log else subprocess.PIPE,
-                start_new_session=True, **identity,
+                start_new_session=True,
+                **identity,
             )
         finally:
             if log:
@@ -106,7 +112,10 @@ class Group:
         self.pid = self.process.pid
         self.readers = []
         if not log:
-            for stream, lines in ((self.process.stdout, self.lines), (self.process.stderr, self.errors)):
+            for stream, lines in (
+                (self.process.stdout, self.lines),
+                (self.process.stderr, self.errors),
+            ):
                 reader = threading.Thread(target=self._read, args=(stream, lines), daemon=True)
                 reader.start()
                 self.readers.append(reader)
@@ -122,7 +131,9 @@ class Group:
     def events(self, name=None):
         with self.cond:
             lines = list(self.lines)
-        found = [json.loads(line[len("FIXTURE "):]) for line in lines if line.startswith("FIXTURE ")]
+        found = [
+            json.loads(line[len("FIXTURE ") :]) for line in lines if line.startswith("FIXTURE ")
+        ]
         return [event for event in found if name is None or event["event"] == name]
 
     def tail(self):
@@ -164,7 +175,9 @@ class Group:
 
     def wait(self, timeout=90):
         """Exit status of the session leader, once its whole group has ended."""
-        wait_until(lambda: not self.members(), timeout, message=f"{self.label} to exit:\n{self.tail()}")
+        wait_until(
+            lambda: not self.members(), timeout, message=f"{self.label} to exit:\n{self.tail()}"
+        )
         code = self.process.wait(timeout=20)
         for reader in self.readers:
             reader.join(timeout=10)
@@ -208,13 +221,34 @@ class Deployment:
             self.base = f"http://127.0.0.1:{self.http_port}"
             settings = self.root / "data/user/settings"
             settings.mkdir(parents=True)
-            (settings / "system.json").write_text(json.dumps(dict(
-                responsibility_lifecycle=dict(mode="evaluation", profile="evaluation-v1"),
-                version_check_enabled=False, backend_port=self.http_port, backend_workers=1,
-            )))
-            (settings / "auth.json").write_text(json.dumps({"enabled": True, "cookie_secure": False}))
-            subprocess.run([python, APP, "bootstrap", *bootstrap_args, "--listener-port", str(self.listener_port)],
-                           cwd=REPO, env=self.env, check=True, capture_output=True, timeout=120)
+            (settings / "system.json").write_text(
+                json.dumps(
+                    dict(
+                        responsibility_lifecycle=dict(mode="evaluation", profile="evaluation-v1"),
+                        version_check_enabled=False,
+                        backend_port=self.http_port,
+                        backend_workers=1,
+                    )
+                )
+            )
+            (settings / "auth.json").write_text(
+                json.dumps({"enabled": True, "cookie_secure": False})
+            )
+            subprocess.run(
+                [
+                    python,
+                    APP,
+                    "bootstrap",
+                    *bootstrap_args,
+                    "--listener-port",
+                    str(self.listener_port),
+                ],
+                cwd=REPO,
+                env=self.env,
+                check=True,
+                capture_output=True,
+                timeout=120,
+            )
             self.fixture = json.loads((self.root / "browser-fixture.json").read_text())
             self.handoff = json.loads((self.root / "handoff-fixture.json").read_text())
             self.http = httpx.Client(base_url=self.base, trust_env=False, timeout=20)
@@ -242,20 +276,30 @@ class Deployment:
             assert not (self.root / name).exists(), name
         self.generation += 1
         self.log = self.root / f"owner-{self.generation}.log"
-        owner = Group("owner", [self.python, APP, "serve", "--port", self.http_port, "--handoff"],
-                      self.env, REPO, log=self.log)
+        owner = Group(
+            "owner",
+            [self.python, APP, "serve", "--port", self.http_port, "--handoff"],
+            self.env,
+            REPO,
+            log=self.log,
+        )
         self.groups.append(owner)
         self.owner = owner
         if ready:
             self.wait_instance()
-            wait_until(lambda: "Handoff listener bound" in self.log.read_text(errors="replace"), 30,
-                       message="listener")
+            wait_until(
+                lambda: "Handoff listener bound" in self.log.read_text(errors="replace"),
+                30,
+                message="listener",
+            )
         return owner
 
     def wait_instance(self):
         def probe():
             if not self.owner.members():
-                raise AssertionError("owner exited during startup:\n" + self.log.read_text(errors="replace"))
+                raise AssertionError(
+                    "owner exited during startup:\n" + self.log.read_text(errors="replace")
+                )
             try:
                 response = self.http.get("/api/evaluation-instance", timeout=4)
             except Exception:
@@ -263,8 +307,10 @@ class Deployment:
             return response.json() if response.status_code == 200 else None
 
         actual = wait_until(probe, 120, 0.2, "owner instance")
-        assert actual == {"instance": self.fixture["instance"],
-                          "pid": int((self.root / "server.pid").read_text())}
+        assert actual == {
+            "instance": self.fixture["instance"],
+            "pid": int((self.root / "server.pid").read_text()),
+        }
         return actual["pid"]
 
     def stop_owner(self):
@@ -293,7 +339,9 @@ class Deployment:
     def token(self, who="alice"):
         if who not in self.tokens:
             user = self.fixture[who]
-            response = self.http.post("/api/auth/login", json={k: user[k] for k in ("username", "password")})
+            response = self.http.post(
+                "/api/auth/login", json={k: user[k] for k in ("username", "password")}
+            )
             assert response.status_code == 200, response.text
             self.tokens[who] = next(iter(response.cookies.jar)).value
         return self.tokens[who]
@@ -303,25 +351,46 @@ class Deployment:
         return self.http.request(method, PREFIX + route, headers=headers, **kwargs)
 
     def post_command(self, command, who="alice"):
-        return self.api("POST", "commands", who, json=dict(
-            protocol_version="1.0", command_id=str(uuid4()), command=command))
+        return self.api(
+            "POST",
+            "commands",
+            who,
+            json=dict(protocol_version="1.0", command_id=str(uuid4()), command=command),
+        )
 
     def admit(self, title, who="alice"):
-        response = self.post_command(dict(
-            operation="admit", request_id=str(uuid4()), accept_tracking=True,
-            scope=dict(title=title, outcome="Exercise the planner handoff", completion_criteria=["One", "Two"],
-                       execution_policy="tracking_only")), who)
+        response = self.post_command(
+            dict(
+                operation="admit",
+                request_id=str(uuid4()),
+                accept_tracking=True,
+                scope=dict(
+                    title=title,
+                    outcome="Exercise the planner handoff",
+                    completion_criteria=["One", "Two"],
+                    execution_policy="tracking_only",
+                ),
+            ),
+            who,
+        )
         assert response.status_code == 200, response.text
         return response.json()["record"]
 
     def control(self, record, operation, **extra):
-        command = dict(operation=operation, responsibility_id=record["responsibility_id"],
-                       expected_record_version=record["record_version"],
-                       expected_scope_version=record["scope_version"],
-                       expected_control_version=record["control_version"])
+        command = dict(
+            operation=operation,
+            responsibility_id=record["responsibility_id"],
+            expected_record_version=record["record_version"],
+            expected_scope_version=record["scope_version"],
+            expected_control_version=record["control_version"],
+        )
         if operation == "revise":
-            command["scope"] = dict(title="Revised scope", outcome="Other outcome",
-                                    completion_criteria=["Three"], execution_policy="tracking_only")
+            command["scope"] = dict(
+                title="Revised scope",
+                outcome="Other outcome",
+                completion_criteria=["Three"],
+                execution_policy="tracking_only",
+            )
         command.update(extra)
         response = self.post_command(command)
         assert response.status_code == 200, response.text
@@ -347,14 +416,19 @@ class Deployment:
 
     def worker(self, worker_id, *args, real=False, launcher=False, cwd=None, user=None):
         cwd = cwd or Path(tempfile.mkdtemp(prefix="worker-cwd-", dir=self.root))
-        env = sanitized(AVEN_WORKER_ID=worker_id, AVEN_WORKER_SECRET=self.handoff["workers"][worker_id],
-                        AVEN_LISTENER_PORT=str(self.listener_port))
+        env = sanitized(
+            AVEN_WORKER_ID=worker_id,
+            AVEN_WORKER_SECRET=self.handoff["workers"][worker_id],
+            AVEN_LISTENER_PORT=str(self.listener_port),
+        )
         assert "DEEPTUTOR_HOME" not in env
         if real:
             argv = [self.python, "-m", "deeptutor.workers.synthetic_planner", *args]
         else:
             argv = [self.python, FIXTURE, *args, *(["--launch-child"] if launcher else [])]
-        group = Group(f"worker-{worker_id}-{len(self.groups)}", argv, env, cwd, stdin=not real, user=user)
+        group = Group(
+            f"worker-{worker_id}-{len(self.groups)}", argv, env, cwd, stdin=not real, user=user
+        )
         group.cwd = cwd
         self.groups.append(group)
         return group
@@ -368,9 +442,11 @@ class Deployment:
             if http is not None:
                 http.close()
             owned = self.root / ".evaluation-owner"
-            if (self.root.parent == Path(tempfile.gettempdir()).resolve()
-                    and self.root.name.startswith("aven-evaluation-")
-                    and owned.read_text() == self.root.name):
+            if (
+                self.root.parent == Path(tempfile.gettempdir()).resolve()
+                and self.root.name.startswith("aven-evaluation-")
+                and owned.read_text() == self.root.name
+            ):
                 shutil.rmtree(self.root)
 
 
@@ -416,8 +492,17 @@ def stable(view):
 
 
 def parent_cut(record):
-    return {key: record[key] for key in ("state", "blocker", "record_version", "scope_version",
-                                         "control_version", "last_seq")}
+    return {
+        key: record[key]
+        for key in (
+            "state",
+            "blocker",
+            "record_version",
+            "scope_version",
+            "control_version",
+            "last_seq",
+        )
+    }
 
 
 # --------------------------------------------------------------- evidence 1
@@ -442,7 +527,12 @@ def test_lost_claim_reply_repeat_returns_original(deployment, cut):
     assert (lost["operation"], lost["status"]) == ("claim", 200)
     (claim,) = worker.events("claim")
     assert claim["command_id"] == lost["command_id"]
-    assert (claim["outcome"], claim["duplicate"], claim["attempt_no"], claim["fence"]) == ("applied", True, 1, 1)
+    assert (claim["outcome"], claim["duplicate"], claim["attempt_no"], claim["fence"]) == (
+        "applied",
+        True,
+        1,
+        1,
+    )
     # Only the repeat's reply arrived: the original reply never reached the worker.
     claim_replies = [e for e in worker.events("reply") if e["op"] == "claim"]
     assert [(e["command_id"], e["status"]) for e in claim_replies] == [(lost["command_id"], 200)]
@@ -450,11 +540,17 @@ def test_lost_claim_reply_repeat_returns_original(deployment, cut):
     assert (assignment["attempt_count"], assignment["status"]) == (1, "awaiting_result_validation")
     (attempt,) = assignment["attempts"]
     assert (attempt["attempt_no"], attempt["worker_id"], attempt["status"], attempt["fence"]) == (
-        1, "w_alpha", "succeeded", 1)
+        1,
+        "w_alpha",
+        "succeeded",
+        1,
+    )
     assert assignment["proposal"]["attempt_no"] == 1
     assert parent_cut(d.detail(rid)) == parent_cut(before)
     d.stop_owner()
-    receipts = store_rows(d, "SELECT command_id, disposition FROM worker_receipts WHERE operation='claim'")
+    receipts = store_rows(
+        d, "SELECT command_id, disposition FROM worker_receipts WHERE operation='claim'"
+    )
     assert receipts == [(lost["command_id"], "applied")]
     assert store_rows(d, "SELECT count(*) FROM planning_attempts") == [(1,)]
 
@@ -467,9 +563,16 @@ def test_owner_crash_after_claim_commit_recovers_original_attempt(deployment):
     before = d.detail(rid)
     (d.root / "hold-after-worker-commit-claim").touch()
     worker = d.worker("w_alpha")  # the loop, not --once: it must claim anew after recovery
-    reached = json.loads(wait_until(
-        lambda: (d.root / "worker-commit-reached").exists() and (d.root / "worker-commit-reached").read_text(),
-        60, message="claim commit"))
+    reached = json.loads(
+        wait_until(
+            lambda: (
+                (d.root / "worker-commit-reached").exists()
+                and (d.root / "worker-commit-reached").read_text()
+            ),
+            60,
+            message="claim commit",
+        )
+    )
     assert (reached["operation"], reached["status"]) == ("claim", 200)
     d.kill_owner()
     assert worker.members(), "the worker outlives the owner"
@@ -482,18 +585,27 @@ def test_owner_crash_after_claim_commit_recovers_original_attempt(deployment):
     assert (renewed["outcome"], renewed["attempt_no"], renewed["fence"]) == ("applied", 2, 3)
     hellos = worker.events("hello")
     assert len({h["owner_incarnation"] for h in hellos}) == 2
-    assignment = wait_until(lambda: (lambda a: a["status"] == "awaiting_result_validation" and a)(
-        d.assignment(rid)), 60, 0.25, "proposal after recovery")
+    assignment = wait_until(
+        lambda: (lambda a: a["status"] == "awaiting_result_validation" and a)(d.assignment(rid)),
+        60,
+        0.25,
+        "proposal after recovery",
+    )
     attempts = by_attempt(assignment)
     assert set(attempts) == {1, 2} and assignment["attempt_count"] == 2
     assert (attempts[1]["status"], attempts[1]["close_basis"], attempts[1]["worker_id"]) == (
-        "interrupted", "owner_restart", "w_alpha")
+        "interrupted",
+        "owner_restart",
+        "w_alpha",
+    )
     assert attempts[2]["status"] == "succeeded" and assignment["proposal"]["attempt_no"] == 2
     assert parent_cut(d.detail(rid)) == parent_cut(before)
     worker.process.send_signal(signal.SIGTERM)
     assert worker.wait() == 0, worker.tail()
     d.stop_owner()
-    receipts = dict(store_rows(d, "SELECT command_id, disposition FROM worker_receipts WHERE operation='claim'"))
+    receipts = dict(
+        store_rows(d, "SELECT command_id, disposition FROM worker_receipts WHERE operation='claim'")
+    )
     assert receipts == {reached["command_id"]: "applied", renewed["command_id"]: "applied"}
 
 
@@ -506,8 +618,10 @@ def test_two_worker_processes_yield_one_owner(deployment):
     d.start_owner()
     rid = d.admit("Two claimers")["responsibility_id"]
     shared = str(uuid4())
-    workers = [d.worker(w, "--once", "--hold-before-claim", "--claim-command-id", shared)
-               for w in ("w_alpha", "w_beta")]
+    workers = [
+        d.worker(w, "--once", "--hold-before-claim", "--claim-command-id", shared)
+        for w in ("w_alpha", "w_beta")
+    ]
     ready = [w.wait_event("ready") for w in workers]
     assert ready[0]["assignment_id"] == ready[1]["assignment_id"]
     for w in workers:
@@ -522,14 +636,22 @@ def test_two_worker_processes_yield_one_owner(deployment):
     assert len(applied) == 1 and len(rejected) == 1
     assert rejected[0]["reason"] == "assignment_not_claimable"
     # The refusal grants no attempt authority (it may report the current fence only).
-    assert (rejected[0]["attempt_no"], rejected[0]["scope"], rejected[0]["prior"]) == (None, None, [])
+    assert (rejected[0]["attempt_no"], rejected[0]["scope"], rejected[0]["prior"]) == (
+        None,
+        None,
+        [],
+    )
     winner = next(w for w in workers if w.events("claim")[0]["outcome"] == "applied")
     loser = next(w for w in workers if w is not winner)
     assert not [e for e in loser.events("write") if e["op"] != "claim"]
     assignment = d.assignment(rid)
     (attempt,) = assignment["attempts"]
     winner_id = "w_alpha" if winner is workers[0] else "w_beta"
-    assert (assignment["attempt_count"], attempt["worker_id"], attempt["status"]) == (1, winner_id, "succeeded")
+    assert (assignment["attempt_count"], attempt["worker_id"], attempt["status"]) == (
+        1,
+        winner_id,
+        "succeeded",
+    )
     # Evidence 10: another ordinary user learns nothing; handles carry no scope content.
     denied = d.api("GET", f"responsibilities/{rid}/planning-handoff", "bob")
     assert denied.status_code == 404 and denied.json()["error"]["code"] == "not_found"
@@ -545,8 +667,11 @@ def test_two_worker_processes_yield_one_owner(deployment):
     assert late.wait() == 0 and late.events("claim") == []
     d.stop_owner()
     assert store_rows(d, "SELECT count(*) FROM planning_attempts") == [(1,)]
-    assert sorted(store_rows(d, "SELECT worker_id, disposition FROM worker_receipts WHERE operation='claim'")) == sorted(
-        [(winner_id, "applied"), ("w_beta" if winner_id == "w_alpha" else "w_alpha", "rejected")])
+    assert sorted(
+        store_rows(d, "SELECT worker_id, disposition FROM worker_receipts WHERE operation='claim'")
+    ) == sorted(
+        [(winner_id, "applied"), ("w_beta" if winner_id == "w_alpha" else "w_alpha", "rejected")]
+    )
 
 
 # ------------------------------------------------- evidence 5 and 6 (one wait)
@@ -572,7 +697,9 @@ def expiry(request):
         held_x = a.wait_event("held")
         claim_x = a.events("claim")[0]
         y = d.admit("Orphaned child")
-        launcher = d.worker("w_beta", "--once", "--hold-after-checkpoint", "1", "--stale-twin", launcher=True)
+        launcher = d.worker(
+            "w_beta", "--once", "--hold-after-checkpoint", "1", "--stale-twin", launcher=True
+        )
         child = launcher.wait_event("launched")["child"]
         held_y = launcher.wait_event("held")
         claim_y = launcher.events("claim")[0]
@@ -589,8 +716,16 @@ def expiry(request):
             for key, record in (("x", x), ("y", y)):
                 assignment = d.assignment(record["responsibility_id"])
                 attempt = by_attempt(assignment)[1]
-                observed.append((round(time.monotonic() - killed, 2), key, assignment["ownership"],
-                                 attempt["status"], assignment["handoff_version"], assignment["fence_version"]))
+                observed.append(
+                    (
+                        round(time.monotonic() - killed, 2),
+                        key,
+                        assignment["ownership"],
+                        attempt["status"],
+                        assignment["handoff_version"],
+                        assignment["fence_version"],
+                    )
+                )
                 current[key] = attempt["status"] != "open"
             return all(current.values())
 
@@ -610,10 +745,26 @@ def expiry(request):
         details = {"x": d.detail(x["responsibility_id"]), "y": d.detail(y["responsibility_id"])}
         d.stop_owner()
         yield SimpleNamespace(
-            d=d, x=x, y=y, held_x=held_x, held_y=held_y, claim_x=claim_x, claim_y=claim_y,
-            views=views, orphan_alive=orphan_alive, child=child, observed=observed, closed_at=closed_at,
-            stale=stale, orphan_exit=orphan_exit, replacement=replacement, launcher_code=launcher_code,
-            replacement_code=replacement_code, details=details, killed_worker=a, launcher=launcher,
+            d=d,
+            x=x,
+            y=y,
+            held_x=held_x,
+            held_y=held_y,
+            claim_x=claim_x,
+            claim_y=claim_y,
+            views=views,
+            orphan_alive=orphan_alive,
+            child=child,
+            observed=observed,
+            closed_at=closed_at,
+            stale=stale,
+            orphan_exit=orphan_exit,
+            replacement=replacement,
+            launcher_code=launcher_code,
+            replacement_code=replacement_code,
+            details=details,
+            killed_worker=a,
+            launcher=launcher,
         )
     finally:
         d.close()
@@ -632,26 +783,46 @@ def test_sigkilled_worker_checkpoint_survives_and_replacement_continues_from_dig
         if status == "open":
             assert ownership in ("active", "expired")
     # Evidence 6: an `expired` read wrote nothing (same handoff and fence versions as while held).
-    held_versions = {"x": e.views["x_held"]["assignments"][0], "y": e.views["y_held"]["assignments"][0]}
+    held_versions = {
+        "x": e.views["x_held"]["assignments"][0],
+        "y": e.views["y_held"]["assignments"][0],
+    }
     for _, key, ownership, status, version, fence in e.observed:
         if ownership == "expired":
             assert status == "open"
-            assert (version, fence) == (held_versions[key]["handoff_version"], held_versions[key]["fence_version"])
-    print("Lease expiry observations (s after kill, key, ownership, attempt status):",
-          [(t, key, ownership, status) for t, key, ownership, status, _, _ in e.observed
-           if ownership != "active"], "closed after %.1fs" % e.closed_at)
+            assert (version, fence) == (
+                held_versions[key]["handoff_version"],
+                held_versions[key]["fence_version"],
+            )
+    print(
+        "Lease expiry observations (s after kill, key, ownership, attempt status):",
+        [
+            (t, key, ownership, status)
+            for t, key, ownership, status, _, _ in e.observed
+            if ownership != "active"
+        ],
+        "closed after %.1fs" % e.closed_at,
+    )
     closed = e.views["x_closed"]["assignments"][0]
     first = by_attempt(closed)[1]
     assert (first["status"], first["close_basis"], first["effect_certainty"]) == (
-        "interrupted", "lease_expired_fenced", "not_dispatched")
-    assert progress(first) == [checkpoint] and closed["status"] == "queued" and closed["fence_version"] == 2
+        "interrupted",
+        "lease_expired_fenced",
+        "not_dispatched",
+    )
+    assert (
+        progress(first) == [checkpoint]
+        and closed["status"] == "queued"
+        and closed["fence_version"] == 2
+    )
     # The replacement is linked to the same assignment and starts from the checkpoint.
     assert e.replacement_code == 0, e.replacement.tail()
     claims = {c["assignment_id"]: c for c in e.replacement.events("claim")}
     replaced = claims[e.claim_x["assignment_id"]]
     assert (replaced["outcome"], replaced["attempt_no"], replaced["fence"]) == ("applied", 2, 3)
-    assert replaced["prior"] == [dict(attempt_no=1, seq=1, digest=checkpoint["digest"],
-                                      payload_digest=checkpoint["digest"])]
+    assert replaced["prior"] == [
+        dict(attempt_no=1, seq=1, digest=checkpoint["digest"], payload_digest=checkpoint["digest"])
+    ]
     expected = step_digests(replaced["scope"])
     assert checkpoint["digest"] == expected[0]
     final = e.views["x_final"]["assignments"][0]
@@ -685,8 +856,9 @@ def test_orphan_child_of_killed_launcher_is_fenced(expiry):
     claims = {c["assignment_id"]: c for c in e.replacement.events("claim")}
     replaced = claims[e.claim_y["assignment_id"]]
     (verified,) = progress(first)
-    assert replaced["prior"] == [dict(attempt_no=1, seq=1, digest=verified["digest"],
-                                      payload_digest=verified["digest"])]
+    assert replaced["prior"] == [
+        dict(attempt_no=1, seq=1, digest=verified["digest"], payload_digest=verified["digest"])
+    ]
     final = by_attempt(e.views["y_final"]["assignments"][0])
     assert final[2]["status"] == "succeeded" and progress(final[1]) == [verified]
 
@@ -706,7 +878,11 @@ def test_stale_twin_with_old_fence_refused_and_canonical_unchanged(deployment):
     fenced = d.assignment(rid)
     first = by_attempt(fenced)[1]
     assert (first["status"], first["close_basis"]) == ("cancelled", "owner_control")
-    assert (fenced["status"], fenced["blocked_reason"], fenced["ownership"]) == ("blocked", "parent_not_eligible", "absent")
+    assert (fenced["status"], fenced["blocked_reason"], fenced["ownership"]) == (
+        "blocked",
+        "parent_not_eligible",
+        "absent",
+    )
     d.control(paused, "resume")
     assert d.assignment(rid)["status"] == "queued"
     replacement = d.worker("w_beta", "--once", "--hold-after-checkpoint", "1")
@@ -716,18 +892,26 @@ def test_stale_twin_with_old_fence_refused_and_canonical_unchanged(deployment):
     stale = twin.wait_event("stale_write")
     assert stale["outcome"] == "rejected" and stale["reason"] in REFUSED_STALE, stale
     assert twin.wait() == 0, twin.tail()
-    later_writes = [e for e in twin.events("reply") if e["op"] == "checkpoint" and e["outcome"] == "applied"]
+    later_writes = [
+        e for e in twin.events("reply") if e["op"] == "checkpoint" and e["outcome"] == "applied"
+    ]
     assert len(later_writes) == 1  # only its checkpoint before the fence
     assert d.detail(rid) == canonical
     now = d.view(rid)
     assert now["parent"] == view["parent"]
     assert now["assignments"][0]["attempts"] == view["assignments"][0]["attempts"]
     assert now["assignments"][0]["fence_version"] == view["assignments"][0]["fence_version"] == 3
-    assert (now["assignments"][0]["ownership"], now["assignments"][0]["holder_worker_id"]) == ("active", "w_beta")
+    assert (now["assignments"][0]["ownership"], now["assignments"][0]["holder_worker_id"]) == (
+        "active",
+        "w_beta",
+    )
     replacement.send()
     assert replacement.wait() == 0, replacement.tail()
     final = d.assignment(rid)
-    assert final["status"] == "awaiting_result_validation" and by_attempt(final)[2]["worker_id"] == "w_beta"
+    assert (
+        final["status"] == "awaiting_result_validation"
+        and by_attempt(final)[2]["worker_id"] == "w_beta"
+    )
     assert progress(by_attempt(final)[1]) == progress(first)
 
 
@@ -745,7 +929,10 @@ def test_cancel_and_revision_mid_attempt_close_attempts_and_stop_new_work(deploy
     after_revision = d.control(d.detail(revised["responsibility_id"]), "revise")
     gone = d.assignment(cancelled["responsibility_id"])
     assert gone["status"] == "cancelled"
-    assert (by_attempt(gone)[1]["status"], by_attempt(gone)[1]["close_basis"]) == ("cancelled", "owner_control")
+    assert (by_attempt(gone)[1]["status"], by_attempt(gone)[1]["close_basis"]) == (
+        "cancelled",
+        "owner_control",
+    )
     old = d.assignment(revised["responsibility_id"], 1)
     new = d.assignment(revised["responsibility_id"], after_revision["scope_version"])
     assert old["status"] == "cancelled" and by_attempt(old)[1]["close_basis"] == "owner_control"
@@ -753,7 +940,10 @@ def test_cancel_and_revision_mid_attempt_close_attempts_and_stop_new_work(deploy
     for worker in (a, b):
         worker.send()
         stale = worker.wait_event("stale_write")
-        assert stale["outcome"] == "rejected" and stale["reason"] in REFUSED_STALE | {"scope_changed", "control_changed"}
+        assert stale["outcome"] == "rejected" and stale["reason"] in REFUSED_STALE | {
+            "scope_changed",
+            "control_changed",
+        }
         assert worker.wait() == 0, worker.tail()
     follower = d.worker("w_alpha", "--once")
     assert follower.wait() == 0, follower.tail()
@@ -781,7 +971,11 @@ def test_owner_restart_closes_attempts_and_rediscovers_queued_work(deployment):
     interrupted = d.assignment(running["responsibility_id"])
     first = by_attempt(interrupted)[1]
     assert (first["status"], first["close_basis"]) == ("interrupted", "owner_restart")
-    assert (interrupted["status"], interrupted["fence_version"], interrupted["ownership"]) == ("queued", 2, "absent")
+    assert (interrupted["status"], interrupted["fence_version"], interrupted["ownership"]) == (
+        "queued",
+        2,
+        "absent",
+    )
     assert d.assignment(queued["responsibility_id"])["status"] == "queued"
     still = d.assignment(paused["responsibility_id"])
     assert (still["status"], still["blocked_reason"]) == ("blocked", "parent_not_eligible")
@@ -794,9 +988,14 @@ def test_owner_restart_closes_attempts_and_rediscovers_queued_work(deployment):
     replacement = d.worker("w_beta", "--once")
     assert replacement.wait(120) == 0, replacement.tail()
     claimed = {c["assignment_id"]: c for c in replacement.events("claim")}
-    assert set(claimed) == {interrupted["assignment_id"], d.assignment(queued["responsibility_id"])["assignment_id"]}
+    assert set(claimed) == {
+        interrupted["assignment_id"],
+        d.assignment(queued["responsibility_id"])["assignment_id"],
+    }
     resumed = claimed[interrupted["assignment_id"]]
-    assert resumed["attempt_no"] == 2 and [p["digest"] for p in resumed["prior"]] == [progress(first)[0]["digest"]]
+    assert resumed["attempt_no"] == 2 and [p["digest"] for p in resumed["prior"]] == [
+        progress(first)[0]["digest"]
+    ]
     for record in (running, queued):
         assert d.assignment(record["responsibility_id"])["status"] == "awaiting_result_validation"
     assert d.assignment(paused["responsibility_id"])["attempts"] == []
@@ -812,9 +1011,16 @@ def test_commit_just_before_owner_crash_is_discoverable_after_restart(deployment
     (d.root / "hold-after-worker-commit-release").touch()
     worker.process.send_signal(signal.SIGTERM)  # the worker finishes its step, then releases
     worker.send()
-    reached = json.loads(wait_until(
-        lambda: (d.root / "worker-commit-reached").exists() and (d.root / "worker-commit-reached").read_text(),
-        60, message="release commit"))
+    reached = json.loads(
+        wait_until(
+            lambda: (
+                (d.root / "worker-commit-reached").exists()
+                and (d.root / "worker-commit-reached").read_text()
+            ),
+            60,
+            message="release commit",
+        )
+    )
     assert (reached["operation"], reached["status"]) == ("release", 200)
     d.kill_owner()
     d.start_owner()
@@ -851,7 +1057,10 @@ def test_registration_change_between_generations_refuses_restart(deployment):
     d.start_owner(ready=False)
     d.wait_instance()
     availability = d.api("GET", "availability").json()
-    assert (availability["available"], availability["reason"]) == (False, "handoff_registration_mismatch")
+    assert (availability["available"], availability["reason"]) == (
+        False,
+        "handoff_registration_mismatch",
+    )
     with pytest.raises(OSError):
         socket.create_connection(("127.0.0.1", d.listener_port), timeout=2).close()
     assert "Handoff listener bound" not in d.log.read_text(errors="replace")
@@ -869,7 +1078,9 @@ def test_listener_loopback_port_conflict_and_close_before_owner(deployment):
         occupied.listen(1)
         failed = d.start_owner(ready=False)
         code = failed.wait(120)
-        assert code != 0 and "handoff_listener_port_unavailable" in d.log.read_text(errors="replace")
+        assert code != 0 and "handoff_listener_port_unavailable" in d.log.read_text(
+            errors="replace"
+        )
     for name in ("server.pid", "stop-server"):
         (d.root / name).unlink(missing_ok=True)
     d.owner = None
@@ -900,7 +1111,10 @@ def test_pause_resume_after_proposal_offers_no_new_attempt(deployment):
     assert second.wait() == 0, second.tail()
     assert second.events("claim") == [] and second.events("write") == []
     after = d.assignment(rid)
-    assert after["status"] == "awaiting_result_validation" and after["attempts"] == proposed["attempts"]
+    assert (
+        after["status"] == "awaiting_result_validation"
+        and after["attempts"] == proposed["attempts"]
+    )
     assert after["proposal"] == proposed["proposal"]
 
 
@@ -923,8 +1137,10 @@ def test_pause_resume_mid_attempt_reuses_verified_checkpoints(deployment):
     (claim,) = successor.events("claim")
     verified = progress(first)
     assert [c["seq"] for c in verified] == [1, 2]
-    assert claim["prior"] == [dict(attempt_no=1, seq=c["seq"], digest=c["digest"], payload_digest=c["digest"])
-                              for c in verified]
+    assert claim["prior"] == [
+        dict(attempt_no=1, seq=c["seq"], digest=c["digest"], payload_digest=c["digest"])
+        for c in verified
+    ]
     expected = step_digests(claim["scope"])
     assert [c["digest"] for c in verified] == expected[:2]
     second = by_attempt(d.assignment(rid))[2]
@@ -965,12 +1181,19 @@ def test_worker_process_opens_no_storage_and_no_foreign_socket(deployment):
     d.start_owner()
     rid = d.admit("Guarded worker")["responsibility_id"]
     view, canonical = d.view(rid), d.detail(rid)
-    for probe in (f"open:{d.ledger_path}", f"sqlite:{d.ledger_path}", f"open:{d.registration_path}",
-                  f"open:{d.root / 'data/system/aven/evaluation.json'}", f"connect:{d.http_port}"):
+    for probe in (
+        f"open:{d.ledger_path}",
+        f"sqlite:{d.ledger_path}",
+        f"open:{d.registration_path}",
+        f"open:{d.root / 'data/system/aven/evaluation.json'}",
+        f"connect:{d.http_port}",
+    ):
         attempt = d.worker("w_alpha", "--probe", probe)
         assert attempt.wait() == 70, (probe, attempt.tail())
         assert attempt.events("probe_survived") == [] and len(attempt.events("probing")) == 1
-        assert any(line.startswith("aven-worker-guard: denied") for line in attempt.errors), attempt.tail()
+        assert any(line.startswith("aven-worker-guard: denied") for line in attempt.errors), (
+            attempt.tail()
+        )
     assert stable(d.view(rid)) == stable(view) and d.detail(rid) == canonical
     held = d.worker("w_alpha", "--once", "--hold-after-checkpoint", "1")
     held.wait_event("held")
@@ -992,15 +1215,25 @@ def test_worker_process_opens_no_storage_and_no_foreign_socket(deployment):
     listener = f"http://127.0.0.1:{d.listener_port}/aven-handoff/v1/"
     challenge = {"protocol_version": "1.0", "worker_id": "w_alpha"}
     for header in ({"Authorization": "Bearer " + d.token()}, {"Cookie": "dt_token=" + d.token()}):
-        response = d.http.post(listener + "challenge", json=challenge, headers={"X-Aven-Worker": "w_alpha", **header})
-        assert response.status_code == 401 and response.json()["error"]["code"] == "worker_credential_required"
+        response = d.http.post(
+            listener + "challenge", json=challenge, headers={"X-Aven-Worker": "w_alpha", **header}
+        )
+        assert (
+            response.status_code == 401
+            and response.json()["error"]["code"] == "worker_credential_required"
+        )
     assert d.http.post(d.base + "/aven-handoff/v1/challenge", json=challenge).status_code == 404
     import httpx
 
     with httpx.Client(trust_env=False, timeout=20) as anonymous:  # no cookie jar
-        unsigned = anonymous.get(d.base + PREFIX + f"responsibilities/{rid}/planning-handoff",
-                                 headers={"X-Aven-Worker": "w_alpha", "X-Aven-Signature": "0" * 64})
-    assert unsigned.status_code == 401 and unsigned.json()["error"]["code"] == "authentication_required"
+        unsigned = anonymous.get(
+            d.base + PREFIX + f"responsibilities/{rid}/planning-handoff",
+            headers={"X-Aven-Worker": "w_alpha", "X-Aven-Signature": "0" * 64},
+        )
+    assert (
+        unsigned.status_code == 401
+        and unsigned.json()["error"]["code"] == "authentication_required"
+    )
     d.stop_owner()
     summary = d.summary()
     assert (summary["outbound_attempts"], summary["process_actions"]) == (0, 0), summary
@@ -1028,10 +1261,15 @@ def test_controls_meet_deadline_while_worker_process_runs_at_max_rate(deployment
     while time.monotonic() < deadline:
         operation = "pause" if record["state"] == "waiting" else "resume"
         start = time.monotonic()
-        response = d.post_command(dict(
-            operation=operation, responsibility_id=record["responsibility_id"],
-            expected_record_version=record["record_version"], expected_scope_version=record["scope_version"],
-            expected_control_version=record["control_version"]))
+        response = d.post_command(
+            dict(
+                operation=operation,
+                responsibility_id=record["responsibility_id"],
+                expected_record_version=record["record_version"],
+                expected_scope_version=record["scope_version"],
+                expected_control_version=record["control_version"],
+            )
+        )
         latencies.append(time.monotonic() - start)
         statuses.append(response.status_code)
         if response.status_code == 200:
@@ -1040,8 +1278,10 @@ def test_controls_meet_deadline_while_worker_process_runs_at_max_rate(deployment
     for flood in floods:
         assert flood.wait() == 0, flood.tail()
     flooded = [flood.events("flooded")[0] for flood in floods]
-    print("Control latency under worker flood: n=%d max=%.3fs renewals=%s" % (
-        len(latencies), max(latencies), [f["renewals"] for f in flooded]))
+    print(
+        "Control latency under worker flood: n=%d max=%.3fs renewals=%s"
+        % (len(latencies), max(latencies), [f["renewals"] for f in flooded])
+    )
     assert statuses and set(statuses) == {200}, statuses
     assert max(latencies) < QUEUE_WAIT_S, latencies
     assert all(f["renewals"] > 0 for f in flooded)
@@ -1117,8 +1357,16 @@ def unprivileged_probe(python=sys.executable):
         # Recorded, not required: whether nobody could even reach the home's directory.
         checks["home_ancestors_traversable"] = _readable_by_others(d.root, True)
         result = subprocess.run(
-            [python, "-I", "-c", PROBE_OPEN, str(d.ledger_path)], cwd=cwd, env={"PATH": os.environ.get("PATH", "")},
-            user=nobody.pw_uid, group=nobody.pw_gid, extra_groups=[], capture_output=True, text=True, timeout=60)
+            [python, "-I", "-c", PROBE_OPEN, str(d.ledger_path)],
+            cwd=cwd,
+            env={"PATH": os.environ.get("PATH", "")},
+            user=nobody.pw_uid,
+            group=nobody.pw_gid,
+            extra_groups=[],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         checks["direct_open"] = result.stdout.split("\n")[:2]
         worker = d.worker("w_beta", "--once", real=True, cwd=cwd, user=nobody.pw_uid)
         checks["worker_exit"] = worker.wait(120)
@@ -1127,12 +1375,20 @@ def unprivileged_probe(python=sys.executable):
         checks["attempts"] = [(a["worker_id"], a["status"]) for a in assignment["attempts"]]
         checks["assignment"] = assignment["status"]
         d.stop_owner()
-        passed = (checks["store_mode"] == "0o700" and checks["store_uid"] == 0
-                  and checks["direct_open"] == ["open: PermissionError", "sqlite: OperationalError"]
-                  and checks["worker_exit"] == 0 and checks["attempts"] == [("w_beta", "succeeded")]
-                  and checks["assignment"] == "awaiting_result_validation")
-        return dict(status="passed" if passed else "failed", reason=None if passed else "unexpected result",
-                    checks=checks, cwd_parent=str(parent))
+        passed = (
+            checks["store_mode"] == "0o700"
+            and checks["store_uid"] == 0
+            and checks["direct_open"] == ["open: PermissionError", "sqlite: OperationalError"]
+            and checks["worker_exit"] == 0
+            and checks["attempts"] == [("w_beta", "succeeded")]
+            and checks["assignment"] == "awaiting_result_validation"
+        )
+        return dict(
+            status="passed" if passed else "failed",
+            reason=None if passed else "unexpected result",
+            checks=checks,
+            cwd_parent=str(parent),
+        )
     finally:
         try:
             d.close()

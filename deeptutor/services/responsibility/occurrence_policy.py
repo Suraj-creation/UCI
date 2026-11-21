@@ -62,6 +62,10 @@ def quiet_now(schedule: Schedule, now: datetime) -> bool:
 
 
 def notice_draft(notice_id: str, digest: str, target: str, audience: str) -> dict[str, str]:
-    return dict(operation="message.send", target=target, audience=audience,
-                subject="Synthetic U2 result available",
-                body=f"Owner notice {notice_id}. Retained decision report SHA-256: {digest}.")
+    return dict(
+        operation="message.send",
+        target=target,
+        audience=audience,
+        subject="Synthetic U2 result available",
+        body=f"Owner notice {notice_id}. Retained decision report SHA-256: {digest}.",
+    )

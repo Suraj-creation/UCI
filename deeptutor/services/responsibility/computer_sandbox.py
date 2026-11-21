@@ -38,11 +38,24 @@ class SandboxError(RuntimeError):
 
 class _StartupInfo(C.Structure):
     _fields_ = [
-        ("size", W.DWORD), ("reserved", W.LPWSTR), ("desktop", W.LPWSTR), ("title", W.LPWSTR),
-        ("x", W.DWORD), ("y", W.DWORD), ("width", W.DWORD), ("height", W.DWORD),
-        ("x_chars", W.DWORD), ("y_chars", W.DWORD), ("fill", W.DWORD), ("flags", W.DWORD),
-        ("show", W.WORD), ("reserved_size", W.WORD), ("reserved_bytes", C.c_void_p),
-        ("stdin", W.HANDLE), ("stdout", W.HANDLE), ("stderr", W.HANDLE),
+        ("size", W.DWORD),
+        ("reserved", W.LPWSTR),
+        ("desktop", W.LPWSTR),
+        ("title", W.LPWSTR),
+        ("x", W.DWORD),
+        ("y", W.DWORD),
+        ("width", W.DWORD),
+        ("height", W.DWORD),
+        ("x_chars", W.DWORD),
+        ("y_chars", W.DWORD),
+        ("fill", W.DWORD),
+        ("flags", W.DWORD),
+        ("show", W.WORD),
+        ("reserved_size", W.WORD),
+        ("reserved_bytes", C.c_void_p),
+        ("stdin", W.HANDLE),
+        ("stdout", W.HANDLE),
+        ("stderr", W.HANDLE),
     ]
 
 
@@ -56,7 +69,10 @@ class _ProcessInfo(C.Structure):
 
 class _SecurityCapabilities(C.Structure):
     _fields_ = [
-        ("sid", C.c_void_p), ("capabilities", C.c_void_p), ("count", W.DWORD), ("reserved", W.DWORD),
+        ("sid", C.c_void_p),
+        ("capabilities", C.c_void_p),
+        ("count", W.DWORD),
+        ("reserved", W.DWORD),
     ]
 
 
@@ -79,7 +95,9 @@ def _checked(value):
 def native_amd64():
     process_machine, native_machine = W.USHORT(), W.USHORT()
     current_process = _kernel("GetCurrentProcess", W.HANDLE)()
-    inspect_process = _kernel("IsWow64Process2", W.BOOL, W.HANDLE, C.POINTER(W.USHORT), C.POINTER(W.USHORT))
+    inspect_process = _kernel(
+        "IsWow64Process2", W.BOOL, W.HANDLE, C.POINTER(W.USHORT), C.POINTER(W.USHORT)
+    )
     _checked(inspect_process(current_process, C.byref(process_machine), C.byref(native_machine)))
     return process_machine.value == 0 and native_machine.value == 0x8664
 
@@ -106,18 +124,29 @@ def _restrict_path(path, package, package_rights, *, low_integrity=False):
         token.Close()
     rights = win32security.ACL()
     inherits = win32security.OBJECT_INHERIT_ACE | win32security.CONTAINER_INHERIT_ACE
-    rights.AddAccessAllowedAceEx(win32security.ACL_REVISION, inherits, 0x1F01FF, user)  # FILE_ALL_ACCESS
-    rights.AddAccessAllowedAceEx(win32security.ACL_REVISION, inherits, package_rights,
-                                win32security.ConvertStringSidToSid(package))
-    flags = win32security.DACL_SECURITY_INFORMATION | win32security.PROTECTED_DACL_SECURITY_INFORMATION
+    rights.AddAccessAllowedAceEx(
+        win32security.ACL_REVISION, inherits, 0x1F01FF, user
+    )  # FILE_ALL_ACCESS
+    rights.AddAccessAllowedAceEx(
+        win32security.ACL_REVISION,
+        inherits,
+        package_rights,
+        win32security.ConvertStringSidToSid(package),
+    )
+    flags = (
+        win32security.DACL_SECURITY_INFORMATION | win32security.PROTECTED_DACL_SECURITY_INFORMATION
+    )
     label = None
     if low_integrity:
         low = win32security.ConvertStringSecurityDescriptorToSecurityDescriptor(
-            "S:(ML;OICI;NW;;;LW)", win32security.SDDL_REVISION_1,
+            "S:(ML;OICI;NW;;;LW)",
+            win32security.SDDL_REVISION_1,
         )
         label = low.GetSecurityDescriptorSacl()
         flags |= 0x10  # LABEL_SECURITY_INFORMATION
-    win32security.SetNamedSecurityInfo(str(path), win32security.SE_FILE_OBJECT, flags, None, None, rights, label)
+    win32security.SetNamedSecurityInfo(
+        str(path), win32security.SE_FILE_OBJECT, flags, None, None, rights, label
+    )
 
 
 def lock_image_entry(path, *, directory):
@@ -125,8 +154,13 @@ def lock_image_entry(path, *, directory):
     import win32file
 
     return win32file.CreateFile(
-        str(path), 0x80000000, 1, None, 3,
-        0x00200000 | (0x02000000 if directory else 0), None,  # OPEN_REPARSE_POINT | BACKUP_SEMANTICS
+        str(path),
+        0x80000000,
+        1,
+        None,
+        3,
+        0x00200000 | (0x02000000 if directory else 0),
+        None,  # OPEN_REPARSE_POINT | BACKUP_SEMANTICS
     )
 
 
@@ -143,9 +177,13 @@ def _job_name(profile_name):
 
 def _create_profile(name):
     output = C.c_void_p()
-    create = _call("userenv", "CreateAppContainerProfile", W.LONG,
-                   (W.LPCWSTR, W.LPCWSTR, W.LPCWSTR, C.c_void_p, W.DWORD, C.POINTER(C.c_void_p)))
-    status = create(name, name, "AVEN closed evaluation", None, 0, C.byref(output)) & 0xffffffff
+    create = _call(
+        "userenv",
+        "CreateAppContainerProfile",
+        W.LONG,
+        (W.LPCWSTR, W.LPCWSTR, W.LPCWSTR, C.c_void_p, W.DWORD, C.POINTER(C.c_void_p)),
+    )
+    status = create(name, name, "AVEN closed evaluation", None, 0, C.byref(output)) & 0xFFFFFFFF
     if status == 0x800700B7:  # HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)
         raise SandboxError("job_identity_conflict")
     if status != 0:
@@ -155,7 +193,7 @@ def _create_profile(name):
 
 def _delete_profile(name):
     delete = _call("userenv", "DeleteAppContainerProfile", W.LONG, (W.LPCWSTR,))
-    if delete(name) & 0xffffffff not in (0, 0x80070002, 0x80070490):
+    if delete(name) & 0xFFFFFFFF not in (0, 0x80070002, 0x80070490):
         raise SandboxError("profile_cleanup_unconfirmed")
 
 
@@ -172,14 +210,29 @@ def _sid_text(sid):
 @contextmanager
 def _attributes(*entries):
     size = C.c_size_t()
-    init = _kernel("InitializeProcThreadAttributeList", W.BOOL, C.c_void_p,
-                   W.DWORD, W.DWORD, C.POINTER(C.c_size_t))
+    init = _kernel(
+        "InitializeProcThreadAttributeList",
+        W.BOOL,
+        C.c_void_p,
+        W.DWORD,
+        W.DWORD,
+        C.POINTER(C.c_size_t),
+    )
     init(None, len(entries), 0, C.byref(size))
     buffer = C.create_string_buffer(size.value)
     _checked(init(buffer, len(entries), 0, C.byref(size)))
     try:
-        update = _kernel("UpdateProcThreadAttribute", W.BOOL, C.c_void_p, W.DWORD, C.c_size_t,
-                         C.c_void_p, C.c_size_t, C.c_void_p, C.c_void_p)
+        update = _kernel(
+            "UpdateProcThreadAttribute",
+            W.BOOL,
+            C.c_void_p,
+            W.DWORD,
+            C.c_size_t,
+            C.c_void_p,
+            C.c_size_t,
+            C.c_void_p,
+            C.c_void_p,
+        )
         for number, value in entries:
             _checked(update(buffer, 0, number, C.byref(value), C.sizeof(value), None, None))
         yield C.cast(buffer, C.c_void_p)
@@ -189,11 +242,17 @@ def _attributes(*entries):
 
 def _verify_token(process, expected_sid):
     token = W.HANDLE()
-    open_token = _call("advapi32", "OpenProcessToken", W.BOOL, (W.HANDLE, W.DWORD, C.POINTER(W.HANDLE)))
+    open_token = _call(
+        "advapi32", "OpenProcessToken", W.BOOL, (W.HANDLE, W.DWORD, C.POINTER(W.HANDLE))
+    )
     _checked(open_token(process, 0x0008, C.byref(token)))  # TOKEN_QUERY
     try:
-        get = _call("advapi32", "GetTokenInformation", W.BOOL,
-                    (W.HANDLE, C.c_int, C.c_void_p, W.DWORD, C.POINTER(W.DWORD)))
+        get = _call(
+            "advapi32",
+            "GetTokenInformation",
+            W.BOOL,
+            (W.HANDLE, C.c_int, C.c_void_p, W.DWORD, C.POINTER(W.DWORD)),
+        )
 
         def info(kind):
             size = W.DWORD()
@@ -203,9 +262,11 @@ def _verify_token(process, expected_sid):
             return buffer
 
         actual = info(31)  # TokenAppContainerSid
-        if (W.DWORD.from_buffer(info(29)).value != 1  # TokenIsAppContainer
-                or W.DWORD.from_buffer(info(30)).value != 0  # TokenCapabilities / GroupCount
-                or _sid_text(C.c_void_p.from_buffer(actual)) != _sid_text(expected_sid)):
+        if (
+            W.DWORD.from_buffer(info(29)).value != 1  # TokenIsAppContainer
+            or W.DWORD.from_buffer(info(30)).value != 0  # TokenCapabilities / GroupCount
+            or _sid_text(C.c_void_p.from_buffer(actual)) != _sid_text(expected_sid)
+        ):
             raise SandboxError("unexpected_process_token")
     finally:
         _kernel("CloseHandle", W.BOOL, W.HANDLE)(token)
@@ -219,28 +280,70 @@ def _launch(executable, args, cwd, stdin, stdout, stderr, sid, job, *, cdp, perm
         os.set_inheritable(fd, True)
     root = os.environ["SystemRoot"]
     env = {
-        "SystemRoot": root, "WINDIR": root, "PATH": str(Path(root) / "System32"),
-        "TEMP": str(cwd), "TMP": str(cwd), "USERPROFILE": str(cwd),
-        "LOCALAPPDATA": str(cwd), "APPDATA": str(cwd),
+        "SystemRoot": root,
+        "WINDIR": root,
+        "PATH": str(Path(root) / "System32"),
+        "TEMP": str(cwd),
+        "TMP": str(cwd),
+        "USERPROFILE": str(cwd),
+        "LOCALAPPDATA": str(cwd),
+        "APPDATA": str(cwd),
     }
-    block = C.create_unicode_buffer("".join(f"{k}={env[k]}\0" for k in sorted(env, key=str.upper)) + "\0")
+    block = C.create_unicode_buffer(
+        "".join(f"{k}={env[k]}\0" for k in sorted(env, key=str.upper)) + "\0"
+    )
     info = _ProcessInfo()
     if cdp:
-        args = [*args, "--remote-debugging-pipe", f"--remote-debugging-io-pipes={handles[0]},{handles[1]}"]
+        args = [
+            *args,
+            "--remote-debugging-pipe",
+            f"--remote-debugging-io-pipes={handles[0]},{handles[1]}",
+        ]
     command = C.create_unicode_buffer(list2cmdline([str(executable), *args]))
-    create = _kernel("CreateProcessW", W.BOOL, W.LPCWSTR, W.LPWSTR, C.c_void_p, C.c_void_p,
-                     W.BOOL, W.DWORD, C.c_void_p, W.LPCWSTR, C.POINTER(_StartupInfoEx),
-                     C.POINTER(_ProcessInfo))
+    create = _kernel(
+        "CreateProcessW",
+        W.BOOL,
+        W.LPCWSTR,
+        W.LPWSTR,
+        C.c_void_p,
+        C.c_void_p,
+        W.BOOL,
+        W.DWORD,
+        C.c_void_p,
+        W.LPCWSTR,
+        C.POINTER(_StartupInfoEx),
+        C.POINTER(_ProcessInfo),
+    )
     with _attributes(
-        (0x00020002, handles),   # PROC_THREAD_ATTRIBUTE_HANDLE_LIST
+        (0x00020002, handles),  # PROC_THREAD_ATTRIBUTE_HANDLE_LIST
         (0x00020009, _SecurityCapabilities(sid, None, 0, 0)),
         (0x0002000D, (W.HANDLE * 1)(int(job))),  # JOB_LIST, applied at creation
     ) as attributes:
-        startup = _StartupInfoEx(_StartupInfo(size=C.sizeof(_StartupInfoEx), flags=0x100,
-                                              stdin=handles[0], stdout=handles[1], stderr=handles[2]), attributes)
+        startup = _StartupInfoEx(
+            _StartupInfo(
+                size=C.sizeof(_StartupInfoEx),
+                flags=0x100,
+                stdin=handles[0],
+                stdout=handles[1],
+                stderr=handles[2],
+            ),
+            attributes,
+        )
         flags = 0x80000 | 0x400 | 0x4 | 0x08000000  # extended, Unicode, suspended, no window
-        _checked(create(str(executable), command, None, None, True, flags, block, str(cwd),
-                        C.byref(startup), C.byref(info)))
+        _checked(
+            create(
+                str(executable),
+                command,
+                None,
+                None,
+                True,
+                flags,
+                block,
+                str(cwd),
+                C.byref(startup),
+                C.byref(info),
+            )
+        )
     close = _kernel("CloseHandle", W.BOOL, W.HANDLE)
     try:
         _verify_token(info.process, sid)
@@ -253,7 +356,9 @@ def _launch(executable, args, cwd, stdin, stdout, stderr, sid, job, *, cdp, perm
 
 
 def _active(handle):
-    return win32job.QueryInformationJobObject(handle, win32job.JobObjectBasicAccountingInformation)["ActiveProcesses"]
+    return win32job.QueryInformationJobObject(handle, win32job.JobObjectBasicAccountingInformation)[
+        "ActiveProcesses"
+    ]
 
 
 def _stop_job(handle):
@@ -348,11 +453,17 @@ class SandboxJob:
             self.conflict = True
             raise SandboxError("job_already_exists")
         self.handle = pywintypes.HANDLE(raw)
-        limits = win32job.QueryInformationJobObject(self.handle, win32job.JobObjectExtendedLimitInformation)
-        limits["BasicLimitInformation"]["LimitFlags"] = 0x2000 | 0x200 | 0x8  # kill on close, job memory, process count
+        limits = win32job.QueryInformationJobObject(
+            self.handle, win32job.JobObjectExtendedLimitInformation
+        )
+        limits["BasicLimitInformation"]["LimitFlags"] = (
+            0x2000 | 0x200 | 0x8
+        )  # kill on close, job memory, process count
         limits["BasicLimitInformation"]["ActiveProcessLimit"] = 12
         limits["JobMemoryLimit"] = 768 * (1 << 20)
-        win32job.SetInformationJobObject(self.handle, win32job.JobObjectExtendedLimitInformation, limits)
+        win32job.SetInformationJobObject(
+            self.handle, win32job.JobObjectExtendedLimitInformation, limits
+        )
         try:
             sid = _create_profile(self.name)
         except SandboxError as exc:
@@ -369,16 +480,32 @@ class SandboxJob:
                 # host's write handle to PIPE_NOWAIT so no child can hold G
                 # waiting for its buffer to drain.
                 mode = W.DWORD(1)
-                set_mode = _kernel("SetNamedPipeHandleState", W.BOOL, W.HANDLE, C.POINTER(W.DWORD),
-                                   C.c_void_p, C.c_void_p)
+                set_mode = _kernel(
+                    "SetNamedPipeHandleState",
+                    W.BOOL,
+                    W.HANDLE,
+                    C.POINTER(W.DWORD),
+                    C.c_void_p,
+                    C.c_void_p,
+                )
                 _checked(set_mode(msvcrt.get_osfhandle(write_input), C.byref(mode), None, None))
                 read_output, write_output = os.pipe()
                 stack.callback(os.close, write_output)
                 self.output = read_output
                 stderr = os.open(os.devnull, os.O_WRONLY)
                 stack.callback(os.close, stderr)
-                _launch(executable, args, self.scratch, read_input, write_output, stderr, sid, self.handle,
-                        cdp=cdp, permit=permit or nullcontext)
+                _launch(
+                    executable,
+                    args,
+                    self.scratch,
+                    read_input,
+                    write_output,
+                    stderr,
+                    sid,
+                    self.handle,
+                    cdp=cdp,
+                    permit=permit or nullcontext,
+                )
                 if payload:
                     self.write(payload)
                 if not cdp:
@@ -395,8 +522,16 @@ class SandboxJob:
             raise SandboxError("assignment_incomplete")
 
     def read_line(self, *, timeout, limit, delimiter=b"\n", cancelled=lambda: False):
-        peek = _kernel("PeekNamedPipe", W.BOOL, W.HANDLE, C.c_void_p, W.DWORD, C.c_void_p,
-                       C.POINTER(W.DWORD), C.c_void_p)
+        peek = _kernel(
+            "PeekNamedPipe",
+            W.BOOL,
+            W.HANDLE,
+            C.c_void_p,
+            W.DWORD,
+            C.c_void_p,
+            C.POINTER(W.DWORD),
+            C.c_void_p,
+        )
         count = W.DWORD()
         handle = msvcrt.get_osfhandle(self.output)
         data = self.buffer
@@ -406,8 +541,8 @@ class SandboxJob:
                 raise SandboxError("fenced")
             end = data.find(delimiter)
             if end >= 0:
-                result = bytes(data[:end + 1])
-                del data[:end + 1]
+                result = bytes(data[: end + 1])
+                del data[: end + 1]
                 return result
             _checked(peek(handle, None, 0, None, C.byref(count), None))
             if not count.value:

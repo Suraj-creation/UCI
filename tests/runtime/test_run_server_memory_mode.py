@@ -59,15 +59,22 @@ def test_run_server_reload_remains_available_for_development(
     assert uvicorn_kwargs["reload"] is True
     assert str(tmp_path / "data") in uvicorn_kwargs["reload_excludes"]
 
+
 @pytest.mark.parametrize("workers,reload", [(2, "0"), (1, "1")])
-def test_responsibility_profile_refuses_unsupported_launcher(monkeypatch, uvicorn_kwargs, workers, reload):
+def test_responsibility_profile_refuses_unsupported_launcher(
+    monkeypatch, uvicorn_kwargs, workers, reload
+):
     from deeptutor.services import config
 
     monkeypatch.setenv("DEEPTUTOR_DEV_RELOAD", reload)
-    monkeypatch.setattr(config, "load_system_settings", lambda: {
-        "backend_workers": workers,
-        "responsibility_lifecycle": {"mode": "inspection", "profile": "evaluation-v1"},
-    })
+    monkeypatch.setattr(
+        config,
+        "load_system_settings",
+        lambda: {
+            "backend_workers": workers,
+            "responsibility_lifecycle": {"mode": "inspection", "profile": "evaluation-v1"},
+        },
+    )
     with pytest.raises(SystemExit, match="responsibility"):
         run_server.main()
     assert not uvicorn_kwargs

@@ -1,8 +1,8 @@
 """Real native auth and scoped SQLite through the six public v1 routes."""
 
-from contextlib import asynccontextmanager
 import asyncio
 import base64
+from contextlib import asynccontextmanager
 import json
 from types import SimpleNamespace
 from uuid import uuid4
@@ -18,14 +18,18 @@ PREFIX = "/api/responsibilities/v1"
 
 
 @asynccontextmanager
-async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluation", occurrence_clock=None):
+async def evaluation_http(
+    tmp_path, write_marker, monkeypatch, *, mode="evaluation", occurrence_clock=None
+):
     from deeptutor.api.routers import auth as auth_router
-    from deeptutor.api.routers import responsibilities
-    from deeptutor.api.routers import responsibility_computer
-    from deeptutor.api.routers import responsibility_effects
-    from deeptutor.api.routers import responsibility_memory
-    from deeptutor.api.routers import responsibility_occurrences
-    from deeptutor.api.routers import responsibility_u2
+    from deeptutor.api.routers import (
+        responsibilities,
+        responsibility_computer,
+        responsibility_effects,
+        responsibility_memory,
+        responsibility_occurrences,
+        responsibility_u2,
+    )
     from deeptutor.app.container import NativeResponsibilityAccess
     from deeptutor.multi_user import identity
     from deeptutor.multi_user.context import user_from_token_payload
@@ -49,6 +53,7 @@ async def evaluation_http(tmp_path, write_marker, monkeypatch, *, mode="evaluati
     if mode == "evaluation":
         write_marker([user.id for user in users])
     access = NativeResponsibilityAccess()
+
     def new_owner():
         return ResponsibilityOwner(
             tmp_path,
@@ -292,7 +297,8 @@ async def test_inspection_preserves_reads_and_rejects_new_commands(surface, tmp_
         response = await surface.client.post("commands", json=admit().model_dump(mode="json"))
         assert error(response, 503, "not_applied") == "read_only"
         mismatched = await surface.client.post(
-            "commands", json=admit().model_dump(mode="json"),
+            "commands",
+            json=admit().model_dump(mode="json"),
             headers={"X-Responsibility-Context": "wrong"},
         )
         assert error(mismatched, 403, "not_applied") == "scope_denied"
@@ -498,8 +504,11 @@ async def test_late_original_resolves_after_same_store_restart(surface, tmp_path
     await surface.owner.close()
     container = surface.app.state.application_container
     replacement = ResponsibilityOwner(
-        tmp_path, {"mode": "evaluation", "profile": "evaluation-v1"},
-        workers=1, reload=False, native_enabled=container.responsibility_access.enabled,
+        tmp_path,
+        {"mode": "evaluation", "profile": "evaluation-v1"},
+        workers=1,
+        reload=False,
+        native_enabled=container.responsibility_access.enabled,
         access=container.responsibility_access,
     )
     container.responsibility_owner = replacement
@@ -519,8 +528,13 @@ async def test_late_original_resolves_after_same_store_restart(surface, tmp_path
 async def test_reviewed_context_checked_against_authenticated_native_store(surface):
     c = surface.client
     context = (await c.get("availability")).json()
-    fields = [1, context["principal_id"], context["workspace_id"],
-              context["instance_id"], context["store_epoch"]]
+    fields = [
+        1,
+        context["principal_id"],
+        context["workspace_id"],
+        context["instance_id"],
+        context["store_epoch"],
+    ]
     assert fields[2] == ""
 
     def encode(values):
@@ -537,9 +551,13 @@ async def test_reviewed_context_checked_against_authenticated_native_store(surfa
         other[index] = different
         response = await c.get("snapshot", headers={header: encode(other)})
         assert error(response, 403, "not_applied") == "scope_denied"
-    for supplied in [[(header, value), (header, value)], [(header, value + "=")],
-                     [(header, "!" * 2049)], [(header, "%%%")],
-                     [(header, encode([True, *fields[1:]]))]]:
+    for supplied in [
+        [(header, value), (header, value)],
+        [(header, value + "=")],
+        [(header, "!" * 2049)],
+        [(header, "%%%")],
+        [(header, encode([True, *fields[1:]]))],
+    ]:
         refused = await c.get("snapshot", headers=supplied)
         assert error(refused, 403, "not_applied") == "scope_denied"
         assert value not in refused.text
@@ -562,6 +580,9 @@ async def test_reviewed_context_checked_against_authenticated_native_store(surfa
         assert error(response, 403, "unknown" if route == path else "not_applied") == "scope_denied"
     refused = await c.post("commands", json=admit().model_dump(mode="json"), headers=reviewed)
     assert error(refused, 403, "not_applied") == "scope_denied"
-    assert error(await c.get("events", params={"cursor": cut["cursor"]}), 403, "not_applied") == "scope_denied"
+    assert (
+        error(await c.get("events", params={"cursor": cut["cursor"]}), 403, "not_applied")
+        == "scope_denied"
+    )
     assert native_cut == (await c.get("snapshot")).json()
     assert (await c.get(path, headers={**surface.headers[0], **reviewed})).json() == original

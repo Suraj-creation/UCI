@@ -18,35 +18,122 @@ ROOT = Path(__file__).resolve().parents[2]
 NEW_PATH = "/api/responsibilities/v1/responsibilities/{id}/planning-handoff"
 ACCOUNTING_PATH = "/api/responsibilities/v1/responsibilities/{id}/accounting"
 NEW_COMPONENTS = {
-    "PlanningHandoffView", "HandoffParentCut", "HandoffAssignment", "HandoffAttempt",
-    "HandoffProposal", "AttemptUsage", "CheckpointSummary", "SyntheticPlan", "SyntheticTrack",
-    "PlanFixtureLimits", "TrackFixtureLimits",
+    "PlanningHandoffView",
+    "HandoffParentCut",
+    "HandoffAssignment",
+    "HandoffAttempt",
+    "HandoffProposal",
+    "AttemptUsage",
+    "CheckpointSummary",
+    "SyntheticPlan",
+    "SyntheticTrack",
+    "PlanFixtureLimits",
+    "TrackFixtureLimits",
     # Slice 3: the accounting read and its parts.
-    "ResponsibilityAccountingView", "AccountingUnitView", "AccountingAttempt", "AccountingAttemptUnit",
+    "ResponsibilityAccountingView",
+    "AccountingUnitView",
+    "AccountingAttempt",
+    "AccountingAttemptUnit",
     # Slice 4: explicitly additive public models, never private session/worker facts.
-    "ActionView", "ApprovalView", "ApproveEffect", "AttemptView", "CanonicalDocumentUpdate",
-    "CanonicalMessageSend", "CombinedAccountingView", "CombinedAttribution", "CombinedUnit", "DocumentUpdate",
-    "EffectAuditEntry", "EffectCommandEnvelope", "EffectCommandResult", "EffectDetail", "EffectTargetView",
-    "EffectsProtocolDocument", "EffectsView", "EffectActionHistory", "IntentSummary", "LookupEffect", "LookupView", "MessageSend",
-    "PermissionView", "RejectEffect", "RenewReview", "RequestIntent", "ReviseIntent", "RevokePermission", "StopOutcomeChecks",
-    "U2Artifact", "U2Assumptions", "U2Attempt", "U2Receipt", "U2RunHistory", "U2Verification", "U2View",
-    "Acknowledge", "Configure", "FakeNoticeView", "FakeTarget", "NoticeView", "OccurrenceEntry",
-    "OccurrenceEnvelope", "OccurrenceReceipt", "OccurrenceView", "PauseOccurrences", "PolicyView",
-    "PrepareFake", "ResumeOccurrences", "Revoke", "Schedule", "Signal",
-    "ArtifactReference", "ArtifactVersion", "Decide", "Delete", "MemoryEnvelope", "MemoryReceipt",
-    "MemoryRecord", "MemoryView", "NoticeReference", "Propose", "RecallQuery", "RecallResult",
-    "RetainedSource", "Review", "Withdraw",
-    "ComputerArtifact", "ComputerEnvelope", "ComputerEvent", "ComputerFill", "ComputerGenerate",
-    "ComputerReceipt", "ComputerReport", "ComputerRun", "ComputerRunControl", "ComputerStart", "ComputerView",
-    "ComputerRuntimeStatus", "ComputerRuntimeView",
+    "ActionView",
+    "ApprovalView",
+    "ApproveEffect",
+    "AttemptView",
+    "CanonicalDocumentUpdate",
+    "CanonicalMessageSend",
+    "CombinedAccountingView",
+    "CombinedAttribution",
+    "CombinedUnit",
+    "DocumentUpdate",
+    "EffectAuditEntry",
+    "EffectCommandEnvelope",
+    "EffectCommandResult",
+    "EffectDetail",
+    "EffectTargetView",
+    "EffectsProtocolDocument",
+    "EffectsView",
+    "EffectActionHistory",
+    "IntentSummary",
+    "LookupEffect",
+    "LookupView",
+    "MessageSend",
+    "PermissionView",
+    "RejectEffect",
+    "RenewReview",
+    "RequestIntent",
+    "ReviseIntent",
+    "RevokePermission",
+    "StopOutcomeChecks",
+    "U2Artifact",
+    "U2Assumptions",
+    "U2Attempt",
+    "U2Receipt",
+    "U2RunHistory",
+    "U2Verification",
+    "U2View",
+    "Acknowledge",
+    "Configure",
+    "FakeNoticeView",
+    "FakeTarget",
+    "NoticeView",
+    "OccurrenceEntry",
+    "OccurrenceEnvelope",
+    "OccurrenceReceipt",
+    "OccurrenceView",
+    "PauseOccurrences",
+    "PolicyView",
+    "PrepareFake",
+    "ResumeOccurrences",
+    "Revoke",
+    "Schedule",
+    "Signal",
+    "ArtifactReference",
+    "ArtifactVersion",
+    "Decide",
+    "Delete",
+    "MemoryEnvelope",
+    "MemoryReceipt",
+    "MemoryRecord",
+    "MemoryView",
+    "NoticeReference",
+    "Propose",
+    "RecallQuery",
+    "RecallResult",
+    "RetainedSource",
+    "Review",
+    "Withdraw",
+    "ComputerArtifact",
+    "ComputerEnvelope",
+    "ComputerEvent",
+    "ComputerFill",
+    "ComputerGenerate",
+    "ComputerReceipt",
+    "ComputerReport",
+    "ComputerRun",
+    "ComputerRunControl",
+    "ComputerStart",
+    "ComputerView",
+    "ComputerRuntimeStatus",
+    "ComputerRuntimeView",
 }
 EFFECT_PATHS = {
-    "/api/responsibilities/v1/responsibilities/{id}/" + suffix for suffix in (
-        "effects", "effects/{intent_id}", "effect-commands", "effect-commands/{command_id}")
+    "/api/responsibilities/v1/responsibilities/{id}/" + suffix
+    for suffix in (
+        "effects",
+        "effects/{intent_id}",
+        "effect-commands",
+        "effect-commands/{command_id}",
+    )
 }
 U2_PATHS = {
     "/api/responsibilities/v1/responsibilities/{responsibility_id}/u2" + suffix
-    for suffix in ("", "/commands", "/commands/{command_id}", "/{run_id}", "/{run_id}/artifacts/{filename}")
+    for suffix in (
+        "",
+        "/commands",
+        "/commands/{command_id}",
+        "/{run_id}",
+        "/{run_id}/artifacts/{filename}",
+    )
 }
 OCCURRENCE_PATHS = {
     "/api/responsibilities/v1/responsibilities/{responsibility_id}/occurrences" + suffix
@@ -57,9 +144,16 @@ MEMORY_PATHS = {
     for suffix in ("", "/commands", "/commands/{command_id}", "/recall")
 }
 COMPUTER_PATH = "/api/responsibilities/v1/responsibilities/{responsibility_id}/computer"
-COMPUTER_PATHS = {COMPUTER_PATH + suffix for suffix in (
-    "", "/runtime", "/commands", "/commands/{command_id}", "/runs/{run_id}/artifact",
-)}
+COMPUTER_PATHS = {
+    COMPUTER_PATH + suffix
+    for suffix in (
+        "",
+        "/runtime",
+        "/commands",
+        "/commands/{command_id}",
+        "/runs/{run_id}/artifact",
+    )
+}
 BASELINE_COMPUTER_READ = "aba480aff81198954495ffaf12cd3235546793f67cd170282d6429b5ed64ab81"
 BASELINE_COMPUTER_VIEW = "1443536322ed9319244431ebe643c9bba63a79b2fef8ee2077cdefdbdd672685"
 # SHA-256 of canonical JSON of the committed pre-Slice-2 openapi.json (566 paths,
@@ -93,7 +187,9 @@ def store_writer(home, *, handoff):
     return write
 
 
-_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|u_[0-9a-f]{32}|\b[0-9a-f]{64}\b")
+_UUID = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|u_[0-9a-f]{32}|\b[0-9a-f]{64}\b"
+)
 _TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)")
 
 
@@ -121,6 +217,7 @@ def normalise(transcript):
     def token(kind):
         def replace(match):
             return tokens.setdefault(match.group(0), f"<{kind}{len(tokens)}>")
+
         return replace
 
     result = []
@@ -138,17 +235,26 @@ async def scripted(surface):
 
     async def call(method, path, **kwargs):
         response = await getattr(c, method)(path, **kwargs)
-        headers = {k: response.headers.get(k) for k in (
-            "content-type", "cache-control", "x-responsibility-duplicate", "www-authenticate")}
+        headers = {
+            k: response.headers.get(k)
+            for k in (
+                "content-type",
+                "cache-control",
+                "x-responsibility-duplicate",
+                "www-authenticate",
+            )
+        }
         transcript.append((response.status_code, headers, response.text))
         return response
 
     def control(record, operation, **extra):
         command = dict(
-            operation=operation, responsibility_id=record["responsibility_id"],
+            operation=operation,
+            responsibility_id=record["responsibility_id"],
             expected_record_version=record["record_version"],
             expected_scope_version=record["scope_version"],
-            expected_control_version=record["control_version"], **extra,
+            expected_control_version=record["control_version"],
+            **extra,
         )
         return {"protocol_version": "1.0", "command_id": str(uuid4()), "command": command}
 
@@ -157,11 +263,30 @@ async def scripted(surface):
     item = admit().model_dump(mode="json")
     record = (await call("post", "commands", json=item)).json()["record"]
     await call("post", "commands", json=item)
-    await call("post", "commands", json={**item, "command": {**item["command"], "request_id": str(uuid4())}})
+    await call(
+        "post",
+        "commands",
+        json={**item, "command": {**item["command"], "request_id": str(uuid4())}},
+    )
     await call("post", "commands", json=control({**record, "record_version": 9}, "pause"))
-    for operation, extra in (("pause", {}), ("resume", {}), ("revise", {"scope": dict(
-            title="Revised", outcome="Other", completion_criteria=["Two"], execution_policy="tracking_only")})):
-        record = (await call("post", "commands", json=control(record, operation, **extra))).json()["record"]
+    for operation, extra in (
+        ("pause", {}),
+        ("resume", {}),
+        (
+            "revise",
+            {
+                "scope": dict(
+                    title="Revised",
+                    outcome="Other",
+                    completion_criteria=["Two"],
+                    execution_policy="tracking_only",
+                )
+            },
+        ),
+    ):
+        record = (await call("post", "commands", json=control(record, operation, **extra))).json()[
+            "record"
+        ]
     await call("get", "snapshot")
     rid = record["responsibility_id"]
     await call("get", f"responsibilities/{rid}", params={"history_limit": 2})
@@ -182,7 +307,9 @@ async def scripted(surface):
 
 
 @pytest.mark.asyncio
-async def test_existing_slice1_responses_byte_compatible_on_v2_store(tmp_path, monkeypatch, require_qualified_storage):
+async def test_existing_slice1_responses_byte_compatible_on_v2_store(
+    tmp_path, monkeypatch, require_qualified_storage
+):
     from deeptutor.services.responsibility.ledger import inspect_sqlite_runtime
 
     runtime = inspect_sqlite_runtime()
@@ -191,7 +318,9 @@ async def test_existing_slice1_responses_byte_compatible_on_v2_store(tmp_path, m
     for name, handoff in (("v1", False), ("v2", True)):
         home = tmp_path / name
         home.mkdir()
-        async with evaluation_http(home, store_writer(home, handoff=handoff), monkeypatch) as surface:
+        async with evaluation_http(
+            home, store_writer(home, handoff=handoff), monkeypatch
+        ) as surface:
             assert surface.owner.handoff_enabled is handoff
             transcripts[name] = await scripted(surface)
             if handoff:
@@ -217,7 +346,9 @@ def test_openapi_existing_paths_and_components_unchanged():
         schemas = document["components"]["schemas"]
         assert canonical_digest(document["paths"][COMPUTER_PATH]) == BASELINE_COMPUTER_READ
         assert canonical_digest(schemas["ComputerView"]) == BASELINE_COMPUTER_VIEW
-        assert {NEW_PATH, ACCOUNTING_PATH} <= document["paths"].keys() and NEW_COMPONENTS <= schemas.keys()
+        assert {NEW_PATH, ACCOUNTING_PATH} <= document[
+            "paths"
+        ].keys() and NEW_COMPONENTS <= schemas.keys()
         for path, operation_id, view in (
             (NEW_PATH, "responsibility_v1_planning_handoff_get", "PlanningHandoffView"),
             (ACCOUNTING_PATH, "responsibility_v1_accounting_get", "ResponsibilityAccountingView"),
@@ -226,8 +357,13 @@ def test_openapi_existing_paths_and_components_unchanged():
             assert operation["operationId"] == operation_id
             response_schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
             if path == ACCOUNTING_PATH:
-                assert response_schema == {"anyOf": [{"$ref": "#/components/schemas/ResponsibilityAccountingView"},
-                    {"$ref": "#/components/schemas/CombinedAccountingView"}], "title": "Response Responsibility V1 Accounting Get"}
+                assert response_schema == {
+                    "anyOf": [
+                        {"$ref": "#/components/schemas/ResponsibilityAccountingView"},
+                        {"$ref": "#/components/schemas/CombinedAccountingView"},
+                    ],
+                    "title": "Response Responsibility V1 Accounting Get",
+                }
             else:
                 assert response_schema["$ref"].endswith("/" + view)
             del document["paths"][path]
@@ -247,7 +383,9 @@ def test_protocol_document_schema_unchanged():
 
     schemas = rendered_openapi()["components"]["schemas"]
     assert canonical_digest(schemas["ResponsibilityProtocolDocument"]) == BASELINE_PROTOCOL
-    assert not NEW_COMPONENTS & set(json.dumps(ResponsibilityProtocolDocument.model_json_schema()).split('"'))
+    assert not NEW_COMPONENTS & set(
+        json.dumps(ResponsibilityProtocolDocument.model_json_schema()).split('"')
+    )
 
 
 def test_turn_protocol_bytes_unchanged():

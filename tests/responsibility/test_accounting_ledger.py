@@ -17,7 +17,14 @@ from deeptutor.services.responsibility.accounting_models import PayerResolution
 from deeptutor.services.responsibility.handoff import payload_digest
 from deeptutor.services.responsibility.handoff_models import CheckedWorker, WorkerCommandEnvelope
 from tests.responsibility.test_handoff_ledger import (
-    LIMITS, V1_DDL_SHA256, Env, admit, checkpoint_env, control, plan_for, sql,
+    LIMITS,
+    V1_DDL_SHA256,
+    Env,
+    admit,
+    checkpoint_env,
+    control,
+    plan_for,
+    sql,
 )
 
 # Captured from the unmodified Slice 2 ledger before any Slice 3 edit:
@@ -25,9 +32,16 @@ from tests.responsibility.test_handoff_ledger import (
 V2_DDL_SHA256 = "b31b59ed9e7b8b7b35982b1c583279b86060151fbbc7d6b142c234bcf2798440"
 V3_DDL_SHA256 = "e57e24580ae3c2e317018d4a97efe14307d588f2fcecab39159073d03373688b"
 ACCOUNTING_TABLES = (
-    "accounting_binding", "accounting_payers", "accounting_payer_members", "parent_allowances",
-    "accounting_reservations", "accounting_legs", "fixture_reports", "accounting_settlements",
-    "accounting_late_evidence", "accounting_overruns",
+    "accounting_binding",
+    "accounting_payers",
+    "accounting_payer_members",
+    "parent_allowances",
+    "accounting_reservations",
+    "accounting_legs",
+    "fixture_reports",
+    "accounting_settlements",
+    "accounting_late_evidence",
+    "accounting_overruns",
 )
 STATE_TABLES = (*ACCOUNTING_TABLES, "planning_attempts", "handoff_usage")
 
@@ -43,26 +57,38 @@ def uid():
 @dataclass(frozen=True)
 class Binding:
     """Stand-in for config.AccountingBinding (T3): the file digest and validated terms."""
+
     digest: str
     terms: object
 
 
 def payer(payer_id, *members, open_attempts=1, fixture_units=48):
-    return {"payer_id": payer_id, "member_account_ids": list(members),
-            "ceilings": {"open_attempts": open_attempts, "fixture_units": fixture_units}}
+    return {
+        "payer_id": payer_id,
+        "member_account_ids": list(members),
+        "ceilings": {"open_attempts": open_attempts, "fixture_units": fixture_units},
+    }
 
 
 class AccEnv(Env):
     """A level 3 store with the accepted S3-D3 numbers and the given payers."""
 
-    def __init__(self, tmp_path, payers=(payer("p_shared", "u_alice", "u_bob"), payer("p_solo", "u_carol"))):
+    def __init__(
+        self, tmp_path, payers=(payer("p_shared", "u_alice", "u_bob"), payer("p_solo", "u_carol"))
+    ):
         tmp_path.mkdir(parents=True, exist_ok=True)
         super().__init__(tmp_path)
         data = {
-            "profile": "evaluation-v1-accounting", "store_id": self.store_id,
-            "instance_id": self.authority.instance_id, "registration_digest": self.registration.digest,
-            "parent": {"attempts": 4, "checkpoint_bytes": 1048576, "fixture_units": 40,
-                       "fixture_units_recovery_reserve": 8},
+            "profile": "evaluation-v1-accounting",
+            "store_id": self.store_id,
+            "instance_id": self.authority.instance_id,
+            "registration_digest": self.registration.digest,
+            "parent": {
+                "attempts": 4,
+                "checkpoint_bytes": 1048576,
+                "fixture_units": 40,
+                "fixture_units_recovery_reserve": 8,
+            },
             "attempt": {"attempts": 1, "checkpoint_bytes": 278528, "fixture_units": 16},
             "payers": list(payers),
         }
@@ -86,7 +112,9 @@ class AccEnv(Env):
         return result.record, aid
 
     def claim(self, ledger, worker, aid, account, command_id=None, **kwargs):
-        return ledger.worker_execute(worker, w_env("claim", aid, command_id), payer=self.resolve(account), **kwargs)
+        return ledger.worker_execute(
+            worker, w_env("claim", aid, command_id), payer=self.resolve(account), **kwargs
+        )
 
 
 @pytest.fixture
@@ -109,14 +137,26 @@ def aenv(tmp_path, require_qualified_storage):
 
 
 def w_env(operation, assignment_id, command_id=None, **fields):
-    return WorkerCommandEnvelope(protocol_version="1.1", command_id=command_id or uid(),
-                                 command=dict(operation=operation, assignment_id=assignment_id, **fields))
+    return WorkerCommandEnvelope(
+        protocol_version="1.1",
+        command_id=command_id or uid(),
+        command=dict(operation=operation, assignment_id=assignment_id, **fields),
+    )
 
 
 def w_checkpoint(aid, attempt_no, fence, seq, units, payload=None, command_id=None):
     payload = {"step": seq} if payload is None else payload
-    return w_env("checkpoint", aid, command_id, attempt_no=attempt_no, fence=fence, seq=seq,
-                 payload=payload, digest=payload_digest(payload), fixture_units=units)
+    return w_env(
+        "checkpoint",
+        aid,
+        command_id,
+        attempt_no=attempt_no,
+        fence=fence,
+        seq=seq,
+        payload=payload,
+        digest=payload_digest(payload),
+        fixture_units=units,
+    )
 
 
 def w_release(aid, attempt_no, fence, units):
@@ -124,8 +164,16 @@ def w_release(aid, attempt_no, fence, units):
 
 
 def w_propose(aid, attempt_no, fence, seq, plan, units):
-    return w_env("propose_plan", aid, attempt_no=attempt_no, fence=fence, seq=seq, plan=plan,
-                 digest=payload_digest(plan), fixture_units=units)
+    return w_env(
+        "propose_plan",
+        aid,
+        attempt_no=attempt_no,
+        fence=fence,
+        seq=seq,
+        plan=plan,
+        digest=payload_digest(plan),
+        fixture_units=units,
+    )
 
 
 def verified(ledger):
@@ -140,8 +188,17 @@ def state(ledger):
 
 
 def parent_row(ledger, record):
-    row = sql(ledger, "SELECT attempts_settled,attempts_reserved,checkpoint_bytes_settled,checkpoint_bytes_reserved,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,overrun_count,settlements,worker_closed_settlements,late_evidence_count FROM parent_allowances WHERE responsibility_id=?", (record.responsibility_id,))[0]
-    return {"attempts": row[0:2], "checkpoint_bytes": row[2:4], "fixture_units": row[4:7], "counts": row[7:]}
+    row = sql(
+        ledger,
+        "SELECT attempts_settled,attempts_reserved,checkpoint_bytes_settled,checkpoint_bytes_reserved,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,overrun_count,settlements,worker_closed_settlements,late_evidence_count FROM parent_allowances WHERE responsibility_id=?",
+        (record.responsibility_id,),
+    )[0]
+    return {
+        "attempts": row[0:2],
+        "checkpoint_bytes": row[2:4],
+        "fixture_units": row[4:7],
+        "counts": row[7:],
+    }
 
 
 def fixture(ledger, record):
@@ -149,11 +206,22 @@ def fixture(ledger, record):
 
 
 def payer_row(ledger, payer_id):
-    return sql(ledger, "SELECT open_attempts_in_use,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,overrun_count,settlements,worker_closed_settlements,late_evidence_count FROM accounting_payers WHERE payer_id=?", (payer_id,))[0]
+    return sql(
+        ledger,
+        "SELECT open_attempts_in_use,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,overrun_count,settlements,worker_closed_settlements,late_evidence_count FROM accounting_payers WHERE payer_id=?",
+        (payer_id,),
+    )[0]
 
 
 def legs(ledger, aid, attempt_no):
-    return {row[0]: row[1:] for row in sql(ledger, "SELECT unit,reserved,consumed,settled,held_unknown,released,state FROM accounting_legs WHERE assignment_id=? AND attempt_no=?", (aid, attempt_no))}
+    return {
+        row[0]: row[1:]
+        for row in sql(
+            ledger,
+            "SELECT unit,reserved,consumed,settled,held_unknown,released,state FROM accounting_legs WHERE assignment_id=? AND attempt_no=?",
+            (aid, attempt_no),
+        )
+    }
 
 
 def outcome(reply):
@@ -192,14 +260,20 @@ def test_level_ddl_hashes_pinned_and_each_level_extends_the_previous():
         joined = "\n".join([m._META_SQL, *m._schema_statements(level)])
         assert hashlib.sha256(joined.encode()).hexdigest() == pinned
     assert two[: len(one)] == one and three[: len(two)] == two
-    assert three[len(two):] == m._accounting_statements()
+    assert three[len(two) :] == m._accounting_statements()
     assert m._anchor_statements(1) == []
     assert m._anchor_statements(2) == m._registration_statements()
-    assert m._anchor_statements(3) == [*m._registration_statements(), *m._accounting_anchor_statements()]
+    assert m._anchor_statements(3) == [
+        *m._registration_statements(),
+        *m._accounting_anchor_statements(),
+    ]
     assert set(m._accounting_anchor_statements()) <= set(m._accounting_statements())
     # Additive only: tables, triggers and unique indexes, all STRICT tables.
-    for statement in three[len(two):]:
-        assert re.match(r"CREATE (TABLE \w+ \(.*\) STRICT$|TRIGGER \w+ |UNIQUE INDEX \w+ )", " ".join(statement.split()))
+    for statement in three[len(two) :]:
+        assert re.match(
+            r"CREATE (TABLE \w+ \(.*\) STRICT$|TRIGGER \w+ |UNIQUE INDEX \w+ )",
+            " ".join(statement.split()),
+        )
     # An unknown level refuses; it never yields another level's schema.
     for level in (0, 9, "3", 2.0, True, None):
         with pytest.raises(ValueError):
@@ -218,8 +292,7 @@ def test_computer_ddl_is_pinned_and_updates_only_the_shared_accounting_views():
         assert hashlib.sha256("\n".join([m._META_SQL, *ddl]).encode()).hexdigest() == pinned
     changed = [sql.split()[2] for sql in seven if sql not in eight]
     assert changed == ["effect_combined_parents", "effect_combined_payers"]
-    assert eight[len(seven):] == m.computer_statements()
-
+    assert eight[len(seven) :] == m.computer_statements()
 
 
 # Reservation at claim
@@ -227,10 +300,13 @@ def test_computer_ddl_is_pinned_and_updates_only_the_shared_accounting_views():
 
 def test_three_leg_reservation_commits_all_or_nothing(aenv, monkeypatch):
     names = ("over", "tries", "bytes", "units", "unknown", "spent", "held")
-    env = aenv(payers=[
-        *(payer(f"p_{name}", f"u_{name}") for name in names),
-        payer("p_slot", "u_slot1", "u_slot2"), payer("p_fault", "u_fault"),
-    ])
+    env = aenv(
+        payers=[
+            *(payer(f"p_{name}", f"u_{name}") for name in names),
+            payer("p_slot", "u_slot1", "u_slot2"),
+            payer("p_fault", "u_fault"),
+        ]
+    )
     ledger = env.make()
     worker = env.hello(ledger)
 
@@ -241,21 +317,35 @@ def test_three_leg_reservation_commits_all_or_nothing(aenv, monkeypatch):
             reply = ledger.worker_execute(worker, w_checkpoint(aid, number, fence, seq, 0, payload))
             assert outcome(reply) == ("applied", "checkpoint_recorded")
         if close == "release":
-            assert outcome(ledger.worker_execute(worker, w_release(aid, number, fence, units))) == ("applied", "released")
+            assert outcome(ledger.worker_execute(worker, w_release(aid, number, fence, units))) == (
+                "applied",
+                "released",
+            )
         else:
-            assert outcome(ledger.worker_execute(worker, w_checkpoint(aid, number, fence, 1, units))) == ("applied", "checkpoint_recorded")
+            assert outcome(
+                ledger.worker_execute(worker, w_checkpoint(aid, number, fence, 1, units))
+            ) == ("applied", "checkpoint_recorded")
             ledger.sweep_expired(frozenset({(aid, number)}))
         verified(ledger)
 
     def revise(record, account):
-        result = ledger.execute(env.actor(ledger, principal=account), control(record, "revise")).result
-        return result.record, sql(ledger, "SELECT assignment_id FROM planning_assignments WHERE responsibility_id=? AND scope_version=2", (record.responsibility_id,))[0][0]
+        result = ledger.execute(
+            env.actor(ledger, principal=account), control(record, "revise")
+        ).result
+        return result.record, sql(
+            ledger,
+            "SELECT assignment_id FROM planning_assignments WHERE responsibility_id=? AND scope_version=2",
+            (record.responsibility_id,),
+        )[0][0]
 
     refusals = []
     # Overrun recorded.
     record, aid = env.parent(ledger, "u_over")
     env.claim(ledger, worker, aid, "u_over")
-    assert outcome(ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 17)))[1] == "overrun_recorded"
+    assert (
+        outcome(ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 17)))[1]
+        == "overrun_recorded"
+    )
     refusals.append(("u_over", aid, "parent_overrun_recorded"))
     # Four tries on one parent across a revision (three is the per-assignment cap).
     record, aid = env.parent(ledger, "u_tries")
@@ -303,13 +393,26 @@ def test_three_leg_reservation_commits_all_or_nothing(aenv, monkeypatch):
     assert [reason for *_, reason in refusals] == list(acc().CLAIM_REFUSALS)
     for account, aid, reason in refusals:
         before = state(ledger)
-        assignment_before = sql(ledger, "SELECT status,fence,attempt_count FROM planning_assignments WHERE assignment_id=?", (aid,))
+        assignment_before = sql(
+            ledger,
+            "SELECT status,fence,attempt_count FROM planning_assignments WHERE assignment_id=?",
+            (aid,),
+        )
         reply = env.claim(ledger, worker, aid, account)
         assert outcome(reply) == ("rejected", reason) and reply.result.attempt_no is None
         after = state(ledger)
         # A durable receipt and nothing else: no attempt, no leg, no aggregate change.
-        assert {k: v for k, v in after.items() if k != "handoff_usage"} == {k: v for k, v in before.items() if k != "handoff_usage"}
-        assert sql(ledger, "SELECT status,fence,attempt_count FROM planning_assignments WHERE assignment_id=?", (aid,)) == assignment_before
+        assert {k: v for k, v in after.items() if k != "handoff_usage"} == {
+            k: v for k, v in before.items() if k != "handoff_usage"
+        }
+        assert (
+            sql(
+                ledger,
+                "SELECT status,fence,attempt_count FROM planning_assignments WHERE assignment_id=?",
+                (aid,),
+            )
+            == assignment_before
+        )
         assert assignment_before[0][0] == "queued"
         assert ledger.worker_result("w_one", reply.result.command_id).reason == reason
         # Discovery never offers a parent the claim would refuse.
@@ -331,11 +434,16 @@ def test_three_leg_reservation_commits_all_or_nothing(aenv, monkeypatch):
     verified(ledger)
 
 
-def test_simultaneous_reservations_under_a_three_slot_payer_conserve_every_ceiling(aenv, monkeypatch):
+def test_simultaneous_reservations_under_a_three_slot_payer_conserve_every_ceiling(
+    aenv, monkeypatch
+):
     env = aenv(payers=[payer("p_wide", "u_alice", "u_bob", open_attempts=3)])
     ledger = env.make()
     worker = env.hello(ledger)
-    parents = [env.parent(ledger, account) for account in ("u_alice", "u_alice", "u_alice", "u_bob", "u_bob")]
+    parents = [
+        env.parent(ledger, account)
+        for account in ("u_alice", "u_alice", "u_alice", "u_bob", "u_bob")
+    ]
     accounts = ("u_alice", "u_alice", "u_alice", "u_bob", "u_bob")
     first_command = uid()
     first = env.claim(ledger, worker, parents[0][1], "u_alice", first_command)
@@ -353,17 +461,25 @@ def test_simultaneous_reservations_under_a_three_slot_payer_conserve_every_ceili
     assert payer_row(ledger, "p_wide")[:4] == (3, 0, 48, 0)
     verified(ledger)
     for (_, aid), account in zip(parents[3:], accounts[3:]):
-        assert outcome(env.claim(ledger, worker, aid, account)) == ("rejected", "payer_open_attempts_in_use")
+        assert outcome(env.claim(ledger, worker, aid, account)) == (
+            "rejected",
+            "payer_open_attempts_in_use",
+        )
     # Replaying claim 1's command id returns the original receipt and reserves nothing.
     reserved = state(ledger)
     replay = env.claim(ledger, worker, parents[0][1], "u_alice", first_command)
-    assert replay.duplicate and replay.result.model_copy(update={"duplicate": False, "released_scope": None, "prior_checkpoints": ()}) == first.result.model_copy(update={"released_scope": None, "prior_checkpoints": ()})
+    assert replay.duplicate and replay.result.model_copy(
+        update={"duplicate": False, "released_scope": None, "prior_checkpoints": ()}
+    ) == first.result.model_copy(update={"released_scope": None, "prior_checkpoints": ()})
     assert state(ledger) == reserved
     # Attempt 1 lapses without a report: its 16 stay counted as unknown, the slot frees.
     ledger.sweep_expired(frozenset({(parents[0][1], 1)}))
     assert payer_row(ledger, "p_wide")[:4] == (2, 0, 32, 16)
     assert fixture(ledger, parents[0][0]) == (0, 0, 16)
-    assert outcome(env.claim(ledger, worker, parents[3][1], "u_bob")) == ("rejected", "payer_fixture_units_held_unknown")
+    assert outcome(env.claim(ledger, worker, parents[3][1], "u_bob")) == (
+        "rejected",
+        "payer_fixture_units_held_unknown",
+    )
     for record, _ in parents:
         totals = parent_row(ledger, record)
         assert sum(totals["fixture_units"]) <= 32 and sum(totals["attempts"]) <= 4
@@ -374,14 +490,21 @@ def test_simultaneous_reservations_under_a_three_slot_payer_conserve_every_ceili
 
 
 @pytest.mark.parametrize("full", ["global", "worker"])
-@pytest.mark.parametrize("report,expected_reason,added_rows", [
-    ("overrun", "overrun_recorded", 4),
-    ("late", "attempt_closed", 2),
-    ("out_of_range", "fixture_report_out_of_range", 3),
-])
-def test_bounded_accounting_evidence_survives_full_handoff_storage(aenv, full, report, expected_reason, added_rows):
+@pytest.mark.parametrize(
+    "report,expected_reason,added_rows",
+    [
+        ("overrun", "overrun_recorded", 4),
+        ("late", "attempt_closed", 2),
+        ("out_of_range", "fixture_report_out_of_range", 3),
+    ],
+)
+def test_bounded_accounting_evidence_survives_full_handoff_storage(
+    aenv, full, report, expected_reason, added_rows
+):
     env = aenv()
-    env.registration = replace(env.registration, limits=replace(env.registration.limits, handoff_bytes=16384))
+    env.registration = replace(
+        env.registration, limits=replace(env.registration.limits, handoff_bytes=16384)
+    )
     ledger = env.make(range_limit=40)
     worker = env.hello(ledger)
     record, aid = env.parent(ledger, "u_alice")
@@ -406,18 +529,35 @@ def test_bounded_accounting_evidence_survives_full_handoff_storage(aenv, full, r
     before = sql(ledger, "SELECT payload_bytes,row_count FROM handoff_usage")[0]
     with pytest.raises(env.m.LedgerError, match="handoff_capacity_exhausted"):
         env.claim(ledger, worker, uid(), "u_alice")
-    command = w_release(aid, 1, 1, 2) if report == "late" else w_checkpoint(aid, 1, 1, 1, 20 if report == "overrun" else 41)
+    command = (
+        w_release(aid, 1, 1, 2)
+        if report == "late"
+        else w_checkpoint(aid, 1, 1, 1, 20 if report == "overrun" else 41)
+    )
     result = ledger.worker_execute(worker, command)
     assert outcome(result) == ("rejected", expected_reason)
-    assert fixture(ledger, record) == {"overrun": (20, 0, 0), "late": (2, 0, 0), "out_of_range": (0, 0, 0)}[report]
-    assert sql(ledger, "SELECT status,close_basis FROM planning_attempts WHERE assignment_id=?", (aid,)) == [
-        ("interrupted", "lease_expired_fenced") if report == "late" else ("failed", "proposal_rejected")
+    assert (
+        fixture(ledger, record)
+        == {"overrun": (20, 0, 0), "late": (2, 0, 0), "out_of_range": (0, 0, 0)}[report]
+    )
+    assert sql(
+        ledger, "SELECT status,close_basis FROM planning_attempts WHERE assignment_id=?", (aid,)
+    ) == [
+        ("interrupted", "lease_expired_fenced")
+        if report == "late"
+        else ("failed", "proposal_rejected")
     ]
     after = sql(ledger, "SELECT payload_bytes,row_count FROM handoff_usage")[0]
-    receipt_bytes = sql(ledger, "SELECT length(CAST(result_json AS BLOB)) FROM worker_receipts WHERE command_id=?", (command.command_id,))[0][0]
+    receipt_bytes = sql(
+        ledger,
+        "SELECT length(CAST(result_json AS BLOB)) FROM worker_receipts WHERE command_id=?",
+        (command.command_id,),
+    )[0][0]
     assert after == (before[0] + receipt_bytes, before[1] + added_rows)
     if report != "late":
-        assert sql(ledger, "SELECT reserved,reported,in_arithmetic FROM accounting_overruns") == [(16, 20 if report == "overrun" else 41, int(report == "overrun"))]
+        assert sql(ledger, "SELECT reserved,reported,in_arithmetic FROM accounting_overruns") == [
+            (16, 20 if report == "overrun" else 41, int(report == "overrun"))
+        ]
     verified(ledger)
     snapshot = state(ledger)
     assert ledger.worker_execute(worker, command).duplicate
@@ -437,15 +577,29 @@ def test_worker_closed_attempt_releases_only_beyond_its_highest_report(aenv):
     worker = env.hello(ledger)
     record, aid = env.parent(ledger, "u_alice")
     env.claim(ledger, worker, aid, "u_alice")
-    assert outcome(ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 1))) == ("applied", "checkpoint_recorded")
-    assert outcome(ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 2, 2))) == ("applied", "checkpoint_recorded")
+    assert outcome(ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 1))) == (
+        "applied",
+        "checkpoint_recorded",
+    )
+    assert outcome(ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 2, 2))) == (
+        "applied",
+        "checkpoint_recorded",
+    )
     refused = ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 3, 3, scale(16385)))
     assert outcome(refused) == ("rejected", "checkpoint_too_large")
     assert legs(ledger, aid, 1)["fixture_units"][:2] == (16, 3)
     released = ledger.worker_execute(worker, w_release(aid, 1, 1, 3))
     assert outcome(released) == ("applied", "released")
-    reports = sql(ledger, "SELECT report_no,reported,operation,applied FROM fixture_reports ORDER BY report_no")
-    assert reports == [(1, 1, "checkpoint", 1), (2, 2, "checkpoint", 1), (3, 3, "checkpoint", 0), (4, 3, "release", 1)]
+    reports = sql(
+        ledger,
+        "SELECT report_no,reported,operation,applied FROM fixture_reports ORDER BY report_no",
+    )
+    assert reports == [
+        (1, 1, "checkpoint", 1),
+        (2, 2, "checkpoint", 1),
+        (3, 3, "checkpoint", 0),
+        (4, 3, "release", 1),
+    ]
     nbytes = sql(ledger, "SELECT checkpoint_bytes FROM planning_attempts")[0][0]
     assert legs(ledger, aid, 1) == {
         "attempts": (1, 1, 1, 0, 0, "settled"),
@@ -453,9 +607,13 @@ def test_worker_closed_attempt_releases_only_beyond_its_highest_report(aenv):
         "fixture_units": (16, 3, 3, 0, 13, "settled"),
         "open_attempts": (1, 0, 0, 0, 1, "settled"),
     }
-    assert sql(ledger, "SELECT close_basis,evidence FROM accounting_settlements") == [("worker_released", "worker_closed")]
+    assert sql(ledger, "SELECT close_basis,evidence FROM accounting_settlements") == [
+        ("worker_released", "worker_closed")
+    ]
     assert parent_row(ledger, record) == {
-        "attempts": (1, 0), "checkpoint_bytes": (nbytes, 0), "fixture_units": (3, 0, 0),
+        "attempts": (1, 0),
+        "checkpoint_bytes": (nbytes, 0),
+        "fixture_units": (3, 0, 0),
         "counts": (0, 1, 1, 0),
     }
     assert payer_row(ledger, "p_shared") == (0, 3, 0, 0, 0, 1, 1, 0)
@@ -495,17 +653,30 @@ def test_report_above_reservation_closes_the_attempt_and_parent_without_clipping
     env.claim(ledger, worker, aid, "u_alice")
     over = ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 17))
     assert outcome(over) == ("rejected", "overrun_recorded")
-    assert over.result.closure.model_dump() == {"attempt_no": 1, "close_basis": "proposal_rejected", "fence": 2}
+    assert over.result.closure.model_dump() == {
+        "attempt_no": 1,
+        "close_basis": "proposal_rejected",
+        "fence": 2,
+    }
     assert over.closed == frozenset({(aid, 1)})
-    assert sql(ledger, "SELECT status,close_basis,checkpoint_count FROM planning_attempts") == [("failed", "proposal_rejected", 0)]
-    assert sql(ledger, "SELECT reserved,reported,in_arithmetic FROM accounting_overruns") == [(16, 17, 1)]
+    assert sql(ledger, "SELECT status,close_basis,checkpoint_count FROM planning_attempts") == [
+        ("failed", "proposal_rejected", 0)
+    ]
+    assert sql(ledger, "SELECT reserved,reported,in_arithmetic FROM accounting_overruns") == [
+        (16, 17, 1)
+    ]
     assert legs(ledger, aid, 1)["fixture_units"] == (16, 17, 17, 0, 0, "settled")
     assert fixture(ledger, record) == (17, 0, 0) and parent_row(ledger, record)["counts"][0] == 1
     assert payer_row(ledger, "p_shared")[:5] == (0, 17, 0, 0, 1)
     verified(ledger)
     # The parent is closed to new work; the assignment itself is still queued.
-    assert sql(ledger, "SELECT status FROM planning_assignments WHERE assignment_id=?", (aid,)) == [("queued",)]
-    assert outcome(env.claim(ledger, worker, aid, "u_alice")) == ("rejected", "parent_overrun_recorded")
+    assert sql(ledger, "SELECT status FROM planning_assignments WHERE assignment_id=?", (aid,)) == [
+        ("queued",)
+    ]
+    assert outcome(env.claim(ledger, worker, aid, "u_alice")) == (
+        "rejected",
+        "parent_overrun_recorded",
+    )
     assert aid not in {row[0] for row in ledger.discover_candidates(100)}
     # The payer carries the actual amount; another member's parent still fits (17 + 16 <= 48).
     _, other = env.parent(ledger, "u_bob")
@@ -514,14 +685,25 @@ def test_report_above_reservation_closes_the_attempt_and_parent_without_clipping
     # A report whose arithmetic would leave the range is receipted, never an UPDATE failure.
     second, aid2 = env.parent(ledger, "u_carol")
     env.claim(ledger, worker, aid2, "u_carol")
-    out = ledger.worker_execute(worker, w_checkpoint(aid2, 1, 1, 1, 2 ** 53 - 1))
+    out = ledger.worker_execute(worker, w_checkpoint(aid2, 1, 1, 1, 2**53 - 1))
     assert outcome(out) == ("rejected", "fixture_report_out_of_range")
-    assert ledger.worker_result("w_one", out.result.command_id).reason == "fixture_report_out_of_range"
-    assert sql(ledger, "SELECT reported,in_arithmetic FROM accounting_overruns WHERE assignment_id=?", (aid2,)) == [(2 ** 53 - 1, 0)]
+    assert (
+        ledger.worker_result("w_one", out.result.command_id).reason == "fixture_report_out_of_range"
+    )
+    assert sql(
+        ledger,
+        "SELECT reported,in_arithmetic FROM accounting_overruns WHERE assignment_id=?",
+        (aid2,),
+    ) == [(2**53 - 1, 0)]
     assert legs(ledger, aid2, 1)["fixture_units"] == (16, 0, 0, 0, 16, "settled")
     assert fixture(ledger, second) == (0, 0, 0) and parent_row(ledger, second)["counts"][0] == 1
-    assert sql(ledger, "SELECT count(*) FROM fixture_reports WHERE assignment_id=?", (aid2,)) == [(0,)]
-    assert outcome(env.claim(ledger, worker, aid2, "u_carol")) == ("rejected", "parent_overrun_recorded")
+    assert sql(ledger, "SELECT count(*) FROM fixture_reports WHERE assignment_id=?", (aid2,)) == [
+        (0,)
+    ]
+    assert outcome(env.claim(ledger, worker, aid2, "u_carol")) == (
+        "rejected",
+        "parent_overrun_recorded",
+    )
     verified(ledger)
 
 
@@ -534,11 +716,16 @@ def test_payer_check_still_protects_unspent_units_after_an_overrun(aenv):
     ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 20))
     # Four recorded excess units cannot disable the CHECK on all subsequent units.
     with pytest.raises(sqlite3.IntegrityError):
-        sql(ledger, "UPDATE accounting_payers SET fixture_units_reserved=33,revision=revision+1 WHERE payer_id='p_shared'")
+        sql(
+            ledger,
+            "UPDATE accounting_payers SET fixture_units_reserved=33,revision=revision+1 WHERE payer_id='p_shared'",
+        )
     _, other = env.parent(ledger, "u_bob")
     assert outcome(env.claim(ledger, worker, other, "u_bob")) == ("applied", "claimed")
     assert payer_row(ledger, "p_shared")[:4] == (1, 20, 16, 0)
-    assert sql(ledger, "SELECT fixture_units_overrun FROM accounting_payers WHERE payer_id='p_shared'") == [(4,)]
+    assert sql(
+        ledger, "SELECT fixture_units_overrun FROM accounting_payers WHERE payer_id='p_shared'"
+    ) == [(4,)]
     verified(ledger)
 
 
@@ -567,13 +754,23 @@ def test_every_closure_path_settles_once_in_the_closing_transaction(aenv, monkey
     if path == "owner_restart":
         ledger = env.restart(ledger)
     actions = {
-        "proposal_passes": lambda: ledger.worker_execute(worker, w_propose(aid, 1, 1, 2, plan_for(accepted), 2)),
+        "proposal_passes": lambda: ledger.worker_execute(
+            worker, w_propose(aid, 1, 1, 2, plan_for(accepted), 2)
+        ),
         "release": lambda: ledger.worker_execute(worker, w_release(aid, 1, 1, 2)),
-        "proposal_rejected": lambda: ledger.worker_execute(worker, w_propose(aid, 1, 1, 2, plan_for(accepted, scope_version=9), 2)),
+        "proposal_rejected": lambda: ledger.worker_execute(
+            worker, w_propose(aid, 1, 1, 2, plan_for(accepted, scope_version=9), 2)
+        ),
         "sweep": lambda: ledger.sweep_expired(frozenset({(aid, 1)})),
-        "lapse_found_by_command": lambda: ledger.worker_execute(other, w_release(aid, 1, 1, 0), expired=frozenset({(aid, 1)})),
-        "account_denied": lambda: ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 2, 2), account_denied=True),
-        "owner_control": lambda: ledger.execute(env.actor(ledger, principal="u_alice"), control(record, "pause")),
+        "lapse_found_by_command": lambda: ledger.worker_execute(
+            other, w_release(aid, 1, 1, 0), expired=frozenset({(aid, 1)})
+        ),
+        "account_denied": lambda: ledger.worker_execute(
+            worker, w_checkpoint(aid, 1, 1, 2, 2), account_denied=True
+        ),
+        "owner_control": lambda: ledger.execute(
+            env.actor(ledger, principal="u_alice"), control(record, "pause")
+        ),
         "owner_restart": lambda: ledger.close_restart_attempts(ledger.owner_incarnation),
     }
     # A fault after the settlement row rolls the status change back with it.
@@ -587,13 +784,18 @@ def test_every_closure_path_settles_once_in_the_closing_transaction(aenv, monkey
     actions[path]()
     basis, evidence, held = CLOSURES[path]
     assert sql(ledger, "SELECT close_basis FROM planning_attempts") == [(basis,)]
-    assert sql(ledger, "SELECT close_basis,evidence FROM accounting_settlements") == [(basis, evidence)]
+    assert sql(ledger, "SELECT close_basis,evidence FROM accounting_settlements") == [
+        (basis, evidence)
+    ]
     assert sql(ledger, "SELECT state FROM accounting_reservations") == [("settled",)]
     report = 2
     found = legs(ledger, aid, 1)
     assert found["fixture_units"] == (16, report, report, held, 16 - report - held, "settled")
     assert found["attempts"][2:5] == (1, 0, 0) and found["open_attempts"][2:5] == (0, 0, 1)
-    assert found["checkpoint_bytes"][3] == 0 and found["checkpoint_bytes"][2] == found["checkpoint_bytes"][1] > 0
+    assert (
+        found["checkpoint_bytes"][3] == 0
+        and found["checkpoint_bytes"][2] == found["checkpoint_bytes"][1] > 0
+    )
     assert fixture(ledger, record) == (report, 0, held)
     assert parent_row(ledger, record)["counts"] == (0, 1, int(evidence == "worker_closed"), 0)
     assert payer_row(ledger, "p_shared")[:4] == (0, report, 0, held)
@@ -618,29 +820,49 @@ def test_original_instance_report_after_owner_closure_settles_uncertain_once(aen
     env.claim(ledger, worker, aid, "u_alice")
     ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 1))
     ledger.execute(actor, control(record, "pause"))
-    assert fixture(ledger, record) == (1, 0, 15) and payer_row(ledger, "p_shared")[1:4] == (1, 0, 15)
+    assert fixture(ledger, record) == (1, 0, 15) and payer_row(ledger, "p_shared")[1:4] == (
+        1,
+        0,
+        15,
+    )
     # Another worker naming the same attempt and fence is no evidence for it.
-    assert outcome(ledger.worker_execute(other, w_release(aid, 1, 1, 3))) == ("rejected", "attempt_closed")
-    assert fixture(ledger, record) == (1, 0, 15) and not sql(ledger, "SELECT * FROM accounting_late_evidence")
+    assert outcome(ledger.worker_execute(other, w_release(aid, 1, 1, 3))) == (
+        "rejected",
+        "attempt_closed",
+    )
+    assert fixture(ledger, record) == (1, 0, 15) and not sql(
+        ledger, "SELECT * FROM accounting_late_evidence"
+    )
     # The live worker's next step is refused, yet its count settles the unknown once.
     late = ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 2, 2))
     assert outcome(late) == ("rejected", "attempt_closed") and late.result.closure is None
     assert legs(ledger, aid, 1)["fixture_units"] == (16, 2, 2, 0, 14, "settled")
-    assert sql(ledger, "SELECT worker_id,reported,kind,released FROM accounting_late_evidence") == [("w_one", 2, "evidence", 14)]
+    assert sql(ledger, "SELECT worker_id,reported,kind,released FROM accounting_late_evidence") == [
+        ("w_one", 2, "evidence", 14)
+    ]
     assert fixture(ledger, record) == (2, 0, 0) and parent_row(ledger, record)["counts"][3] == 1
     assert payer_row(ledger, "p_shared")[1:4] == (2, 0, 0) and payer_row(ledger, "p_shared")[7] == 1
-    assert sql(ledger, "SELECT status,close_basis,fence FROM planning_attempts") == [("cancelled", "owner_control", 1)]
+    assert sql(ledger, "SELECT status,close_basis,fence FROM planning_attempts") == [
+        ("cancelled", "owner_control", 1)
+    ]
     verified(ledger)
     settled = state(ledger)
     # A second report from it changes nothing.
-    assert outcome(ledger.worker_execute(worker, w_release(aid, 1, 1, 5))) == ("rejected", "attempt_closed")
-    assert {k: v for k, v in state(ledger).items() if k != "handoff_usage"} == {k: v for k, v in settled.items() if k != "handoff_usage"}
+    assert outcome(ledger.worker_execute(worker, w_release(aid, 1, 1, 5))) == (
+        "rejected",
+        "attempt_closed",
+    )
+    assert {k: v for k, v in state(ledger).items() if k != "handoff_usage"} == {
+        k: v for k, v in settled.items() if k != "handoff_usage"
+    }
 
     # A lapse found by the worker's own slow checkpoint settles in that same transaction.
     second, aid2 = env.parent(ledger, "u_carol")
     env.claim(ledger, worker, aid2, "u_carol")
     ledger.worker_execute(worker, w_checkpoint(aid2, 1, 1, 1, 1))
-    slow = ledger.worker_execute(worker, w_checkpoint(aid2, 1, 1, 2, 3), expired=frozenset({(aid2, 1)}))
+    slow = ledger.worker_execute(
+        worker, w_checkpoint(aid2, 1, 1, 2, 3), expired=frozenset({(aid2, 1)})
+    )
     assert outcome(slow) == ("rejected", "lease_expired")
     assert legs(ledger, aid2, 1)["fixture_units"] == (16, 3, 3, 0, 13, "settled")
     assert fixture(ledger, second) == (3, 0, 0)
@@ -654,10 +876,15 @@ def test_original_instance_report_after_owner_closure_settles_uncertain_once(aen
     assert fixture(ledger, third) == (1, 0, 15)
     ledger.worker_execute(worker, w_checkpoint(aid3, 1, 1, 2, 20))
     assert legs(ledger, aid3, 1)["fixture_units"] == (16, 20, 20, 0, 0, "settled")
-    assert sql(ledger, "SELECT kind,released FROM accounting_late_evidence WHERE assignment_id=?", (aid3,)) == [("overrun", 0)]
+    assert sql(
+        ledger, "SELECT kind,released FROM accounting_late_evidence WHERE assignment_id=?", (aid3,)
+    ) == [("overrun", 0)]
     assert sql(ledger, "SELECT reported,in_arithmetic FROM accounting_overruns") == [(20, 1)]
     assert fixture(ledger, third) == (20, 0, 0) and parent_row(ledger, third)["counts"][0] == 1
-    assert outcome(env.claim(ledger, worker, aid3, "u_carol")) == ("rejected", "parent_overrun_recorded")
+    assert outcome(env.claim(ledger, worker, aid3, "u_carol")) == (
+        "rejected",
+        "parent_overrun_recorded",
+    )
     verified(ledger)
 
     # After a restart the original instance is retired and can never report.
@@ -668,7 +895,9 @@ def test_original_instance_report_after_owner_closure_settles_uncertain_once(aen
     ledger = env.restart(ledger)
     ledger.close_restart_attempts(ledger.owner_incarnation)
     assert fixture(ledger, fourth) == (1, 0, 15)
-    retired = CheckedWorker(**{**worker.model_dump(), "owner_incarnation": ledger.owner_incarnation})
+    retired = CheckedWorker(
+        **{**worker.model_dump(), "owner_incarnation": ledger.owner_incarnation}
+    )
     with pytest.raises(env.m.LedgerError) as caught:
         ledger.worker_execute(retired, w_checkpoint(aid4, 1, 1, 2, 2))
     assert caught.value.code in {"stale_incarnation", "stale_instance"}
@@ -687,19 +916,38 @@ def test_forward_claim_cannot_use_protected_recovery_reserve(aenv):
         env.claim(ledger, worker, aid, "u_alice")
         ledger.worker_execute(worker, w_checkpoint(aid, number, fence, 1, 8))
         ledger.worker_execute(worker, w_release(aid, number, fence, 8))
-    assert sql(ledger, "SELECT status,blocked_reason FROM planning_assignments") == [("blocked", "attempt_limit_reached")]
+    assert sql(ledger, "SELECT status,blocked_reason FROM planning_assignments") == [
+        ("blocked", "attempt_limit_reached")
+    ]
     assert fixture(ledger, record) == (24, 0, 0)
     revised = ledger.execute(actor, control(record, "revise")).result.record
-    (aid2,) = [row[0] for row in sql(ledger, "SELECT assignment_id FROM planning_assignments WHERE scope_version=2")]
+    (aid2,) = [
+        row[0]
+        for row in sql(
+            ledger, "SELECT assignment_id FROM planning_assignments WHERE scope_version=2"
+        )
+    ]
     # 24 + 16 fits the 40 allowance but not the 32 forward capacity: the 8 stay protected.
     before = state(ledger)
-    assert outcome(env.claim(ledger, worker, aid2, "u_alice")) == ("rejected", "parent_fixture_units_exhausted")
-    assert {k: v for k, v in state(ledger).items() if k != "handoff_usage"} == {k: v for k, v in before.items() if k != "handoff_usage"}
-    assert sql(ledger, "SELECT fixture_units_allowance,fixture_units_recovery_reserve,revision FROM parent_allowances") == [(40, 8, 7)]
+    assert outcome(env.claim(ledger, worker, aid2, "u_alice")) == (
+        "rejected",
+        "parent_fixture_units_exhausted",
+    )
+    assert {k: v for k, v in state(ledger).items() if k != "handoff_usage"} == {
+        k: v for k, v in before.items() if k != "handoff_usage"
+    }
+    assert sql(
+        ledger,
+        "SELECT fixture_units_allowance,fixture_units_recovery_reserve,revision FROM parent_allowances",
+    ) == [(40, 8, 7)]
     assert revised.scope_version == 2
     view = ledger.responsibility_accounting(actor, record.responsibility_id)
-    assert [(u.unit, u.used, u.in_use_now, u.uncertain, u.set_aside_for_recovery, u.remaining) for u in view.units] == [
-        ("attempts", 3, 0, 0, 0, 1), ("checkpoint_bytes", view.units[1].used, 0, 0, 0, 1048576 - view.units[1].used),
+    assert [
+        (u.unit, u.used, u.in_use_now, u.uncertain, u.set_aside_for_recovery, u.remaining)
+        for u in view.units
+    ] == [
+        ("attempts", 3, 0, 0, 0, 1),
+        ("checkpoint_bytes", view.units[1].used, 0, 0, 0, 1048576 - view.units[1].used),
         ("fixture_units", 24, 0, 0, 8, 8),
     ]
     assert view.waiting == ("test_units_used_up",) and view.constraint == "own_allowance"
@@ -715,9 +963,14 @@ def test_account_without_single_payer_cannot_claim(aenv):
     _, both_aid = env.parent(ledger, "u_both")
     _, alice_aid = env.parent(ledger, "u_alice")
     before = state(ledger)
-    assert outcome(env.claim(ledger, worker, none_aid, "u_none")) == ("rejected", "payer_unresolved")
+    assert outcome(env.claim(ledger, worker, none_aid, "u_none")) == (
+        "rejected",
+        "payer_unresolved",
+    )
     assert outcome(env.claim(ledger, worker, both_aid, "u_both")) == ("rejected", "payer_ambiguous")
-    assert {k: v for k, v in state(ledger).items() if k != "handoff_usage"} == {k: v for k, v in before.items() if k != "handoff_usage"}
+    assert {k: v for k, v in state(ledger).items() if k != "handoff_usage"} == {
+        k: v for k, v in before.items() if k != "handoff_usage"
+    }
     assert [row[0] for row in ledger.discover_candidates(100)] == [alice_aid]
     # The owner's resolution must agree with the store's pin: a disagreement is integrity, not a refusal.
     command_id = uid()
@@ -729,7 +982,14 @@ def test_account_without_single_payer_cannot_claim(aenv):
     with pytest.raises(ValueError):
         ledger.worker_execute(worker, w_env("claim", alice_aid))
     verified(ledger)
-    view = ledger.responsibility_accounting(env.actor(ledger, principal="u_both"), sql(ledger, "SELECT responsibility_id FROM planning_assignments WHERE assignment_id=?", (both_aid,))[0][0])
+    view = ledger.responsibility_accounting(
+        env.actor(ledger, principal="u_both"),
+        sql(
+            ledger,
+            "SELECT responsibility_id FROM planning_assignments WHERE assignment_id=?",
+            (both_aid,),
+        )[0][0],
+    )
     assert (view.waiting, view.constraint) == (("more_than_one_payer",), "setup")
 
 
@@ -766,14 +1026,18 @@ def test_open_refuses_store_with_tampered_aggregate(aenv):
         level2.make(handoff=None, initialize=False)
 
 
-@pytest.mark.parametrize("tamper", ["report_applied", "report_operation", "report_receipt", "range_closure"])
+@pytest.mark.parametrize(
+    "tamper", ["report_applied", "report_operation", "report_receipt", "range_closure"]
+)
 def test_open_reconciles_reports_and_overrun_closure_with_their_receipts(aenv, tamper):
     env = aenv()
     ledger = env.make(range_limit=40)
     worker = env.hello(ledger)
     _, aid = env.parent(ledger, "u_alice")
     env.claim(ledger, worker, aid, "u_alice")
-    ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 41 if tamper == "range_closure" else 1))
+    ledger.worker_execute(
+        worker, w_checkpoint(aid, 1, 1, 1, 41 if tamper == "range_closure" else 1)
+    )
     ledger.close()
     env.make(initialize=False, range_limit=40).close()  # unchanged control opens
     changes = {
@@ -819,20 +1083,32 @@ def test_worker_can_only_report_on_its_own_attempt_at_its_store_protocol(aenv):
         ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 1, 4, command_id=command.command_id))
     # A lower report is refused with a receipt; no accounting row; the attempt stays open.
     reports = sql(ledger, "SELECT * FROM fixture_reports")
-    assert outcome(ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 2, 2))) == ("rejected", "fixture_report_regressed")
+    assert outcome(ledger.worker_execute(worker, w_checkpoint(aid, 1, 1, 2, 2))) == (
+        "rejected",
+        "fixture_report_regressed",
+    )
     assert sql(ledger, "SELECT * FROM fixture_reports") == reports
     assert sql(ledger, "SELECT status FROM planning_attempts") == [("open",)]
     # Another worker, or a re-registered instance of the same worker, cannot report for it.
-    assert outcome(ledger.worker_execute(other, w_checkpoint(aid, 1, 1, 2, 9))) == ("rejected", "stale_fence")
+    assert outcome(ledger.worker_execute(other, w_checkpoint(aid, 1, 1, 2, 9))) == (
+        "rejected",
+        "stale_fence",
+    )
     renewed = env.hello(ledger)
-    assert outcome(ledger.worker_execute(renewed, w_release(aid, 1, 1, 9))) == ("rejected", "stale_fence")
+    assert outcome(ledger.worker_execute(renewed, w_release(aid, 1, 1, 9))) == (
+        "rejected",
+        "stale_fence",
+    )
     assert legs(ledger, aid, 1)["fixture_units"][:2] == (16, 3)
     assert sql(ledger, "SELECT reported FROM fixture_reports") == [(3,)]
     verified(ledger)
     # Re-helloing the same worker id cannot resolve an owner-closed attempt either.
     ledger.sweep_expired(frozenset({(aid, 1)}))
     newest = env.hello(ledger)
-    assert outcome(ledger.worker_execute(newest, w_release(aid, 1, 1, 9))) == ("rejected", "attempt_closed")
+    assert outcome(ledger.worker_execute(newest, w_release(aid, 1, 1, 9))) == (
+        "rejected",
+        "attempt_closed",
+    )
     assert fixture(ledger, record) == (3, 0, 13)
     assert not sql(ledger, "SELECT * FROM accounting_late_evidence")
     verified(ledger)
@@ -848,4 +1124,6 @@ def test_worker_can_only_report_on_its_own_attempt_at_its_store_protocol(aenv):
         plain.worker_execute(w2, checkpoint_env(aid2, 1, 1, 1), payer=env.resolve("u_alice"))
     with pytest.raises(level2.m.LedgerError, match="accounting_unsupported"):
         plain.responsibility_accounting(level2.actor(plain), record.responsibility_id)
-    assert not {row[0] for row in sql(plain, "SELECT name FROM sqlite_master")} & set(ACCOUNTING_TABLES)
+    assert not {row[0] for row in sql(plain, "SELECT name FROM sqlite_master")} & set(
+        ACCOUNTING_TABLES
+    )

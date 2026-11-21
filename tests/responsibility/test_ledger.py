@@ -1131,6 +1131,7 @@ def test_schema_ddl_failure_is_atomic_and_identity_retry_is_explicit(
     assert ledger.snapshot(actor).records == ()
     assert sql(ledger, "PRAGMA user_version")[0][0] == 1
 
+
 def test_open_cleanup_transfers_live_handle_for_same_thread_confirmed_retry(factory, monkeypatch):
     m = module()
     make, actor, _, _ = factory
@@ -1138,16 +1139,20 @@ def test_open_cleanup_transfers_live_handle_for_same_thread_confirmed_retry(fact
     ready.close()
     original_connect = m.sqlite3.connect
     closer_threads = []
+
     class FailFirstClose(m.sqlite3.Connection):
         def close(self):
             closer_threads.append(threading.get_ident())
             if len(closer_threads) == 1:
                 raise OSError("close not confirmed")
             super().close()
+
     def connect(*args, **kwargs):
         return original_connect(*args, **kwargs, factory=FailFirstClose)
+
     def validation_fails(self):
         raise m.LedgerError("incompatible_schema")
+
     with monkeypatch.context() as patch:
         patch.setattr(m.sqlite3, "connect", connect)
         patch.setattr(m.SQLiteLedger, "_settings", validation_fails)
@@ -1161,4 +1166,3 @@ def test_open_cleanup_transfers_live_handle_for_same_thread_confirmed_retry(fact
         stranded.close()
     assert closer_threads == [threading.get_ident()] * 2
     assert not make(initialize=False).is_terminal()
-

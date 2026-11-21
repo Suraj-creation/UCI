@@ -44,7 +44,10 @@ def test_body_limit_and_transfer_encoding():
 
 def test_plain_text_transport_does_not_interpolate_html_or_code():
     payload = '</pre><script>throw new Error("executed")</script>\n'
-    assert probe._read_document(200, "text/html; charset=utf-8", "identity", BytesIO(payload.encode())) == payload
+    assert (
+        probe._read_document(200, "text/html; charset=utf-8", "identity", BytesIO(payload.encode()))
+        == payload
+    )
 
 
 def test_live_probe_supervises_the_worker_without_ambient_client_options(monkeypatch):

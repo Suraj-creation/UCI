@@ -113,28 +113,57 @@ def test_exported_schema_preserves_turn_and_covers_stream_only_events():
     occurrence_path = prefix + "/responsibilities/{responsibility_id}/occurrences"
     for suffix, method in (("", "get"), ("/commands", "post"), ("/commands/{command_id}", "get")):
         operation = openapi["paths"][occurrence_path + suffix][method]
-        reviewed = next(parameter for parameter in operation["parameters"]
-                        if parameter["name"] == "X-Responsibility-Context")
+        reviewed = next(
+            parameter
+            for parameter in operation["parameters"]
+            if parameter["name"] == "X-Responsibility-Context"
+        )
         assert reviewed["required"] is True
     memory_path = prefix + "/responsibilities/{responsibility_id}/memory"
-    for suffix, method in (("", "get"), ("/commands", "post"), ("/commands/{command_id}", "get"), ("/recall", "post")):
+    for suffix, method in (
+        ("", "get"),
+        ("/commands", "post"),
+        ("/commands/{command_id}", "get"),
+        ("/recall", "post"),
+    ):
         operation = openapi["paths"][memory_path + suffix][method]
-        assert next(parameter for parameter in operation["parameters"]
-                    if parameter["name"] == "X-Responsibility-Context")["required"] is True
-    u2_history = openapi["paths"][prefix + "/responsibilities/{responsibility_id}/u2/{run_id}"]["get"]
+        assert (
+            next(
+                parameter
+                for parameter in operation["parameters"]
+                if parameter["name"] == "X-Responsibility-Context"
+            )["required"]
+            is True
+        )
+    u2_history = openapi["paths"][prefix + "/responsibilities/{responsibility_id}/u2/{run_id}"][
+        "get"
+    ]
     computer_path = prefix + "/responsibilities/{responsibility_id}/computer"
-    for suffix, method in (("", "get"), ("/runtime", "get"), ("/commands", "post"), ("/commands/{command_id}", "get"),
-                           ("/runs/{run_id}/artifact", "get")):
+    for suffix, method in (
+        ("", "get"),
+        ("/runtime", "get"),
+        ("/commands", "post"),
+        ("/commands/{command_id}", "get"),
+        ("/runs/{run_id}/artifact", "get"),
+    ):
         operation = openapi["paths"][computer_path + suffix][method]
-        assert next(parameter for parameter in operation["parameters"]
-                    if parameter["name"] == "X-Responsibility-Context")["required"] is True
+        assert (
+            next(
+                parameter
+                for parameter in operation["parameters"]
+                if parameter["name"] == "X-Responsibility-Context"
+            )["required"]
+            is True
+        )
     runtime_read = openapi["paths"][computer_path + "/runtime"]["get"]
     assert runtime_read["responses"]["200"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/ComputerRuntimeView",
     }
     reviewed = next(p for p in u2_history["parameters"] if p["name"] == "X-Responsibility-Context")
     assert reviewed["required"] and reviewed["in"] == "header"
-    assert u2_history["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith("/U2RunHistory")
+    assert u2_history["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith(
+        "/U2RunHistory"
+    )
     detail = openapi["paths"][prefix + "/responsibilities/{id}"]["get"]
     history_limit = next(p["schema"] for p in detail["parameters"] if p["name"] == "history_limit")
     assert (history_limit["minimum"], history_limit["maximum"]) == (1, 100)
@@ -177,7 +206,11 @@ def test_evaluation_private_next_project_preserves_concurrent_edit(tmp_path, mon
     version.write_text('__version__ = "fixture"')
     monkeypatch.setattr(runner, "WEB", web)
     monkeypatch.setattr(runner, "ROOT", tmp_path)
-    monkeypatch.setattr(runner, "project_files", lambda env: [Path("next-env.d.ts"), Path("tsconfig.json"), include_tool])
+    monkeypatch.setattr(
+        runner,
+        "project_files",
+        lambda env: [Path("next-env.d.ts"), Path("tsconfig.json"), include_tool],
+    )
     with runner.fresh_home() as home:
         with pytest.raises(RuntimeError, match="changed"):
             with runner.next_inputs(runner.environment(home)) as (project, _):
@@ -191,6 +224,7 @@ def test_evaluation_waits_for_actual_backend_after_launcher_failure():
     from scripts import verify_responsibility_slice as runner
 
     waits = []
+
     class Process:
         def __init__(self, name, code):
             self.name, self.code = name, code
@@ -224,8 +258,13 @@ child.unref();
         try:
             failure = "identification cut" if label == "test" else "forced process cleanup"
             with pytest.raises(RuntimeError, match=failure):
-                with runner.process_tree([runner.node_binary(), "-e", script, pid_file],
-                        runner.environment(home), home / "job.log", label, home) as (launcher, job):
+                with runner.process_tree(
+                    [runner.node_binary(), "-e", script, pid_file],
+                    runner.environment(home),
+                    home / "job.log",
+                    label,
+                    home,
+                ) as (launcher, job):
                     assert launcher.wait(timeout=10) == 0
                     pid = int(pid_file.read_text())
                     if job is not None:

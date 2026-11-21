@@ -29,9 +29,11 @@ def _xml(raw):
 
 def validate_capabilities(raw):
     capabilities = _xml(raw)
-    if capabilities.tag != "capabilities" or capabilities.find(
-        "./guest[os_type='hvm']/arch[@name='x86_64']/domain[@type='kvm']"
-    ) is None:
+    if (
+        capabilities.tag != "capabilities"
+        or capabilities.find("./guest[os_type='hvm']/arch[@name='x86_64']/domain[@type='kvm']")
+        is None
+    ):
         raise PreflightError("libvirt does not advertise x86_64 KVM")
     if not any(model.text == "selinux" for model in capabilities.findall("./host/secmodel/model")):
         raise PreflightError("libvirt does not advertise SELinux")
@@ -44,45 +46,77 @@ def _bounded_decimal(value, ceiling):
 def validate_running_domain(raw, domain_id, image):
     """Check active XML for the disconnected, read-only bring-up guest."""
     domain = _xml(raw)
-    if (domain.tag != "domain" or domain.get("type") != "kvm"
-            or not _bounded_decimal(domain.get("id", ""), 999999999)
-            or domain.findtext("uuid") != domain_id
-            or domain.findtext("os/type[@arch='x86_64']") != "hvm"):
+    if (
+        domain.tag != "domain"
+        or domain.get("type") != "kvm"
+        or not _bounded_decimal(domain.get("id", ""), 999999999)
+        or domain.findtext("uuid") != domain_id
+        or domain.findtext("os/type[@arch='x86_64']") != "hvm"
+    ):
         raise PreflightError("expected the named active x86_64 KVM guest")
     if any(element.tag.startswith("{") for element in domain.iter()):
         raise PreflightError("custom domain XML namespaces are outside the preflight policy")
-    if any(domain.find(f"os/{name}") is not None for name in ("kernel", "initrd", "loader", "nvram")):
+    if any(
+        domain.find(f"os/{name}") is not None for name in ("kernel", "initrd", "loader", "nvram")
+    ):
         raise PreflightError("separate host boot inputs are outside the preflight policy")
-    if (domain.find("maxMemory") is not None or not _bounded_decimal(domain.findtext("vcpu", ""), 2)
-            or not _bounded_decimal(domain.findtext("memory[@unit='KiB']", ""), 2 * 1024 * 1024)):
+    if (
+        domain.find("maxMemory") is not None
+        or not _bounded_decimal(domain.findtext("vcpu", ""), 2)
+        or not _bounded_decimal(domain.findtext("memory[@unit='KiB']", ""), 2 * 1024 * 1024)
+    ):
         raise PreflightError("guest exceeds or does not declare the vCPU and memory limits")
 
     security = domain.find("seclabel[@model='selinux'][@type='dynamic'][@relabel='yes']")
-    process = re.fullmatch(r"[^:]+:[^:]+:svirt_t:(s0:c[0-9]+,c[0-9]+)",
-                           security.findtext("label", "") if security is not None else "")
-    if process is None or not re.fullmatch(r"[^:]+:[^:]+:svirt_image_t:" + re.escape(process[1]),
-                                           security.findtext("imagelabel", "")):
+    process = re.fullmatch(
+        r"[^:]+:[^:]+:svirt_t:(s0:c[0-9]+,c[0-9]+)",
+        security.findtext("label", "") if security is not None else "",
+    )
+    if process is None or not re.fullmatch(
+        r"[^:]+:[^:]+:svirt_image_t:" + re.escape(process[1]), security.findtext("imagelabel", "")
+    ):
         raise PreflightError("matching dynamic sVirt process and image labels are required")
 
     devices = domain.find("devices")
-    allowed = {"disk", "controller", "input", "video", "memballoon", "console", "serial", "emulator"}
+    allowed = {
+        "disk",
+        "controller",
+        "input",
+        "video",
+        "memballoon",
+        "console",
+        "serial",
+        "emulator",
+    }
     if devices is None or any(device.tag not in allowed for device in devices):
         raise PreflightError("guest has devices outside the disconnected preflight policy")
-    if any(device.get("type") != "pty" for device in devices if device.tag in {"console", "serial"}):
+    if any(
+        device.get("type") != "pty" for device in devices if device.tag in {"console", "serial"}
+    ):
         raise PreflightError("only host-local PTY consoles are allowed")
-    if any(device.get("type") not in {"mouse", "keyboard", "tablet"} or device.find("source") is not None
-           for device in devices.findall("input")):
+    if any(
+        device.get("type") not in {"mouse", "keyboard", "tablet"}
+        or device.find("source") is not None
+        for device in devices.findall("input")
+    ):
         raise PreflightError("host input passthrough is outside the preflight policy")
     disks = devices.findall("disk")
     if len(disks) != 1:
         raise PreflightError("exactly one read-only boot disk is required")
     disk = disks[0]
     source = disk.find("source")
-    if (disk.get("type") != "file" or disk.get("device") != "disk"
-            or disk.find("driver[@name='qemu'][@type='raw']") is None or disk.find("readonly") is None
-            or source is None or source.get("file") != image or source.attrib.keys() - {"file", "index"}
-            or len(source) or any(child.tag in {"dataStore", "mirror", "shareable"} for child in disk)
-            or any(child.attrib or len(child) for child in disk.findall("backingStore"))):
+    if (
+        disk.get("type") != "file"
+        or disk.get("device") != "disk"
+        or disk.find("driver[@name='qemu'][@type='raw']") is None
+        or disk.find("readonly") is None
+        or source is None
+        or source.get("file") != image
+        or source.attrib.keys() - {"file", "index"}
+        or len(source)
+        or any(child.tag in {"dataStore", "mirror", "shareable"} for child in disk)
+        or any(child.attrib or len(child) for child in disk.findall("backingStore"))
+    ):
         raise PreflightError("boot disk differs from the pinned read-only raw image")
 
 
@@ -99,7 +133,10 @@ def verify_image(path, expected):
 def _inspect(virsh, *arguments):
     result = subprocess.run(
         [virsh, "--readonly", "--connect", "qemu:///system", *arguments],
-        env={"PATH": os.defpath, "LC_ALL": "C"}, capture_output=True, timeout=10, check=False,
+        env={"PATH": os.defpath, "LC_ALL": "C"},
+        capture_output=True,
+        timeout=10,
+        check=False,
     )
     if result.returncode:
         raise PreflightError("cannot read the requested local libvirt state")
@@ -125,8 +162,12 @@ def check_host():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path)
-    parser.add_argument("--sha256", required=True, help="Expected checksum from a verified image manifest.")
-    parser.add_argument("--domain", type=UUID, help="Inspect the active disconnected guest with this UUID.")
+    parser.add_argument(
+        "--sha256", required=True, help="Expected checksum from a verified image manifest."
+    )
+    parser.add_argument(
+        "--domain", type=UUID, help="Inspect the active disconnected guest with this UUID."
+    )
     args = parser.parse_args()
     try:
         virsh = check_host()
@@ -135,7 +176,9 @@ def main():
             domain_id = str(args.domain)
             if _inspect(virsh, "domstate", domain_id).strip() != b"running":
                 raise PreflightError("the named guest is not running")
-            validate_running_domain(_inspect(virsh, "dumpxml", domain_id), domain_id, str(args.image.absolute()))
+            validate_running_domain(
+                _inspect(virsh, "dumpxml", domain_id), domain_id, str(args.image.absolute())
+            )
     except (PreflightError, OSError, subprocess.TimeoutExpired) as exc:
         parser.exit(1, f"Preflight refused: {exc}\n")
     result = {"preflight": "passed", "image_sha256": args.sha256, "scenario_c_qualified": False}

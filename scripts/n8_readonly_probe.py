@@ -27,7 +27,9 @@ HOST = "example.com"
 ORIGIN = "https://" + HOST
 DOCUMENT_LIMIT = 8192
 SOCKET_TIMEOUT = 8
-SYNTHETIC_DOCUMENT = '<script>throw new Error("executed")</script>\n<img src="https://outside.invalid/">'
+SYNTHETIC_DOCUMENT = (
+    '<script>throw new Error("executed")</script>\n<img src="https://outside.invalid/">'
+)
 
 
 class ProbeError(RuntimeError):
@@ -44,7 +46,12 @@ def _public_endpoint(answers):
         if family not in (socket.AF_INET, socket.AF_INET6) or kind != socket.SOCK_STREAM:
             raise ProbeError("resolution did not yield a public TCP endpoint")
         ip = ipaddress.ip_address(address[0])
-        if not ip.is_global or ip.is_multicast or getattr(ip, "ipv4_mapped", None) or address[1] != 443:
+        if (
+            not ip.is_global
+            or ip.is_multicast
+            or getattr(ip, "ipv4_mapped", None)
+            or address[1] != 443
+        ):
             raise ProbeError("resolution did not yield a public HTTPS endpoint")
         candidates.append((family, address))
     if not candidates:
@@ -82,8 +89,10 @@ def _fetch_document():
         client.request("GET", "/", headers={"Accept": "text/html", "Accept-Encoding": "identity"})
         with closing(client.getresponse()) as reply:
             return _read_document(
-                reply.status, reply.getheader("Content-Type", ""),
-                reply.getheader("Content-Encoding", "identity"), reply,
+                reply.status,
+                reply.getheader("Content-Type", ""),
+                reply.getheader("Content-Encoding", "identity"),
+                reply,
             )
 
 
@@ -94,7 +103,9 @@ def fetch_example():
         [sys.executable, "-m", "scripts.n8_readonly_probe", "--fetch-worker"],
         cwd=Path(__file__).resolve().parents[1],
         env={"SystemRoot": os.environ["SystemRoot"]},
-        capture_output=True, timeout=SOCKET_TIMEOUT + 4, check=False,
+        capture_output=True,
+        timeout=SOCKET_TIMEOUT + 4,
+        check=False,
     )
     if result.returncode or not 0 < len(result.stdout) <= DOCUMENT_LIMIT:
         raise ProbeError("credential-free HTTPS request failed")
@@ -129,13 +140,18 @@ def inspect_offline(executable, scratch_root, document):
     identity = uuid4()
     job = SandboxJob(scratch_root / identity.hex, identity)
     try:
-        job.launch(executable, [*_FLAGS, "--user-data-dir=" + str(job.scratch / "profile")],
-                   b"", cdp=True, permit=_permit)
+        job.launch(
+            executable,
+            [*_FLAGS, "--user-data-dir=" + str(job.scratch / "profile")],
+            b"",
+            cdp=True,
+            permit=_permit,
+        )
         pipe = _Pipe(job, _permit, lambda: False)
         pipe.open()
         pipe.evaluate("document.body.replaceChildren(document.createElement('pre'))")
         for offset in range(0, len(document), 64):
-            literal = json.dumps(document[offset:offset + 64], ensure_ascii=True)
+            literal = json.dumps(document[offset : offset + 64], ensure_ascii=True)
             pipe.evaluate(f"void(document.querySelector('pre').textContent += {literal})")
         observed, element_count = pipe.evaluate(
             "(()=>{const pre=document.querySelector('pre');return [pre.textContent,pre.childElementCount]})()"
@@ -182,9 +198,11 @@ def staged_browser():
         raise ProbeError("installed browser image does not match qualification")
     with probe_workspace() as root:
         image = root / "runtime"
-        shutil.copytree(installed, image, ignore=lambda directory, _: (
-            {"debug.log"} if Path(directory) == installed else set()
-        ))
+        shutil.copytree(
+            installed,
+            image,
+            ignore=lambda directory, _: {"debug.log"} if Path(directory) == installed else set(),
+        )
         if image_digest(image) != QUALIFIED_IMAGE_DIGEST:
             raise ProbeError("staged browser image does not match qualification")
         grant_read(image)
@@ -194,7 +212,11 @@ def staged_browser():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--synthetic", action="store_true", help="Exercise inert rendering without making a live GET.")
+    mode.add_argument(
+        "--synthetic",
+        action="store_true",
+        help="Exercise inert rendering without making a live GET.",
+    )
     mode.add_argument("--fetch-worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.fetch_worker:
@@ -203,11 +225,19 @@ def main():
     with staged_browser() as (root, executable):
         document = SYNTHETIC_DOCUMENT if args.synthetic else fetch_example()
         digest = inspect_offline(executable, root, document)
-    print(json.dumps({
-        "origin": None if args.synthetic else ORIGIN, "method": None if args.synthetic else "GET",
-        "synthetic": args.synthetic, "body_bytes": len(document.encode("utf-8")), "sha256": digest,
-        "offline_chromium_match": True, "cleanup_confirmed": True,
-    }))
+    print(
+        json.dumps(
+            {
+                "origin": None if args.synthetic else ORIGIN,
+                "method": None if args.synthetic else "GET",
+                "synthetic": args.synthetic,
+                "body_bytes": len(document.encode("utf-8")),
+                "sha256": digest,
+                "offline_chromium_match": True,
+                "cleanup_confirmed": True,
+            }
+        )
+    )
 
 
 if __name__ == "__main__":

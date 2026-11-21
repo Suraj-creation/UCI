@@ -12,12 +12,12 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from deeptutor.app.contracts import TurnRequest
-from deeptutor.services.responsibility.occurrence_models import OccurrenceEnvelope
 from deeptutor.services.responsibility.computer_models import ComputerEnvelope
 from deeptutor.services.responsibility.memory_models import MemoryEnvelope, RecallQuery
+from deeptutor.services.responsibility.occurrence_models import OccurrenceEnvelope
 
-from .responsibility_protocol import ResponsibilityProtocolDocument
 from .effects_protocol import EffectsProtocolDocument
+from .responsibility_protocol import ResponsibilityProtocolDocument
 from .turn_protocol import (
     ErrorEnvelope,
     RuntimeStatus,

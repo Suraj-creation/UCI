@@ -519,9 +519,13 @@ def _install_request_workspace(request) -> None:
             raise WorkspaceError("Restore this workspace before changing its data.")
         # Management/migration requests acquire their own exclusive lease.
         task_board_request = path == "/api/task-board" or path.startswith("/api/task-board/")
-        lifecycle_request = path == "/api/responsibilities/v1" or path.startswith("/api/responsibilities/v1/")
-        if not lifecycle_request and getattr(request, "method", None) is not None and (
-            not management or (task_board_request and path != "/api/task-board/events")
+        lifecycle_request = path == "/api/responsibilities/v1" or path.startswith(
+            "/api/responsibilities/v1/"
+        )
+        if (
+            not lifecycle_request
+            and getattr(request, "method", None) is not None
+            and (not management or (task_board_request and path != "/api/task-board/events"))
         ):
             from deeptutor.services.workspace.activity import acquire_activity
 

@@ -8,17 +8,31 @@ subordinate to the unchanged parent; nothing here adopts or executes a plan.
 
 from __future__ import annotations
 
-from types import MappingProxyType
 import json
+from types import MappingProxyType
 from typing import Annotated, Any, Literal
 
 from pydantic import (
-    AfterValidator, BeforeValidator, Field, StringConstraints, model_serializer, model_validator,
+    AfterValidator,
+    BeforeValidator,
+    Field,
+    StringConstraints,
+    model_serializer,
+    model_validator,
 )
 
 from .models import (
-    PROTOCOL_VERSION, Criterion, Fingerprint, NonnegativeInteger, OutcomeText,
-    PositiveInteger, Reason, ResponsibilityState, StrictModel, Title, UtcTimestamp,
+    PROTOCOL_VERSION,
+    Criterion,
+    Fingerprint,
+    NonnegativeInteger,
+    OutcomeText,
+    PositiveInteger,
+    Reason,
+    ResponsibilityState,
+    StrictModel,
+    Title,
+    UtcTimestamp,
     UUID4String,
 )
 
@@ -29,6 +43,7 @@ def _exactly(expected: object) -> BeforeValidator:
         if type(value) is not type(expected) or value != expected:
             raise ValueError(f"must be exactly {expected!r}")
         return value
+
     return BeforeValidator(check)
 
 
@@ -55,8 +70,12 @@ AssignmentStatus = Literal["queued", "active", "awaiting_result_validation", "bl
 BlockedReason = Literal["parent_not_eligible", "attempt_limit_reached"]
 AttemptStatus = Literal["open", "succeeded", "failed", "interrupted", "cancelled"]
 CloseBasis = Literal[
-    "worker_released", "lease_expired_fenced", "owner_restart", "owner_control",
-    "proposal_rejected", "account_access_lost",
+    "worker_released",
+    "lease_expired_fenced",
+    "owner_restart",
+    "owner_control",
+    "proposal_rejected",
+    "account_access_lost",
 ]
 Ownership = Literal["active", "expired", "absent", "unknown"]
 ReceiptOperation = Literal["claim", "checkpoint", "propose_plan", "release"]
@@ -65,16 +84,20 @@ TrackRole = Literal["research", "synthesis", "challenge"]
 
 # The closed attempt status / close basis pairing (plan §3.3). A closure
 # without a basis is a success; `open` is never a closure.
-ATTEMPT_STATUS_BY_BASIS = MappingProxyType({
-    None: "succeeded",
-    "proposal_rejected": "failed",
-    "worker_released": "interrupted",
-    "lease_expired_fenced": "interrupted",
-    "owner_restart": "interrupted",
-    "account_access_lost": "interrupted",
-    "owner_control": "cancelled",
-})
-ATTEMPT_PAIRS = frozenset({("open", None), *((status, basis) for basis, status in ATTEMPT_STATUS_BY_BASIS.items())})
+ATTEMPT_STATUS_BY_BASIS = MappingProxyType(
+    {
+        None: "succeeded",
+        "proposal_rejected": "failed",
+        "worker_released": "interrupted",
+        "lease_expired_fenced": "interrupted",
+        "owner_restart": "interrupted",
+        "account_access_lost": "interrupted",
+        "owner_control": "cancelled",
+    }
+)
+ATTEMPT_PAIRS = frozenset(
+    {("open", None), *((status, basis) for basis, status in ATTEMPT_STATUS_BY_BASIS.items())}
+)
 
 
 # Synthetic plan shape (validated against the U2 values in handoff.validate_plan)
@@ -131,6 +154,7 @@ class _ReportsFixtureUnits(StrictModel):
     The envelope requires the value at 1.1 and refuses the key at 1.0. An unset
     value is left out of dumps, so a 1.0 command still round-trips unchanged.
     """
+
     fixture_units: FixtureUnits | None = None
 
     @model_serializer(mode="wrap")
@@ -168,7 +192,9 @@ class Release(_ReportsFixtureUnits):
     fence: PositiveInteger
 
 
-WorkerCommand = Annotated[Claim | Checkpoint | ProposePlan | Release, Field(discriminator="operation")]
+WorkerCommand = Annotated[
+    Claim | Checkpoint | ProposePlan | Release, Field(discriminator="operation")
+]
 
 
 class WorkerCommandEnvelope(StrictModel):
@@ -249,6 +275,7 @@ class ResultRequest(StrictModel):
 
 class ReleasedScope(StrictModel):
     """Scope content released at claim; never an account, workspace or parent id."""
+
     scope_version: PositiveInteger
     title: Title
     outcome: OutcomeText
@@ -305,6 +332,7 @@ class WorkerTransportError(StrictModel):
 
 class WorkerProof(StrictModel):
     """Built only by the listener after signature and sequence checks."""
+
     worker_id: WorkerID
     instance_id: UUID4String
     owner_incarnation: UUID4String
@@ -313,6 +341,7 @@ class WorkerProof(StrictModel):
 
 class CheckedWorker(StrictModel):
     """Built by the owner under G; the ledger compares it to its own binding."""
+
     worker_id: WorkerID
     instance_id: UUID4String
     owner_incarnation: UUID4String

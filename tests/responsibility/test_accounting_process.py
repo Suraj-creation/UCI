@@ -27,7 +27,13 @@ import time
 import pytest
 
 from tests.responsibility.test_handoff_process import (
-    LEASE_S, QUEUE_WAIT_S, SWEEP_S, Deployment, qualified, store_rows, wait_until,
+    LEASE_S,
+    QUEUE_WAIT_S,
+    SWEEP_S,
+    Deployment,
+    qualified,
+    store_rows,
+    wait_until,
 )
 
 ACCOUNTING_BOOTSTRAP = ("--handoff", "--accounting")
@@ -39,8 +45,10 @@ STALE_CODES = {"stale_instance", "stale_incarnation"}
 # Several discovery intervals (500 ms each) with no new claim: no receipt loop.
 QUIET_DISCOVERIES = 6
 
-pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"),
-                                reason="real-process kill evidence is Linux-only; the harness reports NOT RUN")
+pytestmark = pytest.mark.skipif(
+    not sys.platform.startswith("linux"),
+    reason="real-process kill evidence is Linux-only; the harness reports NOT RUN",
+)
 
 
 @pytest.fixture
@@ -79,12 +87,20 @@ def assignment(d, rid, who, scope_version=None):
 
 def control(d, rid, who, operation):
     record = detail(d, rid, who)
-    command = dict(operation=operation, responsibility_id=rid, expected_record_version=record["record_version"],
-                   expected_scope_version=record["scope_version"],
-                   expected_control_version=record["control_version"])
+    command = dict(
+        operation=operation,
+        responsibility_id=rid,
+        expected_record_version=record["record_version"],
+        expected_scope_version=record["scope_version"],
+        expected_control_version=record["control_version"],
+    )
     if operation == "revise":
-        command["scope"] = dict(title="Revised scope", outcome="Other outcome", completion_criteria=["Three"],
-                                execution_policy="tracking_only")
+        command["scope"] = dict(
+            title="Revised scope",
+            outcome="Other outcome",
+            completion_criteria=["Three"],
+            execution_policy="tracking_only",
+        )
     response = d.post_command(command, who)
     assert response.status_code == 200, response.text
     return response.json()["record"]
@@ -99,7 +115,11 @@ def legs(attempt):
 
 
 def attempt_of(view, attempt_no, scope_version=1):
-    return next(a for a in view["attempts"] if (a["scope_version"], a["attempt_no"]) == (scope_version, attempt_no))
+    return next(
+        a
+        for a in view["attempts"]
+        if (a["scope_version"], a["attempt_no"]) == (scope_version, attempt_no)
+    )
 
 
 def conserved(view):
@@ -107,20 +127,30 @@ def conserved(view):
     figures are exactly the sum of its attempts' legs (no amount without the attempt it belongs to)."""
     for unit in view["units"]:
         assert unit["overrun"] == 0, unit
-        assert (unit["used"] + unit["in_use_now"] + unit["uncertain"] + unit["set_aside_for_recovery"]
-                + unit["remaining"]) == unit["allowance"], unit
+        assert (
+            unit["used"]
+            + unit["in_use_now"]
+            + unit["uncertain"]
+            + unit["set_aside_for_recovery"]
+            + unit["remaining"]
+        ) == unit["allowance"], unit
     for name, unit in units(view).items():
         found = [legs(a)[name] for a in view["attempts"]]
         assert unit["used"] == sum(leg["settled"] for leg in found), (name, view)
         assert unit["uncertain"] == sum(leg["uncertain"] for leg in found), (name, view)
-        assert unit["in_use_now"] == sum(max(leg["reserved"], leg["consumed"])
-                                         for a in view["attempts"] if a["state"] == "open"
-                                         for leg in (legs(a)[name],)), (name, view)
+        assert unit["in_use_now"] == sum(
+            max(leg["reserved"], leg["consumed"])
+            for a in view["attempts"]
+            if a["state"] == "open"
+            for leg in (legs(a)[name],)
+        ), (name, view)
     for attempt in view["attempts"]:
         for leg in attempt["units"]:
             if attempt["state"] == "settled":
                 assert leg["settled"] == leg["consumed"], attempt
-                assert leg["settled"] + leg["uncertain"] + leg["released"] == max(leg["reserved"], leg["consumed"]), attempt
+                assert leg["settled"] + leg["uncertain"] + leg["released"] == max(
+                    leg["reserved"], leg["consumed"]
+                ), attempt
             else:
                 assert (leg["settled"], leg["uncertain"], leg["released"]) == (0, 0, 0), attempt
 
@@ -153,7 +183,9 @@ def shared_payer_reads(d, members):
     """
     views = [read(d, rid, who) for rid, who in members]
     again = read(d, *members[0])
-    fixture = sum(units(v)["fixture_units"][k] for v in views for k in ("used", "in_use_now", "uncertain"))
+    fixture = sum(
+        units(v)["fixture_units"][k] for v in views for k in ("used", "in_use_now", "uncertain")
+    )
     assert fixture <= PAYER_FIXTURE_UNITS, views
     busy = [units(v)["attempts"]["in_use_now"] for v in views]
     assert all(value in (0, 1) for value in busy), views
@@ -166,6 +198,7 @@ def shared_payer_reads(d, members):
 
 def watch(d, members, predicate, timeout, message):
     """Poll the payer's parents (checking conservation each time) until `predicate()` holds."""
+
     def step():
         shared_payer_reads(d, members)
         return predicate()
@@ -178,7 +211,9 @@ def quiet_after_claim_first(worker, handle):
     forced = worker.wait_event("discover")
     assert (forced["forced"], forced["handles"]) == (True, [handle]), forced
     claim = worker.wait_event("claim")
-    worker.wait_event("discover", count=QUIET_DISCOVERIES, where=lambda e: not e["forced"], timeout=60)
+    worker.wait_event(
+        "discover", count=QUIET_DISCOVERIES, where=lambda e: not e["forced"], timeout=60
+    )
     discovered = [e for e in worker.events("discover") if not e["forced"]]
     assert all(handle not in e["handles"] for e in discovered), discovered
     assert len(worker.events("claim")) == 1, worker.tail()
@@ -196,8 +231,12 @@ def replies(worker, op):
 
 
 def receipts(d, where="", args=()):
-    return store_rows(d, "SELECT worker_id, operation, disposition, reason, responsibility_id FROM worker_receipts"
-                      + (" WHERE " + where if where else ""), args)
+    return store_rows(
+        d,
+        "SELECT worker_id, operation, disposition, reason, responsibility_id FROM worker_receipts"
+        + (" WHERE " + where if where else ""),
+        args,
+    )
 
 
 # --------------------------------------------- two workers, one shared payer
@@ -228,7 +267,11 @@ def test_two_workers_two_parents_conserve_shared_payer(deployment):
     assert [units(va)[u]["in_use_now"] for u in UNITS] == [1, 278528, ATTEMPT_UNITS]
     assert units(va)["fixture_units"]["remaining"] == FORWARD_UNITS - ATTEMPT_UNITS
     # Bob's parent waits for the payer's only slot; the reason names nothing of Alice's.
-    assert (vb["waiting"], vb["constraint"], vb["attempts"]) == (["shared_capacity_in_use"], "shared", [])
+    assert (vb["waiting"], vb["constraint"], vb["attempts"]) == (
+        ["shared_capacity_in_use"],
+        "shared",
+        [],
+    )
 
     runner = d.worker("w_beta", real=True)  # the unmodified worker, looping
     quiet = time.monotonic() + 2.5  # five discovery intervals of the looping runner
@@ -239,51 +282,76 @@ def test_two_workers_two_parents_conserve_shared_payer(deployment):
     paused = read(d, a, "alice")
     first = attempt_of(paused, 1)
     assert (first["state"], first["outcome"]) == ("settled", "stopped_without_full_report")
-    assert {k: legs(first)["fixture_units"][k] for k in ("settled", "uncertain", "released")} == dict(
-        settled=1, uncertain=15, released=0)
-    assert [units(paused)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain", "remaining")] == [
-        1, 0, 15, FORWARD_UNITS - ATTEMPT_UNITS]
+    assert {
+        k: legs(first)["fixture_units"][k] for k in ("settled", "uncertain", "released")
+    } == dict(settled=1, uncertain=15, released=0)
+    assert [
+        units(paused)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain", "remaining")
+    ] == [1, 0, 15, FORWARD_UNITS - ATTEMPT_UNITS]
     # The owner's closure freed the slot: the waiting parent proceeds.
-    watch(d, members, lambda: assignment(d, b, "bob")["status"] == "awaiting_result_validation", 60,
-          "Bob's parent to finish once the slot is free")
+    watch(
+        d,
+        members,
+        lambda: assignment(d, b, "bob")["status"] == "awaiting_result_validation",
+        60,
+        "Bob's parent to finish once the slot is free",
+    )
 
     # Alice's worker is still alive: its next step carries its count (late evidence).
     holder.send()
     assert holder.wait() == 0, holder.tail()
     (written,) = replies(holder, "checkpoint")[1:]
-    assert (written["outcome"], written["code"]) == ("rejected", "attempt_closed"), holder.events("reply")
+    assert (written["outcome"], written["code"]) == ("rejected", "attempt_closed"), holder.events(
+        "reply"
+    )
     (last,) = replies(holder, "release")
     assert last["outcome"] == "rejected", last  # the final count rides on one more command
     evidenced = read(d, a, "alice")
     first = attempt_of(evidenced, 1)
     assert (first["state"], first["outcome"]) == ("settled", "reported_later")
-    assert {k: legs(first)["fixture_units"][k] for k in ("consumed", "settled", "uncertain", "released")} == dict(
-        consumed=2, settled=2, uncertain=0, released=14)
+    assert {
+        k: legs(first)["fixture_units"][k] for k in ("consumed", "settled", "uncertain", "released")
+    } == dict(consumed=2, settled=2, uncertain=0, released=14)
     fixture = units(evidenced)["fixture_units"]
-    assert (fixture["used"], fixture["uncertain"], fixture["remaining"]) == (2, 0, FORWARD_UNITS - 2)
+    assert (fixture["used"], fixture["uncertain"], fixture["remaining"]) == (
+        2,
+        0,
+        FORWARD_UNITS - 2,
+    )
     assert evidenced["accounting_revision"] > paused["accounting_revision"]
     # A second report (the release, after the checkpoint's) changed nothing.
     time.sleep(1)
     assert stable(read(d, a, "alice")) == stable(evidenced)
 
     control(d, a, "alice", "resume")
-    watch(d, members, lambda: assignment(d, a, "alice")["status"] == "awaiting_result_validation", 60,
-          "Alice's parent to finish after resume")
+    watch(
+        d,
+        members,
+        lambda: assignment(d, a, "alice")["status"] == "awaiting_result_validation",
+        60,
+        "Alice's parent to finish after resume",
+    )
     stop_loop(runner)
     va, vb = shared_payer_reads(d, members)
     resumed = attempt_of(va, 2)
-    assert (resumed["outcome"], legs(resumed)["fixture_units"]["settled"]) == ("reported", 3)  # 1, 2, 3 after cp 1
+    assert (resumed["outcome"], legs(resumed)["fixture_units"]["settled"]) == (
+        "reported",
+        3,
+    )  # 1, 2, 3 after cp 1
     assert [units(va)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain")] == [5, 0, 0]
     assert [units(va)["attempts"]["used"], units(vb)["attempts"]["used"]] == [2, 1]
     assert [units(vb)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain")] == [4, 0, 0]
     assert attempt_of(vb, 1)["outcome"] == "reported" and held["attempt_no"] == 1
     d.stop_owner()
     # The payer's own row (not readable by any user) agrees with its members' parents.
-    assert store_rows(d, "SELECT payer_id, open_attempts_in_use, fixture_units_settled, fixture_units_reserved, "
-                         "fixture_units_unknown, late_evidence_count FROM accounting_payers ORDER BY payer_id") == [
-        ("p_shared", 0, 9, 0, 0, 1), ("p_solo", 0, 0, 0, 0, 0)]
-    assert store_rows(d, "SELECT worker_id, reported, kind, released FROM accounting_late_evidence") == [
-        ("w_alpha", 2, "evidence", 14)]
+    assert store_rows(
+        d,
+        "SELECT payer_id, open_attempts_in_use, fixture_units_settled, fixture_units_reserved, "
+        "fixture_units_unknown, late_evidence_count FROM accounting_payers ORDER BY payer_id",
+    ) == [("p_shared", 0, 9, 0, 0, 1), ("p_solo", 0, 0, 0, 0, 0)]
+    assert store_rows(
+        d, "SELECT worker_id, reported, kind, released FROM accounting_late_evidence"
+    ) == [("w_alpha", 2, "evidence", 14)]
     # Never two open attempts under the payer at once.
     spans = sorted(store_rows(d, "SELECT opened_at, closed_at FROM planning_attempts"))
     assert len(spans) == 3 and all(closed for _, closed in spans)
@@ -313,15 +381,34 @@ def test_second_parent_waits_for_shared_capacity_then_proceeds(deployment):
     waiter = d.worker("w_beta", "--claim-first", b_handle)  # w_beta has no earlier process
     refused = quiet_after_claim_first(waiter, b_handle)
     assert (refused["outcome"], refused["reason"], refused["attempt_no"], refused["scope"]) == (
-        "rejected", "payer_open_attempts_in_use", None, None)
+        "rejected",
+        "payer_open_attempts_in_use",
+        None,
+        None,
+    )
 
     blocked = d.api("GET", f"responsibilities/{b}/accounting", "bob")
     view = read(d, b, "bob")
-    assert (view["waiting"], view["constraint"], view["attempts"]) == (["shared_capacity_in_use"], "shared", [])
+    assert (view["waiting"], view["constraint"], view["attempts"]) == (
+        ["shared_capacity_in_use"],
+        "shared",
+        [],
+    )
     assert all((u["used"], u["in_use_now"], u["uncertain"]) == (0, 0, 0) for u in view["units"])
     alice = d.fixture["alice"]
-    for forbidden in ("p_shared", "p_solo", "payer", a, held["assignment_id"], "w_alpha", "w_beta",
-                      alice["uid"], alice["username"], "member", "account_id"):
+    for forbidden in (
+        "p_shared",
+        "p_solo",
+        "payer",
+        a,
+        held["assignment_id"],
+        "w_alpha",
+        "w_beta",
+        alice["uid"],
+        alice["username"],
+        "member",
+        "account_id",
+    ):
         assert forbidden not in blocked.text, forbidden
     # A second ordinary user cannot read another user's accounting (as for detail).
     for rid, who in ((a, "bob"), (b, "alice"), (a, "carol")):
@@ -334,13 +421,24 @@ def test_second_parent_waits_for_shared_capacity_then_proceeds(deployment):
     assert holder.wait() == 0, holder.tail()
     proceeded = waiter.wait_event("claim", count=2, timeout=60)
     assert (proceeded["outcome"], proceeded["assignment_id"], proceeded["attempt_no"]) == (
-        "applied", b_handle, 1)
-    wait_until(lambda: assignment(d, b, "bob")["status"] == "awaiting_result_validation", 60, 0.2,
-               "Bob's parent to finish")
+        "applied",
+        b_handle,
+        1,
+    )
+    wait_until(
+        lambda: assignment(d, b, "bob")["status"] == "awaiting_result_validation",
+        60,
+        0.2,
+        "Bob's parent to finish",
+    )
     stop_loop(waiter)
     va, vb = read(d, a, "alice"), read(d, b, "bob")
     for done in (va, vb):
-        assert [units(done)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain")] == [4, 0, 0]
+        assert [units(done)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain")] == [
+            4,
+            0,
+            0,
+        ]
         assert (done["waiting"], [x["outcome"] for x in done["attempts"]]) == ([], ["reported"])
 
     # An allowlisted account in no payer: its parent is never offered and a claim is refused.
@@ -348,18 +446,27 @@ def test_second_parent_waits_for_shared_capacity_then_proceeds(deployment):
     n_handle = assignment(d, n, "no_payer")["assignment_id"]
     before = read(d, n, "no_payer")
     assert (before["waiting"], before["constraint"]) == (["no_payer"], "shared")
-    stranger = d.worker("w_alpha", "--claim-first", n_handle)  # w_alpha's earlier process has exited
+    stranger = d.worker(
+        "w_alpha", "--claim-first", n_handle
+    )  # w_alpha's earlier process has exited
     unresolved = quiet_after_claim_first(stranger, n_handle)
     assert (unresolved["outcome"], unresolved["reason"], unresolved["attempt_no"]) == (
-        "rejected", "payer_unresolved", None)
+        "rejected",
+        "payer_unresolved",
+        None,
+    )
     stop_loop(stranger)
     after = read(d, n, "no_payer")
     assert stable(after) == stable(before) and after["attempts"] == []
     assert assignment(d, n, "no_payer")["attempts"] == []
     d.stop_owner()
     rejected = receipts(d, "disposition='rejected'")
-    assert sorted(rejected) == sorted([("w_beta", "claim", "rejected", "payer_open_attempts_in_use", b),
-                                       ("w_alpha", "claim", "rejected", "payer_unresolved", n)]), rejected
+    assert sorted(rejected) == sorted(
+        [
+            ("w_beta", "claim", "rejected", "payer_open_attempts_in_use", b),
+            ("w_alpha", "claim", "rejected", "payer_unresolved", n),
+        ]
+    ), rejected
 
 
 # ----------------------------------------------------- SIGKILL holds uncertain
@@ -384,7 +491,14 @@ def test_sigkilled_worker_units_stay_uncertain_and_block_a_later_claim(deploymen
     def settled(number):
         def probe():
             view = read(d, r, "alice")
-            return view if any(x["attempt_no"] == number and x["state"] == "settled" for x in view["attempts"]) else None
+            return (
+                view
+                if any(
+                    x["attempt_no"] == number and x["state"] == "settled" for x in view["attempts"]
+                )
+                else None
+            )
+
         return probe
 
     first = d.worker("w_alpha", "--once", "--hold-after-checkpoint", "1")
@@ -396,15 +510,19 @@ def test_sigkilled_worker_units_stay_uncertain_and_block_a_later_claim(deploymen
     assert time.monotonic() - killed >= LEASE_S - 5  # the lease lapsed by itself
     gone = attempt_of(one, 1)
     assert gone["outcome"] == "stopped_without_full_report"
-    assert {k: legs(gone)["fixture_units"][k] for k in ("consumed", "settled", "uncertain", "released")} == dict(
-        consumed=1, settled=1, uncertain=15, released=0)
-    assert [units(one)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain", "remaining")] == [
-        1, 0, 15, FORWARD_UNITS - 16]
+    assert {
+        k: legs(gone)["fixture_units"][k] for k in ("consumed", "settled", "uncertain", "released")
+    } == dict(consumed=1, settled=1, uncertain=15, released=0)
+    assert [
+        units(one)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain", "remaining")
+    ] == [1, 0, 15, FORWARD_UNITS - 16]
     assert one["waiting"] == []  # 16 still fit: a replacement may run
 
     second = d.worker("w_beta", "--once", "--hold-after-checkpoint", "1")
     claim = second.wait_event("claim")
-    assert (claim["outcome"], claim["attempt_no"]) == ("applied", 2) and [p["seq"] for p in claim["prior"]] == [1]
+    assert (claim["outcome"], claim["attempt_no"]) == ("applied", 2) and [
+        p["seq"] for p in claim["prior"]
+    ] == [1]
     second.wait_event("held")
     replacing = read(d, r, "alice")
     assert attempt_of(replacing, 1) == gone  # the uncertain amount stays on attempt 1
@@ -414,27 +532,40 @@ def test_sigkilled_worker_units_stay_uncertain_and_block_a_later_claim(deploymen
     two = wait_until(settled(2), lapse, 0.5, "sweep closure of attempt 2")
     assert [x["outcome"] for x in two["attempts"]] == ["stopped_without_full_report"] * 2
     assert [legs(x)["fixture_units"]["uncertain"] for x in two["attempts"]] == [15, 15]
-    assert [units(two)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain", "remaining")] == [
-        2, 0, 30, 0]
+    assert [
+        units(two)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain", "remaining")
+    ] == [2, 0, 30, 0]
     assert (two["waiting"], two["constraint"]) == (["test_units_uncertain"], "own_allowance")
 
     # w_alpha's earlier process was killed: its new hello retires a dead instance only.
     third = d.worker("w_alpha", "--claim-first", handle)
     refused = quiet_after_claim_first(third, handle)
     assert (refused["outcome"], refused["reason"], refused["attempt_no"]) == (
-        "rejected", "parent_fixture_units_held_unknown", None)
+        "rejected",
+        "parent_fixture_units_held_unknown",
+        None,
+    )
     stop_loop(third)
     assert stable(read(d, r, "alice")) == stable(two)
     assert assignment(d, r, "alice")["status"] == "queued"
     d.stop_owner()
-    assert sorted(receipts(d, "operation='claim'")) == sorted([
-        ("w_alpha", "claim", "applied", "claimed", r), ("w_beta", "claim", "applied", "claimed", r),
-        ("w_alpha", "claim", "rejected", "parent_fixture_units_held_unknown", r)])
-    assert store_rows(d, "SELECT attempt_no, close_basis, evidence FROM accounting_settlements ORDER BY attempt_no") == [
-        (1, "lease_expired_fenced", "owner_closed"), (2, "lease_expired_fenced", "owner_closed")]
+    assert sorted(receipts(d, "operation='claim'")) == sorted(
+        [
+            ("w_alpha", "claim", "applied", "claimed", r),
+            ("w_beta", "claim", "applied", "claimed", r),
+            ("w_alpha", "claim", "rejected", "parent_fixture_units_held_unknown", r),
+        ]
+    )
+    assert store_rows(
+        d,
+        "SELECT attempt_no, close_basis, evidence FROM accounting_settlements ORDER BY attempt_no",
+    ) == [(1, "lease_expired_fenced", "owner_closed"), (2, "lease_expired_fenced", "owner_closed")]
     assert store_rows(d, "SELECT count(*) FROM accounting_late_evidence") == [(0,)]
-    assert store_rows(d, "SELECT fixture_units_settled, fixture_units_unknown, open_attempts_in_use "
-                         "FROM accounting_payers WHERE payer_id='p_shared'") == [(2, 30, 0)]
+    assert store_rows(
+        d,
+        "SELECT fixture_units_settled, fixture_units_unknown, open_attempts_in_use "
+        "FROM accounting_payers WHERE payer_id='p_shared'",
+    ) == [(2, 30, 0)]
 
 
 # ----------------------------- owner restart; revision does not refill (carol)
@@ -460,7 +591,9 @@ def test_owner_restart_settles_open_reservations_before_worker_commands(deployme
     def worker_closed_attempt(worker_id):
         worker = d.worker(worker_id, "--once", "--hold-after-checkpoint", "1")
         held = worker.wait_event("held")
-        worker.process.send_signal(signal.SIGTERM)  # the loop releases with its count at the next step
+        worker.process.send_signal(
+            signal.SIGTERM
+        )  # the loop releases with its count at the next step
         worker.send()
         assert worker.wait() == 0, worker.tail()
         (released,) = replies(worker, "release")
@@ -482,14 +615,24 @@ def test_owner_restart_settles_open_reservations_before_worker_commands(deployme
     assert after["accounting_revision"] >= before["accounting_revision"] and after["waiting"] == []
     worker_closed_attempt("w_beta")
     exhausted = read(d, c, "carol")
-    assert [units(exhausted)["attempts"][k] for k in ("used", "in_use_now", "remaining")] == [4, 0, 0]
-    assert (exhausted["waiting"], exhausted["constraint"]) == (["attempts_used_up"], "own_allowance")
+    assert [units(exhausted)["attempts"][k] for k in ("used", "in_use_now", "remaining")] == [
+        4,
+        0,
+        0,
+    ]
+    assert (exhausted["waiting"], exhausted["constraint"]) == (
+        ["attempts_used_up"],
+        "own_allowance",
+    )
     v2 = assignment(d, c, "carol", 2)
     assert (v2["status"], v2["attempt_count"]) == ("queued", 1)  # its own cap (3) would still admit
     forced = d.worker("w_alpha", "--claim-first", v2["assignment_id"])
     refused = quiet_after_claim_first(forced, v2["assignment_id"])
     assert (refused["outcome"], refused["reason"], refused["attempt_no"]) == (
-        "rejected", "parent_attempts_exhausted", None)
+        "rejected",
+        "parent_attempts_exhausted",
+        None,
+    )
     stop_loop(forced)
     assert stable(read(d, c, "carol")) == stable(exhausted)
 
@@ -503,7 +646,11 @@ def test_owner_restart_settles_open_reservations_before_worker_commands(deployme
     restarted = read(d, r, "alice")  # before the held worker sends anything
     first = attempt_of(restarted, 1)
     assert (first["state"], first["outcome"]) == ("settled", "stopped_without_full_report")
-    assert [units(restarted)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain")] == [1, 0, 15]
+    assert [units(restarted)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain")] == [
+        1,
+        0,
+        15,
+    ]
     holder.send()
     assert holder.wait() == 0, holder.tail()
     codes = [e["code"] for e in holder.events("reply") if e["status"] != 200]
@@ -513,13 +660,21 @@ def test_owner_restart_settles_open_reservations_before_worker_commands(deployme
     assert attempt_of(late, 1) == first and units(late) == units(restarted)
     assert stable(read(d, c, "carol")) == stable(exhausted)
     d.stop_owner()
-    assert store_rows(d, "SELECT close_basis, evidence FROM accounting_settlements WHERE responsibility_id=?",
-                      (r,)) == [("owner_restart", "owner_closed")]
+    assert store_rows(
+        d,
+        "SELECT close_basis, evidence FROM accounting_settlements WHERE responsibility_id=?",
+        (r,),
+    ) == [("owner_restart", "owner_closed")]
     assert store_rows(d, "SELECT count(*) FROM accounting_late_evidence") == [(0,)]
     assert receipts(d, "operation='claim' AND disposition='rejected'") == [
-        ("w_alpha", "claim", "rejected", "parent_attempts_exhausted", c)]
-    assert store_rows(d, "SELECT attempts_settled, attempts_reserved FROM parent_allowances "
-                         "WHERE responsibility_id=?", (c,)) == [(4, 0)]
+        ("w_alpha", "claim", "rejected", "parent_attempts_exhausted", c)
+    ]
+    assert store_rows(
+        d,
+        "SELECT attempts_settled, attempts_reserved FROM parent_allowances "
+        "WHERE responsibility_id=?",
+        (c,),
+    ) == [(4, 0)]
     assert held["attempt_no"] == 1
 
 
@@ -549,10 +704,16 @@ def test_controls_meet_deadline_under_worker_load_on_accounting_store(deployment
     while time.monotonic() < deadline:
         operation = "pause" if record["state"] == "waiting" else "resume"
         start = time.monotonic()
-        response = d.post_command(dict(
-            operation=operation, responsibility_id=b, expected_record_version=record["record_version"],
-            expected_scope_version=record["scope_version"], expected_control_version=record["control_version"]),
-            "bob")
+        response = d.post_command(
+            dict(
+                operation=operation,
+                responsibility_id=b,
+                expected_record_version=record["record_version"],
+                expected_scope_version=record["scope_version"],
+                expected_control_version=record["control_version"],
+            ),
+            "bob",
+        )
         latencies.append(time.monotonic() - start)
         statuses.append(response.status_code)
         if response.status_code == 200:
@@ -561,8 +722,10 @@ def test_controls_meet_deadline_under_worker_load_on_accounting_store(deployment
     for flood in floods:
         assert flood.wait() == 0, flood.tail()
     results = [flood.events("flooded")[0] for flood in floods]
-    print("Control latency under worker flood (level 3): n=%d max=%.3fs renewals=%s" % (
-        len(latencies), max(latencies), [f["renewals"] for f in results]))
+    print(
+        "Control latency under worker flood (level 3): n=%d max=%.3fs renewals=%s"
+        % (len(latencies), max(latencies), [f["renewals"] for f in results])
+    )
     assert statuses and set(statuses) == {200}, statuses
     assert max(latencies) < QUEUE_WAIT_S, latencies
     assert all(f["renewals"] > 0 and f["released"] == "applied" for f in results), results
@@ -571,7 +734,11 @@ def test_controls_meet_deadline_under_worker_load_on_accounting_store(deployment
     # The floods wrote no planning step: each attempt settles 0 units, nothing uncertain.
     for rid, who in flooded.items():
         view = read(d, rid, who)
-        assert [units(view)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain")] == [0, 0, 0]
+        assert [units(view)["fixture_units"][k] for k in ("used", "in_use_now", "uncertain")] == [
+            0,
+            0,
+            0,
+        ]
         assert [units(view)["attempts"][k] for k in ("used", "in_use_now")] == [1, 0]
         assert [x["outcome"] for x in view["attempts"]] == ["reported"]
     controlled = read(d, b, "bob")

@@ -14,8 +14,12 @@ def main(argv):
     worker_id = os.environ.get("AVEN_WORKER_ID", "")
     secret = os.environ.get("AVEN_WORKER_SECRET", "")
     port = os.environ.get("AVEN_LISTENER_PORT", "")
-    if not (worker_id and secret and port.isdigit() and 1024 <= int(port) <= 65535 and len(secret) == 64):
-        sys.stderr.write("aven-worker: AVEN_WORKER_ID, AVEN_WORKER_SECRET and AVEN_LISTENER_PORT are required\n")
+    if not (
+        worker_id and secret and port.isdigit() and 1024 <= int(port) <= 65535 and len(secret) == 64
+    ):
+        sys.stderr.write(
+            "aven-worker: AVEN_WORKER_ID, AVEN_WORKER_SECRET and AVEN_LISTENER_PORT are required\n"
+        )
         return 64
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     guard.install(int(port), [sys.base_prefix, sys.prefix, sys.base_exec_prefix, here, os.getcwd()])

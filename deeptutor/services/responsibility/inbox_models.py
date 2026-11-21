@@ -54,7 +54,9 @@ class InboxReconciliation(StrictModel):
     available_at: UtcTimestamp
 
 
-InboxItem = Annotated[InboxDecision | InboxResult | InboxReconciliation, Field(discriminator="kind")]
+InboxItem = Annotated[
+    InboxDecision | InboxResult | InboxReconciliation, Field(discriminator="kind")
+]
 
 
 class InboxView(StrictModel):

@@ -88,16 +88,35 @@ def collect_import_edges(project_root: Path) -> list[ImportEdge]:
 
 RESPONSIBILITY_PACKAGE = "deeptutor.services.responsibility"
 RESPONSIBILITY_EFFECT_IMPORTS = (
-    "deeptutor.api", "deeptutor.app", "deeptutor.runtime.turn_engine",
-    "deeptutor.runtime.orchestrator", "deeptutor.runtime.registry",
-    "deeptutor.tools", "deeptutor.agents", "deeptutor.capabilities",
-    "deeptutor.services.llm", "deeptutor.services.embedding",
-    "deeptutor.services.search", "deeptutor.services.sandbox",
-    "deeptutor.services.subagent", "deeptutor.services.provider_registry",
-    "deeptutor.services.mcp", "deeptutor.services.partners",
-    "deeptutor.services.cron", "deeptutor.services.videogen", "deeptutor.services.voice",
-    "openai", "anthropic", "dashscope", "perplexity", "perplexityai",
-    "httpx", "requests", "aiohttp", "urllib.request", "subprocess",
+    "deeptutor.api",
+    "deeptutor.app",
+    "deeptutor.runtime.turn_engine",
+    "deeptutor.runtime.orchestrator",
+    "deeptutor.runtime.registry",
+    "deeptutor.tools",
+    "deeptutor.agents",
+    "deeptutor.capabilities",
+    "deeptutor.services.llm",
+    "deeptutor.services.embedding",
+    "deeptutor.services.search",
+    "deeptutor.services.sandbox",
+    "deeptutor.services.subagent",
+    "deeptutor.services.provider_registry",
+    "deeptutor.services.mcp",
+    "deeptutor.services.partners",
+    "deeptutor.services.cron",
+    "deeptutor.services.videogen",
+    "deeptutor.services.voice",
+    "openai",
+    "anthropic",
+    "dashscope",
+    "perplexity",
+    "perplexityai",
+    "httpx",
+    "requests",
+    "aiohttp",
+    "urllib.request",
+    "subprocess",
 )
 
 
@@ -114,10 +133,31 @@ U2_FIXTURE_IMPORTS = (*U2_FIXTURE_EXPORTS, U2_FIXTURE + ".corpus", "csv", "hashl
 WORKER_WIRE_IMPORTERS = ("deeptutor.api.responsibility_worker_listener",)
 # Separately run workers reach the owner only through the standard HTTP client.
 WORKER_STDLIB_ALLOWLIST = (
-    "__future__", "argparse", "base64", "collections", "contextlib", "dataclasses",
-    "enum", "errno", "functools", "hashlib", "hmac", "http.client", "io", "json",
-    "math", "os", "pathlib", "re", "secrets", "signal", "struct", "sys", "time",
-    "typing", "uuid",
+    "__future__",
+    "argparse",
+    "base64",
+    "collections",
+    "contextlib",
+    "dataclasses",
+    "enum",
+    "errno",
+    "functools",
+    "hashlib",
+    "hmac",
+    "http.client",
+    "io",
+    "json",
+    "math",
+    "os",
+    "pathlib",
+    "re",
+    "secrets",
+    "signal",
+    "struct",
+    "sys",
+    "time",
+    "typing",
+    "uuid",
 )
 
 
@@ -176,7 +216,9 @@ def _strongly_connected_components(graph: dict[str, set[str]]) -> list[list[str]
 
 def architecture_violations(project_root: Path) -> list[str]:
     edges = collect_import_edges(project_root)
-    argv_sites = {(edge.path, edge.line) for edge in edges if edge.imported == "subprocess.list2cmdline"}
+    argv_sites = {
+        (edge.path, edge.line) for edge in edges if edge.imported == "subprocess.list2cmdline"
+    }
     violations: list[str] = []
     seen: set[tuple[Path, int, str]] = set()
 
@@ -202,14 +244,22 @@ def architecture_violations(project_root: Path) -> list[str]:
         in_responsibility = _within(edge.importer, RESPONSIBILITY_PACKAGE)
         # The qualified native Windows launcher uses only the stdlib's pure
         # Windows argv quoting. It cannot import any generic process executor.
-        native_argv = (edge.importer == RESPONSIBILITY_PACKAGE + ".computer_sandbox"
-                       and edge.imported in {"subprocess", "subprocess.list2cmdline"}
-                       and (edge.path, edge.line) in argv_sites)
-        if in_responsibility and not native_argv and any(
-            _within(edge.imported, prefix) for prefix in RESPONSIBILITY_EFFECT_IMPORTS
+        native_argv = (
+            edge.importer == RESPONSIBILITY_PACKAGE + ".computer_sandbox"
+            and edge.imported in {"subprocess", "subprocess.list2cmdline"}
+            and (edge.path, edge.line) in argv_sites
+        )
+        if (
+            in_responsibility
+            and not native_argv
+            and any(_within(edge.imported, prefix) for prefix in RESPONSIBILITY_EFFECT_IMPORTS)
         ):
             reject(edge, "responsibility lifecycle must not depend on effectful executors/adapters")
-        if in_responsibility and _within(edge.imported, "sqlite3") and edge.importer != RESPONSIBILITY_PACKAGE + ".ledger":
+        if (
+            in_responsibility
+            and _within(edge.imported, "sqlite3")
+            and edge.importer != RESPONSIBILITY_PACKAGE + ".ledger"
+        ):
             reject(edge, "responsibility sqlite3 ownership belongs only to private ledger.py")
         if not in_responsibility and _within(edge.imported, RESPONSIBILITY_PACKAGE + ".ledger"):
             reject(edge, "canonical ledger is private; adapters must use the owner port")
@@ -226,16 +276,22 @@ def architecture_violations(project_root: Path) -> list[str]:
         if _within(edge.importer, U2_FIXTURE) and not any(
             _within(edge.imported, allowed) for allowed in U2_FIXTURE_IMPORTS
         ):
-            reject(edge, "shared U2 fixture imports only pure fixture modules and allowlisted stdlib")
+            reject(
+                edge, "shared U2 fixture imports only pure fixture modules and allowlisted stdlib"
+            )
         if edge.importer == WORKER_WIRE and _within(edge.imported, "deeptutor"):
             reject(edge, "worker handoff wire imports only stdlib")
         if _within(edge.imported, WORKER_PLANNER) and not _within(edge.importer, WORKER_PLANNER):
             reject(edge, "synthetic planner worker is importable only from inside itself")
-        if _within(edge.imported, WORKER_EFFECT_PREPARER) and not _within(edge.importer, WORKER_EFFECT_PREPARER):
+        if _within(edge.imported, WORKER_EFFECT_PREPARER) and not _within(
+            edge.importer, WORKER_EFFECT_PREPARER
+        ):
             reject(edge, "synthetic effect preparer is importable only from inside itself")
         if _within(edge.imported, WORKER_U2) and not in_u2:
             reject(edge, "synthetic U2 worker is importable only from inside itself")
-        if _within(edge.imported, WORKER_U2_WIRE) and not (in_u2 or edge.importer in WORKER_WIRE_IMPORTERS):
+        if _within(edge.imported, WORKER_U2_WIRE) and not (
+            in_u2 or edge.importer in WORKER_WIRE_IMPORTERS
+        ):
             reject(edge, "U2 wire is shared only by U2 workers and the worker listener")
         if (
             _within(edge.imported, WORKER_WIRE)
@@ -260,7 +316,12 @@ def architecture_violations(project_root: Path) -> list[str]:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute) and node.attr in {"_ledger", "_conn", "_connection", "raw_connection"}:
+            if isinstance(node, ast.Attribute) and node.attr in {
+                "_ledger",
+                "_conn",
+                "_connection",
+                "raw_connection",
+            }:
                 edge = ImportEdge(importer, node.attr, path, node.lineno)
                 reject(edge, "application adapters cannot access raw canonical storage")
 

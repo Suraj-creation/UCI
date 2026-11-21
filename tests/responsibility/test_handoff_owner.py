@@ -84,8 +84,10 @@ async def hello(owner, worker_id="w_alpha"):
 
     result = await owner.worker_hello(worker_id)
     return WorkerProof(
-        worker_id=worker_id, instance_id=result.instance_id,
-        owner_incarnation=result.owner_incarnation, sequence=1,
+        worker_id=worker_id,
+        instance_id=result.instance_id,
+        owner_incarnation=result.owner_incarnation,
+        sequence=1,
     )
 
 
@@ -229,7 +231,8 @@ async def test_per_operation_reread_refuses_after_registration_change(
             with pytest.raises((ProfileError, Exception)) as refused:
                 await call
             assert (refused.value.code, refused.value.outcome) == (
-                "handoff_registration_mismatch", "not_applied",
+                "handoff_registration_mismatch",
+                "not_applied",
             )
         path.unlink()
         with pytest.raises(Exception, match="handoff_registration_mismatch"):
@@ -246,7 +249,9 @@ async def test_per_operation_reread_refuses_after_registration_change(
     from tests.responsibility.conftest import evaluation_marker
 
     (second / "data/system/aven").mkdir(parents=True)
-    (second / "data/system/aven/evaluation.json").write_text(json.dumps(evaluation_marker(["u_one"])))
+    (second / "data/system/aven/evaluation.json").write_text(
+        json.dumps(evaluation_marker(["u_one"]))
+    )
     v1 = owner_for(second, access=ScopedAccess())
     await v1.start()
     try:
@@ -362,7 +367,8 @@ async def test_read_only_start_skips_closure_and_reports_unknown(tmp_path, v2, m
     for name in ("close_restart_attempts", "sweep_expired"):
         original = getattr(SQLiteLedger, name)
         monkeypatch.setattr(
-            SQLiteLedger, name,
+            SQLiteLedger,
+            name,
             lambda self, *a, _o=original, _n=name, **k: calls.append(_n) or _o(self, *a, **k),
         )
     clock = Clock()
@@ -414,9 +420,7 @@ async def test_restart_never_resumes_paused_or_cancelled_assignment(tmp_path, v2
 
 
 @pytest.mark.asyncio
-async def test_worker_jobs_capped_at_one_and_never_consume_user_slots(
-    tmp_path, v2, monkeypatch
-):
+async def test_worker_jobs_capped_at_one_and_never_consume_user_slots(tmp_path, v2, monkeypatch):
     from deeptutor.services.responsibility.ledger import SQLiteLedger
     from deeptutor.services.responsibility.owner import OwnerError
 
@@ -496,7 +500,10 @@ async def test_worker_transaction_deadline_is_250_ms(tmp_path, v2, monkeypatch):
         late = claim(aid)
         with pytest.raises(LedgerError) as refused:
             await owner.worker_command(proof, late)
-        assert (refused.value.code, refused.value.outcome) == ("transaction_deadline", "not_applied")
+        assert (refused.value.code, refused.value.outcome) == (
+            "transaction_deadline",
+            "not_applied",
+        )
         assert (True, 250) in budgets
         with pytest.raises(Exception) as missing:
             await owner.worker_result(proof, late.command_id)
@@ -519,11 +526,15 @@ async def test_sweep_runs_only_when_writable_and_slot_free(tmp_path, v2, monkeyp
     events = []
     sweep, discover = SQLiteLedger.sweep_expired, SQLiteLedger.discover_candidates
     monkeypatch.setattr(
-        SQLiteLedger, "sweep_expired",
-        lambda self, expired, renewals=None: events.append("sweep") or sweep(self, expired, renewals),
+        SQLiteLedger,
+        "sweep_expired",
+        lambda self, expired, renewals=None: (
+            events.append("sweep") or sweep(self, expired, renewals)
+        ),
     )
     monkeypatch.setattr(
-        SQLiteLedger, "discover_candidates",
+        SQLiteLedger,
+        "discover_candidates",
         lambda self, limit: events.append("discover") or discover(self, limit),
     )
     await owner.start()
@@ -606,11 +617,13 @@ async def test_renew_extends_memory_lease_without_ledger_write(tmp_path, v2, mon
         clock.offset += 20
         changes = owner._ledger._connection.total_changes
         monkeypatch.setattr(
-            SQLiteLedger, "_run",
+            SQLiteLedger,
+            "_run",
             lambda self, q, p=(): statements.append(q) or run(self, q, p),
         )
-        request = RenewRequest(protocol_version="1.0", assignment_id=aid, attempt_no=1,
-                               fence=claimed.fence)
+        request = RenewRequest(
+            protocol_version="1.0", assignment_id=aid, attempt_no=1, fence=claimed.fence
+        )
         renewed = await owner.worker_renew(proof, request)
         assert (renewed.lease_remaining_ms, renewed.fence) == (30000, claimed.fence)
         assert owner._ledger._connection.total_changes == changes
@@ -709,9 +722,7 @@ async def test_control_closure_drops_memory_leases(tmp_path, v2):
 
 
 @pytest.mark.asyncio
-async def test_controls_meet_queue_deadline_under_max_rate_worker_load(
-    tmp_path, v2, monkeypatch
-):
+async def test_controls_meet_queue_deadline_under_max_rate_worker_load(tmp_path, v2, monkeypatch):
     from deeptutor.services.responsibility.ledger import SQLiteLedger
     from deeptutor.services.responsibility.owner import OwnerError
 
@@ -829,8 +840,13 @@ async def test_discovery_checks_and_worker_reads_use_the_worker_budget(tmp_path,
     access = FakeAccess()
     owner = owner_v(tmp_path, access=access, clock=clock)
     handles = [str(uuid4()) for _ in range(3)]
-    monkeypatch.setattr(SQLiteLedger, "discover_candidates", lambda self, limit: tuple(
-        (h, uid, "") for h, uid in zip(handles, ("u_one", "u_two", "u_three"))))
+    monkeypatch.setattr(
+        SQLiteLedger,
+        "discover_candidates",
+        lambda self, limit: tuple(
+            (h, uid, "") for h, uid in zip(handles, ("u_one", "u_two", "u_three"))
+        ),
+    )
     slow = access.current_account
 
     @contextmanager

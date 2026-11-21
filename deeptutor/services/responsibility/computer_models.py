@@ -34,13 +34,30 @@ Status = Literal[
 ]
 Operation = Literal["start", "takeover", "cancel", "withdraw", "fill", "generate"]
 ComputerCapability = Literal[
-    "browser_semantic", "scoped_files", "owner_takeover", "stop_witness", "same_host_recovery", "artifact_export",
-    "browser_visual", "desktop_observation", "desktop_input", "terminal", "live_read_only_web",
-    "persistent_profile", "profile_handoff", "agent_resume", "hostile_workload_isolation", "workspace_disk_quota",
+    "browser_semantic",
+    "scoped_files",
+    "owner_takeover",
+    "stop_witness",
+    "same_host_recovery",
+    "artifact_export",
+    "browser_visual",
+    "desktop_observation",
+    "desktop_input",
+    "terminal",
+    "live_read_only_web",
+    "persistent_profile",
+    "profile_handoff",
+    "agent_resume",
+    "hostile_workload_isolation",
+    "workspace_disk_quota",
 ]
-CLEANUP_WITNESS_FAILURES = frozenset({
-    "process_stop_unconfirmed", "scratch_cleanup_unconfirmed", "profile_cleanup_unconfirmed",
-})
+CLEANUP_WITNESS_FAILURES = frozenset(
+    {
+        "process_stop_unconfirmed",
+        "scratch_cleanup_unconfirmed",
+        "profile_cleanup_unconfirmed",
+    }
+)
 
 
 class _Scoped(StrictModel):
@@ -79,7 +96,8 @@ class ComputerGenerate(_AtRevision):
 class ComputerEnvelope(StrictModel):
     command_id: UUID4String
     command: Annotated[
-        ComputerStart | ComputerRunControl | ComputerFill | ComputerGenerate, Field(discriminator="operation")
+        ComputerStart | ComputerRunControl | ComputerFill | ComputerGenerate,
+        Field(discriminator="operation"),
     ]
 
 

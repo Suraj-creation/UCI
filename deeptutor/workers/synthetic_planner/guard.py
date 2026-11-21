@@ -35,12 +35,33 @@ _DENIED_EVENTS = {
     "socket.getnameinfo": "name lookup",
 }
 # Filesystem mutations: denied at any path, as write opens are.
-_MUTATIONS = frozenset({
-    "os.remove", "os.rename", "os.link", "os.symlink", "os.truncate", "os.chmod", "os.chown",
-    "os.chflags", "os.lchflags", "os.utime", "os.mkdir", "os.rmdir", "os.setxattr", "os.removexattr",
-    "shutil.rmtree", "shutil.move", "shutil.copyfile", "shutil.copymode", "shutil.copystat",
-    "shutil.copytree", "shutil.chown", "shutil.make_archive", "shutil.unpack_archive",
-})
+_MUTATIONS = frozenset(
+    {
+        "os.remove",
+        "os.rename",
+        "os.link",
+        "os.symlink",
+        "os.truncate",
+        "os.chmod",
+        "os.chown",
+        "os.chflags",
+        "os.lchflags",
+        "os.utime",
+        "os.mkdir",
+        "os.rmdir",
+        "os.setxattr",
+        "os.removexattr",
+        "shutil.rmtree",
+        "shutil.move",
+        "shutil.copyfile",
+        "shutil.copymode",
+        "shutil.copystat",
+        "shutil.copytree",
+        "shutil.chown",
+        "shutil.make_archive",
+        "shutil.unpack_archive",
+    }
+)
 _LISTINGS = frozenset({"os.listdir", "os.scandir"})
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
 _LOOPBACK = "127.0.0.1"
@@ -55,7 +76,12 @@ def install(listener_port: int, allowed_roots) -> None:
         return any(real == root or real.startswith(root.rstrip(os.sep) + os.sep) for root in roots)
 
     def is_listener(address) -> bool:
-        return isinstance(address, tuple) and len(address) >= 2 and address[0] == _LOOPBACK and address[1] == port
+        return (
+            isinstance(address, tuple)
+            and len(address) >= 2
+            and address[0] == _LOOPBACK
+            and address[1] == port
+        )
 
     def deny(reason: str):
         try:
@@ -78,7 +104,8 @@ def install(listener_port: int, allowed_roots) -> None:
             if isinstance(path, int):
                 return
             writing = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
-                isinstance(flags, int) and flags & _WRITE_FLAGS)
+                isinstance(flags, int) and flags & _WRITE_FLAGS
+            )
             if writing or not within(path):
                 deny("open " + os.fsdecode(path))
         elif event == "socket.connect" or event == "socket.sendto":

@@ -43,7 +43,9 @@ class LeaseTable:
         self._lease_ms = lease_ms
         self._leases: dict[Hashable, _Lease] = {}
 
-    def grant(self, key: Hashable, fence: int, holder: str, now: float, *, contact_at: str | None = None) -> None:
+    def grant(
+        self, key: Hashable, fence: int, holder: str, now: float, *, contact_at: str | None = None
+    ) -> None:
         """Start the lease of a just-committed claim; a key is granted once."""
         if key in self._leases:
             raise ValueError("lease already granted for this attempt")
@@ -71,7 +73,11 @@ class LeaseTable:
             self._leases.pop(key, None)
 
     def snapshot(self, now: float) -> Mapping[Hashable, LeaseFact]:
-        return MappingProxyType({
-            key: LeaseFact(now >= lease.deadline, lease.last_contact_mono, lease.last_contact_wall)
-            for key, lease in self._leases.items()
-        })
+        return MappingProxyType(
+            {
+                key: LeaseFact(
+                    now >= lease.deadline, lease.last_contact_mono, lease.last_contact_wall
+                )
+                for key, lease in self._leases.items()
+            }
+        )

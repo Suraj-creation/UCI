@@ -22,8 +22,12 @@ def test_worker_maintenance_reports_failure_once_and_recovery(tmp_path, monkeypa
 
     parent = owner_for(tmp_path)
     authority = SimpleNamespace(evaluation_expires_at="2099-01-01T00:00:00Z")
-    parent.profile = SimpleNamespace(authority=authority, limits={"queue_wait_ms": 1000}, read_only=lambda _: False)
-    parent._registration = SimpleNamespace(limits=SimpleNamespace(worker_commands_in_flight=1, sweep_interval_ms=5000))
+    parent.profile = SimpleNamespace(
+        authority=authority, limits={"queue_wait_ms": 1000}, read_only=lambda _: False
+    )
+    parent._registration = SimpleNamespace(
+        limits=SimpleNamespace(worker_commands_in_flight=1, sweep_interval_ms=5000)
+    )
     parent._leases = SimpleNamespace(expired=lambda _: frozenset(), snapshot=lambda _: {})
     parent._memory_binding = object()
     faults = iter([True, True, False])
@@ -33,7 +37,9 @@ def test_worker_maintenance_reports_failure_once_and_recovery(tmp_path, monkeypa
             raise OSError("sensitive raw error")
         return False
 
-    parent._ledger = SimpleNamespace(expire_memory=expire_memory, open_attempt_keys=lambda: (), is_terminal=lambda: False)
+    parent._ledger = SimpleNamespace(
+        expire_memory=expire_memory, open_attempt_keys=lambda: (), is_terminal=lambda: False
+    )
     monkeypatch.setattr(module, "qualify_storage", lambda _: tmp_path)
     monkeypatch.setattr(module, "read_profile", lambda _: (parent.profile, {}))
     monkeypatch.setattr(parent, "_check_registration", lambda _: None)

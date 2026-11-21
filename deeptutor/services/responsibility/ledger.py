@@ -36,26 +36,31 @@ from .accounting_models import (
     PayerResolution,
     ResponsibilityAccountingView,
 )
-from .effects_accounting import EffectAccounting
+from .computer_config import ComputerBinding
+from .computer_schema import computer_anchor_statements, computer_statements
+from .computer_store import ComputerStore
 from .effects import qualification_bound
+from .effects_accounting import EffectAccounting
 from .effects_config import EffectsBinding
 from .effects_models import CheckedNoHandoff, EffectCommandEnvelope, ProviderFact
 from .effects_schema import (
-    EFFECT_PAYLOADS, EFFECT_RECORDS, _effect_anchor_statements, _effect_statements,
+    EFFECT_PAYLOADS,
+    EFFECT_RECORDS,
+    _effect_anchor_statements,
+    _effect_statements,
 )
 from .effects_store import EffectStore
-from .u2_config import U2Binding
-from .u2_schema import U2_PAYLOADS, U2_RECORDS, u2_anchor_statements, u2_statements
-from .u2_store import U2Store
 from .handoff import (
     ProposalRejected,
     assignment_after_control,
     canonical_json,
-    close as close_status,
     payload_digest,
     scope_digest,
     validate_plan,
     worker_command_fingerprint,
+)
+from .handoff import (
+    close as close_status,
 )
 from .handoff_models import (
     MAX_EXACT_AMOUNT,
@@ -77,8 +82,11 @@ from .handoff_models import (
     WorkerCommandResult,
     WorkerLimits,
 )
-from .lifecycle import admission_fingerprint, command_fingerprint, decide_transition
 from .inbox_models import INBOX_LIMIT, InboxPage, InboxView
+from .lifecycle import admission_fingerprint, command_fingerprint, decide_transition
+from .memory_config import MemoryBinding
+from .memory_schema import memory_anchor_statements, memory_statements
+from .memory_store import MemoryStore
 from .models import (
     MAX_INTEGER,
     AcceptedScope,
@@ -97,17 +105,20 @@ from .models import (
     UUID4String,
     WorkspaceID,
 )
-from .occurrence_config import OccurrenceBinding, PARENT_ATTEMPTS_LIMIT as N6_PARENT_ATTEMPTS_LIMIT
+from .occurrence_config import PARENT_ATTEMPTS_LIMIT as N6_PARENT_ATTEMPTS_LIMIT
+from .occurrence_config import OccurrenceBinding
 from .occurrence_models import OccurrenceReport
 from .occurrence_policy import notice_draft
-from .occurrence_schema import N6_PAYLOADS, N6_RECORDS, occurrence_anchor_statements, occurrence_statements
+from .occurrence_schema import (
+    N6_PAYLOADS,
+    N6_RECORDS,
+    occurrence_anchor_statements,
+    occurrence_statements,
+)
 from .occurrence_store import OccurrenceStore
-from .memory_config import MemoryBinding
-from .memory_schema import memory_anchor_statements, memory_statements
-from .memory_store import MemoryStore
-from .computer_config import ComputerBinding
-from .computer_schema import computer_anchor_statements, computer_statements
-from .computer_store import ComputerStore
+from .u2_config import U2Binding
+from .u2_schema import U2_PAYLOADS, U2_RECORDS, u2_anchor_statements, u2_statements
+from .u2_store import U2Store
 
 _CURSOR_UID = TypeAdapter(NativeUID)
 _CURSOR_WORKSPACE = TypeAdapter(WorkspaceID)
@@ -350,21 +361,49 @@ def _anchor_statements(level):
 _IMMUTABLE = "BEGIN SELECT RAISE(ABORT, 'immutable'); END"
 _BASES = "'worker_released','lease_expired_fenced','owner_restart','owner_control','proposal_rejected','account_access_lost'"
 _ASSIGNMENT_COLUMNS = (
-    "account_id", "workspace_id", "responsibility_id", "scope_version", "assignment_id",
-    "status", "blocked_reason", "fence", "attempt_count", "handoff_version",
+    "account_id",
+    "workspace_id",
+    "responsibility_id",
+    "scope_version",
+    "assignment_id",
+    "status",
+    "blocked_reason",
+    "fence",
+    "attempt_count",
+    "handoff_version",
 )
 _ATTEMPT_COLUMNS = (
-    "account_id", "workspace_id", "responsibility_id", "scope_version", "assignment_id",
-    "attempt_no", "worker_id", "instance_id", "owner_incarnation", "parent_record_version",
-    "parent_control_version", "fence", "status", "close_basis", "command_count", "renew_count",
-    "discovery_calls", "checkpoint_count", "checkpoint_bytes", "opened_at", "last_contact_at",
+    "account_id",
+    "workspace_id",
+    "responsibility_id",
+    "scope_version",
+    "assignment_id",
+    "attempt_no",
+    "worker_id",
+    "instance_id",
+    "owner_incarnation",
+    "parent_record_version",
+    "parent_control_version",
+    "fence",
+    "status",
+    "close_basis",
+    "command_count",
+    "renew_count",
+    "discovery_calls",
+    "checkpoint_count",
+    "checkpoint_bytes",
+    "opened_at",
+    "last_contact_at",
     "closed_at",
 )
 # Fixed budget charge per handoff record row (above its stored row and index
 # size), so rows without payload still spend the handoff budget (review I1).
 _HANDOFF_ROW_BYTES = 256
 _HANDOFF_RECORDS = (
-    "worker_instances", "planning_assignments", "planning_attempts", "planning_checkpoints",
+    "worker_instances",
+    "planning_assignments",
+    "planning_attempts",
+    "planning_checkpoints",
     "worker_receipts",
 )
 
@@ -393,7 +432,13 @@ def _handoff_statements():
     prefix = "account_id TEXT NOT NULL, workspace_id TEXT NOT NULL, responsibility_id TEXT NOT NULL"
     counters = ", ".join(
         f"{name} INTEGER NOT NULL CHECK({name} {_NONNEGATIVE})"
-        for name in ("command_count", "renew_count", "discovery_calls", "checkpoint_count", "checkpoint_bytes")
+        for name in (
+            "command_count",
+            "renew_count",
+            "discovery_calls",
+            "checkpoint_count",
+            "checkpoint_bytes",
+        )
     )
     return [
         *_registration_statements(),
@@ -477,8 +522,13 @@ _REPORTED = f"BETWEEN 0 AND {MAX_EXACT_AMOUNT}"
 _A = f"{_KEY},scope_version,assignment_id,attempt_no"
 _OWNER_CLOSED = "'lease_expired_fenced','account_access_lost','owner_control','owner_restart'"
 _ACCOUNTING_RECORDS = (
-    "parent_allowances", "accounting_reservations", "accounting_legs", "fixture_reports",
-    "accounting_settlements", "accounting_late_evidence", "accounting_overruns",
+    "parent_allowances",
+    "accounting_reservations",
+    "accounting_legs",
+    "fixture_reports",
+    "accounting_settlements",
+    "accounting_late_evidence",
+    "accounting_overruns",
 )
 
 
@@ -486,8 +536,12 @@ def _accounting_anchor_statements():
     # Part of a level 3 store's identity anchor, beside the registration.
     pins = ", ".join(
         f"{name} INTEGER NOT NULL CHECK({name} {_EXACT})"
-        for name in ("parent_attempts", "parent_checkpoint_bytes", "parent_fixture_units",
-                     "parent_recovery_reserve")
+        for name in (
+            "parent_attempts",
+            "parent_checkpoint_bytes",
+            "parent_fixture_units",
+            "parent_recovery_reserve",
+        )
     )
     return [
         f"""CREATE TABLE accounting_binding (singleton INTEGER PRIMARY KEY CHECK(singleton=1),
@@ -509,15 +563,19 @@ def _aggregate_rule(table, owner_observed, settled=()):
     owner-observed ones only with a settlement; settled amounts and counters never fall."""
     total = "fixture_units_settled+fixture_units_reserved+fixture_units_unknown"
     counted = ("overrun_count", "settlements", "worker_closed_settlements", "late_evidence_count")
-    rule = " AND ".join([
-        *(f"NEW.{name}>=OLD.{name}" for name in ("fixture_units_settled", *settled)),
-        "(NEW.fixture_units_unknown>=OLD.fixture_units_unknown OR NEW.late_evidence_count=OLD.late_evidence_count+1)",
-        f"(NEW.{total.replace('+', '+NEW.')}>=OLD.{total.replace('+', '+OLD.')} OR NEW.worker_closed_settlements=OLD.worker_closed_settlements+1 OR NEW.late_evidence_count=OLD.late_evidence_count+1)",
-        *(f"NEW.{name}>=OLD.{name}" for name in counted),
-        "NEW.revision>OLD.revision",
-        *(f"({decrease} OR NEW.settlements=OLD.settlements+1)" for decrease in owner_observed),
-    ])
-    return f"CREATE TRIGGER {table}_aggregates BEFORE UPDATE ON {table} WHEN NOT ({rule}) {_IMMUTABLE}"
+    rule = " AND ".join(
+        [
+            *(f"NEW.{name}>=OLD.{name}" for name in ("fixture_units_settled", *settled)),
+            "(NEW.fixture_units_unknown>=OLD.fixture_units_unknown OR NEW.late_evidence_count=OLD.late_evidence_count+1)",
+            f"(NEW.{total.replace('+', '+NEW.')}>=OLD.{total.replace('+', '+OLD.')} OR NEW.worker_closed_settlements=OLD.worker_closed_settlements+1 OR NEW.late_evidence_count=OLD.late_evidence_count+1)",
+            *(f"NEW.{name}>=OLD.{name}" for name in counted),
+            "NEW.revision>OLD.revision",
+            *(f"({decrease} OR NEW.settlements=OLD.settlements+1)" for decrease in owner_observed),
+        ]
+    )
+    return (
+        f"CREATE TRIGGER {table}_aggregates BEFORE UPDATE ON {table} WHEN NOT ({rule}) {_IMMUTABLE}"
+    )
 
 
 def _accounting_statements():
@@ -542,7 +600,11 @@ def _accounting_statements():
         CHECK(fixture_units_overrun<={fixture_total}),
         CHECK({fixture_total}-fixture_units_overrun<=fixture_units_ceiling)) STRICT""",
         f"CREATE TRIGGER accounting_payers_pins_immutable BEFORE UPDATE OF payer_id,open_attempts_ceiling,fixture_units_ceiling ON accounting_payers {_IMMUTABLE}",
-        _aggregate_rule("accounting_payers", ("NEW.open_attempts_in_use>=OLD.open_attempts_in_use",), ("fixture_units_overrun",)),
+        _aggregate_rule(
+            "accounting_payers",
+            ("NEW.open_attempts_in_use>=OLD.open_attempts_in_use",),
+            ("fixture_units_overrun",),
+        ),
         f"CREATE TRIGGER accounting_payers_no_delete BEFORE DELETE ON accounting_payers {_IMMUTABLE}",
         """CREATE TABLE accounting_payer_members (payer_id TEXT NOT NULL, account_id TEXT NOT NULL,
         PRIMARY KEY(payer_id,account_id), FOREIGN KEY(payer_id) REFERENCES accounting_payers(payer_id)) STRICT""",
@@ -561,10 +623,14 @@ def _accounting_statements():
         CHECK(overrun_count>0 OR {fixture_total}<=fixture_units_allowance-fixture_units_recovery_reserve),
         PRIMARY KEY({_KEY}), FOREIGN KEY({_KEY}) REFERENCES {_PARENT}) STRICT""",
         f"CREATE TRIGGER parent_allowances_pins_immutable BEFORE UPDATE OF account_id,workspace_id,responsibility_id,attempts_allowance,checkpoint_bytes_allowance,fixture_units_allowance,fixture_units_recovery_reserve,created_command_id,created_at ON parent_allowances {_IMMUTABLE}",
-        _aggregate_rule("parent_allowances", (
-            "NEW.attempts_reserved>=OLD.attempts_reserved",
-            "NEW.checkpoint_bytes_settled+NEW.checkpoint_bytes_reserved>=OLD.checkpoint_bytes_settled+OLD.checkpoint_bytes_reserved",
-        ), ("attempts_settled", "checkpoint_bytes_settled")),
+        _aggregate_rule(
+            "parent_allowances",
+            (
+                "NEW.attempts_reserved>=OLD.attempts_reserved",
+                "NEW.checkpoint_bytes_settled+NEW.checkpoint_bytes_reserved>=OLD.checkpoint_bytes_settled+OLD.checkpoint_bytes_reserved",
+            ),
+            ("attempts_settled", "checkpoint_bytes_settled"),
+        ),
         f"CREATE TRIGGER parent_allowances_no_delete BEFORE DELETE ON parent_allowances {_IMMUTABLE}",
         f"""CREATE TABLE accounting_reservations ({attempt}, payer_id TEXT NOT NULL,
         grant_leg TEXT NOT NULL CHECK(grant_leg='not_applicable'),
@@ -676,11 +742,14 @@ class SQLiteLedger:
                 raise LedgerError("accounting_requires_handoff")
             terms = getattr(accounting, "terms", None)
             if not isinstance(terms, acc.AccountingTerms) or not (
-                isinstance(accounting.digest, str) and re.fullmatch(r"[0-9a-f]{64}", accounting.digest)
+                isinstance(accounting.digest, str)
+                and re.fullmatch(r"[0-9a-f]{64}", accounting.digest)
             ):
                 raise ValueError("validated accounting binding required")
             if (terms.store_id, terms.instance_id, terms.registration_digest) != (
-                store_id, authority.instance_id, handoff.digest
+                store_id,
+                authority.instance_id,
+                handoff.digest,
             ):
                 raise LedgerError("accounting_binding_mismatch")
         if effects is not None:
@@ -689,38 +758,60 @@ class SQLiteLedger:
             if not isinstance(effects, EffectsBinding):
                 raise ValueError("validated effects binding required")
             if (effects.store_id, effects.instance_id, effects.accounting_digest) != (
-                store_id, authority.instance_id, accounting.digest
+                store_id,
+                authority.instance_id,
+                accounting.digest,
             ):
                 raise LedgerError("effects_binding_mismatch")
         if u2 is not None:
             if effects is None:
                 raise LedgerError("u2_requires_effects")
-            if not isinstance(u2, U2Binding) or (u2.store_id, u2.instance_id, u2.effects_digest) != (
-                store_id, authority.instance_id, effects.digest,
+            if not isinstance(u2, U2Binding) or (
+                u2.store_id,
+                u2.instance_id,
+                u2.effects_digest,
+            ) != (
+                store_id,
+                authority.instance_id,
+                effects.digest,
             ):
                 raise LedgerError("u2_binding_mismatch")
         if occurrences is not None:
             if u2 is None:
                 raise LedgerError("occurrences_require_u2")
-            if (not isinstance(occurrences, OccurrenceBinding)
+            if (
+                not isinstance(occurrences, OccurrenceBinding)
                 or (occurrences.store_id, occurrences.instance_id, occurrences.u2_digest)
-                    != (store_id, authority.instance_id, u2.digest)
-                or accounting.terms.parent.attempts != N6_PARENT_ATTEMPTS_LIMIT):
+                != (store_id, authority.instance_id, u2.digest)
+                or accounting.terms.parent.attempts != N6_PARENT_ATTEMPTS_LIMIT
+            ):
                 raise LedgerError("occurrence_binding_mismatch")
             if not callable(occurrence_clock):
                 raise LedgerError("occurrence_clock_unavailable")
         if memory is not None:
             if occurrences is None:
                 raise LedgerError("memory_requires_occurrences")
-            if not isinstance(memory, MemoryBinding) or (memory.store_id, memory.instance_id, memory.occurrence_digest) != (
-                store_id, authority.instance_id, occurrences.digest,
+            if not isinstance(memory, MemoryBinding) or (
+                memory.store_id,
+                memory.instance_id,
+                memory.occurrence_digest,
+            ) != (
+                store_id,
+                authority.instance_id,
+                occurrences.digest,
             ):
                 raise LedgerError("memory_binding_mismatch")
         if computer is not None:
             if memory is None:
                 raise LedgerError("computer_requires_memory")
-            if not isinstance(computer, ComputerBinding) or (computer.store_id, computer.instance_id, computer.memory_digest) != (
-                store_id, authority.instance_id, memory.digest,
+            if not isinstance(computer, ComputerBinding) or (
+                computer.store_id,
+                computer.instance_id,
+                computer.memory_digest,
+            ) != (
+                store_id,
+                authority.instance_id,
+                memory.digest,
             ):
                 raise LedgerError("computer_binding_mismatch")
         if type(range_limit) is not int or not 1 <= range_limit <= MAX_INTEGER:
@@ -764,11 +855,29 @@ class SQLiteLedger:
         self.memory, self._memory = memory, None
         self.computer, self._computer = computer, None
         self._occurrence_clock = occurrence_clock
-        self.effect_report_limit = (min(range_limit, qualification_bound(limits.ledger_bytes))
-                                    if effects is not None else None)
+        self.effect_report_limit = (
+            min(range_limit, qualification_bound(limits.ledger_bytes))
+            if effects is not None
+            else None
+        )
         self.terms = accounting.terms if accounting is not None else None
-        self.schema_version = (8 if computer is not None else 7 if memory is not None else 6 if occurrences is not None else 5 if u2 is not None else 4 if effects is not None
-                               else 3 if accounting is not None else 2 if handoff is not None else 1)
+        self.schema_version = (
+            8
+            if computer is not None
+            else 7
+            if memory is not None
+            else 6
+            if occurrences is not None
+            else 5
+            if u2 is not None
+            else 4
+            if effects is not None
+            else 3
+            if accounting is not None
+            else 2
+            if handoff is not None
+            else 1
+        )
         # Worker envelopes and hello answer at the store level's protocol.
         self.worker_protocol = "1.1" if accounting is not None else "1.0"
         self._closed = False
@@ -791,7 +900,10 @@ class SQLiteLedger:
             self._run("PRAGMA wal_autocheckpoint=0")
             if effects is not None:
                 page_size = self._run("PRAGMA page_size")[0][0]
-                if limits.ledger_bytes % page_size or self.effect_report_limit < effects.limits["dispatch_bytes"]:
+                if (
+                    limits.ledger_bytes % page_size
+                    or self.effect_report_limit < effects.limits["dispatch_bytes"]
+                ):
                     raise LedgerError("unsupported_storage_settings")
                 maximum = limits.ledger_bytes // page_size
                 if self._run(f"PRAGMA max_page_count={maximum}")[0][0] != maximum:
@@ -827,8 +939,10 @@ class SQLiteLedger:
                             (*self._accounting_binding(), self._now()),
                         )
                     if effects is not None:
-                        self._run("INSERT INTO effects_binding VALUES (1,?,?,?,?,?,?,?,?,?,?,?)",
-                                  (*self._effects_binding(), self._now()))
+                        self._run(
+                            "INSERT INTO effects_binding VALUES (1,?,?,?,?,?,?,?,?,?,?,?)",
+                            (*self._effects_binding(), self._now()),
+                        )
                         self._run("INSERT INTO effect_runtime_meta VALUES (1,0,NULL,0)")
                     if u2 is not None:
                         self._run("INSERT INTO u2_binding VALUES (1,?)", (u2.digest,))
@@ -870,12 +984,22 @@ class SQLiteLedger:
                         for payer in self.terms.payers:
                             self._run(
                                 "INSERT INTO accounting_payers VALUES (?,?,?,0,0,0,0,0,0,0,0,0,1)",
-                                (payer.payer_id, payer.open_attempts_ceiling, payer.fixture_units_ceiling),
+                                (
+                                    payer.payer_id,
+                                    payer.open_attempts_ceiling,
+                                    payer.fixture_units_ceiling,
+                                ),
                             )
                             for member in payer.member_account_ids:
-                                self._run("INSERT INTO accounting_payer_members VALUES (?,?)", (payer.payer_id, member))
+                                self._run(
+                                    "INSERT INTO accounting_payer_members VALUES (?,?)",
+                                    (payer.payer_id, member),
+                                )
                             if effects is not None:
-                                self._run("INSERT INTO effect_payer_partitions VALUES (?,8)", (payer.payer_id,))
+                                self._run(
+                                    "INSERT INTO effect_payer_partitions VALUES (?,8)",
+                                    (payer.payer_id,),
+                                )
                     self._run("UPDATE store_meta SET initialized=1 WHERE singleton=1")
                     self._verify_schema()
             self._verify_schema()
@@ -1084,7 +1208,8 @@ class SQLiteLedger:
     def _storage_capacity(self, *, reclaim=False):
         size = self.path.stat().st_size
         if (
-            size > self.limits.ledger_bytes or (size == self.limits.ledger_bytes and not reclaim)
+            size > self.limits.ledger_bytes
+            or (size == self.limits.ledger_bytes and not reclaim)
             or (
                 Path(str(self.path) + "-wal").exists()
                 and Path(str(self.path) + "-wal").stat().st_size >= self.limits.wal_bytes
@@ -1473,19 +1598,29 @@ class SQLiteLedger:
                 if self.handoff is not None:
                     # Same transaction as the control (plan §3.4); never the parent row.
                     closed_attempts = self._handoff_control(
-                        (account, workspace, parent), current, plan, operation.operation,
-                        command.command_id, stamp,
+                        (account, workspace, parent),
+                        current,
+                        plan,
+                        operation.operation,
+                        command.command_id,
+                        stamp,
                     )
                 if self._effects is not None:
                     closed_preparations = self._effects.control(
-                        (account, workspace, parent), operation.operation, stamp,
+                        (account, workspace, parent),
+                        operation.operation,
+                        stamp,
                     )
                 if self._u2 is not None:
                     self._u2.control((account, workspace, parent), current, operation.operation)
                 if self._occurrences is not None:
-                    self._occurrences.control((account, workspace, parent), current, operation.operation)
+                    self._occurrences.control(
+                        (account, workspace, parent), current, operation.operation
+                    )
                 if self._computer is not None:
-                    self._computer.parent_control((account, workspace, parent), current, operation.operation)
+                    self._computer.parent_control(
+                        (account, workspace, parent), current, operation.operation
+                    )
                 final_scope = plan.new_scope or accepted
                 current = ResponsibilitySummary(
                     responsibility_id=parent,
@@ -1714,20 +1849,32 @@ class SQLiteLedger:
         attempts = "FROM planning_attempts t WHERE t.assignment_id=a.assignment_id"
         checkpoints = "FROM planning_checkpoints c WHERE c.assignment_id=t.assignment_id AND c.attempt_no=t.attempt_no"
         proposal = "EXISTS (SELECT 1 FROM planning_checkpoints c WHERE c.assignment_id=a.assignment_id AND c.kind='plan_proposal')"
-        tables = (_HANDOFF_RECORDS + (_ACCOUNTING_RECORDS if self.accounting is not None else ())
-                  + (EFFECT_RECORDS if self.effects is not None else ()) + (U2_RECORDS if self.u2 is not None else ())
-                  + (N6_RECORDS if self.occurrences is not None else ()))
+        tables = (
+            _HANDOFF_RECORDS
+            + (_ACCOUNTING_RECORDS if self.accounting is not None else ())
+            + (EFFECT_RECORDS if self.effects is not None else ())
+            + (U2_RECORDS if self.u2 is not None else ())
+            + (N6_RECORDS if self.occurrences is not None else ())
+        )
         recorded = " + ".join(f"(SELECT count(*) FROM {table})" for table in tables)
-        effect_payload = "" if self.effects is None else "".join(
-            f"-(SELECT coalesce(sum(length(CAST({column} AS BLOB))),0) FROM {table})"
-            for table, column in EFFECT_PAYLOADS.items()
+        effect_payload = (
+            ""
+            if self.effects is None
+            else "".join(
+                f"-(SELECT coalesce(sum(length(CAST({column} AS BLOB))),0) FROM {table})"
+                for table, column in EFFECT_PAYLOADS.items()
+            )
         )
         if self.u2 is not None:
-            effect_payload += "".join(f"-(SELECT coalesce(sum(length({column})),0) FROM {table})"
-                                      for table, column in U2_PAYLOADS)
+            effect_payload += "".join(
+                f"-(SELECT coalesce(sum(length({column})),0) FROM {table})"
+                for table, column in U2_PAYLOADS
+            )
         if self.occurrences is not None:
-            effect_payload += "".join(f"-(SELECT coalesce(sum(length(CAST({column} AS BLOB))),0) FROM {table})"
-                                      for table, column in N6_PAYLOADS)
+            effect_payload += "".join(
+                f"-(SELECT coalesce(sum(length(CAST({column} AS BLOB))),0) FROM {table})"
+                for table, column in N6_PAYLOADS
+            )
         checks = (
             "SELECT count(*) FROM scope_versions s LEFT JOIN planning_assignments a ON a.account_id=s.account_id AND a.workspace_id=s.workspace_id AND a.responsibility_id=s.responsibility_id AND a.scope_version=s.scope_version WHERE a.assignment_id IS NULL",
             "SELECT (SELECT count(*) FROM planning_assignments)-(SELECT count(*) FROM scope_versions)",
@@ -1735,7 +1882,8 @@ class SQLiteLedger:
             f"SELECT count(*) FROM planning_assignments a WHERE (status='awaiting_result_validation' AND NOT {proposal}) OR (status NOT IN ('awaiting_result_validation','cancelled') AND {proposal})",
             f"SELECT count(*) FROM planning_attempts t WHERE checkpoint_count<>(SELECT count(*) {checkpoints}) OR checkpoint_count<>coalesce((SELECT max(seq) {checkpoints}),0) OR (checkpoint_count>0 AND (SELECT min(seq) {checkpoints})<>1) OR checkpoint_bytes<>(SELECT coalesce(sum(payload_bytes),0) {checkpoints})",
             "SELECT count(*) FROM planning_checkpoints WHERE payload_bytes<>length(CAST(payload_json AS BLOB))",
-            "SELECT (SELECT payload_bytes FROM handoff_usage)-(SELECT coalesce(sum(length(CAST(payload_json AS BLOB))),0) FROM planning_checkpoints)-(SELECT coalesce(sum(length(CAST(result_json AS BLOB))),0) FROM worker_receipts)" + effect_payload,
+            "SELECT (SELECT payload_bytes FROM handoff_usage)-(SELECT coalesce(sum(length(CAST(payload_json AS BLOB))),0) FROM planning_checkpoints)-(SELECT coalesce(sum(length(CAST(result_json AS BLOB))),0) FROM worker_receipts)"
+            + effect_payload,
             f"SELECT (SELECT row_count FROM handoff_usage)-({recorded})",
             "SELECT count(*)-1 FROM handoff_usage",
         )
@@ -1747,16 +1895,27 @@ class SQLiteLedger:
     def _accounting_binding(self):
         terms = self.terms
         payers = [
-            {"payer_id": payer.payer_id, "member_account_ids": list(payer.member_account_ids),
-             "ceilings": {"open_attempts": payer.open_attempts_ceiling,
-                          "fixture_units": payer.fixture_units_ceiling}}
+            {
+                "payer_id": payer.payer_id,
+                "member_account_ids": list(payer.member_account_ids),
+                "ceilings": {
+                    "open_attempts": payer.open_attempts_ceiling,
+                    "fixture_units": payer.fixture_units_ceiling,
+                },
+            }
             for payer in terms.payers
         ]
         return (
-            self.accounting.digest, terms.registration_digest, terms.parent.attempts,
-            terms.parent.checkpoint_bytes, terms.parent.fixture_units,
-            terms.parent.fixture_units_recovery_reserve, terms.attempt.attempts,
-            terms.attempt.checkpoint_bytes, terms.attempt.fixture_units, canonical_json(payers).decode(),
+            self.accounting.digest,
+            terms.registration_digest,
+            terms.parent.attempts,
+            terms.parent.checkpoint_bytes,
+            terms.parent.fixture_units,
+            terms.parent.fixture_units_recovery_reserve,
+            terms.attempt.attempts,
+            terms.attempt.checkpoint_bytes,
+            terms.attempt.fixture_units,
+            canonical_json(payers).decode(),
         )
 
     def _verify_binding(self):
@@ -1770,60 +1929,127 @@ class SQLiteLedger:
 
     def _reserved_by_unit(self):
         attempt = self.terms.attempt
-        return {"attempts": attempt.attempts, "checkpoint_bytes": attempt.checkpoint_bytes,
-                "fixture_units": attempt.fixture_units, "open_attempts": 1}
+        return {
+            "attempts": attempt.attempts,
+            "checkpoint_bytes": attempt.checkpoint_bytes,
+            "fixture_units": attempt.fixture_units,
+            "open_attempts": 1,
+        }
 
     def _effects_binding(self):
         binding = self.effects
-        return (binding.digest, binding.store_id, binding.instance_id, binding.accounting_digest,
-                binding.receiver_id, binding.receiver_key_fingerprint, binding.catalogue_version,
-                json.dumps(binding.preparer_worker_ids, separators=(",", ":")),
-                json.dumps([asdict(t) for t in binding.targets], ensure_ascii=False, sort_keys=True, separators=(",", ":")),
-                json.dumps(dict(binding.limits), sort_keys=True, separators=(",", ":")))
+        return (
+            binding.digest,
+            binding.store_id,
+            binding.instance_id,
+            binding.accounting_digest,
+            binding.receiver_id,
+            binding.receiver_key_fingerprint,
+            binding.catalogue_version,
+            json.dumps(binding.preparer_worker_ids, separators=(",", ":")),
+            json.dumps(
+                [asdict(t) for t in binding.targets],
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ),
+            json.dumps(dict(binding.limits), sort_keys=True, separators=(",", ":")),
+        )
 
     def _verify_effects_binding(self):
-        rows = self._run("SELECT effects_digest,store_id,instance_id,accounting_digest,receiver_id,receiver_key_fingerprint,catalogue_version,worker_ids_json,targets_json,limits_json FROM effects_binding")
+        rows = self._run(
+            "SELECT effects_digest,store_id,instance_id,accounting_digest,receiver_id,receiver_key_fingerprint,catalogue_version,worker_ids_json,targets_json,limits_json FROM effects_binding"
+        )
         if rows != [self._effects_binding()]:
             raise LedgerError("effects_binding_mismatch")
 
     def _compose_effects(self):
         # Resolve callbacks dynamically: the ledger remains the sole SQL and
         # counted-insert owner, including fault/deadline handling.
-        run = lambda query, parameters=(): self._run(query, parameters)
-        insert = lambda table, values, payload=None: self._insert(table, values, payload)
-        accounting = EffectAccounting(run=run, insert=insert, error=LedgerError,
-            binding=self.effects, terms=self.terms, range_limit=self.effect_report_limit, u2=self.u2 is not None,
-            computer=self.computer is not None)
-        self._effects = EffectStore(run=run, insert=insert, error=LedgerError,
-            accounting=accounting, binding=self.effects, store_epoch=self.store_epoch,
-            owner_incarnation=self.owner_incarnation, profile_expiry=self.authority.evaluation_expires_at,
-            now=lambda: self._now(), current_parent=self._current, current_instance=self._current_instance,
-            lease_ms=self.handoff.limits.lease_ms, history_max=self.limits.history_max,
-            handoff_bytes=self.handoff.limits.handoff_bytes, receipt_rows=self.limits.receipt_rows,
-            notice_refusal=self._occurrence_effect_refusal if self.occurrences is not None else None,
-            notice_linked=self._occurrence_effect_linked if self.occurrences is not None else None)
+        def run(query, parameters=()):
+            return self._run(query, parameters)
+
+        def insert(table, values, payload=None):
+            return self._insert(table, values, payload)
+
+        accounting = EffectAccounting(
+            run=run,
+            insert=insert,
+            error=LedgerError,
+            binding=self.effects,
+            terms=self.terms,
+            range_limit=self.effect_report_limit,
+            u2=self.u2 is not None,
+            computer=self.computer is not None,
+        )
+        self._effects = EffectStore(
+            run=run,
+            insert=insert,
+            error=LedgerError,
+            accounting=accounting,
+            binding=self.effects,
+            store_epoch=self.store_epoch,
+            owner_incarnation=self.owner_incarnation,
+            profile_expiry=self.authority.evaluation_expires_at,
+            now=lambda: self._now(),
+            current_parent=self._current,
+            current_instance=self._current_instance,
+            lease_ms=self.handoff.limits.lease_ms,
+            history_max=self.limits.history_max,
+            handoff_bytes=self.handoff.limits.handoff_bytes,
+            receipt_rows=self.limits.receipt_rows,
+            notice_refusal=self._occurrence_effect_refusal
+            if self.occurrences is not None
+            else None,
+            notice_linked=self._occurrence_effect_linked if self.occurrences is not None else None,
+        )
         if self.u2 is not None:
-            self._u2 = U2Store(run=run, error=LedgerError, now=self._now, current=self._current,
-                payer=lambda account_id: self._pinned_resolution(account_id).payer_id, accounting=accounting,
-                binding=self.u2, incarnation=self.owner_incarnation, has_space=self._u2_space,
+            self._u2 = U2Store(
+                run=run,
+                error=LedgerError,
+                now=self._now,
+                current=self._current,
+                payer=lambda account_id: self._pinned_resolution(account_id).payer_id,
+                accounting=accounting,
+                binding=self.u2,
+                incarnation=self.owner_incarnation,
+                has_space=self._u2_space,
                 evaluation_expires_at=self.authority.evaluation_expires_at,
-                runtime=f'Python {platform.python_version()}; SQLite {sqlite3.sqlite_version}; store level {self.schema_version}',
-                occurrence_authority=self._occurrence_work_refusal if self.occurrences is not None else None)
+                runtime=f"Python {platform.python_version()}; SQLite {sqlite3.sqlite_version}; store level {self.schema_version}",
+                occurrence_authority=self._occurrence_work_refusal
+                if self.occurrences is not None
+                else None,
+            )
         if self.occurrences is not None:
             self._occurrences = OccurrenceStore(
-                run=run, error=LedgerError, now=self._now, clock=self._occurrence_clock,
-                current=lambda key: self._current(*key), u2=self._u2, has_space=self._u2_space,
-                binding=self.occurrences, fake_targets=self._occurrence_fake_targets,
+                run=run,
+                error=LedgerError,
+                now=self._now,
+                clock=self._occurrence_clock,
+                current=lambda key: self._current(*key),
+                u2=self._u2,
+                has_space=self._u2_space,
+                binding=self.occurrences,
+                fake_targets=self._occurrence_fake_targets,
                 evaluation_expires_at=self.authority.evaluation_expires_at,
             )
         if self.memory is not None:
-            self._memory = MemoryStore(run=run, error=LedgerError, current=self._current,
-                                       now=lambda: self._now(), artifact=self._u2.artifact,
-                                       evaluation_expires_at=self.authority.evaluation_expires_at)
+            self._memory = MemoryStore(
+                run=run,
+                error=LedgerError,
+                current=self._current,
+                now=lambda: self._now(),
+                artifact=self._u2.artifact,
+                evaluation_expires_at=self.authority.evaluation_expires_at,
+            )
         if self.computer is not None:
             self._computer = ComputerStore(
-                run=run, error=LedgerError, current=self._current, now=self._now,
-                accounting=accounting, payer=lambda uid: self._pinned_resolution(uid).payer_id,
+                run=run,
+                error=LedgerError,
+                current=self._current,
+                now=self._now,
+                accounting=accounting,
+                payer=lambda uid: self._pinned_resolution(uid).payer_id,
                 evaluation_expires_at=self.authority.evaluation_expires_at,
             )
 
@@ -1838,13 +2064,18 @@ class SQLiteLedger:
             return {tuple(row[:width]): row[width:] for row in self._run(query)}
 
         members = {}
-        for payer_id, account in self._run("SELECT payer_id,account_id FROM accounting_payer_members"):
+        for payer_id, account in self._run(
+            "SELECT payer_id,account_id FROM accounting_payer_members"
+        ):
             members.setdefault(account, []).append(payer_id)
         payer_rows = self._run(
             "SELECT payer_id,open_attempts_ceiling,fixture_units_ceiling FROM accounting_payers ORDER BY payer_id"
         )
         ok = [
-            payer_rows == sorted((p.payer_id, p.open_attempts_ceiling, p.fixture_units_ceiling) for p in terms.payers),
+            payer_rows
+            == sorted(
+                (p.payer_id, p.open_attempts_ceiling, p.fixture_units_ceiling) for p in terms.payers
+            ),
             sorted((p, a) for a, ids in members.items() for p in ids)
             == sorted((p.payer_id, m) for p in terms.payers for m in p.member_account_ids),
         ]
@@ -1853,39 +2084,62 @@ class SQLiteLedger:
         for name in ("fixture_reports", "accounting_late_evidence", "accounting_overruns"):
             extra = (
                 "e.operation<>w.operation OR e.applied<>(w.disposition='applied')"
-                if name == "fixture_reports" else
-                "w.disposition<>'rejected' OR w.operation NOT IN ('checkpoint','propose_plan','release')"
+                if name == "fixture_reports"
+                else "w.disposition<>'rejected' OR w.operation NOT IN ('checkpoint','propose_plan','release')"
             )
-            ok.append(self._run(
-                f"SELECT count(*) FROM {name} e JOIN planning_attempts a USING({_A}) "
-                "LEFT JOIN worker_receipts w ON w.worker_id=a.worker_id AND w.instance_id=a.instance_id "
-                "AND w.command_id=e.command_id AND w.assignment_id=a.assignment_id AND w.attempt_no=a.attempt_no "
-                f"WHERE w.command_id IS NULL OR {extra}"
-            )[0][0] == 0)
+            ok.append(
+                self._run(
+                    f"SELECT count(*) FROM {name} e JOIN planning_attempts a USING({_A}) "
+                    "LEFT JOIN worker_receipts w ON w.worker_id=a.worker_id AND w.instance_id=a.instance_id "
+                    "AND w.command_id=e.command_id AND w.assignment_id=a.assignment_id AND w.attempt_no=a.attempt_no "
+                    f"WHERE w.command_id IS NULL OR {extra}"
+                )[0][0]
+                == 0
+            )
         bad_overrun_closure = "a.status<>'failed' OR a.close_basis IS NOT 'proposal_rejected'"
         if self.effects is not None:
-            bad_overrun_closure = ("(e.in_arithmetic=1 AND (a.status<>'failed' OR a.close_basis IS NOT 'proposal_rejected')) OR "
-                "(e.in_arithmetic=0 AND (a.status<>CASE WHEN a.close_basis='owner_control' THEN 'cancelled' ELSE 'interrupted' END OR a.close_basis NOT IN ('owner_control','lease_expired_fenced','account_access_lost')))")
-            ok.append(self._run("SELECT count(*) FROM accounting_legs WHERE unit='fixture_units' AND consumed>?",
-                                (self.effect_report_limit,))[0][0] == 0)
-        ok.append(self._run(
-            f"SELECT count(*) FROM accounting_overruns e JOIN planning_attempts a USING({_A}) "
-            f"LEFT JOIN accounting_late_evidence l USING({_A}) "
-            "JOIN worker_receipts w ON w.worker_id=a.worker_id AND w.command_id=e.command_id "
-            "WHERE a.status='open' OR (l.assignment_id IS NULL AND "
-            f"({bad_overrun_closure} OR "
-            "w.reason<>CASE WHEN e.in_arithmetic=1 THEN 'overrun_recorded' ELSE 'fixture_report_out_of_range' END)) "
-            "OR (e.in_arithmetic=0 AND l.assignment_id IS NOT NULL)"
-        )[0][0] == 0)
+            bad_overrun_closure = (
+                "(e.in_arithmetic=1 AND (a.status<>'failed' OR a.close_basis IS NOT 'proposal_rejected')) OR "
+                "(e.in_arithmetic=0 AND (a.status<>CASE WHEN a.close_basis='owner_control' THEN 'cancelled' ELSE 'interrupted' END OR a.close_basis NOT IN ('owner_control','lease_expired_fenced','account_access_lost')))"
+            )
+            ok.append(
+                self._run(
+                    "SELECT count(*) FROM accounting_legs WHERE unit='fixture_units' AND consumed>?",
+                    (self.effect_report_limit,),
+                )[0][0]
+                == 0
+            )
+        ok.append(
+            self._run(
+                f"SELECT count(*) FROM accounting_overruns e JOIN planning_attempts a USING({_A}) "
+                f"LEFT JOIN accounting_late_evidence l USING({_A}) "
+                "JOIN worker_receipts w ON w.worker_id=a.worker_id AND w.command_id=e.command_id "
+                "WHERE a.status='open' OR (l.assignment_id IS NULL AND "
+                f"({bad_overrun_closure} OR "
+                "w.reason<>CASE WHEN e.in_arithmetic=1 THEN 'overrun_recorded' ELSE 'fixture_report_out_of_range' END)) "
+                "OR (e.in_arithmetic=0 AND l.assignment_id IS NOT NULL)"
+            )[0][0]
+            == 0
+        )
         attempts = table(
-            "SELECT assignment_id,attempt_no,account_id,workspace_id,responsibility_id,status,close_basis,checkpoint_bytes,worker_id,instance_id FROM planning_attempts", 2
+            "SELECT assignment_id,attempt_no,account_id,workspace_id,responsibility_id,status,close_basis,checkpoint_bytes,worker_id,instance_id FROM planning_attempts",
+            2,
         )
         reservations = table(
-            "SELECT assignment_id,attempt_no,payer_id,state,accounting_digest FROM accounting_reservations", 2
+            "SELECT assignment_id,attempt_no,payer_id,state,accounting_digest FROM accounting_reservations",
+            2,
         )
-        settlements = table("SELECT assignment_id,attempt_no,close_basis,evidence FROM accounting_settlements", 2)
-        late = table("SELECT assignment_id,attempt_no,worker_id,instance_id,reported,kind,released FROM accounting_late_evidence", 2)
-        overruns = table("SELECT assignment_id,attempt_no,in_arithmetic,reserved,reported FROM accounting_overruns", 2)
+        settlements = table(
+            "SELECT assignment_id,attempt_no,close_basis,evidence FROM accounting_settlements", 2
+        )
+        late = table(
+            "SELECT assignment_id,attempt_no,worker_id,instance_id,reported,kind,released FROM accounting_late_evidence",
+            2,
+        )
+        overruns = table(
+            "SELECT assignment_id,attempt_no,in_arithmetic,reserved,reported FROM accounting_overruns",
+            2,
+        )
         legs = {}
         for row in self._run(
             "SELECT assignment_id,attempt_no,unit,reserved,consumed,settled,held_unknown,released,late_evidenced,state FROM accounting_legs"
@@ -1897,11 +2151,15 @@ class SQLiteLedger:
         ):
             reports.setdefault((aid, number), []).append(reported)
         numbers = {}
-        for aid, number, report_no in self._run("SELECT assignment_id,attempt_no,report_no FROM fixture_reports ORDER BY 1,2,3"):
+        for aid, number, report_no in self._run(
+            "SELECT assignment_id,attempt_no,report_no FROM fixture_reports ORDER BY 1,2,3"
+        ):
             numbers.setdefault((aid, number), []).append(report_no)
         ok += [
             set(reservations) == set(attempts),
-            set(legs) <= set(attempts) and set(settlements) <= set(attempts) and set(late) <= set(attempts),
+            set(legs) <= set(attempts)
+            and set(settlements) <= set(attempts)
+            and set(late) <= set(attempts),
             set(overruns) <= set(attempts) and set(reports) <= set(attempts),
             all(found == list(range(1, len(found) + 1)) for found in numbers.values()),
             all(found == sorted(found) for found in reports.values()),
@@ -1909,7 +2167,16 @@ class SQLiteLedger:
         pinned = self._reserved_by_unit()
         zero = dict(settled=0, reserved=0, unknown=0)
         parents, payers = {}, {}
-        for key, (account, workspace, parent_id, status, basis, nbytes, worker_id, instance_id) in attempts.items():
+        for key, (
+            account,
+            workspace,
+            parent_id,
+            status,
+            basis,
+            nbytes,
+            worker_id,
+            instance_id,
+        ) in attempts.items():
             if key not in reservations:
                 continue
             payer_id, state, digest = reservations[key]
@@ -1922,17 +2189,29 @@ class SQLiteLedger:
                 members.get(account) == [payer_id],
                 (state == "open") == (status == "open"),
                 (state == "settled") == (settlement is not None),
-                settlement is None or (settlement[0] == basis and settlement[1] == acc.evidence_for(basis)),
+                settlement is None
+                or (settlement[0] == basis and settlement[1] == acc.evidence_for(basis)),
                 set(units) == set(pinned),
             ]
             if set(units) != set(pinned):
                 continue
             evidence = settlement[1] if settlement else None
-            for unit, (reserved, consumed, settled, held, released, evidenced, leg_state) in units.items():
+            for unit, (
+                reserved,
+                consumed,
+                settled,
+                held,
+                released,
+                evidenced,
+                leg_state,
+            ) in units.items():
                 exposure = max(reserved, consumed)
                 ok += [reserved == pinned[unit], (leg_state == "reserved") == (state == "open")]
                 if leg_state == "settled" and evidence is not None and not evidenced:
-                    ok.append((settled, held, released) == acc.settle_leg(unit, reserved, consumed, evidence))
+                    ok.append(
+                        (settled, held, released)
+                        == acc.settle_leg(unit, reserved, consumed, evidence)
+                    )
                 rows = [parent] if acc.UNITS[unit].charges_parent else []
                 rows += [payer] if acc.UNITS[unit].charges_payer else []
                 for target in rows:
@@ -1943,15 +2222,19 @@ class SQLiteLedger:
             fixture = units["fixture_units"]
             evidence_row = late.get(key)
             ok += [
-                fixture[1] == max(max(reports.get(key, [0])), evidence_row[2] if evidence_row else 0),
+                fixture[1]
+                == max(max(reports.get(key, [0])), evidence_row[2] if evidence_row else 0),
                 units["checkpoint_bytes"][1] == nbytes,
                 bool(fixture[5]) == (evidence_row is not None),
                 (key in overruns and overruns[key][0] == 1) == (fixture[1] > fixture[0]),
             ]
             if key in overruns:
                 arithmetic, reserved, reported = overruns[key]
-                ok += [reserved == fixture[0], reported > reserved,
-                       not arithmetic or reported == fixture[1]]
+                ok += [
+                    reserved == fixture[0],
+                    reported > reserved,
+                    not arithmetic or reported == fixture[1],
+                ]
             if evidence_row is not None:
                 ok += [
                     evidence == "owner_closed" and basis != "owner_restart",
@@ -1967,39 +2250,70 @@ class SQLiteLedger:
                     overrun[2] - overrun[1] if overrun and overrun[0] else 0
                 )
                 target["settlements"] = target.get("settlements", 0) + int(settlement is not None)
-                target["worker_closed_settlements"] = target.get("worker_closed_settlements", 0) + int(evidence == "worker_closed")
-                target["late_evidence_count"] = target.get("late_evidence_count", 0) + int(evidence_row is not None)
-        counts = ("overrun_count", "settlements", "worker_closed_settlements", "late_evidence_count")
+                target["worker_closed_settlements"] = target.get(
+                    "worker_closed_settlements", 0
+                ) + int(evidence == "worker_closed")
+                target["late_evidence_count"] = target.get("late_evidence_count", 0) + int(
+                    evidence_row is not None
+                )
+        counts = (
+            "overrun_count",
+            "settlements",
+            "worker_closed_settlements",
+            "late_evidence_count",
+        )
 
         def expected(found, units, extra):
             sums = {unit: found.get(unit, dict(zero)) for unit in units}
             return (
-                *(sums[unit][part] for unit in units for part in ("settled", "reserved", "unknown")),
-                *(found.get(name, 0) for name in counts), *extra(sums),
+                *(
+                    sums[unit][part]
+                    for unit in units
+                    for part in ("settled", "reserved", "unknown")
+                ),
+                *(found.get(name, 0) for name in counts),
+                *extra(sums),
             )
 
         allowances = table(
-            f"SELECT {_KEY},attempts_allowance,checkpoint_bytes_allowance,fixture_units_allowance,fixture_units_recovery_reserve,attempts_settled,attempts_reserved,0,checkpoint_bytes_settled,checkpoint_bytes_reserved,0,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,{','.join(counts)} FROM parent_allowances", 3
+            f"SELECT {_KEY},attempts_allowance,checkpoint_bytes_allowance,fixture_units_allowance,fixture_units_recovery_reserve,attempts_settled,attempts_reserved,0,checkpoint_bytes_settled,checkpoint_bytes_reserved,0,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,{','.join(counts)} FROM parent_allowances",
+            3,
         )
-        assigned = table(f"SELECT {_KEY},sum(attempt_count) FROM planning_assignments GROUP BY {_KEY}", 3)
-        parent_pins = (terms.parent.attempts, terms.parent.checkpoint_bytes, terms.parent.fixture_units,
-                       terms.parent.fixture_units_recovery_reserve)
+        assigned = table(
+            f"SELECT {_KEY},sum(attempt_count) FROM planning_assignments GROUP BY {_KEY}", 3
+        )
+        parent_pins = (
+            terms.parent.attempts,
+            terms.parent.checkpoint_bytes,
+            terms.parent.fixture_units,
+            terms.parent.fixture_units_recovery_reserve,
+        )
         ok += [set(allowances) == set(assigned), set(parents) <= set(allowances)]
         for key, row in allowances.items():
             ok += [
                 row[:4] == parent_pins,
                 row[4] + row[5] == (assigned.get(key) or (0,))[0],
-                row[4:] == expected(parents.get(key, {}), ("attempts", "checkpoint_bytes", "fixture_units"), lambda _: ()),
+                row[4:]
+                == expected(
+                    parents.get(key, {}),
+                    ("attempts", "checkpoint_bytes", "fixture_units"),
+                    lambda _: (),
+                ),
             ]
         for payer_id, *row in self._run(
             f"SELECT payer_id,fixture_units_settled,fixture_units_reserved,fixture_units_unknown,{','.join(counts)},open_attempts_in_use,fixture_units_overrun FROM accounting_payers"
         ):
-            ok.append(tuple(row) == expected(
-                payers.get(payer_id, {}), ("fixture_units",), lambda sums: (
-                    payers.get(payer_id, {}).get("open_attempts", dict(zero))["reserved"],
-                    payers.get(payer_id, {}).get("fixture_units_overrun", 0),
+            ok.append(
+                tuple(row)
+                == expected(
+                    payers.get(payer_id, {}),
+                    ("fixture_units",),
+                    lambda sums: (
+                        payers.get(payer_id, {}).get("open_attempts", dict(zero))["reserved"],
+                        payers.get(payer_id, {}).get("fixture_units_overrun", 0),
+                    ),
                 )
-            ))
+            )
         ok.append(set(payers) <= {row[0] for row in payer_rows})
         if not all(ok):
             raise LedgerError("incompatible_stored_context")
@@ -2012,17 +2326,28 @@ class SQLiteLedger:
         return dict(zip(names, rows[0]))
 
     def _parent_usage(self, key):
-        return acc.ParentUsage(**self._usage(
-            acc.ParentUsage, "parent_allowances", "account_id=? AND workspace_id=? AND responsibility_id=?", key
-        ))
+        return acc.ParentUsage(
+            **self._usage(
+                acc.ParentUsage,
+                "parent_allowances",
+                "account_id=? AND workspace_id=? AND responsibility_id=?",
+                key,
+            )
+        )
 
     def _payer_usage(self, payer_id):
-        return acc.PayerUsage(payer_id, **self._usage(acc.PayerUsage, "accounting_payers", "payer_id=?", (payer_id,)))
+        return acc.PayerUsage(
+            payer_id, **self._usage(acc.PayerUsage, "accounting_payers", "payer_id=?", (payer_id,))
+        )
 
     def _pinned_resolution(self, account_id):
-        pinned = [row[0] for row in self._run(
-            "SELECT payer_id FROM accounting_payer_members WHERE account_id=? ORDER BY payer_id", (account_id,)
-        )]
+        pinned = [
+            row[0]
+            for row in self._run(
+                "SELECT payer_id FROM accounting_payer_members WHERE account_id=? ORDER BY payer_id",
+                (account_id,),
+            )
+        ]
         if len(pinned) == 1:
             return PayerResolution(status="payer", payer_id=pinned[0])
         return PayerResolution(status="none" if not pinned else "ambiguous", payer_id=None)
@@ -2030,7 +2355,13 @@ class SQLiteLedger:
     def _charge(self, key, payer_id, stamp, parent, payer):
         """One UPDATE per aggregate row (the triggers judge each event whole)."""
         for name, where, args, delta, extra in (
-            ("parent_allowances", "account_id=? AND workspace_id=? AND responsibility_id=?", key, parent, ",updated_at=?"),
+            (
+                "parent_allowances",
+                "account_id=? AND workspace_id=? AND responsibility_id=?",
+                key,
+                parent,
+                ",updated_at=?",
+            ),
             ("accounting_payers", "payer_id=?", (payer_id,), payer, ""),
         ):
             self._run(
@@ -2064,23 +2395,51 @@ class SQLiteLedger:
             refusal = self._effects.accounting.planning_refusal(key, resolution.payer_id)
             if refusal:
                 return refusal, None
-        decision = acc.decide_claim(self.terms, self._parent_usage(key), self._payer_usage(resolution.payer_id))
+        decision = acc.decide_claim(
+            self.terms, self._parent_usage(key), self._payer_usage(resolution.payer_id)
+        )
         if isinstance(decision, acc.Refuse):
             return decision.reason, None
         return None, (resolution.payer_id, decision.reserved)
 
     def _reserve(self, identity, payer_id, reserved, stamp):
         """Attempt reservation, parent allowance and payer ceiling legs (design §5.1 step 5)."""
-        self._insert("accounting_reservations", (*identity, payer_id, "not_applicable", self.accounting.digest, "open", stamp, None))
+        self._insert(
+            "accounting_reservations",
+            (*identity, payer_id, "not_applicable", self.accounting.digest, "open", stamp, None),
+        )
         for unit, rule in acc.UNITS.items():
-            self._insert("accounting_legs", (
-                *identity, unit, rule.observation, int(rule.charges_parent), int(rule.charges_payer),
-                reserved[unit], int(unit == "attempts"), 0, 0, 0, 0, "reserved",
-            ))
-        self._charge(identity[:3], payer_id, stamp, dict(
-            attempts_reserved=reserved["attempts"], checkpoint_bytes_reserved=reserved["checkpoint_bytes"],
-            fixture_units_reserved=reserved["fixture_units"],
-        ), dict(open_attempts_in_use=reserved["open_attempts"], fixture_units_reserved=reserved["fixture_units"]))
+            self._insert(
+                "accounting_legs",
+                (
+                    *identity,
+                    unit,
+                    rule.observation,
+                    int(rule.charges_parent),
+                    int(rule.charges_payer),
+                    reserved[unit],
+                    int(unit == "attempts"),
+                    0,
+                    0,
+                    0,
+                    0,
+                    "reserved",
+                ),
+            )
+        self._charge(
+            identity[:3],
+            payer_id,
+            stamp,
+            dict(
+                attempts_reserved=reserved["attempts"],
+                checkpoint_bytes_reserved=reserved["checkpoint_bytes"],
+                fixture_units_reserved=reserved["fixture_units"],
+            ),
+            dict(
+                open_attempts_in_use=reserved["open_attempts"],
+                fixture_units_reserved=reserved["fixture_units"],
+            ),
+        )
 
     def _settle(self, attempt, basis, stamp):
         """Settle a just-closed attempt's legs in the closing transaction (design §5.3).
@@ -2090,14 +2449,17 @@ class SQLiteLedger:
         where = "assignment_id=? AND attempt_no=?"
         if self._run(f"SELECT 1 FROM accounting_settlements WHERE {where}", (aid, number)):
             return
-        reservation = self._run(f"SELECT payer_id,state FROM accounting_reservations WHERE {where}", (aid, number))
+        reservation = self._run(
+            f"SELECT payer_id,state FROM accounting_reservations WHERE {where}", (aid, number)
+        )
         if len(reservation) != 1 or reservation[0][1] != "open":
             raise LedgerError("incompatible_stored_context")
         evidence = acc.evidence_for(basis)
         self._observe_bytes(aid, number)
         totals = {}
         for unit, reserved, consumed in self._run(
-            f"SELECT unit,reserved,consumed FROM accounting_legs WHERE {where} AND state='reserved'", (aid, number)
+            f"SELECT unit,reserved,consumed FROM accounting_legs WHERE {where} AND state='reserved'",
+            (aid, number),
         ):
             settled, held, released = acc.settle_leg(unit, reserved, consumed, evidence)
             self._run(
@@ -2109,16 +2471,32 @@ class SQLiteLedger:
             raise LedgerError("incompatible_stored_context")
         identity = tuple(attempt[name] for name in _ATTEMPT_COLUMNS[:6])
         self._insert("accounting_settlements", (*identity, basis, evidence, stamp))
-        self._run(f"UPDATE accounting_reservations SET state='settled',settled_at=? WHERE {where}", (stamp, aid, number))
+        self._run(
+            f"UPDATE accounting_reservations SET state='settled',settled_at=? WHERE {where}",
+            (stamp, aid, number),
+        )
         closed = int(evidence == "worker_closed")
         fixture = totals["fixture_units"]
         counted = dict(settlements=1, worker_closed_settlements=closed)
-        units = dict(fixture_units_settled=fixture[0], fixture_units_reserved=-fixture[1], fixture_units_unknown=fixture[2])
-        self._charge(identity[:3], reservation[0][0], stamp, dict(
-            attempts_settled=totals["attempts"][0], attempts_reserved=-totals["attempts"][1],
-            checkpoint_bytes_settled=totals["checkpoint_bytes"][0],
-            checkpoint_bytes_reserved=-totals["checkpoint_bytes"][1], **units, **counted,
-        ), dict(open_attempts_in_use=-totals["open_attempts"][1], **units, **counted))
+        units = dict(
+            fixture_units_settled=fixture[0],
+            fixture_units_reserved=-fixture[1],
+            fixture_units_unknown=fixture[2],
+        )
+        self._charge(
+            identity[:3],
+            reservation[0][0],
+            stamp,
+            dict(
+                attempts_settled=totals["attempts"][0],
+                attempts_reserved=-totals["attempts"][1],
+                checkpoint_bytes_settled=totals["checkpoint_bytes"][0],
+                checkpoint_bytes_reserved=-totals["checkpoint_bytes"][1],
+                **units,
+                **counted,
+            ),
+            dict(open_attempts_in_use=-totals["open_attempts"][1], **units, **counted),
+        )
 
     def _observe_bytes(self, aid, number):
         # Owner-observed: the bytes leg follows the attempt's own counter.
@@ -2127,7 +2505,9 @@ class SQLiteLedger:
             (aid, number, aid, number),
         )
 
-    def _report(self, attempt, worker, envelope, stamp, renewals, closed, reports, essential_evidence):
+    def _report(
+        self, attempt, worker, envelope, stamp, renewals, closed, reports, essential_evidence
+    ):
         """The identity-checked report point (design §5.2, §5.4, §5.5).
 
         Returns (reason, closure) to reject the command, or None to continue."""
@@ -2150,35 +2530,74 @@ class SQLiteLedger:
             # Overrun: recorded, never clipped; the attempt closes (DESIGN DECISION 25).
             raised = reported - max(reserved, consumed)
             fits = acc.within_range(
-                (parent.fixture_units_reserved, parent.fixture_units_settled,
-                 payer.fixture_units_reserved, payer.fixture_units_settled),
-                (raised, reported, raised, reported), self.range_limit,
+                (
+                    parent.fixture_units_reserved,
+                    parent.fixture_units_settled,
+                    payer.fixture_units_reserved,
+                    payer.fixture_units_settled,
+                ),
+                (raised, reported, raised, reported),
+                self.range_limit,
             )
             if self.effects is not None:
                 fits = fits and reported <= self.effect_report_limit
             if fits:
                 self._run(leg, (reported, aid, number))
                 reports.append((identity, reported, command.operation))
-            self._insert("accounting_overruns", (*identity, "fixture_units", reserved, reported, int(fits), envelope.command_id, stamp))
+            self._insert(
+                "accounting_overruns",
+                (
+                    *identity,
+                    "fixture_units",
+                    reserved,
+                    reported,
+                    int(fits),
+                    envelope.command_id,
+                    stamp,
+                ),
+            )
             essential_evidence.append((aid, number))
             delta = dict(fixture_units_reserved=raised if fits else 0, overrun_count=1)
-            self._charge(key, payer_id, stamp, delta, dict(delta, fixture_units_overrun=raised if fits else 0))
+            self._charge(
+                key,
+                payer_id,
+                stamp,
+                delta,
+                dict(delta, fixture_units_overrun=raised if fits else 0),
+            )
             self._touch(attempt, stamp, renewals, commands=1)
-            basis = "owner_control" if self.effects is not None and not fits else "proposal_rejected"
+            basis = (
+                "owner_control" if self.effects is not None and not fits else "proposal_rejected"
+            )
             closed_key, closure = self._close_attempt(attempt, basis, stamp)
             closed.append(closed_key)
             return ("overrun_recorded" if fits else "fixture_report_out_of_range"), closure
         # Late evidence from the original instance, once (DESIGN DECISION 28).
         settlement = self._run(
-            "SELECT close_basis,evidence FROM accounting_settlements WHERE assignment_id=? AND attempt_no=?", (aid, number)
+            "SELECT close_basis,evidence FROM accounting_settlements WHERE assignment_id=? AND attempt_no=?",
+            (aid, number),
         )
-        if self.effects is not None and reported > self.effect_report_limit and settlement and settlement[0][1] == "owner_closed":
-            if not self._run("SELECT 1 FROM accounting_overruns WHERE assignment_id=? AND attempt_no=?", (aid, number)):
-                self._insert("accounting_overruns", (*identity, "fixture_units", reserved, reported, 0, envelope.command_id, stamp))
+        if (
+            self.effects is not None
+            and reported > self.effect_report_limit
+            and settlement
+            and settlement[0][1] == "owner_closed"
+        ):
+            if not self._run(
+                "SELECT 1 FROM accounting_overruns WHERE assignment_id=? AND attempt_no=?",
+                (aid, number),
+            ):
+                self._insert(
+                    "accounting_overruns",
+                    (*identity, "fixture_units", reserved, reported, 0, envelope.command_id, stamp),
+                )
                 essential_evidence.append((aid, number))
                 self._charge(key, payer_id, stamp, dict(overrun_count=1), dict(overrun_count=1))
             return "fixture_report_out_of_range", None
-        if self.effects is not None and self._run("SELECT 1 FROM accounting_overruns WHERE assignment_id=? AND attempt_no=? AND in_arithmetic=0", (aid, number)):
+        if self.effects is not None and self._run(
+            "SELECT 1 FROM accounting_overruns WHERE assignment_id=? AND attempt_no=? AND in_arithmetic=0",
+            (aid, number),
+        ):
             return None  # Cost qualification was lost; no automatic late repair.
         if (
             len(settlement) != 1
@@ -2187,26 +2606,50 @@ class SQLiteLedger:
             or held <= 0
             or reported < consumed
             or not acc.within_range(
-                (parent.fixture_units_settled, payer.fixture_units_settled), (reported - consumed,) * 2, self.range_limit
+                (parent.fixture_units_settled, payer.fixture_units_settled),
+                (reported - consumed,) * 2,
+                self.range_limit,
             )
         ):
             return None
         over = reported > reserved
         released = 0 if over else reserved - reported
-        self._insert("accounting_late_evidence", (
-            *identity, worker.worker_id, worker.instance_id, reported, "overrun" if over else "evidence",
-            released, envelope.command_id, stamp,
-        ))
+        self._insert(
+            "accounting_late_evidence",
+            (
+                *identity,
+                worker.worker_id,
+                worker.instance_id,
+                reported,
+                "overrun" if over else "evidence",
+                released,
+                envelope.command_id,
+                stamp,
+            ),
+        )
         essential_evidence.append((aid, number))
         self._run(
             "UPDATE accounting_legs SET consumed=?,settled=?,held_unknown=0,released=?,late_evidenced=1 WHERE assignment_id=? AND attempt_no=? AND unit='fixture_units'",
             (reported, reported, released, aid, number),
         )
         if over:
-            self._insert("accounting_overruns", (*identity, "fixture_units", reserved, reported, 1, envelope.command_id, stamp))
-        delta = dict(fixture_units_settled=reported - consumed, fixture_units_unknown=-held,
-                     late_evidence_count=1, overrun_count=int(over))
-        self._charge(key, payer_id, stamp, delta, dict(delta, fixture_units_overrun=max(0, reported - reserved)))
+            self._insert(
+                "accounting_overruns",
+                (*identity, "fixture_units", reserved, reported, 1, envelope.command_id, stamp),
+            )
+        delta = dict(
+            fixture_units_settled=reported - consumed,
+            fixture_units_unknown=-held,
+            late_evidence_count=1,
+            overrun_count=int(over),
+        )
+        self._charge(
+            key,
+            payer_id,
+            stamp,
+            delta,
+            dict(delta, fixture_units_overrun=max(0, reported - reserved)),
+        )
         return None
 
     def _handoff_check(self, worker=None, actor=None):
@@ -2294,7 +2737,9 @@ class SQLiteLedger:
             "SELECT count(*),coalesce(sum(length(CAST(result_json AS BLOB))),0) FROM worker_receipts WHERE worker_id=?",
             (worker_id,),
         )[0]
-        instances = self._run("SELECT count(*) FROM worker_instances WHERE worker_id=?", (worker_id,))[0][0]
+        instances = self._run(
+            "SELECT count(*) FROM worker_instances WHERE worker_id=?", (worker_id,)
+        )[0][0]
         share = self.handoff.limits.handoff_bytes // len(self.handoff.worker_ids)
         if nbytes + (receipts + instances) * _HANDOFF_ROW_BYTES > share:
             raise LedgerError("handoff_capacity_exhausted")
@@ -2304,7 +2749,9 @@ class SQLiteLedger:
             "UPDATE planning_assignments SET status=?,blocked_reason=?,fence=fence+?,attempt_count=attempt_count+?,handoff_version=handoff_version+1,updated_at=? WHERE assignment_id=?",
             (status, reason, fence, attempts, stamp, assignment_id),
         )
-        rows = self._run("SELECT fence FROM planning_assignments WHERE assignment_id=?", (assignment_id,))
+        rows = self._run(
+            "SELECT fence FROM planning_assignments WHERE assignment_id=?", (assignment_id,)
+        )
         if not rows:
             raise LedgerError("incompatible_stored_context")
         return rows[0][0]
@@ -2351,7 +2798,11 @@ class SQLiteLedger:
             limited = count >= self.handoff.limits.attempts_per_assignment
             target = ("blocked", "attempt_limit_reached") if limited else ("queued", None)
         fence = self._set_assignment(key[0], *target, stamp, fence=int(basis is not None))
-        closure = None if basis is None else AttemptClosure(attempt_no=key[1], close_basis=basis, fence=fence)
+        closure = (
+            None
+            if basis is None
+            else AttemptClosure(attempt_no=key[1], close_basis=basis, fence=fence)
+        )
         if self.accounting is not None:
             # Every closure settles in its own transaction (design §5.3).
             self._settle(attempt, basis, stamp)
@@ -2371,28 +2822,60 @@ class SQLiteLedger:
                     (current["assignment_id"],),
                 )
                 target = assignment_after_control(
-                    current["status"], current["blocked_reason"], bool(proposal), operation, plan.state
+                    current["status"],
+                    current["blocked_reason"],
+                    bool(proposal),
+                    operation,
+                    plan.state,
                 )
                 open_attempts = self._attempts(current["assignment_id"], "AND status='open'")
                 for attempt in open_attempts:
-                    closed.add(self._close_attempt(attempt, "owner_control", stamp, target=target)[0])
+                    closed.add(
+                        self._close_attempt(attempt, "owner_control", stamp, target=target)[0]
+                    )
                 if not open_attempts and target != (current["status"], current["blocked_reason"]):
                     self._set_assignment(current["assignment_id"], *target, stamp)
             if plan.new_scope:
                 status, reason = assignment_after_control(None, None, False, operation, plan.state)
                 self._insert(
                     "planning_assignments",
-                    (*key, plan.scope_version, str(uuid4()), "synthetic_plan", 1, status, reason,
-                     0, 0, 1, command_id, stamp, stamp),
+                    (
+                        *key,
+                        plan.scope_version,
+                        str(uuid4()),
+                        "synthetic_plan",
+                        1,
+                        status,
+                        reason,
+                        0,
+                        0,
+                        1,
+                        command_id,
+                        stamp,
+                        stamp,
+                    ),
                 )
                 where = "account_id=? AND workspace_id=? AND responsibility_id=?"
-                if self.accounting is not None and not self._run(f"SELECT 1 FROM parent_allowances WHERE {where}", key):
+                if self.accounting is not None and not self._run(
+                    f"SELECT 1 FROM parent_allowances WHERE {where}", key
+                ):
                     # With the first assignment only: a revision never refills (DESIGN DECISION 14).
                     pins = self.terms.parent
-                    self._insert("parent_allowances", (
-                        *key, pins.attempts, pins.checkpoint_bytes, pins.fixture_units,
-                        pins.fixture_units_recovery_reserve, *(0,) * 11, 1, command_id, stamp, stamp,
-                    ))
+                    self._insert(
+                        "parent_allowances",
+                        (
+                            *key,
+                            pins.attempts,
+                            pins.checkpoint_bytes,
+                            pins.fixture_units,
+                            pins.fixture_units_recovery_reserve,
+                            *(0,) * 11,
+                            1,
+                            command_id,
+                            stamp,
+                            stamp,
+                        ),
+                    )
         except (TypeError, ValueError):
             raise LedgerError("incompatible_stored_context") from None
         return frozenset(closed)
@@ -2455,11 +2938,20 @@ class SQLiteLedger:
                         (attempt["assignment_id"], attempt["attempt_no"]),
                     ):
                         payload = json.loads(text)
-                        if canonical_json(payload).decode() != text or payload_digest(payload) != digest:
+                        if (
+                            canonical_json(payload).decode() != text
+                            or payload_digest(payload) != digest
+                        ):
                             raise ValueError()
-                        prior.append(VerifiedCheckpoint(
-                            attempt_no=number, seq=seq, kind="progress", payload=payload, digest=digest
-                        ))
+                        prior.append(
+                            VerifiedCheckpoint(
+                                attempt_no=number,
+                                seq=seq,
+                                kind="progress",
+                                payload=payload,
+                                digest=digest,
+                            )
+                        )
                     update["released_scope"] = ReleasedScope(
                         scope_version=accepted.scope_version,
                         title=accepted.title,
@@ -2482,13 +2974,17 @@ class SQLiteLedger:
         with self._transaction(write=True, budget_ms=limits.worker_transaction_ms):
             self._window_open()
             self._storage_capacity()
-            if self._run("SELECT 1 FROM worker_instances WHERE instance_id=?", (worker.instance_id,)):
+            if self._run(
+                "SELECT 1 FROM worker_instances WHERE instance_id=?", (worker.instance_id,)
+            ):
                 raise LedgerError("stale_instance")
             self._run(
-                "UPDATE worker_instances SET retired=1 WHERE worker_id=? AND retired=0", (worker_id,)
+                "UPDATE worker_instances SET retired=1 WHERE worker_id=? AND retired=0",
+                (worker_id,),
             )
             self._insert(
-                "worker_instances", (worker.instance_id, worker_id, self.owner_incarnation, self._now(), 0)
+                "worker_instances",
+                (worker.instance_id, worker_id, self.owner_incarnation, self._now(), 0),
             )
             self._handoff_capacity()
             self._worker_share(worker_id)
@@ -2497,7 +2993,9 @@ class SQLiteLedger:
                 worker_id=worker_id,
                 instance_id=worker.instance_id,
                 owner_incarnation=self.owner_incarnation,
-                limits=WorkerLimits(**{name: getattr(limits, name) for name in WorkerLimits.model_fields}),
+                limits=WorkerLimits(
+                    **{name: getattr(limits, name) for name in WorkerLimits.model_fields}
+                ),
             )
 
     def close_restart_attempts(self, incarnation: str) -> frozenset:
@@ -2580,13 +3078,19 @@ class SQLiteLedger:
                 " AND y.fixture_units_settled+y.fixture_units_reserved+y.fixture_units_unknown+?<=y.fixture_units_ceiling)"
             )
             attempt = self.terms.attempt
-            args = (attempt.attempts, attempt.checkpoint_bytes, attempt.fixture_units, attempt.fixture_units)
+            args = (
+                attempt.attempts,
+                attempt.checkpoint_bytes,
+                attempt.fixture_units,
+                attempt.fixture_units,
+            )
         with self._transaction(write=False, budget_ms=self.handoff.limits.worker_transaction_ms):
             return tuple(
                 tuple(row)
                 for row in self._run(
                     "SELECT a.assignment_id,a.account_id,a.workspace_id FROM planning_assignments a JOIN responsibilities r ON r.account_id=a.account_id AND r.workspace_id=a.workspace_id AND r.responsibility_id=a.responsibility_id JOIN planning_intents i ON i.account_id=a.account_id AND i.workspace_id=a.workspace_id AND i.responsibility_id=a.responsibility_id AND i.scope_version=a.scope_version WHERE a.status='queued' AND r.state='waiting' AND r.blocker='execution_unavailable' AND r.scope_version=a.scope_version AND i.status='blocked'"
-                    + capacity + " ORDER BY a.created_at,a.assignment_id LIMIT ?",
+                    + capacity
+                    + " ORDER BY a.created_at,a.assignment_id LIMIT ?",
                     (*args, limit),
                 )
             )
@@ -2615,7 +3119,10 @@ class SQLiteLedger:
                 raise LedgerError("stale_fence")
             if attempt["status"] != "open":
                 raise LedgerError("attempt_closed")
-            if (attempt["worker_id"], attempt["instance_id"]) != (worker.worker_id, worker.instance_id):
+            if (attempt["worker_id"], attempt["instance_id"]) != (
+                worker.worker_id,
+                worker.instance_id,
+            ):
                 raise LedgerError("stale_fence")
             summary, _ = self._parent(attempt)
             if (
@@ -2629,7 +3136,9 @@ class SQLiteLedger:
         """Original disposition; a missing receipt is unknown, never not-applied."""
         self._handoff_check()
         try:
-            with self._transaction(write=False, budget_ms=self.handoff.limits.worker_transaction_ms):
+            with self._transaction(
+                write=False, budget_ms=self.handoff.limits.worker_transaction_ms
+            ):
                 receipt = self._worker_receipt(worker_id, command_id)
                 if receipt is None:
                     raise LedgerError("original_unresolved", outcome="unknown")
@@ -2692,8 +3201,19 @@ class SQLiteLedger:
             assignment = self._assignment("assignment_id=?", (command.assignment_id,))
             closed, reports, essential_evidence = [], [], []
             fields_, granted = self._worker_apply(
-                worker, envelope, assignment, expired, account_denied, lease_view,
-                discovery_calls, renewals, stamp, closed, payer, reports, essential_evidence,
+                worker,
+                envelope,
+                assignment,
+                expired,
+                account_denied,
+                lease_view,
+                discovery_calls,
+                renewals,
+                stamp,
+                closed,
+                payer,
+                reports,
+                essential_evidence,
             )
             for identity, reported, operation in reports:
                 # Recorded whether its command was applied or refused (DESIGN DECISION 7).
@@ -2701,12 +3221,22 @@ class SQLiteLedger:
                     "SELECT coalesce(max(report_no),0)+1 FROM fixture_reports WHERE assignment_id=? AND attempt_no=?",
                     (identity[4], identity[5]),
                 )[0][0]
-                self._insert("fixture_reports", (
-                    *identity, number, reported, operation, int(fields_["outcome"] == "applied"),
-                    envelope.command_id, stamp,
-                ))
+                self._insert(
+                    "fixture_reports",
+                    (
+                        *identity,
+                        number,
+                        reported,
+                        operation,
+                        int(fields_["outcome"] == "applied"),
+                        envelope.command_id,
+                        stamp,
+                    ),
+                )
             if fields_.get("fence") is None and assignment is not None:
-                fields_["fence"] = self._assignment("assignment_id=?", (command.assignment_id,))["fence"]
+                fields_["fence"] = self._assignment("assignment_id=?", (command.assignment_id,))[
+                    "fence"
+                ]
             result = WorkerCommandResult(
                 command_id=envelope.command_id,
                 operation=command.operation,
@@ -2757,11 +3287,25 @@ class SQLiteLedger:
             if not essential_evidence:
                 self._handoff_capacity()
                 self._worker_share(worker.worker_id)
-            return WorkerOutcome(self._materialise(result, False), False, frozenset(closed), granted)
+            return WorkerOutcome(
+                self._materialise(result, False), False, frozenset(closed), granted
+            )
 
     def _worker_apply(
-        self, worker, envelope, assignment, expired, denied, lease_view, discovery_calls,
-        renewals, stamp, closed, payer=None, reports=None, essential_evidence=None,
+        self,
+        worker,
+        envelope,
+        assignment,
+        expired,
+        denied,
+        lease_view,
+        discovery_calls,
+        renewals,
+        stamp,
+        closed,
+        payer=None,
+        reports=None,
+        essential_evidence=None,
     ):
         """Return (result fields, lease grant); appends closed keys to `closed`
         and identity-checked fixture reports to `reports`."""
@@ -2812,24 +3356,51 @@ class SQLiteLedger:
                 "planning_attempts",
                 (
                     *(assignment[name] for name in _ASSIGNMENT_COLUMNS[:5]),
-                    number, worker.worker_id, worker.instance_id, self.owner_incarnation,
-                    summary.record_version, summary.control_version, fence, "open",
-                    "not_dispatched", None, 1, 0, discovery_calls, 0, 0, stamp, stamp, None,
+                    number,
+                    worker.worker_id,
+                    worker.instance_id,
+                    self.owner_incarnation,
+                    summary.record_version,
+                    summary.control_version,
+                    fence,
+                    "open",
+                    "not_dispatched",
+                    None,
+                    1,
+                    0,
+                    discovery_calls,
+                    0,
+                    0,
+                    stamp,
+                    stamp,
+                    None,
                 ),
             )
             if admitted:
-                self._reserve((*(assignment[name] for name in _ASSIGNMENT_COLUMNS[:5]), number), *admitted, stamp)
+                self._reserve(
+                    (*(assignment[name] for name in _ASSIGNMENT_COLUMNS[:5]), number),
+                    *admitted,
+                    stamp,
+                )
             self._set_assignment(aid, "active", None, stamp, fence=1, attempts=1)
-            applied = dict(outcome="applied", reason="claimed", attempt_no=number, fence=fence,
-                           lease_ms=limits.lease_ms)
+            applied = dict(
+                outcome="applied",
+                reason="claimed",
+                attempt_no=number,
+                fence=fence,
+                lease_ms=limits.lease_ms,
+            )
             return applied, ((aid, number), fence, worker.worker_id)
         attempt = self._attempt(aid, command.attempt_no)
         if attempt is None or command.fence != attempt["fence"]:
             return reject("stale_fence")
         if self.accounting is not None and (attempt["worker_id"], attempt["instance_id"]) == (
-            worker.worker_id, worker.instance_id
+            worker.worker_id,
+            worker.instance_id,
         ):
-            found = self._report(attempt, worker, envelope, stamp, renewals, closed, reports, essential_evidence)
+            found = self._report(
+                attempt, worker, envelope, stamp, renewals, closed, reports, essential_evidence
+            )
             if found is not None:
                 return reject(found[0]) if found[1] is None else reject(*found)
         if lapsed and lapsed[0] == (aid, command.attempt_no):
@@ -2865,15 +3436,28 @@ class SQLiteLedger:
                 return reject("digest_mismatch")
             self._insert(
                 "planning_checkpoints",
-                (*identity, command.seq, "progress", text, size, command.digest, envelope.command_id, stamp),
+                (
+                    *identity,
+                    command.seq,
+                    "progress",
+                    text,
+                    size,
+                    command.digest,
+                    envelope.command_id,
+                    stamp,
+                ),
                 text,
             )
             self._touch(attempt, stamp, renewals, commands=1, checkpoints=1, nbytes=size)
             if self.accounting is not None:
                 self._observe_bytes(aid, command.attempt_no)
             self._set_assignment(aid, "active", None, stamp)
-            return dict(applied, reason="checkpoint_recorded", checkpoint_seq=command.seq,
-                        digest=command.digest), None
+            return dict(
+                applied,
+                reason="checkpoint_recorded",
+                checkpoint_seq=command.seq,
+                digest=command.digest,
+            ), None
         plan = command.plan.model_dump(mode="json")
         text = canonical_json(plan).decode()
         size = len(text.encode("utf-8"))
@@ -2895,16 +3479,28 @@ class SQLiteLedger:
             return reject(failure, closure)
         self._insert(
             "planning_checkpoints",
-            (*identity, command.seq, "plan_proposal", text, size, command.digest, envelope.command_id, stamp),
+            (
+                *identity,
+                command.seq,
+                "plan_proposal",
+                text,
+                size,
+                command.digest,
+                envelope.command_id,
+                stamp,
+            ),
             text,
         )
         self._touch(attempt, stamp, renewals, commands=1, checkpoints=1, nbytes=size)
         key, _ = self._close_attempt(attempt, None, stamp)
         closed.append(key)
-        return dict(applied, reason="proposal_recorded", checkpoint_seq=command.seq,
-                    digest=command.digest), None
+        return dict(
+            applied, reason="proposal_recorded", checkpoint_seq=command.seq, digest=command.digest
+        ), None
 
-    def planning_handoff(self, actor: CheckedActor, responsibility_id: str, leases, read_only: bool):
+    def planning_handoff(
+        self, actor: CheckedActor, responsibility_id: str, leases, read_only: bool
+    ):
         """One read transaction: the parent cut and its assignments. Never writes.
 
         `leases` maps (assignment_id, attempt_no) to the owner's LeaseFact.
@@ -2919,7 +3515,8 @@ class SQLiteLedger:
             key = (actor.principal_id, actor.workspace_id, responsibility_id)
             where = "account_id=? AND workspace_id=? AND responsibility_id=?"
             total = self._run(
-                f"SELECT coalesce(sum(handoff_version),0) FROM planning_assignments WHERE {where}", key
+                f"SELECT coalesce(sum(handoff_version),0) FROM planning_assignments WHERE {where}",
+                key,
             )[0][0]
             rows = self._run(
                 f"SELECT assignment_id FROM planning_assignments WHERE {where} ORDER BY scope_version DESC LIMIT ?",
@@ -2948,7 +3545,9 @@ class SQLiteLedger:
             except ValueError:
                 raise LedgerError("incompatible_stored_context") from None
 
-    def responsibility_accounting(self, actor: CheckedActor, responsibility_id: str, read_only: bool = False):
+    def responsibility_accounting(
+        self, actor: CheckedActor, responsibility_id: str, read_only: bool = False
+    ):
         """One read transaction: the parent cut and its whole-parent accounting.
 
         Never writes. Returns None for an unknown or cross-scope
@@ -2965,10 +3564,20 @@ class SQLiteLedger:
                 record, _ = self._current(*key)
                 if record is None:
                     return None
-                return self._effects.accounting.view(key, parent_cut=self._effects.parent_cut(record),
-                    now=self._now(), revision=1 + self._run(
-                        "SELECT revision FROM parent_allowances WHERE account_id=? AND workspace_id=? AND responsibility_id=?", key)[0][0]
-                        + self._run("SELECT coalesce(sum(revision),0) FROM effect_charges WHERE account_id=? AND workspace_id=? AND responsibility_id=?", key)[0][0])
+                return self._effects.accounting.view(
+                    key,
+                    parent_cut=self._effects.parent_cut(record),
+                    now=self._now(),
+                    revision=1
+                    + self._run(
+                        "SELECT revision FROM parent_allowances WHERE account_id=? AND workspace_id=? AND responsibility_id=?",
+                        key,
+                    )[0][0]
+                    + self._run(
+                        "SELECT coalesce(sum(revision),0) FROM effect_charges WHERE account_id=? AND workspace_id=? AND responsibility_id=?",
+                        key,
+                    )[0][0],
+                )
         terms = self.terms
         with self._transaction(write=False):
             record, _ = self._current(actor.principal_id, actor.workspace_id, responsibility_id)
@@ -2986,20 +3595,37 @@ class SQLiteLedger:
                 key,
             ):
                 legs.setdefault((aid, number), {})[unit] = amounts
-            late = dict(((aid, number), kind) for aid, number, kind in self._run(
-                f"SELECT assignment_id,attempt_no,kind FROM accounting_late_evidence WHERE {where}", key
-            ))
-            overrun = {tuple(row) for row in self._run(f"SELECT assignment_id,attempt_no FROM accounting_overruns WHERE {where}", key)}
+            late = dict(
+                ((aid, number), kind)
+                for aid, number, kind in self._run(
+                    f"SELECT assignment_id,attempt_no,kind FROM accounting_late_evidence WHERE {where}",
+                    key,
+                )
+            )
+            overrun = {
+                tuple(row)
+                for row in self._run(
+                    f"SELECT assignment_id,attempt_no FROM accounting_overruns WHERE {where}", key
+                )
+            }
             reservations = self._run(
                 f"SELECT assignment_id,attempt_no,scope_version,state FROM accounting_reservations WHERE {where} ORDER BY scope_version DESC,attempt_no DESC LIMIT ?",
                 (*key, self.limits.history_max),
             )
-            assignment = self._assignment(f"{where} AND scope_version=?", (*key, record.scope_version))
+            assignment = self._assignment(
+                f"{where} AND scope_version=?", (*key, record.scope_version)
+            )
             waiting = ()
-            if assignment is not None and assignment["status"] == "queued" and self._eligible(record, assignment):
+            if (
+                assignment is not None
+                and assignment["status"] == "queued"
+                and self._eligible(record, assignment)
+            ):
                 # Only new work that could start now can wait on accounting (design §10.1).
                 resolution = self._pinned_resolution(actor.principal_id)
-                payer = self._payer_usage(resolution.payer_id) if resolution.status == "payer" else None
+                payer = (
+                    self._payer_usage(resolution.payer_id) if resolution.status == "payer" else None
+                )
                 waiting = acc.waiting_reasons(terms, usage, resolution, payer)
 
             def outcome(attempt, state):
@@ -3009,10 +3635,17 @@ class SQLiteLedger:
                     return "reported_more_than_set_aside"
                 if attempt in late:
                     return "reported_later"
-                return "stopped_without_full_report" if legs[attempt]["fixture_units"][3] else "reported"
+                return (
+                    "stopped_without_full_report"
+                    if legs[attempt]["fixture_units"][3]
+                    else "reported"
+                )
 
-            allowance = dict(attempts=terms.parent.attempts, checkpoint_bytes=terms.parent.checkpoint_bytes,
-                             fixture_units=terms.parent.fixture_units)
+            allowance = dict(
+                attempts=terms.parent.attempts,
+                checkpoint_bytes=terms.parent.checkpoint_bytes,
+                fixture_units=terms.parent.fixture_units,
+            )
             remaining = acc.forward_capacity(terms, usage)
             try:
                 return ResponsibilityAccountingView(
@@ -3020,8 +3653,11 @@ class SQLiteLedger:
                     observed_at=self._now(),
                     synthetic_exercise=True,
                     parent=HandoffParentCut(
-                        state=record.state, blocker=record.blocker, record_version=record.record_version,
-                        scope_version=record.scope_version, control_version=record.control_version,
+                        state=record.state,
+                        blocker=record.blocker,
+                        record_version=record.record_version,
+                        scope_version=record.scope_version,
+                        control_version=record.control_version,
                         last_seq=record.last_seq,
                     ),
                     accounting_revision=revision[0][0],
@@ -3033,23 +3669,36 @@ class SQLiteLedger:
                             used=getattr(usage, f"{unit}_settled"),
                             in_use_now=getattr(usage, f"{unit}_reserved"),
                             uncertain=usage.fixture_units_unknown if unit == "fixture_units" else 0,
-                            set_aside_for_recovery=terms.parent.fixture_units_recovery_reserve if unit == "fixture_units" else 0,
+                            set_aside_for_recovery=terms.parent.fixture_units_recovery_reserve
+                            if unit == "fixture_units"
+                            else 0,
                             remaining=remaining[unit],
-                            overrun=sum(max(0, units[unit][1] - units[unit][0]) for units in legs.values()),
+                            overrun=sum(
+                                max(0, units[unit][1] - units[unit][0]) for units in legs.values()
+                            ),
                         )
                         for unit in VIEW_UNITS
                     ),
                     attempts=tuple(
                         AccountingAttempt(
-                            scope_version=scope_version, attempt_no=number, state=state,
+                            scope_version=scope_version,
+                            attempt_no=number,
+                            state=state,
                             outcome=outcome((aid, number), state),
                             units=tuple(
                                 AccountingAttemptUnit(
-                                    unit=unit, reserved=reserved, consumed=consumed, settled=settled,
-                                    uncertain=held, released=released, overrun=max(0, consumed - reserved),
+                                    unit=unit,
+                                    reserved=reserved,
+                                    consumed=consumed,
+                                    settled=settled,
+                                    uncertain=held,
+                                    released=released,
+                                    overrun=max(0, consumed - reserved),
                                 )
                                 for unit in VIEW_UNITS
-                                for reserved, consumed, settled, held, released in (legs[(aid, number)][unit],)
+                                for reserved, consumed, settled, held, released in (
+                                    legs[(aid, number)][unit],
+                                )
                             ),
                         )
                         for aid, number, scope_version, state in reservations
@@ -3070,30 +3719,38 @@ class SQLiteLedger:
         summaries, proposal = {}, None
         for number, seq, kind, digest, size, committed, text in checkpoints:
             summaries.setdefault(number, []).append(
-                CheckpointSummary(seq=seq, kind=kind, digest=digest, bytes=size, committed_at=committed)
+                CheckpointSummary(
+                    seq=seq, kind=kind, digest=digest, bytes=size, committed_at=committed
+                )
             )
             if kind == "plan_proposal":
                 if payload_digest(json.loads(text)) != digest:
                     raise ValueError("proposal digest mismatch")
                 proposal = HandoffProposal(
-                    attempt_no=number, seq=seq, digest=digest, recorded_at=committed,
-                    adopted=False, plan=SyntheticPlan.model_validate_json(text),
+                    attempt_no=number,
+                    seq=seq,
+                    digest=digest,
+                    recorded_at=committed,
+                    adopted=False,
+                    plan=SyntheticPlan.model_validate_json(text),
                 )
         opened = [attempt for attempt in attempts if attempt["status"] == "open"]
         ownership, holder = "absent", None
         if opened:
             fact = leases.get((assignment_id, opened[0]["attempt_no"]))
             holder = opened[0]["worker_id"]
-            ownership = "unknown" if read_only or fact is None else "expired" if fact.expired else "active"
+            ownership = (
+                "unknown" if read_only or fact is None else "expired" if fact.expired else "active"
+            )
         contact = None
         if attempts:
             latest = attempts[-1]
             contact = latest["last_contact_at"]
             fact = leases.get((assignment_id, latest["attempt_no"]))
             wall = getattr(fact, "last_contact_wall", None)
-            if wall and datetime.fromisoformat(wall.replace("Z", "+00:00")) > datetime.fromisoformat(
-                contact.replace("Z", "+00:00")
-            ):
+            if wall and datetime.fromisoformat(
+                wall.replace("Z", "+00:00")
+            ) > datetime.fromisoformat(contact.replace("Z", "+00:00")):
                 contact = wall
         last = checkpoints[-1] if checkpoints else None
         return HandoffAssignment(
@@ -3153,8 +3810,13 @@ class SQLiteLedger:
             self._window_open()
 
     def _u2_space(self, *, nbytes, rows):
-        payload, records = self._run("SELECT payload_bytes,row_count FROM handoff_usage WHERE singleton=1")[0]
-        return payload + nbytes + (records + rows) * _HANDOFF_ROW_BYTES <= self.handoff.limits.handoff_bytes
+        payload, records = self._run(
+            "SELECT payload_bytes,row_count FROM handoff_usage WHERE singleton=1"
+        )[0]
+        return (
+            payload + nbytes + (records + rows) * _HANDOFF_ROW_BYTES
+            <= self.handoff.limits.handoff_bytes
+        )
 
     @contextmanager
     def _u2_write(self, *, budget_ms=None):
@@ -3166,8 +3828,11 @@ class SQLiteLedger:
     def _u2_delivery(self, key, view, *, current_delivery):
         if self._memory is None or not view.artifacts:
             return view
-        artifacts = tuple(artifact for artifact in view.artifacts
-                          if not self._memory.withdrawn(key, view.run_id, artifact.name))
+        artifacts = tuple(
+            artifact
+            for artifact in view.artifacts
+            if not self._memory.withdrawn(key, view.run_id, artifact.name)
+        )
         if artifacts == view.artifacts:
             return view
         verification = view.verification
@@ -3209,7 +3874,9 @@ class SQLiteLedger:
     def u2_receipt(self, actor, responsibility_id, command_id):
         self._u2_check(actor)
         with self._transaction(write=False):
-            return self._u2.receipt((actor.principal_id, actor.workspace_id, responsibility_id), command_id)
+            return self._u2.receipt(
+                (actor.principal_id, actor.workspace_id, responsibility_id), command_id
+            )
 
     def u2_artifact(self, actor, responsibility_id, run_id, name):
         self._u2_check(actor)
@@ -3269,7 +3936,9 @@ class SQLiteLedger:
             has_capacity = False
         with self._u2_write(budget_ms=self.handoff.limits.worker_transaction_ms):
             self._current_instance(worker)
-            return self._u2.claim(candidate, worker, denied=denied, capacity=has_capacity, leased=leased)
+            return self._u2.claim(
+                candidate, worker, denied=denied, capacity=has_capacity, leased=leased
+            )
 
     def u2_checkpoint_identity(self, worker, submission):
         self._u2_check()
@@ -3286,7 +3955,9 @@ class SQLiteLedger:
             return self._u2.checkpoint(candidate, worker, submission, denied=denied, leased=leased)
 
     def _verify_occurrence_binding(self):
-        if self._run("SELECT digest FROM n6_binding WHERE singleton=1") != [(self.occurrences.digest,)]:
+        if self._run("SELECT digest FROM n6_binding WHERE singleton=1") != [
+            (self.occurrences.digest,)
+        ]:
             raise LedgerError("occurrence_binding_mismatch")
 
     def _verify_memory_binding(self):
@@ -3305,17 +3976,23 @@ class SQLiteLedger:
     def memory_view(self, actor, responsibility_id, offset, read_only):
         self._memory_check(actor)
         with self._transaction(write=False):
-            return self._memory.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only, offset)
+            return self._memory.view(
+                (actor.principal_id, actor.workspace_id, responsibility_id), read_only, offset
+            )
 
     def memory_recall(self, actor, responsibility_id, query):
         self._memory_check(actor)
         with self._transaction(write=False):
-            return self._memory.recall((actor.principal_id, actor.workspace_id, responsibility_id), query)
+            return self._memory.recall(
+                (actor.principal_id, actor.workspace_id, responsibility_id), query
+            )
 
     def memory_receipt(self, actor, responsibility_id, command_id):
         self._memory_check(actor)
         with self._transaction(write=False):
-            return self._memory.receipt((actor.principal_id, actor.workspace_id, responsibility_id), command_id)
+            return self._memory.receipt(
+                (actor.principal_id, actor.workspace_id, responsibility_id), command_id
+            )
 
     def memory_command(self, actor, responsibility_id, envelope):
         self._memory_check(actor, write=True)
@@ -3324,7 +4001,9 @@ class SQLiteLedger:
             original = self._memory.original(key, envelope)
         if original is not None:
             return original
-        self._storage_capacity(reclaim=envelope.command.operation in {"reject", "delete", "withdraw"})
+        self._storage_capacity(
+            reclaim=envelope.command.operation in {"reject", "delete", "withdraw"}
+        )
         with self._u2_write():
             return self._memory.command(key, envelope)
 
@@ -3357,7 +4036,10 @@ class SQLiteLedger:
         deadline = time.monotonic() + self.limits.transaction_ms / 1000
 
         def progress(status, *_):
-            if status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) or time.monotonic() >= deadline:
+            if (
+                status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                or time.monotonic() >= deadline
+            ):
                 raise LedgerError("memory_cut_unavailable")
 
         try:
@@ -3365,7 +4047,10 @@ class SQLiteLedger:
                 self._connection.backup(target, pages=128, progress=progress, sleep=0)
                 # Inspection mode keeps the live ledger read-only. Bind the
                 # detached copy to the actual holder even in that mode.
-                target.execute("UPDATE store_meta SET owner_incarnation=? WHERE singleton=1", (self.owner_incarnation,))
+                target.execute(
+                    "UPDATE store_meta SET owner_incarnation=? WHERE singleton=1",
+                    (self.owner_incarnation,),
+                )
                 target.execute(f"PRAGMA application_id={_MEMORY_INSPECTION_ID}")
                 data = target.serialize()
         except sqlite3.Error:
@@ -3401,16 +4086,23 @@ class SQLiteLedger:
                     or target.execute("PRAGMA foreign_key_check").fetchone() is not None
                 ):
                     raise LedgerError("memory_cut_unavailable")
-                store = MemoryStore(run=lambda sql, args=(): target.execute(sql, args).fetchall(),
-                                    error=LedgerError, current=self._current, now=self._now, artifact=None,
-                                    evaluation_expires_at=self.authority.evaluation_expires_at)
+                store = MemoryStore(
+                    run=lambda sql, args=(): target.execute(sql, args).fetchall(),
+                    error=LedgerError,
+                    current=self._current,
+                    now=self._now,
+                    artifact=None,
+                    evaluation_expires_at=self.authority.evaluation_expires_at,
+                )
                 store.verify()
                 return store.view(key, True, 0)
             except sqlite3.Error:
                 raise LedgerError("memory_cut_unavailable") from None
 
     def _verify_computer_binding(self):
-        if self._run("SELECT digest FROM n8_binding WHERE singleton=1") != [(self.computer.digest,)]:
+        if self._run("SELECT digest FROM n8_binding WHERE singleton=1") != [
+            (self.computer.digest,)
+        ]:
             raise LedgerError("computer_binding_mismatch")
 
     def _computer_check(self, actor=None, *, write=False):
@@ -3425,18 +4117,26 @@ class SQLiteLedger:
     def computer_view(self, actor, responsibility_id, requires, read_only, runtime_ready):
         self._computer_check(actor)
         with self._transaction(write=False):
-            return self._computer.view((actor.principal_id, actor.workspace_id, responsibility_id), read_only,
-                                       runtime_ready=runtime_ready, requires=requires)
+            return self._computer.view(
+                (actor.principal_id, actor.workspace_id, responsibility_id),
+                read_only,
+                runtime_ready=runtime_ready,
+                requires=requires,
+            )
 
     def computer_receipt(self, actor, responsibility_id, command_id):
         self._computer_check(actor)
         with self._transaction(write=False):
-            return self._computer.receipt((actor.principal_id, actor.workspace_id, responsibility_id), command_id)
+            return self._computer.receipt(
+                (actor.principal_id, actor.workspace_id, responsibility_id), command_id
+            )
 
     def computer_artifact(self, actor, responsibility_id, run_id):
         self._computer_check(actor)
         with self._transaction(write=False):
-            return self._computer.artifact((actor.principal_id, actor.workspace_id, responsibility_id), run_id)
+            return self._computer.artifact(
+                (actor.principal_id, actor.workspace_id, responsibility_id), run_id
+            )
 
     def computer_command(self, actor, responsibility_id, envelope, runtime_ready):
         self._computer_check(actor, write=True)
@@ -3445,7 +4145,9 @@ class SQLiteLedger:
             duplicate = self._computer.original(key, envelope)
         if duplicate is not None:
             return duplicate
-        self._storage_capacity(reclaim=envelope.command.operation in {"takeover", "cancel", "withdraw"})
+        self._storage_capacity(
+            reclaim=envelope.command.operation in {"takeover", "cancel", "withdraw"}
+        )
         with self._u2_write():
             return self._computer.command(key, envelope, runtime_ready=runtime_ready)
 
@@ -3462,8 +4164,13 @@ class SQLiteLedger:
     def computer_settle(self, job_id, result):
         self._computer_check(write=True)
         with self._u2_write():
-            self._computer.settle(job_id, cleaned=result.cleaned, succeeded=result.succeeded,
-                                  artifact=result.artifact, reason=result.reason)
+            self._computer.settle(
+                job_id,
+                cleaned=result.cleaned,
+                succeeded=result.succeeded,
+                artifact=result.artifact,
+                reason=result.reason,
+            )
 
     def computer_restart(self, *, cleaned, cleanup_reason=None):
         # Safety-only reconciliation after stop confirmation. May discard a
@@ -3482,7 +4189,7 @@ class SQLiteLedger:
             self._window_open()
 
     def _occurrence_report(self, key, run_id):
-        name = 'decision_report.md'
+        name = "decision_report.md"
         artifact = self._current_u2_artifact(key, run_id, name)
         if artifact is None:
             return None
@@ -3493,13 +4200,18 @@ class SQLiteLedger:
         self._occurrence_check(actor)
         self._u2_check(actor)
         with self._transaction(write=False):
-            return self._occurrences.view((actor.principal_id, actor.workspace_id, responsibility_id),
-                                          read_only=read_only, report_artifact=self._occurrence_report)
+            return self._occurrences.view(
+                (actor.principal_id, actor.workspace_id, responsibility_id),
+                read_only=read_only,
+                report_artifact=self._occurrence_report,
+            )
 
     def occurrence_receipt(self, actor, responsibility_id, command_id):
         self._occurrence_check(actor)
         with self._transaction(write=False):
-            return self._occurrences.result((actor.principal_id, actor.workspace_id, responsibility_id), command_id)
+            return self._occurrences.result(
+                (actor.principal_id, actor.workspace_id, responsibility_id), command_id
+            )
 
     def occurrence_command(self, actor, responsibility_id, envelope):
         self._occurrence_check(actor, write=True)
@@ -3510,6 +4222,7 @@ class SQLiteLedger:
             return original
         self._storage_capacity()
         with self._u2_write():
+
             def prepare_fake(**fields):
                 return self._prepare_occurrence_fake(actor, **fields)
 
@@ -3543,26 +4256,40 @@ class SQLiteLedger:
             return self._occurrence_effect_refusal(intent_id) is None
 
     def _occurrence_fake_targets(self, account_id):
-        return tuple({"target": entry.target, "audience": entry.audience} for entry in self.effects.targets
-                     if entry.account_id == account_id and entry.operation == "message.send")
+        return tuple(
+            {"target": entry.target, "audience": entry.audience}
+            for entry in self.effects.targets
+            if entry.account_id == account_id and entry.operation == "message.send"
+        )
 
     def _prepare_occurrence_fake(self, actor, *, key, record, notice_id, digest, target, audience):
-        if {"target": target, "audience": audience} not in self._occurrence_fake_targets(actor.principal_id):
+        if {"target": target, "audience": audience} not in self._occurrence_fake_targets(
+            actor.principal_id
+        ):
             raise LedgerError("occurrence_target_not_supported")
         self._verify_effects_binding()
         now = datetime.fromisoformat(self._now())
         cutoff = datetime.fromisoformat(self.authority.evaluation_expires_at)
         forward = min(cutoff, now + timedelta(minutes=10)).isoformat()
         recovery = min(cutoff, now + timedelta(minutes=20)).isoformat()
-        envelope = EffectCommandEnvelope.model_validate(dict(
-            protocol_version="1.0", command_id=str(uuid4()), command=dict(
-                operation="request_intent", request_id=str(uuid4()), permission_name="One N6 fake notice",
-                accept_preparation=True, expected_record_version=record.record_version,
-                expected_scope_version=record.scope_version, expected_control_version=record.control_version,
-                forward_expires_at=forward, recovery_expires_at=recovery,
-                draft=notice_draft(notice_id, digest, target, audience),
-            ),
-        ))
+        envelope = EffectCommandEnvelope.model_validate(
+            dict(
+                protocol_version="1.0",
+                command_id=str(uuid4()),
+                command=dict(
+                    operation="request_intent",
+                    request_id=str(uuid4()),
+                    permission_name="One N6 fake notice",
+                    accept_preparation=True,
+                    expected_record_version=record.record_version,
+                    expected_scope_version=record.scope_version,
+                    expected_control_version=record.control_version,
+                    forward_expires_at=forward,
+                    recovery_expires_at=recovery,
+                    draft=notice_draft(notice_id, digest, target, audience),
+                ),
+            )
+        )
         result = self._effects.command(actor, key[2], envelope)
         if result.outcome != "applied" or result.intent_id is None:
             raise LedgerError("occurrence_fake_preparation_unavailable")
@@ -3579,21 +4306,32 @@ class SQLiteLedger:
             self._storage_capacity()
 
     def _inbox_cursor(self, actor, filter_, anchor):
-        fields = ('inbox-order-v1', actor.principal_id, actor.workspace_id, actor.instance_id,
-                  self.store_epoch, filter_, anchor)
-        binding = sha256(json.dumps(fields, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
-        return base64.urlsafe_b64encode(f'{anchor}.{binding}'.encode()).decode().rstrip('=')
+        fields = (
+            "inbox-order-v1",
+            actor.principal_id,
+            actor.workspace_id,
+            actor.instance_id,
+            self.store_epoch,
+            filter_,
+            anchor,
+        )
+        binding = sha256(
+            json.dumps(fields, ensure_ascii=False, separators=(",", ":")).encode()
+        ).hexdigest()
+        return base64.urlsafe_b64encode(f"{anchor}.{binding}".encode()).decode().rstrip("=")
 
     def _inbox_anchor(self, actor, filter_, after):
         try:
-            if not re.fullmatch(r'[A-Za-z0-9_-]{1,256}', after):
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", after):
                 raise ValueError()
-            raw = base64.b64decode(after + '=' * (-len(after) % 4), altchars=b'-_', validate=True).decode('ascii')
-            anchor = raw.split('.', 1)[0]
+            raw = base64.b64decode(
+                after + "=" * (-len(after) % 4), altchars=b"-_", validate=True
+            ).decode("ascii")
+            anchor = raw.split(".", 1)[0]
             if len(anchor) != 36 or after != self._inbox_cursor(actor, filter_, anchor):
                 raise ValueError()
         except ValueError:
-            raise LedgerError('inbox_cursor_stale') from None
+            raise LedgerError("inbox_cursor_stale") from None
         return anchor
 
     def inbox_view(self, actor, filter_, after, read_only, awaiting_completion=()):
@@ -3603,23 +4341,31 @@ class SQLiteLedger:
             self._u2_check(actor)
         with self._transaction(write=False):
             anchor = self._inbox_anchor(actor, filter_, after) if after is not None else None
-            if filter_ == 'reconciliation':
-                items = tuple(self._effects.inbox_reconciliation(
-                    actor, INBOX_LIMIT + 1, after=anchor, awaiting_completion=awaiting_completion,
-                ))
+            if filter_ == "reconciliation":
+                items = tuple(
+                    self._effects.inbox_reconciliation(
+                        actor,
+                        INBOX_LIMIT + 1,
+                        after=anchor,
+                        awaiting_completion=awaiting_completion,
+                    )
+                )
             else:
-                if anchor and (read_only if filter_ == 'decisions' else self._occurrences is None):
-                    raise LedgerError('inbox_cursor_stale')
+                if anchor and (read_only if filter_ == "decisions" else self._occurrences is None):
+                    raise LedgerError("inbox_cursor_stale")
                 decisions = (
                     self._effects.inbox_decisions(actor, INBOX_LIMIT + 1, after=anchor)
-                    if not read_only and filter_ in (None, 'decisions') else []
+                    if not read_only and filter_ in (None, "decisions")
+                    else []
                 )
                 remaining = INBOX_LIMIT + 1 - len(decisions)
-                notice_state = {'results': 'available', 'acknowledged': 'acknowledged'}.get(filter_)
+                notice_state = {"results": "available", "acknowledged": "acknowledged"}.get(filter_)
                 results = (
-                    self._occurrences.inbox_results(actor, remaining, self._occurrence_report,
-                                                    state=notice_state, after=anchor)
-                    if self._occurrences is not None and remaining and filter_ != 'decisions' else []
+                    self._occurrences.inbox_results(
+                        actor, remaining, self._occurrence_report, state=notice_state, after=anchor
+                    )
+                    if self._occurrences is not None and remaining and filter_ != "decisions"
+                    else []
                 )
                 items = (*decisions, *results)
             has_more = len(items) > INBOX_LIMIT
@@ -3629,39 +4375,63 @@ class SQLiteLedger:
             if has_more:
                 last = items[INBOX_LIMIT - 1]
                 match last.kind:
-                    case 'decision':
+                    case "decision":
                         anchor = last.approval_id
-                    case 'result':
+                    case "result":
                         anchor = last.notice_id
-                    case 'reconciliation':
+                    case "reconciliation":
                         anchor = last.attempt_id
                 next_after = self._inbox_cursor(actor, filter_, anchor)
-            return InboxPage(items=items[:INBOX_LIMIT], read_only=read_only, has_more=has_more,
-                             next_after=next_after)
+            return InboxPage(
+                items=items[:INBOX_LIMIT],
+                read_only=read_only,
+                has_more=has_more,
+                next_after=next_after,
+            )
 
     def effect_view(self, actor, responsibility_id):
         self._effect_check(actor=actor)
         with self._transaction(write=False):
             return self._effects.view(actor, responsibility_id, read_only=self.read_only)
 
-    def effect_detail(self, actor, responsibility_id, intent_id, action_id=None, approval_id=None, *, review_eligibility=False):
+    def effect_detail(
+        self,
+        actor,
+        responsibility_id,
+        intent_id,
+        action_id=None,
+        approval_id=None,
+        *,
+        review_eligibility=False,
+    ):
         self._effect_check(actor=actor)
         with self._transaction(write=False):
-            detail = self._effects.detail(actor, responsibility_id, intent_id, action_id=action_id, approval_id=approval_id)
+            detail = self._effects.detail(
+                actor, responsibility_id, intent_id, action_id=action_id, approval_id=approval_id
+            )
             if review_eligibility:
-                return detail, not self.read_only and self._effects.pending_review_available(actor, detail)
+                return detail, not self.read_only and self._effects.pending_review_available(
+                    actor, detail
+                )
             return detail
 
-    def effect_command(self, actor, responsibility_id, envelope, *, authority=None, owner_refusal=None):
+    def effect_command(
+        self, actor, responsibility_id, envelope, *, authority=None, owner_refusal=None
+    ):
         self._effect_check(actor=actor, write=True)
         with self._transaction(write=True):
-            return self._effects.command(actor, responsibility_id, envelope, authority=authority, owner_refusal=owner_refusal)
+            return self._effects.command(
+                actor, responsibility_id, envelope, authority=authority, owner_refusal=owner_refusal
+            )
 
     def effect_result(self, actor, responsibility_id, command_id):
         self._effect_check(actor=actor)
         with self._transaction(write=False):
-            return self._effects.result((actor.principal_id, actor.workspace_id, responsibility_id),
-                                        actor.principal_id, command_id)
+            return self._effects.result(
+                (actor.principal_id, actor.workspace_id, responsibility_id),
+                actor.principal_id,
+                command_id,
+            )
 
     def effect_ready(self, limit=1):
         self._effect_check()
@@ -3673,14 +4443,16 @@ class SQLiteLedger:
     def effect_admit(self, actor, responsibility_id, action_id, *, authority, owner_fence):
         self._effect_check(actor=actor, write=True)
         with self._transaction(write=True):
-            return self._effects.admit(actor, responsibility_id, action_id,
-                                        authority=authority, owner_fence=owner_fence)
+            return self._effects.admit(
+                actor, responsibility_id, action_id, authority=authority, owner_fence=owner_fence
+            )
 
     def effect_approval_facts(self, actor, responsibility_id, action_id):
         self._effect_check(actor=actor)
         with self._transaction(write=False):
             return self._effects.approval_authority_facts(
-                (actor.principal_id, actor.workspace_id, responsibility_id), action_id)
+                (actor.principal_id, actor.workspace_id, responsibility_id), action_id
+            )
 
     def effect_approved_ids(self, approval_ids):
         """Bounded nonsecret maintenance projection for RAM witness retirement."""
@@ -3691,9 +4463,15 @@ class SQLiteLedger:
         if not keys:
             return frozenset()
         with self._transaction(write=False):
-            return frozenset(row[0] for row in self._run(
-                "SELECT approval_id FROM effect_approvals WHERE status='approved' AND approval_id IN ("
-                + ",".join("?" for _ in keys) + ")", keys))
+            return frozenset(
+                row[0]
+                for row in self._run(
+                    "SELECT approval_id FROM effect_approvals WHERE status='approved' AND approval_id IN ("
+                    + ",".join("?" for _ in keys)
+                    + ")",
+                    keys,
+                )
+            )
 
     def effect_record_evidence(self, fact, *, lookup_id=None):
         self._effect_check(write=True)
@@ -3702,23 +4480,52 @@ class SQLiteLedger:
 
     def effect_record_no_handoff(self, facts):
         self._effect_check(write=True)
-        if not isinstance(facts, CheckedNoHandoff) or facts.owner_incarnation != self.owner_incarnation:
+        if (
+            not isinstance(facts, CheckedNoHandoff)
+            or facts.owner_incarnation != self.owner_incarnation
+        ):
             raise LedgerError("checked_owner_context_mismatch")
         with self._transaction(write=True):
-            rows = self._run("SELECT action_id,operation_id,owner_incarnation,owner_fence FROM effect_attempts WHERE attempt_id=?", (facts.attempt_id,))
+            rows = self._run(
+                "SELECT action_id,operation_id,owner_incarnation,owner_fence FROM effect_attempts WHERE attempt_id=?",
+                (facts.attempt_id,),
+            )
             if not rows or rows[0][2:] != (facts.owner_incarnation, facts.owner_fence):
                 raise LedgerError("checked_owner_context_mismatch")
-            if self._run("SELECT 1 FROM effect_evidence WHERE attempt_id=? AND source='receiver'", (facts.attempt_id,)):
+            if self._run(
+                "SELECT 1 FROM effect_evidence WHERE attempt_id=? AND source='receiver'",
+                (facts.attempt_id,),
+            ):
                 return False
             action_id, operation_id = rows[0][:2]
-            raw, digest = self._run("SELECT canonical_json,digest FROM effect_actions WHERE action_id=?", (action_id,))[0]
+            raw, digest = self._run(
+                "SELECT canonical_json,digest FROM effect_actions WHERE action_id=?", (action_id,)
+            )[0]
             import hashlib
             from uuid import UUID
-            receipt = UUID(bytes=hashlib.sha256(("aven-effects-no-handoff:" + facts.attempt_id).encode()).digest()[:16], version=4)
-            fact = ProviderFact(receipt_id=str(receipt),
-                receiver_id=self.effects.receiver_id, store_epoch=self.store_epoch, operation_id=operation_id,
-                action_id=action_id, attempt_id=facts.attempt_id, digest=digest, target=json.loads(raw)["target"],
-                outcome="failed", fixture_units=0, byte_count=0, usage_final=True, stopped=True, signature="0" * 64)
+
+            receipt = UUID(
+                bytes=hashlib.sha256(
+                    ("aven-effects-no-handoff:" + facts.attempt_id).encode()
+                ).digest()[:16],
+                version=4,
+            )
+            fact = ProviderFact(
+                receipt_id=str(receipt),
+                receiver_id=self.effects.receiver_id,
+                store_epoch=self.store_epoch,
+                operation_id=operation_id,
+                action_id=action_id,
+                attempt_id=facts.attempt_id,
+                digest=digest,
+                target=json.loads(raw)["target"],
+                outcome="failed",
+                fixture_units=0,
+                byte_count=0,
+                usage_final=True,
+                stopped=True,
+                signature="0" * 64,
+            )
             return self._effects.record_evidence(fact, local=True)
 
     def effect_lookup_handle(self, lookup_id):
@@ -3734,7 +4541,10 @@ class SQLiteLedger:
     def effect_intent_identity(self, intent_id):
         self._effect_check()
         with self._transaction(write=False):
-            rows = self._run("SELECT account_id,workspace_id,responsibility_id,generation FROM effect_intents WHERE intent_id=?", (intent_id,))
+            rows = self._run(
+                "SELECT account_id,workspace_id,responsibility_id,generation FROM effect_intents WHERE intent_id=?",
+                (intent_id,),
+            )
             return rows[0] if rows else None
 
     def effect_prepare_candidates(self, limit):
@@ -3747,7 +4557,9 @@ class SQLiteLedger:
     def effect_prepare_execute(self, worker, envelope, *, lease_view, denied=False):
         self._effect_check(worker=worker, write=True)
         with self._transaction(write=True, budget_ms=self.handoff.limits.worker_transaction_ms):
-            return self._effects.prepare_execute(worker, envelope, lease_view=lease_view, denied=denied)
+            return self._effects.prepare_execute(
+                worker, envelope, lease_view=lease_view, denied=denied
+            )
 
     def effect_prepare_renew_check(self, worker, request, *, lease_view):
         self._effect_check(worker=worker)
@@ -3757,15 +4569,19 @@ class SQLiteLedger:
     def effect_prepare_result(self, worker, command_id, *, lease_view):
         self._effect_check(worker=worker)
         with self._transaction(write=False):
-            return self._effects.prepare_result(worker, command_id, lease_view={} if self.read_only else lease_view)
+            return self._effects.prepare_result(
+                worker, command_id, lease_view={} if self.read_only else lease_view
+            )
 
     def effect_prepare_result_identity(self, worker, command_id):
         """Resolve only nonsecret scope before checking access to work input."""
         self._effect_check(worker=worker)
         with self._transaction(write=False):
             self._current_instance(worker)
-            rows = self._run("SELECT account_id,workspace_id,responsibility_id FROM effect_command_receipts WHERE principal_id=? AND command_id=?",
-                             ("worker:" + worker.worker_id, command_id))
+            rows = self._run(
+                "SELECT account_id,workspace_id,responsibility_id FROM effect_command_receipts WHERE principal_id=? AND command_id=?",
+                ("worker:" + worker.worker_id, command_id),
+            )
             if len(rows) > 1:
                 raise LedgerError("command_conflict")
             return rows[0] if rows else None
@@ -3783,7 +4599,10 @@ class SQLiteLedger:
     def effect_close_scoped_preparations(self, identity):
         self._effect_check(write=True)
         with self._transaction(write=True):
-            keys = self._run("SELECT p.intent_id,p.generation,p.preparation_no FROM effect_preparations p JOIN effect_intents i USING(intent_id) WHERE i.account_id=? AND i.workspace_id=? AND i.responsibility_id=? AND p.status='open'", tuple(identity[:3]))
+            keys = self._run(
+                "SELECT p.intent_id,p.generation,p.preparation_no FROM effect_preparations p JOIN effect_intents i USING(intent_id) WHERE i.account_id=? AND i.workspace_id=? AND i.responsibility_id=? AND p.status='open'",
+                tuple(identity[:3]),
+            )
             return self._effects.close_preparations(keys, "account_access_lost")
 
     def effect_restart(self):

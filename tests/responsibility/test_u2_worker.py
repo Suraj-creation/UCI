@@ -16,13 +16,21 @@ from deeptutor.workers.synthetic_u2.run import Stop, run
 
 
 def test_specialist_survives_congestion_and_outage_without_resending_under_new_holder(monkeypatch):
-    client = Client('w_u2-learning', b's' * 32, 9001, sleep=lambda seconds: None)
+    client = Client("w_u2-learning", b"s" * 32, 9001, sleep=lambda seconds: None)
     stop = Stop()
     old, new = tuple((str(uuid4()), str(uuid4())) for _ in range(2))
-    assignment = Assignment(str(uuid4()), 'learning', 1, str(uuid4()),
-                            {'snapshot': fixture_snapshot(), 'checkpoints': {}}, old)
+    assignment = Assignment(
+        str(uuid4()),
+        "learning",
+        1,
+        str(uuid4()),
+        {"snapshot": fixture_snapshot(), "checkpoints": {}},
+        old,
+    )
     sessions, checkpoints = [], []
-    observations = iter((Unavailable('claim_unavailable'), assignment, StaleHolder('stale_incarnation'), None))
+    observations = iter(
+        (Unavailable("claim_unavailable"), assignment, StaleHolder("stale_incarnation"), None)
+    )
 
     def hello():
         holder = old if not sessions else new
@@ -39,36 +47,38 @@ def test_specialist_survives_congestion_and_outage_without_resending_under_new_h
 
     def checkpoint(item, output):
         checkpoints.append((client.holder, item.holder, item.fence))
-        raise Unavailable('checkpoint_unavailable')
+        raise Unavailable("checkpoint_unavailable")
 
-    monkeypatch.setattr(client, 'challenge_hello', hello)
-    monkeypatch.setattr(client, 'claim', claim)
-    monkeypatch.setattr(client, 'checkpoint', checkpoint)
+    monkeypatch.setattr(client, "challenge_hello", hello)
+    monkeypatch.setattr(client, "claim", claim)
+    monkeypatch.setattr(client, "checkpoint", checkpoint)
     assert run(client, stop=stop) == 0
     assert sessions == [old, new]
     assert checkpoints == [(old, old, assignment.fence)]
 
 
 def test_worker_recovery_budget_ends_without_remote_progress(monkeypatch):
-    client = Client('w_u2-access', b's' * 32, 9001, sleep=lambda seconds: None)
+    client = Client("w_u2-access", b"s" * 32, 9001, sleep=lambda seconds: None)
     attempts = []
 
     def refuse():
         attempts.append(True)
-        raise Unavailable('hello_unavailable')
+        raise Unavailable("hello_unavailable")
 
-    monkeypatch.setattr(client, 'challenge_hello', refuse)
+    monkeypatch.setattr(client, "challenge_hello", refuse)
     times = iter((0, 15, 45, 61))
     assert run(client, monotonic=lambda: next(times)) == 73
     assert len(attempts) == 3
 
 
 def test_same_owner_retirement_is_terminal_but_new_owner_allows_hello(monkeypatch):
-    client = Client('w_u2-learning', b's' * 32, 9001)
+    client = Client("w_u2-learning", b"s" * 32, 9001)
     client._holder = (str(uuid4()), str(uuid4()))
-    refusals = iter(('stale_instance', 'stale_incarnation'))
-    monkeypatch.setattr(client, '_exchange', lambda *args: (409, {'error': {'code': next(refusals)}}))
-    with pytest.raises(TerminalRefusal, match='^stale_instance$'):
+    refusals = iter(("stale_instance", "stale_incarnation"))
+    monkeypatch.setattr(
+        client, "_exchange", lambda *args: (409, {"error": {"code": next(refusals)}})
+    )
+    with pytest.raises(TerminalRefusal, match="^stale_instance$"):
         client.claim()
-    with pytest.raises(StaleHolder, match='^stale_incarnation$'):
+    with pytest.raises(StaleHolder, match="^stale_incarnation$"):
         client.claim()

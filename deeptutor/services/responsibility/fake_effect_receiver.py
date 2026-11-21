@@ -100,9 +100,14 @@ class FakeEffectReceiver:
         receiver._operations, receiver._keys, receiver._documents = {}, {}, {}
         receiver._sequence, receiver._tail, receiver._size = 0, "0" * 64, 0
         receiver._available = True
-        receiver.header = dict(protocol_version="1.0", store_id=binding.store_id, store_epoch=store_epoch,
-            receiver_id=binding.receiver_id, key_fingerprint=binding.receiver_key_fingerprint,
-            configuration_digest=binding.digest)
+        receiver.header = dict(
+            protocol_version="1.0",
+            store_id=binding.store_id,
+            store_epoch=store_epoch,
+            receiver_id=binding.receiver_id,
+            key_fingerprint=binding.receiver_key_fingerprint,
+            configuration_digest=binding.digest,
+        )
         receiver.header_fingerprint = hashlib.sha256(canonical_json(receiver.header)).hexdigest()
         directory = Path(home) / "data" / "system" / "aven-effects"
         receiver.path = directory / "receiver.jsonl"
@@ -114,7 +119,9 @@ class FakeEffectReceiver:
                     raise ValueError()
                 directory.mkdir(parents=True, mode=0o700)
             for component in (directory, *directory.parents):
-                if component.is_symlink() or (os.name == "nt" and component.lstat().st_file_attributes & 0x400):
+                if component.is_symlink() or (
+                    os.name == "nt" and component.lstat().st_file_attributes & 0x400
+                ):
                     raise ValueError()
             if os.name != "nt" and directory.stat().st_mode & 0o077:
                 raise ValueError()
@@ -122,9 +129,12 @@ class FakeEffectReceiver:
                 raise ValueError()
             if receiver.path.exists():
                 stat = receiver.path.lstat()
-                if (receiver.path.is_symlink() or stat.st_nlink != 1
+                if (
+                    receiver.path.is_symlink()
+                    or stat.st_nlink != 1
                     or (os.name == "nt" and stat.st_file_attributes & 0x400)
-                    or (os.name != "nt" and stat.st_mode & 0o077)):
+                    or (os.name != "nt" and stat.st_mode & 0o077)
+                ):
                     raise ValueError()
                 raw = receiver.path.read_bytes()
                 if not raw or len(raw) > MAX_JOURNAL_BYTES or not raw.endswith(b"\n"):
@@ -161,7 +171,11 @@ class FakeEffectReceiver:
 
     def _file_stamp(self):
         info = self.path.lstat()
-        if self.path.is_symlink() or info.st_nlink != 1 or (os.name == "nt" and info.st_file_attributes & 0x400):
+        if (
+            self.path.is_symlink()
+            or info.st_nlink != 1
+            or (os.name == "nt" and info.st_file_attributes & 0x400)
+        ):
             raise ReceiverError()
         return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
@@ -177,19 +191,40 @@ class FakeEffectReceiver:
     def _frame(self, body):
         content = dict(sequence=self._sequence + 1, previous=self._tail, body=body)
         digest = hashlib.sha256(canonical_json(content)).hexdigest()
-        frame = {**content, "digest": digest,
-                 "signature": hmac.new(self._key, b"aven-effects-journal-v1\n" + canonical_json(content), hashlib.sha256).hexdigest()}
+        frame = {
+            **content,
+            "digest": digest,
+            "signature": hmac.new(
+                self._key, b"aven-effects-journal-v1\n" + canonical_json(content), hashlib.sha256
+            ).hexdigest(),
+        }
         return canonical_json(frame) + b"\n", frame
 
     def _read_frame(self, frame, *, header=False):
-        if not isinstance(frame, dict) or set(frame) != {"sequence", "previous", "body", "digest", "signature"}:
+        if not isinstance(frame, dict) or set(frame) != {
+            "sequence",
+            "previous",
+            "body",
+            "digest",
+            "signature",
+        }:
             raise ValueError()
         content = {k: frame[k] for k in ("sequence", "previous", "body")}
         digest = hashlib.sha256(canonical_json(content)).hexdigest()
-        if (type(frame["sequence"]) is not int or frame["sequence"] != self._sequence + 1
-            or frame["previous"] != self._tail or frame["digest"] != digest
-            or not hmac.compare_digest(frame["signature"], hmac.new(self._key,
-                b"aven-effects-journal-v1\n" + canonical_json(content), hashlib.sha256).hexdigest())):
+        if (
+            type(frame["sequence"]) is not int
+            or frame["sequence"] != self._sequence + 1
+            or frame["previous"] != self._tail
+            or frame["digest"] != digest
+            or not hmac.compare_digest(
+                frame["signature"],
+                hmac.new(
+                    self._key,
+                    b"aven-effects-journal-v1\n" + canonical_json(content),
+                    hashlib.sha256,
+                ).hexdigest(),
+            )
+        ):
             raise ValueError()
         body = frame["body"]
         if header:
@@ -214,11 +249,15 @@ class FakeEffectReceiver:
             raw = canonical_json(action.model_dump(mode="json"))
             prior = self._operations[fact.operation_id]
             identity = prior["identity"]
-            if (prior["fact"] is not None or not verify_fact(fact, self._key)
+            if (
+                prior["fact"] is not None
+                or not verify_fact(fact, self._key)
                 or fact.digest != hashlib.sha256(raw).hexdigest()
-                or (fact.action_id, fact.attempt_id, fact.digest, fact.target) !=
-                   tuple(identity[k] for k in ("action_id", "attempt_id", "digest", "target"))
-                or fact.receiver_id != self.binding.receiver_id or fact.store_epoch != self.epoch):
+                or (fact.action_id, fact.attempt_id, fact.digest, fact.target)
+                != tuple(identity[k] for k in ("action_id", "attempt_id", "digest", "target"))
+                or fact.receiver_id != self.binding.receiver_id
+                or fact.store_epoch != self.epoch
+            ):
                 raise ValueError()
             succeeds = body["mutation"]
             if type(succeeds) is not bool or (fact.outcome == "succeeded") != succeeds:
@@ -264,8 +303,10 @@ class FakeEffectReceiver:
             return None
         try:
             self._check()
-            if not lookup and (self._size + APPEND_CAPACITY > MAX_JOURNAL_BYTES
-                or shutil.disk_usage(self.path.parent).free < 134217728 + APPEND_CAPACITY):
+            if not lookup and (
+                self._size + APPEND_CAPACITY > MAX_JOURNAL_BYTES
+                or shutil.disk_usage(self.path.parent).free < 134217728 + APPEND_CAPACITY
+            ):
                 self._mutex.release()
                 return None
             return _Reservation(self, lookup=lookup)
@@ -276,17 +317,30 @@ class FakeEffectReceiver:
 
     @staticmethod
     def _identity(admission, action):
-        return {k: getattr(admission, k) for k in ("operation_id", "action_id", "attempt_id", "idempotency_key", "digest")} | {
-            "target": action.target, "account_id": action.account_id}
+        return {
+            k: getattr(admission, k)
+            for k in ("operation_id", "action_id", "attempt_id", "idempotency_key", "digest")
+        } | {"target": action.target, "account_id": action.account_id}
 
     def _action(self, admission):
         action = ACTION_ADAPTER.validate_json(admission.canonical_bytes)
-        if (len(admission.canonical_bytes) > 16384
+        if (
+            len(admission.canonical_bytes) > 16384
             or hashlib.sha256(admission.canonical_bytes).hexdigest() != admission.digest
-            or action.store_epoch != self.epoch or admission.store_epoch != self.epoch
+            or action.store_epoch != self.epoch
+            or admission.store_epoch != self.epoch
             or admission.receiver_id != self.binding.receiver_id
-            or not any((t.account_id, t.operation, t.target, t.audience) ==
-                (action.account_id, action.operation, action.target, getattr(action, "audience", None)) for t in self.binding.targets)):
+            or not any(
+                (t.account_id, t.operation, t.target, t.audience)
+                == (
+                    action.account_id,
+                    action.operation,
+                    action.target,
+                    getattr(action, "audience", None),
+                )
+                for t in self.binding.targets
+            )
+        ):
             raise ReceiverError("receiver_identity_mismatch")
         return action
 
@@ -306,29 +360,62 @@ class FakeEffectReceiver:
             return CompletionHandle(None, self.completion_gate)
         succeeds = self.scenario != "reject"
         if action.operation == "document.update":
-            succeeds = succeeds and self.document(action.account_id, action.target)[0] == action.expected_version
-        template = ProviderFact(receipt_id=str(uuid4()), receiver_id=self.binding.receiver_id,
-            store_epoch=self.epoch, operation_id=admission.operation_id, action_id=admission.action_id,
-            attempt_id=admission.attempt_id, digest=admission.digest, target=action.target,
-            outcome="succeeded" if succeeds else "failed", fixture_units=1,
-            byte_count=0, usage_final=True, stopped=True,
-            observed_invocations=prior["invocations"], committed_effects=int(succeeds), signature="0" * 64)
+            succeeds = (
+                succeeds
+                and self.document(action.account_id, action.target)[0] == action.expected_version
+            )
+        template = ProviderFact(
+            receipt_id=str(uuid4()),
+            receiver_id=self.binding.receiver_id,
+            store_epoch=self.epoch,
+            operation_id=admission.operation_id,
+            action_id=admission.action_id,
+            attempt_id=admission.attempt_id,
+            digest=admission.digest,
+            target=action.target,
+            outcome="succeeded" if succeeds else "failed",
+            fixture_units=1,
+            byte_count=0,
+            usage_final=True,
+            stopped=True,
+            observed_invocations=prior["invocations"],
+            committed_effects=int(succeeds),
+            signature="0" * 64,
+        )
+
         # Exact original-workload bytes: request, durable invocation/mutation,
         # completion transport and the canonical fact copy. The byte-count field
         # changes its own encoding length; solve that small fixed point before
         # the single atomic accepted append. Lookup framing is charged separately.
         def record(success):
-            fact = sign_fact(template.model_copy(update={"outcome": "succeeded" if success else "failed",
-                "committed_effects": int(success)}), self._key)
+            fact = sign_fact(
+                template.model_copy(
+                    update={
+                        "outcome": "succeeded" if success else "failed",
+                        "committed_effects": int(success),
+                    }
+                ),
+                self._key,
+            )
             for _ in range(10):
-                accepted = dict(kind="accepted", action=action.model_dump(mode="json"), mutation=success,
-                                fact=fact.model_dump(mode="json"))
+                accepted = dict(
+                    kind="accepted",
+                    action=action.model_dump(mode="json"),
+                    mutation=success,
+                    fact=fact.model_dump(mode="json"),
+                )
                 framed, _ = self._frame(accepted)
-                measured = len(admission.canonical_bytes) + invocation_bytes + len(framed) + 2 * len(canonical_json(fact.model_dump(mode="json")))
+                measured = (
+                    len(admission.canonical_bytes)
+                    + invocation_bytes
+                    + len(framed)
+                    + 2 * len(canonical_json(fact.model_dump(mode="json")))
+                )
                 if measured == fact.byte_count:
                     return fact, accepted
                 fact = sign_fact(fact.model_copy(update={"byte_count": measured}), self._key)
             raise ReceiverError()
+
         fact, accepted = record(succeeds)
         try:
             # The mutation handoff linearizes at this final permit/write entry,
@@ -339,8 +426,10 @@ class FakeEffectReceiver:
             # truthful nonmutating failure evidence, not a zero-call owner fact.
             fact, accepted = record(False)
             self._append(accepted)
-        return CompletionHandle(None if self.scenario in {"lost_result", "timeout_after_accept"} else fact,
-                                self.completion_gate)
+        return CompletionHandle(
+            None if self.scenario in {"lost_result", "timeout_after_accept"} else fact,
+            self.completion_gate,
+        )
 
     def lookup(self, admission):
         # Direct fixture inspection. Production uses the guarded reservation.
@@ -357,8 +446,9 @@ class FakeEffectReceiver:
             raise ReceiverError("receiver_identity_mismatch")
         if prior["fact"] is None:
             return None
-        fact = prior["fact"].model_copy(update={"receipt_id": str(uuid4()),
-                                                "observed_invocations": prior["invocations"]})
+        fact = prior["fact"].model_copy(
+            update={"receipt_id": str(uuid4()), "observed_invocations": prior["invocations"]}
+        )
         return sign_fact(fact, self._key)
 
     def lookup_completion(self, admission):
@@ -366,8 +456,14 @@ class FakeEffectReceiver:
 
     def counts(self, operation_id):
         prior = self._operations.get(operation_id)
-        return (0, 0) if prior is None else (prior["invocations"],
-            0 if prior["fact"] is None else prior["fact"].committed_effects)
+        return (
+            (0, 0)
+            if prior is None
+            else (
+                prior["invocations"],
+                0 if prior["fact"] is None else prior["fact"].committed_effects,
+            )
+        )
 
     def document(self, account_id, target):
         return self._documents.get((account_id, target), (1, ""))

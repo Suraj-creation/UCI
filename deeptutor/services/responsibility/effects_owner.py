@@ -47,8 +47,13 @@ class EffectsOwner:
         owner = self.owner
         state = owner._ledger.effect_receiver_state()
         try:
-            receiver = FakeEffectReceiver.open(owner._home, self.binding, owner._ledger.store_epoch,
-                                                initialized=state.initialized or readonly, admitted=state.admitted)
+            receiver = FakeEffectReceiver.open(
+                owner._home,
+                self.binding,
+                owner._ledger.store_epoch,
+                initialized=state.initialized or readonly,
+                admitted=state.admitted,
+            )
             if state.initialized and state.header_fingerprint != receiver.header_fingerprint:
                 raise ReceiverError()
             if not readonly:
@@ -69,10 +74,14 @@ class EffectsOwner:
 
     def _actor(self, proof, scope):
         owner = self.owner
-        return CheckedActor(principal_id=proof.principal_id, workspace_id=proof.workspace_id,
+        return CheckedActor(
+            principal_id=proof.principal_id,
+            workspace_id=proof.workspace_id,
             instance_id=owner.profile.authority.instance_id,
             evaluation_profile_fingerprint=owner.profile.authority.evaluation_profile_fingerprint,
-            trusted_scope=scope, owner_incarnation=owner._incarnation)
+            trusted_scope=scope,
+            owner_incarnation=owner._incarnation,
+        )
 
     def _session(self, proof, *, write):
         port = getattr(self.owner._access, "current_approval", None)
@@ -83,18 +92,26 @@ class EffectsOwner:
     def _current_profile(self, account):
         """Fresh base authority and all pinned files at the actual handoff."""
         from .config import qualify_storage, read_profile
+
         owner = self.owner
         current, _ = read_profile(qualify_storage(owner._home))
-        if (current.authority != owner.profile.authority or current.initialization != "ready"
-            or account not in current.uids or current.read_only(owner.mode)):
+        if (
+            current.authority != owner.profile.authority
+            or current.initialization != "ready"
+            or account not in current.uids
+            or current.read_only(owner.mode)
+        ):
             raise AccessError("access_denied")
         owner._check_registration(current)
         return current
 
     def _expiry(self, detail, session):
-        return min(_date(detail.approval.expires_at), _date(session.expires_at),
-                   _date(detail.permission.forward_expires_at),
-                   _date(self.owner.profile.authority.evaluation_expires_at))
+        return min(
+            _date(detail.approval.expires_at),
+            _date(session.expires_at),
+            _date(detail.permission.forward_expires_at),
+            _date(self.owner.profile.authority.evaluation_expires_at),
+        )
 
     def _context(self, actor, detail, session):
         if session.scope != actor.trusted_scope:
@@ -104,23 +121,43 @@ class EffectsOwner:
         expiry = self._expiry(detail, session)
         if datetime.now(UTC) >= expiry:
             return None
-        raw = canonical_json([1, self.owner._incarnation, self.owner._ledger.store_epoch,
-            session.session_hash, detail.action.action_id, detail.action.digest,
-            detail.approval.approval_id, detail.approval.review_revision,
-            detail.parent.record_version, detail.parent.scope_version, detail.parent.control_version,
-            expiry.isoformat()])
+        raw = canonical_json(
+            [
+                1,
+                self.owner._incarnation,
+                self.owner._ledger.store_epoch,
+                session.session_hash,
+                detail.action.action_id,
+                detail.action.digest,
+                detail.approval.approval_id,
+                detail.approval.review_revision,
+                detail.parent.record_version,
+                detail.parent.scope_version,
+                detail.parent.control_version,
+                expiry.isoformat(),
+            ]
+        )
         signature = hmac.new(self._context_key, raw, hashlib.sha256).digest()
         return base64.urlsafe_b64encode(raw + b"." + signature).rstrip(b"=").decode("ascii")
 
     def _authority(self, actor, detail, session, *, context_hash):
         approval, action = detail.approval, detail.action
         expiry = self._expiry(detail, session)
-        return CheckedEffectAuthority(principal_id=actor.principal_id, workspace_id=actor.workspace_id,
-            owner_incarnation=self.owner._incarnation, session_hash=session.session_hash,
-            expires_at=expiry.isoformat().replace("+00:00", "Z"), review_context_hash=context_hash,
-            approval_id=approval.approval_id, action_id=action.action_id, digest=action.digest,
-            review_revision=approval.review_revision, parent_record_version=detail.parent.record_version,
-            parent_scope_version=detail.parent.scope_version, parent_control_version=detail.parent.control_version)
+        return CheckedEffectAuthority(
+            principal_id=actor.principal_id,
+            workspace_id=actor.workspace_id,
+            owner_incarnation=self.owner._incarnation,
+            session_hash=session.session_hash,
+            expires_at=expiry.isoformat().replace("+00:00", "Z"),
+            review_context_hash=context_hash,
+            approval_id=approval.approval_id,
+            action_id=action.action_id,
+            digest=action.digest,
+            review_revision=approval.review_revision,
+            parent_record_version=detail.parent.record_version,
+            parent_scope_version=detail.parent.scope_version,
+            parent_control_version=detail.parent.control_version,
+        )
 
     def perform(self, job, actor):
         owner, ledger = self.owner, self.owner._ledger
@@ -128,16 +165,26 @@ class EffectsOwner:
         if job.action == "effect_view":
             result = ledger.effect_view(actor, rid)
             available = self.dispatcher is not None and self.receiver.available
-            return result.model_copy(update={"provider_available": available, "read_only": owner.profile.read_only(owner.mode),
-                                             "provider_reason": None if available else "receiver_unavailable"})
+            return result.model_copy(
+                update={
+                    "provider_available": available,
+                    "read_only": owner.profile.read_only(owner.mode),
+                    "provider_reason": None if available else "receiver_unavailable",
+                }
+            )
         if job.action == "effect_result":
             return ledger.effect_result(actor, *job.args)
         if job.action == "effect_detail":
             result, eligible = ledger.effect_detail(actor, *job.args, review_eligibility=True)
             if eligible:
                 with self._session(job.proof, write=False) as session:
-                    result = result.model_copy(update={"approval": result.approval.model_copy(
-                        update={"review_context": self._context(actor, result, session)})})
+                    result = result.model_copy(
+                        update={
+                            "approval": result.approval.model_copy(
+                                update={"review_context": self._context(actor, result, session)}
+                            )
+                        }
+                    )
             return result
         if job.action != "effect_command":
             raise RuntimeError("unknown effect owner operation")
@@ -152,17 +199,31 @@ class EffectsOwner:
             with self._session(job.proof, write=True) as session:
                 expected = self._context(actor, detail, session)
                 if expected is not None and hmac.compare_digest(expected, command.review_context):
-                    authority = self._authority(actor, detail, session,
-                        context_hash=hashlib.sha256(expected.encode()).hexdigest())
+                    authority = self._authority(
+                        actor,
+                        detail,
+                        session,
+                        context_hash=hashlib.sha256(expected.encode()).hexdigest(),
+                    )
                     if command.operation == "approve":
                         self._expire_witnesses()
-                        count = sum(w.proof.principal_id == actor.principal_id for w in self._witnesses.values())
+                        count = sum(
+                            w.proof.principal_id == actor.principal_id
+                            for w in self._witnesses.values()
+                        )
                         if len(self._witnesses) >= 32 or count >= 4:
                             refusal = "approval_capacity"
                         expiry = self._expiry(detail, session)
-                        witness = _Witness(job.proof, command.intent_id, session.session_hash,
-                            owner._monotonic() + min(self.binding.limits["approval_ttl_seconds"],
-                                max(0, (expiry - datetime.now(UTC)).total_seconds())))
+                        witness = _Witness(
+                            job.proof,
+                            command.intent_id,
+                            session.session_hash,
+                            owner._monotonic()
+                            + min(
+                                self.binding.limits["approval_ttl_seconds"],
+                                max(0, (expiry - datetime.now(UTC)).total_seconds()),
+                            ),
+                        )
         if command.operation == "lookup":
             if self.dispatcher is None or not self.receiver.available:
                 refusal = "receiver_unavailable"
@@ -172,23 +233,38 @@ class EffectsOwner:
                     refusal = "lookup_busy" if self.receiver.available else "receiver_unavailable"
         unowned_lookup = None
         try:
-            result = ledger.effect_command(actor, rid, envelope, authority=authority, owner_refusal=refusal)
+            result = ledger.effect_command(
+                actor, rid, envelope, authority=authority, owner_refusal=refusal
+            )
             job.write_may_have_applied = True
-            if result.outcome == "applied" and result.operation == "approve" and witness is not None:
+            if (
+                result.outcome == "applied"
+                and result.operation == "approve"
+                and witness is not None
+            ):
                 self._witnesses[result.approval_id] = witness
-            if result.outcome == "applied" and result.lookup_id is not None and not result.duplicate:
+            if (
+                result.outcome == "applied"
+                and result.lookup_id is not None
+                and not result.duplicate
+            ):
                 unowned_lookup = result.lookup_id
                 admission = ledger.effect_lookup_handle(result.lookup_id)
                 detail = ledger.effect_detail(actor, rid, command.intent_id)
                 if self.before_lookup is not None:
                     self.before_lookup(admission)
-                recovery_deadline = min(_date(detail.permission.recovery_expires_at),
-                                        _date(owner.profile.authority.evaluation_expires_at))
+                recovery_deadline = min(
+                    _date(detail.permission.recovery_expires_at),
+                    _date(owner.profile.authority.evaluation_expires_at),
+                )
 
                 def validate_lookup():
-                    if (not CONTROL.owns_operation(owner) or ledger._connection.in_transaction
+                    if (
+                        not CONTROL.owns_operation(owner)
+                        or ledger._connection.in_transaction
                         or not owner._native_enabled()
-                        or datetime.now(UTC) >= recovery_deadline):
+                        or datetime.now(UTC) >= recovery_deadline
+                    ):
                         return False
                     try:
                         self._current_profile(actor.principal_id)
@@ -197,6 +273,7 @@ class EffectsOwner:
                         return datetime.now(UTC) < recovery_deadline
                     except Exception:
                         return False
+
                 try:
                     reservation.lookup(result.lookup_id, admission, validate=validate_lookup)
                 except Exception:
@@ -233,16 +310,26 @@ class EffectsOwner:
         opened = owner._ledger.effect_open_preparation_keys()
         expired = self.preparations.expired(owner._monotonic()) | (opened - set(leased))
         if expired:
-            self.preparations.drop(owner._ledger.effect_close_preparations(expired, "lease_expired_fenced"))
+            self.preparations.drop(
+                owner._ledger.effect_close_preparations(expired, "lease_expired_fenced")
+            )
 
     def _expire_witnesses(self):
-        expired = [key for key, value in self._witnesses.items() if self.owner._monotonic() >= value.deadline]
+        expired = [
+            key
+            for key, value in self._witnesses.items()
+            if self.owner._monotonic() >= value.deadline
+        ]
         for key in expired:
             witness = self._witnesses.pop(key)
             # An expired approval can no longer appear in ready(). Persist the
             # RAM authority loss independently of that discovery predicate.
             actor = self._actor(witness.proof, witness.proof.trusted_scope)
-            detail = self.owner._ledger.effect_detail(actor, self.owner._ledger.effect_intent_identity(witness.intent_id)[2], witness.intent_id)
+            detail = self.owner._ledger.effect_detail(
+                actor,
+                self.owner._ledger.effect_intent_identity(witness.intent_id)[2],
+                witness.intent_id,
+            )
             self.owner._ledger.effect_needs_fresh_review(detail.action.action_id)
 
     def wait(self):
@@ -259,9 +346,13 @@ class EffectsOwner:
                 if self.dispatcher is None or owner._closing or owner._terminal:
                     return
                 from .config import qualify_storage, read_profile
+
                 current, _ = read_profile(qualify_storage(owner._home))
-                if (current.authority != owner.profile.authority or current.initialization != "ready"
-                    or current.read_only(owner.mode)):
+                if (
+                    current.authority != owner.profile.authority
+                    or current.initialization != "ready"
+                    or current.read_only(owner.mode)
+                ):
                     return
                 owner._check_registration(current)
                 ready = owner._ledger.effect_ready(1)
@@ -282,13 +373,19 @@ class EffectsOwner:
                         actor = self._actor(witness.proof, session.scope)
                         detail = owner._ledger.effect_detail(actor, rid, witness.intent_id)
                         facts = owner._ledger.effect_approval_facts(actor, rid, action_id)
-                        if (facts is None or facts["session_hash"] != session.session_hash
-                            or owner._monotonic() >= witness.deadline):
+                        if (
+                            facts is None
+                            or facts["session_hash"] != session.session_hash
+                            or owner._monotonic() >= witness.deadline
+                        ):
                             raise AccessError("authentication_required")
-                        authority = self._authority(actor, detail, session, context_hash=facts["context_hash"])
+                        authority = self._authority(
+                            actor, detail, session, context_hash=facts["context_hash"]
+                        )
                         self._fence += 1
-                        admission = owner._ledger.effect_admit(actor, rid, action_id,
-                            authority=authority, owner_fence=self._fence)
+                        admission = owner._ledger.effect_admit(
+                            actor, rid, action_id, authority=authority, owner_fence=self._fence
+                        )
                         if admission is None:
                             return
                         self._witnesses.pop(approval_id, None)
@@ -299,26 +396,44 @@ class EffectsOwner:
                         def validate():
                             # Same G; no transaction spans a provider call. No
                             # asynchronous gap exists after this final check.
-                            if (not CONTROL.owns_operation(owner) or owner._ledger._connection.in_transaction
-                                or not owner._native_enabled() or owner._monotonic() >= witness.deadline
-                                or datetime.now(UTC) >= acceptance_deadline):
+                            if (
+                                not CONTROL.owns_operation(owner)
+                                or owner._ledger._connection.in_transaction
+                                or not owner._native_enabled()
+                                or owner._monotonic() >= witness.deadline
+                                or datetime.now(UTC) >= acceptance_deadline
+                            ):
                                 return False
                             try:
                                 self._current_profile(account)
                                 with self._session(witness.proof, write=True) as final:
                                     session_deadline = _date(final.expires_at)
-                                    if (final.session_hash != witness.session_hash
+                                    if (
+                                        final.session_hash != witness.session_hash
                                         or datetime.now(UTC) >= session_deadline
-                                        or not owner._ledger.effect_notice_current(admission.intent_id)):
+                                        or not owner._ledger.effect_notice_current(
+                                            admission.intent_id
+                                        )
+                                    ):
                                         return False
                                 deadline = min(acceptance_deadline, session_deadline)
-                                return owner._monotonic() < witness.deadline and datetime.now(UTC) < deadline
+                                return (
+                                    owner._monotonic() < witness.deadline
+                                    and datetime.now(UTC) < deadline
+                                )
                             except Exception:
                                 return False
+
                         handed = reservation.accept(admission, validate=validate)
                         if not handed:
-                            owner._ledger.effect_record_no_handoff(CheckedNoHandoff(admission.attempt_id,
-                                owner._incarnation, admission.owner_fence, "final_authority_lost"))
+                            owner._ledger.effect_record_no_handoff(
+                                CheckedNoHandoff(
+                                    admission.attempt_id,
+                                    owner._incarnation,
+                                    admission.owner_fence,
+                                    "final_authority_lost",
+                                )
+                            )
                         reservation = None
                 except AccessError:
                     owner._ledger.effect_needs_fresh_review(action_id)

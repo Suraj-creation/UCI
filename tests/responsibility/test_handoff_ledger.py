@@ -15,7 +15,9 @@ import pytest
 
 from deeptutor.services.responsibility.handoff import payload_digest, scope_digest
 from deeptutor.services.responsibility.handoff_models import (
-    CheckedWorker, RenewRequest, WorkerCommandEnvelope,
+    CheckedWorker,
+    RenewRequest,
+    WorkerCommandEnvelope,
 )
 from deeptutor.services.responsibility.leases import LeaseFact
 from deeptutor.services.responsibility.models import CheckedActor, CommandEnvelope, ScopeAuthority
@@ -25,19 +27,39 @@ from deeptutor.services.responsibility.models import CheckedActor, CommandEnvelo
 V1_DDL_SHA256 = "630cfaa693d0fec5ec9e6a694d1b1259d2088acb46fdbda2dbafb0f3f90d4544"
 
 LIMITS = dict(
-    attempts_per_assignment=3, checkpoints_per_attempt=16, checkpoint_bytes=16384,
-    proposal_bytes=32768, lease_ms=30000, registered_workers_max=2,
-    worker_commands_in_flight=1, worker_transaction_ms=250, discovery_rows=8,
-    discovery_interval_ms=500, handoff_bytes=8388608, sweep_interval_ms=5000,
+    attempts_per_assignment=3,
+    checkpoints_per_attempt=16,
+    checkpoint_bytes=16384,
+    proposal_bytes=32768,
+    lease_ms=30000,
+    registered_workers_max=2,
+    worker_commands_in_flight=1,
+    worker_transaction_ms=250,
+    discovery_rows=8,
+    discovery_interval_ms=500,
+    handoff_bytes=8388608,
+    sweep_interval_ms=5000,
     handoff_read_interval_ms=2000,
 )
 HANDOFF_TABLES = (
-    "handoff_registration", "handoff_usage", "worker_instances", "planning_assignments",
-    "planning_attempts", "planning_checkpoints", "worker_receipts",
+    "handoff_registration",
+    "handoff_usage",
+    "worker_instances",
+    "planning_assignments",
+    "planning_attempts",
+    "planning_checkpoints",
+    "worker_receipts",
 )
 PARENT_TABLES = (
-    "responsibilities", "scope_versions", "transition_history", "planning_intents",
-    "projection_intents", "command_dispositions", "changes", "scope_heads", "store_meta",
+    "responsibilities",
+    "scope_versions",
+    "transition_history",
+    "planning_intents",
+    "projection_intents",
+    "command_dispositions",
+    "changes",
+    "scope_heads",
+    "store_meta",
 )
 
 
@@ -52,6 +74,7 @@ def uid():
 @dataclass(frozen=True)
 class Registration:
     """Stand-in for config.HandoffRegistration (T3); secrets never reach the ledger."""
+
     digest: str
     store_id: str
     instance_id: str
@@ -73,64 +96,117 @@ def rows(ledger, tables):
 
 
 def admit(title="Plan 学习"):
-    return CommandEnvelope(protocol_version="1.0", command_id=uid(), command=dict(
-        operation="admit", request_id=uid(), accept_tracking=True,
-        scope=dict(title=title, outcome="Understand handoff", completion_criteria=["One"],
-                   execution_policy="tracking_only"),
-    ))
+    return CommandEnvelope(
+        protocol_version="1.0",
+        command_id=uid(),
+        command=dict(
+            operation="admit",
+            request_id=uid(),
+            accept_tracking=True,
+            scope=dict(
+                title=title,
+                outcome="Understand handoff",
+                completion_criteria=["One"],
+                execution_policy="tracking_only",
+            ),
+        ),
+    )
 
 
 def control(record, operation="pause", **extra):
     payload = dict(
-        operation=operation, responsibility_id=record.responsibility_id,
+        operation=operation,
+        responsibility_id=record.responsibility_id,
         expected_record_version=record.record_version,
         expected_scope_version=record.scope_version,
         expected_control_version=record.control_version,
     )
     if operation == "revise":
-        payload["scope"] = dict(title="Revised", outcome="Other", completion_criteria=["Two"],
-                                execution_policy="tracking_only")
+        payload["scope"] = dict(
+            title="Revised",
+            outcome="Other",
+            completion_criteria=["Two"],
+            execution_policy="tracking_only",
+        )
     payload.update(extra)
     return CommandEnvelope(protocol_version="1.0", command_id=uid(), command=payload)
 
 
 def envelope(operation, assignment_id, command_id=None, **fields):
-    return WorkerCommandEnvelope(protocol_version="1.0", command_id=command_id or uid(),
-                                 command=dict(operation=operation, assignment_id=assignment_id, **fields))
+    return WorkerCommandEnvelope(
+        protocol_version="1.0",
+        command_id=command_id or uid(),
+        command=dict(operation=operation, assignment_id=assignment_id, **fields),
+    )
 
 
-def checkpoint_env(assignment_id, attempt_no, fence, seq, payload=None, digest=None, command_id=None):
+def checkpoint_env(
+    assignment_id, attempt_no, fence, seq, payload=None, digest=None, command_id=None
+):
     payload = {"step": seq} if payload is None else payload
-    return envelope("checkpoint", assignment_id, command_id, attempt_no=attempt_no, fence=fence,
-                    seq=seq, payload=payload, digest=digest or payload_digest(payload))
+    return envelope(
+        "checkpoint",
+        assignment_id,
+        command_id,
+        attempt_no=attempt_no,
+        fence=fence,
+        seq=seq,
+        payload=payload,
+        digest=digest or payload_digest(payload),
+    )
 
 
 def plan_for(accepted, **overrides):
-    tracks = [("research-1", "research"), ("research-2", "research"),
-              ("synthesis", "synthesis"), ("challenge", "challenge")]
+    tracks = [
+        ("research-1", "research"),
+        ("research-2", "research"),
+        ("synthesis", "synthesis"),
+        ("challenge", "challenge"),
+    ]
     return {
-        "plan_version": 1, "planner": "synthetic-deterministic-v1",
-        "scope_version": accepted.scope_version, "scope_digest": scope_digest(accepted),
+        "plan_version": 1,
+        "planner": "synthetic-deterministic-v1",
+        "scope_version": accepted.scope_version,
+        "scope_digest": scope_digest(accepted),
         "not_adopted": True,
         "fixture_limits": {
-            "author_proposed_not_policy": True, "total_invocations": 60, "tokens": 60000,
-            "active_execution_minutes": 30, "retained_artifact_bytes": 20971520,
+            "author_proposed_not_policy": True,
+            "total_invocations": 60,
+            "tokens": 60000,
+            "active_execution_minutes": 30,
+            "retained_artifact_bytes": 20971520,
             "completion_notifications_per_audience_and_version": 1,
         },
-        "tracks": [{
-            "track_id": track, "role": role, "objective": f"Objective {track}",
-            "expected_evidence": ["Evidence"],
-            "fixture_limits": {"author_proposed_not_policy": True, "replacements_max": 1,
-                               "delegation_depth_max": 1,
-                               "invocations_per_attempt": 10 if role == "research" else None},
-        } for track, role in tracks],
+        "tracks": [
+            {
+                "track_id": track,
+                "role": role,
+                "objective": f"Objective {track}",
+                "expected_evidence": ["Evidence"],
+                "fixture_limits": {
+                    "author_proposed_not_policy": True,
+                    "replacements_max": 1,
+                    "delegation_depth_max": 1,
+                    "invocations_per_attempt": 10 if role == "research" else None,
+                },
+            }
+            for track, role in tracks
+        ],
         **overrides,
     }
 
 
 def propose_env(assignment_id, attempt_no, fence, seq, plan, digest=None, command_id=None):
-    return envelope("propose_plan", assignment_id, command_id, attempt_no=attempt_no, fence=fence,
-                    seq=seq, plan=plan, digest=digest or payload_digest(plan))
+    return envelope(
+        "propose_plan",
+        assignment_id,
+        command_id,
+        attempt_no=attempt_no,
+        fence=fence,
+        seq=seq,
+        plan=plan,
+        digest=digest or payload_digest(plan),
+    )
 
 
 class Env:
@@ -140,18 +216,31 @@ class Env:
         self.store_id = uid()
         self.incarnation = uid()
         self.authority = ScopeAuthority(
-            instance_id=uid(), evaluation_profile_id="evaluation-v1",
+            instance_id=uid(),
+            evaluation_profile_id="evaluation-v1",
             evaluation_profile_fingerprint="a" * 64,
             evaluation_expires_at=(datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(),
         )
         self.limits = self.m.LedgerLimits(
-            transaction_ms=1000, snapshot_parents=100, snapshot_bytes=262144, history_page=50,
-            history_max=100, change_batch=50, change_bytes=262144, ledger_bytes=67108864,
-            wal_bytes=16777216, min_free_bytes=134217728, change_rows=10000, receipt_rows=20000,
+            transaction_ms=1000,
+            snapshot_parents=100,
+            snapshot_bytes=262144,
+            history_page=50,
+            history_max=100,
+            change_batch=50,
+            change_bytes=262144,
+            ledger_bytes=67108864,
+            wal_bytes=16777216,
+            min_free_bytes=134217728,
+            change_rows=10000,
+            receipt_rows=20000,
         )
         self.registration = Registration(
-            digest="b" * 64, store_id=self.store_id, instance_id=self.authority.instance_id,
-            listener_port=48123, worker_ids=("w_one", "w_two"),
+            digest="b" * 64,
+            store_id=self.store_id,
+            instance_id=self.authority.instance_id,
+            listener_port=48123,
+            worker_ids=("w_one", "w_two"),
             limits=self.m.HandoffLimits(**LIMITS),
         )
         self.active = [True]
@@ -163,9 +252,12 @@ class Env:
 
     def make(self, handoff="default", **kwargs):
         options = dict(
-            store_id=self.store_id, authority=self.authority,
-            owner_incarnation=self.incarnation, limits=self.limits,
-            assert_owner_context=self.guard, initialize=not self.path.exists(),
+            store_id=self.store_id,
+            authority=self.authority,
+            owner_incarnation=self.incarnation,
+            limits=self.limits,
+            assert_owner_context=self.guard,
+            initialize=not self.path.exists(),
             handoff=self.registration if handoff == "default" else handoff,
         )
         options.update(kwargs)
@@ -182,14 +274,18 @@ class Env:
 
     def actor(self, ledger, principal="u_test", workspace=""):
         return CheckedActor(
-            principal_id=principal, workspace_id=workspace, instance_id=self.authority.instance_id,
-            evaluation_profile_fingerprint="a" * 64, owner_incarnation=ledger.owner_incarnation,
+            principal_id=principal,
+            workspace_id=workspace,
+            instance_id=self.authority.instance_id,
+            evaluation_profile_fingerprint="a" * 64,
+            owner_incarnation=ledger.owner_incarnation,
             trusted_scope=None,
         )
 
     def checked(self, ledger, worker_id="w_one", instance_id=None, digest=None):
         return CheckedWorker(
-            worker_id=worker_id, instance_id=instance_id or uid(),
+            worker_id=worker_id,
+            instance_id=instance_id or uid(),
             owner_incarnation=ledger.owner_incarnation,
             store_instance_id=self.authority.instance_id,
             evaluation_profile_fingerprint="a" * 64,
@@ -204,9 +300,14 @@ class Env:
     def admitted(self, ledger, actor=None):
         actor = actor or self.actor(ledger)
         result = ledger.execute(actor, admit()).result
-        (assignment_id,) = [row[0] for row in sql(
-            ledger, "SELECT assignment_id FROM planning_assignments WHERE responsibility_id=? AND scope_version=?",
-            (result.record.responsibility_id, result.record.scope_version))]
+        (assignment_id,) = [
+            row[0]
+            for row in sql(
+                ledger,
+                "SELECT assignment_id FROM planning_assignments WHERE responsibility_id=? AND scope_version=?",
+                (result.record.responsibility_id, result.record.scope_version),
+            )
+        ]
         return result, assignment_id
 
 
@@ -223,11 +324,19 @@ def env(tmp_path, require_qualified_storage):
 
 
 def assignment(ledger, assignment_id):
-    return sql(ledger, "SELECT status,blocked_reason,fence,attempt_count,handoff_version FROM planning_assignments WHERE assignment_id=?", (assignment_id,))[0]
+    return sql(
+        ledger,
+        "SELECT status,blocked_reason,fence,attempt_count,handoff_version FROM planning_assignments WHERE assignment_id=?",
+        (assignment_id,),
+    )[0]
 
 
 def attempts(ledger, assignment_id):
-    return sql(ledger, "SELECT attempt_no,status,close_basis,fence FROM planning_attempts WHERE assignment_id=? ORDER BY attempt_no", (assignment_id,))
+    return sql(
+        ledger,
+        "SELECT attempt_no,status,close_basis,fence FROM planning_attempts WHERE assignment_id=? ORDER BY attempt_no",
+        (assignment_id,),
+    )
 
 
 def claim(env, ledger, worker, assignment_id, **kwargs):
@@ -244,7 +353,7 @@ def test_v1_expected_ddl_is_byte_identical():
     assert hashlib.sha256(joined.encode()).hexdigest() == V1_DDL_SHA256
     two = m._schema_statements(2)
     assert two[: len(m._schema_statements(1))] == m._schema_statements(1)
-    assert two[len(m._schema_statements(1)):] == m._handoff_statements()
+    assert two[len(m._schema_statements(1)) :] == m._handoff_statements()
 
 
 def test_store_created_without_registration_stays_version_1_and_has_no_handoff_tables(env):
@@ -274,7 +383,9 @@ def test_v1_store_refuses_handoff_methods(env):
         lambda: ledger.discover_candidates(8),
         lambda: ledger.assignment_identity(aid),
         lambda: ledger.worker_execute(worker, envelope("claim", aid)),
-        lambda: ledger.worker_renew_check(worker, RenewRequest(protocol_version="1.0", assignment_id=aid, attempt_no=1, fence=1)),
+        lambda: ledger.worker_renew_check(
+            worker, RenewRequest(protocol_version="1.0", assignment_id=aid, attempt_no=1, fence=1)
+        ),
         lambda: ledger.worker_result("w_one", uid()),
         lambda: ledger.planning_handoff(actor, record.responsibility_id, {}, False),
     ]
@@ -292,12 +403,24 @@ def test_v2_store_records_version_digest_and_exact_handoff_ddl(env):
     assert ledger.schema_version == 2
     assert sql(ledger, "PRAGMA user_version") == [(2,)]
     assert sql(ledger, "SELECT schema_version,initialized FROM store_meta") == [(2, 1)]
-    stored = sql(ledger, "SELECT registration_digest,worker_ids_json,limits_json,listener_port FROM handoff_registration")
-    assert stored == [("b" * 64, '["w_one","w_two"]',
-                       json.dumps(LIMITS, sort_keys=True, separators=(",", ":")), 48123)]
+    stored = sql(
+        ledger,
+        "SELECT registration_digest,worker_ids_json,limits_json,listener_port FROM handoff_registration",
+    )
+    assert stored == [
+        (
+            "b" * 64,
+            '["w_one","w_two"]',
+            json.dumps(LIMITS, sort_keys=True, separators=(",", ":")),
+            48123,
+        )
+    ]
     assert sql(ledger, "SELECT * FROM handoff_usage") == [(1, 0, 0)]
     expected = sorted(" ".join(s.split()) for s in [env.m._META_SQL, *env.m._schema_statements(2)])
-    actual = sorted(" ".join(s.split()) for (s,) in sql(ledger, "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL"))
+    actual = sorted(
+        " ".join(s.split())
+        for (s,) in sql(ledger, "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL")
+    )
     assert actual == expected
     secrets = json.dumps(sql(ledger, "SELECT * FROM handoff_registration"))
     assert "secret" not in secrets
@@ -323,7 +446,11 @@ def test_v2_store_opened_without_or_with_changed_registration_is_refused(env, ch
     }[change]
     with pytest.raises(env.m.LedgerError) as caught:
         env.make(handoff=registration, initialize=False)
-    expected = "incompatible_store_identity_or_schema" if change == "missing" else "handoff_registration_mismatch"
+    expected = (
+        "incompatible_store_identity_or_schema"
+        if change == "missing"
+        else "handoff_registration_mismatch"
+    )
     assert caught.value.code == expected
     assert env.make(initialize=False).schema_version == 2
 
@@ -360,10 +487,16 @@ def test_verify_schema_counts_unique_indexes_with_multiplicity(env, damage):
     if damage == "drop":
         sql(ledger, "DROP INDEX planning_attempts_one_open")
     elif damage == "extra":
-        sql(ledger, "CREATE UNIQUE INDEX planning_attempts_extra ON planning_attempts(assignment_id) WHERE status='open'")
+        sql(
+            ledger,
+            "CREATE UNIQUE INDEX planning_attempts_extra ON planning_attempts(assignment_id) WHERE status='open'",
+        )
     else:
         sql(ledger, "DROP INDEX planning_checkpoints_one_proposal")
-        sql(ledger, "CREATE INDEX planning_checkpoints_one_proposal ON planning_checkpoints(assignment_id) WHERE kind='plan_proposal'")
+        sql(
+            ledger,
+            "CREATE INDEX planning_checkpoints_one_proposal ON planning_checkpoints(assignment_id) WHERE kind='plan_proposal'",
+        )
     ledger.close()
     with pytest.raises(env.m.LedgerError, match="incompatible_schema"):
         env.make(initialize=False)
@@ -418,8 +551,11 @@ def test_unique_open_attempt_and_single_proposal_indexes(env):
     ledger.worker_execute(worker, propose_env(aid, 1, 1, 1, plan_for(accepted)))
     proposal = sql(ledger, "SELECT * FROM planning_checkpoints WHERE kind='plan_proposal'")[0]
     with pytest.raises(Exception, match="UNIQUE"):
-        sql(ledger, f"INSERT INTO planning_checkpoints VALUES ({','.join('?' * len(proposal))})",
-            (*proposal[:6], proposal[6] + 1, *proposal[7:]))
+        sql(
+            ledger,
+            f"INSERT INTO planning_checkpoints VALUES ({','.join('?' * len(proposal))})",
+            (*proposal[:6], proposal[6] + 1, *proposal[7:]),
+        )
 
 
 # Assignment creation and parent separation
@@ -430,16 +566,27 @@ def test_admission_and_revision_create_one_assignment_per_scope_version(env):
     actor = env.actor(ledger)
     result, aid = env.admitted(ledger, actor)
     assert assignment(ledger, aid) == ("queued", None, 0, 0, 1)
-    assert sql(ledger, "SELECT kind,owner_mediated,created_command_id FROM planning_assignments") == [
-        ("synthetic_plan", 1, result.command_id)]
+    assert sql(
+        ledger, "SELECT kind,owner_mediated,created_command_id FROM planning_assignments"
+    ) == [("synthetic_plan", 1, result.command_id)]
     revised = ledger.execute(actor, control(result.record, "revise")).result
     assert assignment(ledger, aid)[0] == "cancelled"
-    rows_ = sql(ledger, "SELECT scope_version,status,blocked_reason FROM planning_assignments ORDER BY scope_version")
+    rows_ = sql(
+        ledger,
+        "SELECT scope_version,status,blocked_reason FROM planning_assignments ORDER BY scope_version",
+    )
     assert rows_ == [(1, "cancelled", None), (2, "queued", None)]
     paused = ledger.execute(actor, control(revised.record, "pause")).result
     ledger.execute(actor, control(paused.record, "revise"))
-    rows_ = sql(ledger, "SELECT scope_version,status,blocked_reason FROM planning_assignments ORDER BY scope_version")
-    assert rows_ == [(1, "cancelled", None), (2, "cancelled", None), (3, "blocked", "parent_not_eligible")]
+    rows_ = sql(
+        ledger,
+        "SELECT scope_version,status,blocked_reason FROM planning_assignments ORDER BY scope_version",
+    )
+    assert rows_ == [
+        (1, "cancelled", None),
+        (2, "cancelled", None),
+        (3, "blocked", "parent_not_eligible"),
+    ]
     assert ledger.assignment_identity(aid) == ("u_test", "", result.record.responsibility_id, 1)
     assert ledger.assignment_identity(uid()) is None
     # A duplicate admission creates nothing.
@@ -487,22 +634,48 @@ def test_claim_creates_attempt_increments_fence_pins_versions_and_releases_scope
     outcome = claim(env, ledger, worker, aid, discovery_calls=2)
     reply = outcome.result
     assert (reply.outcome, reply.reason, reply.attempt_no, reply.fence, reply.lease_ms) == (
-        "applied", "claimed", 1, 1, 30000)
+        "applied",
+        "claimed",
+        1,
+        1,
+        30000,
+    )
     assert not outcome.duplicate and outcome.granted == ((aid, 1), 1, "w_one")
     assert reply.prior_checkpoints == ()
     accepted = ledger.detail(actor, result.record.responsibility_id).scope
     released = reply.released_scope.model_dump()
-    assert released == {"scope_version": 1, "title": accepted.title, "outcome": accepted.outcome,
-                        "completion_criteria": tuple(accepted.completion_criteria),
-                        "scope_digest": scope_digest(accepted)}
+    assert released == {
+        "scope_version": 1,
+        "title": accepted.title,
+        "outcome": accepted.outcome,
+        "completion_criteria": tuple(accepted.completion_criteria),
+        "scope_digest": scope_digest(accepted),
+    }
     text = reply.model_dump_json()
     assert result.record.responsibility_id not in text and "u_test" not in text
     assert assignment(ledger, aid) == ("active", None, 1, 1, 2)
-    stored = sql(ledger, "SELECT worker_id,instance_id,owner_incarnation,parent_record_version,parent_control_version,fence,status,effect_certainty,command_count,discovery_calls FROM planning_attempts")
-    assert stored == [("w_one", worker.instance_id, ledger.owner_incarnation, result.record.record_version,
-                       result.record.control_version, 1, "open", "not_dispatched", 1, 2)]
+    stored = sql(
+        ledger,
+        "SELECT worker_id,instance_id,owner_incarnation,parent_record_version,parent_control_version,fence,status,effect_certainty,command_count,discovery_calls FROM planning_attempts",
+    )
+    assert stored == [
+        (
+            "w_one",
+            worker.instance_id,
+            ledger.owner_incarnation,
+            result.record.record_version,
+            result.record.control_version,
+            1,
+            "open",
+            "not_dispatched",
+            1,
+            2,
+        )
+    ]
     receipt = sql(ledger, "SELECT result_json FROM worker_receipts")[0][0]
-    assert json.loads(receipt)["released_scope"] is None and json.loads(receipt)["duplicate"] is False
+    assert (
+        json.loads(receipt)["released_scope"] is None and json.loads(receipt)["duplicate"] is False
+    )
     assert ledger.discover_candidates(8) == ()
 
 
@@ -550,7 +723,12 @@ def test_changed_fields_under_same_command_id_conflict(env):
     # The same command id belongs to another worker's key space.
     assert rows(ledger, HANDOFF_TABLES) == before
     other = env.hello(ledger, "w_two")
-    assert ledger.worker_execute(other, envelope("claim", aid, command_id=command.command_id)).result.reason == "assignment_not_claimable"
+    assert (
+        ledger.worker_execute(
+            other, envelope("claim", aid, command_id=command.command_id)
+        ).result.reason
+        == "assignment_not_claimable"
+    )
 
 
 def test_second_claim_on_active_assignment_is_refused_by_ledger(env):
@@ -560,11 +738,16 @@ def test_second_claim_on_active_assignment_is_refused_by_ledger(env):
     assert claim(env, ledger, first, aid).result.outcome == "applied"
     refused = claim(env, ledger, second, aid)
     assert (refused.result.outcome, refused.result.reason, refused.granted) == (
-        "rejected", "assignment_not_claimable", None)
+        "rejected",
+        "assignment_not_claimable",
+        None,
+    )
     assert len(attempts(ledger, aid)) == 1
     unknown = claim(env, ledger, second, uid()).result
     assert (unknown.outcome, unknown.reason) == ("rejected", "unknown_assignment")
-    assert sql(ledger, "SELECT count(*) FROM worker_receipts WHERE disposition='rejected'") == [(2,)]
+    assert sql(ledger, "SELECT count(*) FROM worker_receipts WHERE disposition='rejected'") == [
+        (2,)
+    ]
 
 
 # Stale, expiry, sweep, limits and release
@@ -585,14 +768,27 @@ def test_stale_fence_attempt_scope_control_instance_or_incarnation_refused_and_r
         assert (reply.outcome, reply.reason) == ("rejected", reason)
     # Control version changed under the attempt (no v2 coupling simulated).
     sql(ledger, "UPDATE responsibilities SET control_version=control_version+1")
-    assert ledger.worker_execute(worker, checkpoint_env(aid, 1, 1, 1)).result.reason == "control_changed"
+    assert (
+        ledger.worker_execute(worker, checkpoint_env(aid, 1, 1, 1)).result.reason
+        == "control_changed"
+    )
     sql(ledger, "UPDATE responsibilities SET control_version=control_version-1")
     registration, ledger.handoff = ledger.handoff, None
     ledger.execute(actor, control(result.record, "revise"))
     ledger.handoff = registration
-    assert ledger.worker_execute(worker, checkpoint_env(aid, 1, 1, 1)).result.reason == "scope_changed"
-    recorded = sql(ledger, "SELECT reason FROM worker_receipts WHERE disposition='rejected' ORDER BY committed_at")
-    assert sorted(r for (r,) in recorded) == ["control_changed", "scope_changed", "stale_fence", "stale_fence"]
+    assert (
+        ledger.worker_execute(worker, checkpoint_env(aid, 1, 1, 1)).result.reason == "scope_changed"
+    )
+    recorded = sql(
+        ledger,
+        "SELECT reason FROM worker_receipts WHERE disposition='rejected' ORDER BY committed_at",
+    )
+    assert sorted(r for (r,) in recorded) == [
+        "control_changed",
+        "scope_changed",
+        "stale_fence",
+        "stale_fence",
+    ]
     before = rows(ledger, HANDOFF_TABLES)
     # Instance and incarnation refusals write nothing.
     retired = env.checked(ledger, instance_id=worker.instance_id)
@@ -608,7 +804,8 @@ def test_stale_fence_attempt_scope_control_instance_or_incarnation_refused_and_r
     after = rows(ledger, HANDOFF_TABLES)
     hello_rows = {"worker_instances", "handoff_usage"}
     assert {k: v for k, v in after.items() if k not in hello_rows} == {
-        k: v for k, v in before.items() if k not in hello_rows}
+        k: v for k, v in before.items() if k not in hello_rows
+    }
     with pytest.raises(env.m.LedgerError, match="checked_owner_context_mismatch"):
         ledger.worker_execute(env.checked(ledger, digest="c" * 64), checkpoint_env(aid, 1, 1, 1))
 
@@ -618,22 +815,31 @@ def test_write_after_expiry_commits_closure_then_refuses(env):
     _, aid = env.admitted(ledger)
     worker = env.hello(ledger)
     claim(env, ledger, worker, aid)
-    outcome = ledger.worker_execute(worker, checkpoint_env(aid, 1, 1, 1), expired=frozenset({(aid, 1)}))
+    outcome = ledger.worker_execute(
+        worker, checkpoint_env(aid, 1, 1, 1), expired=frozenset({(aid, 1)})
+    )
     reply = outcome.result
     assert (reply.outcome, reply.reason) == ("rejected", "lease_expired")
-    assert reply.closure.model_dump() == {"attempt_no": 1, "close_basis": "lease_expired_fenced", "fence": 2}
+    assert reply.closure.model_dump() == {
+        "attempt_no": 1,
+        "close_basis": "lease_expired_fenced",
+        "fence": 2,
+    }
     assert outcome.closed == frozenset({(aid, 1)})
     assert attempts(ledger, aid) == [(1, "interrupted", "lease_expired_fenced", 1)]
     assert assignment(ledger, aid)[:3] == ("queued", None, 2)
     assert sql(ledger, "SELECT count(*) FROM planning_checkpoints") == [(0,)]
     # An absent or expired lease fact from the owner is also expiry.
     again = claim(env, ledger, worker, aid)
-    lapsed = ledger.worker_execute(worker, checkpoint_env(aid, 2, 3, 1),
-                                   lease_view={(aid, 2): LeaseFact(True, 0.0, None)})
+    lapsed = ledger.worker_execute(
+        worker, checkpoint_env(aid, 2, 3, 1), lease_view={(aid, 2): LeaseFact(True, 0.0, None)}
+    )
     assert lapsed.result.reason == "lease_expired" and again.result.fence == 3
     # Renew is a read-only check and refuses closed attempts.
     with pytest.raises(env.m.LedgerError) as caught:
-        ledger.worker_renew_check(worker, RenewRequest(protocol_version="1.0", assignment_id=aid, attempt_no=2, fence=3))
+        ledger.worker_renew_check(
+            worker, RenewRequest(protocol_version="1.0", assignment_id=aid, attempt_no=2, fence=3)
+        )
     assert (caught.value.code, caught.value.outcome) == ("attempt_closed", "not_applied")
 
 
@@ -644,12 +850,16 @@ def test_sweep_closes_expired_attempts_with_basis_and_fence(env):
     worker = env.hello(ledger)
     claim(env, ledger, worker, first)
     claim(env, ledger, worker, second)
-    key = ledger.worker_renew_check(worker, RenewRequest(protocol_version="1.0", assignment_id=first, attempt_no=1, fence=1))
+    key = ledger.worker_renew_check(
+        worker, RenewRequest(protocol_version="1.0", assignment_id=first, attempt_no=1, fence=1)
+    )
     assert key == (first, 1)
     closed = ledger.sweep_expired(frozenset({(first, 1), (uid(), 1)}), renewals={(first, 1): 4})
     assert (first, 1) in closed
     assert attempts(ledger, first) == [(1, "interrupted", "lease_expired_fenced", 1)]
-    assert sql(ledger, "SELECT renew_count FROM planning_attempts WHERE assignment_id=?", (first,)) == [(4,)]
+    assert sql(
+        ledger, "SELECT renew_count FROM planning_attempts WHERE assignment_id=?", (first,)
+    ) == [(4,)]
     assert assignment(ledger, first)[:3] == ("queued", None, 2)
     assert attempts(ledger, second) == [(1, "open", None, 1)]
     assert ledger.sweep_expired(frozenset({(first, 1)})) == frozenset({(first, 1)})
@@ -661,7 +871,9 @@ def test_attempt_limit_counts_every_closure_and_blocks(env):
     ledger = env.make()
     _, aid = env.admitted(ledger)
     worker = env.hello(ledger)
-    accepted = ledger.detail(env.actor(ledger), sql(ledger, "SELECT responsibility_id FROM responsibilities")[0][0]).scope
+    accepted = ledger.detail(
+        env.actor(ledger), sql(ledger, "SELECT responsibility_id FROM responsibilities")[0][0]
+    ).scope
     claim(env, ledger, worker, aid)
     ledger.worker_execute(worker, envelope("release", aid, attempt_no=1, fence=1))
     claim(env, ledger, worker, aid)
@@ -669,9 +881,16 @@ def test_attempt_limit_counts_every_closure_and_blocks(env):
     claim(env, ledger, worker, aid)
     bad = plan_for(accepted, scope_digest="0" * 64)
     reply = ledger.worker_execute(worker, propose_env(aid, 3, 5, 1, bad)).result
-    assert reply.reason == "proposal_shape_invalid" and reply.closure.close_basis == "proposal_rejected"
+    assert (
+        reply.reason == "proposal_shape_invalid"
+        and reply.closure.close_basis == "proposal_rejected"
+    )
     assert assignment(ledger, aid)[:4] == ("blocked", "attempt_limit_reached", 6, 3)
-    assert [row[2] for row in attempts(ledger, aid)] == ["worker_released", "lease_expired_fenced", "proposal_rejected"]
+    assert [row[2] for row in attempts(ledger, aid)] == [
+        "worker_released",
+        "lease_expired_fenced",
+        "proposal_rejected",
+    ]
     refused = claim(env, ledger, worker, aid).result
     assert (refused.outcome, refused.reason) == ("rejected", "attempt_limit_reached")
     assert ledger.discover_candidates(8) == ()
@@ -682,12 +901,22 @@ def test_release_closes_only_callers_current_attempt(env):
     _, aid = env.admitted(ledger)
     worker, other = env.hello(ledger), env.hello(ledger, "w_two")
     claim(env, ledger, worker, aid)
-    assert ledger.worker_execute(other, envelope("release", aid, attempt_no=1, fence=1)).result.reason == "stale_fence"
-    assert ledger.worker_execute(worker, envelope("release", aid, attempt_no=1, fence=2)).result.reason == "stale_fence"
+    assert (
+        ledger.worker_execute(other, envelope("release", aid, attempt_no=1, fence=1)).result.reason
+        == "stale_fence"
+    )
+    assert (
+        ledger.worker_execute(worker, envelope("release", aid, attempt_no=1, fence=2)).result.reason
+        == "stale_fence"
+    )
     assert attempts(ledger, aid) == [(1, "open", None, 1)]
     outcome = ledger.worker_execute(worker, envelope("release", aid, attempt_no=1, fence=1))
     assert outcome.result.outcome == "applied" and outcome.closed == frozenset({(aid, 1)})
-    assert outcome.result.closure.model_dump() == {"attempt_no": 1, "close_basis": "worker_released", "fence": 2}
+    assert outcome.result.closure.model_dump() == {
+        "attempt_no": 1,
+        "close_basis": "worker_released",
+        "fence": 2,
+    }
     assert assignment(ledger, aid)[:3] == ("queued", None, 2)
     again = ledger.worker_execute(worker, envelope("release", aid, attempt_no=1, fence=1)).result
     assert (again.outcome, again.reason) == ("rejected", "attempt_closed")
@@ -697,8 +926,10 @@ def test_release_closes_only_callers_current_attempt(env):
 
 
 def test_checkpoint_sequence_count_and_byte_limits(env):
-    env.registration = replace(env.registration, limits=replace(
-        env.registration.limits, checkpoints_per_attempt=3, checkpoint_bytes=64))
+    env.registration = replace(
+        env.registration,
+        limits=replace(env.registration.limits, checkpoints_per_attempt=3, checkpoint_bytes=64),
+    )
     ledger = env.make()
     _, aid = env.admitted(ledger)
     worker = env.hello(ledger)
@@ -716,10 +947,13 @@ def test_checkpoint_sequence_count_and_byte_limits(env):
     for command, outcome, reason in cases:
         reply = ledger.worker_execute(worker, command).result
         assert (reply.outcome, reply.reason) == (outcome, reason)
-    stored = sql(ledger, "SELECT seq,kind,payload_json,payload_bytes FROM planning_checkpoints ORDER BY seq")
+    stored = sql(
+        ledger, "SELECT seq,kind,payload_json,payload_bytes FROM planning_checkpoints ORDER BY seq"
+    )
     assert stored == [(n, "progress", f'{{"step":{n}}}', len(f'{{"step":{n}}}')) for n in (1, 2, 3)]
-    assert sql(ledger, "SELECT checkpoint_count,checkpoint_bytes,command_count FROM planning_attempts") == [
-        (3, sum(row[3] for row in stored), 4)]
+    assert sql(
+        ledger, "SELECT checkpoint_count,checkpoint_bytes,command_count FROM planning_attempts"
+    ) == [(3, sum(row[3] for row in stored), 4)]
     assert attempts(ledger, aid) == [(1, "open", None, 1)]
 
 
@@ -736,7 +970,12 @@ def test_proposal_pass_sets_awaiting_result_validation_and_parent_unchanged(env)
     outcome = ledger.worker_execute(worker, propose_env(aid, 1, 1, 2, plan))
     reply = outcome.result
     assert (reply.outcome, reply.reason, reply.checkpoint_seq, reply.digest, reply.closure) == (
-        "applied", "proposal_recorded", 2, payload_digest(plan), None)
+        "applied",
+        "proposal_recorded",
+        2,
+        payload_digest(plan),
+        None,
+    )
     assert outcome.closed == frozenset({(aid, 1)})
     assert attempts(ledger, aid) == [(1, "succeeded", None, 1)]
     assert assignment(ledger, aid)[:3] == ("awaiting_result_validation", None, 1)
@@ -748,7 +987,9 @@ def test_proposal_pass_sets_awaiting_result_validation_and_parent_unchanged(env)
 @pytest.mark.parametrize("fault", ["shape", "digest", "size"])
 def test_failed_proposal_stores_no_payload_and_fails_attempt(env, fault):
     if fault == "size":
-        env.registration = replace(env.registration, limits=replace(env.registration.limits, proposal_bytes=128))
+        env.registration = replace(
+            env.registration, limits=replace(env.registration.limits, proposal_bytes=128)
+        )
     ledger = env.make()
     actor = env.actor(ledger)
     result, aid = env.admitted(ledger, actor)
@@ -758,9 +999,17 @@ def test_failed_proposal_stores_no_payload_and_fails_attempt(env, fault):
     plan = plan_for(accepted, scope_version=2) if fault == "shape" else plan_for(accepted)
     digest = "0" * 64 if fault == "digest" else None
     reply = ledger.worker_execute(worker, propose_env(aid, 1, 1, 1, plan, digest=digest)).result
-    reason = {"shape": "proposal_shape_invalid", "digest": "proposal_digest_mismatch", "size": "proposal_too_large"}[fault]
+    reason = {
+        "shape": "proposal_shape_invalid",
+        "digest": "proposal_digest_mismatch",
+        "size": "proposal_too_large",
+    }[fault]
     assert (reply.outcome, reply.reason) == ("rejected", reason)
-    assert reply.closure.model_dump() == {"attempt_no": 1, "close_basis": "proposal_rejected", "fence": 2}
+    assert reply.closure.model_dump() == {
+        "attempt_no": 1,
+        "close_basis": "proposal_rejected",
+        "fence": 2,
+    }
     assert sql(ledger, "SELECT count(*) FROM planning_checkpoints") == [(0,)]
     assert attempts(ledger, aid) == [(1, "failed", "proposal_rejected", 1)]
     assert assignment(ledger, aid)[:3] == ("queued", None, 2)
@@ -777,11 +1026,16 @@ def test_claim_returns_prior_verified_checkpoints_with_rechecked_digests(env):
     command = envelope("claim", aid)
     reply = ledger.worker_execute(env.hello(ledger, "w_two"), command).result
     assert reply.attempt_no == 2 and reply.fence == 3
-    assert [(c.attempt_no, c.seq, c.kind, c.payload, c.digest) for c in reply.prior_checkpoints] == [
+    assert [
+        (c.attempt_no, c.seq, c.kind, c.payload, c.digest) for c in reply.prior_checkpoints
+    ] == [
         (1, 1, "progress", {"note": "资料", "n": 1}, payload_digest({"note": "资料", "n": 1})),
         (1, 2, "progress", {"step": 2}, payload_digest({"step": 2})),
     ]
-    assert ledger.worker_result("w_two", command.command_id).prior_checkpoints == reply.prior_checkpoints
+    assert (
+        ledger.worker_result("w_two", command.command_id).prior_checkpoints
+        == reply.prior_checkpoints
+    )
 
 
 def test_prior_checkpoint_digest_mismatch_is_integrity_failure(env):
@@ -804,12 +1058,17 @@ def test_prior_checkpoint_digest_mismatch_is_integrity_failure(env):
 # User controls (version 2, same transaction)
 
 
-@pytest.mark.parametrize("operation,status,reason", [
-    ("pause", "blocked", "parent_not_eligible"),
-    ("cancel", "cancelled", None),
-    ("revise", "cancelled", None),
-])
-def test_pause_cancel_and_revision_close_open_attempt_in_control_transaction(env, monkeypatch, operation, status, reason):
+@pytest.mark.parametrize(
+    "operation,status,reason",
+    [
+        ("pause", "blocked", "parent_not_eligible"),
+        ("cancel", "cancelled", None),
+        ("revise", "cancelled", None),
+    ],
+)
+def test_pause_cancel_and_revision_close_open_attempt_in_control_transaction(
+    env, monkeypatch, operation, status, reason
+):
     ledger = env.make()
     actor = env.actor(ledger)
     result, aid = env.admitted(ledger, actor)
@@ -818,10 +1077,12 @@ def test_pause_cancel_and_revision_close_open_attempt_in_control_transaction(env
     ledger.worker_execute(worker, checkpoint_env(aid, 1, 1, 1))
     # The closure belongs to the control's transaction: a failing control rolls it back.
     original = ledger._run
+
     def fail(query, parameters=()):
         if query.lstrip().upper().startswith("INSERT INTO CHANGES"):
             raise RuntimeError("injected control failure")
         return original(query, parameters)
+
     before = rows(ledger, HANDOFF_TABLES)
     with monkeypatch.context() as patch:
         patch.setattr(ledger, "_run", fail)
@@ -872,7 +1133,9 @@ def test_rejected_control_changes_no_handoff_row(env):
     worker = env.hello(ledger)
     claim(env, ledger, worker, aid)
     before = rows(ledger, HANDOFF_TABLES)
-    stale = control(result.record, "pause", expected_control_version=result.record.control_version + 5)
+    stale = control(
+        result.record, "pause", expected_control_version=result.record.control_version + 5
+    )
     outcome = ledger.execute(actor, stale)
     assert outcome.result.outcome == "rejected" and outcome.closed_attempts == frozenset()
     resume = ledger.execute(actor, control(result.record, "resume"))
@@ -915,7 +1178,9 @@ def test_restart_closure_interrupts_prior_incarnation_attempts(env):
 
 
 def test_handoff_counter_refuses_worker_write_but_not_owner_writes(env):
-    env.registration = replace(env.registration, limits=replace(env.registration.limits, handoff_bytes=2048))
+    env.registration = replace(
+        env.registration, limits=replace(env.registration.limits, handoff_bytes=2048)
+    )
     ledger = env.make()
     actor = env.actor(ledger)
     result, aid = env.admitted(ledger, actor)
@@ -925,10 +1190,15 @@ def test_handoff_counter_refuses_worker_write_but_not_owner_writes(env):
     big = checkpoint_env(aid, 1, 1, 1, payload={"x": "y" * 1500})
     with pytest.raises(env.m.LedgerError) as caught:
         ledger.worker_execute(worker, big)
-    assert (caught.value.code, caught.value.outcome) == ("handoff_capacity_exhausted", "not_applied")
+    assert (caught.value.code, caught.value.outcome) == (
+        "handoff_capacity_exhausted",
+        "not_applied",
+    )
     assert rows(ledger, HANDOFF_TABLES) == before
     usage = sql(ledger, "SELECT payload_bytes,row_count FROM handoff_usage")[0]
-    receipts = sum(len(r.encode()) for (r,) in sql(ledger, "SELECT result_json FROM worker_receipts"))
+    receipts = sum(
+        len(r.encode()) for (r,) in sql(ledger, "SELECT result_json FROM worker_receipts")
+    )
     assert usage == (receipts, 4)  # instance, assignment, attempt, receipt
     # Owner-originated writes are counted, never refused.
     paused = ledger.execute(actor, control(result.record, "pause")).result
@@ -958,7 +1228,9 @@ def test_handoff_view_reads_parent_cut_in_same_transaction_and_never_writes(env,
         return original(query, parameters)
 
     monkeypatch.setattr(ledger, "_run", observe)
-    view = ledger.planning_handoff(actor, pid, {(aid, 1): LeaseFact(False, 1.0, "2999-01-01T00:00:00Z")}, False)
+    view = ledger.planning_handoff(
+        actor, pid, {(aid, 1): LeaseFact(False, 1.0, "2999-01-01T00:00:00Z")}, False
+    )
     monkeypatch.undo()
     assert [kind for kind, _ in seen].count("BEGIN") == 1
     assert {kind for kind, _ in seen} <= {"BEGIN", "SELECT", "COMMIT"}
@@ -966,13 +1238,27 @@ def test_handoff_view_reads_parent_cut_in_same_transaction_and_never_writes(env,
     assert rows(ledger, (*HANDOFF_TABLES, *PARENT_TABLES)) == before
     record = ledger.detail(actor, pid).record
     assert view.parent.model_dump() == {
-        "state": "waiting", "blocker": "execution_unavailable", "record_version": record.record_version,
-        "scope_version": 1, "control_version": record.control_version, "last_seq": record.last_seq}
-    assert (view.synthetic_exercise, view.plan_adopted, view.min_read_interval_ms) == (True, False, 2000)
+        "state": "waiting",
+        "blocker": "execution_unavailable",
+        "record_version": record.record_version,
+        "scope_version": 1,
+        "control_version": record.control_version,
+        "last_seq": record.last_seq,
+    }
+    assert (view.synthetic_exercise, view.plan_adopted, view.min_read_interval_ms) == (
+        True,
+        False,
+        2000,
+    )
     (item,) = view.assignments
     assert view.handoff_version == item.handoff_version == 3
-    assert (item.status, item.ownership, item.holder_worker_id, item.fence_version, item.attempt_limit) == (
-        "active", "active", "w_one", 1, 3)
+    assert (
+        item.status,
+        item.ownership,
+        item.holder_worker_id,
+        item.fence_version,
+        item.attempt_limit,
+    ) == ("active", "active", "w_one", 1, 3)
     assert item.last_contact_at == "2999-01-01T00:00:00Z"
     assert (item.last_checkpoint_seq, item.last_checkpoint_attempt) == (1, 1)
     assert item.attempts[0].checkpoints[0].digest == payload_digest({"step": 1})
@@ -980,11 +1266,21 @@ def test_handoff_view_reads_parent_cut_in_same_transaction_and_never_writes(env,
     expired = ledger.planning_handoff(actor, pid, {(aid, 1): LeaseFact(True, 1.0, None)}, False)
     assert expired.assignments[0].ownership == "expired"
     assert ledger.planning_handoff(actor, pid, {}, False).assignments[0].ownership == "unknown"
-    assert ledger.planning_handoff(actor, pid, {(aid, 1): LeaseFact(False, 1.0, None)}, True).assignments[0].ownership == "unknown"
+    assert (
+        ledger.planning_handoff(actor, pid, {(aid, 1): LeaseFact(False, 1.0, None)}, True)
+        .assignments[0]
+        .ownership
+        == "unknown"
+    )
     accepted = ledger.detail(actor, pid).scope
     ledger.worker_execute(worker, propose_env(aid, 1, 1, 2, plan_for(accepted)))
     done = ledger.planning_handoff(actor, pid, {}, False).assignments[0]
-    assert (done.ownership, done.holder_worker_id, done.proposal.adopted, done.proposal.seq) == ("absent", None, False, 2)
+    assert (done.ownership, done.holder_worker_id, done.proposal.adopted, done.proposal.seq) == (
+        "absent",
+        None,
+        False,
+        2,
+    )
     assert done.proposal.plan.model_dump(mode="json") == plan_for(accepted)
 
 
@@ -1008,7 +1304,10 @@ def test_worker_result_missing_receipt_is_unknown(env):
     assert (caught.value.code, caught.value.outcome) == ("original_unresolved", "unknown")
     command = envelope("claim", aid)
     original = ledger.worker_execute(worker, command).result
-    assert ledger.worker_result("w_one", command.command_id).model_copy(update={"duplicate": False}) == original
+    assert (
+        ledger.worker_result("w_one", command.command_id).model_copy(update={"duplicate": False})
+        == original
+    )
     with pytest.raises(env.m.LedgerError) as caught:
         ledger.worker_result("w_two", command.command_id)
     assert caught.value.outcome == "unknown"
@@ -1018,18 +1317,31 @@ def test_worker_result_missing_receipt_is_unknown(env):
 
 
 @pytest.mark.parametrize("phase", ["before", "after"])
-@pytest.mark.parametrize("statement", [
-    "INSERT INTO PLANNING_ATTEMPTS", "UPDATE PLANNING_ASSIGNMENTS", "INSERT INTO WORKER_RECEIPTS",
-    "UPDATE HANDOFF_USAGE", "INSERT INTO PLANNING_CHECKPOINTS", "UPDATE PLANNING_ATTEMPTS", "COMMIT",
-])
-def test_fault_before_and_after_each_handoff_bundle_component_rolls_back_or_keeps_original(env, monkeypatch, statement, phase):
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "INSERT INTO PLANNING_ATTEMPTS",
+        "UPDATE PLANNING_ASSIGNMENTS",
+        "INSERT INTO WORKER_RECEIPTS",
+        "UPDATE HANDOFF_USAGE",
+        "INSERT INTO PLANNING_CHECKPOINTS",
+        "UPDATE PLANNING_ATTEMPTS",
+        "COMMIT",
+    ],
+)
+def test_fault_before_and_after_each_handoff_bundle_component_rolls_back_or_keeps_original(
+    env, monkeypatch, statement, phase
+):
     ledger = env.make()
     _, aid = env.admitted(ledger)
     worker = env.hello(ledger)
     claimed = claim(env, ledger, worker, aid).result
     # Claim covers attempts/assignment/receipt/usage; checkpoint covers the rest.
-    command = envelope("claim", aid) if statement in {
-        "INSERT INTO PLANNING_ATTEMPTS"} else checkpoint_env(aid, 1, 1, 1)
+    command = (
+        envelope("claim", aid)
+        if statement in {"INSERT INTO PLANNING_ATTEMPTS"}
+        else checkpoint_env(aid, 1, 1, 1)
+    )
     if statement == "INSERT INTO PLANNING_ATTEMPTS":
         ledger.worker_execute(worker, envelope("release", aid, attempt_no=1, fence=1))
     before = rows(ledger, HANDOFF_TABLES)
@@ -1072,7 +1384,9 @@ def test_hello_and_garbage_receipts_are_charged_and_bounded_per_worker(env):
     """Review I1/M6: every handoff row is charged against the handoff budget and
     each worker's instances and receipts are bounded by its share, so neither
     repeated hello nor garbage commands can reach the whole-file limits."""
-    env.registration = replace(env.registration, limits=replace(env.registration.limits, handoff_bytes=16384))
+    env.registration = replace(
+        env.registration, limits=replace(env.registration.limits, handoff_bytes=16384)
+    )
     ledger = env.make()
     actor = env.actor(ledger)
     result, aid = env.admitted(ledger, actor)
@@ -1114,7 +1428,14 @@ def test_changed_payload_with_original_claimed_digest_is_a_conflict(env):
     command_id = uid()
     first = checkpoint_env(aid, 1, fence, 1, payload={"step": 1}, command_id=command_id)
     assert ledger.worker_execute(worker, first).result.outcome == "applied"
-    changed = checkpoint_env(aid, 1, fence, 1, payload={"step": "changed"},
-                             digest=payload_digest({"step": 1}), command_id=command_id)
+    changed = checkpoint_env(
+        aid,
+        1,
+        fence,
+        1,
+        payload={"step": "changed"},
+        digest=payload_digest({"step": 1}),
+        command_id=command_id,
+    )
     with pytest.raises(env.m.LedgerError, match="command_conflict"):
         ledger.worker_execute(worker, changed)

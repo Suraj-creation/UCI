@@ -16,13 +16,26 @@ from typing import Any
 from pydantic import ValidationError
 
 from .handoff_models import (
-    ATTEMPT_PAIRS, ATTEMPT_STATUS_BY_BASIS, SyntheticPlan, WorkerCommandEnvelope,
+    ATTEMPT_PAIRS,
+    ATTEMPT_STATUS_BY_BASIS,
+    SyntheticPlan,
+    WorkerCommandEnvelope,
 )
 
 __all__ = [
-    "ATTEMPT_PAIRS", "KINDS", "AssignmentKind", "ProposalRejected", "U2_PLAN_LIMITS",
-    "U2_TRACKS", "assignment_after_control", "canonical_json", "close",
-    "payload_digest", "scope_digest", "validate_plan", "worker_command_fingerprint",
+    "ATTEMPT_PAIRS",
+    "KINDS",
+    "AssignmentKind",
+    "ProposalRejected",
+    "U2_PLAN_LIMITS",
+    "U2_TRACKS",
+    "assignment_after_control",
+    "canonical_json",
+    "close",
+    "payload_digest",
+    "scope_digest",
+    "validate_plan",
+    "worker_command_fingerprint",
 ]
 
 
@@ -41,14 +54,21 @@ class AssignmentKind:
 KINDS = MappingProxyType({"synthetic_plan": AssignmentKind("synthetic_plan", owner_mediated=True)})
 
 # U2 author-proposed fixture values carried as data, not policy.
-U2_PLAN_LIMITS = MappingProxyType({
-    "author_proposed_not_policy": True, "total_invocations": 60, "tokens": 60000,
-    "active_execution_minutes": 30, "retained_artifact_bytes": 20971520,
-    "completion_notifications_per_audience_and_version": 1,
-})
+U2_PLAN_LIMITS = MappingProxyType(
+    {
+        "author_proposed_not_policy": True,
+        "total_invocations": 60,
+        "tokens": 60000,
+        "active_execution_minutes": 30,
+        "retained_artifact_bytes": 20971520,
+        "completion_notifications_per_audience_and_version": 1,
+    }
+)
 U2_TRACKS = (
-    ("research-1", "research", 10), ("research-2", "research", 10),
-    ("synthesis", "synthesis", None), ("challenge", "challenge", None),
+    ("research-1", "research", 10),
+    ("research-2", "research", 10),
+    ("synthesis", "synthesis", None),
+    ("challenge", "challenge", None),
 )
 
 
@@ -59,7 +79,9 @@ class ProposalRejected(ValueError):
 
 
 def canonical_json(value: Any) -> bytes:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
 
 
 def payload_digest(value: Any) -> str:
@@ -68,10 +90,14 @@ def payload_digest(value: Any) -> str:
 
 def scope_digest(scope) -> str:
     """Digest of an accepted (or released) scope's content and version only."""
-    return payload_digest({
-        "scope_version": scope.scope_version, "title": scope.title, "outcome": scope.outcome,
-        "completion_criteria": list(scope.completion_criteria),
-    })
+    return payload_digest(
+        {
+            "scope_version": scope.scope_version,
+            "title": scope.title,
+            "outcome": scope.outcome,
+            "completion_criteria": list(scope.completion_criteria),
+        }
+    )
 
 
 def worker_command_fingerprint(worker_id: str, envelope: WorkerCommandEnvelope) -> str:
@@ -87,10 +113,14 @@ def worker_command_fingerprint(worker_id: str, envelope: WorkerCommandEnvelope) 
     checked = WorkerCommandEnvelope.model_validate(envelope.model_dump(mode="json"))
     command = checked.command
     value = {
-        "v": 1, "worker_id": worker_id, "operation": command.operation,
+        "v": 1,
+        "worker_id": worker_id,
+        "operation": command.operation,
         "assignment_id": command.assignment_id,
-        "attempt_no": getattr(command, "attempt_no", None), "fence": getattr(command, "fence", None),
-        "seq": getattr(command, "seq", None), "digest": getattr(command, "digest", None),
+        "attempt_no": getattr(command, "attempt_no", None),
+        "fence": getattr(command, "fence", None),
+        "seq": getattr(command, "seq", None),
+        "digest": getattr(command, "digest", None),
     }
     if checked.protocol_version == "1.1":
         value["v"] = 2
@@ -123,8 +153,16 @@ def validate_plan(plan, scope_version: int, expected_scope_digest: str) -> Synth
         (track.track_id, track.role, track.fixture_limits.model_dump()) for track in value.tracks
     )
     expected_tracks = tuple(
-        (track_id, role, {"author_proposed_not_policy": True, "replacements_max": 1,
-                          "delegation_depth_max": 1, "invocations_per_attempt": invocations})
+        (
+            track_id,
+            role,
+            {
+                "author_proposed_not_policy": True,
+                "replacements_max": 1,
+                "delegation_depth_max": 1,
+                "invocations_per_attempt": invocations,
+            },
+        )
         for track_id, role, invocations in U2_TRACKS
     )
     if (
@@ -141,8 +179,11 @@ _FINAL_PARENT = {"pause": "paused", "resume": "waiting", "cancel": "cancelled"}
 
 
 def assignment_after_control(
-    status: str | None, blocked_reason: str | None, has_proposal: bool,
-    control: str, final_parent_state: str,
+    status: str | None,
+    blocked_reason: str | None,
+    has_proposal: bool,
+    control: str,
+    final_parent_state: str,
 ) -> tuple[str, str | None]:
     """Assignment (status, blocked_reason) after an applied user control.
 

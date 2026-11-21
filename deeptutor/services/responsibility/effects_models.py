@@ -12,15 +12,47 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, Field, StrictBool, StringConstraints, TypeAdapter
 
 from .handoff_models import ExactTrue, HandoffParentCut
-from .models import (MAX_INTEGER, Fingerprint, NativeUID, NonnegativeInteger, PositiveInteger,
-                     StrictModel, UtcTimestamp, UUID4String, WorkspaceID)
+from .models import (
+    MAX_INTEGER,
+    Fingerprint,
+    NativeUID,
+    NonnegativeInteger,
+    PositiveInteger,
+    StrictModel,
+    UtcTimestamp,
+    UUID4String,
+    WorkspaceID,
+)
 
 __all__ = [
-    "MessageSend", "DocumentUpdate", "ActionContext", "CanonicalMessageSend", "CanonicalDocumentUpdate",
-    "RequestIntent", "ReviseIntent", "RenewReview", "ApproveEffect", "RejectEffect", "RevokePermission",
-    "StopOutcomeChecks", "LookupEffect", "EffectCommandEnvelope", "EffectCommandResult", "EffectsView",
-    "EffectsSummary", "EffectDetail", "IntentSummary", "PermissionView", "ActionView", "ApprovalView",
-    "AttemptView", "LookupView", "EffectAuditEntry", "EffectTargetView", "CombinedUnit", "CombinedAttribution",
+    "MessageSend",
+    "DocumentUpdate",
+    "ActionContext",
+    "CanonicalMessageSend",
+    "CanonicalDocumentUpdate",
+    "RequestIntent",
+    "ReviseIntent",
+    "RenewReview",
+    "ApproveEffect",
+    "RejectEffect",
+    "RevokePermission",
+    "StopOutcomeChecks",
+    "LookupEffect",
+    "EffectCommandEnvelope",
+    "EffectCommandResult",
+    "EffectsView",
+    "EffectsSummary",
+    "EffectDetail",
+    "IntentSummary",
+    "PermissionView",
+    "ActionView",
+    "ApprovalView",
+    "AttemptView",
+    "LookupView",
+    "EffectAuditEntry",
+    "EffectTargetView",
+    "CombinedUnit",
+    "CombinedAttribution",
     "CombinedAccountingView",
     "EffectActionHistory",
 ]
@@ -35,15 +67,21 @@ def _utf8(value: str) -> str:
 
 
 Text = Annotated[str, StringConstraints(strict=True, max_length=16384), AfterValidator(_utf8)]
-ShortText = Annotated[str, StringConstraints(strict=True, min_length=1, max_length=160), AfterValidator(_utf8)]
+ShortText = Annotated[
+    str, StringConstraints(strict=True, min_length=1, max_length=160), AfterValidator(_utf8)
+]
 TargetID = Annotated[str, StringConstraints(strict=True, pattern=r"^test-[a-z0-9][a-z0-9-]{0,62}$")]
+
+
 def _amount(value: str) -> str:
     if int(value) > MAX_INTEGER:
         raise ValueError("amount out of range")
     return value
 
 
-DecimalAmount = Annotated[str, StringConstraints(strict=True, pattern=r"^(0|[1-9][0-9]{0,18})$"), AfterValidator(_amount)]
+DecimalAmount = Annotated[
+    str, StringConstraints(strict=True, pattern=r"^(0|[1-9][0-9]{0,18})$"), AfterValidator(_amount)
+]
 
 
 class MessageSend(StrictModel):
@@ -89,7 +127,9 @@ class CanonicalDocumentUpdate(DocumentUpdate, _CanonicalBase):
     pass
 
 
-CanonicalAction = Annotated[CanonicalMessageSend | CanonicalDocumentUpdate, Field(discriminator="operation")]
+CanonicalAction = Annotated[
+    CanonicalMessageSend | CanonicalDocumentUpdate, Field(discriminator="operation")
+]
 ACTION_ADAPTER = TypeAdapter(CanonicalAction)
 
 
@@ -132,7 +172,10 @@ class _Decision(_ParentCut):
     digest: Fingerprint
     approval_id: UUID4String
     review_revision: PositiveInteger
-    review_context: Annotated[str, StringConstraints(strict=True, min_length=1, max_length=4096, pattern=r"^[A-Za-z0-9_-]+$")]
+    review_context: Annotated[
+        str,
+        StringConstraints(strict=True, min_length=1, max_length=4096, pattern=r"^[A-Za-z0-9_-]+$"),
+    ]
 
 
 class ApproveEffect(_Decision):
@@ -162,8 +205,17 @@ class LookupEffect(_ParentCut):
     action_id: UUID4String
 
 
-EffectCommand = Annotated[RequestIntent | ReviseIntent | RenewReview | ApproveEffect | RejectEffect |
-                          RevokePermission | StopOutcomeChecks | LookupEffect, Field(discriminator="operation")]
+EffectCommand = Annotated[
+    RequestIntent
+    | ReviseIntent
+    | RenewReview
+    | ApproveEffect
+    | RejectEffect
+    | RevokePermission
+    | StopOutcomeChecks
+    | LookupEffect,
+    Field(discriminator="operation"),
+]
 
 
 class EffectCommandEnvelope(StrictModel):
@@ -175,8 +227,16 @@ class EffectCommandEnvelope(StrictModel):
 class EffectCommandResult(StrictModel):
     protocol_version: Literal["1.0"] = "1.0"
     command_id: UUID4String
-    operation: Literal["request_intent", "revise_intent", "renew_review", "approve", "reject",
-                       "revoke_permission", "stop_outcome_checks", "lookup"]
+    operation: Literal[
+        "request_intent",
+        "revise_intent",
+        "renew_review",
+        "approve",
+        "reject",
+        "revoke_permission",
+        "stop_outcome_checks",
+        "lookup",
+    ]
     outcome: Literal["applied", "rejected"]
     reason: ShortText
     intent_id: UUID4String | None = None
@@ -197,7 +257,16 @@ class EffectTargetView(StrictModel):
 class IntentSummary(StrictModel):
     intent_id: UUID4String
     generation: PositiveInteger
-    status: Literal["queued", "preparing", "prepared", "approved", "admitted", "invalidated", "rejected", "cancelled"]
+    status: Literal[
+        "queued",
+        "preparing",
+        "prepared",
+        "approved",
+        "admitted",
+        "invalidated",
+        "rejected",
+        "cancelled",
+    ]
     operation: Literal["message.send", "document.update"]
     target: TargetID
     created_at: UtcTimestamp
@@ -237,7 +306,9 @@ class ApprovalView(StrictModel):
     approval_id: UUID4String
     action_id: UUID4String
     review_revision: PositiveInteger
-    status: Literal["pending", "approved", "rejected", "consumed", "invalidated", "needs_fresh_review"]
+    status: Literal[
+        "pending", "approved", "rejected", "consumed", "invalidated", "needs_fresh_review"
+    ]
     created_at: UtcTimestamp
     expires_at: UtcTimestamp
     intended_approver: NativeUID
@@ -337,8 +408,11 @@ class CombinedAccountingView(StrictModel):
     synthetic_exercise: ExactTrue = True
     parent: HandoffParentCut
     accounting_revision: PositiveInteger
-    coverage: Literal["planning_preparation_effect_recovery", "planning_preparation_effect_recovery_u2",
-                      "planning_preparation_effect_recovery_u2_computer"] = "planning_preparation_effect_recovery"
+    coverage: Literal[
+        "planning_preparation_effect_recovery",
+        "planning_preparation_effect_recovery_u2",
+        "planning_preparation_effect_recovery_u2_computer",
+    ] = "planning_preparation_effect_recovery"
     units: tuple[CombinedUnit, ...]
     attribution: tuple[CombinedAttribution, ...]
     payer_quarantined: StrictBool
@@ -429,7 +503,9 @@ class ReleasePreparation(_PrepHolder):
 class EffectPreparationEnvelope(StrictModel):
     protocol_version: Literal["1.0"] = "1.0"
     command_id: UUID4String
-    command: Annotated[ClaimPreparation | ProposeEffect | ReleasePreparation, Field(discriminator="operation")]
+    command: Annotated[
+        ClaimPreparation | ProposeEffect | ReleasePreparation, Field(discriminator="operation")
+    ]
 
 
 class EffectPreparationRenew(_PrepHolder):
@@ -471,6 +547,7 @@ class ReceiverState:
 @dataclass(frozen=True, slots=True)
 class CheckedNoHandoff:
     """Minted only by the dispatcher before it calls acceptance for this attempt."""
+
     attempt_id: str
     owner_incarnation: str
     owner_fence: int

@@ -40,9 +40,18 @@ document.getElementById('generate').onclick=async()=>{
 _FORM_URL = "https://aven-fixture.invalid/worksheet"
 _PAGE_BYTES = base64.b64encode(_FORM.encode()).decode()
 _FLAGS = (
-    "--headless", "--single-process", "--no-sandbox", "--disable-gpu", "--disable-software-rasterizer",
-    "--disable-background-networking", "--disable-component-update", "--disable-extensions",
-    "--disable-crash-reporter", "--no-first-run", "--no-default-browser-check", "--no-startup-window",
+    "--headless",
+    "--single-process",
+    "--no-sandbox",
+    "--disable-gpu",
+    "--disable-software-rasterizer",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-extensions",
+    "--disable-crash-reporter",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--no-startup-window",
 )
 
 
@@ -69,8 +78,12 @@ class _Pipe:
         self.session = None
 
     def _receive(self):
-        raw = self.job.read_line(timeout=max(0, self.deadline - time.monotonic()), limit=65536,
-                                 delimiter=b"\0", cancelled=self.cancelled)
+        raw = self.job.read_line(
+            timeout=max(0, self.deadline - time.monotonic()),
+            limit=65536,
+            delimiter=b"\0",
+            cancelled=self.cancelled,
+        )
         result = json.loads(raw[:-1])
         if not isinstance(result, dict):
             raise SandboxError("invalid_browser_message")
@@ -82,7 +95,9 @@ class _Pipe:
         if self.session and not browser:
             message["sessionId"] = self.session
         data = json.dumps(message, ensure_ascii=True, separators=(",", ":")).encode() + b"\0"
-        with self.permit(check_account=operator_input or method == "Page.navigate" or method.startswith("Input.")):
+        with self.permit(
+            check_account=operator_input or method == "Page.navigate" or method.startswith("Input.")
+        ):
             self.job.write(data)
         return self.sequence
 
@@ -93,14 +108,23 @@ class _Pipe:
             if reply.get("method") == "Fetch.requestPaused":
                 params = reply["params"]
                 request = params["request"]
-                if (request["url"] != _FORM_URL or request["method"] != "GET"
-                        or params["resourceType"] != "Document"):
+                if (
+                    request["url"] != _FORM_URL
+                    or request["method"] != "GET"
+                    or params["resourceType"] != "Document"
+                ):
                     raise SandboxError("fixture_navigation_denied")
-                self._send("Fetch.fulfillRequest", {
-                    "requestId": params["requestId"], "responseCode": 200,
-                    "responseHeaders": [{"name": "Content-Type", "value": "text/html; charset=utf-8"}],
-                    "body": _PAGE_BYTES,
-                })
+                self._send(
+                    "Fetch.fulfillRequest",
+                    {
+                        "requestId": params["requestId"],
+                        "responseCode": 200,
+                        "responseHeaders": [
+                            {"name": "Content-Type", "value": "text/html; charset=utf-8"}
+                        ],
+                        "body": _PAGE_BYTES,
+                    },
+                )
             if reply.get("id") == matching:
                 if "error" in reply:
                     raise SandboxError("browser_command_failed")
@@ -108,8 +132,11 @@ class _Pipe:
         raise SandboxError("browser_event_limit")
 
     def evaluate(self, expression, *, operator_input=False):
-        reply = self.call("Runtime.evaluate", {"expression": expression, "returnByValue": True, "awaitPromise": True},
-                          operator_input=operator_input)
+        reply = self.call(
+            "Runtime.evaluate",
+            {"expression": expression, "returnByValue": True, "awaitPromise": True},
+            operator_input=operator_input,
+        )
         if reply.get("exceptionDetails"):
             raise SandboxError("browser_document_changed")
         return reply["result"].get("value")
@@ -118,7 +145,9 @@ class _Pipe:
         if self.call("Browser.getVersion").get("product") != PRODUCT:
             raise SandboxError("browser_runtime_mismatch")
         target = self.call("Target.createTarget", {"url": "about:blank"})["targetId"]
-        self.session = self.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+        self.session = self.call("Target.attachToTarget", {"targetId": target, "flatten": True})[
+            "sessionId"
+        ]
         self.call("Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]})
         self.call("Page.enable")
         self.call("Page.navigate", {"url": _FORM_URL})
@@ -128,27 +157,49 @@ class _Pipe:
             time.sleep(0.02)
 
     def fill(self, draft, window):
-        if (not isinstance(draft, str) or not re.fullmatch(r"[A-Za-z0-9 .-]{1,80}", draft)
-                or not draft.strip() or draft.strip() != draft or window not in ("morning", "afternoon")):
+        if (
+            not isinstance(draft, str)
+            or not re.fullmatch(r"[A-Za-z0-9 .-]{1,80}", draft)
+            or not draft.strip()
+            or draft.strip() != draft
+            or window not in ("morning", "afternoon")
+        ):
             raise SandboxError("invalid_fixture_input")
-        if self.evaluate("document.getElementById('room').focus(); document.activeElement.id",
-                         operator_input=True) != "room":
+        if (
+            self.evaluate(
+                "document.getElementById('room').focus(); document.activeElement.id",
+                operator_input=True,
+            )
+            != "room"
+        ):
             raise SandboxError("fixture_input_unavailable")
         self.call("Input.insertText", {"text": draft})
         # The only selectable values are known runner literals.
         choice = "'morning'" if window == "morning" else "'afternoon'"
         self.evaluate(f"document.getElementById('slot').value={choice}", operator_input=True)
-        observed = self.evaluate("[document.getElementById('room').value,document.getElementById('slot').value]")
+        observed = self.evaluate(
+            "[document.getElementById('room').value,document.getElementById('slot').value]"
+        )
         if observed != [draft, window]:
             raise SandboxError("fixture_input_unconfirmed")
 
     def generate(self, draft, window):
-        x, y = self.evaluate("(()=>{const r=document.getElementById('generate').getBoundingClientRect();"
-                             "return [r.x+r.width/2,r.y+r.height/2]})()")
+        x, y = self.evaluate(
+            "(()=>{const r=document.getElementById('generate').getBoundingClientRect();"
+            "return [r.x+r.width/2,r.y+r.height/2]})()"
+        )
         for kind, buttons in (("mousePressed", 1), ("mouseReleased", 0)):
-            self.call("Input.dispatchMouseEvent", {
-                "type": kind, "x": x, "y": y, "button": "left", "buttons": buttons, "clickCount": 1,
-            })
+            self.call(
+                "Input.dispatchMouseEvent",
+                {
+                    "type": kind,
+                    "x": x,
+                    "y": y,
+                    "button": "left",
+                    "buttons": buttons,
+                    "clickCount": 1,
+                },
+            )
         while self.evaluate("document.getElementById('result').value") != "Report generated":
             if time.monotonic() >= self.deadline:
                 raise SandboxError("fixture_submit_unconfirmed")
@@ -169,8 +220,13 @@ def run_browser_step(executable, scratch_root, assignment, *, permit, cancelled)
     artifact = reason = None
     completed = False
     try:
-        job.launch(executable, [*_FLAGS, "--user-data-dir=" + str(job.scratch / "profile")],
-                   b"", cdp=True, permit=permit)
+        job.launch(
+            executable,
+            [*_FLAGS, "--user-data-dir=" + str(job.scratch / "profile")],
+            b"",
+            cdp=True,
+            permit=permit,
+        )
         pipe = _Pipe(job, permit, cancelled)
         pipe.open()
         if assignment.action in ("fill", "generate"):
@@ -180,8 +236,13 @@ def run_browser_step(executable, scratch_root, assignment, *, permit, cancelled)
         completed = True
     except Exception as exc:
         code = str(exc) if isinstance(exc, SandboxError) else getattr(exc, "winerror", None)
-        log.info("Computer step %s %s could not confirm a result (%s %s)",
-                 assignment.job_id, assignment.action, type(exc).__name__, code)
+        log.info(
+            "Computer step %s %s could not confirm a result (%s %s)",
+            assignment.job_id,
+            assignment.action,
+            type(exc).__name__,
+            code,
+        )
         reason = "step_unconfirmed"
     if completed:
         # This courtesy close can fail even when the kernel can reap the job.
@@ -195,8 +256,12 @@ def run_browser_step(executable, scratch_root, assignment, *, permit, cancelled)
     try:
         job.stop()
     except Exception as exc:
-        log.warning("Computer step %s cleanup unconfirmed (%s %s)",
-                    assignment.job_id, type(exc).__name__, getattr(exc.__cause__ or exc, "winerror", None))
+        log.warning(
+            "Computer step %s cleanup unconfirmed (%s %s)",
+            assignment.job_id,
+            type(exc).__name__,
+            getattr(exc.__cause__ or exc, "winerror", None),
+        )
         reason = "job_identity_conflict" if job.conflict else _cleanup_reason(exc)
         return ComputerResult(False, False, None, reason)
     return ComputerResult(True, completed, artifact, reason)

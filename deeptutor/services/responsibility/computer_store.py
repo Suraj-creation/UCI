@@ -304,9 +304,11 @@ class ComputerStore:
         if operation == "withdraw":
             self._withdraw(run, now)
         elif operation == "cancel":
-            if run["status"] in _TERMINAL or (
-                run["status"] == "stopping" and run["stop_target"] == "cancelled"
-            ) or run["reason"] == "job_identity_conflict":
+            if (
+                run["status"] in _TERMINAL
+                or (run["status"] == "stopping" and run["stop_target"] == "cancelled")
+                or run["reason"] == "job_identity_conflict"
+            ):
                 raise self._error("computer_conflict")
             self._stop(run, now, "cancelled", "owner_cancelled")
         else:
@@ -406,8 +408,12 @@ class ComputerStore:
             reason = run["reason"]
             if requires is None and reason in CLEANUP_WITNESS_FAILURES:
                 reason = "cleanup_unconfirmed"
-            elif (requires is not None and run["status"] == "stopping"
-                  and len(events) > 1 and events[-2].status == "cleanup_required"):
+            elif (
+                requires is not None
+                and run["status"] == "stopping"
+                and len(events) > 1
+                and events[-2].status == "cleanup_required"
+            ):
                 reason = "cleanup_retry_in_progress"
             public = ComputerRun(
                 run_id=run["run_id"],
@@ -433,13 +439,21 @@ class ComputerStore:
                     WHERE {_SCOPE_WHERE} AND a.body IS NOT NULL AND a.run_id<>? ORDER BY r.rowid DESC""",
                 (*key, public.run_id if public else ""),
             ):
-                previous_reports.append(ComputerReport(
-                    run_id=report_id, readable=report_scope == record.scope_version,
-                    artifact=ComputerArtifact(name="reading-report.txt", sha256=digest, bytes=length),
-                ))
+                previous_reports.append(
+                    ComputerReport(
+                        run_id=report_id,
+                        readable=report_scope == record.scope_version,
+                        artifact=ComputerArtifact(
+                            name="reading-report.txt", sha256=digest, bytes=length
+                        ),
+                    )
+                )
         missing = missing_capabilities(requires)
         blocked = (
-            "read_only" if read_only else "computer_capability_unqualified" if missing
+            "read_only"
+            if read_only
+            else "computer_capability_unqualified"
+            if missing
             else self._start_refusal(key, record, now, runtime_ready=runtime_ready)
         )
         view = ComputerView(
@@ -453,8 +467,12 @@ class ComputerStore:
         )
         if requires is None:
             return view
-        return ComputerRuntimeView(**dict(view), runtime=runtime_status(runtime_ready),
-                                   missing_capabilities=missing, start_blocked=blocked)
+        return ComputerRuntimeView(
+            **dict(view),
+            runtime=runtime_status(runtime_ready),
+            missing_capabilities=missing,
+            start_blocked=blocked,
+        )
 
     def _authority_reason(self, run, record, now, *, denied=False):
         if denied:
@@ -567,7 +585,11 @@ class ComputerStore:
         )
 
     def _require_cleanup(self, run, now, *, target, reason):
-        if (run["status"], run["stop_target"], run["reason"]) == ("cleanup_required", target, reason):
+        if (run["status"], run["stop_target"], run["reason"]) == (
+            "cleanup_required",
+            target,
+            reason,
+        ):
             return
         self._run(
             "UPDATE n8_steps SET status='cleanup_required',reason=? WHERE job_id=?",
@@ -669,11 +691,16 @@ class ComputerStore:
         elif run["stop_target"] == "cancelled":
             target, reason = "cancelled", "cancelled_outcome_unknown"
         else:
-            target, reason = "interrupted", "owner_restart_outcome_unknown" if run["job_id"] else "owner_restart"
+            target, reason = (
+                "interrupted",
+                "owner_restart_outcome_unknown" if run["job_id"] else "owner_restart",
+            )
         if run["job_id"] is None:
             self._transition(run, now, target, reason=reason)
         elif cleaned is not True:
-            fallback = run["reason"] if run["status"] == "cleanup_required" else "cleanup_unconfirmed"
+            fallback = (
+                run["reason"] if run["status"] == "cleanup_required" else "cleanup_unconfirmed"
+            )
             self._require_cleanup(
                 run,
                 now,

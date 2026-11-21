@@ -386,6 +386,7 @@ def test_activity_bearing_legacy_book_request_never_waits_for_source_gate(
         assert client.get("/api/books", headers=ordinary).status_code == 200
         assert json.loads(identity.USERS_FILE.read_text())["book-ordinary"]["preset"] == "standard"
 
+
 def test_empty_store_bootstrap_overlay_needs_no_source_write(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
 
@@ -399,4 +400,3 @@ def test_empty_store_bootstrap_overlay_needs_no_source_write(tmp_path, monkeypat
         users = pool.submit(identity.load_users, "synthetic-operator", "fixture").result(timeout=2)
     assert users["synthetic-operator"]["id"] == "env-admin"
     assert not identity.USERS_FILE.exists()
-

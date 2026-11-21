@@ -145,29 +145,48 @@ class ResponsibilityRoute(APIRoute):
             ],
         }
 
-        context_required = (self.operation_id or "").startswith((
-            "responsibility_v1_u2_", "responsibility_v1_occurrence_", "responsibility_v1_memory_",
-            "responsibility_v1_computer_", "responsibility_v1_inbox_",
-        ))
+        context_required = (self.operation_id or "").startswith(
+            (
+                "responsibility_v1_u2_",
+                "responsibility_v1_occurrence_",
+                "responsibility_v1_memory_",
+                "responsibility_v1_computer_",
+                "responsibility_v1_inbox_",
+            )
+        )
         if context_required or self.operation_id in {
-            "responsibility_v1_commands_post", "responsibility_v1_command_get",
-            "responsibility_v1_snapshot_get", "responsibility_v1_detail_get",
-            "responsibility_v1_planning_handoff_get", "responsibility_v1_accounting_get",
-            "responsibility_v1_effects_get", "responsibility_v1_effect_detail_get",
-            "responsibility_v1_effect_commands_post", "responsibility_v1_effect_command_get",
+            "responsibility_v1_commands_post",
+            "responsibility_v1_command_get",
+            "responsibility_v1_snapshot_get",
+            "responsibility_v1_detail_get",
+            "responsibility_v1_planning_handoff_get",
+            "responsibility_v1_accounting_get",
+            "responsibility_v1_effects_get",
+            "responsibility_v1_effect_detail_get",
+            "responsibility_v1_effect_commands_post",
+            "responsibility_v1_effect_command_get",
         }:
-            self.openapi_extra["parameters"].append({
-                "in": "header", "name": "X-Responsibility-Context",
-                **({"required": True} if context_required else {}),
-                "description": ("Required" if context_required else "Optional") + " deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
-                "schema": {"type": "string", "minLength": 1, "maxLength": 2048},
-            })
+            self.openapi_extra["parameters"].append(
+                {
+                    "in": "header",
+                    "name": "X-Responsibility-Context",
+                    **({"required": True} if context_required else {}),
+                    "description": ("Required" if context_required else "Optional")
+                    + " deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+                    "schema": {"type": "string", "minLength": 1, "maxLength": 2048},
+                }
+            )
 
     def get_route_handler(self):
         handle = super().get_route_handler()
-        lookup = self.operation_id in {"responsibility_v1_command_get", "responsibility_v1_effect_command_get",
-                                      "responsibility_v1_u2_receipt_get", "responsibility_v1_occurrence_receipt_get",
-                                      "responsibility_v1_memory_receipt_get", "responsibility_v1_computer_receipt_get"}
+        lookup = self.operation_id in {
+            "responsibility_v1_command_get",
+            "responsibility_v1_effect_command_get",
+            "responsibility_v1_u2_receipt_get",
+            "responsibility_v1_occurrence_receipt_get",
+            "responsibility_v1_memory_receipt_get",
+            "responsibility_v1_computer_receipt_get",
+        }
 
         async def dispatch(request):
             try:
@@ -343,10 +362,14 @@ async def get_command(request: Request, command_id: UUID4String, actor=Depends(_
 
 @router.get("/snapshot", operation_id="responsibility_v1_snapshot_get", response_model=Snapshot)
 async def snapshot(request: Request, actor=Depends(_actor)):
-    return await _container(request).responsibility_owner.snapshot(actor, _reviewed_context(request))
+    return await _container(request).responsibility_owner.snapshot(
+        actor, _reviewed_context(request)
+    )
 
 
-@router.get("/inbox", operation_id="responsibility_v1_inbox_get", response_model=InboxPage | InboxView)
+@router.get(
+    "/inbox", operation_id="responsibility_v1_inbox_get", response_model=InboxPage | InboxView
+)
 async def inbox(
     request: Request,
     filter_: Annotated[InboxFilter | None, Query(alias="filter")] = None,
@@ -355,7 +378,9 @@ async def inbox(
 ):
     if after is not None and filter_ is None:
         return _error("invalid_request", "not_applied")
-    return await _container(request).responsibility_owner.inbox(actor, _reviewed_context(request), filter_, after)
+    return await _container(request).responsibility_owner.inbox(
+        actor, _reviewed_context(request), filter_, after
+    )
 
 
 def _query_integer(value):

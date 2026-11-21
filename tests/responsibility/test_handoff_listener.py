@@ -32,16 +32,22 @@ def free_port():
 
 
 @pytest.mark.asyncio
-async def test_single_bound_listener_needs_no_platform_version_command(tmp_path, registered, monkeypatch):
+async def test_single_bound_listener_needs_no_platform_version_command(
+    tmp_path, registered, monkeypatch
+):
     import platform
+
     from deeptutor.api.responsibility_worker_listener import start_worker_listener
+
     reg = registered()
     owner = owner_v(tmp_path)
     await owner.start()
     listener = None
     try:
+
         def no_version_probe():
             raise AssertionError("single-worker socket startup queried the platform version")
+
         with monkeypatch.context() as patch:
             patch.setattr(platform, "system", no_version_probe)
             listener = await start_worker_listener(owner, owner.handoff_binding())
@@ -76,7 +82,9 @@ def registered(tmp_path, write_marker, write_registration, require_qualified_sto
         )
         write_registration(marker, data)
         return SimpleNamespace(
-            marker=marker, data=data, port=data["listener_port"],
+            marker=marker,
+            data=data,
+            port=data["listener_port"],
             secrets={w["worker_id"]: w["secret"] for w in data["workers"]},
         )
 
@@ -103,6 +111,7 @@ class Wrapped:
                 exc = fault.pop("after")
                 raise exc
             return result
+
         return call
 
     worker_hello = _wrap("worker_hello")
@@ -155,7 +164,9 @@ class Raw:
     def challenge(self, headers=None):
         body = encode({"protocol_version": PROTOCOL, "worker_id": self.worker})
         status, signature, payload = exchange(
-            self.reg.port, wire.PATH_PREFIX + "challenge", body,
+            self.reg.port,
+            wire.PATH_PREFIX + "challenge",
+            body,
             {"X-Aven-Worker": self.worker, "X-Aven-Sequence": "0", **(headers or {})},
         )
         return status, signature, payload
@@ -165,15 +176,18 @@ class Raw:
             status, _, payload = self.challenge()
             assert status == 200, payload
             challenge = json.loads(payload)["challenge"]
-        status, signature, payload, request_signature = self.send("hello", {"protocol_version": PROTOCOL},
-                                                                  sequence=0, challenge=challenge)
+        status, signature, payload, request_signature = self.send(
+            "hello", {"protocol_version": PROTOCOL}, sequence=0, challenge=challenge
+        )
         if status == 200:
             value = json.loads(payload)
             self.instance, self.incarnation = value["instance_id"], value["owner_incarnation"]
             self.sequence = 0
         return status, signature, payload, request_signature
 
-    def send(self, op, value, *, sequence=None, challenge=None, headers=None, body=None, secret=None):
+    def send(
+        self, op, value, *, sequence=None, challenge=None, headers=None, body=None, secret=None
+    ):
         path = wire.PATH_PREFIX + op
         data = encode(value) if body is None else body
         if op == "hello":
@@ -183,12 +197,19 @@ class Raw:
             if sequence is None:
                 self.sequence += 1
                 sequence = self.sequence
-        request_signature = wire.sign(secret or self.secret, wire.request_string(
-            "POST", path, self.worker, instance, incarnation, sequence, challenge, data))
+        request_signature = wire.sign(
+            secret or self.secret,
+            wire.request_string(
+                "POST", path, self.worker, instance, incarnation, sequence, challenge, data
+            ),
+        )
         sent = {
-            "Content-Type": "application/json", "X-Aven-Worker": self.worker,
-            "X-Aven-Instance": instance or "-", "X-Aven-Incarnation": incarnation or "-",
-            "X-Aven-Sequence": str(sequence), "X-Aven-Signature": request_signature,
+            "Content-Type": "application/json",
+            "X-Aven-Worker": self.worker,
+            "X-Aven-Instance": instance or "-",
+            "X-Aven-Incarnation": incarnation or "-",
+            "X-Aven-Sequence": str(sequence),
+            "X-Aven-Signature": request_signature,
         }
         if challenge is not None:
             sent["X-Aven-Challenge"] = challenge
@@ -196,9 +217,13 @@ class Raw:
         status, signature, payload = exchange(self.reg.port, path, data, sent)
         return status, signature, payload, request_signature
 
-    def signed_by_listener(self, status, signature, payload, request_signature, sequence, instance="current"):
+    def signed_by_listener(
+        self, status, signature, payload, request_signature, sequence, instance="current"
+    ):
         instance = self.instance if instance == "current" else instance
-        message = wire.response_string(self.worker, instance, sequence, status, payload, request_signature)
+        message = wire.response_string(
+            self.worker, instance, sequence, status, payload, request_signature
+        )
         return wire.verify(self.secret, message, signature)
 
 
@@ -245,7 +270,9 @@ def container_for(owner, order, **extra):
 
 
 @pytest.mark.asyncio
-async def test_listener_not_started_for_v1_store(tmp_path, write_marker, monkeypatch, require_qualified_storage):
+async def test_listener_not_started_for_v1_store(
+    tmp_path, write_marker, monkeypatch, require_qualified_storage
+):
     from deeptutor.api import main
     from tests.responsibility.test_runtime_profile import owner_for
 
@@ -261,7 +288,9 @@ async def test_listener_not_started_for_v1_store(tmp_path, write_marker, monkeyp
 
 
 @pytest.mark.asyncio
-async def test_listener_port_conflict_fails_startup_and_releases_owner_lock(tmp_path, registered, monkeypatch):
+async def test_listener_port_conflict_fails_startup_and_releases_owner_lock(
+    tmp_path, registered, monkeypatch
+):
     from deeptutor.api import main
     from deeptutor.services.responsibility.owner import OwnerError
 
@@ -382,10 +411,18 @@ async def test_unsigned_or_wrong_secret_request_refused_not_applied(served):
     assert code_of(payload) == ("worker_credential_required", "not_applied")
     # Missing signature header: malformed, unsigned 401.
     path = wire.PATH_PREFIX + "discover"
-    status, signature, payload = await threaded(exchange, reg.port, path, encode(discover), {
-        "X-Aven-Worker": "w_alpha", "X-Aven-Instance": worker.instance,
-        "X-Aven-Incarnation": worker.incarnation, "X-Aven-Sequence": "5",
-    })
+    status, signature, payload = await threaded(
+        exchange,
+        reg.port,
+        path,
+        encode(discover),
+        {
+            "X-Aven-Worker": "w_alpha",
+            "X-Aven-Instance": worker.instance,
+            "X-Aven-Incarnation": worker.incarnation,
+            "X-Aven-Sequence": "5",
+        },
+    )
     assert (status, signature) == (401, None)
     # Wrong secret for a registered worker: refused, the reply is signed.
     status, signature, payload, request_signature = await threaded(
@@ -395,13 +432,32 @@ async def test_unsigned_or_wrong_secret_request_refused_not_applied(served):
     assert worker.signed_by_listener(status, signature, payload, request_signature, worker.sequence)
     # A body changed after signing is refused too.
     worker.sequence += 1
-    sig = wire.sign(worker.secret, wire.request_string(
-        "POST", path, "w_alpha", worker.instance, worker.incarnation, worker.sequence, None, b'{"protocol_version":"1.0"}'))
-    status, _, payload = await threaded(exchange, reg.port, path, b'{"protocol_version": "1.0"}', {
-        "X-Aven-Worker": "w_alpha", "X-Aven-Instance": worker.instance,
-        "X-Aven-Incarnation": worker.incarnation, "X-Aven-Sequence": str(worker.sequence),
-        "X-Aven-Signature": sig,
-    })
+    sig = wire.sign(
+        worker.secret,
+        wire.request_string(
+            "POST",
+            path,
+            "w_alpha",
+            worker.instance,
+            worker.incarnation,
+            worker.sequence,
+            None,
+            b'{"protocol_version":"1.0"}',
+        ),
+    )
+    status, _, payload = await threaded(
+        exchange,
+        reg.port,
+        path,
+        b'{"protocol_version": "1.0"}',
+        {
+            "X-Aven-Worker": "w_alpha",
+            "X-Aven-Instance": worker.instance,
+            "X-Aven-Incarnation": worker.incarnation,
+            "X-Aven-Sequence": str(worker.sequence),
+            "X-Aven-Signature": sig,
+        },
+    )
     assert status == 401
     assert served.port.calls == []
     # The correctly signed request still works afterwards.
@@ -419,7 +475,10 @@ async def test_user_bearer_or_cookie_refused_on_listener(served):
     await threaded(worker.hello)
     served.port.calls.clear()
     status, _, payload, _ = await threaded(
-        worker.send, "discover", {"protocol_version": PROTOCOL}, headers={"Authorization": "Bearer x"}
+        worker.send,
+        "discover",
+        {"protocol_version": PROTOCOL},
+        headers={"Authorization": "Bearer x"},
     )
     assert status == 401 and code_of(payload)[0] == "worker_credential_required"
     assert served.port.calls == []
@@ -434,11 +493,20 @@ async def test_worker_signature_headers_refused_on_user_routes(tmp_path, registe
     reg = registered()
     worker = Raw(reg)
     request_string = wire.request_string(
-        "POST", wire.PATH_PREFIX + "discover", "w_alpha", str(uuid.uuid4()), str(uuid.uuid4()), 1, None, b"{}"
+        "POST",
+        wire.PATH_PREFIX + "discover",
+        "w_alpha",
+        str(uuid.uuid4()),
+        str(uuid.uuid4()),
+        1,
+        None,
+        b"{}",
     )
     headers = {
-        "X-Aven-Worker": "w_alpha", "X-Aven-Instance": str(uuid.uuid4()),
-        "X-Aven-Incarnation": str(uuid.uuid4()), "X-Aven-Sequence": "1",
+        "X-Aven-Worker": "w_alpha",
+        "X-Aven-Instance": str(uuid.uuid4()),
+        "X-Aven-Incarnation": str(uuid.uuid4()),
+        "X-Aven-Sequence": "1",
         "X-Aven-Signature": wire.sign(worker.secret, request_string),
     }
     from deeptutor.api.routers import auth as auth_router
@@ -474,11 +542,19 @@ async def test_replayed_or_lower_sequence_refused(served):
         assert worker.signed_by_listener(status, signature, payload, request_signature, sequence)
     for bad in ("05", "-1", "1.0", str(wire.MAX_SEQUENCE + 1)):
         path = wire.PATH_PREFIX + "discover"
-        status, signature, _ = await threaded(exchange, served.reg.port, path, encode(body), {
-            "X-Aven-Worker": "w_alpha", "X-Aven-Instance": worker.instance,
-            "X-Aven-Incarnation": worker.incarnation, "X-Aven-Sequence": bad,
-            "X-Aven-Signature": "0" * 64,
-        })
+        status, signature, _ = await threaded(
+            exchange,
+            served.reg.port,
+            path,
+            encode(body),
+            {
+                "X-Aven-Worker": "w_alpha",
+                "X-Aven-Instance": worker.instance,
+                "X-Aven-Incarnation": worker.incarnation,
+                "X-Aven-Sequence": bad,
+                "X-Aven-Signature": "0" * 64,
+            },
+        )
         assert (status, signature) == (401, None)
     assert served.port.calls == ["worker_discover"]
     # A higher sequence is accepted (rate limit proves it reached the owner).
@@ -502,7 +578,9 @@ async def test_replayed_or_lower_sequence_refused(served):
 async def test_hello_requires_single_use_challenge(served):
     worker = Raw(served.reg)
     status, signature, payload = await threaded(worker.challenge)
-    assert status == 200 and worker.signed_by_listener(status, signature, payload, None, 0, instance=None)
+    assert status == 200 and worker.signed_by_listener(
+        status, signature, payload, None, 0, instance=None
+    )
     first = json.loads(payload)["challenge"]
     _, _, payload = await threaded(worker.challenge)
     second = json.loads(payload)["challenge"]
@@ -510,7 +588,9 @@ async def test_hello_requires_single_use_challenge(served):
     # The replaced challenge is no longer valid.
     status, signature, payload, request_signature = await threaded(worker.hello, first)
     assert status == 401 and code_of(payload) == ("challenge_invalid", "not_applied")
-    assert worker.signed_by_listener(status, signature, payload, request_signature, 0, instance=None)
+    assert worker.signed_by_listener(
+        status, signature, payload, request_signature, 0, instance=None
+    )
     status, signature, payload, request_signature = await threaded(worker.hello, second)
     assert status == 200
     assert worker.signed_by_listener(status, signature, payload, request_signature, 0)
@@ -533,25 +613,53 @@ async def test_every_registered_worker_response_is_signed_and_bound_to_request(s
     cases = [
         ("discover", {"protocol_version": PROTOCOL}, 200),
         ("discover", {"protocol_version": PROTOCOL}, 429),
-        ("claim", {"protocol_version": PROTOCOL, "command_id": str(uuid.uuid4()),
-                   "command": {"operation": "claim", "assignment_id": aid}}, 200),
-        ("claim", {"protocol_version": PROTOCOL, "command_id": str(uuid.uuid4()),
-                   "command": {"operation": "claim", "assignment_id": aid}}, 409),
-        ("renew", {"protocol_version": PROTOCOL, "assignment_id": aid, "attempt_no": 1, "fence": 99}, 409),
+        (
+            "claim",
+            {
+                "protocol_version": PROTOCOL,
+                "command_id": str(uuid.uuid4()),
+                "command": {"operation": "claim", "assignment_id": aid},
+            },
+            200,
+        ),
+        (
+            "claim",
+            {
+                "protocol_version": PROTOCOL,
+                "command_id": str(uuid.uuid4()),
+                "command": {"operation": "claim", "assignment_id": aid},
+            },
+            409,
+        ),
+        (
+            "renew",
+            {"protocol_version": PROTOCOL, "assignment_id": aid, "attempt_no": 1, "fence": 99},
+            409,
+        ),
         ("result", {"protocol_version": PROTOCOL, "command_id": str(uuid.uuid4())}, 503),
         ("discover", {"protocol_version": PROTOCOL, "extra": 1}, 422),
     ]
     for op, body, expected in cases:
         status, signature, payload, request_signature = await threaded(worker.send, op, body)
         assert status == expected, payload
-        assert worker.signed_by_listener(status, signature, payload, request_signature, worker.sequence)
+        assert worker.signed_by_listener(
+            status, signature, payload, request_signature, worker.sequence
+        )
         # Bound to this request: another request signature or sequence does not verify.
         assert not worker.signed_by_listener(status, signature, payload, "0" * 64, worker.sequence)
-        assert not worker.signed_by_listener(status, signature, payload, request_signature, worker.sequence + 1)
+        assert not worker.signed_by_listener(
+            status, signature, payload, request_signature, worker.sequence + 1
+        )
     # Unknown paths and methods are 404 and unsigned.
-    for method, path in (("GET", wire.PATH_PREFIX + "discover"), ("POST", wire.PATH_PREFIX + "admin"),
-                         ("POST", wire.PATH_PREFIX + "discover?x=1"), ("POST", "/api/responsibilities/v1/snapshot")):
-        status, signature, _ = await threaded(exchange, served.reg.port, path, b"{}", {"X-Aven-Worker": "w_alpha"}, method)
+    for method, path in (
+        ("GET", wire.PATH_PREFIX + "discover"),
+        ("POST", wire.PATH_PREFIX + "admin"),
+        ("POST", wire.PATH_PREFIX + "discover?x=1"),
+        ("POST", "/api/responsibilities/v1/snapshot"),
+    ):
+        status, signature, _ = await threaded(
+            exchange, served.reg.port, path, b"{}", {"X-Aven-Worker": "w_alpha"}, method
+        )
         assert (status, signature) == (404, None)
 
 
@@ -562,9 +670,7 @@ def test_worker_paths_absent_from_public_app():
     paths = set(iter_effective_route_paths(app))
     assert not {path for path in paths if "aven-handoff" in path}
     assert "/api/responsibilities/v1/responsibilities/{id}/planning-handoff" in paths
-    assert not any(
-        "aven" in str(getattr(route, "path", "")) for route in app.routes
-    )
+    assert not any("aven" in str(getattr(route, "path", "")) for route in app.routes)
 
 
 # Transport
@@ -587,13 +693,20 @@ async def test_body_over_limit_duplicate_keys_or_nonfinite_refused(served):
         b"\xff",
         b"[]",
     ):
-        status, signature, payload, request_signature = await threaded(worker.send, "discover", None, body=body)
+        status, signature, payload, request_signature = await threaded(
+            worker.send, "discover", None, body=body
+        )
         assert status == 422 and code_of(payload) == ("invalid_request", "not_applied")
-        assert worker.signed_by_listener(status, signature, payload, request_signature, worker.sequence)
+        assert worker.signed_by_listener(
+            status, signature, payload, request_signature, worker.sequence
+        )
     # A command body naming another operation than its path is refused too.
     record, aid = await admitted(served.owner)
-    mismatch = {"protocol_version": PROTOCOL, "command_id": str(uuid.uuid4()),
-                "command": {"operation": "claim", "assignment_id": aid}}
+    mismatch = {
+        "protocol_version": PROTOCOL,
+        "command_id": str(uuid.uuid4()),
+        "command": {"operation": "claim", "assignment_id": aid},
+    }
     status, _, payload, _ = await threaded(worker.send, "release", mismatch)
     assert status == 422
     assert served.port.calls == []
@@ -609,15 +722,24 @@ async def test_worker_busy_and_handoff_starting_are_not_applied(served, monkeypa
     record, aid = await admitted(served.owner)
     worker = Raw(served.reg)
     await threaded(worker.hello)
-    body = {"protocol_version": PROTOCOL, "command_id": str(uuid.uuid4()),
-            "command": {"operation": "claim", "assignment_id": aid}}
+    body = {
+        "protocol_version": PROTOCOL,
+        "command_id": str(uuid.uuid4()),
+        "command": {"operation": "claim", "assignment_id": aid},
+    }
     for code in ("worker_busy", "handoff_starting"):
         served.port.faults["worker_command"] = {"before": OwnerError(code)}
         status, signature, payload, request_signature = await threaded(worker.send, "claim", body)
         assert status == 503
         value = json.loads(payload)["error"]
-        assert (value["code"], value["outcome"], value["command_id"]) == (code, "not_applied", body["command_id"])
-        assert worker.signed_by_listener(status, signature, payload, request_signature, worker.sequence)
+        assert (value["code"], value["outcome"], value["command_id"]) == (
+            code,
+            "not_applied",
+            body["command_id"],
+        )
+        assert worker.signed_by_listener(
+            status, signature, payload, request_signature, worker.sequence
+        )
     served.port.faults.clear()
     view = (await served.owner.planning_handoff(actor(), record.responsibility_id)).assignments[0]
     assert (view.status, view.attempt_count) == ("queued", 0)
@@ -636,7 +758,9 @@ async def test_worker_busy_and_handoff_starting_are_not_applied(served, monkeypa
 
     monkeypatch.setattr(SQLiteLedger, "discover_candidates", held)
     try:
-        running = asyncio.create_task(threaded(worker.send, "discover", {"protocol_version": PROTOCOL}))
+        running = asyncio.create_task(
+            threaded(worker.send, "discover", {"protocol_version": PROTOCOL})
+        )
         assert await threaded(entered.wait, 5)
         beta = Raw(served.reg, worker="w_beta")
         status, _, payload, _ = await threaded(beta.hello)
@@ -655,16 +779,27 @@ async def test_post_commit_reply_cut_then_result_returns_original(served):
     worker = Raw(served.reg)
     await threaded(worker.hello)
     command_id = str(uuid.uuid4())
-    body = {"protocol_version": PROTOCOL, "command_id": command_id,
-            "command": {"operation": "claim", "assignment_id": aid}}
+    body = {
+        "protocol_version": PROTOCOL,
+        "command_id": command_id,
+        "command": {"operation": "claim", "assignment_id": aid},
+    }
     # The claim commits, then the reply is lost as an unknown outcome.
-    served.port.faults["worker_command"] = {"after": OwnerError("operation_unfinished", outcome="unknown")}
+    served.port.faults["worker_command"] = {
+        "after": OwnerError("operation_unfinished", outcome="unknown")
+    }
     status, _, payload, _ = await threaded(worker.send, "claim", body)
     assert status == 503 and json.loads(payload)["error"]["outcome"] == "unknown"
-    status, _, payload, _ = await threaded(worker.send, "result", {"protocol_version": PROTOCOL, "command_id": command_id})
+    status, _, payload, _ = await threaded(
+        worker.send, "result", {"protocol_version": PROTOCOL, "command_id": command_id}
+    )
     assert status == 200
     original = json.loads(payload)
-    assert (original["command_id"], original["outcome"], original["attempt_no"]) == (command_id, "applied", 1)
+    assert (original["command_id"], original["outcome"], original["attempt_no"]) == (
+        command_id,
+        "applied",
+        1,
+    )
     # The same id with a new sequence replays the original; it never claims twice.
     status, _, payload, _ = await threaded(worker.send, "claim", body)
     replay = json.loads(payload)
@@ -674,7 +809,9 @@ async def test_post_commit_reply_cut_then_result_returns_original(served):
     assert (view.status, view.attempt_count) == ("active", 1)
     # After a new hello the original still resolves by result.
     await threaded(worker.hello)
-    status, _, payload, _ = await threaded(worker.send, "result", {"protocol_version": PROTOCOL, "command_id": command_id})
+    status, _, payload, _ = await threaded(
+        worker.send, "result", {"protocol_version": PROTOCOL, "command_id": command_id}
+    )
     assert status == 200 and json.loads(payload)["fence"] == original["fence"]
 
 
@@ -688,7 +825,11 @@ async def test_result_missing_receipt_is_unknown(served):
     )
     assert status == 503
     value = json.loads(payload)["error"]
-    assert (value["code"], value["outcome"], value["command_id"]) == ("original_unresolved", "unknown", command_id)
+    assert (value["code"], value["outcome"], value["command_id"]) == (
+        "original_unresolved",
+        "unknown",
+        command_id,
+    )
     assert worker.signed_by_listener(status, signature, payload, request_signature, worker.sequence)
 
 
@@ -717,9 +858,13 @@ async def test_real_planner_client_interoperates_with_listener(served):
     client_module = import_module("deeptutor.workers.synthetic_planner.client")
     record, aid = await admitted(served.owner)
     # The retry sleep advances the owner's injected clock instead of real time.
-    client = client_module.Client("w_alpha", served.reg.secrets["w_alpha"], served.reg.port,
-                                  sleep=lambda seconds: setattr(served.clock, "offset", served.clock.offset + seconds),
-                                  retries=5)
+    client = client_module.Client(
+        "w_alpha",
+        served.reg.secrets["w_alpha"],
+        served.reg.port,
+        sleep=lambda seconds: setattr(served.clock, "offset", served.clock.offset + seconds),
+        retries=5,
+    )
     hello = await threaded(client.challenge_hello)
     assert hello["worker_id"] == "w_alpha" and client.instance_id == hello["instance_id"]
     assert await threaded(client.discover) == [aid]
@@ -743,13 +888,17 @@ async def test_real_planner_client_interoperates_with_listener(served):
     assert client.instance_id != hello["instance_id"]
     assert await threaded(client.result, str(uuid.uuid4())) is None
     # A wrong secret is an impostor listener to the client.
-    impostor = client_module.Client("w_alpha", "12" * 32, served.reg.port, sleep=lambda s: None, retries=1)
+    impostor = client_module.Client(
+        "w_alpha", "12" * 32, served.reg.port, sleep=lambda s: None, retries=1
+    )
     with pytest.raises(client_module.ImpostorError):
         await threaded(impostor.challenge_hello)
 
 
 @pytest.mark.asyncio
-async def test_challenge_expires_and_sequences_exist_only_for_helloed_instances(served, monkeypatch):
+async def test_challenge_expires_and_sequences_exist_only_for_helloed_instances(
+    served, monkeypatch
+):
     """Review M2/M3: a challenge is short-lived; the sequence table records no
     instance the owner never registered and drops retired ones."""
     from deeptutor.api import responsibility_worker_listener as module
@@ -772,7 +921,9 @@ async def test_challenge_expires_and_sequences_exist_only_for_helloed_instances(
     served.port.calls.clear()
     stranger = Raw(served.reg)
     stranger.instance, stranger.incarnation = str(uuid.uuid4()), worker.incarnation
-    status, _, payload, _ = await threaded(stranger.send, "discover", {"protocol_version": PROTOCOL})
+    status, _, payload, _ = await threaded(
+        stranger.send, "discover", {"protocol_version": PROTOCOL}
+    )
     assert status == 409 and code_of(payload) == ("stale_instance", "not_applied")
     assert served.port.calls == [] and set(app._sequences) == {worker.instance}
     served.port.faults.clear()

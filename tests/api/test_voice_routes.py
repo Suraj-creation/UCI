@@ -27,7 +27,9 @@ make_user = settings_tests.make_user
 mu_isolated_root = settings_tests.mu_isolated_root
 
 
-@pytest.mark.parametrize("text,cap", [("x" * 201, 200), ("$x^2$", 8)], ids=["raw-cap", "math-expansion"])
+@pytest.mark.parametrize(
+    "text,cap", [("x" * 201, 200), ("$x^2$", 8)], ids=["raw-cap", "math-expansion"]
+)
 def test_guarded_tts_real_facade_refuses_prepared_limit_before_adapter(
     companion_http, monkeypatch, text, cap
 ):
@@ -46,16 +48,26 @@ def test_guarded_tts_real_facade_refuses_prepared_limit_before_adapter(
             calls.append(text)
             return b"audio", "audio/mpeg"
 
-    monkeypatch.setattr(provider_runtime, "resolve_tts_runtime_config", lambda **_: TTSConfig(model="synthetic", max_input_chars=cap))
+    monkeypatch.setattr(
+        provider_runtime,
+        "resolve_tts_runtime_config",
+        lambda **_: TTSConfig(model="synthetic", max_input_chars=cap),
+    )
     monkeypatch.setattr(voice, "_math_speak_from_settings", lambda: True)
-    monkeypatch.setattr(voice, "get_tts_adapter", lambda name: (acquired.append(name), Adapter())[1])
-    response = http.post("/api/voice/tts", json={"text": text}, headers={"X-DeepTutor-Voice-Selection": proof["tts"]})
+    monkeypatch.setattr(
+        voice, "get_tts_adapter", lambda name: (acquired.append(name), Adapter())[1]
+    )
+    response = http.post(
+        "/api/voice/tts", json={"text": text}, headers={"X-DeepTutor-Voice-Selection": proof["tts"]}
+    )
     assert response.status_code == 400
     assert response.json() == {"detail": "voice_input_too_long"}
     assert calls == [] and acquired == []
 
 
-def test_guarded_tts_real_facade_boundary_uses_exact_checked_catalog_once(companion_http, monkeypatch):
+def test_guarded_tts_real_facade_boundary_uses_exact_checked_catalog_once(
+    companion_http, monkeypatch
+):
     from deeptutor.api.routers import auth
     from deeptutor.services import voice
     from deeptutor.services.config import provider_runtime
@@ -85,7 +97,11 @@ def test_guarded_tts_real_facade_boundary_uses_exact_checked_catalog_once(compan
     monkeypatch.setattr(ModelCatalogService, "read_selection_snapshot", snapshot)
     monkeypatch.setattr(provider_runtime, "resolve_tts_runtime_config", resolve)
     monkeypatch.setattr(voice, "get_tts_adapter", lambda _: Adapter())
-    response = http.post("/api/voice/tts", json={"text": "x" * 200}, headers={"X-DeepTutor-Voice-Selection": proof["tts"]})
+    response = http.post(
+        "/api/voice/tts",
+        json={"text": "x" * 200},
+        headers={"X-DeepTutor-Voice-Selection": proof["tts"]},
+    )
     assert response.status_code == 200 and response.content == b"audio"
     assert response.headers["content-type"] == "audio/mpeg"
     assert response.headers["cache-control"] == "no-store"

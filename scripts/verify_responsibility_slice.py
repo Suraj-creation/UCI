@@ -1,10 +1,11 @@
 """Run the tracking-only acceptance slice in a fresh, synthetic runtime."""
+
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager, ExitStack
-from http.cookiejar import CookieJar
+from contextlib import ExitStack, contextmanager
 import hashlib
+from http.cookiejar import CookieJar
 import json
 import os
 from pathlib import Path
@@ -15,23 +16,50 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import (
+    HTTPCookieProcessor,
+    HTTPRedirectHandler,
+    ProxyHandler,
+    Request,
+    build_opener,
+)
 from uuid import uuid4
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 APP = ROOT / "tests/responsibility/evaluation_app.py"
-INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/companion_interaction_file_inventory_2026-11-12.json"
+INVENTORY = (
+    ROOT
+    / "spec/egm/persistent-personal-agent/implementation/companion_interaction_file_inventory_2026-11-12.json"
+)
 # Slice 2 (planner handoff) inventory: its approved web creates also reach the private Next project.
-HANDOFF_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_02_file_inventory.json"
+HANDOFF_INVENTORY = (
+    ROOT / "spec/egm/persistent-personal-agent/implementation/slice_02_file_inventory.json"
+)
 # Slice 3 (whole-parent accounting) inventory: likewise for its approved web creates.
-ACCOUNTING_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_03_file_inventory.json"
-EFFECTS_INVENTORY = ROOT / "spec/egm/persistent-personal-agent/implementation/slice_04_file_inventory.json"
-U2_WEB_CREATES = ("web/features/responsibilities/U2Section.tsx", "web/features/responsibilities/u2Api.ts")
-N6_WEB_CREATES = ("web/features/responsibilities/OccurrencesSection.tsx", "web/features/responsibilities/occurrenceApi.ts")
-N7_WEB_CREATES = ("web/features/responsibilities/MemorySection.tsx", "web/features/responsibilities/memoryApi.ts")
-N8_WEB_CREATES = ("web/features/responsibilities/ComputerSection.tsx", "web/features/responsibilities/computerApi.ts")
+ACCOUNTING_INVENTORY = (
+    ROOT / "spec/egm/persistent-personal-agent/implementation/slice_03_file_inventory.json"
+)
+EFFECTS_INVENTORY = (
+    ROOT / "spec/egm/persistent-personal-agent/implementation/slice_04_file_inventory.json"
+)
+U2_WEB_CREATES = (
+    "web/features/responsibilities/U2Section.tsx",
+    "web/features/responsibilities/u2Api.ts",
+)
+N6_WEB_CREATES = (
+    "web/features/responsibilities/OccurrencesSection.tsx",
+    "web/features/responsibilities/occurrenceApi.ts",
+)
+N7_WEB_CREATES = (
+    "web/features/responsibilities/MemorySection.tsx",
+    "web/features/responsibilities/memoryApi.ts",
+)
+N8_WEB_CREATES = (
+    "web/features/responsibilities/ComputerSection.tsx",
+    "web/features/responsibilities/computerApi.ts",
+)
 COWORKER_WEB_CREATES = (
     "web/components/workspaces/WorkspaceScopeLabel.tsx",
     "web/features/responsibilities/EffectRevisionDiff.tsx",
@@ -63,8 +91,12 @@ def fresh_home():
     try:
         yield home
     finally:
-        if (home.resolve(strict=True) != home or home.parent != Path(tempfile.gettempdir()).resolve()
-                or not home.name.startswith("aven-evaluation-") or marker.read_text() != home.name):
+        if (
+            home.resolve(strict=True) != home
+            or home.parent != Path(tempfile.gettempdir()).resolve()
+            or not home.name.startswith("aven-evaluation-")
+            or marker.read_text() != home.name
+        ):
             raise RuntimeError("Lost ownership of temporary home")
         if any(home.glob(".active-tree-*")) or os.path.lexists(home / "source/web/node_modules"):
             raise RuntimeError(f"Cleanup unconfirmed; retained owned evaluation home {home}")
@@ -74,8 +106,13 @@ def fresh_home():
 
 def environment(home):
     env = {k: os.environ[k] for k in OS_KEYS + BROWSER_KEYS if k in os.environ}
-    env.update(DEEPTUTOR_HOME=str(home), PYTHONPATH=str(ROOT), PYTHONUNBUFFERED="1",
-               PYTHONDONTWRITEBYTECODE="1", NEXT_TELEMETRY_DISABLED="1")
+    env.update(
+        DEEPTUTOR_HOME=str(home),
+        PYTHONPATH=str(ROOT),
+        PYTHONUNBUFFERED="1",
+        PYTHONDONTWRITEBYTECODE="1",
+        NEXT_TELEMETRY_DISABLED="1",
+    )
     return env
 
 
@@ -86,7 +123,11 @@ def run(argv, env, cwd=ROOT):
 
 
 def preflight(python, env):
-    run([python, "-c", """
+    run(
+        [
+            python,
+            "-c",
+            """
 import os, platform, sys, tempfile
 from pathlib import Path
 def closed(event, args):
@@ -104,7 +145,10 @@ with tempfile.TemporaryDirectory(dir=os.environ["DEEPTUTOR_HOME"]) as probe:
     (root / "data/system/aven").mkdir(parents=True)
     qualify_storage(root)
 print("Qualified local storage path before database creation", flush=True)
-"""], env)
+""",
+        ],
+        env,
+    )
 
 
 def tests(python, env, *args):
@@ -137,6 +181,7 @@ def contracts(python, env, check):
             actual = digest(WEB / "contracts" / name)
             if actual != expected:
                 raise RuntimeError(f"Turn contract changed: {name} {actual}")
+
     verify_hashes()
     try:
         run([python, "scripts/export_frontend_contracts.py", *(["--check"] if check else [])], env)
@@ -148,10 +193,20 @@ def contracts(python, env, check):
 def reject_dotenv():
     for directory in (ROOT, WEB):
         ordinary_directory(directory)
-        for suffix in ("", ".local", ".development", ".production", ".test",
-                       ".development.local", ".production.local", ".test.local"):
+        for suffix in (
+            "",
+            ".local",
+            ".development",
+            ".production",
+            ".test",
+            ".development.local",
+            ".production.local",
+            ".test.local",
+        ):
             if os.path.lexists(directory / (".env" + suffix)):
-                raise RuntimeError("Actual dotenv candidate present; use a clean evaluation checkout")
+                raise RuntimeError(
+                    "Actual dotenv candidate present; use a clean evaluation checkout"
+                )
 
 
 def port():
@@ -162,11 +217,15 @@ def port():
 
 def ordinary_directory(path):
     import stat
+
     path = Path(path).absolute()
     for directory in (*reversed(path.parents), path):
         attributes = directory.lstat()
-        if (not stat.S_ISDIR(attributes.st_mode) or directory.is_symlink()
-                or getattr(attributes, "st_file_attributes", 0) & 0x400):
+        if (
+            not stat.S_ISDIR(attributes.st_mode)
+            or directory.is_symlink()
+            or getattr(attributes, "st_file_attributes", 0) & 0x400
+        ):
             raise RuntimeError(f"Expected ordinary directory: {directory}")
     if path.resolve(strict=True) != path:
         raise RuntimeError(f"Redirected directory: {path}")
@@ -175,13 +234,17 @@ def ordinary_directory(path):
 
 def project_bytes(root, relative):
     import stat
+
     if relative.is_absolute() or ".." in relative.parts:
         raise RuntimeError("Unexpected source location")
     path = root / relative
     ordinary_directory(path.parent)
     original = path.lstat()
-    if (not stat.S_ISREG(original.st_mode) or original.st_nlink != 1
-            or getattr(original, "st_file_attributes", 0) & 0x400):
+    if (
+        not stat.S_ISREG(original.st_mode)
+        or original.st_nlink != 1
+        or getattr(original, "st_file_attributes", 0) & 0x400
+    ):
         raise RuntimeError(f"Expected ordinary source file: {path}")
     with path.open("rb") as source:
         opened = os.fstat(source.fileno())
@@ -189,8 +252,11 @@ def project_bytes(root, relative):
             raise RuntimeError(f"Source replaced before opening: {path}")
         data = source.read()
         after = os.fstat(source.fileno())
-        if (opened.st_size != after.st_size or opened.st_mtime_ns != after.st_mtime_ns
-                or not os.path.samestat(after, path.lstat())):
+        if (
+            opened.st_size != after.st_size
+            or opened.st_mtime_ns != after.st_mtime_ns
+            or not os.path.samestat(after, path.lstat())
+        ):
             raise RuntimeError(f"Source changed while reading: {path}")
     return data
 
@@ -198,15 +264,30 @@ def project_bytes(root, relative):
 def approved_creates():
     # The approved inventory names every new frontend file explicitly. Those that
     # exist reach the projection even while untracked. No untracked-tree scan.
-    rows = [row for inventory in (INVENTORY, HANDOFF_INVENTORY, ACCOUNTING_INVENTORY, EFFECTS_INVENTORY)
-            for row in json.loads(inventory.read_text(encoding="utf-8"))["files"]]
-    found = [Path(path) for path in (*U2_WEB_CREATES, *N6_WEB_CREATES, *N7_WEB_CREATES, *N8_WEB_CREATES,
-                                    *COWORKER_WEB_CREATES)
-             if os.path.lexists(ROOT / path)]
+    rows = [
+        row
+        for inventory in (INVENTORY, HANDOFF_INVENTORY, ACCOUNTING_INVENTORY, EFFECTS_INVENTORY)
+        for row in json.loads(inventory.read_text(encoding="utf-8"))["files"]
+    ]
+    found = [
+        Path(path)
+        for path in (
+            *U2_WEB_CREATES,
+            *N6_WEB_CREATES,
+            *N7_WEB_CREATES,
+            *N8_WEB_CREATES,
+            *COWORKER_WEB_CREATES,
+        )
+        if os.path.lexists(ROOT / path)
+    ]
     for row in rows:
         path = Path(row["path"])
-        if (row["action"] == "create" and row["path"].startswith("web/")
-                and os.path.lexists(ROOT / row["path"]) and path not in found):
+        if (
+            row["action"] == "create"
+            and row["path"].startswith("web/")
+            and os.path.lexists(ROOT / row["path"])
+            and path not in found
+        ):
             found.append(path)
     return found
 
@@ -216,14 +297,39 @@ def project_files(env, full=False):
     # export: read working-tree bytes, including current edits, without EOL conversion.
     # full=True selects the whole tracked tree, for the exact `npm run check`
     # whose tests also read repository files outside web/.
-    directories = {"app", "components", "context", "contracts", "features", "hooks",
-                   "i18n", "lib", "locales", "public", "shared", "types", "vendor"}
-    files = {"next-env.d.ts", "next.config.js", "package.json", "package-lock.json",
-             "postcss.config.js", "proxy.ts", "tailwind.config.js", "tsconfig.json",
-             "scripts/dev.mjs", "scripts/build.mjs", "scripts/copy-pdfjs-assets.mjs",
-             "scripts/compact-locale-loader.cjs", "scripts/next-type-includes.mjs"}
-    tracked = subprocess.check_output(["git", "ls-files", "-z", *(() if full else ("--", "web"))],
-                                      cwd=ROOT, env=env)
+    directories = {
+        "app",
+        "components",
+        "context",
+        "contracts",
+        "features",
+        "hooks",
+        "i18n",
+        "lib",
+        "locales",
+        "public",
+        "shared",
+        "types",
+        "vendor",
+    }
+    files = {
+        "next-env.d.ts",
+        "next.config.js",
+        "package.json",
+        "package-lock.json",
+        "postcss.config.js",
+        "proxy.ts",
+        "tailwind.config.js",
+        "tsconfig.json",
+        "scripts/dev.mjs",
+        "scripts/build.mjs",
+        "scripts/copy-pdfjs-assets.mjs",
+        "scripts/compact-locale-loader.cjs",
+        "scripts/next-type-includes.mjs",
+    }
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "-z", *(() if full else ("--", "web"))], cwd=ROOT, env=env
+    )
     candidates = [Path(os.fsdecode(entry)) for entry in tracked.split(b"\0") if entry]
     candidates += [path for path in approved_creates() if path not in candidates]
     selected = []
@@ -281,11 +387,18 @@ def next_inputs(env, evidence=None, full=False):
         for git in (["init", "-q"], ["add", "-f", "-A", "--", "."]):
             run(["git", "-c", "core.autocrlf=false", *git], env, project.parent)
     tag = uuid4().hex
-    overrides = {} if full else dict(DEEPTUTOR_NEXT_DIST_DIR=".next-aven-" + tag,
-                                     DEEPTUTOR_NEXT_TSCONFIG="tsconfig.aven-" + tag + ".json")
+    overrides = (
+        {}
+        if full
+        else dict(
+            DEEPTUTOR_NEXT_DIST_DIR=".next-aven-" + tag,
+            DEEPTUTOR_NEXT_TSCONFIG="tsconfig.aven-" + tag + ".json",
+        )
+    )
     link = project / "node_modules"
     if os.name == "nt":
         import _winapi
+
         _winapi.CreateJunction(str(dependencies), str(link))
     else:
         link.symlink_to(dependencies, target_is_directory=True)
@@ -293,11 +406,22 @@ def next_inputs(env, evidence=None, full=False):
         if link.resolve(strict=True) != dependencies:
             raise RuntimeError("Unexpected installed dependency location")
         if not full:
-            run([node_binary(), "--input-type=module", "-e", """
+            run(
+                [
+                    node_binary(),
+                    "--input-type=module",
+                    "-e",
+                    """
 import {readFileSync,writeFileSync} from 'node:fs';
 import {configureTypeIncludes} from './scripts/next-type-includes.mjs';
 writeFileSync(process.argv[1], configureTypeIncludes(readFileSync('tsconfig.json','utf8'), process.argv[2]), {flag:'wx'});
-""", overrides["DEEPTUTOR_NEXT_TSCONFIG"], overrides["DEEPTUTOR_NEXT_DIST_DIR"]], env, project)
+""",
+                    overrides["DEEPTUTOR_NEXT_TSCONFIG"],
+                    overrides["DEEPTUTOR_NEXT_DIST_DIR"],
+                ],
+                env,
+                project,
+            )
         yield project, overrides
     finally:
         if any(home.glob(".active-tree-*")):
@@ -312,9 +436,13 @@ writeFileSync(process.argv[1], configureTypeIncludes(readFileSync('tsconfig.json
             key = (root / rel).relative_to(ROOT).as_posix()
             if hashlib.sha256(project_bytes(root, rel)).hexdigest() != manifest[key]["sha256"]:
                 raise RuntimeError(f"Concurrent frontend source changed and was preserved: {key}")
-        print("Verified private frontend and unchanged working-tree inputs", len(manifest),
-              manifest["web/next-env.d.ts"], manifest["web/tsconfig.json"], flush=True)
-
+        print(
+            "Verified private frontend and unchanged working-tree inputs",
+            len(manifest),
+            manifest["web/next-env.d.ts"],
+            manifest["web/tsconfig.json"],
+            flush=True,
+        )
 
 
 class WindowsProcess:
@@ -325,6 +453,7 @@ class WindowsProcess:
 
     def wait(self, timeout):
         import _winapi
+
         if _winapi.WaitForSingleObject(self.handle, int(1000 * timeout)) != _winapi.WAIT_OBJECT_0:
             raise TimeoutError(f"Process {self.pid} did not exit")
         self.returncode = _winapi.GetExitCodeProcess(self.handle)
@@ -332,21 +461,25 @@ class WindowsProcess:
 
     def poll(self):
         import _winapi
+
         if _winapi.WaitForSingleObject(self.handle, 0) == _winapi.WAIT_OBJECT_0:
             return self.wait(0)
         return None
 
     def close(self):
         import _winapi
+
         _winapi.CloseHandle(self.handle)
 
 
 class PosixGroup:
     """Hold the un-reaped session leader's PID until its process group is stopped."""
+
     def __init__(self, argv, env, log, cwd):
         with log.open("wb") as out:
-            self.process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=out,
-                                            stderr=subprocess.STDOUT, start_new_session=True)
+            self.process = subprocess.Popen(
+                argv, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True
+            )
         self.pid = self.process.pid
         self.returncode = None
 
@@ -361,7 +494,7 @@ class PosixGroup:
         while self.poll() is None:
             if time.monotonic() >= deadline:
                 raise TimeoutError("Session leader did not exit")
-            time.sleep(.05)
+            time.sleep(0.05)
         return self.returncode
 
     def live_members(self):
@@ -381,7 +514,7 @@ class PosixGroup:
         if label == "backend":
             deadline = time.monotonic() + 3
             while self.live_members() and time.monotonic() < deadline:
-                time.sleep(.05)
+                time.sleep(0.05)
         forced = bool(self.live_members())
         try:
             if forced:
@@ -390,11 +523,10 @@ class PosixGroup:
             while self.live_members():
                 if time.monotonic() >= deadline:
                     raise RuntimeError("Owned POSIX process group did not stop")
-                time.sleep(.05)
+                time.sleep(0.05)
             return forced
         finally:
             self.process.wait(timeout=20)
-
 
 
 class WindowsProcessTree:
@@ -406,20 +538,32 @@ class WindowsProcessTree:
 
         class BasicLimits(ctypes.Structure):
             _fields_ = [
-                ("process_time", ctypes.c_longlong), ("job_time", ctypes.c_longlong),
-                ("flags", wintypes.DWORD), ("min_ws", ctypes.c_size_t), ("max_ws", ctypes.c_size_t),
-                ("active_limit", wintypes.DWORD), ("affinity", ctypes.c_size_t),
-                ("priority", wintypes.DWORD), ("scheduling", wintypes.DWORD),
+                ("process_time", ctypes.c_longlong),
+                ("job_time", ctypes.c_longlong),
+                ("flags", wintypes.DWORD),
+                ("min_ws", ctypes.c_size_t),
+                ("max_ws", ctypes.c_size_t),
+                ("active_limit", wintypes.DWORD),
+                ("affinity", ctypes.c_size_t),
+                ("priority", wintypes.DWORD),
+                ("scheduling", wintypes.DWORD),
             ]
 
         class ExtendedLimits(ctypes.Structure):
-            _fields_ = [("basic", BasicLimits), ("io", ctypes.c_ulonglong * 6),
-                        ("memory", ctypes.c_size_t * 4)]
+            _fields_ = [
+                ("basic", BasicLimits),
+                ("io", ctypes.c_ulonglong * 6),
+                ("memory", ctypes.c_size_t * 4),
+            ]
 
         class Accounting(ctypes.Structure):
-            _fields_ = [("cpu_times", ctypes.c_longlong * 4), ("faults", wintypes.DWORD),
-                        ("total", wintypes.DWORD), ("active", wintypes.DWORD),
-                        ("terminated", wintypes.DWORD)]
+            _fields_ = [
+                ("cpu_times", ctypes.c_longlong * 4),
+                ("faults", wintypes.DWORD),
+                ("total", wintypes.DWORD),
+                ("active", wintypes.DWORD),
+                ("terminated", wintypes.DWORD),
+            ]
 
         self.ctypes = ctypes
         self.accounting = Accounting
@@ -428,8 +572,16 @@ class WindowsProcessTree:
         handle = wintypes.HANDLE
         for name, argtypes, result in [
             ("CreateJobObjectW", [ctypes.c_void_p, wintypes.LPCWSTR], handle),
-            ("SetInformationJobObject", [handle, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD], wintypes.BOOL),
-            ("QueryInformationJobObject", [handle, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p], wintypes.BOOL),
+            (
+                "SetInformationJobObject",
+                [handle, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD],
+                wintypes.BOOL,
+            ),
+            (
+                "QueryInformationJobObject",
+                [handle, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p],
+                wintypes.BOOL,
+            ),
             ("AssignProcessToJobObject", [handle, handle], wintypes.BOOL),
             ("IsProcessInJob", [handle, handle, ctypes.POINTER(wintypes.BOOL)], wintypes.BOOL),
             ("ResumeThread", [handle], wintypes.DWORD),
@@ -443,8 +595,11 @@ class WindowsProcessTree:
         limits = ExtendedLimits()
         limits.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         try:
-            self.checked(self.kernel.SetInformationJobObject(
-                self.handle, 9, ctypes.byref(limits), ctypes.sizeof(limits)))
+            self.checked(
+                self.kernel.SetInformationJobObject(
+                    self.handle, 9, ctypes.byref(limits), ctypes.sizeof(limits)
+                )
+            )
         except BaseException:
             self.kernel.CloseHandle(self.handle)
             raise
@@ -456,13 +611,17 @@ class WindowsProcessTree:
 
     def counts(self):
         info = self.accounting()
-        self.checked(self.kernel.QueryInformationJobObject(
-            self.handle, 1, self.ctypes.byref(info), self.ctypes.sizeof(info), None))
+        self.checked(
+            self.kernel.QueryInformationJobObject(
+                self.handle, 1, self.ctypes.byref(info), self.ctypes.sizeof(info), None
+            )
+        )
         return info.total, info.active
 
     def identify(self, pid):
         import _winapi
         from ctypes import byref, wintypes
+
         # SYNCHRONIZE and QUERY_LIMITED_INFORMATION, for both identity and exit status.
         process = WindowsProcess(_winapi.OpenProcess(0x101000, False, pid), pid)
         try:
@@ -479,20 +638,34 @@ class WindowsProcessTree:
     def launch(self, argv, env, log, cwd):
         import _winapi
         import msvcrt
+
         with log.open("wb") as out, open(os.devnull, "rb") as inp:
             handles = [msvcrt.get_osfhandle(f.fileno()) for f in (inp, out)]
             for handle in handles:
                 os.set_handle_inheritable(handle, True)
-            startup = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESTDHANDLES,
-                hStdInput=handles[0], hStdOutput=handles[1], hStdError=handles[1],
-                lpAttributeList={"handle_list": handles})
+            startup = subprocess.STARTUPINFO(
+                dwFlags=subprocess.STARTF_USESTDHANDLES,
+                hStdInput=handles[0],
+                hStdOutput=handles[1],
+                hStdError=handles[1],
+                lpAttributeList={"handle_list": handles},
+            )
             # CREATE_SUSPENDED prevents even a venv launcher from spawning before assignment.
-            handle, thread, pid, _ = _winapi.CreateProcess(argv[0], subprocess.list2cmdline(argv),
-                None, None, True, 0x4 | _winapi.CREATE_NO_WINDOW, env, str(cwd), startup)
+            handle, thread, pid, _ = _winapi.CreateProcess(
+                argv[0],
+                subprocess.list2cmdline(argv),
+                None,
+                None,
+                True,
+                0x4 | _winapi.CREATE_NO_WINDOW,
+                env,
+                str(cwd),
+                startup,
+            )
         process = WindowsProcess(handle, pid)
         try:
             self.checked(self.kernel.AssignProcessToJobObject(self.handle, handle))
-            if self.kernel.ResumeThread(thread) == 0xffffffff:
+            if self.kernel.ResumeThread(thread) == 0xFFFFFFFF:
                 raise self.ctypes.WinError(self.ctypes.get_last_error())
             return process
         except BaseException:
@@ -512,15 +685,18 @@ class WindowsProcessTree:
             if label == "backend":
                 deadline = time.monotonic() + 3
                 while self.counts()[1] and time.monotonic() < deadline:
-                    time.sleep(.05)
+                    time.sleep(0.05)
             total, active = self.counts()
             if active:
                 self.checked(self.kernel.TerminateJobObject(self.handle, 1))
             deadline = time.monotonic() + 20
             while self.counts()[1] and time.monotonic() < deadline:
-                time.sleep(.05)
+                time.sleep(0.05)
             remaining = self.counts()[1]
-            print(f"Owned {label} job: {total} processes, {active} live at teardown, {remaining} remaining", flush=True)
+            print(
+                f"Owned {label} job: {total} processes, {active} live at teardown, {remaining} remaining",
+                flush=True,
+            )
             if remaining:
                 raise RuntimeError("Owned descendants did not exit")
             for process in self.identified:
@@ -588,7 +764,9 @@ def backend_generation(python, env, home, port_number, base, instance, log, fixt
     if any(os.path.lexists(p) for p in (pid_file, complete, stop)):
         raise RuntimeError("Unexpected generation control files")
     with ExitStack() as handles:
-        with process_tree([python, APP, "serve", "--port", port_number, *fixture_args], env, log, "backend", ROOT) as (root, job):
+        with process_tree(
+            [python, APP, "serve", "--port", port_number, *fixture_args], env, log, "backend", ROOT
+        ) as (root, job):
             # Even failed startup/probe/OpenProcess is inside the owned job/group.
             pid = wait_instance(base, instance, root, home)
             if job is not None:
@@ -609,15 +787,26 @@ def backend_generation(python, env, home, port_number, base, instance, log, fixt
                     summary_file = home / "handoff-fixture-summary.json"
                     summary = json.loads(summary_file.read_text())
                     shutil.copyfile(summary_file, log.with_suffix(".summary.json"))
-                    if (summary["outbound_attempts"] or summary["process_actions"]
-                            or summary["lifecycle"] != ["listener_started", "listener_closed", "owner_closed"]):
-                        raise RuntimeError("Effects generation attempted outbound/process work or failed lifecycle ordering")
-                print("Confirmed backend exit and lifespan shutdown", pid, "launcher", root.pid, flush=True)
+                    if (
+                        summary["outbound_attempts"]
+                        or summary["process_actions"]
+                        or summary["lifecycle"]
+                        != ["listener_started", "listener_closed", "owner_closed"]
+                    ):
+                        raise RuntimeError(
+                            "Effects generation attempted outbound/process work or failed lifecycle ordering"
+                        )
+                print(
+                    "Confirmed backend exit and lifespan shutdown",
+                    pid,
+                    "launcher",
+                    root.pid,
+                    flush=True,
+                )
 
     # Never consume generation signals until independent waits and full job teardown succeeded.
     for path in (pid_file, complete, stop):
         path.unlink()
-
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -632,13 +821,15 @@ def wait_instance(base, instance, backend, home, frontend=None):
     while time.monotonic() < deadline:
         for process in (backend, frontend):
             if process is not None and process.poll() is not None:
-                raise RuntimeError(f"Owned process exited during instance probe ({process.returncode})")
+                raise RuntimeError(
+                    f"Owned process exited during instance probe ({process.returncode})"
+                )
         try:
             with http.open(base + "/api/evaluation-instance", timeout=4) as response:
                 actual = json.load(response)
         except (OSError, ValueError) as exc:
             last = str(exc)
-            time.sleep(.25)
+            time.sleep(0.25)
             continue
         if actual != {"instance": instance, "pid": int((home / "server.pid").read_text())}:
             raise RuntimeError("Loopback instance mismatch")
@@ -651,6 +842,7 @@ def warm_pages(base, fixture, routes=None, *, login_timeout=15):
     # Compile the cold dev routes before measuring interactive hydration. Use
     # a disposable native cookie jar; Playwright still signs in from scratch.
     web = build_opener(ProxyHandler({}), NoRedirect(), HTTPCookieProcessor(CookieJar()))
+
     def get(route):
         with web.open(base + route, timeout=180) as response:
             if response.geturl() != base + route or response.status != 200:
@@ -660,7 +852,9 @@ def warm_pages(base, fixture, routes=None, *, login_timeout=15):
     get("/login")
     user = fixture["alice"]
     credentials = json.dumps({k: user[k] for k in ("username", "password")}).encode()
-    request = Request(base + "/api/auth/login", data=credentials, headers={"Content-Type": "application/json"})
+    request = Request(
+        base + "/api/auth/login", data=credentials, headers={"Content-Type": "application/json"}
+    )
     with web.open(request, timeout=login_timeout) as response:
         if response.status != 200:
             raise RuntimeError("Native login for dev route compilation failed")
@@ -686,8 +880,14 @@ class WorkerGroup(PosixGroup):
     def __init__(self, argv, env, log, cwd, hold):
         with log.open("wb") as out:
             self.process = subprocess.Popen(
-                list(map(str, argv)), cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT,
-                stdin=subprocess.PIPE if hold else subprocess.DEVNULL, start_new_session=True)
+                list(map(str, argv)),
+                cwd=cwd,
+                env=env,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.PIPE if hold else subprocess.DEVNULL,
+                start_new_session=True,
+            )
         self.pid = self.process.pid
         self.returncode = None
         self.log = log
@@ -698,7 +898,7 @@ class WorkerGroup(PosixGroup):
         for line in self.log.read_text(errors="replace").splitlines():
             if line.startswith("FIXTURE "):
                 try:
-                    event = json.loads(line[len("FIXTURE "):])
+                    event = json.loads(line[len("FIXTURE ") :])
                 except ValueError:
                     continue
                 if event.get("event") == name:
@@ -737,11 +937,19 @@ class HandoffControls:
         cwd = self.home / ("worker-cwd-" + label)
         cwd.mkdir()
         env = {k: os.environ[k] for k in OS_KEYS if k in os.environ}
-        env.update(PYTHONPATH=str(ROOT), PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1",
-                   AVEN_WORKER_ID=worker_id, AVEN_WORKER_SECRET=self.secrets[worker_id],
-                   AVEN_LISTENER_PORT=str(self.port))
-        argv = ([self.python, "-m", "deeptutor.workers.synthetic_planner"] if real
-                else [self.python, ROOT / "tests/responsibility/handoff_worker_fixture.py"]) + list(args)
+        env.update(
+            PYTHONPATH=str(ROOT),
+            PYTHONUNBUFFERED="1",
+            PYTHONDONTWRITEBYTECODE="1",
+            AVEN_WORKER_ID=worker_id,
+            AVEN_WORKER_SECRET=self.secrets[worker_id],
+            AVEN_LISTENER_PORT=str(self.port),
+        )
+        argv = (
+            [self.python, "-m", "deeptutor.workers.synthetic_planner"]
+            if real
+            else [self.python, ROOT / "tests/responsibility/handoff_worker_fixture.py"]
+        ) + list(args)
         print(json.dumps(dict(worker=label, argv=list(map(str, argv)), cwd=str(cwd))), flush=True)
         worker = WorkerGroup(argv, env, self.evidence / f"worker-{label}.log", cwd, hold=not real)
         worker.label, worker.real, worker.worker_id = label, real, worker_id
@@ -749,11 +957,19 @@ class HandoffControls:
         return worker
 
     def poll(self):
-        armed = lambda name: (self.home / name).exists()
+        def armed(name):
+            return (self.home / name).exists()
+
         if armed("handoff-start-a") and "start-a" not in self.pending:
             self.runs += 1
-            started = self.launch(f"a{self.runs}", "w_alpha", False, "--once", "--hold-after-checkpoint", "1")
-            self.pending["start-a"] = (time.monotonic(), started, lambda w=started: bool(w.events("held")))
+            started = self.launch(
+                f"a{self.runs}", "w_alpha", False, "--once", "--hold-after-checkpoint", "1"
+            )
+            self.pending["start-a"] = (
+                time.monotonic(),
+                started,
+                lambda w=started: bool(w.events("held")),
+            )
         if armed("handoff-kill-a"):
             victim = next(w for w in reversed(self.workers) if w.label.startswith("a"))
             print("SIGKILL of worker", victim.label, "group", victim.pid, flush=True)
@@ -770,8 +986,10 @@ class HandoffControls:
                 (self.home / ("handoff-" + key)).unlink()
                 del self.pending[key]
             elif waiting.poll() is not None or time.monotonic() - since > self.ACK_TIMEOUT:
-                raise RuntimeError(f"Worker {waiting.label} did not reach its acknowledged state ({key}); "
-                                   f"exit {waiting.returncode}, inspect {waiting.log}")
+                raise RuntimeError(
+                    f"Worker {waiting.label} did not reach its acknowledged state ({key}); "
+                    f"exit {waiting.returncode}, inspect {waiting.log}"
+                )
 
     def verify(self):
         """Every real worker exited 0 with no guard denial; every killed worker died by SIGKILL."""
@@ -779,13 +997,26 @@ class HandoffControls:
             if worker.real:
                 code = worker.wait(60)
                 text = worker.log.read_text(errors="replace")
-                print("Worker", worker.label, worker.worker_id, "exit", code, "guard denials",
-                      text.count("aven-worker-guard: denied"), flush=True)
+                print(
+                    "Worker",
+                    worker.label,
+                    worker.worker_id,
+                    "exit",
+                    code,
+                    "guard denials",
+                    text.count("aven-worker-guard: denied"),
+                    flush=True,
+                )
                 if code != 0 or "aven-worker-guard: denied" in text:
-                    raise RuntimeError(f"Worker {worker.label} failed ({code}); inspect {worker.log}")
+                    raise RuntimeError(
+                        f"Worker {worker.label} failed ({code}); inspect {worker.log}"
+                    )
             elif worker.kill(worker.label) != -signal.SIGKILL:
                 raise RuntimeError(f"Fixture worker {worker.label} was not killed by SIGKILL")
-        if self.pending or any((self.home / f"handoff-{k}").exists() for k in ("start-a", "kill-a", "start-b", "start-c")):
+        if self.pending or any(
+            (self.home / f"handoff-{k}").exists()
+            for k in ("start-a", "kill-a", "start-b", "start-c")
+        ):
             raise RuntimeError("Unacknowledged handoff signal")
 
     def close(self):
@@ -822,10 +1053,19 @@ class EffectsControls:
             cwd = self.home / (label + "-cwd")
             cwd.mkdir()
             excluded = {"USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMPDIR"}
-            env = {key: os.environ[key] for key in OS_KEYS if key in os.environ and key.upper() not in excluded}
-            env.update(PYTHONPATH=str(ROOT), PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1",
-                AVEN_WORKER_ID=worker_id, AVEN_WORKER_SECRET=self.fixture["workers"][worker_id],
-                AVEN_LISTENER_PORT=str(self.fixture["listener_port"]))
+            env = {
+                key: os.environ[key]
+                for key in OS_KEYS
+                if key in os.environ and key.upper() not in excluded
+            }
+            env.update(
+                PYTHONPATH=str(ROOT),
+                PYTHONUNBUFFERED="1",
+                PYTHONDONTWRITEBYTECODE="1",
+                AVEN_WORKER_ID=worker_id,
+                AVEN_WORKER_SECRET=self.fixture["workers"][worker_id],
+                AVEN_LISTENER_PORT=str(self.fixture["listener_port"]),
+            )
             log = self.evidence / (label + ".log")
             marker = self.home / (".active-tree-" + label)
             marker.touch(exist_ok=False)
@@ -883,22 +1123,38 @@ class U2Controls:
 
     def start(self):
         fixture = json.loads((self.home / "handoff-fixture.json").read_text())
-        workers = {worker: secret for worker, secret in fixture["workers"].items() if worker.startswith("w_u2-")}
+        workers = {
+            worker: secret
+            for worker, secret in fixture["workers"].items()
+            if worker.startswith("w_u2-")
+        }
         if set(workers) != {"w_u2-learning", "w_u2-access", "w_u2-synthesis", "w_u2-challenge"}:
             raise RuntimeError("Wrong U2 specialist registrations")
         excluded = {"USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMPDIR"}
-        base_env = {key: os.environ[key] for key in OS_KEYS if key in os.environ and key not in excluded}
-        base_env.update(PYTHONPATH=str(ROOT), PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1",
-                        AVEN_LISTENER_PORT=str(fixture["listener_port"]))
+        base_env = {
+            key: os.environ[key] for key in OS_KEYS if key in os.environ and key not in excluded
+        }
+        base_env.update(
+            PYTHONPATH=str(ROOT),
+            PYTHONUNBUFFERED="1",
+            PYTHONDONTWRITEBYTECODE="1",
+            AVEN_LISTENER_PORT=str(fixture["listener_port"]),
+        )
         for worker, secret in workers.items():
             label = "u2-worker-" + worker
             cwd = self.home / (label + "-cwd")
             cwd.mkdir()
             worker_env = dict(base_env, AVEN_WORKER_ID=worker, AVEN_WORKER_SECRET=secret)
-            process, _ = self.scope.enter_context(process_tree(
-                [self.python, "-m", "deeptutor.workers.synthetic_u2"], worker_env,
-                self.home / (label + ".log"), label, cwd, ownership_home=self.home,
-            ))
+            process, _ = self.scope.enter_context(
+                process_tree(
+                    [self.python, "-m", "deeptutor.workers.synthetic_u2"],
+                    worker_env,
+                    self.home / (label + ".log"),
+                    label,
+                    cwd,
+                    ownership_home=self.home,
+                )
+            )
             self.processes[worker] = (process, cwd)
         if len({process.pid for process, _ in self.processes.values()}) != len(workers):
             raise RuntimeError("U2 specialists did not start in separate processes")
@@ -907,21 +1163,33 @@ class U2Controls:
         for worker, (process, _) in self.processes.items():
             code = process.poll()
             if code is not None:
-                raise RuntimeError(f"U2 specialist {worker} exited before controlled teardown ({code})")
+                raise RuntimeError(
+                    f"U2 specialist {worker} exited before controlled teardown ({code})"
+                )
 
     def record(self, boundary, generation=None):
-        event = dict(boundary=boundary, workers={worker: process.pid for worker, (process, _) in self.processes.items()})
+        event = dict(
+            boundary=boundary,
+            workers={worker: process.pid for worker, (process, _) in self.processes.items()},
+        )
         if generation is not None:
             self.poll()
-            event.update(generation=generation, owner_pid=int((self.home / "server.pid").read_text()))
+            event.update(
+                generation=generation, owner_pid=int((self.home / "server.pid").read_text())
+            )
         with (self.home / "u2-worker-processes.jsonl").open("a", encoding="utf-8") as output:
             output.write(json.dumps(event) + "\n")
         self.boundaries.append((boundary, generation))
 
     def verify(self):
         self.poll()
-        if self.boundaries != [("started", 1), ("before_restart", 1), ("after_restart", 2),
-                               ("before_restart", 2), ("after_restart", 3)]:
+        if self.boundaries != [
+            ("started", 1),
+            ("before_restart", 1),
+            ("after_restart", 2),
+            ("before_restart", 2),
+            ("after_restart", 3),
+        ]:
             raise RuntimeError("Missing specialist liveness checks across both backend restarts")
         if any(any(cwd.iterdir()) for _, cwd in self.processes.values()):
             raise RuntimeError("A U2 specialist changed its empty working directory")
@@ -933,8 +1201,23 @@ class U2Controls:
         self.record("reaped")
 
 
-def browser(python, env, home, companion=False, handoff=False, accounting=False, effects=False, u2=False, *,
-            n6=False, n7=False, n8=False, continuity=False, companion_dev=False, packaged_browser=False):
+def browser(
+    python,
+    env,
+    home,
+    companion=False,
+    handoff=False,
+    accounting=False,
+    effects=False,
+    u2=False,
+    *,
+    n6=False,
+    n7=False,
+    n8=False,
+    continuity=False,
+    companion_dev=False,
+    packaged_browser=False,
+):
     browser_cache = None
     packaged = packaged_browser or (companion and not companion_dev)
     n7 = n7 or n8
@@ -950,25 +1233,46 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             appdata = private_profile / "AppData"
             (appdata / "Roaming").mkdir(parents=True)
             (appdata / "Local").mkdir()
-            env = dict(env, USERPROFILE=str(private_profile), APPDATA=str(appdata / "Roaming"),
-                       LOCALAPPDATA=str(appdata / "Local"))
+            env = dict(
+                env,
+                USERPROFILE=str(private_profile),
+                APPDATA=str(appdata / "Roaming"),
+                LOCALAPPDATA=str(appdata / "Local"),
+            )
     if u2:
         handoff = accounting = effects = True
     if effects and os.name != "nt" and not sys.platform.startswith("linux"):
-        print(f"effects-browser: NOT RUN: owned process trees require Windows or Linux (host {sys.platform})", flush=True)
+        print(
+            f"effects-browser: NOT RUN: owned process trees require Windows or Linux (host {sys.platform})",
+            flush=True,
+        )
         raise SystemExit(2)
     reject_dotenv()
     if env.get("PW_CHROMIUM_PATH") and not os.path.isfile(env["PW_CHROMIUM_PATH"]):
         raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
     # Only the explicit opt-in phase starts the separate companion fixture mode.
     fixture_args = ["--mode", "companion"] if companion else []
-    projects = (("native-continuity",) if continuity else
-                ("n8-desktop", "n8-mobile") if n8 else ("n7-desktop", "n7-mobile") if n7 else
-                ("n6-desktop", "n6-mobile") if n6 else
-                ("u2-desktop", "u2-mobile") if u2 else
-                ("effects-desktop", "effects-mobile") if effects else
-                COMPANION_PROJECTS if companion else ACCOUNTING_PROJECTS if accounting else
-                HANDOFF_PROJECTS if handoff else ("responsibilities-desktop", "responsibilities-mobile"))
+    projects = (
+        ("native-continuity",)
+        if continuity
+        else ("n8-desktop", "n8-mobile")
+        if n8
+        else ("n7-desktop", "n7-mobile")
+        if n7
+        else ("n6-desktop", "n6-mobile")
+        if n6
+        else ("u2-desktop", "u2-mobile")
+        if u2
+        else ("effects-desktop", "effects-mobile")
+        if effects
+        else COMPANION_PROJECTS
+        if companion
+        else ACCOUNTING_PROJECTS
+        if accounting
+        else HANDOFF_PROJECTS
+        if handoff
+        else ("responsibilities-desktop", "responsibilities-mobile")
+    )
     evidence = Path(tempfile.mkdtemp(prefix="aven-browser-evidence-")).resolve()
     print("Retained browser evidence", evidence, flush=True)
     backend_port, frontend_port = port(), port()
@@ -999,11 +1303,18 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
     frontend_base = f"http://127.0.0.1:{frontend_port}"
     settings = home / "data/user/settings"
     settings.mkdir(parents=True)
-    (settings / "system.json").write_text(json.dumps(dict(
-        responsibility_lifecycle=dict(mode="evaluation", profile="evaluation-v1"),
-        version_check_enabled=False, backend_port=backend_port, backend_workers=1,
-        frontend_port=frontend_port, next_public_api_base=backend_base,
-    )))
+    (settings / "system.json").write_text(
+        json.dumps(
+            dict(
+                responsibility_lifecycle=dict(mode="evaluation", profile="evaluation-v1"),
+                version_check_enabled=False,
+                backend_port=backend_port,
+                backend_workers=1,
+                frontend_port=frontend_port,
+                next_public_api_base=backend_base,
+            )
+        )
+    )
     (settings / "auth.json").write_text(json.dumps({"enabled": True, "cookie_secure": False}))
     run([python, APP, "bootstrap", *bootstrap_args], env)
     fixture = json.loads((home / "browser-fixture.json").read_text())
@@ -1019,27 +1330,42 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
     def start():
         nonlocal generation
         generation += 1
-        return backend_scope.enter_context(backend_generation(
-            python, env, home, backend_port, backend_base, fixture["instance"],
-            evidence / f"backend-{generation}.log", serve_args,
-        ))
+        return backend_scope.enter_context(
+            backend_generation(
+                python,
+                env,
+                home,
+                backend_port,
+                backend_base,
+                fixture["instance"],
+                evidence / f"backend-{generation}.log",
+                serve_args,
+            )
+        )
 
     with ExitStack() as stack:
         project, overrides = stack.enter_context(next_inputs(env, evidence))
         if effects:
+
             def retain_effects_evidence():
                 # Runs after every backend/worker closes, including failed
                 # assertions. Operator bindings and native credentials stay out.
-                files = ("effects-worker-observations.jsonl", "effects-receiver-state.json",
-                    "effects-receiver-observations.json", "data/system/aven-effects/receiver.jsonl",
-                    "data/system/aven/responsibilities.sqlite3", "data/system/aven/responsibilities.sqlite3-wal",
-                    "data/system/aven/responsibilities.sqlite3-shm")
+                files = (
+                    "effects-worker-observations.jsonl",
+                    "effects-receiver-state.json",
+                    "effects-receiver-observations.json",
+                    "data/system/aven-effects/receiver.jsonl",
+                    "data/system/aven/responsibilities.sqlite3",
+                    "data/system/aven/responsibilities.sqlite3-wal",
+                    "data/system/aven/responsibilities.sqlite3-shm",
+                )
                 if u2:
                     files += ("u2-worker-processes.jsonl", "u2-worker-observations.jsonl")
                 for relative in files:
                     source = home / relative
                     if source.is_file():
                         shutil.copyfile(source, evidence / source.name)
+
             stack.callback(retain_effects_evidence)
         stack.callback(backend_scope.close)
         backend = start()
@@ -1047,10 +1373,16 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         occurrence_preparer = None
         if handoff and not u2:
             # Registered before the web processes so workers are always reaped first.
-            controls = EffectsControls(python, home, evidence) if effects else HandoffControls(python, home, evidence)
+            controls = (
+                EffectsControls(python, home, evidence)
+                if effects
+                else HandoffControls(python, home, evidence)
+            )
             stack.callback(controls.close)
         if n6 and not n7:
-            occurrence_preparer = EffectsControls(python, home, evidence, signal_pattern="effects-start-n6-desktop")
+            occurrence_preparer = EffectsControls(
+                python, home, evidence, signal_pattern="effects-start-n6-desktop"
+            )
             stack.callback(occurrence_preparer.close)
         if json.loads(marker.read_text()) != {**original, "initialization": "ready"}:
             raise RuntimeError("Owner changed the declared profile or failed to initialize")
@@ -1060,9 +1392,14 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         # companion routes (/chat, /settings, /memory) exceed 1536 MiB in webpack.
         heap = 3072 if companion or packaged else 1536
         print(f"Next {'packaged' if packaged else 'development'} heap cap: {heap} MiB", flush=True)
-        next_env = dict(env, **overrides, NODE_OPTIONS=f"--max-old-space-size={heap}",
-                        DEEPTUTOR_API_BASE_URL=backend_base,
-                        NEXT_PUBLIC_API_BASE=backend_base, BACKEND_PORT=str(backend_port))
+        next_env = dict(
+            env,
+            **overrides,
+            NODE_OPTIONS=f"--max-old-space-size={heap}",
+            DEEPTUTOR_API_BASE_URL=backend_base,
+            NEXT_PUBLIC_API_BASE=backend_base,
+            BACKEND_PORT=str(backend_port),
+        )
         if packaged or companion or effects or continuity:
             # Supply local fallbacks to the production font loader. Development
             # already uses local fallbacks when the mock table is empty.
@@ -1070,37 +1407,58 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
             responses = {}
             if packaged:
                 responses = {
-                    "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap":
-                        "@font-face { font-family: 'Geist'; src: local('Arial'); }",
-                    "https://fonts.googleapis.com/css2?family=Lora:wght@400..700&display=swap":
-                        "@font-face { font-family: 'Lora'; src: local('Georgia'); }",
+                    "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap": "@font-face { font-family: 'Geist'; src: local('Arial'); }",
+                    "https://fonts.googleapis.com/css2?family=Lora:wght@400..700&display=swap": "@font-face { font-family: 'Lora'; src: local('Georgia'); }",
                 }
-            offline_fonts.write_text(f"module.exports = {json.dumps(responses)};\n", encoding="utf-8")
+            offline_fonts.write_text(
+                f"module.exports = {json.dumps(responses)};\n", encoding="utf-8"
+            )
             next_env["NEXT_FONT_GOOGLE_MOCKED_RESPONSES"] = str(offline_fonts)
         if packaged:
             build_log = evidence / "next-build.log"
-            with process_tree([node_binary(), "scripts/build.mjs"], next_env, build_log,
-                              "next-build", project) as (build, _):
+            with process_tree(
+                [node_binary(), "scripts/build.mjs"], next_env, build_log, "next-build", project
+            ) as (build, _):
                 if build.wait(timeout=900):
                     raise RuntimeError(f"Packaged frontend build failed. Inspect {build_log}")
             dist = project / overrides["DEEPTUTOR_NEXT_DIST_DIR"]
             runtime = dist / "standalone"
-            (evidence / "next-runtime.json").write_text(json.dumps({
-                "mode": "packaged", "build_id": (dist / "BUILD_ID").read_text().strip(),
-                "server_sha256": digest(runtime / "server.js"), "fonts": "local fixture fallbacks",
-            }, indent=2), encoding="utf-8")
+            (evidence / "next-runtime.json").write_text(
+                json.dumps(
+                    {
+                        "mode": "packaged",
+                        "build_id": (dist / "BUILD_ID").read_text().strip(),
+                        "server_sha256": digest(runtime / "server.js"),
+                        "fonts": "local fixture fallbacks",
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
             # The native launcher carries this fixture's enabled auth.json
             # setting into the standalone frontend's document proxy.
-            frontend_env = dict(next_env, HOSTNAME="127.0.0.1", PORT=str(frontend_port),
-                                DEEPTUTOR_AUTH_ENABLED="true")
+            frontend_env = dict(
+                next_env,
+                HOSTNAME="127.0.0.1",
+                PORT=str(frontend_port),
+                DEEPTUTOR_AUTH_ENABLED="true",
+            )
             frontend_cmd = [node_binary(), "server.js"]
         else:
             runtime = project
             frontend_env = next_env
-            frontend_cmd = [node_binary(), "scripts/dev.mjs", "--webpack", "--hostname", "127.0.0.1",
-                            "--port", frontend_port]
-        frontend, _ = stack.enter_context(process_tree(frontend_cmd, frontend_env, evidence / "next.log",
-                                                       "next", runtime))
+            frontend_cmd = [
+                node_binary(),
+                "scripts/dev.mjs",
+                "--webpack",
+                "--hostname",
+                "127.0.0.1",
+                "--port",
+                frontend_port,
+            ]
+        frontend, _ = stack.enter_context(
+            process_tree(frontend_cmd, frontend_env, evidence / "next.log", "next", runtime)
+        )
 
         wait_instance(frontend_base, fixture["instance"], backend, home, frontend)
         companion_routes = None
@@ -1117,15 +1475,21 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
                 "/responsibilities?dt_workspace=" + scope,
             ]
         if not packaged:
-            warm_pages(frontend_base, fixture, companion_routes,
-                       login_timeout=60 if companion or n6 or continuity else 15)
+            warm_pages(
+                frontend_base,
+                fixture,
+                companion_routes,
+                login_timeout=60 if companion or n6 or continuity else 15,
+            )
         if u2 and not n8:
             controls = U2Controls(python, home)
             stack.callback(controls.close)
             controls.start()
             controls.record("started", generation)
         result = evidence / "playwright.json"
-        playwright_env = dict({k: v for k, v in env.items() if k != "TMPDIR"}, WEB_BASE_URL=frontend_base)
+        playwright_env = dict(
+            {k: v for k, v in env.items() if k != "TMPDIR"}, WEB_BASE_URL=frontend_base
+        )
         if n7:
             playwright_env["N7_EVALUATION_BACKEND"] = backend_base
         if n8:
@@ -1135,13 +1499,27 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
         if effects:
             playwright_env["NODE_OPTIONS"] = "--max-old-space-size=3072"
         # Invoke the installed Playwright CLI directly: npx must never fetch a package.
-        playwright, _ = stack.enter_context(process_tree([node_binary(), "node_modules/@playwright/test/cli.js", "test",
-                            *(f"--project={name}" for name in projects),
-                            "--workers=1", "--retries=0", "--reporter=json", "--output", evidence / "results"],
-                           # Chromium's profile socket path is limited to 107 bytes, so the browser
-                           # child uses the operating system's default temporary directory.
-                           playwright_env,
-                           result, "playwright", WEB))
+        playwright, _ = stack.enter_context(
+            process_tree(
+                [
+                    node_binary(),
+                    "node_modules/@playwright/test/cli.js",
+                    "test",
+                    *(f"--project={name}" for name in projects),
+                    "--workers=1",
+                    "--retries=0",
+                    "--reporter=json",
+                    "--output",
+                    evidence / "results",
+                ],
+                # Chromium's profile socket path is limited to 107 bytes, so the browser
+                # child uses the operating system's default temporary directory.
+                playwright_env,
+                result,
+                "playwright",
+                WEB,
+            )
+        )
 
         while playwright.poll() is None:
             if restart.exists():
@@ -1163,7 +1541,7 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
                 occurrence_preparer.poll()
             if backend.poll() is not None or frontend.poll() is not None:
                 raise RuntimeError("Owned browser service exited unexpectedly")
-            time.sleep(.15)
+            time.sleep(0.15)
         report = json.loads(result.read_text(encoding="utf-8"))
         stats = report["stats"]
         print("Playwright", stats, "ready marker SHA256", ready, flush=True)
@@ -1175,15 +1553,22 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
                         for outcome in case["results"]:
                             for line in outcome.get("stdout", []):
                                 if line.get("text", "").startswith("COMPANION_COUNTS "):
-                                    yield case["projectName"], json.loads(line["text"][len("COMPANION_COUNTS "):])
+                                    yield (
+                                        case["projectName"],
+                                        json.loads(line["text"][len("COMPANION_COUNTS ") :]),
+                                    )
                 for child in suite.get("suites", []):
                     yield from counters(child)
+
             for top in report["suites"]:
                 for name, values in counters(top):
                     print("Companion counters", name, json.dumps(values), flush=True)
         required_journeys = 1 if continuity else 2
-        if (playwright.returncode or stats["expected"] != required_journeys
-                or any(stats[k] for k in ("flaky", "skipped", "unexpected"))):
+        if (
+            playwright.returncode
+            or stats["expected"] != required_journeys
+            or any(stats[k] for k in ("flaky", "skipped", "unexpected"))
+        ):
             raise RuntimeError(f"Browser acceptance failed. Inspect {result}")
         if controls:
             controls.verify()
@@ -1193,46 +1578,81 @@ def browser(python, env, home, companion=False, handoff=False, accounting=False,
                 raise RuntimeError("N6 must run exactly one explicitly requested fake preparer")
     if effects:
         level = 8 if n8 else 7 if n7 else 6 if n6 else 5 if u2 else 4
-        if any(f"Effects store (level {level}) bound" not in log.read_text(errors="replace")
-               for log in evidence.glob("backend-*.log")):
-            raise RuntimeError(f"A backend did not bind a level {level} effects store. Inspect {evidence}")
+        if any(
+            f"Effects store (level {level}) bound" not in log.read_text(errors="replace")
+            for log in evidence.glob("backend-*.log")
+        ):
+            raise RuntimeError(
+                f"A backend did not bind a level {level} effects store. Inspect {evidence}"
+            )
         for name in ("effects-receiver-state.json", "effects-receiver-observations.json"):
             if (home / name).exists():
                 shutil.copyfile(home / name, evidence / name)
         if n6 and not n7:
-            operations = json.loads((home / "effects-receiver-state.json").read_text())["operations"]
-            if (generation != 3 or len(operations) != 1 or operations[0]["account_id"] != fixture["alice"]["uid"]
-                    or operations[0]["invocations"] != 1 or operations[0]["committed_effects"] != 1):
-                raise RuntimeError(f"N6 must restart on both devices and invoke one explicitly approved fake effect. Inspect {evidence}")
+            operations = json.loads((home / "effects-receiver-state.json").read_text())[
+                "operations"
+            ]
+            if (
+                generation != 3
+                or len(operations) != 1
+                or operations[0]["account_id"] != fixture["alice"]["uid"]
+                or operations[0]["invocations"] != 1
+                or operations[0]["committed_effects"] != 1
+            ):
+                raise RuntimeError(
+                    f"N6 must restart on both devices and invoke one explicitly approved fake effect. Inspect {evidence}"
+                )
         elif u2:
-            if generation != 3 or json.loads((home / "effects-receiver-state.json").read_text())["operations"]:
-                raise RuntimeError(f"U2 must restart on both devices and never use the effects receiver. Inspect {evidence}")
-        print(f"Confirmed level {level} store; stronger Linux isolation/power-loss: NOT RUN", flush=True)
+            if (
+                generation != 3
+                or json.loads((home / "effects-receiver-state.json").read_text())["operations"]
+            ):
+                raise RuntimeError(
+                    f"U2 must restart on both devices and never use the effects receiver. Inspect {evidence}"
+                )
+        print(
+            f"Confirmed level {level} store; stronger Linux isolation/power-loss: NOT RUN",
+            flush=True,
+        )
         if n8 and any((home / "data/system/aven-computer/work").iterdir()):
             raise RuntimeError("N8 sandbox cleanup is incomplete")
     elif accounting:
         # The same real workers and signals as the handoff scenario; the store must really be level 3.
-        if "Accounting store (level 3) bound" not in (evidence / "backend-1.log").read_text(errors="replace"):
-            raise RuntimeError(f"The backend did not bind a level 3 accounting store. Inspect {evidence}")
+        if "Accounting store (level 3) bound" not in (evidence / "backend-1.log").read_text(
+            errors="replace"
+        ):
+            raise RuntimeError(
+                f"The backend did not bind a level 3 accounting store. Inspect {evidence}"
+            )
         print("Confirmed level 3 accounting store", flush=True)
     if handoff:
         # The owner has exited: its summary is the final word on outbound sockets,
         # owner-side process creation and the listener/owner shutdown order.
         summary = json.loads((home / "handoff-fixture-summary.json").read_text())
-        shutil.copyfile(home / "handoff-fixture-summary.json", evidence / "handoff-fixture-summary.json")
+        shutil.copyfile(
+            home / "handoff-fixture-summary.json", evidence / "handoff-fixture-summary.json"
+        )
         print("Handoff fixture summary", summary, flush=True)
-        if (summary["outbound_attempts"] or summary["process_actions"]
-                or summary["listener"] != ["127.0.0.1", listener_port]
-                or summary["lifecycle"] != ["listener_started", "listener_closed", "owner_closed"]):
+        if (
+            summary["outbound_attempts"]
+            or summary["process_actions"]
+            or summary["listener"] != ["127.0.0.1", listener_port]
+            or summary["lifecycle"] != ["listener_started", "listener_closed", "owner_closed"]
+        ):
             raise RuntimeError(f"Handoff fixture summary rejected. Inspect {evidence}")
     if companion:
         # The fixture process has exited: its own summary is the final word on
         # outbound attempts, the restored scoped patches and the engine leaf.
         summary = json.loads((home / "companion-fixture-summary.json").read_text())
-        shutil.copyfile(home / "companion-fixture-summary.json", evidence / "companion-fixture-summary.json")
+        shutil.copyfile(
+            home / "companion-fixture-summary.json", evidence / "companion-fixture-summary.json"
+        )
         print("Companion fixture summary", summary, flush=True)
-        if (summary["outbound_attempts"] or summary["patches_restored"] is not True
-                or summary["engine_turns"] != COMPANION_TURNS_PER_PROJECT * len(projects)):
+        if (
+            summary["outbound_attempts"]
+            or summary["patches_restored"] is not True
+            or summary["engine_turns"] != COMPANION_TURNS_PER_PROJECT * len(projects)
+        ):
             raise RuntimeError(f"Companion fixture summary rejected. Inspect {evidence}")
 
 
@@ -1244,14 +1664,20 @@ def unprivileged_probe(python, env):
 
     Records `run: passed`, `run: failed` (the phase fails) or `not run: <reason>`.
     """
-    output = subprocess.run([python, "tests/responsibility/test_handoff_process.py", "unprivileged-probe"],
-                            cwd=ROOT, env=env, capture_output=True, text=True, timeout=600)
+    output = subprocess.run(
+        [python, "tests/responsibility/test_handoff_process.py", "unprivileged-probe"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
     lines = [line for line in output.stdout.splitlines() if line.startswith("UNPRIVILEGED_PROBE ")]
     if output.returncode or len(lines) != 1:
         print(output.stdout[-4000:], output.stderr[-4000:], flush=True)
         print("Unprivileged probe: run: failed (harness error)", flush=True)
         raise RuntimeError("Unprivileged probe failed to run")
-    result = json.loads(lines[0][len("UNPRIVILEGED_PROBE "):])
+    result = json.loads(lines[0][len("UNPRIVILEGED_PROBE ") :])
     detail = json.dumps({k: v for k, v in result.items() if k != "status"})
     if result["status"] == "not run":
         print(f"Unprivileged probe: not run: {result['reason']}", flush=True)
@@ -1267,13 +1693,27 @@ def handoff(phase, python, env):
     """Slice 2 groups (plan section 9): junit and fail-on-skip as every other phase."""
     base = "tests/responsibility/"
     if phase == "handoff-model":
-        tests(python, env, base + "test_handoff_domain.py", base + "test_handoff_wire.py",
-              base + "test_planner_worker.py", "--confcutdir=" + base)
-        tests(python, env, "tests/architecture/test_import_boundaries.py", "--confcutdir=tests/architecture")
+        tests(
+            python,
+            env,
+            base + "test_handoff_domain.py",
+            base + "test_handoff_wire.py",
+            base + "test_planner_worker.py",
+            "--confcutdir=" + base,
+        )
+        tests(
+            python,
+            env,
+            "tests/architecture/test_import_boundaries.py",
+            "--confcutdir=tests/architecture",
+        )
         return
     if phase == "handoff-process" and not sys.platform.startswith("linux"):
         # Kill evidence (SIGKILL, process groups) is Linux evidence only; never a pass elsewhere.
-        print(f"handoff-process: NOT RUN: kill evidence requires Linux (host {sys.platform})", flush=True)
+        print(
+            f"handoff-process: NOT RUN: kill evidence requires Linux (host {sys.platform})",
+            flush=True,
+        )
         raise SystemExit(2)
     preflight(python, env)
     if phase == "handoff-storage":
@@ -1282,8 +1722,13 @@ def handoff(phase, python, env):
         names = ["listener", "http", "compat"]
     else:
         names = ["process"]
-    tests(python, env, *(base + "test_handoff_" + n + ".py" for n in names),
-          "--confcutdir=" + base, "--require-qualified-storage")
+    tests(
+        python,
+        env,
+        *(base + "test_handoff_" + n + ".py" for n in names),
+        "--confcutdir=" + base,
+        "--require-qualified-storage",
+    )
     if phase == "handoff-http":
         tests(python, env, "tests/api/test_canonical_route_surface.py", "--confcutdir=tests/api")
     if phase == "handoff-process":
@@ -1305,36 +1750,64 @@ def accounting(phase, python, env):
     base = "tests/responsibility/"
     if phase == "accounting-process" and not sys.platform.startswith("linux"):
         # Kill evidence (SIGKILL, process groups) is Linux evidence only; never a pass elsewhere.
-        print(f"accounting-process: NOT RUN: kill evidence requires Linux (host {sys.platform})", flush=True)
+        print(
+            f"accounting-process: NOT RUN: kill evidence requires Linux (host {sys.platform})",
+            flush=True,
+        )
         raise SystemExit(2)
     preflight(python, env)
     if phase == "accounting":
         names = ["domain", "ledger", "owner", "wire", "http"]
     else:
         names = ["process"]
-    tests(python, env, *(base + "test_accounting_" + n + ".py" for n in names),
-          "--confcutdir=" + base, "--require-qualified-storage")
+    tests(
+        python,
+        env,
+        *(base + "test_accounting_" + n + ".py" for n in names),
+        "--confcutdir=" + base,
+        "--require-qualified-storage",
+    )
     if phase == "accounting-process":
         with fresh_home() as home:
-            print("Phase accounting-process: level 2 store, Slice 2 handoff-process group", flush=True)
+            print(
+                "Phase accounting-process: level 2 store, Slice 2 handoff-process group", flush=True
+            )
             handoff("handoff-process", python, environment(home))
 
 
 def effects(phase, python, env):
     """N4 portable native groups; earlier Linux-only phases retain their meanings."""
     if phase == "effects-process" and os.name != "nt" and not sys.platform.startswith("linux"):
-        print(f"effects-process: NOT RUN: owned process trees require Windows or Linux (host {sys.platform})", flush=True)
+        print(
+            f"effects-process: NOT RUN: owned process trees require Windows or Linux (host {sys.platform})",
+            flush=True,
+        )
         raise SystemExit(2)
     preflight(python, env)
     base = "tests/responsibility/"
-    names = (["domain", "ledger", "owner", "http", "worker", "import_boundary"] if phase == "effects" else ["process"])
-    evidence = Path(tempfile.mkdtemp(prefix="aven-effects-process-report-")).resolve() if phase == "effects-process" else None
+    names = (
+        ["domain", "ledger", "owner", "http", "worker", "import_boundary"]
+        if phase == "effects"
+        else ["process"]
+    )
+    evidence = (
+        Path(tempfile.mkdtemp(prefix="aven-effects-process-report-")).resolve()
+        if phase == "effects-process"
+        else None
+    )
     if evidence:
         print("Retained effects process report", evidence, flush=True)
     try:
-        tests(python, env, *(base + "test_effects_" + name + ".py" for name in names),
-              *([base + "test_fake_effect_receiver.py"] if phase == "effects" else []),
-              "--confcutdir=" + base, "--require-qualified-storage", "-p", "no:cacheprovider")
+        tests(
+            python,
+            env,
+            *(base + "test_effects_" + name + ".py" for name in names),
+            *([base + "test_fake_effect_receiver.py"] if phase == "effects" else []),
+            "--confcutdir=" + base,
+            "--require-qualified-storage",
+            "-p",
+            "no:cacheprovider",
+        )
     finally:
         # Keep failed assertions as well as passes before fresh_home removes
         # its temporary phase files. Never infer a pass from a missing report.
@@ -1343,10 +1816,16 @@ def effects(phase, python, env):
             if len(reports) == 1:
                 shutil.copyfile(reports[0], evidence / "pytest.xml")
     if phase == "effects-process":
-        print("effects-process: Windows kernel-job/native process evidence executed" if os.name == "nt" else
-              "effects-process: native process-group evidence executed", flush=True)
-        print("effects-process: NOT RUN: stronger Linux hostile-worker OS isolation; hardware power-loss/restore",
-              flush=True)
+        print(
+            "effects-process: Windows kernel-job/native process evidence executed"
+            if os.name == "nt"
+            else "effects-process: native process-group evidence executed",
+            flush=True,
+        )
+        print(
+            "effects-process: NOT RUN: stronger Linux hostile-worker OS isolation; hardware power-loss/restore",
+            flush=True,
+        )
 
 
 def qualified_interpreter(path):
@@ -1372,17 +1851,43 @@ def windows_fixture_browser(env):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--phase", choices=["model", "storage", "http", "contracts", "browser", "companion-browser",
-                                       "handoff-browser", "accounting-browser", *HANDOFF_PHASES, "handoff",
-                                       *ACCOUNTING_PHASES, *EFFECTS_PHASES, "effects-browser", "u2-browser", "n6-browser",
-                                       "n7-browser", "n8-native", "n8-browser", "continuity-browser"],
-                   required=True)
+    p.add_argument(
+        "--phase",
+        choices=[
+            "model",
+            "storage",
+            "http",
+            "contracts",
+            "browser",
+            "companion-browser",
+            "handoff-browser",
+            "accounting-browser",
+            *HANDOFF_PHASES,
+            "handoff",
+            *ACCOUNTING_PHASES,
+            *EFFECTS_PHASES,
+            "effects-browser",
+            "u2-browser",
+            "n6-browser",
+            "n7-browser",
+            "n8-native",
+            "n8-browser",
+            "continuity-browser",
+        ],
+        required=True,
+    )
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
     p.add_argument("--check", action="store_true")
-    p.add_argument("--companion-dev", action="store_true",
-                   help="Use Next development mode instead of the packaged companion browser runtime")
-    p.add_argument("--packaged-browser", action="store_true",
-                   help="Use the packaged frontend in the n6-browser phase")
+    p.add_argument(
+        "--companion-dev",
+        action="store_true",
+        help="Use Next development mode instead of the packaged companion browser runtime",
+    )
+    p.add_argument(
+        "--packaged-browser",
+        action="store_true",
+        help="Use the packaged frontend in the n6-browser phase",
+    )
     a = p.parse_args()
     if a.check and a.phase != "contracts":
         p.error("--check applies to the contracts phase")
@@ -1393,7 +1898,7 @@ def main():
     python = qualified_interpreter(a.qualified_python)
     if a.phase == "handoff" or a.phase in HANDOFF_PHASES:
         # `handoff` runs every Slice 2 group in order, each in its own fresh home.
-        for phase in (HANDOFF_PHASES if a.phase == "handoff" else (a.phase,)):
+        for phase in HANDOFF_PHASES if a.phase == "handoff" else (a.phase,):
             with fresh_home() as home:
                 print("Phase", phase, flush=True)
                 handoff(phase, python, environment(home))
@@ -1412,32 +1917,70 @@ def main():
         env = environment(home)
         if a.phase.startswith("n8-"):
             env["N8_TEST_CHROMIUM"] = windows_fixture_browser(env)
-        if a.phase in ("storage", "http", "browser", "companion-browser", "handoff-browser", "accounting-browser",
-                       "effects-browser", "u2-browser", "n6-browser", "n7-browser", "n8-native", "n8-browser",
-                       "continuity-browser"):
+        if a.phase in (
+            "storage",
+            "http",
+            "browser",
+            "companion-browser",
+            "handoff-browser",
+            "accounting-browser",
+            "effects-browser",
+            "u2-browser",
+            "n6-browser",
+            "n7-browser",
+            "n8-native",
+            "n8-browser",
+            "continuity-browser",
+        ):
             preflight(python, env)
         base = "tests/responsibility/"
         if a.phase == "model":
-            tests(python, env, base + "test_lifecycle.py", base + "test_runtime_profile.py",
-                  "--confcutdir=" + base, "-k", "not fresh_marker_cannot_reuse_consumed_authority and not real_profile_after_write_expiry")
-            tests(python, env, "tests/architecture/test_import_boundaries.py", "--confcutdir=tests/architecture")
+            tests(
+                python,
+                env,
+                base + "test_lifecycle.py",
+                base + "test_runtime_profile.py",
+                "--confcutdir=" + base,
+                "-k",
+                "not fresh_marker_cannot_reuse_consumed_authority and not real_profile_after_write_expiry",
+            )
+            tests(
+                python,
+                env,
+                "tests/architecture/test_import_boundaries.py",
+                "--confcutdir=tests/architecture",
+            )
         elif a.phase in ("storage", "http"):
-            names = (["ledger", "owner", "access", "runtime_profile"] if a.phase == "storage"
-                     else ["http", "stream", "integration"])
-            tests(python, env, *(base + "test_" + n + ".py" for n in names),
-                  "--confcutdir=" + base, "--require-qualified-storage")
+            names = (
+                ["ledger", "owner", "access", "runtime_profile"]
+                if a.phase == "storage"
+                else ["http", "stream", "integration"]
+            )
+            tests(
+                python,
+                env,
+                *(base + "test_" + n + ".py" for n in names),
+                "--confcutdir=" + base,
+                "--require-qualified-storage",
+            )
         elif a.phase == "contracts":
             contracts(python, env, a.check)
         elif a.phase == "handoff-browser":
             if not sys.platform.startswith("linux"):
                 # SIGKILL of a process group is Linux evidence; never a pass elsewhere.
-                print(f"handoff-browser: NOT RUN: kill evidence requires Linux (host {sys.platform})", flush=True)
+                print(
+                    f"handoff-browser: NOT RUN: kill evidence requires Linux (host {sys.platform})",
+                    flush=True,
+                )
                 raise SystemExit(2)
             browser(python, env, home, handoff=True)
         elif a.phase == "accounting-browser":
             if not sys.platform.startswith("linux"):
                 # SIGKILL of a process group is Linux evidence; never a pass elsewhere.
-                print(f"accounting-browser: NOT RUN: kill evidence requires Linux (host {sys.platform})", flush=True)
+                print(
+                    f"accounting-browser: NOT RUN: kill evidence requires Linux (host {sys.platform})",
+                    flush=True,
+                )
                 raise SystemExit(2)
             browser(python, env, home, handoff=True, accounting=True)
         elif a.phase == "effects-browser":
@@ -1449,16 +1992,22 @@ def main():
         elif a.phase == "n7-browser":
             browser(python, env, home, n7=True)
         elif a.phase == "n8-native":
-            tests(python, env, *(base + "test_computer_" + name + ".py" for name in ("sandbox", "store", "http")),
-                  "--confcutdir=" + base, "--require-qualified-storage")
+            tests(
+                python,
+                env,
+                *(base + "test_computer_" + name + ".py" for name in ("sandbox", "store", "http")),
+                "--confcutdir=" + base,
+                "--require-qualified-storage",
+            )
         elif a.phase == "n8-browser":
             browser(python, env, home, n8=True)
         elif a.phase == "continuity-browser":
             browser(python, env, home, continuity=True)
         else:
-            browser(python, env, home, a.phase == "companion-browser", companion_dev=a.companion_dev)
+            browser(
+                python, env, home, a.phase == "companion-browser", companion_dev=a.companion_dev
+            )
 
 
 if __name__ == "__main__":
     main()
-

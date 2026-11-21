@@ -45,7 +45,11 @@ class Subscription:
                 yield COMPUTER_CHANGED
             computer_revision = revision
             revision = batch._artifact_access_revision
-            if revision is not None and revision != artifact_revision and (revision or artifact_revision is not None):
+            if (
+                revision is not None
+                and revision != artifact_revision
+                and (revision or artifact_revision is not None)
+            ):
                 yield ARTIFACT_ACCESS_CHANGED
             artifact_revision = revision
             if not batch.has_more:

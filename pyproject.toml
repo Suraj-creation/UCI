@@ -455,6 +455,8 @@ unfixable = []
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 [tool.ruff.format]
+# This approved plan is referenced by SHA-256 in its approval record.
+exclude = ["spec/egm/persistent-personal-agent/implementation/companion_interaction_plan_2026-11-12.md"]
 # Use double quotes for strings
 quote-style = "double"
 # Indent with spaces

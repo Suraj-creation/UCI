@@ -14,7 +14,12 @@ from pydantic import StringConstraints, model_validator
 
 from .handoff_models import ExactTrue, HandoffParentCut
 from .models import (
-    PROTOCOL_VERSION, NonnegativeInteger, PositiveInteger, StrictModel, UtcTimestamp, UUID4String,
+    PROTOCOL_VERSION,
+    NonnegativeInteger,
+    PositiveInteger,
+    StrictModel,
+    UtcTimestamp,
+    UUID4String,
 )
 
 PAYER_ID_PATTERN = r"^p_[a-z0-9-]{1,32}$"
@@ -24,19 +29,29 @@ PayerID = Annotated[str, StringConstraints(strict=True, pattern=PAYER_ID_PATTERN
 VIEW_UNITS = ("attempts", "checkpoint_bytes", "fixture_units")
 ViewUnit = Literal["attempts", "checkpoint_bytes", "fixture_units"]
 WaitingReason = Literal[
-    "attempts_used_up", "saved_progress_space_used_up", "test_units_used_up", "test_units_uncertain",
-    "overrun_recorded", "shared_capacity_in_use", "no_payer", "more_than_one_payer",
+    "attempts_used_up",
+    "saved_progress_space_used_up",
+    "test_units_used_up",
+    "test_units_uncertain",
+    "overrun_recorded",
+    "shared_capacity_in_use",
+    "no_payer",
+    "more_than_one_payer",
 ]
 WaitingConstraint = Literal["own_allowance", "shared", "setup"]
 AttemptState = Literal["open", "settled"]
 AttemptOutcome = Literal[
-    "in_progress", "reported", "stopped_without_full_report", "reported_later",
+    "in_progress",
+    "reported",
+    "stopped_without_full_report",
+    "reported_later",
     "reported_more_than_set_aside",
 ]
 
 
 class PayerResolution(StrictModel):
     """Server-only: who pays for a parent's account (one payer, none, or more than one)."""
+
     status: Literal["payer", "none", "ambiguous"]
     payer_id: PayerID | None
 

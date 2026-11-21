@@ -13,7 +13,13 @@ from deeptutor.workers import handoff_wire, u2_wire
 
 PROTOCOL = "1.0"
 _LIMIT = 32768
-_TERMINAL = {"read_only", "evaluation_expired", "inspection_expired", "stale_instance", "u2_unsupported"}
+_TERMINAL = {
+    "read_only",
+    "evaluation_expired",
+    "inspection_expired",
+    "stale_instance",
+    "u2_unsupported",
+}
 
 
 class ImpostorError(Exception):
@@ -59,8 +65,15 @@ class Client:
         if not isinstance(worker_id, str) or worker_id not in WORKER_STAGES:
             raise ValueError("invalid U2 worker id")
         handoff_wire.sign(secret, "check")
-        if (type(port) is not int or not 1024 <= port <= 65535 or type(retries) is not int or not 1 <= retries <= 8
-            or isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 10):
+        if (
+            type(port) is not int
+            or not 1024 <= port <= 65535
+            or type(retries) is not int
+            or not 1 <= retries <= 8
+            or isinstance(timeout, bool)
+            or not isinstance(timeout, (int, float))
+            or not 0 < timeout <= 10
+        ):
             raise ValueError("invalid listener bounds")
         self._worker_id, self._secret, self._port = worker_id, secret, port
         self._timeout, self._retries, self._sleep = timeout, retries, sleep
@@ -77,15 +90,32 @@ class Client:
             if retry:
                 self.wait()
             try:
-                status, response = self._send(handoff_wire, "challenge", encode({
-                    "protocol_version": PROTOCOL, "worker_id": self._worker_id,
-                }), (None, None), 0)
+                status, response = self._send(
+                    handoff_wire,
+                    "challenge",
+                    encode(
+                        {
+                            "protocol_version": PROTOCOL,
+                            "worker_id": self._worker_id,
+                        }
+                    ),
+                    (None, None),
+                    0,
+                )
                 if status != 200:
                     self._refusal(status, response)
                     continue
-                challenge = handoff_wire._match(handoff_wire._HEX64, response.get("challenge"), "challenge")
-                status, response = self._send(handoff_wire, "hello", encode({"protocol_version": PROTOCOL}),
-                                              (None, None), 0, challenge=challenge)
+                challenge = handoff_wire._match(
+                    handoff_wire._HEX64, response.get("challenge"), "challenge"
+                )
+                status, response = self._send(
+                    handoff_wire,
+                    "hello",
+                    encode({"protocol_version": PROTOCOL}),
+                    (None, None),
+                    0,
+                    challenge=challenge,
+                )
             except _Lost:
                 continue
             except ValueError:
@@ -95,13 +125,21 @@ class Client:
                 continue
             try:
                 holder = (
-                    handoff_wire._match(handoff_wire._UUID4, response["instance_id"], "instance id"),
-                    handoff_wire._match(handoff_wire._UUID4, response["owner_incarnation"], "owner incarnation"),
+                    handoff_wire._match(
+                        handoff_wire._UUID4, response["instance_id"], "instance id"
+                    ),
+                    handoff_wire._match(
+                        handoff_wire._UUID4, response["owner_incarnation"], "owner incarnation"
+                    ),
                 )
                 limits = response["limits"]
-                if response["worker_id"] != self._worker_id or holder == self.holder or any(
-                    type(limits[name]) is not int or limits[name] <= 0
-                    for name in ("lease_ms", "discovery_interval_ms", "discovery_rows")
+                if (
+                    response["worker_id"] != self._worker_id
+                    or holder == self.holder
+                    or any(
+                        type(limits[name]) is not int or limits[name] <= 0
+                        for name in ("lease_ms", "discovery_interval_ms", "discovery_rows")
+                    )
                 ):
                     raise ValueError()
                 self._retry_s = max(0.5, limits["discovery_interval_ms"] / 1000)
@@ -124,16 +162,33 @@ class Client:
         instance, incarnation = holder
         path = wire.PATH_PREFIX + operation
         headers = {
-            "Content-Type": "application/json", "Connection": "close",
-            "X-Aven-Worker": self._worker_id, "X-Aven-Sequence": str(sequence),
+            "Content-Type": "application/json",
+            "Connection": "close",
+            "X-Aven-Worker": self._worker_id,
+            "X-Aven-Sequence": str(sequence),
         }
         signature = None
         if operation != "challenge":
-            signature = wire.sign(self._secret, wire.request_string(
-                "POST", path, self._worker_id, instance, incarnation, sequence, challenge, raw,
-            ))
-            headers.update({"X-Aven-Instance": instance or "-", "X-Aven-Incarnation": incarnation or "-",
-                            "X-Aven-Signature": signature})
+            signature = wire.sign(
+                self._secret,
+                wire.request_string(
+                    "POST",
+                    path,
+                    self._worker_id,
+                    instance,
+                    incarnation,
+                    sequence,
+                    challenge,
+                    raw,
+                ),
+            )
+            headers.update(
+                {
+                    "X-Aven-Instance": instance or "-",
+                    "X-Aven-Incarnation": incarnation or "-",
+                    "X-Aven-Signature": signature,
+                }
+            )
             if challenge is not None:
                 headers["X-Aven-Challenge"] = challenge
         connection = http.client.HTTPConnection("127.0.0.1", self._port, timeout=self._timeout)
@@ -155,7 +210,9 @@ class Client:
             if operation == "hello" and status == 200:
                 value = wire.strict_json(body)
                 instance = value["instance_id"]
-            message = wire.response_string(self._worker_id, instance, sequence, status, body, signature)
+            message = wire.response_string(
+                self._worker_id, instance, sequence, status, body, signature
+            )
         except (ValueError, TypeError, KeyError):
             raise ImpostorError("listener_not_authenticated") from None
         if not wire.verify(self._secret, message, response_signature):
@@ -181,8 +238,14 @@ class Client:
             raise StaleHolder(code)
         if operation == "checkpoint" and code == "attempt_closed":
             raise AttemptClosed(code)
-        if code in {"worker_credential_required", "invalid_request", "worker_protocol_mismatch"} or (
-            status < 500 and status != 429 and code not in {"sequence_replayed", "challenge_invalid"}
+        if code in {
+            "worker_credential_required",
+            "invalid_request",
+            "worker_protocol_mismatch",
+        } or (
+            status < 500
+            and status != 429
+            and code not in {"sequence_replayed", "challenge_invalid"}
         ):
             raise Refused(code)
 
@@ -213,9 +276,19 @@ class Client:
         if item is None:
             return None
         try:
-            if (not isinstance(item, dict) or item.keys() != {
-                "run_id", "stage", "attempt_no", "fence", "input_sha256", "payload",
-            } or item["stage"] != self._stage):
+            if (
+                not isinstance(item, dict)
+                or item.keys()
+                != {
+                    "run_id",
+                    "stage",
+                    "attempt_no",
+                    "fence",
+                    "input_sha256",
+                    "payload",
+                }
+                or item["stage"] != self._stage
+            ):
                 raise ValueError()
             handoff_wire._match(handoff_wire._UUID4, item["run_id"], "run id")
             handoff_wire._match(handoff_wire._UUID4, item["fence"], "fence")
@@ -223,21 +296,33 @@ class Client:
             if type(item["attempt_no"]) is not int or not 1 <= item["attempt_no"] <= 2:
                 raise ValueError()
             payload = item["payload"]
-            if (not isinstance(payload, dict) or payload.keys() != {"snapshot", "checkpoints"} or
-                not isinstance(payload["snapshot"], dict) or not isinstance(payload["checkpoints"], dict) or
-                digest(encode(payload)) != item["input_sha256"]):
+            if (
+                not isinstance(payload, dict)
+                or payload.keys() != {"snapshot", "checkpoints"}
+                or not isinstance(payload["snapshot"], dict)
+                or not isinstance(payload["checkpoints"], dict)
+                or digest(encode(payload)) != item["input_sha256"]
+            ):
                 raise ValueError()
         except (ValueError, RecursionError):
             raise Refused("invalid_u2_claim") from None
-        return Assignment(item["run_id"], self._stage, item["attempt_no"], item["fence"], payload, holder)
+        return Assignment(
+            item["run_id"], self._stage, item["attempt_no"], item["fence"], payload, holder
+        )
 
     def checkpoint(self, assignment, output):
         if assignment.stage != self._stage:
             raise Refused("invalid_u2_assignment")
-        response = self._call("checkpoint", {
-            "run_id": assignment.run_id, "attempt_no": assignment.attempt_no,
-            "fence": assignment.fence, "output": output,
-        }, assignment.holder)
+        response = self._call(
+            "checkpoint",
+            {
+                "run_id": assignment.run_id,
+                "attempt_no": assignment.attempt_no,
+                "fence": assignment.fence,
+                "output": output,
+            },
+            assignment.holder,
+        )
         if response != {"protocol_version": PROTOCOL, "status": "accepted"}:
             raise Refused("invalid_u2_checkpoint_receipt")
         return response

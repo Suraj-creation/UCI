@@ -27,6 +27,10 @@ import time
 from pydantic import ValidationError
 import uvicorn
 
+from deeptutor.services.responsibility.effects_models import (
+    EffectPreparationEnvelope,
+    EffectPreparationRenew,
+)
 from deeptutor.services.responsibility.handoff_models import (
     ChallengeRequest,
     ChallengeResult,
@@ -40,7 +44,6 @@ from deeptutor.services.responsibility.handoff_models import (
     WorkerTransportError,
 )
 from deeptutor.services.responsibility.owner import OwnerError
-from deeptutor.services.responsibility.effects_models import EffectPreparationEnvelope, EffectPreparationRenew
 from deeptutor.services.responsibility.u2_models import U2WorkerCheckpoint, U2WorkerClaim
 from deeptutor.workers import effects_wire, u2_wire
 from deeptutor.workers import handoff_wire as wire
@@ -69,7 +72,12 @@ _STATUS = {
     "discovery_rate_limited": 429,
 }
 _clock = time.monotonic
-_COMMANDS = {"claim": "claim", "checkpoint": "checkpoint", "propose-plan": "propose_plan", "release": "release"}
+_COMMANDS = {
+    "claim": "claim",
+    "checkpoint": "checkpoint",
+    "propose-plan": "propose_plan",
+    "release": "release",
+}
 
 
 class _Malformed(Exception):
@@ -81,10 +89,14 @@ def _json(value) -> bytes:
 
 
 def _error_body(code, outcome="not_applied", command_id=None) -> tuple[int, bytes]:
-    value = WorkerTransportError(error=TransportErrorBody(
-        code=code, message=code.replace("_", " ").capitalize() + ".", outcome=outcome,
-        command_id=command_id,
-    ))
+    value = WorkerTransportError(
+        error=TransportErrorBody(
+            code=code,
+            message=code.replace("_", " ").capitalize() + ".",
+            outcome=outcome,
+            command_id=command_id,
+        )
+    )
     return _STATUS.get(code, 503), _json(value.model_dump(mode="json", exclude_none=True))
 
 
@@ -101,14 +113,20 @@ class _Exchange:
                 raise _Malformed()
             self.sequence = 0
             return
-        if sequence is None or not _DECIMAL.fullmatch(sequence) or int(sequence) > wire.MAX_SEQUENCE:
+        if (
+            sequence is None
+            or not _DECIMAL.fullmatch(sequence)
+            or int(sequence) > wire.MAX_SEQUENCE
+        ):
             raise _Malformed()
         self.sequence = int(sequence)
         self.signature = header("x-aven-signature")
         if self.signature is None or not _HEX64.fullmatch(self.signature):
             raise _Malformed()
         instance, incarnation, challenge = (
-            header("x-aven-instance"), header("x-aven-incarnation"), header("x-aven-challenge")
+            header("x-aven-instance"),
+            header("x-aven-incarnation"),
+            header("x-aven-challenge"),
         )
         if operation == "hello":
             if instance != "-" or incarnation != "-" or self.sequence != 0:
@@ -126,8 +144,14 @@ class _Exchange:
     def verified(self, body: bytes) -> bool:
         try:
             message = self.namespace.request_string(
-                "POST", self.namespace.PATH_PREFIX + self.operation, self.worker_id, self.instance_id,
-                self.incarnation, self.sequence, self.challenge, body,
+                "POST",
+                self.namespace.PATH_PREFIX + self.operation,
+                self.worker_id,
+                self.instance_id,
+                self.incarnation,
+                self.sequence,
+                self.challenge,
+                body,
             )
         except ValueError:
             return False
@@ -135,7 +159,12 @@ class _Exchange:
 
     def reply(self, status, body, instance_id=None):
         message = self.namespace.response_string(
-            self.worker_id, instance_id or self.instance_id, self.sequence, status, body, self.signature
+            self.worker_id,
+            instance_id or self.instance_id,
+            self.sequence,
+            status,
+            body,
+            self.signature,
         )
         return status, body, wire.sign(self._secret, message)
 
@@ -171,8 +200,17 @@ class WorkerListenerApp:
 
     async def _handle(self, scope, receive):
         path = scope.get("path", "")
-        namespace = next((candidate for candidate in (effects_wire, u2_wire) if path.startswith(candidate.PATH_PREFIX)), wire)
-        operation = path[len(namespace.PATH_PREFIX):] if path.startswith(namespace.PATH_PREFIX) else None
+        namespace = next(
+            (
+                candidate
+                for candidate in (effects_wire, u2_wire)
+                if path.startswith(candidate.PATH_PREFIX)
+            ),
+            wire,
+        )
+        operation = (
+            path[len(namespace.PATH_PREFIX) :] if path.startswith(namespace.PATH_PREFIX) else None
+        )
         if (
             scope.get("method") != "POST"
             or operation not in namespace.OPERATIONS
@@ -192,7 +230,9 @@ class WorkerListenerApp:
 
         try:
             worker_id = header("x-aven-worker")
-            secret = self._secrets.get(worker_id) if worker_id and _WORKER.fullmatch(worker_id) else None
+            secret = (
+                self._secrets.get(worker_id) if worker_id and _WORKER.fullmatch(worker_id) else None
+            )
             if secret is None:
                 raise _Malformed()
             exchange = _Exchange(operation, worker_id, secret, header, namespace=namespace)
@@ -201,11 +241,12 @@ class WorkerListenerApp:
         if "authorization" in headers or "cookie" in headers:
             return exchange.error("worker_credential_required")
         if namespace is not wire and any(
-            re.search(r"authorization|cookie|token|secret|api[-_]key", name)
-            for name in headers
+            re.search(r"authorization|cookie|token|secret|api[-_]key", name) for name in headers
         ):
             return exchange.error("worker_credential_required")
-        body = await self._body(receive, limit=min(self._body_limit, 32768) if namespace is not wire else None)
+        body = await self._body(
+            receive, limit=min(self._body_limit, 32768) if namespace is not wire else None
+        )
         if body is None:
             return exchange.error("invalid_request")
         if operation == "challenge":
@@ -229,8 +270,10 @@ class WorkerListenerApp:
         # Recorded before dispatch: a retry of the same command needs a new sequence.
         self._sequences[exchange.instance_id] = [worker_id, exchange.sequence]
         proof = WorkerProof(
-            worker_id=worker_id, instance_id=exchange.instance_id,
-            owner_incarnation=exchange.incarnation, sequence=exchange.sequence,
+            worker_id=worker_id,
+            instance_id=exchange.instance_id,
+            owner_incarnation=exchange.incarnation,
+            sequence=exchange.sequence,
         )
         return await self._dispatch(exchange, proof, body)
 
@@ -262,7 +305,9 @@ class WorkerListenerApp:
         challenge = secrets.token_hex(32)
         # Replaces an earlier one, so at most one per registered worker.
         self._challenges[exchange.worker_id] = (challenge, _clock() + self._challenge_s)
-        return exchange.reply(200, _json(ChallengeResult(challenge=challenge).model_dump(mode="json")))
+        return exchange.reply(
+            200, _json(ChallengeResult(challenge=challenge).model_dump(mode="json"))
+        )
 
     async def _hello(self, exchange, body):
         outstanding = self._challenges.get(exchange.worker_id)
@@ -323,19 +368,19 @@ class WorkerListenerApp:
         return exchange.reply(200, _json(result.model_dump(mode="json")))
 
     async def _dispatch_u2(self, exchange, proof, body):
-        claiming = exchange.operation == 'claim'
+        claiming = exchange.operation == "claim"
         request = self._parse(U2WorkerClaim if claiming else U2WorkerCheckpoint, body)
         if request is None:
-            return exchange.error('invalid_request')
+            return exchange.error("invalid_request")
         try:
             if claiming:
-                result = {'assignment': await self._owner.worker_u2_claim(proof)}
+                result = {"assignment": await self._owner.worker_u2_claim(proof)}
             else:
                 await self._owner.worker_u2_checkpoint(proof, request)
-                result = {'status': 'accepted'}
+                result = {"status": "accepted"}
         except Exception as exc:
             return self._failure(exchange, exc)
-        return exchange.reply(200, _json(dict(protocol_version='1.0', **result)))
+        return exchange.reply(200, _json(dict(protocol_version="1.0", **result)))
 
     async def _dispatch_effects(self, exchange, proof, body):
         """Sibling protocol, common authenticated instance/sequence state only.
@@ -434,9 +479,17 @@ async def start_worker_listener(owner, binding) -> WorkerListener:
     limits = owner.profile.limits
     app = WorkerListenerApp(owner, binding, binding.limits.proposal_bytes + limits["body_bytes"])
     config = uvicorn.Config(
-        app, lifespan="off", http="h11", ws="none", log_config=None, access_log=False,
-        proxy_headers=False, server_header=False, date_header=False,
-        workers=1, reload=False,
+        app,
+        lifespan="off",
+        http="h11",
+        ws="none",
+        log_config=None,
+        access_log=False,
+        proxy_headers=False,
+        server_header=False,
+        date_header=False,
+        workers=1,
+        reload=False,
         timeout_graceful_shutdown=limits["queue_wait_ms"] / 1000,
     )
     config.load()
@@ -464,9 +517,18 @@ async def _start_single_bound_socket(server, sock):
     await server.lifespan.startup()
     if server.lifespan.should_exit:
         raise OwnerError("handoff_listener_port_unavailable")
+
     def protocol(_loop=None):
-        return config.http_protocol_class(config=config, server_state=server.server_state,
-            app_state=server.lifespan.state, _loop=_loop)
-    server.servers = [await asyncio.get_running_loop().create_server(protocol,
-        sock=sock, ssl=config.ssl, backlog=config.backlog)]
+        return config.http_protocol_class(
+            config=config,
+            server_state=server.server_state,
+            app_state=server.lifespan.state,
+            _loop=_loop,
+        )
+
+    server.servers = [
+        await asyncio.get_running_loop().create_server(
+            protocol, sock=sock, ssl=config.ssl, backlog=config.backlog
+        )
+    ]
     server.started = True

@@ -4,12 +4,12 @@ The listener is an in-test stdlib stub that implements the plan's signing
 contract with the shared wire module; the real listener is tested elsewhere.
 """
 
+import contextlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import import_module
-from pathlib import Path
-import contextlib
 import json
 import os
+from pathlib import Path
 import shutil
 import signal
 import socket
@@ -31,7 +31,9 @@ SECRET = "ab" * 32
 HANDLE = "10000000-0000-4000-8000-000000000001"
 ASSIGNMENT = HANDLE
 SCOPE_FIELDS = {
-    "scope_version": 2, "title": "Learn linear algebra", "outcome": "Pass the exam",
+    "scope_version": 2,
+    "title": "Learn linear algebra",
+    "outcome": "Pass the exam",
     "completion_criteria": ["Explain eigenvectors", "Solve 20 problems", "x" * 400],
 }
 SCOPE = {**SCOPE_FIELDS, "scope_digest": handoff.payload_digest(SCOPE_FIELDS)}
@@ -64,16 +66,30 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def transport_error(code, outcome="not_applied", status=503):
-    return status, {"protocol_version": "1.0", "error": {"code": code, "message": code, "outcome": outcome}}
+    return status, {
+        "protocol_version": "1.0",
+        "error": {"code": code, "message": code, "outcome": outcome},
+    }
 
 
 def receipt(body, outcome="applied", reason="applied", **fields):
     command = body["command"]
     value = {
-        "protocol_version": "1.0", "command_id": body["command_id"], "operation": command["operation"],
-        "outcome": outcome, "reason": reason, "assignment_id": command["assignment_id"],
-        "attempt_no": None, "fence": None, "checkpoint_seq": None, "digest": None, "closure": None,
-        "lease_ms": None, "released_scope": None, "prior_checkpoints": [], "duplicate": False,
+        "protocol_version": "1.0",
+        "command_id": body["command_id"],
+        "operation": command["operation"],
+        "outcome": outcome,
+        "reason": reason,
+        "assignment_id": command["assignment_id"],
+        "attempt_no": None,
+        "fence": None,
+        "checkpoint_seq": None,
+        "digest": None,
+        "closure": None,
+        "lease_ms": None,
+        "released_scope": None,
+        "prior_checkpoints": [],
+        "duplicate": False,
     }
     value.update(fields)
     return (200 if outcome == "applied" else 409), value
@@ -114,8 +130,12 @@ class Fake:
         signature = None
         if mode != "none":
             message = wire.response_string(
-                self.worker_id, instance, seq + (1 if mode == "wrong_seq" else 0), status,
-                b"{}" if mode == "wrong_body" else data, req_sig,
+                self.worker_id,
+                instance,
+                seq + (1 if mode == "wrong_seq" else 0),
+                status,
+                b"{}" if mode == "wrong_body" else data,
+                req_sig,
             )
             signature = wire.sign("1" * 64 if mode == "wrong_secret" else self.secret, message)
         h.send_response(status)
@@ -129,7 +149,7 @@ class Fake:
     def handle(self, h):
         body = h.rfile.read(int(h.headers.get("Content-Length", "0")))
         path = h.path
-        op = path[len(wire.PATH_PREFIX):]
+        op = path[len(wire.PATH_PREFIX) :]
         worker = h.headers.get("X-Aven-Worker")
         if worker != self.worker_id or op not in wire.OPERATIONS:
             h.send_response(401)
@@ -140,19 +160,34 @@ class Fake:
         if op == "challenge":
             self.challenge = os.urandom(32).hex()
             self.requests.append({"op": op, "seq": 0, "body": parsed, "headers": dict(h.headers)})
-            return self._reply(h, 200, {"protocol_version": "1.0", "challenge": self.challenge}, None, 0, None)
-        raw_instance, raw_inc = h.headers.get("X-Aven-Instance"), h.headers.get("X-Aven-Incarnation")
+            return self._reply(
+                h, 200, {"protocol_version": "1.0", "challenge": self.challenge}, None, 0, None
+            )
+        raw_instance, raw_inc = (
+            h.headers.get("X-Aven-Instance"),
+            h.headers.get("X-Aven-Incarnation"),
+        )
         instance = None if raw_instance == "-" else raw_instance
         incarnation = None if raw_inc == "-" else raw_inc
         seq = int(h.headers.get("X-Aven-Sequence"))
         challenge = h.headers.get("X-Aven-Challenge")
         signature = h.headers.get("X-Aven-Signature")
-        message = wire.request_string("POST", path, worker, instance, incarnation, seq, challenge, body)
+        message = wire.request_string(
+            "POST", path, worker, instance, incarnation, seq, challenge, body
+        )
         ok = wire.verify(self.secret, message, signature)
-        self.requests.append({
-            "op": op, "seq": seq, "body": parsed, "sig_ok": ok, "instance": instance,
-            "incarnation": incarnation, "challenge": challenge, "headers": dict(h.headers),
-        })
+        self.requests.append(
+            {
+                "op": op,
+                "seq": seq,
+                "body": parsed,
+                "sig_ok": ok,
+                "instance": instance,
+                "incarnation": incarnation,
+                "challenge": challenge,
+                "headers": dict(h.headers),
+            }
+        )
         if not ok:
             self.errors.append("bad request signature")
             h.send_response(401)
@@ -165,10 +200,20 @@ class Fake:
                 return self._reply(h, status, obj, None, 0, signature)
             self.challenge = None
             self.instance, self.last_seq = str(uuid.uuid4()), 0
-            obj = {"protocol_version": "1.0", "worker_id": worker, "instance_id": self.instance,
-                   "owner_incarnation": self.incarnation, "limits": {
-                       "lease_ms": 30000, "checkpoints_per_attempt": 16, "checkpoint_bytes": 16384,
-                       "proposal_bytes": 32768, "discovery_rows": 8, "discovery_interval_ms": 500}}
+            obj = {
+                "protocol_version": "1.0",
+                "worker_id": worker,
+                "instance_id": self.instance,
+                "owner_incarnation": self.incarnation,
+                "limits": {
+                    "lease_ms": 30000,
+                    "checkpoints_per_attempt": 16,
+                    "checkpoint_bytes": 16384,
+                    "proposal_bytes": 32768,
+                    "discovery_rows": 8,
+                    "discovery_interval_ms": 500,
+                },
+            }
             return self._reply(h, 200, obj, self.instance, 0, signature)
         if incarnation != self.incarnation:
             status, obj = transport_error("stale_incarnation", status=409)
@@ -203,21 +248,41 @@ def standard_routes(prior=(), handles=(HANDLE,), checkpoint=None):
         return 200, {"protocol_version": "1.0", "handles": found}
 
     def claim(fake, body):
-        return receipt(body, attempt_no=1, fence=1, lease_ms=30000, released_scope=SCOPE,
-                       prior_checkpoints=list(prior))
+        return receipt(
+            body,
+            attempt_no=1,
+            fence=1,
+            lease_ms=30000,
+            released_scope=SCOPE,
+            prior_checkpoints=list(prior),
+        )
 
     def checkpoint_route(fake, body):
         command = body["command"]
-        return receipt(body, attempt_no=command["attempt_no"], fence=command["fence"],
-                       checkpoint_seq=command["seq"], digest=command["digest"])
+        return receipt(
+            body,
+            attempt_no=command["attempt_no"],
+            fence=command["fence"],
+            checkpoint_seq=command["seq"],
+            digest=command["digest"],
+        )
 
     return {
-        "discover": discover, "claim": claim, "checkpoint": checkpoint or checkpoint_route,
+        "discover": discover,
+        "claim": claim,
+        "checkpoint": checkpoint or checkpoint_route,
         "propose-plan": checkpoint_route,
-        "release": lambda fake, body: receipt(body, attempt_no=body["command"]["attempt_no"],
-                                              fence=body["command"]["fence"] + 1),
-        "renew": lambda fake, body: (200, {"protocol_version": "1.0", **{k: body[k] for k in (
-            "assignment_id", "attempt_no", "fence")}, "lease_remaining_ms": 29000}),
+        "release": lambda fake, body: receipt(
+            body, attempt_no=body["command"]["attempt_no"], fence=body["command"]["fence"] + 1
+        ),
+        "renew": lambda fake, body: (
+            200,
+            {
+                "protocol_version": "1.0",
+                **{k: body[k] for k in ("assignment_id", "attempt_no", "fence")},
+                "lease_remaining_ms": 29000,
+            },
+        ),
         "result": lambda fake, body: transport_error("original_unresolved", "unknown"),
     }
 
@@ -238,16 +303,34 @@ def test_planner_emits_fixed_four_track_plan_with_u2_fixture_limits_as_data():
     plan = steps()[-1][1]
     assert steps()[-1][0] == "propose"
     value = handoff.validate_plan(plan, SCOPE["scope_version"], SCOPE["scope_digest"])
-    assert [t.track_id for t in value.tracks] == ["research-1", "research-2", "synthesis", "challenge"]
+    assert [t.track_id for t in value.tracks] == [
+        "research-1",
+        "research-2",
+        "synthesis",
+        "challenge",
+    ]
     assert plan["fixture_limits"] == dict(handoff.U2_PLAN_LIMITS)
     assert plan["tracks"][0]["objective"] == "Survey candidate resources for: Learn linear algebra"
-    assert plan["tracks"][1]["objective"] == "Assess prerequisites and exercises for: Learn linear algebra"
-    assert plan["tracks"][2]["objective"] == "Combine findings into a study plan for: Learn linear algebra"
-    assert plan["tracks"][3]["objective"].startswith("Challenge the plan against the completion criteria of: ")
-    assert plan["tracks"][0]["expected_evidence"][:2] == ["Explain eigenvectors", "Solve 20 problems"]
+    assert (
+        plan["tracks"][1]["objective"]
+        == "Assess prerequisites and exercises for: Learn linear algebra"
+    )
+    assert (
+        plan["tracks"][2]["objective"]
+        == "Combine findings into a study plan for: Learn linear algebra"
+    )
+    assert plan["tracks"][3]["objective"].startswith(
+        "Challenge the plan against the completion criteria of: "
+    )
+    assert plan["tracks"][0]["expected_evidence"][:2] == [
+        "Explain eigenvectors",
+        "Solve 20 problems",
+    ]
     assert plan["tracks"][0]["expected_evidence"][2] == "x" * 300
     assert planner().payload_digest(plan) == handoff.payload_digest(plan)
-    assert planner().payload_digest({"é": [1, 2.5, None]}) == handoff.payload_digest({"é": [1, 2.5, None]})
+    assert planner().payload_digest({"é": [1, 2.5, None]}) == handoff.payload_digest(
+        {"é": [1, 2.5, None]}
+    )
 
 
 def test_planner_is_deterministic_for_the_same_scope():
@@ -258,15 +341,24 @@ def test_planner_is_deterministic_for_the_same_scope():
 def test_planner_writes_progress_checkpoint_after_each_of_first_three_tracks():
     result = steps()
     assert [kind for kind, _ in result] == ["checkpoint", "checkpoint", "checkpoint", "propose"]
-    assert [payload["track_id"] for kind, payload in result[:3]] == ["research-1", "research-2", "synthesis"]
+    assert [payload["track_id"] for kind, payload in result[:3]] == [
+        "research-1",
+        "research-2",
+        "synthesis",
+    ]
     for index, (_, payload) in enumerate(result[:3], start=1):
         assert payload["step"] == index
         assert len(handoff.canonical_json(payload)) <= 16384
 
 
 def verified(attempt, seq, payload):
-    return {"attempt_no": attempt, "seq": seq, "kind": "progress", "payload": payload,
-            "digest": handoff.payload_digest(payload)}
+    return {
+        "attempt_no": attempt,
+        "seq": seq,
+        "kind": "progress",
+        "payload": payload,
+        "digest": handoff.payload_digest(payload),
+    }
 
 
 def test_planner_resumes_from_last_verified_checkpoint_to_identical_plan():
@@ -278,8 +370,9 @@ def test_planner_resumes_from_last_verified_checkpoint_to_identical_plan():
     assert resumed[-1] == full[-1]
     foreign = [verified(1, 1, {"step": 1, "track_id": "other"})]
     assert [kind for kind, _ in steps(foreign)] == ["checkpoint"] * 3 + ["propose"]
-    assert [kind for kind, _ in steps([verified(1, 1, full[0][1])] * 1 + [verified(1, 2, full[2][1])])] == (
-        ["checkpoint"] * 2 + ["propose"])
+    assert [
+        kind for kind, _ in steps([verified(1, 1, full[0][1])] * 1 + [verified(1, 2, full[2][1])])
+    ] == (["checkpoint"] * 2 + ["propose"])
 
 
 # ---------------------------------------------------------------------- client
@@ -294,10 +387,15 @@ def test_client_signs_requests_and_verifies_responses():
     assert fake.ops() == ["challenge", "hello", "discover"]
     challenge_request, hello_request, discover_request = fake.requests
     assert "X-Aven-Signature" not in challenge_request["headers"]
-    assert hello_request["sig_ok"] and hello_request["seq"] == 0 and hello_request["instance"] is None
+    assert (
+        hello_request["sig_ok"] and hello_request["seq"] == 0 and hello_request["instance"] is None
+    )
     assert hello_request["challenge"] and hello_request["body"] == {"protocol_version": "1.0"}
     assert discover_request["sig_ok"] and discover_request["seq"] == 1
-    assert discover_request["instance"] == fake.instance and discover_request["incarnation"] == fake.incarnation
+    assert (
+        discover_request["instance"] == fake.instance
+        and discover_request["incarnation"] == fake.incarnation
+    )
     assert fake.errors == []
 
 
@@ -360,7 +458,9 @@ def test_client_retries_same_command_id_with_new_sequence_after_unknown():
         result = client.claim(ASSIGNMENT)
     claims = [r for r in fake.requests if r["op"] == "claim"]
     assert len(claims) == 2 and result["duplicate"] is True
-    assert claims[0]["body"]["command_id"] == claims[1]["body"]["command_id"] == result["command_id"]
+    assert (
+        claims[0]["body"]["command_id"] == claims[1]["body"]["command_id"] == result["command_id"]
+    )
     assert claims[1]["seq"] > claims[0]["seq"]
     assert "result" not in fake.ops()
 
@@ -407,7 +507,16 @@ def test_client_reissues_same_command_id_when_result_is_unresolved():
         client = make_client(fake)
         client.challenge_hello()
         client.claim(ASSIGNMENT)
-    assert fake.ops() == ["challenge", "hello", "claim", "claim", "challenge", "hello", "result", "claim"]
+    assert fake.ops() == [
+        "challenge",
+        "hello",
+        "claim",
+        "claim",
+        "challenge",
+        "hello",
+        "result",
+        "claim",
+    ]
     assert len(seen) == 2 and seen[0] == seen[1]
 
 
@@ -453,9 +562,19 @@ def test_run_loop_keeps_one_command_in_flight_and_completes_a_plan():
     with Fake(standard_routes()) as fake:
         code = run_module().run(make_client(fake), planner(), once=True)
     assert code == 0 and fake.max_inflight == 1
-    assert fake.ops() == ["challenge", "hello", "discover", "claim", "checkpoint", "checkpoint",
-                          "checkpoint", "propose-plan"]
-    writes = [r["body"]["command"] for r in fake.requests if r["op"] in ("checkpoint", "propose-plan")]
+    assert fake.ops() == [
+        "challenge",
+        "hello",
+        "discover",
+        "claim",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "propose-plan",
+    ]
+    writes = [
+        r["body"]["command"] for r in fake.requests if r["op"] in ("checkpoint", "propose-plan")
+    ]
     assert [c["seq"] for c in writes] == [1, 2, 3, 4]
     assert all(c["attempt_no"] == 1 and c["fence"] == 1 for c in writes)
     proposal = writes[-1]
@@ -490,15 +609,22 @@ def test_run_loop_skips_a_rejected_claim_and_continues():
     good = routes["claim"]
     routes["claim"] = lambda fake, body: (
         receipt(body, outcome="rejected", reason="assignment_not_claimable")
-        if body["command"]["assignment_id"] == HANDLE else good(fake, body))
+        if body["command"]["assignment_id"] == HANDLE
+        else good(fake, body)
+    )
     with Fake(routes) as fake:
         assert run_module().run(make_client(fake), planner(), once=True) == 0
     assert fake.ops().count("claim") == 2 and fake.ops()[-1] == "propose-plan"
 
 
-@pytest.mark.parametrize("where,code", [
-    ("claim", "read_only"), ("checkpoint", "evaluation_expired"), ("discover", "read_only"),
-])
+@pytest.mark.parametrize(
+    "where,code",
+    [
+        ("claim", "read_only"),
+        ("checkpoint", "evaluation_expired"),
+        ("discover", "read_only"),
+    ],
+)
 def test_run_loop_stops_on_terminal_refusals(where, code):
     routes = standard_routes()
     routes[where] = lambda fake, body: transport_error(code)
@@ -527,7 +653,12 @@ def test_run_loop_releases_when_stop_is_requested_mid_attempt():
         assert module.run(make_client(fake), planner(), Hooks(), once=False, stop=stop) == 0
     assert fake.ops()[3:] == ["claim", "checkpoint", "release"]
     release = fake.requests[-1]["body"]["command"]
-    assert release == {"operation": "release", "assignment_id": ASSIGNMENT, "attempt_no": 1, "fence": 1}
+    assert release == {
+        "operation": "release",
+        "assignment_id": ASSIGNMENT,
+        "attempt_no": 1,
+        "fence": 1,
+    }
 
 
 def test_run_hooks_fire_in_order():
@@ -546,7 +677,12 @@ def test_run_hooks_fire_in_order():
 
     with Fake(standard_routes()) as fake:
         module.run(make_client(fake), planner(), Hooks(), once=True)
-    assert events[:4] == [("before", "claim"), ("claim", "applied"), ("before", "checkpoint"), ("cp", 1, 1)]
+    assert events[:4] == [
+        ("before", "claim"),
+        ("claim", "applied"),
+        ("before", "checkpoint"),
+        ("cp", 1, 1),
+    ]
     assert events[-1] == ("before", "propose_plan")
 
 
@@ -555,8 +691,12 @@ def test_run_hooks_fire_in_order():
 
 def worker_env(port, **extra):
     env = {
-        "PYTHONPATH": str(REPO), "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1",
-        "AVEN_WORKER_ID": WORKER, "AVEN_WORKER_SECRET": SECRET, "AVEN_LISTENER_PORT": str(port),
+        "PYTHONPATH": str(REPO),
+        "PYTHONUNBUFFERED": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "AVEN_WORKER_ID": WORKER,
+        "AVEN_WORKER_SECRET": SECRET,
+        "AVEN_LISTENER_PORT": str(port),
     }
     env.update(extra)
     return env
@@ -565,8 +705,11 @@ def worker_env(port, **extra):
 def start_worker(port, cwd, *args, env=None):
     return subprocess.Popen(
         [sys.executable, "-m", "deeptutor.workers.synthetic_planner", *args],
-        cwd=cwd, env=env if env is not None else worker_env(port),
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        cwd=cwd,
+        env=env if env is not None else worker_env(port),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
 
 
@@ -637,7 +780,12 @@ def run_guarded(code, tmp_path, port=1, home=None):
         f"guard.install({port}, [sys.base_prefix, sys.prefix, sys.base_exec_prefix, {str(WORKERS_DIR)!r}, os.getcwd()])\n"
     )
     return subprocess.run(
-        [sys.executable, "-c", prelude + code], cwd=cwd, env=env, capture_output=True, text=True, timeout=60,
+        [sys.executable, "-c", prelude + code],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
 
 
@@ -653,7 +801,9 @@ def test_guard_terminates_on_open_outside_allowlist(tmp_path):
     secret = home / "data" / "state.db"
     secret.write_bytes(b"x")
     for target in (secret, Path("/etc/passwd")):
-        result = run_guarded(f"open({str(target)!r}, 'rb').read()\nprint('survived')", tmp_path, home=home)
+        result = run_guarded(
+            f"open({str(target)!r}, 'rb').read()\nprint('survived')", tmp_path, home=home
+        )
         assert result.returncode == 70 and "survived" not in result.stdout, target
     inside = tmp_path / "cwd"
     inside.mkdir(exist_ok=True)
@@ -696,9 +846,16 @@ def test_guard_terminates_on_storage_effects_other_than_open(tmp_path):
     before = sorted(str(p.relative_to(home)) for p in home.rglob("*"))
     modes = (data.stat().st_mode, store.stat().st_mode)
     for code in (
-        "os.listdir(DATA)", "list(os.scandir(DATA))", "os.remove(STORE)", "os.rename(STORE, STORE + '.x')",
-        "os.truncate(STORE, 0)", "os.chmod(DATA, 0o777)", "os.chown(STORE, -1, -1)",
-        "os.mkdir(DATA + '/new')", "os.rmdir(DATA + '/empty')", "import shutil\nshutil.rmtree(DATA)",
+        "os.listdir(DATA)",
+        "list(os.scandir(DATA))",
+        "os.remove(STORE)",
+        "os.rename(STORE, STORE + '.x')",
+        "os.truncate(STORE, 0)",
+        "os.chmod(DATA, 0o777)",
+        "os.chown(STORE, -1, -1)",
+        "os.mkdir(DATA + '/new')",
+        "os.rmdir(DATA + '/empty')",
+        "import shutil\nshutil.rmtree(DATA)",
     ):
         prelude = f"DATA, STORE = {str(data)!r}, {str(store)!r}\n"
         result = run_guarded(prelude + code + "\nprint('survived')", tmp_path, home=home)
@@ -710,14 +867,17 @@ def test_guard_terminates_on_storage_effects_other_than_open(tmp_path):
     assert listed.returncode == 0 and listed.stdout.strip() == "[]", listed.stderr
 
 
-@pytest.mark.parametrize("code", [
-    "import subprocess\nsubprocess.Popen(['true'])",
-    "import subprocess\nsubprocess.run(['true'])",
-    "import os\nos.system('true')",
-    "import os\nos.fork()",
-    "import os\nos.execv('/bin/true', ['true'])",
-    "import os\nos.posix_spawn('/bin/true', ['true'], {})",
-])
+@pytest.mark.parametrize(
+    "code",
+    [
+        "import subprocess\nsubprocess.Popen(['true'])",
+        "import subprocess\nsubprocess.run(['true'])",
+        "import os\nos.system('true')",
+        "import os\nos.fork()",
+        "import os\nos.execv('/bin/true', ['true'])",
+        "import os\nos.posix_spawn('/bin/true', ['true'], {})",
+    ],
+)
 def test_guard_terminates_on_subprocess_exec_or_fork(tmp_path, code):
     result = run_guarded(code + "\nprint('survived')", tmp_path)
     assert result.returncode == 70 and "survived" not in result.stdout

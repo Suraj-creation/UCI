@@ -3,7 +3,11 @@
 from typing import Literal
 
 from deeptutor.services.responsibility.effects_models import (
-    CombinedAccountingView, EffectCommandEnvelope, EffectCommandResult, EffectDetail, EffectsView,
+    CombinedAccountingView,
+    EffectCommandEnvelope,
+    EffectCommandResult,
+    EffectDetail,
+    EffectsView,
 )
 from deeptutor.services.responsibility.models import StrictModel
 

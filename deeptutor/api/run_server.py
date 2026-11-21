@@ -75,7 +75,9 @@ def main() -> None:
     backend_workers = max(1, int(system.get("backend_workers") or 1))
     if system.get("responsibility_lifecycle", {}).get("mode") in {"inspection", "evaluation"}:
         if dev_reload or backend_workers != 1:
-            raise SystemExit("The responsibility evaluation requires one backend worker without reload.")
+            raise SystemExit(
+                "The responsibility evaluation requires one backend worker without reload."
+            )
     if dev_reload and backend_workers > 1:
         raise SystemExit(
             "Development reload and backend_workers > 1 are mutually exclusive. "

@@ -311,7 +311,9 @@ def qualify_handoff_registration(home: Path) -> Path | None:
 
 def _qualify_operator_file(path: Path) -> Path | None:
     directory = path.parent
-    if not os.path.lexists(directory) or (directory.is_dir() and not directory.is_symlink() and not os.path.lexists(path)):
+    if not os.path.lexists(directory) or (
+        directory.is_dir() and not directory.is_symlink() and not os.path.lexists(path)
+    ):
         return None
     try:
         for item in (directory, path):
@@ -335,7 +337,9 @@ def _finite(value):
     raise ValueError("non-finite registration value")
 
 
-def read_registration(home: Path, profile: EvaluationProfile, *, u2: bool = False) -> HandoffRegistration | None:
+def read_registration(
+    home: Path, profile: EvaluationProfile, *, u2: bool = False
+) -> HandoffRegistration | None:
     """Read and validate the closed registration bound to this evaluation instance."""
     path = qualify_handoff_registration(home)
     if path is None:
@@ -346,7 +350,11 @@ def read_registration(home: Path, profile: EvaluationProfile, *, u2: bool = Fals
         if len(raw) > 65536:
             raise ValueError("oversized registration")
         data = json.loads(raw, object_pairs_hook=_unique, parse_constant=_finite)
-        expected_limits = dict(_REQUIRED_HANDOFF_LIMITS, registered_workers_max=6) if u2 else _REQUIRED_HANDOFF_LIMITS
+        expected_limits = (
+            dict(_REQUIRED_HANDOFF_LIMITS, registered_workers_max=6)
+            if u2
+            else _REQUIRED_HANDOFF_LIMITS
+        )
         if (
             not isinstance(data, dict)
             or set(data) != _REGISTRATION_FIELDS
@@ -358,7 +366,10 @@ def read_registration(home: Path, profile: EvaluationProfile, *, u2: bool = Fals
         ):
             raise ValueError("invalid registration")
         workers = data["workers"]
-        if not isinstance(workers, list) or not 1 <= len(workers) <= expected_limits["registered_workers_max"]:
+        if (
+            not isinstance(workers, list)
+            or not 1 <= len(workers) <= expected_limits["registered_workers_max"]
+        ):
             raise ValueError("invalid workers")
         for worker in workers:
             if (
@@ -375,6 +386,7 @@ def read_registration(home: Path, profile: EvaluationProfile, *, u2: bool = Fals
             raise ValueError("duplicate worker")
         if u2:
             from deeptutor.u2_fixture.identity import WORKER_STAGES
+
             if not set(WORKER_STAGES) < set(ids):
                 raise ValueError("missing U2 or planner worker")
         store_id = TypeAdapter(UUID4String).validate_python(data["store_id"])
@@ -436,7 +448,9 @@ def read_accounting(
     except (ValueError, OSError, TypeError, KeyError, RecursionError):
         raise ProfileError("invalid_accounting_file") from None
     if (terms.store_id, terms.instance_id, terms.registration_digest) != (
-        profile.store_id, profile.authority.instance_id, registration.digest
+        profile.store_id,
+        profile.authority.instance_id,
+        registration.digest,
     ):
         raise ProfileError("accounting_binding_mismatch")
     return AccountingBinding(digest, terms)

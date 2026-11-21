@@ -36,7 +36,9 @@ class DispatchReservation:
         if handle is None:
             self.close()
             return False
-        self.dispatcher._start(self, admission.attempt_id, lambda: handle.result(self.dispatcher.stop))
+        self.dispatcher._start(
+            self, admission.attempt_id, lambda: handle.result(self.dispatcher.stop)
+        )
         return True
 
     def lookup(self, lookup_id, admission, *, validate):
@@ -44,7 +46,9 @@ class DispatchReservation:
             raise RuntimeError("invalid lookup capability")
         self.used = True
         try:
-            handle = self.receiver_reservation.lookup(admission, lookup_id=lookup_id, validate=validate)
+            handle = self.receiver_reservation.lookup(
+                admission, lookup_id=lookup_id, validate=validate
+            )
         finally:
             self.receiver_reservation.close()
             self.receiver_reservation = None
@@ -100,6 +104,7 @@ class TrustedDispatcher:
             # This slot was reserved before canonical consumption. An ordinary
             # request queue cannot displace its result. Only the owner frees it.
             self.results.put((EffectResultJob(reservation.kind, identity, fact), reservation))
+
         thread = threading.Thread(target=wait_for_result, name="aven-effect-" + reservation.kind)
         with self._mutex:
             self._threads.add(thread)

@@ -29,11 +29,16 @@ def main():
     parser.add_argument("--receipt-only", action="store_true")
     args = parser.parse_args()
     from deeptutor.workers.synthetic_effect_preparer import guard
-    workers = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                           "deeptutor", "workers")
+
+    workers = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "deeptutor",
+        "workers",
+    )
     number = int(os.environ["AVEN_LISTENER_PORT"])
     guard.install(number, [sys.base_prefix, sys.prefix, sys.base_exec_prefix, workers, os.getcwd()])
     from deeptutor.workers.synthetic_effect_preparer.client import Client
+
     client = Client(os.environ["AVEN_WORKER_ID"], os.environ["AVEN_WORKER_SECRET"], number)
     client.challenge_hello()
     report("hello", instance_id=client.instance_id, incarnation=client.incarnation)
@@ -51,14 +56,26 @@ def main():
         if claim["outcome"] != "applied" or claim.get("draft") is None:
             continue
         if args.hold_after_claim:
-            report("held", intent_id=intent, preparation_no=claim["preparation_no"], fence=claim["fence"])
+            report(
+                "held",
+                intent_id=intent,
+                preparation_no=claim["preparation_no"],
+                fence=claim["fence"],
+            )
             deadline = time.monotonic() + 90
             while not os.path.exists("continue"):
                 if time.monotonic() >= deadline:
                     return 73
                 time.sleep(0.05)
-        proposed = client.propose(intent, generation, claim["preparation_no"], claim["fence"],
-                                  claim["draft"], args.proposal_id, fixture_units=1)
+        proposed = client.propose(
+            intent,
+            generation,
+            claim["preparation_no"],
+            claim["fence"],
+            claim["draft"],
+            args.proposal_id,
+            fixture_units=1,
+        )
         receipt("propose", proposed)
         receipt("original", client.result(proposed["command_id"]) or {})
     return 0

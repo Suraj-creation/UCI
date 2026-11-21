@@ -7,13 +7,20 @@ import time
 from uuid import uuid4
 
 from deeptutor.workers import effects_wire, handoff_wire
+
 from .prepare import canonical_json
 
 PROTOCOL = "1.0"
 MAX_RESPONSE = 32768
 _TERMINAL = {"read_only", "evaluation_expired", "inspection_expired"}
-_FATAL = {"worker_credential_required", "command_conflict", "invalid_request", "effects_unsupported",
-          "worker_protocol_mismatch", "original_unresolved"}
+_FATAL = {
+    "worker_credential_required",
+    "command_conflict",
+    "invalid_request",
+    "effects_unsupported",
+    "worker_protocol_mismatch",
+    "original_unresolved",
+}
 _STALE = {"stale_instance", "stale_incarnation"}
 
 
@@ -47,9 +54,18 @@ class Client:
     def __init__(self, worker_id, secret, port, *, timeout=3.0, retries=4, sleep=time.sleep):
         handoff_wire.sign(secret, "check")
         handoff_wire._match(handoff_wire._WORKER_ID, worker_id, "worker id")
-        if type(port) is not int or not 1024 <= port <= 65535 or type(retries) is not int or not 1 <= retries <= 8:
+        if (
+            type(port) is not int
+            or not 1024 <= port <= 65535
+            or type(retries) is not int
+            or not 1 <= retries <= 8
+        ):
             raise ValueError("invalid listener bounds")
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 10:
+        if (
+            isinstance(timeout, bool)
+            or not isinstance(timeout, (int, float))
+            or not 0 < timeout <= 10
+        ):
             raise ValueError("invalid listener bounds")
         self.worker_id, self._secret, self.port = worker_id, secret, port
         self.timeout, self.retries, self.sleep = timeout, retries, sleep
@@ -62,7 +78,11 @@ class Client:
         path, raw = wire.PATH_PREFIX + operation, canonical_json(value)
         if len(raw) > 32768:
             raise Refused("invalid_request")
-        headers = {"Content-Type": "application/json", "X-Aven-Worker": self.worker_id, "Connection": "close"}
+        headers = {
+            "Content-Type": "application/json",
+            "X-Aven-Worker": self.worker_id,
+            "Connection": "close",
+        }
         signature = None
         if operation == "challenge" and handshake:
             sequence, instance, incarnation = 0, None, None
@@ -75,10 +95,20 @@ class Client:
                     raise Refused("worker_session_required")
                 self.sequence += 1
                 sequence, instance, incarnation = self.sequence, self.instance_id, self.incarnation
-            signature = wire.sign(self._secret, wire.request_string("POST", path, self.worker_id,
-                instance, incarnation, sequence, challenge, raw))
-            headers.update({"X-Aven-Instance": instance or "-", "X-Aven-Incarnation": incarnation or "-",
-                            "X-Aven-Sequence": str(sequence), "X-Aven-Signature": signature})
+            signature = wire.sign(
+                self._secret,
+                wire.request_string(
+                    "POST", path, self.worker_id, instance, incarnation, sequence, challenge, raw
+                ),
+            )
+            headers.update(
+                {
+                    "X-Aven-Instance": instance or "-",
+                    "X-Aven-Incarnation": incarnation or "-",
+                    "X-Aven-Sequence": str(sequence),
+                    "X-Aven-Signature": signature,
+                }
+            )
             if challenge is not None:
                 headers["X-Aven-Challenge"] = challenge
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=self.timeout)
@@ -92,7 +122,9 @@ class Client:
             raise _Lost() from None
         finally:
             connection.close()
-        if len(payload) > MAX_RESPONSE or (declared is not None and (not declared.isdigit() or int(declared) != len(payload))):
+        if len(payload) > MAX_RESPONSE or (
+            declared is not None and (not declared.isdigit() or int(declared) != len(payload))
+        ):
             raise _Lost()
         parsed = None
         response_instance = instance
@@ -103,7 +135,9 @@ class Client:
             except (ValueError, TypeError, KeyError):
                 raise ImpostorError("listener_not_authenticated") from None
         try:
-            response_message = wire.response_string(self.worker_id, response_instance, sequence, status, payload, signature)
+            response_message = wire.response_string(
+                self.worker_id, response_instance, sequence, status, payload, signature
+            )
             if not wire.verify(self._secret, response_message, response_signature):
                 raise ValueError()
         except ValueError:
@@ -131,13 +165,19 @@ class Client:
             if number:
                 self.sleep(self.retry_s)
             try:
-                status, response = self._send("challenge", {"protocol_version": PROTOCOL, "worker_id": self.worker_id}, handshake=True)
+                status, response = self._send(
+                    "challenge",
+                    {"protocol_version": PROTOCOL, "worker_id": self.worker_id},
+                    handshake=True,
+                )
                 if status != 200:
                     self._classify(status, response)
                     continue
                 challenge = response.get("challenge")
                 handoff_wire._match(handoff_wire._HEX64, challenge, "challenge")
-                status, response = self._send("hello", {"protocol_version": PROTOCOL}, handshake=True, challenge=challenge)
+                status, response = self._send(
+                    "hello", {"protocol_version": PROTOCOL}, handshake=True, challenge=challenge
+                )
             except _Lost:
                 continue
             if status != 200:
@@ -145,7 +185,9 @@ class Client:
                 continue
             try:
                 handoff_wire._match(handoff_wire._UUID4, response["instance_id"], "instance id")
-                handoff_wire._match(handoff_wire._UUID4, response["owner_incarnation"], "owner incarnation")
+                handoff_wire._match(
+                    handoff_wire._UUID4, response["owner_incarnation"], "owner incarnation"
+                )
                 if response["worker_id"] != self.worker_id:
                     raise ValueError()
                 limits = response["limits"]
@@ -153,7 +195,11 @@ class Client:
                     if type(limits[name]) is not int or limits[name] <= 0:
                         raise ValueError()
                 self.retry_s = max(0.5, limits["discovery_interval_ms"] / 1000)
-                self.instance_id, self.incarnation, self.limits = response["instance_id"], response["owner_incarnation"], limits
+                self.instance_id, self.incarnation, self.limits = (
+                    response["instance_id"],
+                    response["owner_incarnation"],
+                    limits,
+                )
                 self.sequence = 0
             except (ValueError, KeyError, TypeError):
                 raise Refused("invalid_hello_response") from None
@@ -169,7 +215,9 @@ class Client:
             except _Lost:
                 continue
             if "error" not in response:
-                if status == 200 or (command_id is not None and response.get("command_id") == command_id):
+                if status == 200 or (
+                    command_id is not None and response.get("command_id") == command_id
+                ):
                     return response
                 continue
             if operation == "result" and response["error"].get("code") == "original_unresolved":
@@ -198,7 +246,10 @@ class Client:
                 raise Refused("invalid_discovery_response")
             try:
                 handoff_wire._match(handoff_wire._UUID4, handle["intent_id"], "intent id")
-                if type(handle["generation"]) is not int or not 1 <= handle["generation"] <= handoff_wire.MAX_SEQUENCE:
+                if (
+                    type(handle["generation"]) is not int
+                    or not 1 <= handle["generation"] <= handoff_wire.MAX_SEQUENCE
+                ):
                     raise ValueError()
             except ValueError:
                 raise Refused("invalid_discovery_response") from None
@@ -206,23 +257,63 @@ class Client:
 
     def _command(self, operation, fields, command_id):
         command_id = command_id or str(uuid4())
-        return self._call(operation, {"protocol_version": PROTOCOL, "command_id": command_id,
-            "command": {"operation": operation, **fields}}, command_id)
+        return self._call(
+            operation,
+            {
+                "protocol_version": PROTOCOL,
+                "command_id": command_id,
+                "command": {"operation": operation, **fields},
+            },
+            command_id,
+        )
 
     def claim(self, intent_id, generation, command_id=None):
-        return self._command("claim", {"intent_id": intent_id, "generation": generation}, command_id)
+        return self._command(
+            "claim", {"intent_id": intent_id, "generation": generation}, command_id
+        )
 
-    def propose(self, intent_id, generation, preparation_no, fence, draft, command_id=None, *, fixture_units):
-        return self._command("propose", {"intent_id": intent_id, "generation": generation,
-            "preparation_no": preparation_no, "fence": fence, "draft": draft, "fixture_units": fixture_units}, command_id)
+    def propose(
+        self, intent_id, generation, preparation_no, fence, draft, command_id=None, *, fixture_units
+    ):
+        return self._command(
+            "propose",
+            {
+                "intent_id": intent_id,
+                "generation": generation,
+                "preparation_no": preparation_no,
+                "fence": fence,
+                "draft": draft,
+                "fixture_units": fixture_units,
+            },
+            command_id,
+        )
 
-    def release(self, intent_id, generation, preparation_no, fence, command_id=None, *, fixture_units):
-        return self._command("release", {"intent_id": intent_id, "generation": generation,
-            "preparation_no": preparation_no, "fence": fence, "fixture_units": fixture_units}, command_id)
+    def release(
+        self, intent_id, generation, preparation_no, fence, command_id=None, *, fixture_units
+    ):
+        return self._command(
+            "release",
+            {
+                "intent_id": intent_id,
+                "generation": generation,
+                "preparation_no": preparation_no,
+                "fence": fence,
+                "fixture_units": fixture_units,
+            },
+            command_id,
+        )
 
     def renew(self, intent_id, generation, preparation_no, fence):
-        return self._call("renew", {"protocol_version": PROTOCOL, "intent_id": intent_id,
-            "generation": generation, "preparation_no": preparation_no, "fence": fence})
+        return self._call(
+            "renew",
+            {
+                "protocol_version": PROTOCOL,
+                "intent_id": intent_id,
+                "generation": generation,
+                "preparation_no": preparation_no,
+                "fence": fence,
+            },
+        )
 
     def result(self, command_id):
         return self._call("result", {"protocol_version": PROTOCOL, "command_id": command_id})

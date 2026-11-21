@@ -16,21 +16,25 @@ class MemoryBinding:
 
 
 def operator_values(store_id, instance_id, occurrence_digest):
-    return dict(profile='evaluation-v1-memory', store_id=store_id, instance_id=instance_id,
-                occurrence_digest=occurrence_digest)
+    return dict(
+        profile="evaluation-v1-memory",
+        store_id=store_id,
+        instance_id=instance_id,
+        occurrence_digest=occurrence_digest,
+    )
 
 
 def read_memory(home, profile, occurrences):
     from .config import ProfileError, _finite, _qualify_operator_file, _unique
 
-    path = _qualify_operator_file(home / 'data/system/aven-memory/memory.json')
+    path = _qualify_operator_file(home / "data/system/aven-memory/memory.json")
     if path is None:
         return None
     if occurrences is None:
-        raise ProfileError('memory_requires_occurrences')
+        raise ProfileError("memory_requires_occurrences")
     expected = operator_values(profile.store_id, profile.authority.instance_id, occurrences.digest)
     try:
-        with path.open('rb') as stream:
+        with path.open("rb") as stream:
             raw = stream.read(4097)
         if len(raw) > 4096:
             raise ValueError()
@@ -38,6 +42,10 @@ def read_memory(home, profile, occurrences):
         if canonical_json(payload) != canonical_json(expected):
             raise ValueError()
     except (OSError, ValueError, TypeError, RecursionError):
-        raise ProfileError('invalid_memory_file') from None
-    return MemoryBinding(sha256(canonical_json(expected)).hexdigest(), profile.store_id,
-                         profile.authority.instance_id, occurrences.digest)
+        raise ProfileError("invalid_memory_file") from None
+    return MemoryBinding(
+        sha256(canonical_json(expected)).hexdigest(),
+        profile.store_id,
+        profile.authority.instance_id,
+        occurrences.digest,
+    )

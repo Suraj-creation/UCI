@@ -27,8 +27,10 @@ REPO = Path(__file__).resolve().parents[2]
 APP = REPO / "tests/responsibility/evaluation_app.py"
 WORKER_FIXTURE = REPO / "tests/responsibility/effects_worker_fixture.py"
 PREFIX = "/api/responsibilities/v1/"
-pytestmark = pytest.mark.skipif(os.name != "nt" and not sys.platform.startswith("linux"),
-    reason="Owned process evidence requires Windows kernel jobs or Linux /proc; harness reports NOT RUN")
+pytestmark = pytest.mark.skipif(
+    os.name != "nt" and not sys.platform.startswith("linux"),
+    reason="Owned process evidence requires Windows kernel jobs or Linux /proc; harness reports NOT RUN",
+)
 
 
 def wait_for(read, predicate=bool, timeout=40, message="state"):
@@ -106,14 +108,18 @@ class OwnedProcess:
 
     def events(self, kind):
         lines = self.log.read_text(errors="replace").splitlines()
-        values = [json.loads(line[len("EFFECTS_FIXTURE "):]) for line in lines
-                  if line.startswith("EFFECTS_FIXTURE ")]
+        values = [
+            json.loads(line[len("EFFECTS_FIXTURE ") :])
+            for line in lines
+            if line.startswith("EFFECTS_FIXTURE ")
+        ]
         return [value for value in values if value["event"] == kind]
 
 
 class EffectsDeployment:
     def __init__(self):
         import httpx
+
         self.root = Path(tempfile.mkdtemp(prefix="aven-evaluation-")).resolve()
         self.evidence = Path(tempfile.mkdtemp(prefix="aven-effects-process-evidence-")).resolve()
         print("EFFECTS_PROCESS_EVIDENCE", self.evidence, flush=True)
@@ -127,12 +133,32 @@ class EffectsDeployment:
         try:
             settings = self.root / "data/user/settings"
             settings.mkdir(parents=True)
-            (settings / "system.json").write_text(json.dumps(dict(responsibility_lifecycle=dict(
-                mode="evaluation", profile="evaluation-v1"), version_check_enabled=False,
-                backend_port=self.http_port, backend_workers=1)))
+            (settings / "system.json").write_text(
+                json.dumps(
+                    dict(
+                        responsibility_lifecycle=dict(mode="evaluation", profile="evaluation-v1"),
+                        version_check_enabled=False,
+                        backend_port=self.http_port,
+                        backend_workers=1,
+                    )
+                )
+            )
             (settings / "auth.json").write_text(json.dumps(dict(enabled=True, cookie_secure=False)))
-            boot = OwnedProcess(self.root, "bootstrap", [sys.executable, APP, "bootstrap", "--effects",
-                "--listener-port", self.listener_port], self.env, self.evidence / "bootstrap.log", REPO)
+            boot = OwnedProcess(
+                self.root,
+                "bootstrap",
+                [
+                    sys.executable,
+                    APP,
+                    "bootstrap",
+                    "--effects",
+                    "--listener-port",
+                    self.listener_port,
+                ],
+                self.env,
+                self.evidence / "bootstrap.log",
+                REPO,
+            )
             self.processes.append(boot)
             assert boot.wait(120) == 0, boot.log.read_text(errors="replace")
             boot.close()
@@ -147,9 +173,14 @@ class EffectsDeployment:
         for name in ("server.pid", "shutdown-complete", "stop-server"):
             assert not (self.root / name).exists(), name
         self.generation += 1
-        self.owner = OwnedProcess(self.root, "owner-" + str(self.generation), [sys.executable, APP,
-            "serve", "--effects", "--port", self.http_port], self.env,
-            self.evidence / f"owner-{self.generation}.log", REPO)
+        self.owner = OwnedProcess(
+            self.root,
+            "owner-" + str(self.generation),
+            [sys.executable, APP, "serve", "--effects", "--port", self.http_port],
+            self.env,
+            self.evidence / f"owner-{self.generation}.log",
+            REPO,
+        )
         self.processes.append(self.owner)
 
         def probe():
@@ -163,6 +194,7 @@ class EffectsDeployment:
                 if error.__class__.__module__.startswith("httpx"):
                     return None
                 raise
+
         current = wait_for(probe, timeout=120, message="native backend startup")
         assert current["instance"] == self.fixture["instance"]
         assert current["pid"] == int((self.root / "server.pid").read_text())
@@ -196,8 +228,9 @@ class EffectsDeployment:
 
     def kill(self):
         code = self.owner.kill()
-        (self.evidence / f"killed-owner-{self.generation}.json").write_text(json.dumps(dict(
-            pid=self.pid, exit_code=code, zero_owned_descendants=True)))
+        (self.evidence / f"killed-owner-{self.generation}.json").write_text(
+            json.dumps(dict(pid=self.pid, exit_code=code, zero_owned_descendants=True))
+        )
         self.owner = None
         assert not (self.root / "shutdown-complete").exists()
         (self.root / "server.pid").unlink()
@@ -205,7 +238,9 @@ class EffectsDeployment:
     def token(self, who):
         if who not in self.tokens:
             user = self.fixture[who]
-            reply = self.http.post("/api/auth/login", json={key: user[key] for key in ("username", "password")})
+            reply = self.http.post(
+                "/api/auth/login", json={key: user[key] for key in ("username", "password")}
+            )
             assert reply.status_code == 200, reply.text
             self.tokens[who] = next(iter(reply.cookies.jar)).value
         return self.tokens[who]
@@ -220,26 +255,62 @@ class EffectsDeployment:
         return reply.json()["record"]
 
     def admit(self):
-        reply = self.api("POST", "commands", json=command("admit", request_id=str(uuid4()), accept_tracking=True,
-            scope=dict(title="Native exact-action evidence", outcome="Inspect a deterministic test action",
-                       completion_criteria=["Read original facts"], execution_policy="tracking_only")))
+        reply = self.api(
+            "POST",
+            "commands",
+            json=command(
+                "admit",
+                request_id=str(uuid4()),
+                accept_tracking=True,
+                scope=dict(
+                    title="Native exact-action evidence",
+                    outcome="Inspect a deterministic test action",
+                    completion_criteria=["Read original facts"],
+                    execution_policy="tracking_only",
+                ),
+            ),
+        )
         assert reply.status_code == 200, reply.text
         record = reply.json()["record"]
         assert record["state"] == "waiting"
         return record
 
     def effect(self, record, envelope):
-        return self.api("POST", "responsibilities/" + record["responsibility_id"] + "/effect-commands", json=envelope)
+        return self.api(
+            "POST",
+            "responsibilities/" + record["responsibility_id"] + "/effect-commands",
+            json=envelope,
+        )
 
     def request(self, record, operation="message.send", **changes):
-        draft = (dict(operation=operation, target="test-recipient", audience="test-audience", subject="  Exact subject  ",
-                      body="Complete inert <img src=https://invalid.example> text\n  unchanged 世界")
-                 if operation == "message.send" else dict(operation=operation, target="test-document",
-                      expected_version=1, content="Complete replacement\n  unchanged 世界"))
+        draft = (
+            dict(
+                operation=operation,
+                target="test-recipient",
+                audience="test-audience",
+                subject="  Exact subject  ",
+                body="Complete inert <img src=https://invalid.example> text\n  unchanged 世界",
+            )
+            if operation == "message.send"
+            else dict(
+                operation=operation,
+                target="test-document",
+                expected_version=1,
+                content="Complete replacement\n  unchanged 世界",
+            )
+        )
         draft.update(changes)
         expiry = (datetime.now(UTC) + timedelta(minutes=30)).isoformat()
-        envelope = command("request_intent", request_id=str(uuid4()), permission_name="One native test action",
-            accept_preparation=True, forward_expires_at=expiry, recovery_expires_at=expiry, draft=draft, **cut(record))
+        envelope = command(
+            "request_intent",
+            request_id=str(uuid4()),
+            permission_name="One native test action",
+            accept_preparation=True,
+            forward_expires_at=expiry,
+            recovery_expires_at=expiry,
+            draft=draft,
+            **cut(record),
+        )
         reply = self.effect(record, envelope)
         assert reply.status_code == 200, reply.text
         assert reply.json()["outcome"] == "applied", reply.text
@@ -249,7 +320,12 @@ class EffectsDeployment:
         reply = self.api("GET", f"responsibilities/{record['responsibility_id']}/effects/{intent}")
         assert reply.status_code == 200, reply.text
         value = reply.json()
-        observed = {**value, "approval": ({**value["approval"], "review_context": None} if value["approval"] else None)}
+        observed = {
+            **value,
+            "approval": (
+                {**value["approval"], "review_context": None} if value["approval"] else None
+            ),
+        }
         (self.evidence / ("canonical-effect-" + intent + ".json")).write_text(json.dumps(observed))
         return value
 
@@ -257,17 +333,29 @@ class EffectsDeployment:
         number = len(self.processes)
         cwd = self.root / ("worker-empty-" + str(number))
         cwd.mkdir()
-        env = environment(AVEN_WORKER_ID=worker, AVEN_WORKER_SECRET=self.registration["workers"][worker],
-                          AVEN_LISTENER_PORT=str(self.listener_port))
+        env = environment(
+            AVEN_WORKER_ID=worker,
+            AVEN_WORKER_SECRET=self.registration["workers"][worker],
+            AVEN_LISTENER_PORT=str(self.listener_port),
+        )
         for key in list(env):
             if key.upper() in {"USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMPDIR"}:
                 del env[key]
         assert "DEEPTUTOR_HOME" not in env
         assert not any(key.upper().startswith(("AZURE", "OPENAI", "ANTHROPIC")) for key in env)
-        argv = ([sys.executable, "-m", "deeptutor.workers.synthetic_effect_preparer", "--once"] if real
-                else [sys.executable, WORKER_FIXTURE, *args])
-        process = OwnedProcess(self.root, "preparer-" + str(number), argv, env,
-                               self.evidence / f"preparer-{number}.log", cwd)
+        argv = (
+            [sys.executable, "-m", "deeptutor.workers.synthetic_effect_preparer", "--once"]
+            if real
+            else [sys.executable, WORKER_FIXTURE, *args]
+        )
+        process = OwnedProcess(
+            self.root,
+            "preparer-" + str(number),
+            argv,
+            env,
+            self.evidence / f"preparer-{number}.log",
+            cwd,
+        )
         self.processes.append(process)
         return process
 
@@ -288,8 +376,12 @@ class EffectsDeployment:
     def control(self, record, operation):
         values = dict(responsibility_id=record["responsibility_id"], **cut(record))
         if operation == "revise":
-            values["scope"] = dict(title="Revised native scope", outcome="Changed outcome",
-                completion_criteria=["Read again"], execution_policy="tracking_only")
+            values["scope"] = dict(
+                title="Revised native scope",
+                outcome="Changed outcome",
+                completion_criteria=["Read again"],
+                execution_policy="tracking_only",
+            )
         reply = self.api("POST", "commands", json=command(operation, **values))
         assert reply.status_code == 200, reply.text
         return reply.json()["record"]
@@ -300,8 +392,18 @@ class EffectsDeployment:
         result = reply.json()
         assert result["coverage"] == "planning_preparation_effect_recovery"
         for unit in result["units"]:
-            assert all(isinstance(unit[name], str) for name in (
-                "allowance", "consumed", "reserved", "uncertain", "recovery_remaining", "remaining", "over_limit"))
+            assert all(
+                isinstance(unit[name], str)
+                for name in (
+                    "allowance",
+                    "consumed",
+                    "reserved",
+                    "uncertain",
+                    "recovery_remaining",
+                    "remaining",
+                    "over_limit",
+                )
+            )
             total = sum(int(unit[name]) for name in ("consumed", "reserved", "uncertain"))
             assert int(unit["remaining"]) == max(0, int(unit["allowance"]) - total)
         (self.evidence / "canonical-accounting.json").write_text(json.dumps(result))
@@ -328,8 +430,12 @@ class EffectsDeployment:
                 except BaseException as error:
                     failures.append(str(error))
             self.http.close()
-            for name in ("effects-cut-reached.json", "effects-receiver-state.json", "handoff-fixture-summary.json",
-                         "effects-worker-observations.jsonl"):
+            for name in (
+                "effects-cut-reached.json",
+                "effects-receiver-state.json",
+                "handoff-fixture-summary.json",
+                "effects-worker-observations.jsonl",
+            ):
                 if (self.root / name).exists():
                     shutil.copyfile(self.root / name, self.evidence / name)
             journal = self.root / "data/system/aven-effects/receiver.jsonl"
@@ -350,31 +456,50 @@ class EffectsDeployment:
 
 
 def command(operation, **values):
-    return dict(protocol_version="1.0", command_id=str(uuid4()), command=dict(operation=operation, **values))
+    return dict(
+        protocol_version="1.0", command_id=str(uuid4()), command=dict(operation=operation, **values)
+    )
 
 
 def cut(record):
-    return {"expected_" + name: record[name] for name in ("record_version", "scope_version", "control_version")}
+    return {
+        "expected_" + name: record[name]
+        for name in ("record_version", "scope_version", "control_version")
+    }
 
 
 def approval(record, detail):
-    return command("approve", intent_id=detail["intent"]["intent_id"], action_id=detail["action"]["action_id"],
-        digest=detail["action"]["digest"], approval_id=detail["approval"]["approval_id"],
-        review_revision=detail["approval"]["review_revision"], review_context=detail["approval"]["review_context"], **cut(record))
+    return command(
+        "approve",
+        intent_id=detail["intent"]["intent_id"],
+        action_id=detail["action"]["action_id"],
+        digest=detail["action"]["digest"],
+        approval_id=detail["approval"]["approval_id"],
+        review_revision=detail["approval"]["review_revision"],
+        review_context=detail["approval"]["review_context"],
+        **cut(record),
+    )
 
 
 def units(view, source="effect"):
-    return {unit["unit"]: unit for item in view["attribution"] if item["source"] == source for unit in item["units"]}
+    return {
+        unit["unit"]: unit
+        for item in view["attribution"]
+        if item["source"] == source
+        for unit in item["units"]
+    }
 
 
 @pytest.fixture
 def deployment(require_qualified_storage, request):
     from deeptutor.services.responsibility.ledger import inspect_sqlite_runtime
+
     runtime = inspect_sqlite_runtime()
     require_qualified_storage(runtime.version_admissible, runtime.reason)
     instance = EffectsDeployment()
-    (instance.evidence / "case.json").write_text(json.dumps(dict(
-        test=request.node.nodeid, oracles=request.node.function.__doc__)))
+    (instance.evidence / "case.json").write_text(
+        json.dumps(dict(test=request.node.nodeid, oracles=request.node.function.__doc__))
+    )
     try:
         yield instance
     finally:
@@ -382,7 +507,9 @@ def deployment(require_qualified_storage, request):
 
 
 @pytest.mark.parametrize("operation", ["claim", "propose"])
-def test_lost_preparer_reply_replays_original_receipt_without_second_adoption(deployment, operation):
+def test_lost_preparer_reply_replays_original_receipt_without_second_adoption(
+    deployment, operation
+):
     """N4-PREP01/02: two real transport deliveries, one immutable action/receipt."""
     d = deployment
     record = d.admit()
@@ -446,17 +573,27 @@ def test_native_exact_review_second_user_denial_and_one_consumption(deployment):
     assert denied.status_code == 404 and intent not in denied.text
     valid = approval(record, detail)
     for field, value in (("digest", "f" * 64), ("review_context", "forged")):
-        invalid = {**valid, "command_id": str(uuid4()), "command": {**valid["command"], field: value}}
+        invalid = {
+            **valid,
+            "command_id": str(uuid4()),
+            "command": {**valid["command"], field: value},
+        }
         assert d.effect(record, invalid).status_code == 409
     assert d.state()["operations"] == []
     reply = d.effect(record, valid)
     assert reply.status_code == 200, reply.text
-    final = wait_for(lambda: d.detail(record, intent), lambda item: item["attempt"] and item["attempt"]["outcome"] == "succeeded")
+    final = wait_for(
+        lambda: d.detail(record, intent),
+        lambda item: item["attempt"] and item["attempt"]["outcome"] == "succeeded",
+    )
     second = d.effect(record, {**valid, "command_id": str(uuid4())})
     assert second.status_code == 409
     replay = d.effect(record, valid)
     assert replay.status_code == 200 and replay.headers["x-responsibility-duplicate"] == "true"
-    receipt = d.api("GET", f"responsibilities/{record['responsibility_id']}/effect-commands/{valid['command_id']}")
+    receipt = d.api(
+        "GET",
+        f"responsibilities/{record['responsibility_id']}/effect-commands/{valid['command_id']}",
+    )
     assert receipt.json() == reply.json()
     assert final["attempt"]["observed_invocations"] == final["attempt"]["committed_effects"] == 1
     assert [(x["invocations"], x["committed_effects"]) for x in d.state()["operations"]] == [(1, 1)]
@@ -469,12 +606,21 @@ def test_control_wins_before_handoff_no_receiver_invocation(deployment, operatio
     d = deployment
     record, intent, detail = d.prepare()
     (d.root / "effects-hold-dispatch").touch()
-    wait_for(lambda: (d.root / "effects-dispatch-held").exists(), message="private scheduling barrier")
+    wait_for(
+        lambda: (d.root / "effects-dispatch-held").exists(), message="private scheduling barrier"
+    )
     assert d.effect(record, approval(record, detail)).status_code == 200
     assert d.detail(record, intent)["approval"]["status"] == "approved"
     if operation == "revoke_permission":
-        reply = d.effect(record, command(operation, intent_id=intent,
-            permission_id=detail["permission"]["permission_id"], **cut(record)))
+        reply = d.effect(
+            record,
+            command(
+                operation,
+                intent_id=intent,
+                permission_id=detail["permission"]["permission_id"],
+                **cut(record),
+            ),
+        )
         assert reply.status_code == 200
     else:
         d.control(record, operation)
@@ -491,8 +637,11 @@ def test_handoff_wins_cancel_responsive_during_delayed_completion(deployment):
     record, intent, detail = d.prepare()
     (d.root / "effects-hold-completion").touch()
     assert d.effect(record, approval(record, detail)).status_code == 200
-    wait_for(lambda: d.state()["operations"], lambda rows: rows and rows[0]["accepted"],
-             message="actual receiver acceptance")
+    wait_for(
+        lambda: d.state()["operations"],
+        lambda rows: rows and rows[0]["accepted"],
+        message="actual receiver acceptance",
+    )
     unknown = d.detail(record, intent)
     assert unknown["attempt"]["outcome"] == "unknown"
     started = time.monotonic()
@@ -502,14 +651,21 @@ def test_handoff_wins_cancel_responsive_during_delayed_completion(deployment):
     assert cancelled["state"] == "cancelled"
     assert d.detail(record, intent)["attempt"]["outcome"] == "unknown"
     (d.root / "effects-hold-completion").unlink()
-    final = wait_for(lambda: d.detail(record, intent), lambda item: item["attempt"]["outcome"] == "succeeded")
+    final = wait_for(
+        lambda: d.detail(record, intent), lambda item: item["attempt"]["outcome"] == "succeeded"
+    )
     assert final["parent"]["state"] == "cancelled"
     assert final["attempt"]["observed_invocations"] == final["attempt"]["committed_effects"] == 1
 
 
-@pytest.mark.parametrize("crash,code,observed,effects", [
-    ("after_admission", 82, 0, 0), ("after_invocation", 84, 1, 0), ("after_acceptance", 83, 1, 1),
-])
+@pytest.mark.parametrize(
+    "crash,code,observed,effects",
+    [
+        ("after_admission", 82, 0, 0),
+        ("after_invocation", 84, 1, 0),
+        ("after_acceptance", 83, 1, 1),
+    ],
+)
 def test_owner_crash_original_lookup_never_resends(deployment, crash, code, observed, effects):
     """N4-CRASH01/REC01/FAKE01: distinguish admission, invocation, atomic effect and evidence."""
     d = deployment
@@ -522,8 +678,15 @@ def test_owner_crash_original_lookup_never_resends(deployment, crash, code, obse
     d.start()
     original = d.detail(record, intent)
     assert original["approval"]["status"] == "consumed"
-    assert original["attempt"]["outcome"] == original["attempt"]["usage_state"] == original["attempt"]["stop_state"] == "unknown"
-    assert original["attempt"]["possible_invocations"] == 1  # Zero journal calls does not prove safe resend.
+    assert (
+        original["attempt"]["outcome"]
+        == original["attempt"]["usage_state"]
+        == original["attempt"]["stop_state"]
+        == "unknown"
+    )
+    assert (
+        original["attempt"]["possible_invocations"] == 1
+    )  # Zero journal calls does not prove safe resend.
     actual = d.state()["operations"]
     assert sum(x["invocations"] for x in actual) == observed
     assert sum(x["committed_effects"] for x in actual) == effects
@@ -531,9 +694,14 @@ def test_owner_crash_original_lookup_never_resends(deployment, crash, code, obse
     assert int(held["fixture_units"]["uncertain"]) == 16
     assert int(held["execution_slots"]["reserved"]) == 1
     assert d.effect(record, {**approved, "command_id": str(uuid4())}).status_code == 409
-    lookup = command("lookup", intent_id=intent, action_id=detail["action"]["action_id"], **cut(record))
+    lookup = command(
+        "lookup", intent_id=intent, action_id=detail["action"]["action_id"], **cut(record)
+    )
     assert d.effect(record, lookup).status_code == 200
-    final = wait_for(lambda: d.detail(record, intent), lambda item: item["lookups"] and item["lookups"][0]["state"] != "pending")
+    final = wait_for(
+        lambda: d.detail(record, intent),
+        lambda item: item["lookups"] and item["lookups"][0]["state"] != "pending",
+    )
     assert final["attempt"]["attempt_id"] == original["attempt"]["attempt_id"]
     assert final["attempt"]["outcome"] == ("succeeded" if effects else "unknown")
     if not effects:
@@ -544,22 +712,46 @@ def test_owner_crash_original_lookup_never_resends(deployment, crash, code, obse
     assert d.parent(record["responsibility_id"])["state"] == "waiting"
 
 
-@pytest.mark.parametrize("scenario,expected", [("reject", "failed"), ("timeout_before_accept", "unknown"),
-    ("timeout_after_accept", "succeeded"), ("lost_result", "succeeded")])
-def test_fake_outcomes_and_original_reconciliation_conserve_exposure(deployment, scenario, expected):
+@pytest.mark.parametrize(
+    "scenario,expected",
+    [
+        ("reject", "failed"),
+        ("timeout_before_accept", "unknown"),
+        ("timeout_after_accept", "succeeded"),
+        ("lost_result", "succeeded"),
+    ],
+)
+def test_fake_outcomes_and_original_reconciliation_conserve_exposure(
+    deployment, scenario, expected
+):
     """N4-FAKE02/REC01: failed, pre/post acceptance timeout, lost result, original-only lookup."""
     d = deployment
-    record, intent, detail = d.prepare(operation="document.update", expected_version=99 if scenario == "reject" else 1)
+    record, intent, detail = d.prepare(
+        operation="document.update", expected_version=99 if scenario == "reject" else 1
+    )
     (d.root / "effects-scenario").write_text(scenario)
     assert d.effect(record, approval(record, detail)).status_code == 200
     wait_for(lambda: d.state()["operations"], message="receiver invocation")
     initial = d.detail(record, intent)
     if scenario == "reject":
-        initial = wait_for(lambda: d.detail(record, intent), lambda item: item["attempt"]["outcome"] == "failed")
+        initial = wait_for(
+            lambda: d.detail(record, intent), lambda item: item["attempt"]["outcome"] == "failed"
+        )
     else:
         assert initial["attempt"]["outcome"] == "unknown"
-    assert d.effect(record, command("lookup", intent_id=intent, action_id=detail["action"]["action_id"], **cut(record))).status_code == 200
-    final = wait_for(lambda: d.detail(record, intent), lambda item: item["lookups"] and item["lookups"][0]["state"] != "pending")
+    assert (
+        d.effect(
+            record,
+            command(
+                "lookup", intent_id=intent, action_id=detail["action"]["action_id"], **cut(record)
+            ),
+        ).status_code
+        == 200
+    )
+    final = wait_for(
+        lambda: d.detail(record, intent),
+        lambda item: item["lookups"] and item["lookups"][0]["state"] != "pending",
+    )
     assert final["attempt"]["outcome"] == expected
     actual = d.state()["operations"]
     assert sum(x["invocations"] for x in actual) == 1
@@ -578,7 +770,9 @@ def test_lookup_crash_and_unavailable_receiver_preserve_original_obligation(depl
     assert d.effect(record, approval(record, detail)).status_code == 200
     wait_for(lambda: d.state()["operations"], lambda rows: rows and rows[0]["accepted"])
     (d.root / "effects-hold-lookup").touch()
-    lookup = command("lookup", intent_id=intent, action_id=detail["action"]["action_id"], **cut(record))
+    lookup = command(
+        "lookup", intent_id=intent, action_id=detail["action"]["action_id"], **cut(record)
+    )
     assert d.effect(record, lookup).status_code == 200
     pending = d.detail(record, intent)
     assert pending["lookups"][0]["state"] == "pending"
@@ -591,8 +785,13 @@ def test_lookup_crash_and_unavailable_receiver_preserve_original_obligation(depl
     assert d.effect(record, lookup).headers["x-responsibility-duplicate"] == "true"
     (d.root / "effects-lookup-no-result").touch()
     assert d.effect(record, {**lookup, "command_id": str(uuid4())}).status_code == 200
-    final = wait_for(lambda: d.detail(record, intent), lambda item: len(item["lookups"]) == 2 and item["lookups"][1]["state"] == "unknown")
-    assert final["attempt"]["outcome"] == "unknown" and final["attempt"]["possible_invocations"] == 1
+    final = wait_for(
+        lambda: d.detail(record, intent),
+        lambda item: len(item["lookups"]) == 2 and item["lookups"][1]["state"] == "unknown",
+    )
+    assert (
+        final["attempt"]["outcome"] == "unknown" and final["attempt"]["possible_invocations"] == 1
+    )
     assert int(units(d.accounting(record))["fixture_units"]["uncertain"]) == 16
     d.stop()
     journal = d.root / "data/system/aven-effects/receiver.jsonl"

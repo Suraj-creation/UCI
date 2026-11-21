@@ -68,10 +68,16 @@ def outcome(result):
 async def test_missing_or_invalid_accounting_file_refuses_start(
     tmp_path, v3, write_marker, write_accounting
 ):
-    from deeptutor.services.responsibility.config import read_accounting, read_profile, read_registration
+    from deeptutor.services.responsibility.config import (
+        read_accounting,
+        read_profile,
+        read_registration,
+    )
     from deeptutor.services.responsibility.ledger import LedgerError
 
-    lock, store = (tmp_path / "data/system/aven" / name for name in ("owner.lock", "responsibilities.sqlite3"))
+    lock, store = (
+        tmp_path / "data/system/aven" / name for name in ("owner.lock", "responsibilities.sqlite3")
+    )
     # Without a registration the file refuses start: there is no level 2 file to extend.
     marker = write_marker(("u_alice",))
     values = json.loads(marker.read_text())
@@ -84,11 +90,21 @@ async def test_missing_or_invalid_accounting_file_refuses_start(
     valid = json.dumps(data)
     other = handoff_registration(json.loads(marker.read_text()))
     refusals = (
-        ('{"profile": "evaluation-v1-accounting", ' + valid[1:], "invalid_accounting_file"),  # duplicate key
+        (
+            '{"profile": "evaluation-v1-accounting", ' + valid[1:],
+            "invalid_accounting_file",
+        ),  # duplicate key
         (valid.replace('"fixture_units": 48', '"fixture_units": NaN'), "invalid_accounting_file"),
-        (json.dumps({**data, "parent": {**data["parent"], "fixture_units_recovery_reserve": 40}}),
-         "invalid_accounting_file"),
-        (json.dumps(accounting_file(json.loads(marker.read_text()), other)), "accounting_binding_mismatch"),
+        (
+            json.dumps(
+                {**data, "parent": {**data["parent"], "fixture_units_recovery_reserve": 40}}
+            ),
+            "invalid_accounting_file",
+        ),
+        (
+            json.dumps(accounting_file(json.loads(marker.read_text()), other)),
+            "accounting_binding_mismatch",
+        ),
     )
     for raw, reason in refusals:
         write_accounting(marker, raw)
@@ -105,10 +121,15 @@ async def test_missing_or_invalid_accounting_file_refuses_start(
         assert owner.accounting_enabled and owner.worker_protocol == "1.1"
         assert (await owner.worker_hello("w_alpha")).protocol_version == "1.1"
         # Re-read on every operation: a changed file refuses, the same bytes serve again.
-        write_accounting(marker, {**data, "payers": [accounting_payer("p_shared", "u_alice", fixture_units=49)]})
+        write_accounting(
+            marker, {**data, "payers": [accounting_payer("p_shared", "u_alice", fixture_units=49)]}
+        )
         with pytest.raises(Exception) as refused:
             await owner.snapshot(actor("u_alice"))
-        assert (refused.value.code, refused.value.outcome) == ("accounting_binding_mismatch", "not_applied")
+        assert (refused.value.code, refused.value.outcome) == (
+            "accounting_binding_mismatch",
+            "not_applied",
+        )
         write_accounting(marker, valid)
         assert await owner.snapshot(actor("u_alice"))
         _, aid = await parent(owner, "u_alice")
@@ -121,16 +142,27 @@ async def test_missing_or_invalid_accounting_file_refuses_start(
     profile = read_profile(marker.parent)[0]
     pinned = read_accounting(tmp_path, profile, read_registration(tmp_path, profile))
     assert lock.read_bytes() == (
-        b"\0" + fingerprint(marker).encode() + read_registration(tmp_path, profile).digest.encode()
+        b"\0"
+        + fingerprint(marker).encode()
+        + read_registration(tmp_path, profile).digest.encode()
         + pinned.digest.encode()
     )
     content = lock.read_bytes()
     # A missing, changed or invalid file refuses a later start; the lock tail is untouched.
     for change, reason in (
         (lambda: path.unlink(), "accounting_binding_mismatch"),
-        (lambda: write_accounting(marker, {**data, "attempt": {**data["attempt"], "fixture_units": 17}}),
-         "accounting_binding_mismatch"),
-        (lambda: write_accounting(marker, valid.replace('"fixture_units": 16', '"fixture_units": Infinity')), "invalid_accounting_file"),
+        (
+            lambda: write_accounting(
+                marker, {**data, "attempt": {**data["attempt"], "fixture_units": 17}}
+            ),
+            "accounting_binding_mismatch",
+        ),
+        (
+            lambda: write_accounting(
+                marker, valid.replace('"fixture_units": 16', '"fixture_units": Infinity')
+            ),
+            "invalid_accounting_file",
+        ),
     ):
         change()
         assert await availability_reason(tmp_path) == reason
@@ -148,16 +180,26 @@ async def test_level2_store_lock_tail_protocol_and_receipts_unchanged(
     from deeptutor.services.responsibility.ledger import LedgerError
 
     marker = write_marker(("u_alice",))
-    write_registration(marker, handoff_registration(json.loads(marker.read_text()), workers=("w_alpha",)))
+    write_registration(
+        marker, handoff_registration(json.loads(marker.read_text()), workers=("w_alpha",))
+    )
     owner = owner_v(tmp_path)
     await owner.start()
     try:
-        assert owner.handoff_enabled and not owner.accounting_enabled and owner.worker_protocol == "1.0"
+        assert (
+            owner.handoff_enabled
+            and not owner.accounting_enabled
+            and owner.worker_protocol == "1.0"
+        )
         record, aid = await parent(owner, "u_alice")
         result = await owner.worker_hello("w_alpha")
         assert result.protocol_version == "1.0"
-        proof = WorkerProof(worker_id="w_alpha", instance_id=result.instance_id,
-                            owner_incarnation=result.owner_incarnation, sequence=1)
+        proof = WorkerProof(
+            worker_id="w_alpha",
+            instance_id=result.instance_id,
+            owner_incarnation=result.owner_incarnation,
+            sequence=1,
+        )
         claimed = await owner.worker_command(proof, envelope("claim", aid))
         assert outcome(claimed) == ("applied", "claimed")
         # No payer is resolved and no report is accepted below level 3.
@@ -165,8 +207,13 @@ async def test_level2_store_lock_tail_protocol_and_receipts_unchanged(
             await owner.worker_command(proof, w_checkpoint(aid, 1, claimed.fence, 1, 1))
         assert mismatch.value.outcome == "not_applied"
         step = await owner.worker_command(proof, checkpoint_env(aid, 1, claimed.fence, 1))
-        released = await owner.worker_command(proof, envelope("release", aid, attempt_no=1, fence=claimed.fence))
-        assert outcome(step) == ("applied", "checkpoint_recorded") and outcome(released) == ("applied", "released")
+        released = await owner.worker_command(
+            proof, envelope("release", aid, attempt_no=1, fence=claimed.fence)
+        )
+        assert outcome(step) == ("applied", "checkpoint_recorded") and outcome(released) == (
+            "applied",
+            "released",
+        )
         assert (aid, 1) not in owner._leases.snapshot(owner._monotonic())
         again = await owner.worker_result(proof, released.command_id)
         assert again.model_dump() == {**released.model_dump(), "duplicate": True}
@@ -183,7 +230,9 @@ async def test_level2_store_lock_tail_protocol_and_receipts_unchanged(
         await owner.close()
     lock = marker.with_name("owner.lock")
     profile = read_profile(marker.parent)[0]
-    content = b"\0" + fingerprint(marker).encode() + read_registration(tmp_path, profile).digest.encode()
+    content = (
+        b"\0" + fingerprint(marker).encode() + read_registration(tmp_path, profile).digest.encode()
+    )
     assert lock.read_bytes() == content
     # An accounting file cannot turn a level 2 home into level 3.
     write_accounting(marker)
@@ -193,7 +242,9 @@ async def test_level2_store_lock_tail_protocol_and_receipts_unchanged(
     await owner.start()
     try:
         assert owner.handoff_enabled and not owner.accounting_enabled
-        assert (await owner.planning_handoff(actor("u_alice"), record.responsibility_id)).assignments[0].status == "queued"
+        assert (
+            await owner.planning_handoff(actor("u_alice"), record.responsibility_id)
+        ).assignments[0].status == "queued"
     finally:
         await owner.close()
     assert lock.read_bytes() == content
@@ -237,11 +288,16 @@ async def test_scope_revision_does_not_refill_parent_attempt_allowance(tmp_path,
             claimed = await owner.worker_command(proof, w_env("claim", aid))
             assert (claimed.outcome, claimed.attempt_no) == ("applied", number)
             await owner.worker_command(proof, w_checkpoint(aid, number, claimed.fence, 1, 1))
-            assert outcome(await owner.worker_command(proof, w_release(aid, number, claimed.fence, 1))) == (
-                "applied", "released",
+            assert outcome(
+                await owner.worker_command(proof, w_release(aid, number, claimed.fence, 1))
+            ) == (
+                "applied",
+                "released",
             )
             assert (aid, number) not in owner._leases.snapshot(clock())
-        current = (await owner.planning_handoff(actor("u_alice"), record.responsibility_id)).assignments[0]
+        current = (
+            await owner.planning_handoff(actor("u_alice"), record.responsibility_id)
+        ).assignments[0]
         assert (current.status, current.blocked_reason) == ("blocked", "attempt_limit_reached")
         await owner.command(actor("u_alice"), control(record, "revise"))
         revised = await owner.planning_handoff(actor("u_alice"), record.responsibility_id)
@@ -256,15 +312,23 @@ async def test_scope_revision_does_not_refill_parent_attempt_allowance(tmp_path,
         clock.offset += 0.5
         assert (await owner.worker_discover(proof)).handles == ()
         assert outcome(await owner.worker_command(proof, w_env("claim", new))) == (
-            "rejected", "parent_attempts_exhausted",
+            "rejected",
+            "parent_attempts_exhausted",
         )
         view = await owner.accounting(actor("u_alice"), record.responsibility_id)
-        assert [(u.unit, u.allowance, u.used, u.in_use_now, u.uncertain, u.remaining) for u in view.units][::2] == [
-            ("attempts", 4, 4, 0, 0, 0), ("fixture_units", 40, 4, 0, 0, 28),
+        assert [
+            (u.unit, u.allowance, u.used, u.in_use_now, u.uncertain, u.remaining)
+            for u in view.units
+        ][::2] == [
+            ("attempts", 4, 4, 0, 0, 0),
+            ("fixture_units", 40, 4, 0, 0, 28),
         ]
         assert view.waiting == ("attempts_used_up",) and view.constraint == "own_allowance"
         assert [(a.scope_version, a.attempt_no, a.outcome) for a in view.attempts] == [
-            (2, 1, "reported"), (1, 3, "reported"), (1, 2, "reported"), (1, 1, "reported"),
+            (2, 1, "reported"),
+            (1, 3, "reported"),
+            (1, 2, "reported"),
+            (1, 1, "reported"),
         ]
         assert await owner.accounting(actor("u_bob"), record.responsibility_id) is None
     finally:
@@ -275,7 +339,10 @@ async def test_scope_revision_does_not_refill_parent_attempt_allowance(tmp_path,
 async def test_discovery_skips_parents_without_forward_capacity_without_receipt_loop(tmp_path, v3):
     v3(
         ("u_alice", "u_bob", "u_none", "u_both"),
-        [accounting_payer("p_shared", "u_alice", "u_bob", "u_both"), accounting_payer("p_solo", "u_both")],
+        [
+            accounting_payer("p_shared", "u_alice", "u_bob", "u_both"),
+            accounting_payer("p_solo", "u_both"),
+        ],
     )
     clock = Clock()
     owner = owner_v(tmp_path, clock=clock)
@@ -288,8 +355,14 @@ async def test_discovery_skips_parents_without_forward_capacity_without_receipt_
         proof = await hello(owner)
         # The owner resolves each account's payer from the pinned file; no or two payers refuse with a receipt.
         assert (await owner.worker_discover(proof)).handles == (a, b)
-        assert outcome(await owner.worker_command(proof, w_env("claim", none))) == ("rejected", "payer_unresolved")
-        assert outcome(await owner.worker_command(proof, w_env("claim", both))) == ("rejected", "payer_ambiguous")
+        assert outcome(await owner.worker_command(proof, w_env("claim", none))) == (
+            "rejected",
+            "payer_unresolved",
+        )
+        assert outcome(await owner.worker_command(proof, w_env("claim", both))) == (
+            "rejected",
+            "payer_ambiguous",
+        )
         # Two silent attempts leave 30 uncertain test units: alice's forward capacity is gone.
         for number in (1, 2):
             claimed = await owner.worker_command(proof, w_env("claim", a))
@@ -302,7 +375,10 @@ async def test_discovery_skips_parents_without_forward_capacity_without_receipt_
             assert (a, number) not in owner._leases.snapshot(clock())
             if number == 1:
                 clock.offset += 0.5
-                assert (await owner.worker_discover(proof)).handles == (a, b)  # the slot is free again
+                assert (await owner.worker_discover(proof)).handles == (
+                    a,
+                    b,
+                )  # the slot is free again
         changes = owner._ledger._connection.total_changes
         for _ in range(20):
             clock.offset += 0.5
@@ -310,7 +386,8 @@ async def test_discovery_skips_parents_without_forward_capacity_without_receipt_
             assert (await owner.worker_discover(proof)).handles == (b,)
         assert owner._ledger._connection.total_changes == changes
         assert outcome(await owner.worker_command(proof, w_env("claim", a))) == (
-            "rejected", "parent_fixture_units_held_unknown",
+            "rejected",
+            "parent_fixture_units_held_unknown",
         )
         view = await owner.accounting(actor("u_alice"), alice.responsibility_id)
         assert [(u.used, u.uncertain, u.remaining) for u in view.units][2] == (2, 30, 0)
@@ -319,9 +396,14 @@ async def test_discovery_skips_parents_without_forward_capacity_without_receipt_
         other = await owner.accounting(actor("u_bob"), bob.responsibility_id)
         assert other.waiting == () and [(u.used, u.uncertain) for u in other.units][2] == (0, 0)
         claimed = await owner.worker_command(proof, w_env("claim", b))
-        assert outcome(claimed) == ("applied", "claimed") and (b, 1) in owner._leases.snapshot(clock())
+        assert outcome(claimed) == ("applied", "claimed") and (b, 1) in owner._leases.snapshot(
+            clock()
+        )
         # An overrun closes the attempt in the ledger; the owner drops its lease too.
         over = await owner.worker_command(proof, w_checkpoint(b, 1, claimed.fence, 1, 17))
-        assert outcome(over) == ("rejected", "overrun_recorded") and (b, 1) not in owner._leases.snapshot(clock())
+        assert outcome(over) == ("rejected", "overrun_recorded") and (
+            b,
+            1,
+        ) not in owner._leases.snapshot(clock())
     finally:
         await owner.close()

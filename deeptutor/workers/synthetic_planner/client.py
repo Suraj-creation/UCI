@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import http.client
-import json
 import time
 import uuid
 
@@ -11,12 +10,19 @@ from deeptutor.workers import handoff_wire as wire
 from deeptutor.workers.synthetic_planner.planner import canonical_json, payload_digest
 
 PROTOCOL = "1.0"  # challenge, hello, discover, renew and result stay 1.0 at every store level
-REPORTING_PROTOCOL = "1.1"  # command envelopes at a level 3 store carry the cumulative fixture units
+REPORTING_PROTOCOL = (
+    "1.1"  # command envelopes at a level 3 store carry the cumulative fixture units
+)
 _MAX_RESPONSE = 1 << 20
 TERMINAL_CODES = frozenset({"read_only", "evaluation_expired", "inspection_expired"})
-FATAL_CODES = frozenset({
-    "worker_credential_required", "command_conflict", "invalid_request", "worker_protocol_mismatch",
-})
+FATAL_CODES = frozenset(
+    {
+        "worker_credential_required",
+        "command_conflict",
+        "invalid_request",
+        "worker_protocol_mismatch",
+    }
+)
 STALE_CODES = frozenset({"stale_instance", "stale_incarnation"})
 
 
@@ -77,12 +83,20 @@ class Client:
             else:
                 self.sequence += 1
                 sequence, instance, incarnation = self.sequence, self.instance_id, self.incarnation
-            request_signature = wire.sign(self._secret, wire.request_string(
-                "POST", path, self.worker_id, instance, incarnation, sequence, challenge, data))
-            headers.update({
-                "X-Aven-Instance": instance or "-", "X-Aven-Incarnation": incarnation or "-",
-                "X-Aven-Sequence": str(sequence), "X-Aven-Signature": request_signature,
-            })
+            request_signature = wire.sign(
+                self._secret,
+                wire.request_string(
+                    "POST", path, self.worker_id, instance, incarnation, sequence, challenge, data
+                ),
+            )
+            headers.update(
+                {
+                    "X-Aven-Instance": instance or "-",
+                    "X-Aven-Incarnation": incarnation or "-",
+                    "X-Aven-Sequence": str(sequence),
+                    "X-Aven-Signature": request_signature,
+                }
+            )
             if challenge is not None:
                 headers["X-Aven-Challenge"] = challenge
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=self.timeout)
@@ -110,7 +124,9 @@ class Client:
             except (ValueError, KeyError, TypeError):
                 raise ImpostorError("listener_not_authenticated") from None
         try:
-            message = wire.response_string(self.worker_id, response_instance, sequence, status, payload, request_signature)
+            message = wire.response_string(
+                self.worker_id, response_instance, sequence, status, payload, request_signature
+            )
         except ValueError:
             raise ImpostorError("listener_not_authenticated") from None
         if not wire.verify(self._secret, message, signature):
@@ -131,11 +147,15 @@ class Client:
             if attempt:
                 self.sleep(self.retry_s)
             try:
-                status, obj = self._send("challenge", {"protocol_version": PROTOCOL, "worker_id": self.worker_id})
+                status, obj = self._send(
+                    "challenge", {"protocol_version": PROTOCOL, "worker_id": self.worker_id}
+                )
                 if status != 200:
                     self._classify(status, obj, command_id=None)
                     continue
-                status, obj = self._send("hello", {"protocol_version": PROTOCOL}, challenge=obj["challenge"])
+                status, obj = self._send(
+                    "hello", {"protocol_version": PROTOCOL}, challenge=obj["challenge"]
+                )
             except _Lost:
                 continue
             if status != 200:
@@ -160,7 +180,9 @@ class Client:
         code = error.get("code") if isinstance(error, dict) else "bad_response"
         if code in TERMINAL_CODES:
             raise TerminalRefusal(code)
-        if code in FATAL_CODES or (status == 409 and code not in STALE_CODES and code != "sequence_replayed"):
+        if code in FATAL_CODES or (
+            status == 409 and code not in STALE_CODES and code != "sequence_replayed"
+        ):
             raise Refused(code)
         return code
 
@@ -174,7 +196,10 @@ class Client:
             except _Lost:
                 continue
             if "error" not in obj:
-                if status == 200 or (obj.get("command_id") is not None and obj.get("command_id") == body.get("command_id", command_id)):
+                if status == 200 or (
+                    obj.get("command_id") is not None
+                    and obj.get("command_id") == body.get("command_id", command_id)
+                ):
                     return obj
                 continue
             if op == "result" and obj["error"].get("code") == "original_unresolved":
@@ -198,8 +223,15 @@ class Client:
         return self._call("discover", {"protocol_version": PROTOCOL})["handles"]
 
     def renew(self, assignment_id, attempt_no, fence) -> dict:
-        return self._call("renew", {
-            "protocol_version": PROTOCOL, "assignment_id": assignment_id, "attempt_no": attempt_no, "fence": fence})
+        return self._call(
+            "renew",
+            {
+                "protocol_version": PROTOCOL,
+                "assignment_id": assignment_id,
+                "attempt_no": attempt_no,
+                "fence": fence,
+            },
+        )
 
     def result(self, command_id):
         """The stored receipt for a command id, or None when the owner holds none."""
@@ -221,24 +253,58 @@ class Client:
     def _command(self, operation, fields, command_id):
         command_id = command_id or str(uuid.uuid4())
         op = operation.replace("_", "-")
-        body = {"protocol_version": self.protocol, "command_id": command_id,
-                "command": {"operation": operation, **fields}}
+        body = {
+            "protocol_version": self.protocol,
+            "command_id": command_id,
+            "command": {"operation": operation, **fields},
+        }
         return self._call(op, body, command_id=command_id)
 
     def claim(self, assignment_id, command_id=None):
         return self._command("claim", {"assignment_id": assignment_id}, command_id)
 
-    def checkpoint(self, assignment_id, attempt_no, fence, seq, payload, command_id=None, *, fixture_units=None):
-        return self._command("checkpoint", {
-            "assignment_id": assignment_id, "attempt_no": attempt_no, "fence": fence, "seq": seq,
-            "payload": payload, "digest": payload_digest(payload), **self._report(fixture_units)}, command_id)
+    def checkpoint(
+        self, assignment_id, attempt_no, fence, seq, payload, command_id=None, *, fixture_units=None
+    ):
+        return self._command(
+            "checkpoint",
+            {
+                "assignment_id": assignment_id,
+                "attempt_no": attempt_no,
+                "fence": fence,
+                "seq": seq,
+                "payload": payload,
+                "digest": payload_digest(payload),
+                **self._report(fixture_units),
+            },
+            command_id,
+        )
 
-    def propose(self, assignment_id, attempt_no, fence, seq, plan, command_id=None, *, fixture_units=None):
-        return self._command("propose_plan", {
-            "assignment_id": assignment_id, "attempt_no": attempt_no, "fence": fence, "seq": seq,
-            "plan": plan, "digest": payload_digest(plan), **self._report(fixture_units)}, command_id)
+    def propose(
+        self, assignment_id, attempt_no, fence, seq, plan, command_id=None, *, fixture_units=None
+    ):
+        return self._command(
+            "propose_plan",
+            {
+                "assignment_id": assignment_id,
+                "attempt_no": attempt_no,
+                "fence": fence,
+                "seq": seq,
+                "plan": plan,
+                "digest": payload_digest(plan),
+                **self._report(fixture_units),
+            },
+            command_id,
+        )
 
     def release(self, assignment_id, attempt_no, fence, command_id=None, *, fixture_units=None):
-        return self._command("release", {
-            "assignment_id": assignment_id, "attempt_no": attempt_no, "fence": fence,
-            **self._report(fixture_units)}, command_id)
+        return self._command(
+            "release",
+            {
+                "assignment_id": assignment_id,
+                "attempt_no": attempt_no,
+                "fence": fence,
+                **self._report(fixture_units),
+            },
+            command_id,
+        )

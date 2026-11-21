@@ -2,28 +2,40 @@
 
 from .u2_config import ATTEMPT_OVERHEAD, ATTEMPTS_PER_STAGE, PAYLOAD_LIMITS, RUN_OVERHEAD
 
-U2_RECORDS = ('u2_runs', 'u2_attempts', 'u2_artifacts')
-U2_PAYLOADS = (('u2_runs', 'snapshot'), ('u2_attempts', 'checkpoint'), ('u2_artifacts', 'body'))
+U2_RECORDS = ("u2_runs", "u2_attempts", "u2_artifacts")
+U2_PAYLOADS = (("u2_runs", "snapshot"), ("u2_attempts", "checkpoint"), ("u2_artifacts", "body"))
 
 
 def u2_anchor_statements():
     return [
         """CREATE TABLE u2_binding (singleton INTEGER PRIMARY KEY CHECK(singleton=1),
         digest TEXT NOT NULL CHECK(length(digest)=64)) STRICT""",
-        *_immutable('u2_binding'),
+        *_immutable("u2_binding"),
     ]
 
 
 def _immutable(table):
-    return [f"CREATE TRIGGER {table}_no_{operation.lower()} BEFORE {operation} ON {table} "
-            "BEGIN SELECT RAISE(ABORT, 'immutable'); END" for operation in ('UPDATE', 'DELETE')]
+    return [
+        f"CREATE TRIGGER {table}_no_{operation.lower()} BEFORE {operation} ON {table} "
+        "BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+        for operation in ("UPDATE", "DELETE")
+    ]
 
 
 def u2_statements(*, occurrences=False):
-    occurrence_column = "occurrence_id TEXT REFERENCES n6_occurrences(occurrence_id),\n        " if occurrences else ""
-    run_unique = ("UNIQUE(occurrence_id)" if occurrences else
-                  "UNIQUE(account_id,workspace_id,responsibility_id,scope_version)")
-    occurrence_identity = "\n        OR NEW.occurrence_id IS NOT OLD.occurrence_id" if occurrences else ""
+    occurrence_column = (
+        "occurrence_id TEXT REFERENCES n6_occurrences(occurrence_id),\n        "
+        if occurrences
+        else ""
+    )
+    run_unique = (
+        "UNIQUE(occurrence_id)"
+        if occurrences
+        else "UNIQUE(account_id,workspace_id,responsibility_id,scope_version)"
+    )
+    occurrence_identity = (
+        "\n        OR NEW.occurrence_id IS NOT OLD.occurrence_id" if occurrences else ""
+    )
     return [
         *u2_anchor_statements(),
         f"""CREATE TABLE u2_runs (
@@ -38,8 +50,14 @@ def u2_statements(*, occurrences=False):
         CHECK((status IN ('blocked','cancelled')) = (reason IS NOT NULL)),
         UNIQUE(account_id,workspace_id,command_id), {run_unique},
         FOREIGN KEY(account_id,workspace_id,responsibility_id,scope_version) REFERENCES scope_versions) STRICT""",
-        *(["CREATE UNIQUE INDEX u2_manual_scope ON u2_runs(account_id,workspace_id,responsibility_id,scope_version) "
-           "WHERE occurrence_id IS NULL"] if occurrences else []),
+        *(
+            [
+                "CREATE UNIQUE INDEX u2_manual_scope ON u2_runs(account_id,workspace_id,responsibility_id,scope_version) "
+                "WHERE occurrence_id IS NULL"
+            ]
+            if occurrences
+            else []
+        ),
         f"""CREATE TRIGGER u2_run_identity BEFORE UPDATE ON u2_runs
         WHEN OLD.status IN ('blocked','complete','cancelled') OR NEW.run_id<>OLD.run_id OR NEW.account_id<>OLD.account_id
         OR NEW.workspace_id<>OLD.workspace_id OR NEW.responsibility_id<>OLD.responsibility_id
@@ -56,7 +74,7 @@ def u2_statements(*, occurrences=False):
         owner_incarnation TEXT NOT NULL, control_version INTEGER NOT NULL,
         status TEXT NOT NULL CHECK(status IN ('running','done','interrupted','blocked')),
         started_at TEXT NOT NULL, finished_at TEXT, reason TEXT,
-        payload_ceiling INTEGER NOT NULL CHECK(payload_ceiling=CASE WHEN stage='challenge' THEN {PAYLOAD_LIMITS['challenge']} ELSE {PAYLOAD_LIMITS['learning']} END),
+        payload_ceiling INTEGER NOT NULL CHECK(payload_ceiling=CASE WHEN stage='challenge' THEN {PAYLOAD_LIMITS["challenge"]} ELSE {PAYLOAD_LIMITS["learning"]} END),
         used_bytes INTEGER NOT NULL CHECK(used_bytes BETWEEN 0 AND payload_ceiling),
         checkpoint BLOB, checkpoint_sha256 TEXT CHECK(length(checkpoint_sha256)=64),
         worker_id TEXT NOT NULL, worker_instance_id TEXT NOT NULL REFERENCES worker_instances,
@@ -84,7 +102,7 @@ def u2_statements(*, occurrences=False):
         CHECK(name IN ('decision_report.md','comparison.csv','sources.jsonl','verification.md')),
         sha256 TEXT NOT NULL CHECK(length(sha256)=64), body BLOB NOT NULL CHECK(length(body) BETWEEN 1 AND 49152),
         PRIMARY KEY(run_id,name)) STRICT""",
-        *_immutable('u2_artifacts'),
+        *_immutable("u2_artifacts"),
         f"""CREATE VIEW u2_parent_usage AS SELECT r.account_id,r.workspace_id,r.responsibility_id,
         sum((SELECT count(*) FROM u2_attempts t WHERE t.run_id=r.run_id)) AS attempts,
         sum(length(r.snapshot)+{RUN_OVERHEAD}
@@ -94,9 +112,11 @@ def u2_statements(*, occurrences=False):
         sum(1+(SELECT count(*) FROM u2_attempts t WHERE t.run_id=r.run_id)
             +(SELECT count(*) FROM u2_attempts t WHERE t.run_id=r.run_id AND t.status<>'running')) AS revision
         FROM u2_runs r GROUP BY r.account_id,r.workspace_id,r.responsibility_id""",
-        *[f"CREATE TRIGGER {table}_usage AFTER INSERT ON {table} BEGIN UPDATE handoff_usage "
-          f"SET row_count=row_count+1,payload_bytes=payload_bytes+coalesce(length(NEW.{column}),0) WHERE singleton=1; END"
-          for table, column in U2_PAYLOADS],
+        *[
+            f"CREATE TRIGGER {table}_usage AFTER INSERT ON {table} BEGIN UPDATE handoff_usage "
+            f"SET row_count=row_count+1,payload_bytes=payload_bytes+coalesce(length(NEW.{column}),0) WHERE singleton=1; END"
+            for table, column in U2_PAYLOADS
+        ],
         """CREATE TRIGGER u2_checkpoint_usage AFTER UPDATE OF checkpoint ON u2_attempts WHEN NEW.checkpoint IS NOT NULL
         BEGIN UPDATE handoff_usage SET payload_bytes=payload_bytes+length(NEW.checkpoint) WHERE singleton=1; END""",
     ]

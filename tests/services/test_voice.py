@@ -871,7 +871,14 @@ async def test_strict_speech_refuses_real_groq_cap_before_adapter(monkeypatch, s
         ("x" * 201, 200, False, False, None, True),
         ("x" * 201, 0, False, False, "x" * 201, False),
     ],
-    ids=["exact-boundary", "short-projection", "math-expansion", "math-off", "raw-strict", "uncapped"],
+    ids=[
+        "exact-boundary",
+        "short-projection",
+        "math-expansion",
+        "math-off",
+        "raw-strict",
+        "uncapped",
+    ],
 )
 async def test_strict_speech_prepares_once_and_dispatches_complete_text(
     monkeypatch, text, cap, strip_markdown, math_speak, want, refuse
@@ -913,10 +920,14 @@ async def test_strict_speech_prepares_once_and_dispatches_complete_text(
     monkeypatch.setattr(voice, "get_tts_adapter", acquire)
     if refuse:
         with pytest.raises(voice.SpeechInputLimitError):
-            await synthesize_speech(text, catalog=catalog, strip_markdown=strip_markdown, allow_truncation=False)
+            await synthesize_speech(
+                text, catalog=catalog, strip_markdown=strip_markdown, allow_truncation=False
+            )
         assert acquired == [] and spoken == []
     else:
-        assert await synthesize_speech(text, catalog=catalog, strip_markdown=strip_markdown, allow_truncation=False) == (b"audio", "audio/mpeg")
+        assert await synthesize_speech(
+            text, catalog=catalog, strip_markdown=strip_markdown, allow_truncation=False
+        ) == (b"audio", "audio/mpeg")
         assert len(acquired) == 1 and spoken == [want]
     assert len(resolved) == 1 and resolved[0] is catalog
     assert preference == [True]
@@ -928,7 +939,11 @@ async def test_strict_blank_retains_native_empty_behavior_and_default_keeps_clip
     from deeptutor.services import voice
     from deeptutor.services.config import provider_runtime
 
-    monkeypatch.setattr(provider_runtime, "resolve_tts_runtime_config", lambda **_: TTSConfig(model="synthetic", max_input_chars=200))
+    monkeypatch.setattr(
+        provider_runtime,
+        "resolve_tts_runtime_config",
+        lambda **_: TTSConfig(model="synthetic", max_input_chars=200),
+    )
     acquired, spoken = [], []
 
     class Adapter:

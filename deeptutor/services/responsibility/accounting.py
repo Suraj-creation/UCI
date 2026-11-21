@@ -19,10 +19,29 @@ from .handoff_models import ATTEMPT_STATUS_BY_BASIS, MAX_EXACT_AMOUNT
 from .models import Fingerprint, UUID4String
 
 __all__ = [
-    "CLAIM_REFUSALS", "EVIDENCE", "UNITS", "AccountingFileInvalid", "AccountingTerms", "Admit",
-    "AttemptTerms", "ParentTerms", "ParentUsage", "PayerTerms", "PayerUsage", "Refuse", "Unit",
-    "decide_claim", "evidence_for", "forward_capacity", "payer_refusal", "report_kind",
-    "settle_leg", "validate_terms", "waiting_constraint", "waiting_reasons", "within_range",
+    "CLAIM_REFUSALS",
+    "EVIDENCE",
+    "UNITS",
+    "AccountingFileInvalid",
+    "AccountingTerms",
+    "Admit",
+    "AttemptTerms",
+    "ParentTerms",
+    "ParentUsage",
+    "PayerTerms",
+    "PayerUsage",
+    "Refuse",
+    "Unit",
+    "decide_claim",
+    "evidence_for",
+    "forward_capacity",
+    "payer_refusal",
+    "report_kind",
+    "settle_leg",
+    "validate_terms",
+    "waiting_constraint",
+    "waiting_reasons",
+    "within_range",
 ]
 
 PROFILE = "evaluation-v1-accounting"
@@ -36,14 +55,21 @@ class Unit:
     charges_payer: bool
 
 
-UNITS = MappingProxyType({unit.name: unit for unit in (
-    Unit("attempts", "owner_observed", True, False),
-    Unit("checkpoint_bytes", "owner_observed", True, False),
-    Unit("fixture_units", "worker_reported", True, True),
-    Unit("open_attempts", "owner_observed", False, True),
-)})
+UNITS = MappingProxyType(
+    {
+        unit.name: unit
+        for unit in (
+            Unit("attempts", "owner_observed", True, False),
+            Unit("checkpoint_bytes", "owner_observed", True, False),
+            Unit("fixture_units", "worker_reported", True, True),
+            Unit("open_attempts", "owner_observed", False, True),
+        )
+    }
+)
 EVIDENCE = ("worker_closed", "owner_closed")
-_OWNER_CLOSED = frozenset({"lease_expired_fenced", "account_access_lost", "owner_control", "owner_restart"})
+_OWNER_CLOSED = frozenset(
+    {"lease_expired_fenced", "account_access_lost", "owner_control", "owner_restart"}
+)
 
 
 # Accounting file: validated operator inputs (design 4.2)
@@ -111,7 +137,9 @@ def _well_formed(adapter: TypeAdapter, value: Any) -> str:
 
 
 def validate_terms(
-    data: Any, registration_limits: Mapping[str, int], allowed_accounts: Collection[str],
+    data: Any,
+    registration_limits: Mapping[str, int],
+    allowed_accounts: Collection[str],
 ) -> AccountingTerms:
     """Return the terms of a parsed accounting file or raise AccountingFileInvalid.
 
@@ -120,8 +148,22 @@ def validate_terms(
     the marker's allowlist (rule 7). Equality of the store, instance and registration
     digest with the pinned ones is the caller's check.
     """
-    data = _closed(data, {"profile", "store_id", "instance_id", "registration_digest", "parent", "attempt", "payers"})
-    parent = _closed(data["parent"], {"attempts", "checkpoint_bytes", "fixture_units", "fixture_units_recovery_reserve"})
+    data = _closed(
+        data,
+        {
+            "profile",
+            "store_id",
+            "instance_id",
+            "registration_digest",
+            "parent",
+            "attempt",
+            "payers",
+        },
+    )
+    parent = _closed(
+        data["parent"],
+        {"attempts", "checkpoint_bytes", "fixture_units", "fixture_units_recovery_reserve"},
+    )
     attempt = _closed(data["attempt"], {"attempts", "checkpoint_bytes", "fixture_units"})
     if data["profile"] != PROFILE or not isinstance(data["payers"], list):
         raise AccountingFileInvalid("shape")
@@ -134,16 +176,29 @@ def validate_terms(
         ceilings = _closed(item["ceilings"], {"open_attempts", "fixture_units"})
         members = item["member_account_ids"]
         if (
-            not isinstance(item["payer_id"], str) or not re.fullmatch(PAYER_ID_PATTERN, item["payer_id"])
-            or not isinstance(members, list) or not all(isinstance(member, str) for member in members)
+            not isinstance(item["payer_id"], str)
+            or not re.fullmatch(PAYER_ID_PATTERN, item["payer_id"])
+            or not isinstance(members, list)
+            or not all(isinstance(member, str) for member in members)
         ):
             raise AccountingFileInvalid("shape")
-        payers.append(PayerTerms(item["payer_id"], tuple(members), ceilings["open_attempts"], ceilings["fixture_units"]))
+        payers.append(
+            PayerTerms(
+                item["payer_id"],
+                tuple(members),
+                ceilings["open_attempts"],
+                ceilings["fixture_units"],
+            )
+        )
     if len({payer.payer_id for payer in payers}) != len(payers):
         raise AccountingFileInvalid("shape")
 
     # Rule 1: integers in 1..2^53-1 (so True, 4.0 and "4" are refused), keeping every amount exact in the browser.
-    numbers = [*parent.values(), *attempt.values(), *(n for p in payers for n in (p.open_attempts_ceiling, p.fixture_units_ceiling))]
+    numbers = [
+        *parent.values(),
+        *attempt.values(),
+        *(n for p in payers for n in (p.open_attempts_ceiling, p.fixture_units_ceiling)),
+    ]
     if any(type(number) is not int or not 1 <= number <= MAX_EXACT_AMOUNT for number in numbers):
         raise AccountingFileInvalid("number_out_of_range")
     parent_terms, attempt_terms = ParentTerms(**parent), AttemptTerms(**attempt)
@@ -163,13 +218,23 @@ def validate_terms(
         or attempt_terms.fixture_units > forward
     ):
         raise AccountingFileInvalid("attempt_exceeds_parent")
-    if any(forward > payer.fixture_units_ceiling for payer in payers):  # rule 6 (open_attempts >= 1 is rule 1)
+    if any(
+        forward > payer.fixture_units_ceiling for payer in payers
+    ):  # rule 6 (open_attempts >= 1 is rule 1)
         raise AccountingFileInvalid("payer_ceiling_below_parent_forward_capacity")
-    for payer in payers:  # rule 7; an account in two payers is allowed and claims refuse it as ambiguous
+    for (
+        payer
+    ) in payers:  # rule 7; an account in two payers is allowed and claims refuse it as ambiguous
         members = payer.member_account_ids
-        if not members or len(set(members)) != len(members) or any(member not in allowed_accounts for member in members):
+        if (
+            not members
+            or len(set(members)) != len(members)
+            or any(member not in allowed_accounts for member in members)
+        ):
             raise AccountingFileInvalid("payer_members_invalid")
-    return AccountingTerms(PROFILE, store_id, instance_id, digest, parent_terms, attempt_terms, tuple(payers))
+    return AccountingTerms(
+        PROFILE, store_id, instance_id, digest, parent_terms, attempt_terms, tuple(payers)
+    )
 
 
 # Claim decision (design 5.1)
@@ -178,6 +243,7 @@ def validate_terms(
 @dataclass(frozen=True, slots=True)
 class ParentUsage:
     """Aggregates of one parent_allowances row; `reserved` is the exposure of open attempts."""
+
     attempts_settled: int = 0
     attempts_reserved: int = 0
     checkpoint_bytes_settled: int = 0
@@ -191,6 +257,7 @@ class ParentUsage:
 @dataclass(frozen=True, slots=True)
 class PayerUsage:
     """Aggregates of one accounting_payers row; ceilings come from the validated terms."""
+
     payer_id: str
     open_attempts_in_use: int = 0
     fixture_units_settled: int = 0
@@ -211,17 +278,26 @@ class Refuse:
 
 # Fixed order of the legs (DESIGN DECISION 5); a held-unknown reason is used when the claim would fit without it.
 CLAIM_REFUSALS = (
-    "parent_overrun_recorded", "parent_attempts_exhausted", "parent_checkpoint_bytes_exhausted",
-    "parent_fixture_units_exhausted", "parent_fixture_units_held_unknown", "payer_open_attempts_in_use",
-    "payer_fixture_units_exhausted", "payer_fixture_units_held_unknown",
+    "parent_overrun_recorded",
+    "parent_attempts_exhausted",
+    "parent_checkpoint_bytes_exhausted",
+    "parent_fixture_units_exhausted",
+    "parent_fixture_units_held_unknown",
+    "payer_open_attempts_in_use",
+    "payer_fixture_units_exhausted",
+    "payer_fixture_units_held_unknown",
 )
 _WAITING_BY_REFUSAL = {
-    "parent_overrun_recorded": "overrun_recorded", "parent_attempts_exhausted": "attempts_used_up",
+    "parent_overrun_recorded": "overrun_recorded",
+    "parent_attempts_exhausted": "attempts_used_up",
     "parent_checkpoint_bytes_exhausted": "saved_progress_space_used_up",
-    "parent_fixture_units_exhausted": "test_units_used_up", "parent_fixture_units_held_unknown": "test_units_uncertain",
-    "payer_open_attempts_in_use": "shared_capacity_in_use", "payer_fixture_units_exhausted": "shared_capacity_in_use",
+    "parent_fixture_units_exhausted": "test_units_used_up",
+    "parent_fixture_units_held_unknown": "test_units_uncertain",
+    "payer_open_attempts_in_use": "shared_capacity_in_use",
+    "payer_fixture_units_exhausted": "shared_capacity_in_use",
     "payer_fixture_units_held_unknown": "shared_capacity_in_use",
-    "payer_unresolved": "no_payer", "payer_ambiguous": "more_than_one_payer",
+    "payer_unresolved": "no_payer",
+    "payer_ambiguous": "more_than_one_payer",
 }
 _PAYER_REFUSAL = {"none": "payer_unresolved", "ambiguous": "payer_ambiguous"}
 
@@ -231,7 +307,15 @@ def payer_refusal(resolution: PayerResolution) -> str | None:
     return _PAYER_REFUSAL.get(resolution.status)
 
 
-def _fixture_refusal(settled: int, reserved: int, unknown: int, wanted: int, capacity: int, exhausted: str, held_unknown: str):
+def _fixture_refusal(
+    settled: int,
+    reserved: int,
+    unknown: int,
+    wanted: int,
+    capacity: int,
+    exhausted: str,
+    held_unknown: str,
+):
     if settled + reserved + unknown + wanted <= capacity:
         return None
     return held_unknown if settled + reserved + wanted <= capacity else exhausted
@@ -244,13 +328,22 @@ def _refusals(terms: AccountingTerms, parent: ParentUsage, payer: PayerUsage | N
         yield "parent_overrun_recorded"
     if parent.attempts_settled + parent.attempts_reserved + attempt.attempts > allowance.attempts:
         yield "parent_attempts_exhausted"
-    if parent.checkpoint_bytes_settled + parent.checkpoint_bytes_reserved + attempt.checkpoint_bytes > allowance.checkpoint_bytes:
+    if (
+        parent.checkpoint_bytes_settled
+        + parent.checkpoint_bytes_reserved
+        + attempt.checkpoint_bytes
+        > allowance.checkpoint_bytes
+    ):
         yield "parent_checkpoint_bytes_exhausted"
     # The protected recovery reserve is outside the forward capacity: no claim can reserve it.
     reason = _fixture_refusal(
-        parent.fixture_units_settled, parent.fixture_units_reserved, parent.fixture_units_unknown, attempt.fixture_units,
+        parent.fixture_units_settled,
+        parent.fixture_units_reserved,
+        parent.fixture_units_unknown,
+        attempt.fixture_units,
         allowance.fixture_units - allowance.fixture_units_recovery_reserve,
-        "parent_fixture_units_exhausted", "parent_fixture_units_held_unknown",
+        "parent_fixture_units_exhausted",
+        "parent_fixture_units_held_unknown",
     )
     if reason:
         yield reason
@@ -260,8 +353,13 @@ def _refusals(terms: AccountingTerms, parent: ParentUsage, payer: PayerUsage | N
     if payer.open_attempts_in_use + 1 > ceilings.open_attempts_ceiling:
         yield "payer_open_attempts_in_use"
     reason = _fixture_refusal(
-        payer.fixture_units_settled, payer.fixture_units_reserved, payer.fixture_units_unknown, attempt.fixture_units,
-        ceilings.fixture_units_ceiling, "payer_fixture_units_exhausted", "payer_fixture_units_held_unknown",
+        payer.fixture_units_settled,
+        payer.fixture_units_reserved,
+        payer.fixture_units_unknown,
+        attempt.fixture_units,
+        ceilings.fixture_units_ceiling,
+        "payer_fixture_units_exhausted",
+        "payer_fixture_units_held_unknown",
     )
     if reason:
         yield reason
@@ -272,10 +370,16 @@ def decide_claim(terms: AccountingTerms, parent: ParentUsage, payer: PayerUsage)
     for reason in _refusals(terms, parent, payer):
         return Refuse(reason)
     attempt = terms.attempt
-    return Admit(MappingProxyType({
-        "attempts": attempt.attempts, "checkpoint_bytes": attempt.checkpoint_bytes,
-        "fixture_units": attempt.fixture_units, "open_attempts": 1,
-    }))
+    return Admit(
+        MappingProxyType(
+            {
+                "attempts": attempt.attempts,
+                "checkpoint_bytes": attempt.checkpoint_bytes,
+                "fixture_units": attempt.fixture_units,
+                "open_attempts": 1,
+            }
+        )
+    )
 
 
 def forward_capacity(terms: AccountingTerms, parent: ParentUsage) -> dict[str, int]:
@@ -283,14 +387,28 @@ def forward_capacity(terms: AccountingTerms, parent: ParentUsage) -> dict[str, i
     allowance = terms.parent
     return {
         "attempts": max(0, allowance.attempts - parent.attempts_settled - parent.attempts_reserved),
-        "checkpoint_bytes": max(0, allowance.checkpoint_bytes - parent.checkpoint_bytes_settled - parent.checkpoint_bytes_reserved),
-        "fixture_units": max(0, allowance.fixture_units - allowance.fixture_units_recovery_reserve
-                             - parent.fixture_units_settled - parent.fixture_units_reserved - parent.fixture_units_unknown),
+        "checkpoint_bytes": max(
+            0,
+            allowance.checkpoint_bytes
+            - parent.checkpoint_bytes_settled
+            - parent.checkpoint_bytes_reserved,
+        ),
+        "fixture_units": max(
+            0,
+            allowance.fixture_units
+            - allowance.fixture_units_recovery_reserve
+            - parent.fixture_units_settled
+            - parent.fixture_units_reserved
+            - parent.fixture_units_unknown,
+        ),
     }
 
 
 def waiting_reasons(
-    terms: AccountingTerms, parent: ParentUsage, resolution: PayerResolution, payer: PayerUsage | None,
+    terms: AccountingTerms,
+    parent: ParentUsage,
+    resolution: PayerResolution,
+    payer: PayerUsage | None,
 ) -> tuple[str, ...]:
     """Every accounting reason new work waits, from the same leg checks as decide_claim.
 
@@ -300,7 +418,10 @@ def waiting_reasons(
     refusal = payer_refusal(resolution)
     if refusal is None and (payer is None or payer.payer_id != resolution.payer_id):
         raise ValueError("the payer usage is not the resolved payer's")
-    reasons = [*_refusals(terms, parent, None if refusal else payer), *([refusal] if refusal else [])]
+    reasons = [
+        *_refusals(terms, parent, None if refusal else payer),
+        *([refusal] if refusal else []),
+    ]
     return tuple(dict.fromkeys(_WAITING_BY_REFUSAL[reason] for reason in reasons))
 
 
@@ -308,7 +429,9 @@ def waiting_constraint(reasons: Sequence[str]) -> str | None:
     """Name the parent's allowance, accounting setup, or the shared capacity boundary."""
     if not reasons:
         return None
-    parent_reasons = {_WAITING_BY_REFUSAL[reason] for reason in CLAIM_REFUSALS if reason.startswith("parent_")}
+    parent_reasons = {
+        _WAITING_BY_REFUSAL[reason] for reason in CLAIM_REFUSALS if reason.startswith("parent_")
+    }
     if parent_reasons.intersection(reasons):
         return "own_allowance"
     return "setup" if set(reasons) <= {"no_payer", "more_than_one_payer"} else "shared"
@@ -351,4 +474,6 @@ def report_kind(reserved: int, consumed: int, reported: int) -> str:
 
 def within_range(aggregates: Sequence[int], deltas: Sequence[int], limit: int) -> bool:
     """True when every aggregate stays at or below `limit` after its delta (checked before any write)."""
-    return all(aggregate + delta <= limit for aggregate, delta in zip(aggregates, deltas, strict=True))
+    return all(
+        aggregate + delta <= limit for aggregate, delta in zip(aggregates, deltas, strict=True)
+    )

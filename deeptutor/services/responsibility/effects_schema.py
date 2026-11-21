@@ -3,15 +3,30 @@
 from .models import MAX_INTEGER
 
 EFFECT_TABLES = (
-    "effects_binding", "effect_payer_partitions", "effect_runtime_meta", "effect_permissions",
-    "effect_intents", "effect_intent_versions", "effect_preparations", "effect_actions",
-    "effect_approvals", "effect_attempts", "effect_lookups", "effect_charges", "effect_charge_events",
-    "effect_evidence", "effect_budget_incidents", "effect_audit", "effect_command_receipts",
+    "effects_binding",
+    "effect_payer_partitions",
+    "effect_runtime_meta",
+    "effect_permissions",
+    "effect_intents",
+    "effect_intent_versions",
+    "effect_preparations",
+    "effect_actions",
+    "effect_approvals",
+    "effect_attempts",
+    "effect_lookups",
+    "effect_charges",
+    "effect_charge_events",
+    "effect_evidence",
+    "effect_budget_incidents",
+    "effect_audit",
+    "effect_command_receipts",
 )
 EFFECT_RECORDS = EFFECT_TABLES[3:]
 EFFECT_PAYLOADS = {
-    "effect_intent_versions": "canonical_json", "effect_actions": "canonical_json",
-    "effect_charge_events": "state_json", "effect_evidence": "fact_json",
+    "effect_intent_versions": "canonical_json",
+    "effect_actions": "canonical_json",
+    "effect_charge_events": "state_json",
+    "effect_evidence": "fact_json",
     "effect_command_receipts": "result_json",
 }
 KEY = "account_id,workspace_id,responsibility_id"
@@ -49,7 +64,9 @@ def _effect_anchor_statements():
 
 
 def _effect_statements(*, u2=False, computer=False):
-    nums = lambda names: ",".join(f"{n} INTEGER NOT NULL CHECK({n} {NONNEG})" for n in names.split())
+    def nums(names):
+        return ",".join(f"{n} INTEGER NOT NULL CHECK({n} {NONNEG})" for n in names.split())
+
     amounts = "reserved_attempts reserved_bytes reserved_fixture_units reserved_slots bytes_consumed bytes_reserved bytes_unknown bytes_released fixture_consumed fixture_reserved fixture_unknown fixture_released slots_held"
     result = [
         *_effect_anchor_statements(),
@@ -64,7 +81,10 @@ def _effect_statements(*, u2=False, computer=False):
         recovery_active INTEGER NOT NULL CHECK(recovery_active IN (0,1)),forward_expires_at TEXT NOT NULL,
         recovery_expires_at TEXT NOT NULL,created_at TEXT NOT NULL,{PARENT},
         FOREIGN KEY(intent_id) REFERENCES effect_intents(intent_id) DEFERRABLE INITIALLY DEFERRED) STRICT""",
-        *_immutable("effect_permissions", f"permission_id,{KEY},intent_id,scope_version,name,issuer_id,operation,target,audience,forward_expires_at,recovery_expires_at,created_at"),
+        *_immutable(
+            "effect_permissions",
+            f"permission_id,{KEY},intent_id,scope_version,name,issuer_id,operation,target,audience,forward_expires_at,recovery_expires_at,created_at",
+        ),
         f"CREATE TRIGGER effect_permissions_revoke_only BEFORE UPDATE ON effect_permissions WHEN NEW.forward_active>OLD.forward_active OR NEW.recovery_active>OLD.recovery_active OR NEW.version<>OLD.version+OLD.forward_active-NEW.forward_active {ABORT}",
         f"""CREATE TABLE effect_intents (intent_id TEXT PRIMARY KEY,{PREFIX},request_id TEXT NOT NULL,
         request_fingerprint TEXT NOT NULL CHECK(length(request_fingerprint)=64),
@@ -72,7 +92,10 @@ def _effect_statements(*, u2=False, computer=False):
         status TEXT NOT NULL CHECK(status IN ('queued','preparing','prepared','approved','admitted','invalidated','rejected','cancelled')),
         fence INTEGER NOT NULL CHECK(fence {NONNEG}),created_by TEXT NOT NULL,created_at TEXT NOT NULL,
         UNIQUE({KEY},request_id),{PARENT},FOREIGN KEY(permission_id) REFERENCES effect_permissions(permission_id)) STRICT""",
-        *_immutable("effect_intents", f"intent_id,{KEY},request_id,request_fingerprint,created_by,created_at"),
+        *_immutable(
+            "effect_intents",
+            f"intent_id,{KEY},request_id,request_fingerprint,created_by,created_at",
+        ),
         f"CREATE TRIGGER effect_intents_monotonic BEFORE UPDATE ON effect_intents WHEN NEW.generation<OLD.generation OR NEW.generation>OLD.generation+1 OR NEW.fence<OLD.fence OR (OLD.status='admitted' AND (NEW.status<>'admitted' OR NEW.generation<>OLD.generation)) {ABORT}",
         f"""CREATE TABLE effect_intent_versions (intent_id TEXT NOT NULL,generation INTEGER NOT NULL CHECK(generation {POS}),
         permission_id TEXT NOT NULL,scope_version INTEGER NOT NULL CHECK(scope_version {POS}),canonical_json TEXT NOT NULL,
@@ -91,7 +114,10 @@ def _effect_statements(*, u2=False, computer=False):
         CHECK((status='open')=(closed_at IS NULL)),PRIMARY KEY(intent_id,generation,preparation_no),
         FOREIGN KEY(intent_id,generation) REFERENCES effect_intent_versions(intent_id,generation),
         FOREIGN KEY(charge_id) REFERENCES effect_charges(charge_id)) STRICT""",
-        *_immutable("effect_preparations", "intent_id,generation,preparation_no,worker_id,instance_id,owner_incarnation,fence,parent_record_version,parent_control_version,charge_id,opened_at"),
+        *_immutable(
+            "effect_preparations",
+            "intent_id,generation,preparation_no,worker_id,instance_id,owner_incarnation,fence,parent_record_version,parent_control_version,charge_id,opened_at",
+        ),
         f"CREATE TRIGGER effect_preparations_monotonic BEFORE UPDATE ON effect_preparations WHEN NEW.fixture_report<OLD.fixture_report OR (OLD.status='closed' AND (NEW.status<>'closed' OR NEW.closed_at IS NOT OLD.closed_at OR NEW.close_basis IS NOT OLD.close_basis)) {ABORT}",
         "CREATE UNIQUE INDEX effect_preparations_one_open ON effect_preparations(intent_id) WHERE status='open'",
         f"""CREATE TABLE effect_actions (action_id TEXT PRIMARY KEY,intent_id TEXT NOT NULL,
@@ -109,7 +135,10 @@ def _effect_statements(*, u2=False, computer=False):
         status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected','consumed','invalidated','needs_fresh_review')),
         created_at TEXT NOT NULL,expires_at TEXT NOT NULL,decided_at TEXT,consumed_at TEXT,
         FOREIGN KEY(action_id) REFERENCES effect_actions(action_id)) STRICT""",
-        *_immutable("effect_approvals", "approval_id,action_id,intended_approver,surface,parent_record_version,parent_scope_version,parent_control_version,permission_version,created_at"),
+        *_immutable(
+            "effect_approvals",
+            "approval_id,action_id,intended_approver,surface,parent_record_version,parent_scope_version,parent_control_version,permission_version,created_at",
+        ),
         f"CREATE TRIGGER effect_approvals_monotonic BEFORE UPDATE ON effect_approvals WHEN NEW.review_revision<=OLD.review_revision OR OLD.status IN ('consumed','rejected','invalidated') OR (OLD.status='approved' AND NEW.status NOT IN ('consumed','invalidated','needs_fresh_review')) {ABORT}",
         "CREATE UNIQUE INDEX effect_approvals_one_live ON effect_approvals(action_id) WHERE status IN ('pending','approved')",
         f"""CREATE TABLE effect_attempts (attempt_id TEXT PRIMARY KEY,intent_id TEXT NOT NULL UNIQUE,action_id TEXT NOT NULL UNIQUE,
@@ -123,7 +152,10 @@ def _effect_statements(*, u2=False, computer=False):
         committed_effects INTEGER NOT NULL CHECK(committed_effects {NONNEG}),
         FOREIGN KEY(intent_id) REFERENCES effect_intents(intent_id),FOREIGN KEY(action_id) REFERENCES effect_actions(action_id),
         FOREIGN KEY(approval_id) REFERENCES effect_approvals(approval_id),FOREIGN KEY(charge_id) REFERENCES effect_charges(charge_id)) STRICT""",
-        *_immutable("effect_attempts", "attempt_id,intent_id,action_id,approval_id,owner_incarnation,owner_fence,operation_id,idempotency_key,charge_id,admitted_at,acceptance_expires_at"),
+        *_immutable(
+            "effect_attempts",
+            "attempt_id,intent_id,action_id,approval_id,owner_incarnation,owner_fence,operation_id,idempotency_key,charge_id,admitted_at,acceptance_expires_at",
+        ),
         f"CREATE TRIGGER effect_attempts_monotonic BEFORE UPDATE ON effect_attempts WHEN NEW.observed_invocations<OLD.observed_invocations OR NEW.committed_effects<OLD.committed_effects OR (OLD.outcome='conflicted' AND NEW.outcome<>'conflicted') OR (OLD.usage_state='conflicted' AND NEW.usage_state<>'conflicted') OR (OLD.stop_state='conflicted' AND NEW.stop_state<>'conflicted') {ABORT}",
         f"""CREATE TABLE effect_lookups (lookup_id TEXT PRIMARY KEY,attempt_id TEXT NOT NULL,
         number INTEGER NOT NULL CHECK(number {POS}),command_id TEXT NOT NULL,permission_id TEXT NOT NULL,
@@ -132,7 +164,10 @@ def _effect_statements(*, u2=False, computer=False):
         CHECK((state='pending')=(completed_at IS NULL)),FOREIGN KEY(attempt_id) REFERENCES effect_attempts(attempt_id),
         FOREIGN KEY(permission_id) REFERENCES effect_permissions(permission_id),FOREIGN KEY(charge_id) REFERENCES effect_charges(charge_id),
         FOREIGN KEY(result_evidence_id) REFERENCES effect_evidence(evidence_id)) STRICT""",
-        *_immutable("effect_lookups", "lookup_id,attempt_id,number,command_id,permission_id,charge_id,requested_at"),
+        *_immutable(
+            "effect_lookups",
+            "lookup_id,attempt_id,number,command_id,permission_id,charge_id,requested_at",
+        ),
         f"CREATE TRIGGER effect_lookups_final BEFORE UPDATE ON effect_lookups WHEN OLD.state<>'pending' OR NEW.state='pending' {ABORT}",
         "CREATE UNIQUE INDEX effect_lookups_one_pending ON effect_lookups(attempt_id) WHERE state='pending'",
         f"""CREATE TABLE effect_charges (charge_id TEXT PRIMARY KEY,{PREFIX},payer_id TEXT NOT NULL,
@@ -146,10 +181,15 @@ def _effect_statements(*, u2=False, computer=False):
         CHECK(fixture_consumed+fixture_reserved+fixture_unknown+fixture_released>=reserved_fixture_units),
         {PARENT},FOREIGN KEY(payer_id) REFERENCES accounting_payers(payer_id),
         FOREIGN KEY(permission_id) REFERENCES effect_permissions(permission_id)) STRICT""",
-        *_immutable("effect_charges", f"charge_id,{KEY},payer_id,permission_id,source_id,kind,partition,reserved_attempts,reserved_bytes,reserved_fixture_units,reserved_slots,created_at"),
+        *_immutable(
+            "effect_charges",
+            f"charge_id,{KEY},payer_id,permission_id,source_id,kind,partition,reserved_attempts,reserved_bytes,reserved_fixture_units,reserved_slots,created_at",
+        ),
         f"CREATE TRIGGER effect_charges_monotonic BEFORE UPDATE ON effect_charges WHEN NEW.bytes_consumed<OLD.bytes_consumed OR NEW.fixture_consumed<OLD.fixture_consumed OR NEW.revision<=OLD.revision {ABORT}",
         "CREATE TRIGGER effect_charges_event_required BEFORE UPDATE ON effect_charges WHEN NOT EXISTS(SELECT 1 FROM effect_charge_events e WHERE e.charge_id=OLD.charge_id AND e.event_no=NEW.revision AND "
-        + " AND ".join(f"json_extract(e.state_json,'$.{name}')=NEW.{name}" for name in amounts.split())
+        + " AND ".join(
+            f"json_extract(e.state_json,'$.{name}')=NEW.{name}" for name in amounts.split()
+        )
         + ") BEGIN SELECT RAISE(ABORT,'effect_missing_event'); END",
         f"""CREATE TABLE effect_charge_events (charge_id TEXT NOT NULL,event_no INTEGER NOT NULL CHECK(event_no {POS}),
         source TEXT NOT NULL CHECK(source IN ('content','reservation','preparer','owner','receiver','lookup')),
@@ -166,7 +206,7 @@ def _effect_statements(*, u2=False, computer=False):
         f"""CREATE TABLE effect_budget_incidents (incident_id TEXT PRIMARY KEY,{PREFIX},payer_id TEXT NOT NULL,
         charge_id TEXT NOT NULL,charge_revision INTEGER NOT NULL CHECK(charge_revision {POS}),evidence_id TEXT NOT NULL,previous_evidence_id TEXT,
         reason TEXT NOT NULL CHECK(reason IN ('usage_qualification_lost','stop_qualification_lost','bound_exceeded','fact_bound_exceeded','amount_out_of_range')),
-        {nums('fixture_credit bytes_credit slot_credit')},recorded_at TEXT NOT NULL,
+        {nums("fixture_credit bytes_credit slot_credit")},recorded_at TEXT NOT NULL,
         UNIQUE(charge_id,evidence_id,reason),{PARENT},FOREIGN KEY(payer_id) REFERENCES accounting_payers(payer_id),
         FOREIGN KEY(charge_id) REFERENCES effect_charges(charge_id),FOREIGN KEY(evidence_id) REFERENCES effect_evidence(evidence_id),
         FOREIGN KEY(previous_evidence_id) REFERENCES effect_evidence(evidence_id)) STRICT""",
@@ -194,21 +234,33 @@ def _effect_statements(*, u2=False, computer=False):
 
 def _combined_statements(*, u2=False, computer=False):
     # Pure actual liability: no subtraction of old planning overrun amounts.
-    sums = lambda where, expression: f"coalesce((SELECT sum({expression}) FROM effect_charges c WHERE {where}),0)"
+    def sums(where, expression):
+        return f"coalesce((SELECT sum({expression}) FROM effect_charges c WHERE {where}),0)"
+
     parent = "c.account_id=p.account_id AND c.workspace_id=p.workspace_id AND c.responsibility_id=p.responsibility_id"
     payer = "c.payer_id=y.payer_id"
     fixture = "fixture_consumed+fixture_reserved+fixture_unknown"
-    p = lambda expr: sums(parent, expr)
-    y = lambda expr: sums(payer, expr)
+
+    def p(expr):
+        return sums(parent, expr)
+
+    def y(expr):
+        return sums(payer, expr)
 
     def u2_value(field):
         return (
             f"+coalesce((SELECT u.{field} FROM u2_parent_usage u WHERE u.account_id=p.account_id "
             "AND u.workspace_id=p.workspace_id AND u.responsibility_id=p.responsibility_id),0)"
-            if u2 else ""
+            if u2
+            else ""
         )
 
-    u2_payer_slots = "+(SELECT count(*) FROM u2_attempts u WHERE u.payer_id=y.payer_id AND u.status='running')" if u2 else ""
+    u2_payer_slots = (
+        "+(SELECT count(*) FROM u2_attempts u WHERE u.payer_id=y.payer_id AND u.status='running')"
+        if u2
+        else ""
+    )
+
     def n8(where, *, slots=False, multiplier=1):
         if not computer:
             return ""
@@ -217,25 +269,25 @@ def _combined_statements(*, u2=False, computer=False):
 
     return [
         f"""CREATE VIEW effect_combined_parents AS SELECT p.*,
-        p.attempts_settled+p.attempts_reserved+{p('reserved_attempts')}{u2_value('attempts')}{n8(parent)} AS attempts_used,
-        p.checkpoint_bytes_settled+{p('bytes_consumed')}{u2_value('bytes_consumed')}{n8(parent, multiplier=512)} AS bytes_consumed,
-        p.checkpoint_bytes_reserved+{p('bytes_reserved')}{u2_value('bytes_reserved')} AS bytes_reserved,
-        {p('bytes_unknown')} AS bytes_unknown,
-        p.fixture_units_settled+{p('fixture_consumed')}{n8(parent)} AS fixture_consumed,
-        p.fixture_units_reserved+{p('fixture_reserved')} AS fixture_reserved,
-        p.fixture_units_unknown+{p('fixture_unknown')} AS fixture_unknown,
+        p.attempts_settled+p.attempts_reserved+{p("reserved_attempts")}{u2_value("attempts")}{n8(parent)} AS attempts_used,
+        p.checkpoint_bytes_settled+{p("bytes_consumed")}{u2_value("bytes_consumed")}{n8(parent, multiplier=512)} AS bytes_consumed,
+        p.checkpoint_bytes_reserved+{p("bytes_reserved")}{u2_value("bytes_reserved")} AS bytes_reserved,
+        {p("bytes_unknown")} AS bytes_unknown,
+        p.fixture_units_settled+{p("fixture_consumed")}{n8(parent)} AS fixture_consumed,
+        p.fixture_units_reserved+{p("fixture_reserved")} AS fixture_reserved,
+        p.fixture_units_unknown+{p("fixture_unknown")} AS fixture_unknown,
         p.fixture_units_settled+p.fixture_units_reserved+p.fixture_units_unknown+{sums(parent + " AND c.partition='forward'", fixture)}{n8(parent)} AS fixture_forward,
         {sums(parent + " AND c.partition='recovery'", fixture)} AS fixture_recovery,
-        {p('slots_held')}+(SELECT count(*) FROM planning_attempts t WHERE t.account_id=p.account_id AND t.workspace_id=p.workspace_id AND t.responsibility_id=p.responsibility_id AND t.status='open'){u2_value('slots')}{n8(parent, slots=True)} AS slots_held,
+        {p("slots_held")}+(SELECT count(*) FROM planning_attempts t WHERE t.account_id=p.account_id AND t.workspace_id=p.workspace_id AND t.responsibility_id=p.responsibility_id AND t.status='open'){u2_value("slots")}{n8(parent, slots=True)} AS slots_held,
         EXISTS(SELECT 1 FROM effect_budget_incidents b WHERE b.account_id=p.account_id AND b.workspace_id=p.workspace_id AND b.responsibility_id=p.responsibility_id) AS quarantined
         FROM parent_allowances p""",
         f"""CREATE VIEW effect_combined_payers AS SELECT y.*,
-        y.fixture_units_settled+{y('fixture_consumed')}{n8(payer)} AS fixture_consumed,
-        y.fixture_units_reserved+{y('fixture_reserved')} AS fixture_reserved,
-        y.fixture_units_unknown+{y('fixture_unknown')} AS fixture_unknown,
+        y.fixture_units_settled+{y("fixture_consumed")}{n8(payer)} AS fixture_consumed,
+        y.fixture_units_reserved+{y("fixture_reserved")} AS fixture_reserved,
+        y.fixture_units_unknown+{y("fixture_unknown")} AS fixture_unknown,
         y.fixture_units_settled+y.fixture_units_reserved+y.fixture_units_unknown+{sums(payer + " AND c.partition='forward'", fixture)}{n8(payer)} AS fixture_forward,
         {sums(payer + " AND c.partition='recovery'", fixture)} AS fixture_recovery,
-        y.open_attempts_in_use+{y('slots_held')}{u2_payer_slots}{n8(payer, slots=True)} AS slots_held,
+        y.open_attempts_in_use+{y("slots_held")}{u2_payer_slots}{n8(payer, slots=True)} AS slots_held,
         (EXISTS(SELECT 1 FROM effect_budget_incidents b WHERE b.payer_id=y.payer_id) OR EXISTS(SELECT 1 FROM accounting_overruns o JOIN accounting_reservations r USING(assignment_id,attempt_no) WHERE r.payer_id=y.payer_id)) AS quarantined,
         z.recovery_reserve AS recovery_reserve FROM accounting_payers y JOIN effect_payer_partitions z USING(payer_id)""",
         # Reservation guards supplement old tables without changing their DDL.

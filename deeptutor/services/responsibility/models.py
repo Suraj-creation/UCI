@@ -12,8 +12,17 @@ from enum import Enum
 from typing import Annotated, Any, Literal
 
 from pydantic import (
-    AfterValidator, BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, StrictBool,
-    StringConstraints, ValidationError, field_validator, model_validator,
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    SecretStr,
+    StrictBool,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+    model_validator,
 )
 
 PROTOCOL_VERSION = "1.0"
@@ -22,9 +31,13 @@ PROTOCOL_NAME = "responsibility-v1"
 MAX_INTEGER = (1 << 63) - 2
 PositiveInteger = Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)]
 NonnegativeInteger = Annotated[int, Field(strict=True, ge=0, le=MAX_INTEGER)]
-UUID4String = Annotated[str, StringConstraints(
-    strict=True, pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-)]
+UUID4String = Annotated[
+    str,
+    StringConstraints(
+        strict=True,
+        pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+    ),
+]
 Fingerprint = Annotated[str, StringConstraints(strict=True, pattern=r"^[0-9a-f]{64}$")]
 
 
@@ -35,9 +48,14 @@ def _utc_timestamp(value: str) -> str:
     return value
 
 
-UtcTimestamp = Annotated[str, StringConstraints(
-    strict=True, pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$",
-), AfterValidator(_utc_timestamp)]
+UtcTimestamp = Annotated[
+    str,
+    StringConstraints(
+        strict=True,
+        pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$",
+    ),
+    AfterValidator(_utc_timestamp),
+]
 
 
 def _native_identity(value: str) -> str:
@@ -48,11 +66,23 @@ def _native_identity(value: str) -> str:
     return value
 
 
-NativeUID = Annotated[str, StringConstraints(strict=True, min_length=1, max_length=255), AfterValidator(_native_identity)]
-WorkspaceID = Annotated[str, StringConstraints(strict=True, max_length=255), AfterValidator(_native_identity)]
-Title = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=160)]
-OutcomeText = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=4000)]
-Criterion = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=1000)]
+NativeUID = Annotated[
+    str,
+    StringConstraints(strict=True, min_length=1, max_length=255),
+    AfterValidator(_native_identity),
+]
+WorkspaceID = Annotated[
+    str, StringConstraints(strict=True, max_length=255), AfterValidator(_native_identity)
+]
+Title = Annotated[
+    str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=160)
+]
+OutcomeText = Annotated[
+    str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=4000)
+]
+Criterion = Annotated[
+    str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=1000)
+]
 Reason = Annotated[str, StringConstraints(strict=True, min_length=1, max_length=256)]
 Cursor = Annotated[str, StringConstraints(strict=True, min_length=1, max_length=2048)]
 Operation = Literal["admit", "pause", "resume", "cancel", "revise"]
@@ -61,7 +91,9 @@ Mode = Literal["off", "inspection", "evaluation"]
 
 
 class StrictModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False, validate_default=True)
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, allow_inf_nan=False, validate_default=True
+    )
 
 
 class ResponsibilityState(str, Enum):
@@ -86,6 +118,7 @@ class ScopeInput(StrictModel):
 
 class ScopeAuthority(StrictModel):
     """Binding captured by the server from the qualified evaluation profile."""
+
     instance_id: UUID4String
     evaluation_profile_id: Literal["evaluation-v1"]
     evaluation_profile_fingerprint: Fingerprint
@@ -252,6 +285,7 @@ class ActorProof(StrictModel):
     generic error with no input or field context, including structured errors.
     No generic logging of a native scope/token is permitted by this contract.
     """
+
     model_config = ConfigDict(hide_input_in_errors=True)
 
     principal_id: NativeUID
@@ -262,8 +296,15 @@ class ActorProof(StrictModel):
     @classmethod
     def _private_validation_error(cls):
         return ValidationError.from_exception_data(
-            cls.__name__, [{"type": "value_error", "loc": (), "input": None,
-                            "ctx": {"error": ValueError("invalid private actor proof")}}],
+            cls.__name__,
+            [
+                {
+                    "type": "value_error",
+                    "loc": (),
+                    "input": None,
+                    "ctx": {"error": ValueError("invalid private actor proof")},
+                }
+            ],
             hide_input=True,
         )
 
@@ -288,6 +329,7 @@ class ActorProof(StrictModel):
 
 class CheckedActor(StrictModel):
     """Result of current source/profile/workspace checks under the owner gate."""
+
     principal_id: NativeUID
     workspace_id: WorkspaceID
     instance_id: UUID4String
@@ -298,6 +340,7 @@ class CheckedActor(StrictModel):
 
 class HistoryEdge(StrictModel):
     """Ordered logical edge; ledger supplies actor/command/time/transition_seq."""
+
     from_state: ResponsibilityState
     to_state: ResponsibilityState
     scope_version: PositiveInteger

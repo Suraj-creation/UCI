@@ -40,9 +40,21 @@ def test_registration_path_helper_and_absent_file(tmp_path, write_marker):
 @pytest.mark.parametrize(
     "change",
     [
-        "limit_value", "limit_missing", "limit_extra", "no_workers", "three_workers",
-        "extra_key", "missing_key", "profile", "port_low", "port_bool", "worker_id",
-        "secret_upper", "duplicate_worker", "duplicate_secret", "worker_extra_key",
+        "limit_value",
+        "limit_missing",
+        "limit_extra",
+        "no_workers",
+        "three_workers",
+        "extra_key",
+        "missing_key",
+        "profile",
+        "port_low",
+        "port_bool",
+        "worker_id",
+        "secret_upper",
+        "duplicate_worker",
+        "duplicate_secret",
+        "worker_extra_key",
     ],
 )
 def test_registration_requires_exact_limits_and_one_or_two_workers(

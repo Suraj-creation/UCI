@@ -20,8 +20,14 @@ IDENTITY = ComputerRuntimeIdentity(
     image_sha256=QUALIFIED_IMAGE_DIGEST,
     policy_version="closed_worksheet_v1",
     network_policy="sealed_fixture",
-    qualified_capabilities=("browser_semantic", "scoped_files", "owner_takeover", "stop_witness",
-                            "same_host_recovery", "artifact_export"),
+    qualified_capabilities=(
+        "browser_semantic",
+        "scoped_files",
+        "owner_takeover",
+        "stop_witness",
+        "same_host_recovery",
+        "artifact_export",
+    ),
 )
 QUALIFICATION = sha256(canonical_json(IDENTITY.model_dump(mode="json"))).hexdigest()
 
@@ -31,7 +37,9 @@ def missing_capabilities(required):
 
 
 def runtime_status(available):
-    return ComputerRuntimeStatus(**IDENTITY.model_dump(), qualification=QUALIFICATION, available=available)
+    return ComputerRuntimeStatus(
+        **IDENTITY.model_dump(), qualification=QUALIFICATION, available=available
+    )
 
 
 class WorksheetRuntime:
@@ -52,8 +60,13 @@ class WorksheetRuntime:
     def execute(self, assignment, *, permit, cancelled):
         if not self.available:
             raise SandboxError("computer_runtime_unavailable")
-        return run_browser_step(self.binding.executable, self.binding.scratch, assignment,
-                                permit=permit, cancelled=cancelled)
+        return run_browser_step(
+            self.binding.executable,
+            self.binding.scratch,
+            assignment,
+            permit=permit,
+            cancelled=cancelled,
+        )
 
     def reap(self, job_id):
         return clean_browser_step(self.binding.scratch, job_id)

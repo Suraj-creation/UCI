@@ -1,8 +1,8 @@
 """Level 7 stores review state, published versions and access withdrawal alongside U2."""
 
-KEY = 'account_id,workspace_id,responsibility_id'
-PARENT = 'account_id TEXT NOT NULL, workspace_id TEXT NOT NULL, responsibility_id TEXT NOT NULL'
-WHERE = 'account_id=? AND workspace_id=? AND responsibility_id=?'
+KEY = "account_id,workspace_id,responsibility_id"
+PARENT = "account_id TEXT NOT NULL, workspace_id TEXT NOT NULL, responsibility_id TEXT NOT NULL"
+WHERE = "account_id=? AND workspace_id=? AND responsibility_id=?"
 ABORT = "BEGIN SELECT RAISE(ABORT,'immutable'); END"
 
 
@@ -16,8 +16,8 @@ def memory_anchor_statements():
 
 
 def memory_statements():
-    scope = f'FOREIGN KEY({KEY},scope_version) REFERENCES scope_versions'
-    review = f'FOREIGN KEY({KEY},review_id) REFERENCES n7_reviews'
+    scope = f"FOREIGN KEY({KEY},scope_version) REFERENCES scope_versions"
+    review = f"FOREIGN KEY({KEY},review_id) REFERENCES n7_reviews"
     return [
         *memory_anchor_statements(),
         f"""CREATE TABLE n7_reviews ({PARENT}, review_id TEXT NOT NULL, scope_version INTEGER NOT NULL,

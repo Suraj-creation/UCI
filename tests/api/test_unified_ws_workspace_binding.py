@@ -83,13 +83,16 @@ async def test_start_turn_preserves_workspace_and_parent_field_presence(monkeypa
 
 @pytest.mark.asyncio
 async def test_native_user_restored_if_websocket_accept_fails(monkeypatch):
+    from starlette.datastructures import QueryParams
+
     from deeptutor.api.routers import auth
     from deeptutor.multi_user.context import get_current_user_or_none
-    from starlette.datastructures import QueryParams
 
     class Socket:
         headers = {}
-        query_params = QueryParams("dt_workspace=&expected_workspace=&expected_principal=single-user")
+        query_params = QueryParams(
+            "dt_workspace=&expected_workspace=&expected_principal=single-user"
+        )
         url = SimpleNamespace(path="/ws")
 
         async def accept(self):
@@ -105,6 +108,7 @@ async def test_native_user_restored_if_websocket_accept_fails(monkeypatch):
 
 class NativeSocket:
     """In-process ASGI boundary with the real cookie and workspace installers."""
+
     def __init__(self, query, commands=(), cookies=None):
         from starlette.datastructures import QueryParams
 
@@ -122,13 +126,17 @@ class NativeSocket:
     @property
     def app(self):
         self.container_reads += 1
-        return SimpleNamespace(state=SimpleNamespace(application_container=SimpleNamespace(turns=self)))
+        return SimpleNamespace(
+            state=SimpleNamespace(application_container=SimpleNamespace(turns=self))
+        )
 
     async def start_turn(self, payload):
         from deeptutor.multi_user.context import get_current_user_or_none
         from deeptutor.services.workspace.context import get_workspace_scope
 
-        self.starts.append((get_current_user_or_none().id, get_workspace_scope().workspace_id, payload))
+        self.starts.append(
+            (get_current_user_or_none().id, get_workspace_scope().workspace_id, payload)
+        )
         return {}, {"id": "deterministic-turn"}
 
     async def subscribe_turn(self, *_args, **_kwargs):
@@ -152,22 +160,33 @@ class NativeSocket:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("query,code", [
-    ("expected_workspace=&dt_workspace=", 1008),
-    ("expected_principal=single-user&dt_workspace=", 1008),
-    ("expected_workspace=&expected_principal=single-user", 1008),
-    ("expected_workspace=&expected_principal=&dt_workspace=", 1008),
-    ("expected_workspace=&expected_principal=user:local-admin&dt_workspace=", 1008),
-    ("expected_workspace=named&expected_principal=single-user&dt_workspace=", 1008),
-    ("expected_workspace=&expected_principal=single-user&dt_workspace=&dt_workspace=", 1008),
-    ("expected_workspace=&expected_workspace=&expected_principal=single-user&dt_workspace=", 1008),
-    ("expected_workspace=&expected_principal=single-user&expected_principal=single-user&dt_workspace=", 1008),
-    ("expected_workspace=&expected_principal=" + "x" * 257 + "&dt_workspace=", 1008),
-    ("expected_workspace=" + "x" * 257 + "&expected_principal=single-user&dt_workspace=", 1008),
-    ("expected_workspace=&expected_principal=single-user&dt_workspace=" + "+" * 257, 1008),
-    ("expected_workspace=&expected_principal=single-user&dt_workspace=missing", 4004),
-])
-async def test_upgrade_denial_restores_native_context_before_accept_or_container(monkeypatch, query, code):
+@pytest.mark.parametrize(
+    "query,code",
+    [
+        ("expected_workspace=&dt_workspace=", 1008),
+        ("expected_principal=single-user&dt_workspace=", 1008),
+        ("expected_workspace=&expected_principal=single-user", 1008),
+        ("expected_workspace=&expected_principal=&dt_workspace=", 1008),
+        ("expected_workspace=&expected_principal=user:local-admin&dt_workspace=", 1008),
+        ("expected_workspace=named&expected_principal=single-user&dt_workspace=", 1008),
+        ("expected_workspace=&expected_principal=single-user&dt_workspace=&dt_workspace=", 1008),
+        (
+            "expected_workspace=&expected_workspace=&expected_principal=single-user&dt_workspace=",
+            1008,
+        ),
+        (
+            "expected_workspace=&expected_principal=single-user&expected_principal=single-user&dt_workspace=",
+            1008,
+        ),
+        ("expected_workspace=&expected_principal=" + "x" * 257 + "&dt_workspace=", 1008),
+        ("expected_workspace=" + "x" * 257 + "&expected_principal=single-user&dt_workspace=", 1008),
+        ("expected_workspace=&expected_principal=single-user&dt_workspace=" + "+" * 257, 1008),
+        ("expected_workspace=&expected_principal=single-user&dt_workspace=missing", 4004),
+    ],
+)
+async def test_upgrade_denial_restores_native_context_before_accept_or_container(
+    monkeypatch, query, code
+):
     from deeptutor.api.routers import auth
     from deeptutor.multi_user.context import get_current_user_or_none
 
@@ -183,7 +202,9 @@ async def test_upgrade_denial_restores_native_context_before_accept_or_container
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["single-user", "standard", "learner", "admin"])
 @pytest.mark.parametrize("general", [True, False])
-async def test_guarded_connection_runs_matching_start_in_installed_scope(mu_isolated_root, monkeypatch, mode, general):
+async def test_guarded_connection_runs_matching_start_in_installed_scope(
+    mu_isolated_root, monkeypatch, mode, general
+):
     from deeptutor.api.routers import auth
     from deeptutor.multi_user.context import get_current_user_or_none, reset_current_user
     from deeptutor.multi_user.grants import learner_grant, save_grant
@@ -203,21 +224,38 @@ async def test_guarded_connection_runs_matching_start_in_installed_scope(mu_isol
     try:
         if mode == "learner":
             identity.USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
-            identity.USERS_FILE.write_text(json.dumps({uid: {
-                "id": uid, "role": role, "preset": "learner", "disabled": False,
-                "hash": "fixture-only",
-            }}), encoding="utf-8")
+            identity.USERS_FILE.write_text(
+                json.dumps(
+                    {
+                        uid: {
+                            "id": uid,
+                            "role": role,
+                            "preset": "learner",
+                            "disabled": False,
+                            "hash": "fixture-only",
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
             grant = learner_grant(uid)
             grant["learning_policy"]["allowed_capabilities"] = ["chat"]
             grant["learning_policy"]["default_capability"] = "chat"
             save_grant(uid, grant)
         service = get_content_workspace_service()
-        raw = service.general_binding().workspace_id if general else service.create_workspace("Test notes")["workspace_id"]
+        raw = (
+            service.general_binding().workspace_id
+            if general
+            else service.create_workspace("Test notes")["workspace_id"]
+        )
     finally:
         reset_current_user(installed)
     canonical = "" if general else raw
-    query = {"dt_workspace": raw, "expected_workspace": canonical,
-             "expected_principal": f"user:{uid}" if enabled else "single-user"}
+    query = {
+        "dt_workspace": raw,
+        "expected_workspace": canonical,
+        "expected_principal": f"user:{uid}" if enabled else "single-user",
+    }
     commands = [
         {"type": "message", "content": "inherit"},
         {"type": "start_turn", "content": "exact", "workspace_id": canonical},
@@ -233,7 +271,9 @@ async def test_guarded_connection_runs_matching_start_in_installed_scope(mu_isol
     )
     assert all(row[:2] == (uid, canonical) for row in socket.starts)
     assert "workspace_id" not in socket.starts[0][2]
-    assert [frame["error_code"] for frame in socket.frames] == ["start_turn_rejected"] * (1 if general else 2)
+    assert [frame["error_code"] for frame in socket.frames] == ["start_turn_rejected"] * (
+        1 if general else 2
+    )
 
 
 @pytest.mark.asyncio
@@ -244,7 +284,6 @@ async def test_ordinary_bad_cookie_keeps_native_denial(monkeypatch):
     socket = NativeSocket("")
     await unified_websocket(socket)
     assert socket.closed == 4001 and not socket.accepted and socket.container_reads == 0
-
 
 
 @pytest.mark.asyncio
@@ -264,8 +303,13 @@ async def test_guarded_archive_and_native_setup_failure_restore_user(monkeypatch
         catalog.update_workspace(archived, archived=True)
     finally:
         reset_current_user(installed)
-    socket = NativeSocket({"dt_workspace": archived, "expected_workspace": archived,
-                           "expected_principal": "single-user"})
+    socket = NativeSocket(
+        {
+            "dt_workspace": archived,
+            "expected_workspace": archived,
+            "expected_principal": "single-user",
+        }
+    )
     await unified_websocket(socket)
     assert get_current_user_or_none() is before
     assert socket.closed == 1008 and not socket.accepted and socket.container_reads == 0
@@ -275,8 +319,9 @@ async def test_guarded_archive_and_native_setup_failure_restore_user(monkeypatch
         def app(self):
             raise RuntimeError("fixture container unavailable")
 
-    socket = UnavailableContainer({"dt_workspace": "", "expected_workspace": "",
-                                   "expected_principal": "single-user"})
+    socket = UnavailableContainer(
+        {"dt_workspace": "", "expected_workspace": "", "expected_principal": "single-user"}
+    )
     with pytest.raises(RuntimeError, match="fixture container unavailable"):
         await unified_websocket(socket)
     assert socket.accepted and get_current_user_or_none() is before
@@ -295,9 +340,9 @@ async def test_guarded_start_materializes_one_native_submission_with_real_turn_s
     class Connection(NativeSocket):
         @property
         def app(self):
-            return SimpleNamespace(state=SimpleNamespace(
-                application_container=SimpleNamespace(turns=service)
-            ))
+            return SimpleNamespace(
+                state=SimpleNamespace(application_container=SimpleNamespace(turns=service))
+            )
 
         async def receive_text(self):
             try:
@@ -314,10 +359,18 @@ async def test_guarded_start_materializes_one_native_submission_with_real_turn_s
     socket = Connection(
         {"dt_workspace": "", "expected_workspace": "", "expected_principal": "single-user"},
         [
-            {"type": "start_turn", "content": "Changed scope", "workspace_id": "different",
-             "client_submission_id": "not-admitted"},
-            {"type": "start_turn", "content": "One reviewed turn", "workspace_id": "",
-             "client_submission_id": "reviewed-only"},
+            {
+                "type": "start_turn",
+                "content": "Changed scope",
+                "workspace_id": "different",
+                "client_submission_id": "not-admitted",
+            },
+            {
+                "type": "start_turn",
+                "content": "One reviewed turn",
+                "workspace_id": "",
+                "client_submission_id": "reviewed-only",
+            },
         ],
     )
     await unified_websocket(socket)

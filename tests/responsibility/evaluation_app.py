@@ -18,7 +18,9 @@ MODES = ("responsibility", "companion")
 # Test-only companion fixture identity. The reply is produced by a deterministic
 # engine leaf, never by a model; no provider is configured or reachable.
 COMPANION_PAIR = dict(profile_id="companion-eval", model_id="deterministic-v1")
-COMPANION_REPLY = "Deterministic evaluation reply. A test-only engine produced this text, not a model."
+COMPANION_REPLY = (
+    "Deterministic evaluation reply. A test-only engine produced this text, not a model."
+)
 # Slice 2 handoff fixture: the two registered synthetic planner workers.
 HANDOFF_WORKERS = ("w_alpha", "w_beta")
 U2_WORKERS = {"w_u2-" + stage: stage for stage in ("learning", "access", "synthesis", "challenge")}
@@ -30,15 +32,27 @@ ACCOUNTING_PAYERS = (("p_shared", ("alice", "bob")), ("p_solo", ("carol",)))
 
 def owned_home():
     home = Path(os.environ["DEEPTUTOR_HOME"]).resolve(strict=True)
-    if (home.parent != Path(tempfile.gettempdir()).resolve()
-            or not home.name.startswith("aven-evaluation-")
-            or (home / ".evaluation-owner").read_text() != home.name):
+    if (
+        home.parent != Path(tempfile.gettempdir()).resolve()
+        or not home.name.startswith("aven-evaluation-")
+        or (home / ".evaluation-owner").read_text() != home.name
+    ):
         raise RuntimeError("Expected a new harness-owned evaluation home")
     return home
 
 
-def bootstrap(home, mode="responsibility", listener_port=None, accounting=False, effects=False, u2=False, *,
-              n6=False, n7=False, n8=False):
+def bootstrap(
+    home,
+    mode="responsibility",
+    listener_port=None,
+    accounting=False,
+    effects=False,
+    u2=False,
+    *,
+    n6=False,
+    n7=False,
+    n8=False,
+):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
     from deeptutor.services import auth
@@ -62,21 +76,30 @@ def bootstrap(home, mode="responsibility", listener_port=None, accounting=False,
         if name == "alice":
             with user_context(user_from_token_payload(credential)):
                 catalog = get_content_workspace_service()
-                workspaces = [catalog.create_workspace(label)["workspace_id"]
-                              for label in ["Tracking", "Separate workspace"]]
+                workspaces = [
+                    catalog.create_workspace(label)["workspace_id"]
+                    for label in ["Tracking", "Separate workspace"]
+                ]
     marker = evaluation_marker([account["uid"] for account in accounts])
     path = home / "data/system/aven/evaluation.json"
     path.parent.mkdir(parents=True, exist_ok=False)
     path.write_text(json.dumps(marker), encoding="utf-8")
     if listener_port is not None:
         write_handoff_registration(home, marker, listener_port, u2=u2)
-    fixture = dict(alice=accounts[1], bob=accounts[2], workspaces=workspaces,
-                   instance=marker["instance_id"])
+    fixture = dict(
+        alice=accounts[1], bob=accounts[2], workspaces=workspaces, instance=marker["instance_id"]
+    )
     if accounting:
         fixture["carol"] = accounts[3]
         # The allowlisted account with no payer (admin role): its work is refused `payer_unresolved`.
         fixture["no_payer"] = accounts[0]
-        write_accounting_file(home, marker, {account["username"]: account["uid"] for account in accounts}, u2=u2, n6=n6)
+        write_accounting_file(
+            home,
+            marker,
+            {account["username"]: account["uid"] for account in accounts},
+            u2=u2,
+            n6=n6,
+        )
     if effects:
         binding = write_effects_file(home, marker)
         if u2:
@@ -119,10 +142,13 @@ def write_handoff_registration(home, marker, listener_port, *, u2=False):
     path.parent.mkdir(mode=0o700, exist_ok=False)
     os.chmod(path.parent, 0o700)
     private_file(path, registration)
-    private_file(home / "handoff-fixture.json", dict(
-        listener_port=registration["listener_port"],
-        workers={worker["worker_id"]: worker["secret"] for worker in registration["workers"]},
-    ))
+    private_file(
+        home / "handoff-fixture.json",
+        dict(
+            listener_port=registration["listener_port"],
+            workers={worker["worker_id"]: worker["secret"] for worker in registration["workers"]},
+        ),
+    )
     print("Wrote handoff registration for", list(workers), "port", listener_port)
 
 
@@ -136,17 +162,21 @@ def write_accounting_file(home, marker, uids, *, u2=False, n6=False):
     from tests.responsibility.conftest import accounting_file, accounting_payer
 
     registration = json.loads(registration_path(home).read_text(encoding="utf-8"))
-    payers = [accounting_payer(payer_id, *(uids[name] for name in members), open_attempts=2 if u2 else 1)
-              for payer_id, members in ACCOUNTING_PAYERS]
+    payers = [
+        accounting_payer(payer_id, *(uids[name] for name in members), open_attempts=2 if u2 else 1)
+        for payer_id, members in ACCOUNTING_PAYERS
+    ]
     path = accounting_path(home)
     path.parent.mkdir(mode=0o700, exist_ok=False)
     os.chmod(path.parent, 0o700)
     config = accounting_file(marker, registration, payers)
     if n6:
         from deeptutor.services.responsibility.occurrence_config import PARENT_ATTEMPTS_LIMIT
+
         config["parent"]["attempts"] = PARENT_ATTEMPTS_LIMIT
     elif u2:
         from deeptutor.services.responsibility.u2_config import PARENT_ATTEMPTS_LIMIT
+
         config["parent"]["attempts"] = PARENT_ATTEMPTS_LIMIT
     private_file(path, config)
     print("Wrote accounting file with payers", [payer_id for payer_id, _ in ACCOUNTING_PAYERS])
@@ -164,9 +194,13 @@ def write_effects_file(home, marker):
     path.parent.mkdir(mode=0o700, exist_ok=False)
     os.chmod(path.parent, 0o700)
     binding = effects_file(marker, registration, accounting)
-    binding["preparer_worker_ids"] = [worker for worker in binding["preparer_worker_ids"] if worker in HANDOFF_WORKERS]
+    binding["preparer_worker_ids"] = [
+        worker for worker in binding["preparer_worker_ids"] if worker in HANDOFF_WORKERS
+    ]
     members = {uid for payer in accounting["payers"] for uid in payer["member_account_ids"]}
-    binding["targets"] = [target for target in binding["targets"] if target["account_id"] in members]
+    binding["targets"] = [
+        target for target in binding["targets"] if target["account_id"] in members
+    ]
     private_file(path, binding)
     print("Wrote fresh effects binding for deterministic test receiver", flush=True)
     return binding
@@ -179,7 +213,9 @@ def write_u2_file(home, marker, binding):
     path = home / "data/system/aven-u2/u2.json"
     path.parent.mkdir(mode=0o700, exist_ok=False)
     os.chmod(path.parent, 0o700)
-    values = operator_values(marker["store_id"], marker["instance_id"], sha256(canonical_json(binding)).hexdigest())
+    values = operator_values(
+        marker["store_id"], marker["instance_id"], sha256(canonical_json(binding)).hexdigest()
+    )
     private_file(path, values)
     print("Wrote fresh offline U2 binding", flush=True)
     return values
@@ -209,7 +245,14 @@ def write_memory_file(home, marker, occurrence):
     path = home / "data/system/aven-memory/memory.json"
     path.parent.mkdir(mode=0o700, exist_ok=False)
     os.chmod(path.parent, 0o700)
-    private_file(path, operator_values(marker["store_id"], marker["instance_id"], sha256(canonical_json(occurrence)).hexdigest()))
+    private_file(
+        path,
+        operator_values(
+            marker["store_id"],
+            marker["instance_id"],
+            sha256(canonical_json(occurrence)).hexdigest(),
+        ),
+    )
 
 
 def write_computer_file(home, marker, image):
@@ -226,12 +269,20 @@ def write_computer_file(home, marker, image):
     root = home / "data/system/aven-computer"
     (root / "work").mkdir(parents=True)
     runtime = root / "runtime"
-    shutil.copytree(source, runtime, ignore=lambda directory, names: (
-        {"debug.log"} if Path(directory) == source else set()
-    ))
-    private_file(root / "computer.json", operator_values(
-        marker["store_id"], marker["instance_id"], sha256(canonical_json(memory)).hexdigest(), image_digest(runtime),
-    ))
+    shutil.copytree(
+        source,
+        runtime,
+        ignore=lambda directory, names: {"debug.log"} if Path(directory) == source else set(),
+    )
+    private_file(
+        root / "computer.json",
+        operator_values(
+            marker["store_id"],
+            marker["instance_id"],
+            sha256(canonical_json(memory)).hexdigest(),
+            image_digest(runtime),
+        ),
+    )
 
 
 def read_occurrence_clock(home):
@@ -256,24 +307,43 @@ def effects_faults(home, runtime, observations):
     gates = []
 
     def snapshot():
-        value = dict(operations=[dict(operation_id=key, action_id=entry["identity"]["action_id"],
-            account_id=entry["identity"]["account_id"], invocations=entry["invocations"],
-            accepted=entry["fact"] is not None,
-            committed_effects=0 if entry["fact"] is None else entry["fact"].committed_effects)
-            for key, entry in receiver._operations.items()])
+        value = dict(
+            operations=[
+                dict(
+                    operation_id=key,
+                    action_id=entry["identity"]["action_id"],
+                    account_id=entry["identity"]["account_id"],
+                    invocations=entry["invocations"],
+                    accepted=entry["fact"] is not None,
+                    committed_effects=0
+                    if entry["fact"] is None
+                    else entry["fact"].committed_effects,
+                )
+                for key, entry in receiver._operations.items()
+            ]
+        )
         (home / "effects-receiver-state.json").write_text(json.dumps(value))
+
     snapshot()
 
     def crash(label, admission=None):
         armed = home / "effects-crash-cut"
         if armed.exists() and armed.read_text().strip() == label:
             observed = observations.snapshot()
-            evidence = dict(cut=label, pid=os.getpid(), outbound_attempts=observed["outbound_attempts"],
-                            process_actions=observed["process_actions"], process_sites=observed["process_sites"],
-                            platform_sites=observed["platform_sites"])
+            evidence = dict(
+                cut=label,
+                pid=os.getpid(),
+                outbound_attempts=observed["outbound_attempts"],
+                process_actions=observed["process_actions"],
+                process_sites=observed["process_sites"],
+                platform_sites=observed["platform_sites"],
+            )
             if admission is not None:
-                evidence.update(operation_id=admission.operation_id, attempt_id=admission.attempt_id,
-                                counts=list(receiver.counts(admission.operation_id)))
+                evidence.update(
+                    operation_id=admission.operation_id,
+                    attempt_id=admission.attempt_id,
+                    counts=list(receiver.counts(admission.operation_id)),
+                )
             (home / "effects-cut-reached.json").write_text(json.dumps(evidence))
             os._exit({"after_admission": 82, "after_acceptance": 83, "after_invocation": 84}[label])
 
@@ -287,6 +357,7 @@ def effects_faults(home, runtime, observations):
             (home / "effects-dispatch-held").touch(exist_ok=True)
             return
         return tick()
+
     runtime.tick = gated_tick
 
     def gate(name):
@@ -299,8 +370,14 @@ def effects_faults(home, runtime, observations):
 
     def observe(admission):
         snapshot()
-        (home / "effects-receiver-observations.json").write_text(json.dumps(dict(
-            operation_id=admission.operation_id, counts=list(receiver.counts(admission.operation_id)))))
+        (home / "effects-receiver-observations.json").write_text(
+            json.dumps(
+                dict(
+                    operation_id=admission.operation_id,
+                    counts=list(receiver.counts(admission.operation_id)),
+                )
+            )
+        )
 
     def accepted(admission, validate):
         scenario = home / "effects-scenario"
@@ -344,6 +421,7 @@ def effects_faults(home, runtime, observations):
         receiver._accept, receiver._append, receiver._lookup_locked = accept, append, lookup
         runtime.tick = tick
         runtime.after_admission = None
+
     return close
 
 
@@ -356,25 +434,57 @@ def seed_companion(alice_uid):
     from deeptutor.multi_user.paths import get_admin_path_service
     from deeptutor.services.config.model_catalog import ModelCatalogService
 
-    service = ModelCatalogService.get_instance(get_admin_path_service().get_settings_file("model_catalog"))
-    saved = service.save({"services": {"llm": {
-        "active_profile_id": COMPANION_PAIR["profile_id"],
-        "active_model_id": COMPANION_PAIR["model_id"],
-        "profiles": [{
-            "id": COMPANION_PAIR["profile_id"], "name": "Evaluation profile", "binding": "lmstudio",
-            "base_url": "http://127.0.0.1:9/v1",
-            "models": [{"id": COMPANION_PAIR["model_id"], "name": "Deterministic model",
-                        "model": "deterministic-evaluation-model"}],
-        }],
-    }}})
+    service = ModelCatalogService.get_instance(
+        get_admin_path_service().get_settings_file("model_catalog")
+    )
+    saved = service.save(
+        {
+            "services": {
+                "llm": {
+                    "active_profile_id": COMPANION_PAIR["profile_id"],
+                    "active_model_id": COMPANION_PAIR["model_id"],
+                    "profiles": [
+                        {
+                            "id": COMPANION_PAIR["profile_id"],
+                            "name": "Evaluation profile",
+                            "binding": "lmstudio",
+                            "base_url": "http://127.0.0.1:9/v1",
+                            "models": [
+                                {
+                                    "id": COMPANION_PAIR["model_id"],
+                                    "name": "Deterministic model",
+                                    "model": "deterministic-evaluation-model",
+                                }
+                            ],
+                        }
+                    ],
+                }
+            }
+        }
+    )
     for kind in ("stt", "tts"):
         if saved["services"][kind]["profiles"]:
             raise RuntimeError("Speech services must stay unset in the companion fixture")
-    save_grant(alice_uid, {"models": {"llm": [dict(
-        profile_id=COMPANION_PAIR["profile_id"], model_ids=[COMPANION_PAIR["model_id"]])]}})
+    save_grant(
+        alice_uid,
+        {
+            "models": {
+                "llm": [
+                    dict(
+                        profile_id=COMPANION_PAIR["profile_id"],
+                        model_ids=[COMPANION_PAIR["model_id"]],
+                    )
+                ]
+            }
+        },
+    )
     print("Seeded the local companion model pair and Alice's exact grant")
-    return dict(COMPANION_PAIR, reply=COMPANION_REPLY, model_name="Deterministic model",
-                profile_name="Evaluation profile")
+    return dict(
+        COMPANION_PAIR,
+        reply=COMPANION_REPLY,
+        model_name="Deterministic model",
+        profile_name="Evaluation profile",
+    )
 
 
 class CompanionObservations:
@@ -388,8 +498,12 @@ class CompanionObservations:
 
     def snapshot(self):
         with self.lock:
-            return dict(outbound_attempts=len(self.outbound), outbound=list(self.outbound[:20]),
-                        engine_turns=self.engine_turns, patches_restored=self.patches_restored)
+            return dict(
+                outbound_attempts=len(self.outbound),
+                outbound=list(self.outbound[:20]),
+                engine_turns=self.engine_turns,
+                patches_restored=self.patches_restored,
+            )
 
 
 def deny_outbound(observations):
@@ -445,26 +559,44 @@ class HandoffObservations(CompanionObservations):
 
     def snapshot(self):
         with self.lock:
-            return dict(outbound_attempts=len(self.outbound), outbound=list(self.outbound[:20]),
-                        process_actions=len(self.process_actions),
-                        process=list(self.process_actions[:20]), lifecycle=list(self.lifecycle),
-                        process_sites=list(self.process_sites[:20]),
-                        platform_sites=list(self.platform_sites[:1]),
-                        faults=list(self.faults), listener=self.listener)
+            return dict(
+                outbound_attempts=len(self.outbound),
+                outbound=list(self.outbound[:20]),
+                process_actions=len(self.process_actions),
+                process=list(self.process_actions[:20]),
+                lifecycle=list(self.lifecycle),
+                process_sites=list(self.process_sites[:20]),
+                platform_sites=list(self.platform_sites[:1]),
+                faults=list(self.faults),
+                listener=self.listener,
+            )
 
 
 def count_process_actions(observations, *, platform_probe=False):
     """Count (never deny) every process creation by the owner process."""
     import sys
 
-    events = {"subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn",
-              "os.fork", "os.forkpty", "os.startfile"}
+    events = {
+        "subprocess.Popen",
+        "os.system",
+        "os.exec",
+        "os.posix_spawn",
+        "os.spawn",
+        "os.fork",
+        "os.forkpty",
+        "os.startfile",
+    }
 
     def sites(frame):
         result = []
         while frame is not None and len(result) < 64:
-            result.append(dict(file=frame.f_code.co_filename, function=frame.f_code.co_name,
-                               line=frame.f_lineno))
+            result.append(
+                dict(
+                    file=frame.f_code.co_filename,
+                    function=frame.f_code.co_name,
+                    line=frame.f_lineno,
+                )
+            )
             frame = frame.f_back
         return result
 
@@ -494,8 +626,9 @@ def count_process_actions(observations, *, platform_probe=False):
             return
         if event != "call" or frame.f_code.co_name != "system" or frame.f_back is None:
             return
-        if (frame.f_code.co_filename.replace("\\", "/").endswith("/platform.py")
-                and frame.f_back.f_code.co_filename.replace("\\", "/").endswith("/aiohttp/helpers.py")):
+        if frame.f_code.co_filename.replace("\\", "/").endswith(
+            "/platform.py"
+        ) and frame.f_back.f_code.co_filename.replace("\\", "/").endswith("/aiohttp/helpers.py"):
             with observations.lock:
                 observations.platform_sites.append(sites(frame))
             captured_platform.set()
@@ -515,10 +648,13 @@ def fault_listener_class(home, observations, *, u2=False):
     then tear the connection down before the body; with `<op> silent`, send
     nothing until the worker drops the connection. Both are lost replies.
     """
-    from deeptutor.api.responsibility_worker_listener import WorkerListenerApp
     import re
 
-    uuid4_metadata = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+    from deeptutor.api.responsibility_worker_listener import WorkerListenerApp
+
+    uuid4_metadata = re.compile(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+    )
     digest_metadata = re.compile(r"[0-9a-f]{64}")
     worker_metadata = re.compile(r"w_[a-z0-9-]{1,32}")
     code_metadata = re.compile(r"[a-z][a-z0-9_]{0,79}")
@@ -531,7 +667,11 @@ def fault_listener_class(home, observations, *, u2=False):
         return value if type(value) is int and minimum <= value <= 9007199254740991 else None
 
     def request_header(scope, name):
-        values = [value.decode("latin-1") for key, value in scope.get("headers", ()) if key.lower() == name]
+        values = [
+            value.decode("latin-1")
+            for key, value in scope.get("headers", ())
+            if key.lower() == name
+        ]
         return values[0] if len(values) == 1 else None
 
     def u2_attempt(value):
@@ -542,20 +682,40 @@ def fault_listener_class(home, observations, *, u2=False):
         fence = grammar(value.get("fence"), uuid4_metadata)
         if run_id is None or attempt_no is None or fence is None:
             return None
-        return dict(run_id=run_id, attempt_no=attempt_no, fence_sha256=sha256(fence.encode("ascii")).hexdigest())
+        return dict(
+            run_id=run_id,
+            attempt_no=attempt_no,
+            fence_sha256=sha256(fence.encode("ascii")).hexdigest(),
+        )
 
     def append_u2(operation, worker, instance, incarnation, **metadata):
         with (home / "u2-worker-observations.jsonl").open("a", encoding="utf-8") as output:
-            output.write(json.dumps(dict(operation=operation, worker_id=worker, worker_instance_id=instance,
-                owner_incarnation=incarnation, owner_pid=os.getpid(), **metadata)) + "\n")
+            output.write(
+                json.dumps(
+                    dict(
+                        operation=operation,
+                        worker_id=worker,
+                        worker_instance_id=instance,
+                        owner_incarnation=incarnation,
+                        owner_pid=os.getpid(),
+                        **metadata,
+                    )
+                )
+                + "\n"
+            )
 
     def u2_operation_refused(exchange):
-        return exchange.reply(503, b'{"protocol_version":"1.0","error":{"code":"operation_unavailable",'
-                                   b'"message":"Operation unavailable.","outcome":"not_applied"}}')
+        return exchange.reply(
+            503,
+            b'{"protocol_version":"1.0","error":{"code":"operation_unavailable",'
+            b'"message":"Operation unavailable.","outcome":"not_applied"}}',
+        )
 
     def u2_hold_marker():
         try:
-            return grammar((home / "u2-hold-access-checkpoint").read_text(encoding="ascii"), uuid4_metadata)
+            return grammar(
+                (home / "u2-hold-access-checkpoint").read_text(encoding="ascii"), uuid4_metadata
+            )
         except FileNotFoundError:
             return None
 
@@ -568,7 +728,11 @@ def fault_listener_class(home, observations, *, u2=False):
             self.observed_refusals = set()
 
         async def _dispatch(self, exchange, proof, body):
-            if u2 and exchange.namespace.PATH_PREFIX == "/aven-u2/v1/" and U2_WORKERS.get(proof.worker_id) == "access":
+            if (
+                u2
+                and exchange.namespace.PATH_PREFIX == "/aven-u2/v1/"
+                and U2_WORKERS.get(proof.worker_id) == "access"
+            ):
                 marker = u2_hold_marker()
                 if marker is not None:
                     if exchange.operation == "claim" and marker != self.learning_ready_for:
@@ -583,14 +747,26 @@ def fault_listener_class(home, observations, *, u2=False):
                             key = (proof.instance_id, *attempt.values())
                             if key not in self.held_checkpoints:
                                 self.held_checkpoints.add(key)
-                                append_u2("checkpoint_held", proof.worker_id, proof.instance_id, proof.owner_incarnation,
-                                    stage="access", status=refusal[0], signed=refusal[2] is not None, **attempt)
+                                append_u2(
+                                    "checkpoint_held",
+                                    proof.worker_id,
+                                    proof.instance_id,
+                                    proof.owner_incarnation,
+                                    stage="access",
+                                    status=refusal[0],
+                                    signed=refusal[2] is not None,
+                                    **attempt,
+                                )
                             return refusal
             return await super()._dispatch(exchange, proof, body)
 
         def observe_u2(self, scope, path, operation, status, reply, signature, request):
-            if (not u2 or signature is None
-                    or path not in ("/aven-handoff/v1/hello", "/aven-u2/v1/claim", "/aven-u2/v1/checkpoint")):
+            if (
+                not u2
+                or signature is None
+                or path
+                not in ("/aven-handoff/v1/hello", "/aven-u2/v1/claim", "/aven-u2/v1/checkpoint")
+            ):
                 return
             worker = request_header(scope, b"x-aven-worker")
             if worker not in U2_WORKERS:
@@ -599,12 +775,26 @@ def fault_listener_class(home, observations, *, u2=False):
             incarnation = grammar(request_header(scope, b"x-aven-incarnation"), uuid4_metadata)
             if status != 200:
                 error = reply.get("error")
-                code = grammar(error.get("code"), code_metadata) if isinstance(error, dict) else None
+                code = (
+                    grammar(error.get("code"), code_metadata) if isinstance(error, dict) else None
+                )
                 key = (worker, operation, status, code)
-                if code is not None and key not in self.observed_refusals and len(self.observed_refusals) < 64:
+                if (
+                    code is not None
+                    and key not in self.observed_refusals
+                    and len(self.observed_refusals) < 64
+                ):
                     self.observed_refusals.add(key)
-                    append_u2("refusal", worker, instance, incarnation, status=status, signed=True,
-                        request_operation=operation, error_code=code)
+                    append_u2(
+                        "refusal",
+                        worker,
+                        instance,
+                        incarnation,
+                        status=status,
+                        signed=True,
+                        request_operation=operation,
+                        error_code=code,
+                    )
                 return
             if path == "/aven-handoff/v1/hello":
                 instance = grammar(reply.get("instance_id"), uuid4_metadata)
@@ -627,14 +817,32 @@ def fault_listener_class(home, observations, *, u2=False):
                 if key in self.observed_claims:
                     return
                 self.observed_claims.add(key)
-                append_u2(operation, worker, instance, incarnation, stage=stage, status=status, signed=True,
-                    input_sha256=input_sha256, **attempt)
+                append_u2(
+                    operation,
+                    worker,
+                    instance,
+                    incarnation,
+                    stage=stage,
+                    status=status,
+                    signed=True,
+                    input_sha256=input_sha256,
+                    **attempt,
+                )
             elif reply.get("status") == "accepted":
                 attempt = u2_attempt(request)
                 if attempt is not None:
                     if stage == "learning":
                         self.learning_ready_for = u2_hold_marker()
-                    append_u2(operation, worker, instance, incarnation, stage=stage, status=status, signed=True, **attempt)
+                    append_u2(
+                        operation,
+                        worker,
+                        instance,
+                        incarnation,
+                        stage=stage,
+                        status=status,
+                        signed=True,
+                        **attempt,
+                    )
 
         async def __call__(self, scope, receive, send):
             if scope["type"] != "http":
@@ -671,20 +879,35 @@ def fault_listener_class(home, observations, *, u2=False):
                 reply = {}
             path = scope.get("path", "")
             self.observe_u2(scope, path, operation, status, reply, signature, request)
-            if (path.startswith("/aven-effects/v1/") or (path == "/aven-handoff/v1/hello"
-                    and getattr(self._owner, "effects_enabled", False))):
+            if path.startswith("/aven-effects/v1/") or (
+                path == "/aven-handoff/v1/hello" and getattr(self._owner, "effects_enabled", False)
+            ):
                 count = getattr(self, "_effects_observation_count", 0)
                 if count < 400:
-                    observed = {name: grammar(reply[name], uuid4_metadata) for name in
-                        ("command_id", "intent_id", "action_id", "approval_id") if name in reply}
-                    observed.update({name: integer(reply[name], 1 if name != "fence" else 0) for name in
-                        ("generation", "preparation_no", "fence") if name in reply})
+                    observed = {
+                        name: grammar(reply[name], uuid4_metadata)
+                        for name in ("command_id", "intent_id", "action_id", "approval_id")
+                        if name in reply
+                    }
+                    observed.update(
+                        {
+                            name: integer(reply[name], 1 if name != "fence" else 0)
+                            for name in ("generation", "preparation_no", "fence")
+                            if name in reply
+                        }
+                    )
                     if "outcome" in reply:
-                        observed["outcome"] = reply["outcome"] if reply["outcome"] in ("applied", "rejected") else None
+                        observed["outcome"] = (
+                            reply["outcome"]
+                            if reply["outcome"] in ("applied", "rejected")
+                            else None
+                        )
                     if "reason" in reply:
                         observed["reason"] = grammar(reply["reason"], code_metadata)
                     if "duplicate" in reply:
-                        observed["duplicate"] = reply["duplicate"] if type(reply["duplicate"]) is bool else None
+                        observed["duplicate"] = (
+                            reply["duplicate"] if type(reply["duplicate"]) is bool else None
+                        )
                     request_headers = {}
                     for name, value in scope.get("headers", ()):
                         key = name.decode("latin-1").lower()
@@ -698,31 +921,54 @@ def fault_listener_class(home, observations, *, u2=False):
                     worker = grammar(header("x-aven-worker"), worker_metadata)
                     worker = worker if worker in self._secrets else None
                     sequence = header("x-aven-sequence")
-                    sequence = (sequence if isinstance(sequence, str) and re.fullmatch(r"0|[1-9][0-9]{0,15}", sequence)
-                        and int(sequence) <= 9007199254740991 else None)
-                    observed.update(operation=operation if operation in operations else None,
+                    sequence = (
+                        sequence
+                        if isinstance(sequence, str)
+                        and re.fullmatch(r"0|[1-9][0-9]{0,15}", sequence)
+                        and int(sequence) <= 9007199254740991
+                        else None
+                    )
+                    observed.update(
+                        operation=operation if operation in operations else None,
                         status=status if type(status) is int and 100 <= status <= 599 else None,
-                        has_draft=reply.get("draft") is not None, lease_ms=integer(reply.get("lease_ms"), 1),
-                        request_worker=worker, request_instance=grammar(header("x-aven-instance"), uuid4_metadata), sequence=sequence,
-                        owner_observed_at=time.time(), elapsed_ms=round((time.time() - observed_started) * 1000))
+                        has_draft=reply.get("draft") is not None,
+                        lease_ms=integer(reply.get("lease_ms"), 1),
+                        request_worker=worker,
+                        request_instance=grammar(header("x-aven-instance"), uuid4_metadata),
+                        sequence=sequence,
+                        owner_observed_at=time.time(),
+                        elapsed_ms=round((time.time() - observed_started) * 1000),
+                    )
                     if operation == "hello":
-                        observed["response_hello_instance"] = grammar(reply.get("instance_id"), uuid4_metadata)
-                        observed["owner_incarnation"] = grammar(reply.get("owner_incarnation"), uuid4_metadata)
+                        observed["response_hello_instance"] = grammar(
+                            reply.get("instance_id"), uuid4_metadata
+                        )
+                        observed["owner_incarnation"] = grammar(
+                            reply.get("owner_incarnation"), uuid4_metadata
+                        )
                     if isinstance(reply.get("error"), dict):
                         observed["error_code"] = grammar(reply["error"].get("code"), code_metadata)
                         outcome = reply["error"].get("outcome")
-                        observed["error_outcome"] = outcome if outcome in ("unknown", "not_applied") else None
-                    with (home / "effects-worker-observations.jsonl").open("a", encoding="utf-8") as output:
+                        observed["error_outcome"] = (
+                            outcome if outcome in ("unknown", "not_applied") else None
+                        )
+                    with (home / "effects-worker-observations.jsonl").open(
+                        "a", encoding="utf-8"
+                    ) as output:
                         output.write(json.dumps(observed) + "\n")
                     self._effects_observation_count = count + 1
             # A receipt (applied or rejected) means the command committed.
-            committed = bool(command_id) and "error" not in reply and reply.get("command_id") == command_id
+            committed = (
+                bool(command_id) and "error" not in reply and reply.get("command_id") == command_id
+            )
             hold = home / ("hold-after-worker-commit-" + operation)
             if committed and hold.exists():
                 hold.unlink()
                 observations.note("faults", "hold-after-worker-commit-" + operation)
                 (home / "worker-commit-reached").write_text(json.dumps(evidence))
-                print("Worker command committed; holding its reply", json.dumps(evidence), flush=True)
+                print(
+                    "Worker command committed; holding its reply", json.dumps(evidence), flush=True
+                )
                 await asyncio.Event().wait()
             cut = home / "cut-worker-reply"
             armed = cut.read_text().split() if cut.exists() else []
@@ -756,8 +1002,12 @@ class CompanionEngine:
 
         with self.observations.lock:
             self.observations.engine_turns += 1
-        yield StreamEvent(type=StreamEventType.CONTENT, content=COMPANION_REPLY, source="chat",
-                          metadata={"call_kind": "llm_final_response"})
+        yield StreamEvent(
+            type=StreamEventType.CONTENT,
+            content=COMPANION_REPLY,
+            source="chat",
+            metadata={"call_kind": "llm_final_response"},
+        )
         yield StreamEvent(type=StreamEventType.DONE, source="chat")
 
 
@@ -773,14 +1023,23 @@ class CompanionPatches:
                 pass
 
             async def build(self, **kwargs):
-                return SimpleNamespace(conversation_history=[], conversation_summary="",
-                                       context_text="", token_count=0, budget=0)
+                return SimpleNamespace(
+                    conversation_history=[],
+                    conversation_summary="",
+                    context_text="",
+                    token_count=0,
+                    budget=0,
+                )
 
         async def no_title(self, **kwargs):
             return None
 
-        self.saved = (SessionTitleService, SessionTitleService.__dict__["_maybe_generate_session_title"],
-                      context_builder, context_builder.ContextBuilder)
+        self.saved = (
+            SessionTitleService,
+            SessionTitleService.__dict__["_maybe_generate_session_title"],
+            context_builder,
+            context_builder.ContextBuilder,
+        )
         SessionTitleService._maybe_generate_session_title = no_title
         context_builder.ContextBuilder = Builder
         return self
@@ -795,14 +1054,28 @@ class CompanionPatches:
         title_service, title, module, builder = self.saved
         title_service._maybe_generate_session_title = title
         module.ContextBuilder = builder
-        self.restored = (title_service.__dict__["_maybe_generate_session_title"] is title
-                         and module.ContextBuilder is builder)
+        self.restored = (
+            title_service.__dict__["_maybe_generate_session_title"] is title
+            and module.ContextBuilder is builder
+        )
 
 
-def make_app(home, mode="responsibility", observations=None, handoff=False, effects=False, u2=False, *,
-             n6=False, n7=False, n8=False):
+def make_app(
+    home,
+    mode="responsibility",
+    observations=None,
+    handoff=False,
+    effects=False,
+    u2=False,
+    *,
+    n6=False,
+    n7=False,
+    n8=False,
+):
     import sqlite3
+
     from fastapi import Depends, FastAPI
+
     from deeptutor.api.routers import auth, responsibilities, task_board
     from deeptutor.app.container import NativeResponsibilityAccess
     from deeptutor.services.config import load_system_settings
@@ -815,8 +1088,13 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
     access = NativeResponsibilityAccess()
     test_clock = {"occurrence_clock": lambda: read_occurrence_clock(home)} if n6 else {}
     owner = ResponsibilityOwner(
-        home, system["responsibility_lifecycle"], native_enabled=access.enabled,
-        workers=system["backend_workers"], reload=False, access=access, **test_clock,
+        home,
+        system["responsibility_lifecycle"],
+        native_enabled=access.enabled,
+        workers=system["backend_workers"],
+        reload=False,
+        access=access,
+        **test_clock,
     )
     streams = StreamRegistry()
     marker = json.loads((home / "data/system/aven/evaluation.json").read_text())
@@ -859,8 +1137,9 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
     container = SimpleNamespace(responsibility_owner=owner, responsibility_access=access)
     registry = None
     if handoff:
-        worker_methods = {name: getattr(SQLiteLedger, name)
-                          for name in ("worker_execute", "worker_renew_check")}
+        worker_methods = {
+            name: getattr(SQLiteLedger, name) for name in ("worker_execute", "worker_renew_check")
+        }
         from deeptutor.api import responsibility_worker_listener
         from deeptutor.services.responsibility.access import AccessError
 
@@ -882,15 +1161,22 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
                     # Holds the owner thread (and G) like a worker job at its budget.
                     time.sleep(int(slow.read_text() or "200") / 1000)
                 return method(ledger, *args, **kwargs)
+
             return run
 
     if mode == "companion":
-        from deeptutor.app.container import RuntimeRegistry, StoreProvider, set_application_container
+        from deeptutor.app.container import (
+            RuntimeRegistry,
+            StoreProvider,
+            set_application_container,
+        )
         from deeptutor.app.service import TurnApplicationService
         from deeptutor.runtime.coordination import MemoryCoordinator
 
         coordinator = MemoryCoordinator()
-        registry = RuntimeRegistry(coordinator, "companion-eval", turn_engine=CompanionEngine(observations))
+        registry = RuntimeRegistry(
+            coordinator, "companion-eval", turn_engine=CompanionEngine(observations)
+        )
         container.turns = TurnApplicationService(StoreProvider(), registry, coordinator)
         container.coordinator = coordinator
 
@@ -954,10 +1240,13 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
             if handoff and owner.handoff_enabled:
                 # Same order as deeptutor/api/main.py: after the owner, before serving.
                 original = responsibility_worker_listener.WorkerListenerApp
-                responsibility_worker_listener.WorkerListenerApp = fault_listener_class(home, observations, u2=u2)
+                responsibility_worker_listener.WorkerListenerApp = fault_listener_class(
+                    home, observations, u2=u2
+                )
                 try:
                     listener = await responsibility_worker_listener.start_worker_listener(
-                        owner, owner.handoff_binding())
+                        owner, owner.handoff_binding()
+                    )
                 finally:
                     responsibility_worker_listener.WorkerListenerApp = original
                 observations.listener = list(listener.address)
@@ -1013,19 +1302,26 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
     app.include_router(responsibilities.router)
     if effects:
         from deeptutor.api.routers import responsibility_effects, responsibility_u2
+
         app.include_router(responsibility_effects.router)
         app.include_router(responsibility_u2.router)
     if n6:
         from deeptutor.api.routers import responsibility_occurrences
+
         app.include_router(responsibility_occurrences.router)
     if n7:
         from deeptutor.api.routers import responsibility_memory
+
         app.include_router(responsibility_memory.router)
     if n8:
         from deeptutor.api.routers import responsibility_computer
+
         app.include_router(responsibility_computer.router)
-    app.include_router(task_board.router, prefix="/api/task-board",
-                       dependencies=[Depends(auth.require_learning_surface)])
+    app.include_router(
+        task_board.router,
+        prefix="/api/task-board",
+        dependencies=[Depends(auth.require_learning_surface)],
+    )
 
     if mode == "companion":
         from deeptutor.api.routers import sessions, settings, unified_ws, voice, workspace
@@ -1034,7 +1330,9 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
         guarded = [Depends(auth.require_learning_surface)]
         app.include_router(settings.public_router, prefix="/api/settings")
         app.include_router(settings.router, prefix="/api/settings", dependencies=guarded)
-        app.include_router(workspace.settings_router, prefix="/api/settings/workspace", dependencies=guarded)
+        app.include_router(
+            workspace.settings_router, prefix="/api/settings/workspace", dependencies=guarded
+        )
         app.include_router(sessions.router, prefix="/api/sessions", dependencies=guarded)
         app.include_router(voice.router, prefix="/api/voice", dependencies=guarded)
         app.include_router(unified_ws.router)
@@ -1061,18 +1359,28 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
             if message["type"] == "http.response.start":
                 status = message["status"]
             if message["type"] == "http.response.body" and status >= 400:
-                body.extend(message.get("body", b"")[:4096 - len(body)])
+                body.extend(message.get("body", b"")[: 4096 - len(body)])
                 if not message.get("more_body"):
                     try:
                         error = json.loads(body).get("error", {})
                     except (ValueError, AttributeError):
                         error = {}
-                    print("Canonical refusal", json.dumps(dict(
-                        started=start, elapsed_ms=round((time.time() - start) * 1000),
-                        pid=os.getpid(), instance=marker["instance_id"], path=scope["path"],
-                        status=status, code=error.get("code"), outcome=error.get("outcome"),
-                        command_id=error.get("command_id"),
-                    )))
+                    print(
+                        "Canonical refusal",
+                        json.dumps(
+                            dict(
+                                started=start,
+                                elapsed_ms=round((time.time() - start) * 1000),
+                                pid=os.getpid(),
+                                instance=marker["instance_id"],
+                                path=scope["path"],
+                                status=status,
+                                code=error.get("code"),
+                                outcome=error.get("outcome"),
+                                command_id=error.get("command_id"),
+                            )
+                        ),
+                    )
             await send(message)
 
         return await app(scope, receive, record)
@@ -1080,8 +1388,18 @@ def make_app(home, mode="responsibility", observations=None, handoff=False, effe
     return observed
 
 
-async def serve(home, port, mode="responsibility", handoff=False, effects=False, u2=False, *,
-                n6=False, n7=False, n8=False):
+async def serve(
+    home,
+    port,
+    mode="responsibility",
+    handoff=False,
+    effects=False,
+    u2=False,
+    *,
+    n6=False,
+    n7=False,
+    n8=False,
+):
     import uvicorn
 
     (home / "server.pid").write_text(str(os.getpid()))
@@ -1096,13 +1414,23 @@ async def serve(home, port, mode="responsibility", handoff=False, effects=False,
         # count any process creation (a computer action) by the owner process.
         observations = HandoffObservations()
         deny_outbound(observations)
-        profile_cleanup = count_process_actions(observations,
-            platform_probe=(home / "effects-platform-probe").exists())
+        profile_cleanup = count_process_actions(
+            observations, platform_probe=(home / "effects-platform-probe").exists()
+        )
     # The default fixture is built exactly as before.
     if mode == "companion":
         app = make_app(home, mode, observations)
     elif handoff:
-        app = make_app(home, observations=observations, handoff=True, effects=effects, u2=u2, n6=n6, n7=n7, n8=n8)
+        app = make_app(
+            home,
+            observations=observations,
+            handoff=True,
+            effects=effects,
+            u2=u2,
+            n6=n6,
+            n7=n7,
+            n8=n8,
+        )
     else:
         app = make_app(home)
 
@@ -1118,12 +1446,19 @@ async def serve(home, port, mode="responsibility", handoff=False, effects=False,
 
         await app(scope, receive, observe)
 
-    server = uvicorn.Server(uvicorn.Config(
-        confirm_lifespan, host="127.0.0.1", port=port, lifespan="on", timeout_graceful_shutdown=2,
-    ))
+    server = uvicorn.Server(
+        uvicorn.Config(
+            confirm_lifespan,
+            host="127.0.0.1",
+            port=port,
+            lifespan="on",
+            timeout_graceful_shutdown=2,
+        )
+    )
+
     async def stop_when_requested():
         while not (home / "stop-server").exists():
-            await asyncio.sleep(.1)
+            await asyncio.sleep(0.1)
         server.should_exit = True
 
     watcher = asyncio.create_task(stop_when_requested())
@@ -1131,7 +1466,11 @@ async def serve(home, port, mode="responsibility", handoff=False, effects=False,
         await server.serve()
         if not server.started:
             raise RuntimeError("Evaluation backend failed to start")
-        if not shutdown_complete or server.lifespan.error_occurred or server.lifespan.shutdown_failed:
+        if (
+            not shutdown_complete
+            or server.lifespan.error_occurred
+            or server.lifespan.shutdown_failed
+        ):
             raise RuntimeError("Evaluation backend lifespan shutdown did not complete")
         with (home / "shutdown-complete").open("x") as proof:
             proof.write(str(os.getpid()))
@@ -1183,15 +1522,34 @@ if __name__ == "__main__":
     home = owned_home()
     if args.action == "bootstrap":
         if args.accounting:
-            bootstrap(home, args.mode, args.listener_port, accounting=True, effects=args.effects, u2=args.u2,
-                      n6=args.n6, n7=args.n7, n8=args.n8)
+            bootstrap(
+                home,
+                args.mode,
+                args.listener_port,
+                accounting=True,
+                effects=args.effects,
+                u2=args.u2,
+                n6=args.n6,
+                n7=args.n7,
+                n8=args.n8,
+            )
         elif args.handoff:
             bootstrap(home, args.mode, args.listener_port)
         else:
             bootstrap(home, args.mode)
     elif args.handoff:
-        asyncio.run(serve(home, args.port, args.mode, handoff=True, effects=args.effects, u2=args.u2,
-                          n6=args.n6, n7=args.n7, n8=args.n8))
+        asyncio.run(
+            serve(
+                home,
+                args.port,
+                args.mode,
+                handoff=True,
+                effects=args.effects,
+                u2=args.u2,
+                n6=args.n6,
+                n7=args.n7,
+                n8=args.n8,
+            )
+        )
     else:
         asyncio.run(serve(home, args.port, args.mode))
-

@@ -41,8 +41,12 @@ def test_profile_link_is_refused_before_directory_descent(tmp_path):
     alias = profile / "junction"
     if os.name == "nt":
         command = Path(os.environ["SystemRoot"]) / "System32/cmd.exe"
-        subprocess.run([str(command), "/d", "/c", "mklink", "/j", str(alias), str(outside)],
-                       check=True, capture_output=True, timeout=5)
+        subprocess.run(
+            [str(command), "/d", "/c", "mklink", "/j", str(alias), str(outside)],
+            check=True,
+            capture_output=True,
+            timeout=5,
+        )
     else:
         alias.symlink_to(outside, target_is_directory=True)
     with pytest.raises(probe.ProbeError, match="unsafe profile entry"):

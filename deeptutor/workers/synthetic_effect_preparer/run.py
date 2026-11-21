@@ -36,7 +36,12 @@ def _work(client, preparer, stop, handle):
         return
     if (client.instance_id, client.incarnation) != holder:
         return
-    identity = (claimed["intent_id"], claimed["generation"], claimed["preparation_no"], claimed["fence"])
+    identity = (
+        claimed["intent_id"],
+        claimed["generation"],
+        claimed["preparation_no"],
+        claimed["fence"],
+    )
     units = 0
     try:
         if stop.is_set():

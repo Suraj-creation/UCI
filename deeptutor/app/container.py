@@ -145,7 +145,6 @@ class NativeResponsibilityAccess:
         except (WorkspaceError, OSError):
             raise AccessError("workspace_unavailable") from None
 
-
     @contextlib.contextmanager
     def current_approval(self, proof, *, write):
         """The exact original native JWT, with all current native predicates.
@@ -155,15 +154,21 @@ class NativeResponsibilityAccess:
         """
         from datetime import UTC, datetime
         import hashlib
+
         from jose import JWTError, jwt
+
         from deeptutor.services import auth
         from deeptutor.services.responsibility.access import AccessError, ApprovalSession
 
         with self.current(proof, write=write) as scope:
             try:
                 token = proof.token.get_secret_value()
-                claims = jwt.decode(token, auth.AUTH_SECRET, algorithms=[auth._ALGORITHM],
-                                    options={"require_exp": True})
+                claims = jwt.decode(
+                    token,
+                    auth.AUTH_SECRET,
+                    algorithms=[auth._ALGORITHM],
+                    options={"require_exp": True},
+                )
                 expiry = claims["exp"]
                 if type(expiry) not in (int, float):
                     raise ValueError()
@@ -292,7 +297,8 @@ class ApplicationContainer:
             system.get("responsibility_lifecycle", {"mode": "off", "profile": None}),
             native_enabled=self.responsibility_access.enabled,
             workers=system.get("backend_workers", 1),
-            reload=os.getenv("DEEPTUTOR_DEV_RELOAD", "").strip().lower() in {"1", "on", "true", "yes"},
+            reload=os.getenv("DEEPTUTOR_DEV_RELOAD", "").strip().lower()
+            in {"1", "on", "true", "yes"},
             access=self.responsibility_access,
         )
         self.settings = settings
@@ -328,7 +334,9 @@ class ApplicationContainer:
         else:
             coordinator = MemoryCoordinator(lease_ttl_seconds=settings.lease_ttl_seconds)
         worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
-        return cls(settings=settings, coordinator=coordinator, worker_id=worker_id, system_settings=system)
+        return cls(
+            settings=settings, coordinator=coordinator, worker_id=worker_id, system_settings=system
+        )
 
     async def start(self) -> None:
         if self._started:

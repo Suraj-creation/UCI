@@ -34,8 +34,13 @@ class ComputerBinding:
 
 
 def operator_values(store_id, instance_id, memory_digest, image_digest):
-    return dict(profile="evaluation-v1-computer", store_id=store_id, instance_id=instance_id,
-                memory_digest=memory_digest, image_digest=image_digest)
+    return dict(
+        profile="evaluation-v1-computer",
+        store_id=store_id,
+        instance_id=instance_id,
+        memory_digest=memory_digest,
+        image_digest=image_digest,
+    )
 
 
 def image_digest(root, *, retain=None, installed=False):
@@ -59,7 +64,11 @@ def image_digest(root, *, retain=None, installed=False):
                 pending.append(path)
                 continue
             total += metadata.st_size
-            if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1 or total > 512 * (1 << 20):
+            if (
+                not stat.S_ISREG(metadata.st_mode)
+                or metadata.st_nlink != 1
+                or total > 512 * (1 << 20)
+            ):
                 raise SandboxError("invalid_image_entry")
             if retain is not None:
                 retain.callback(lock_image_entry(path, directory=False).Close)
@@ -81,7 +90,11 @@ def verify_computer_image(binding):
 
 
 def prepare_computer_image(binding):
-    if not supported() or not native_amd64() or sys.getwindowsversion().build != QUALIFIED_WINDOWS_BUILD:
+    if (
+        not supported()
+        or not native_amd64()
+        or sys.getwindowsversion().build != QUALIFIED_WINDOWS_BUILD
+    ):
         raise SandboxError("computer_platform_unqualified")
     with verify_computer_image(binding) as handles:
         grant_read(binding.executable.parent)
@@ -109,11 +122,19 @@ def read_computer(home, profile, memory):
         digest = payload["image_digest"]
         if digest != QUALIFIED_IMAGE_DIGEST:
             raise ValueError()
-        expected = operator_values(profile.store_id, profile.authority.instance_id, memory.digest, digest)
+        expected = operator_values(
+            profile.store_id, profile.authority.instance_id, memory.digest, digest
+        )
         if canonical_json(payload) != canonical_json(expected):
             raise ValueError()
     except (OSError, SandboxError, TypeError, ValueError, KeyError, RecursionError):
         raise ProfileError("invalid_computer_file") from None
-    return ComputerBinding(sha256(canonical_json(expected)).hexdigest(), profile.store_id,
-                           profile.authority.instance_id, memory.digest, runtime / "chrome-headless-shell.exe", scratch,
-                           digest)
+    return ComputerBinding(
+        sha256(canonical_json(expected)).hexdigest(),
+        profile.store_id,
+        profile.authority.instance_id,
+        memory.digest,
+        runtime / "chrome-headless-shell.exe",
+        scratch,
+        digest,
+    )

@@ -83,7 +83,8 @@ async def synthesize_speech(
     speak_math = _math_speak_from_settings() if math_speak is None else math_speak
     prepared = (
         strip_markdown_for_speech(
-            text, max_chars=config.max_input_chars if allow_truncation else 0,
+            text,
+            max_chars=config.max_input_chars if allow_truncation else 0,
             math_speak=speak_math,
         )
         if strip_markdown
@@ -91,7 +92,11 @@ async def synthesize_speech(
     )
     if not prepared:
         raise VoiceProviderError("Nothing to speak after cleaning the text.")
-    if not allow_truncation and config.max_input_chars > 0 and len(prepared) > config.max_input_chars:
+    if (
+        not allow_truncation
+        and config.max_input_chars > 0
+        and len(prepared) > config.max_input_chars
+    ):
         raise SpeechInputLimitError("voice_input_too_long")
     adapter = get_tts_adapter(config.adapter)
     return await synthesize_with_timeout(adapter, prepared, config)

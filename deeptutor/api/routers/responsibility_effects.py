@@ -4,48 +4,108 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from deeptutor.api.contracts.responsibility_protocol import ResponsibilityTransportError
 from deeptutor.api.routers.responsibilities import (
-    ResponsibilityRoute, _actor, _command_body, _container, _DUPLICATE, _error, _reviewed_context,
+    _DUPLICATE,
+    ResponsibilityRoute,
+    _actor,
+    _command_body,
+    _container,
+    _error,
+    _reviewed_context,
 )
 from deeptutor.services.responsibility.effects_models import (
-    EffectCommandEnvelope, EffectCommandResult, EffectDetail, EffectsView,
+    EffectCommandEnvelope,
+    EffectCommandResult,
+    EffectDetail,
+    EffectsView,
 )
 from deeptutor.services.responsibility.models import UUID4String
 
-router = APIRouter(prefix="/api/responsibilities/v1", tags=["responsibilities"], route_class=ResponsibilityRoute,
-    responses={s: {"model": ResponsibilityTransportError} for s in (401, 403, 404, 409, 422, 503)})
+router = APIRouter(
+    prefix="/api/responsibilities/v1",
+    tags=["responsibilities"],
+    route_class=ResponsibilityRoute,
+    responses={s: {"model": ResponsibilityTransportError} for s in (401, 403, 404, 409, 422, 503)},
+)
 
 
-@router.get("/responsibilities/{id}/effects", operation_id="responsibility_v1_effects_get", response_model=EffectsView)
+@router.get(
+    "/responsibilities/{id}/effects",
+    operation_id="responsibility_v1_effects_get",
+    response_model=EffectsView,
+)
 async def effects(request: Request, id: UUID4String, actor=Depends(_actor)):
-    return await _container(request).responsibility_owner.effects(actor, id, _reviewed_context(request))
+    return await _container(request).responsibility_owner.effects(
+        actor, id, _reviewed_context(request)
+    )
 
 
-@router.get("/responsibilities/{id}/effects/{intent_id}", operation_id="responsibility_v1_effect_detail_get", response_model=EffectDetail)
-async def effect_detail(request: Request, id: UUID4String, intent_id: UUID4String,
-                        action_id: UUID4String | None = None, approval_id: UUID4String | None = None, actor=Depends(_actor)):
-    return await _container(request).responsibility_owner.effect_detail(actor, id, intent_id, _reviewed_context(request),
-                                                                       action_id=action_id, approval_id=approval_id)
+@router.get(
+    "/responsibilities/{id}/effects/{intent_id}",
+    operation_id="responsibility_v1_effect_detail_get",
+    response_model=EffectDetail,
+)
+async def effect_detail(
+    request: Request,
+    id: UUID4String,
+    intent_id: UUID4String,
+    action_id: UUID4String | None = None,
+    approval_id: UUID4String | None = None,
+    actor=Depends(_actor),
+):
+    return await _container(request).responsibility_owner.effect_detail(
+        actor,
+        id,
+        intent_id,
+        _reviewed_context(request),
+        action_id=action_id,
+        approval_id=approval_id,
+    )
 
 
-@router.post("/responsibilities/{id}/effect-commands", operation_id="responsibility_v1_effect_commands_post",
-    response_model=EffectCommandResult, openapi_extra={"requestBody": {"required": True, "content": {
-        "application/json": {"schema": {"$ref": "#/components/schemas/EffectCommandEnvelope"}}}}},
-    responses={200: {"headers": _DUPLICATE},
-               409: {"model": EffectCommandResult | ResponsibilityTransportError, "headers": _DUPLICATE}})
-async def effect_command(request: Request, response: Response, id: UUID4String, actor=Depends(_actor)):
+@router.post(
+    "/responsibilities/{id}/effect-commands",
+    operation_id="responsibility_v1_effect_commands_post",
+    response_model=EffectCommandResult,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/EffectCommandEnvelope"}
+                }
+            },
+        }
+    },
+    responses={
+        200: {"headers": _DUPLICATE},
+        409: {"model": EffectCommandResult | ResponsibilityTransportError, "headers": _DUPLICATE},
+    },
+)
+async def effect_command(
+    request: Request, response: Response, id: UUID4String, actor=Depends(_actor)
+):
     envelope = await _command_body(request, 32768, model=EffectCommandEnvelope)
     request.state.responsibility_command_id = envelope.command_id
-    result = await _container(request).responsibility_owner.effect_command(actor, id, envelope, _reviewed_context(request))
+    result = await _container(request).responsibility_owner.effect_command(
+        actor, id, envelope, _reviewed_context(request)
+    )
     response.headers["X-Responsibility-Duplicate"] = "true" if result.duplicate else "false"
     if result.outcome == "rejected":
         response.status_code = 409
     return result
 
 
-@router.get("/responsibilities/{id}/effect-commands/{command_id}", operation_id="responsibility_v1_effect_command_get",
-            response_model=EffectCommandResult)
-async def effect_result(request: Request, id: UUID4String, command_id: UUID4String, actor=Depends(_actor)):
-    result = await _container(request).responsibility_owner.effect_result(actor, id, command_id, _reviewed_context(request))
+@router.get(
+    "/responsibilities/{id}/effect-commands/{command_id}",
+    operation_id="responsibility_v1_effect_command_get",
+    response_model=EffectCommandResult,
+)
+async def effect_result(
+    request: Request, id: UUID4String, command_id: UUID4String, actor=Depends(_actor)
+):
+    result = await _container(request).responsibility_owner.effect_result(
+        actor, id, command_id, _reviewed_context(request)
+    )
     if result is None:
         return _error("original_unresolved", "unknown", command_id=command_id)
     return result
