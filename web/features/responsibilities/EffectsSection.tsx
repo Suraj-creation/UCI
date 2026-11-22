@@ -7,8 +7,9 @@ import { EffectRequestForm } from './EffectRequestForm'
 import { EffectReview } from './EffectReview'
 import { EffectRevisionDiff } from './EffectRevisionDiff'
 import U2Section from './U2Section'
+import { isOutboundHold } from './effectsModel'
 import { useEffectsStrings } from './effectsStrings'
-import { useEffects, type EffectFocus } from './useEffects'
+import { isDraftRefusal, useEffects, type EffectFocus } from './useEffects'
 import type { Summary } from './model'
 import type { Qualified } from './useAvailability'
 const P = 'responsibilitiesEffects.'
@@ -27,15 +28,17 @@ export function EffectsSection({
   record,
   readCurrent,
   review,
+  initialIntent,
 }: {
   gate: Qualified
   record: Summary
   readCurrent: boolean
   review?: EffectFocus
+  initialIntent?: string
 }) {
   const { t } = useTranslation()
   const strings = useEffectsStrings()
-  const controller = useEffects(gate, record, readCurrent, review)
+  const controller = useEffects(gate, record, readCurrent, review, initialIntent)
   const [form, setForm] = useState<'new' | 'revise' | null>(null)
   const [compared, setCompared] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -56,9 +59,10 @@ export function EffectsSection({
   const canShowCurrentRead = canInspectPinned && !pinnedRecovery && !detail?.historical &&
     (detail?.decision_availability === 'waiting_for_window' ||
       detail?.decision_availability === 'permission_refused' ||
-      detail?.decision_availability === 'occurrence_policy_refused')
+      detail?.decision_availability === 'occurrence_policy_refused' ||
+      isOutboundHold(detail?.decision_availability))
   const openForm = (next: 'new' | 'revise') => {
-    controller.clearTargetRefusal()
+    controller.clearDraftRefusal()
     setForm(next)
   }
   return (
@@ -160,7 +164,7 @@ export function EffectsSection({
               {t(P + 'storageFailed')}
             </InlineAlert>
           )}
-          {controller.notice && (controller.notice !== 'targetRefused' || !form) && (
+          {controller.notice && (!isDraftRefusal(controller.notice) || !form) && (
             <InlineAlert tone={controller.notice === 'applied' ? 'success' : 'warning'}>
               {t(P + controller.notice)}
             </InlineAlert>
@@ -232,7 +236,7 @@ export function EffectsSection({
                       setForm(null)
                       setCompared(null)
                       controller.selectHistory(
-                        controller.selectedAction ?? detail.action?.action_id ?? null,
+                        controller.selectedAction ?? detail.action?.action_id ?? detail.approval?.action_id ?? null,
                         event.target.value || null
                       )
                     }}
@@ -294,15 +298,16 @@ export function EffectsSection({
   )
 }
 
-export default function ReviewedEffectsSections({ gate, record, readCurrent, startDisabled }: {
+export default function ReviewedEffectsSections({ gate, record, readCurrent, startDisabled, initialIntent }: {
   gate: Qualified
   record: Summary
   readCurrent: boolean
   startDisabled: boolean
+  initialIntent?: string
 }) {
   return (
     <>
-      <EffectsSection gate={gate} record={record} readCurrent={readCurrent} />
+      <EffectsSection gate={gate} record={record} readCurrent={readCurrent} initialIntent={initialIntent} />
       <U2Section gate={gate} record={record} readCurrent={readCurrent} startDisabled={startDisabled} />
     </>
   )

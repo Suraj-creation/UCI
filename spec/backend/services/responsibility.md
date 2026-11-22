@@ -192,6 +192,38 @@ An out-of-domain signed amount remains verbatim immutable raw evidence, classifi
 
 `effect_detail` accepts optional action/review selectors within the same owned intent. It returns at most 100 action metadata entries and 100 reviews for the selected action; any known older UUID remains directly retrievable under current native scope. An approval-only selector derives its action inside that intent; mismatched or foreign selectors return scoped 404. Historical selection returns the complete old canonical payload, original permission and recorded human decision with decision/consumption timestamps, `historical=true` and no review context. The intent and parent cuts remain current. Human decisions derive from immutable approved/rejected audit evidence checked against `decided_at`; only the selected consumed review can attribute an attempt. Historical reads have no mutation authority. Implementation-review findings R1–R20 and final gate status remain open in the [in-progress results](../../egm/persistent-personal-agent/implementation/slice_04_results.md).
 
+### G5 outbound test-message review
+
+The native fake message accepts the exact catalogue recipient and audience for
+the account, with the existing scoped workspace and forward permission.
+Subject and body are inspected as parsed strings. The receiver uses the same
+sorted compact UTF-8 action bytes and SHA-256 as the immutable intent version
+and the reviewed action. The bounded text rules deny reserved fixture data
+classes, unsupported control characters and a missing body. Named attachment
+fields have no forward authority or resolution path. A scheduled N6 notice
+still uses its exact immutable text draft and report digest. The digest
+identifies the notice's report reference and carries no attachment bytes.
+
+The rule version and pinned effects binding sign the native message review
+context and accompany its original-session witness. A stale witness requires
+a fresh review before consumption. After the consumption commit, both
+receiver permits require the actual supplied admission to match the saved
+attempt, consumed approval, current parent cut, permission, policy and exact
+intent/action bytes. The current native session, workspace and registration
+remain required under the existing owner guard. The receiver checks its
+canonical encoding, digest and destination independently. Original lookup
+continues to use the recorded operation under its recovery permission.
+
+Withheld text stays out of scoped refusal projections while permitted
+history remains readable. A saved protected action can project its metadata
+and any original attempt without its payload. A message refused at the
+receiver before invocation has zero calls and zero effects. A refusal after
+invocation leaves the original recorded call and signed failure with zero
+effects. New nonmutating message journal records retain invocation identity,
+digest and signed evidence. The reader also accepts earlier records containing
+their action. The canonical action schema, N6 links and document update path
+keep their existing encodings. [G5 design and evidence](../../egm/persistent-personal-agent/coworker-programme/OUTBOUND_DATA_REVIEW.md)
+
 ## Level 7 governed memory
 
 The fresh evaluation profile can pin `data/system/aven-memory/memory.json` to its N6 occurrence binding. The native owner rechecks that binding and the lifetime lock on replacement. SQLite level 7 appends the review, approved-version, disposition and artifact-withdrawal records. Scope, parent ledger and native owner epoch validation precede every operation. The worker listener has no memory mutation or inspection-cut command.

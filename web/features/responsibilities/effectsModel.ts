@@ -217,7 +217,8 @@ const detailWithDecision = object<EffectDetail>({
   ...detailFields,
   decision_availability: one(
     'review_required', 'waiting_for_window', 'permission_refused',
-    'occurrence_policy_refused', 'blocked_before_invocation', 'unavailable'
+    'occurrence_policy_refused', 'outbound_content_refused', 'outbound_notice_content_refused',
+    'blocked_before_invocation', 'unavailable'
   ),
 })
 const result = object<EffectResult>({
@@ -251,6 +252,10 @@ export function parseEffectsView(v: unknown): EffectsView {
     if ((item.operation === 'message.send') !== (item.audience !== null)) fail()
   return v
 }
+export function isOutboundHold(availability: EffectDetail['decision_availability']) {
+  return availability === 'outbound_content_refused' || availability === 'outbound_notice_content_refused'
+}
+
 export function parseEffectDetail(v: unknown): EffectDetail {
   if (!detailWithDecision(v) && !detail(v)) return fail()
   const parsed: EffectDetail = v
@@ -259,6 +264,14 @@ export function parseEffectDetail(v: unknown): EffectDetail {
   if (availability === 'waiting_for_window' && (v.historical || !a || r?.status !== 'pending' || t)) fail()
   if ((availability === 'permission_refused' || availability === 'occurrence_policy_refused') &&
       (v.historical || !a || !r || t || r.status === 'rejected' || r.status === 'consumed')) fail()
+  const withheld = isOutboundHold(availability)
+
+  if (withheld && (v.historical || a || t || p.operation !== 'message.send' ||
+      (v.action_history.find(h => h.generation === i.generation)?.action_id ?? null) !==
+        (r?.action_id ?? null))) fail()
+
+  const withheldRecord = !a && !!r && p.operation === 'message.send' && (v.historical || !!t) &&
+    v.action_history.some(h => h.action_id === r.action_id && (v.historical || h.generation === i.generation))
   if (availability === 'blocked_before_invocation' &&
       (v.historical || !t || t.outcome !== 'failed' || t.usage_state !== 'final' ||
         t.stop_state !== 'stopped' || t.observed_invocations !== 0 || t.committed_effects !== 0)) fail()
@@ -280,7 +293,7 @@ export function parseEffectDetail(v: unknown): EffectDetail {
       (a.payload.operation === 'message.send' && a.payload.audience !== p.audience))
   )
     fail()
-  if (v.historical && (!a || (r && r.review_context !== null))) fail()
+  if (v.historical && ((!a && !withheldRecord) || r?.review_context)) fail()
   if (
     v.action_history.some(h => h.intent_id !== i.intent_id || h.generation > i.generation) ||
     new Set(v.action_history.map(h => h.action_id)).size !== v.action_history.length
@@ -288,7 +301,7 @@ export function parseEffectDetail(v: unknown): EffectDetail {
     fail()
   if (
     v.approval_history.some(
-      h => !a || h.action_id !== a.action_id || h.review_context !== null
+      h => h.action_id !== (a?.action_id ?? r?.action_id) || h.review_context !== null
     ) ||
     new Set(v.approval_history.map(h => h.approval_id)).size !== v.approval_history.length
   )
@@ -302,8 +315,8 @@ export function parseEffectDetail(v: unknown): EffectDetail {
   }
   if (t && (!r || r.decision !== 'approved' || r.consumed_at === null)) fail()
   if (
-    (r && (!a || r.action_id !== a.action_id)) ||
-    (t && (!a || t.action_id !== a.action_id)) ||
+    (r && !withheld && !withheldRecord && (!a || r.action_id !== a.action_id)) ||
+    (t && (withheldRecord ? r?.action_id !== t.action_id : t.action_id !== a?.action_id)) ||
     v.lookups.some(l => !t || l.attempt_id !== t.attempt_id)
   )
     fail()

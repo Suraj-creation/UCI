@@ -368,8 +368,24 @@ test('exact test review survives lost completion and restart without resending',
     await qualifiedContext()
     return result
   }
+  async function awaitActionAfterAccess(action: Locator, timeout = 35_000) {
+    const retryAccess = button('Retry loading')
+    await expect(action.or(retryAccess).first()).toBeVisible({ timeout })
+    if (await retryAccess.isVisible()) {
+      expect(await read(api, scoped('availability'))).toMatchObject({
+        available: true, principal_id: account.uid, workspace_id: ws,
+      })
+      const before = { effects: effectPosts.length, parents: parentPosts.length }
+      await retryAccess.click()
+      await expect(action).toBeEnabled({ timeout })
+      expect(effectPosts).toHaveLength(before.effects)
+      expect(parentPosts).toHaveLength(before.parents)
+      log('read-only access recovery', { account: account.uid, workspace: ws })
+    }
+    await expect(action).toBeEnabled({ timeout })
+  }
   async function admit(label: string) {
-    await expect(button('Accept a responsibility')).toBeEnabled({ timeout: 150_000 })
+    await awaitActionAfterAccess(button('Accept a responsibility'), 150_000)
     await button('Accept a responsibility').click()
     await page.getByLabel('Title', { exact: true }).fill(label)
     await page.getByLabel('Outcome', { exact: true }).fill('Inspect one exact deterministic test action')
@@ -399,8 +415,8 @@ test('exact test review survives lost completion and restart without resending',
     arm(signal)
     await expect.poll(() => existsSync(flag(signal)), { timeout: 90_000 }).toBe(false)
   }
-  async function prepare(content: string, operation: 'message' | 'document', revise = false) {
-    await effectClickOpen(revise ? 'Revise this occurrence' : 'Prepare a test action')
+  async function prepare(content: string, operation: 'message' | 'document', revise = false, alreadyOpen = false) {
+    if (!alreadyOpen) await effectClickOpen(revise ? 'Revise this occurrence' : 'Prepare a test action')
     const dialog = page.getByRole('dialog', { name: revise ? 'Revise this test occurrence' : 'Prepare one test action', exact: true })
     await dialog.getByLabel('Permission name', { exact: true }).fill('One exact test occurrence · ' + info.project.name)
     await dialog.getByLabel('Test target', { exact: true }).selectOption({ label: operation === 'message'
@@ -557,17 +573,101 @@ test('exact test review survives lost completion and restart without resending',
       log('G4 native refusal', { widths: widths.map(size => size.width), status: refused.status(), reason: receipt.reason, invocations: 0 })
     })
     const body = '  Entire inert message 世界\n<img src="https://invalid.example/must-not-load">\n  exact final line  '
-    const messageIntent = await prepare(body, 'message')
+    await test.step('G5 routes content and attachment refusals through the native owner surface', async () => {
+      await effectClickOpen('Prepare a test action')
+      const dialog = page.getByRole('dialog', { name: 'Prepare one test action', exact: true })
+      await dialog.getByLabel('Permission name', { exact: true }).fill('Synthetic outbound fixture')
+      await dialog.getByLabel('Test target', { exact: true }).selectOption({ label: 'Send test message · test-recipient' })
+      const subject = dialog.getByLabel('Subject', { exact: true })
+      const messageBody = dialog.getByLabel('Full message body', { exact: true })
+      await subject.fill('Synthetic subject')
+      await messageBody.fill('[[aven-private]] withheld-fixture')
+      await dialog.getByRole('checkbox', { name: 'I allow bounded preparation of this one test action.', exact: true }).check()
+      const commandPath = prefix + '/responsibilities/' + messageParent + '/effect-commands'
+      const submit = async () => {
+        const response = page.waitForResponse(reply => new URL(reply.url()).pathname === commandPath && reply.request().method() === 'POST')
+        await dialog.getByRole('button', { name: 'Prepare exact action', exact: true }).click()
+        return response
+      }
+      const refused = await submit()
+      expect(refused.status()).toBe(409)
+      expect(await refused.json()).toMatchObject({ reason: 'outbound_content_refused', intent_id: null })
+      expect(await refused.text()).not.toContain('withheld-fixture')
+      const reason = dialog.getByText('AVEN held this test message because the text is restricted or the body is empty.', { exact: true })
+      const editText = dialog.getByRole('button', { name: 'Edit message text', exact: true })
+      const viewport = page.viewportSize()!
+      const widths = mobile ? [viewport] : [{ width: 1440, height: 900 }, { width: 820, height: 1180 }, { width: 360, height: 740 }]
+      try {
+        for (const size of widths) {
+          await page.setViewportSize(size)
+          await expect(reason).toBeVisible()
+          await expect(messageBody).toHaveValue('[[aven-private]] withheld-fixture')
+          await editText.focus()
+          await expect(editText).toBeFocused()
+          await page.keyboard.press('Enter')
+          await expect(subject).toBeFocused()
+          expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+          await capture('g5-content-hold-' + size.width, reason)
+        }
+      } finally {
+        await page.setViewportSize(viewport)
+      }
+      await messageBody.fill(body)
+      await page.route(url => url.pathname === commandPath, async route => {
+        const envelope: SchemaEffectCommandEnvelope = route.request().postDataJSON()
+        if (envelope.command.operation !== 'request_intent' || envelope.command.draft.operation !== 'message.send') {
+          throw Error('Expected a native test message request')
+        }
+        // Use the real closed command parser. The native editor has no attachment control.
+        await route.continue({ postData: JSON.stringify({
+          ...envelope,
+          command: { ...envelope.command, draft: { ...envelope.command.draft,
+            attachments: [{ name: 'withheld-fixture.txt', url: 'https://invalid.example/must-not-load' }],
+          } },
+        }) })
+      }, { times: 1 })
+      const attachment = await submit()
+      expect(attachment.status()).toBe(422)
+      expect(await attachment.json()).toMatchObject({ error: { code: 'outbound_attachment_unsupported', outcome: 'not_applied' } })
+      expect(await attachment.text()).not.toContain('withheld-fixture')
+      await expect(dialog.getByText('This test action supports text only. Remove the attachment and prepare the draft again.')).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Inspect original command', exact: true })).toHaveCount(0)
+      expect((await receiver()).operations.filter(item => item.account_id === account.uid)).toEqual([])
+      log('G5 outbound holds', { widths: widths.map(size => size.width), contentStatus: refused.status(), attachmentStatus: attachment.status(), calls: 0, effects: 0 })
+    })
+    const messageIntent = await prepare(body.slice(0, -1), 'message', false, true)
+    const priorMessage = await detail(messageParent, messageIntent)
+    expect(await prepare(body, 'message', true)).toBe(messageIntent)
     const message = await detail(messageParent, messageIntent)
+    expect(message.action!.digest).not.toBe(priorMessage.action!.digest)
+    expect(message.approval!.approval_id).not.toBe(priorMessage.approval!.approval_id)
+    await effects.getByLabel('Action version history', { exact: true }).selectOption(priorMessage.action!.action_id)
+    await historicalReadOnly()
+    await expect.poll(() => review.getByTestId('effect-full-content').textContent()).toBe(body.slice(0, -1))
+    await returnToCurrent(body)
+    expect((await receiver()).operations.filter(item => item.account_id === account.uid)).toEqual([])
     expect(message.action?.payload).toMatchObject({ account_id: account.uid, workspace_id: ws, responsibility_id: messageParent,
       operation: 'message.send', target: 'test-recipient', audience: 'test-audience', body })
     await currentText(fact('Native account'), account.uid, binding(message))
     await currentText(fact('Workspace'), ws, binding(message))
     await currentText(fact('Exact action digest'), message.action!.digest, binding(message))
     await currentText(fact('Subject'), '  Exact reviewed subject  ', binding(message))
+    await currentText(fact('Approved test recipient'), 'test-recipient', binding(message))
+    await currentText(fact('Audience'), 'test-audience', binding(message))
+    await currentText(fact('Attachments'), 'None', binding(message))
     await expect(review.locator('img')).toHaveCount(0)
     await capture('exact-message-context', fact('Native account'))
     await capture('exact-message-review')
+    const messageViewport = page.viewportSize()!
+    for (const width of mobile ? [messageViewport.width] : [1440, 820, 360]) {
+      await page.setViewportSize({ width, height: messageViewport.height })
+      await expect.poll(() => review.getByTestId('effect-full-content').textContent()).toBe(body)
+      const approveButton = effects.getByRole('button', { name: 'Approve and run test action', exact: true })
+      await approveButton.focus()
+      await expect(approveButton).toBeFocused()
+      expect(await review.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+    }
+    await page.setViewportSize(messageViewport)
     log('N4-APR01/UI01 exact full review', { account: account.uid, workspace: ws, action: message.action, approval: message.approval })
     await test.step('Inbox opens the exact current review in the authorized workspace without deciding', async () => {
       const original = page.url()
@@ -613,7 +713,7 @@ test('exact test review survives lost completion and restart without resending',
     const after = await read<{ pid: number }>(api, '/api/evaluation-instance')
     expect(after.pid).not.toBe(before.pid)
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await expect(effects.getByRole('button', { name: 'Check original outcome', exact: true })).toBeEnabled()
+    await awaitActionAfterAccess(effects.getByRole('button', { name: 'Check original outcome', exact: true }))
     expect(effectPosts).toHaveLength(posts)
     const restarted = await detail(messageParent, messageIntent)
     expect(restarted.attempt).toEqual(unknown.attempt)

@@ -4409,13 +4409,20 @@ class SQLiteLedger:
             detail = self._effects.detail(
                 actor, responsibility_id, intent_id, action_id=action_id, approval_id=approval_id
             )
-            if include_availability:
-                return detail, (
-                    "unavailable"
-                    if self.read_only
-                    else self._effects.decision_availability(actor, detail)
-                )
-            return detail
+
+            availability = "unavailable"
+            if include_availability and not self.read_only:
+                availability = self._effects.decision_availability(actor, detail)
+            if self._effects.outbound_detail_refusal(detail):
+                detail = detail.model_copy(update={"action": None})
+                if not detail.historical and detail.attempt is None:
+                    linked = self._occurrences is not None and self._occurrence_effect_linked(
+                        intent_id
+                    )
+                    availability = (
+                        "outbound_notice_content_refused" if linked else "outbound_content_refused"
+                    )
+            return (detail, availability) if include_availability else detail
 
     def effect_command(
         self, actor, responsibility_id, envelope, *, authority=None, owner_refusal=None
@@ -4447,6 +4454,13 @@ class SQLiteLedger:
         with self._transaction(write=True):
             return self._effects.admit(
                 actor, responsibility_id, action_id, authority=authority, owner_fence=owner_fence
+            )
+
+    def effect_message_handoff_current(self, actor, responsibility_id, admission, authority):
+        self._effect_check(actor=actor)
+        with self._transaction(write=False):
+            return self._effects.message_handoff_current(
+                actor, responsibility_id, admission, authority
             )
 
     def effect_approval_facts(self, actor, responsibility_id, action_id):

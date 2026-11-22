@@ -236,7 +236,10 @@ async def prepare_exact(surface, record, intent_id, headers):
 @pytest.mark.asyncio
 async def test_pending_fake_notice_review_distinguishes_quiet_hours_and_policy_refusal(
     occurrence_surface,
+    monkeypatch,
 ):
+    from deeptutor.services.responsibility import effects_store
+
     surface = occurrence_surface
     client = surface.client
     headers = await reviewed(client)
@@ -273,6 +276,17 @@ async def test_pending_fake_notice_review_distinguishes_quiet_hours_and_policy_r
     assert ready == detail
     [decision] = (await read(client, "inbox?filter=decisions", headers))["items"]
     assert decision["approval_id"] == detail["approval"]["approval_id"]
+
+    with monkeypatch.context() as policy_fixture:
+        policy_fixture.setattr(
+            effects_store, "outbound_content_refusal", lambda _: "outbound_content_refused"
+        )
+        hold = await read(client, extended_path, headers)
+        assert hold["decision_availability"] == "outbound_notice_content_refused"
+        assert hold["action"] is None and hold["approval"]["review_context"] is None
+        assert hold["action_history"] == detail["action_history"]
+        assert hold["approval_history"] == detail["approval_history"]
+        assert (await read(client, "inbox?filter=decisions", headers))["items"] == []
 
     surface.timeline.now += timedelta(minutes=61)
     assert (await read(client, "inbox?filter=decisions", headers))["items"] == []

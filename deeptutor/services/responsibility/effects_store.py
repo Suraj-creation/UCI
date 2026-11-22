@@ -15,6 +15,7 @@ from .effects import (
     canonical_json,
     command_fingerprint,
     lookup_bytes,
+    outbound_content_refusal,
     verify_fact,
 )
 from .effects_models import (
@@ -348,6 +349,51 @@ class EffectStore:
             for t in self.binding.targets
         )
 
+    def _version_bytes(self, intent_id, generation):
+        return self._run(
+            "SELECT canonical_json,digest FROM effect_intent_versions WHERE intent_id=? AND generation=?",
+            (intent_id, generation),
+        )[0]
+
+    def outbound_detail_refusal(self, detail):
+        if detail.permission.operation != "message.send":
+            return None
+        if detail.action is not None:
+            return outbound_content_refusal(detail.action.payload)
+        raw, _ = self._version_bytes(detail.intent.intent_id, detail.intent.generation)
+        return outbound_content_refusal(ACTION_ADAPTER.validate_json(raw))
+
+    def _message_current(self, key, record, intent, permission, action):
+        if permission["operation"] != "message.send":
+            return True
+        raw, digest = action["canonical_json"], action["digest"]
+        payload = ACTION_ADAPTER.validate_json(raw)
+        return (
+            (raw, digest) == self._version_bytes(intent["intent_id"], intent["generation"])
+            and canonical_json(payload.model_dump(mode="json")).decode() == raw
+            and hashlib.sha256(raw.encode()).hexdigest() == digest
+            and (
+                payload.account_id,
+                payload.workspace_id,
+                payload.responsibility_id,
+                payload.store_epoch,
+                payload.scope_version,
+                payload.permission_id,
+                payload.permission_version,
+            )
+            == (
+                *key,
+                self.store_epoch,
+                record.scope_version,
+                permission["permission_id"],
+                permission["version"],
+            )
+            and (payload.operation, payload.target, getattr(payload, "audience", None))
+            == (permission["operation"], permission["target"], permission["audience"])
+            and self._target_valid(key[0], payload)
+            and outbound_content_refusal(payload) is None
+        )
+
     def _payer(self, account):
         rows = self._run(
             "SELECT payer_id FROM accounting_payer_members WHERE account_id=?", (account,)
@@ -484,6 +530,7 @@ class EffectStore:
         refusal = refusal or payer_refusal
         if not self._target_valid(key[0], command.draft):
             refusal = refusal or "unsupported_target"
+        refusal = refusal or outbound_content_refusal(command.draft)
         if not (
             _date(stamp)
             < _date(command.forward_expires_at)
@@ -726,6 +773,7 @@ class EffectStore:
             or payload.permission_id != permission["permission_id"]
         ):
             refusal = "action_not_current"
+        refusal = refusal or outbound_content_refusal(payload)
         if refusal:
             return dict(reason=refusal)
         old = self.approval(action["action_id"])
@@ -752,6 +800,9 @@ class EffectStore:
             return dict(reason="review_not_current")
         if self._forward_refusal(record, permission):
             return dict(reason="permission_not_current")
+        refusal = outbound_content_refusal(ACTION_ADAPTER.validate_json(action["canonical_json"]))
+        if refusal:
+            return dict(reason=refusal)
         if not self._authority_matches(
             authority, key, record, action, approval, permission, context=command.review_context
         ):
@@ -1104,11 +1155,10 @@ class EffectStore:
             != (record.record_version, record.control_version)
         ):
             return result.model_copy(update={"draft": None, "lease_ms": None})
-        raw = self._run(
-            "SELECT canonical_json FROM effect_intent_versions WHERE intent_id=? AND generation=?",
-            keys[:2],
-        )[0][0]
+        raw, _ = self._version_bytes(*keys[:2])
         canonical = ACTION_ADAPTER.validate_json(raw)
+        if outbound_content_refusal(canonical):
+            return result.model_copy(update={"draft": None, "lease_ms": None})
         draft = DRAFT_ADAPTER.validate_python(
             {
                 n: getattr(canonical, n)
@@ -1182,6 +1232,9 @@ class EffectStore:
             refusal = refusal or self._operational_refusal(extra_bytes=8192, extra_rows=5)
             if intent["status"] != "queued":
                 refusal = refusal or "intent_not_claimable"
+            if not refusal:
+                raw, _ = self._version_bytes(intent["intent_id"], intent["generation"])
+                refusal = outbound_content_refusal(ACTION_ADAPTER.validate_json(raw))
             payer, unresolved = self._payer(key[0])
             refusal = refusal or unresolved
             if not refusal:
@@ -1309,10 +1362,7 @@ class EffectStore:
                 )
                 answer.update(outcome="applied", reason="released")
             elif not refusal:
-                version = self._run(
-                    "SELECT canonical_json,digest FROM effect_intent_versions WHERE intent_id=? AND generation=?",
-                    prep_key[:2],
-                )[0]
+                version = self._version_bytes(*prep_key[:2])
                 canonical = ACTION_ADAPTER.validate_json(version[0])
                 context = ActionContext(
                     **{n: getattr(canonical, n) for n in ActionContext.model_fields}
@@ -1326,6 +1376,8 @@ class EffectStore:
                     pass
                 elif (raw.decode(), digest) != version:
                     refusal = "proposal_does_not_match_intent"
+                elif outbound_content_refusal(canonical):
+                    refusal = "outbound_content_refused"
                 else:
                     action_id = self._uuid()
                     self._insert(
@@ -1458,6 +1510,9 @@ class EffectStore:
             if self._notice_linked is not None and self._notice_linked(intent["intent_id"]):
                 self.needs_fresh_review(action_id)
             return None
+        if not self._message_current(key, record, intent, permission, action):
+            self.needs_fresh_review(action_id)
+            return None
         if not self._authority_matches(
             authority, key, record, action, approval, permission, approved=True
         ):
@@ -1529,6 +1584,34 @@ class EffectStore:
             owner_fence,
             authority.expires_at,
             charge_id,
+        )
+
+    def message_handoff_current(self, actor, responsibility_id, admission, authority):
+        key = (actor.principal_id, actor.workspace_id, responsibility_id)
+        record, intent = self.parent(key), self.intent(key, admission.intent_id)
+        permission = self.permission(intent)
+        if permission["operation"] != "message.send":
+            return False
+        action = self.action(intent, admission.action_id)
+        approval = self.approval(admission.action_id)
+        attempt = self._one("effect_attempts", ATTEMPT, "attempt_id=?", (admission.attempt_id,))
+        return (
+            action is not None
+            and approval is not None
+            and attempt is not None
+            and intent["status"] == "admitted"
+            and approval["status"] == "consumed"
+            and approval["approval_id"] == admission.approval_id
+            and approval["review_revision"] == authority.review_revision + 1
+            and (record.record_version, record.scope_version, record.control_version)
+            == (
+                authority.parent_record_version,
+                authority.parent_scope_version,
+                authority.parent_control_version,
+            )
+            and self._admission_value(attempt, action) == admission
+            and self._forward_refusal(record, permission) is None
+            and self._message_current(key, record, intent, permission, action)
         )
 
     def record_evidence(self, fact, *, lookup_id=None, local=False):
@@ -1745,7 +1828,7 @@ class EffectStore:
         )
         query = f"""SELECT i.responsibility_id,r.scope_version,i.intent_id,a.action_id,
                 p.approval_id,p.review_revision,p.created_at,p.expires_at,{linked},
-                g.operation,g.target,g.audience
+                g.operation,g.target,g.audience,a.canonical_json
             FROM effect_intents i
             JOIN responsibilities r USING(account_id,workspace_id,responsibility_id)
             JOIN effect_actions a ON a.intent_id=i.intent_id AND a.generation=i.generation
@@ -1823,7 +1906,11 @@ class EffectStore:
         seek = None
         if after is not None:
             anchor = self._run(query + " AND p.approval_id=?", (*params, after))
-            if not anchor or self._review_notice_refusal(anchor[0][2], anchor[0][8]) is not None:
+            if (
+                not anchor
+                or self._review_notice_refusal(anchor[0][2], anchor[0][8]) is not None
+                or outbound_content_refusal(ACTION_ADAPTER.validate_json(anchor[0][-1]))
+            ):
                 raise self._error("inbox_cursor_stale")
             seek = (anchor[0][7], after)
 
@@ -1848,8 +1935,11 @@ class EffectStore:
                 operation,
                 target,
                 audience,
+                raw,
             ) in page:
-                if self._review_notice_refusal(intent, is_linked) is not None:
+                if self._review_notice_refusal(
+                    intent, is_linked
+                ) is not None or outbound_content_refusal(ACTION_ADAPTER.validate_json(raw)):
                     continue
                 decisions.append(
                     InboxDecision(

@@ -24,7 +24,8 @@ Start with no new storage schema, provider dependency, auth exception or migrati
 - **✓ Done within scope** G11 private review citations close when the authorized result disappears and stay closed after access returns. The component tests and Chromium desktop, tablet and phone-width audit passed. [Citation scope](SOURCE_CITATION_SCOPE.md#verified-scope)
 - **✓ Done within scope** G1 exact native test-action reviews explain a quiet-hours hold and keep the same readable review available for a refresh. Native API and Chromium desktop, tablet and phone-width checks passed. [Decision availability](ACTION_DECISION_AVAILABILITY.md#verified-scope)
 - **✓ Done within scope** G4 refuses excluded destinations and explains confirmed refusals in native Slice 4 test actions. The current review and original operation records retain their separate states and exact authority. [G4 verification](#slice-05-verification)
-- **Pending** Broader G11 source paths, additional G1 decision reasons, and G4 qualification beyond the native fake actions. G5 outbound data is the next queued capability.
+- **✓ Done within scope** G5 shows and approves the exact native test-message payload, screens the bounded fixture text classes and refuses attachment requests. [Outbound data review](OUTBOUND_DATA_REVIEW.md#verified-scope)
+- **Pending** Broader G11 source paths, additional G1 decision reasons, G4 qualification beyond the native fake actions, and G5 attachment delivery, generalized screening, live adapter approval and additional device/platform qualification.
 - The parallel Study Suggestions work moved forward separately in work commit 7bb9cdd57. Its review-from-offer paths and generated contracts are outside this branch's edit set.
 
 ## Slice 01 · A4 conversation search
@@ -98,7 +99,16 @@ without issuing another command. [Browser audit](../../../../web/tests/e2e/respo
 
 **Pending** Physical device and Firefox/WebKit checks, Linux platform
 qualification and live provider coverage. This increment uses the qualified
-native fake receiver. G5 remains queued.
+native fake receiver.
+
+## Slice 06 · G5 outbound test-message review
+
+The scoped design and acceptance matrix describe the native fake-message
+policy, explicit revision, receiver cuts and exact legacy compatibility.
+The Windows Chromium desktop and Pixel 7 runs exercised the same real native
+routes, with fixture input injection for the absent attachment control and
+the excluded audience. The linked occurrence and original receipt paths
+retain their existing owners. [Design and qualification](OUTBOUND_DATA_REVIEW.md)
 
 ## Continuing slices
 
@@ -111,7 +121,7 @@ The first scope in each row is the testable increment. Extend only after it pass
 | 03 | G11 · Source content boundaries | Scope-aware study and research inputs, typed evidence spans, vetted link projection | Existing private review and current source checks | Inert source text cannot change a trusted command, audience or evaluated effect |
 | 04 | G1 · Typed action decisions | Responsibility effect owner → disposition and exact-action preview for one operation | G11 | Changed payload, recipient, scope, expiry and account invalidate original approval |
 | 05 | G4 · Hard refusals | Effect policy → registration check and final action cut | G1 | Every entry denies an excluded operation before provider credentials are used |
-| 06 | G5 · Outbound data | Final normalized provider payload and named attachment conditions | G1, G4 | Denied or opaque fields and wrong audience fail before handoff |
+| 06 | G5 · Outbound data | ✓ Done for the exact fake text message and attachment denial. Pending inspectable attachments and live provider policy. | G1, G4 | Denied or opaque fields and wrong audience fail before handoff |
 | 07 | G3 · Single dispatch owner | Responsibility dispatcher and first provider operation parity | G1, G4, G5 | Same original intent and one provider action under response loss, replay and replacement |
 | 08 | H4 · Real cost | Existing accounting legs with one provider's pinned amount, deadline and reserve | Handoff/stop and provider evidence | Concurrent claims, replay, expiry, exact original settlement, held uncertainty |
 | 09 | G9 · Retention and removal | Result and memory custody projections, coordinated writable restore drill | Owner record lifetime policy | Revoked data remains absent after rebuild/restore; allowed audit and receipts survive |

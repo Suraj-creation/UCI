@@ -103,9 +103,25 @@ def accept(receiver, admission):
     reservation = receiver.reserve()
     assert reservation is not None
     try:
-        return reservation.accept(admission, validate=lambda: True)
+        return reservation.accept(admission, validate=lambda _: True)
     finally:
         reservation.close()
+
+
+def test_receiver_refuses_protected_text_and_noncanonical_bytes_before_invocation(receiver_env):
+    from deeptutor.services.responsibility.fake_effect_receiver import ReceiverError
+
+    receiver = open_receiver(receiver_env)
+    protected = receiver_env[3](body="[[aven-private]] fixture")
+    assert accept(receiver, protected) is None
+    assert receiver.counts(protected.operation_id) == (0, 0)
+
+    ordinary = receiver_env[3]()
+    raw = ordinary.canonical_bytes + b" "
+    counterfeit = replace(ordinary, canonical_bytes=raw, digest=hashlib.sha256(raw).hexdigest())
+    with pytest.raises(ReceiverError, match="receiver_identity_mismatch"):
+        accept(receiver, counterfeit)
+    assert receiver.counts(ordinary.operation_id) == (0, 0)
 
 
 def test_atomic_mutation_idempotency_cas_and_independent_counts(receiver_env):
@@ -159,7 +175,7 @@ def test_actual_final_validator_runs_before_any_invocation(receiver_env):
     admission = receiver_env[3]()
     reservation = receiver.reserve()
     try:
-        assert reservation.accept(admission, validate=lambda: False) is None
+        assert reservation.accept(admission, validate=lambda _: False) is None
     finally:
         reservation.close()
     assert receiver.counts(admission.operation_id) == (0, 0)
@@ -213,7 +229,7 @@ def test_final_expiry_after_durable_invocation_prevents_atomic_mutation(receiver
     monkeypatch.setattr(receiver, "_append", expire_after_invocation)
     reservation = receiver.reserve()
     try:
-        handle = reservation.accept(admission, validate=lambda: not invoked[0])
+        handle = reservation.accept(admission, validate=lambda _: not invoked[0])
     finally:
         reservation.close()
     fact = handle.result()
@@ -221,3 +237,10 @@ def test_final_expiry_after_durable_invocation_prevents_atomic_mutation(receiver
     assert (fact.observed_invocations, fact.committed_effects, fact.fixture_units) == (1, 0, 1)
     assert receiver.counts(admission.operation_id) == (1, 0)
     assert verify_fact(fact, bytes.fromhex("ab" * 32))
+    assert b"invalid.example" not in receiver.path.read_bytes()
+    reopened = open_receiver(receiver_env, initialized=True)
+    recovered = reopened.lookup(admission)
+    assert recovered.receipt_id != fact.receipt_id
+    assert recovered.digest == fact.digest and recovered.outcome == fact.outcome
+    assert verify_fact(recovered, bytes.fromhex("ab" * 32))
+    assert reopened.counts(admission.operation_id) == (1, 0)

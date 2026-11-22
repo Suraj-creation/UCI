@@ -15126,6 +15126,8 @@ export interface components {
         | "waiting_for_window"
         | "permission_refused"
         | "occurrence_policy_refused"
+        | "outbound_content_refused"
+        | "outbound_notice_content_refused"
         | "blocked_before_invocation"
         | "unavailable";
       /**

@@ -149,6 +149,45 @@ it('explains a scheduled hold on the current review without offering a replaceme
   expect(posts).toHaveLength(0)
 })
 
+it('offers an explicit revision of withheld text without redisplaying the previous content', async () => {
+  const current = effectDetail()
+  currentDetail = effectDetail({
+    action: null,
+    approval: { ...current.approval, review_context: null },
+    action_history: current.action_history,
+    approval_history: [],
+    decision_availability: 'outbound_content_refused',
+  })
+  mount()
+  await flush()
+  expect(screen.getByText(word('outboundContentRefused'))).toBeVisible()
+  expect(screen.queryByTestId('effect-full-content')).toBeNull()
+  expect(screen.queryByRole('button', { name: word('approveRun') })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: word('reviseAction') }))
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByRole('textbox', { name: word('subject') })).toHaveValue('')
+  expect(dialog.getByRole('textbox', { name: word('body') })).toHaveValue('')
+  expect(posts).toHaveLength(0)
+})
+
+it('focuses saved metadata for an immutable held notice without offering to revise it', async () => {
+  const current = effectDetail()
+  currentDetail = effectDetail({
+    action: null,
+    approval: { ...current.approval, review_context: null },
+    action_history: current.action_history,
+    approval_history: current.approval_history,
+    decision_availability: 'outbound_notice_content_refused',
+  })
+  mount()
+  await flush()
+  expect(screen.getByText(word('outboundContentRefused'))).toBeVisible()
+  expect(screen.queryByRole('button', { name: word('reviseAction') })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: word('viewSavedAction') }))
+  expect(screen.getByRole('region', { name: word('actionPermission') })).toHaveFocus()
+  expect(posts).toHaveLength(0)
+})
+
 it('takes the learner to the current permission after a confirmed refusal', async () => {
   currentDetail = effectDetail({
     permission: { ...effectDetail().permission, forward_active: false },
@@ -816,7 +855,7 @@ it('inspects complete old action and decision history without commands, then fre
           ? history.rejected
           : query.get('action_id')
             ? history.historical
-            : history.current
+            : currentDetail
         : currentView
     )
   })
@@ -854,6 +893,17 @@ it('inspects complete old action and decision history without commands, then fre
     expect(screen.queryByRole('button', { name: word(key) })).toBeNull()
   expect(screen.getByRole('button', { name: word('newAction') })).toBeDisabled()
   expect(out.container.querySelector('img,iframe,video,audio,script')).toBeNull()
+  currentDetail = effectDetail({
+    ...history.current,
+    action: null,
+    approval: { ...history.current.approval, review_context: null },
+    approval_history: [],
+    decision_availability: 'outbound_content_refused',
+  })
+  await flush(2000)
+  expect(diff.getByText(word('diffUnavailable'))).toBeVisible()
+  expect(diff.queryByText('Current complete content')).toBeNull()
+  currentDetail = history.current
   fireEvent.change(screen.getByLabelText(word('reviewHistory')), {
     target: { value: history.rejected.approval.approval_id },
   })

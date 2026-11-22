@@ -144,6 +144,28 @@ excluded draft nor the catalogue's private registration details. A scoped GET
 of the original command returns its original disposition. Replaying the same
 command preserves it and marks it duplicate.
 
+### G5 outbound test-message refusals
+
+The bounded native command route returns a scoped durable 409 receipt with
+`outbound_content_refused` for a closed, correctly scoped message draft that
+fails the text policy. A mismatched recipient and audience still uses
+`unsupported_target`. The explicit `attachment` and `attachments` draft
+fields return a bounded 422 `outbound_attachment_unsupported` before a
+validated command ID or owner write. Other unknown fields fail strict
+validation. The refusal body and the original receipt omit rejected text,
+attachment names and locations.
+
+The opt-in detail read adds `outbound_content_refused` for a current
+unattempted draft and `outbound_notice_content_refused` for an immutable
+linked notice held by the same text policy. It returns a null action and no usable review context.
+A prepared action keeps its scoped review and action history metadata.
+Current classification can also withhold a saved payload from historical and
+original outcome reads. Those reads retain their existing disposition, scoped
+metadata and attempt evidence. The default read keeps the same field set.
+The current Inbox decision query omits reviews that fail the text policy.
+Read, replay and original lookup cannot reauthorize a forward operation.
+[G5 design and evidence](../egm/persistent-personal-agent/coworker-programme/OUTBOUND_DATA_REVIEW.md)
+
 ## Scoped Inbox
 
 `GET /api/responsibilities/v1/inbox` requires native auth and the exact `X-Responsibility-Context` for the selected account, workspace, instance and store epoch. Level 4 and later support the decision projection, with occurrence results available at level 6 and later. The owner rechecks current scope and reads the projection in one read-only transaction. The response contains `read_only`, `items` and `has_more`. There are at most 50 rows and no cross-scope counts, action payloads, review contexts or detached authority tokens.

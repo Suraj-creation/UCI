@@ -11,7 +11,7 @@ import secrets
 
 from .access import AccessError
 from .arbitration import CONTROL
-from .effects import canonical_json
+from .effects import canonical_json, outbound_policy_revision
 from .effects_dispatcher import TrustedDispatcher
 from .effects_models import (
     CheckedEffectAuthority,
@@ -32,7 +32,9 @@ def _date(stamp):
 class _Witness:
     proof: object = field(repr=False)
     intent_id: str
+    action_id: str
     session_hash: str
+    outbound_revision: tuple[str, str] | None
     deadline: float
 
 
@@ -118,7 +120,12 @@ class EffectsOwner:
             _date(self.owner.profile.authority.evaluation_expires_at),
         )
 
-    def _context(self, actor, detail, session):
+    def _outbound_revision(self, detail):
+        if detail.action and detail.action.payload.operation == "message.send":
+            return outbound_policy_revision(self.binding)
+        return None
+
+    def _context(self, actor, detail, session, outbound_revision):
         if session.scope != actor.trusted_scope:
             raise AccessError("scope_denied")
         if detail.action is None or detail.approval is None:
@@ -142,7 +149,10 @@ class EffectsOwner:
                 expiry.isoformat(),
             ]
         )
-        signature = hmac.new(self._context_key, raw, hashlib.sha256).digest()
+        signed = raw
+        if outbound_revision is not None:
+            signed = b"aven-outbound-policy\n" + canonical_json(outbound_revision) + b"\n" + raw
+        signature = hmac.new(self._context_key, signed, hashlib.sha256).digest()
         return base64.urlsafe_b64encode(raw + b"." + signature).rstrip(b"=").decode("ascii")
 
     def _authority(self, actor, detail, session, *, context_hash):
@@ -183,7 +193,7 @@ class EffectsOwner:
             result, availability = ledger.effect_detail(actor, *job.args, include_availability=True)
             if availability == "review_required":
                 with self._session(job.proof, write=False) as session:
-                    context = self._context(actor, result, session)
+                    context = self._context(actor, result, session, self._outbound_revision(result))
                 if context is None:
                     availability = "unavailable"
                 else:
@@ -208,7 +218,8 @@ class EffectsOwner:
         if command.operation in {"approve", "reject"}:
             detail = ledger.effect_detail(actor, rid, command.intent_id)
             with self._session(job.proof, write=True) as session:
-                expected = self._context(actor, detail, session)
+                revision = self._outbound_revision(detail)
+                expected = self._context(actor, detail, session, revision)
                 if expected is not None and hmac.compare_digest(expected, command.review_context):
                     authority = self._authority(
                         actor,
@@ -228,7 +239,9 @@ class EffectsOwner:
                         witness = _Witness(
                             job.proof,
                             command.intent_id,
+                            authority.action_id,
                             session.session_hash,
+                            revision,
                             owner._monotonic()
                             + min(
                                 self.binding.limits["approval_ttl_seconds"],
@@ -332,16 +345,11 @@ class EffectsOwner:
             if self.owner._monotonic() >= value.deadline
         ]
         for key in expired:
-            witness = self._witnesses.pop(key)
-            # An expired approval can no longer appear in ready(). Persist the
-            # RAM authority loss independently of that discovery predicate.
-            actor = self._actor(witness.proof, witness.proof.trusted_scope)
-            detail = self.owner._ledger.effect_detail(
-                actor,
-                self.owner._ledger.effect_intent_identity(witness.intent_id)[2],
-                witness.intent_id,
-            )
-            self.owner._ledger.effect_needs_fresh_review(detail.action.action_id)
+            # The public detail can withhold an action. Retire the exact
+            # private witness even after the approval leaves ready discovery.
+            witness = self._witnesses[key]
+            self.owner._ledger.effect_needs_fresh_review(witness.action_id)
+            del self._witnesses[key]
 
     def wait(self):
         return max(0.0, self._next - self.owner._monotonic())
@@ -383,6 +391,8 @@ class EffectsOwner:
                             raise AccessError("authentication_required")
                         actor = self._actor(witness.proof, session.scope)
                         detail = owner._ledger.effect_detail(actor, rid, witness.intent_id)
+                        if self._outbound_revision(detail) != witness.outbound_revision:
+                            raise AccessError("outbound_policy_changed")
                         facts = owner._ledger.effect_approval_facts(actor, rid, action_id)
                         if (
                             facts is None
@@ -404,11 +414,12 @@ class EffectsOwner:
                             self.after_admission(admission)
                         acceptance_deadline = _date(admission.expires_at)
 
-                        def validate():
+                        def validate(candidate):
                             # Same G; no transaction spans a provider call. No
                             # asynchronous gap exists after this final check.
                             if (
-                                not CONTROL.owns_operation(owner)
+                                candidate != admission
+                                or not CONTROL.owns_operation(owner)
                                 or owner._ledger._connection.in_transaction
                                 or not owner._native_enabled()
                                 or owner._monotonic() >= witness.deadline
@@ -428,6 +439,14 @@ class EffectsOwner:
                                         )
                                     ):
                                         return False
+                                if witness.outbound_revision is not None and (
+                                    outbound_policy_revision(self.binding)
+                                    != witness.outbound_revision
+                                    or not owner._ledger.effect_message_handoff_current(
+                                        actor, rid, candidate, authority
+                                    )
+                                ):
+                                    return False
                                 deadline = min(acceptance_deadline, session_deadline)
                                 return (
                                     owner._monotonic() < witness.deadline

@@ -65,7 +65,29 @@ async def effect_detail(
     )
     if include_decision:
         return detail
-    return EffectDetail.model_validate(detail.model_dump(exclude={"decision_availability"}))
+    legacy = detail.model_dump(exclude={"decision_availability"})
+
+    if detail.decision_availability in {
+        "outbound_content_refused",
+        "outbound_notice_content_refused",
+    }:
+        legacy.update(approval=None, approval_history=())
+    return EffectDetail.model_validate(legacy)
+
+
+def _validation_code(error):
+    errors = error.errors(include_url=False, include_context=False, include_input=False)
+    if any(
+        issue["type"] == "extra_forbidden"
+        and len(loc := issue["loc"]) == 5
+        and loc[0] == "command"
+        and loc[1] in {"request_intent", "revise_intent"}
+        and loc[2:4] == ("draft", "message.send")
+        and loc[4] in {"attachment", "attachments"}
+        for issue in errors
+    ):
+        return "outbound_attachment_unsupported"
+    return "invalid_request"
 
 
 @router.post(
@@ -90,7 +112,9 @@ async def effect_detail(
 async def effect_command(
     request: Request, response: Response, id: UUID4String, actor=Depends(_actor)
 ):
-    envelope = await _command_body(request, 32768, model=EffectCommandEnvelope)
+    envelope = await _command_body(
+        request, 32768, model=EffectCommandEnvelope, validation_code=_validation_code
+    )
     request.state.responsibility_command_id = envelope.command_id
     result = await _container(request).responsibility_owner.effect_command(
         actor, id, envelope, _reviewed_context(request)

@@ -1,7 +1,9 @@
 """Exact test actions over real native authentication and canonical storage."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+import hashlib
 import json
 from threading import Event
 from uuid import uuid4
@@ -37,7 +39,16 @@ async def surface(
         accounting = accounting_file(marker, registration)
         write_registration(path, registration)
         write_accounting(path, accounting)
-        write_effects(effects_file(marker, registration, accounting))
+        binding = effects_file(marker, registration, accounting)
+        binding["targets"].append(
+            dict(
+                account_id=uids[1],
+                operation="message.send",
+                target="test-recipient",
+                audience="test-foreign-account-audience",
+            )
+        )
+        write_effects(binding)
         return path
 
     async with evaluation_http(tmp_path, write, monkeypatch) as result:
@@ -388,7 +399,10 @@ async def test_native_scope_session_digest_and_strict_json_cannot_authorize(surf
 
 
 @pytest.mark.asyncio
-async def test_outside_catalogue_request_has_an_original_refusal_and_cannot_prepare(surface):
+@pytest.mark.parametrize("audience", ["test-excluded-audience", "test-foreign-account-audience"])
+async def test_outside_catalogue_request_has_an_original_refusal_and_cannot_prepare(
+    surface, audience
+):
     c = surface.client
     admitted = await c.post("commands", json=admit().model_dump(mode="json"))
     assert admitted.status_code == 200, admitted.text
@@ -405,7 +419,7 @@ async def test_outside_catalogue_request_has_an_original_refusal_and_cannot_prep
         draft=dict(
             operation="message.send",
             target="test-recipient",
-            audience="test-excluded-audience",
+            audience=audience,
             subject="Excluded subject",
             body="Excluded body",
         ),
@@ -415,7 +429,12 @@ async def test_outside_catalogue_request_has_an_original_refusal_and_cannot_prep
     assert rejected.status_code == 409, rejected.text
     receipt = rejected.json()
     assert receipt["reason"] == "unsupported_target" and receipt["intent_id"] is None
-    assert "test-excluded-audience" not in rejected.text
+    assert audience not in rejected.text
+    if audience == "test-foreign-account-audience":
+        assert any(
+            t.account_id == surface.users[1].id and t.audience == audience
+            for t in surface.owner._effects_binding.targets
+        )
     assert "Excluded subject" not in rejected.text
     receipt_path = command_path + "/" + request["command_id"]
     assert (await c.get(receipt_path)).json() == receipt
@@ -727,3 +746,342 @@ async def test_native_history_keeps_old_exact_payload_and_decisions_readonly(sur
         assert not owner._effects_runtime.receiver._operations
     finally:
         held.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("extra", "status", "reason"),
+    [
+        ({"subject": "[[AVEN-PRIVATE]] withheld-fixture"}, 409, "outbound_content_refused"),
+        ({"body": "[[aven-secret]] withheld-fixture"}, 409, "outbound_content_refused"),
+        ({"body": "[[aven-unrecognized]] withheld-fixture"}, 409, "outbound_content_refused"),
+        ({"body": " \t\n"}, 409, "outbound_content_refused"),
+        ({"body": "misleading\u202e text"}, 409, "outbound_content_refused"),
+        (
+            {"attachments": [{"name": "withheld-fixture", "url": "https://invalid.example"}]},
+            422,
+            "outbound_attachment_unsupported",
+        ),
+        ({"unexpected": "withheld-fixture"}, 422, "invalid_request"),
+    ],
+)
+async def test_outbound_refusal_omits_material_and_records_no_handoff(
+    surface, caplog, extra, status, reason
+):
+    c = surface.client
+    parent = await c.post("commands", json=admit().model_dump(mode="json"))
+    record = parent.json()["record"]
+    summary, commands = paths(record)
+    expiry = (datetime.now(UTC) + timedelta(minutes=30)).isoformat()
+    request = command(
+        "request_intent",
+        request_id=str(uuid4()),
+        permission_name="One text fixture",
+        accept_preparation=True,
+        forward_expires_at=expiry,
+        recovery_expires_at=expiry,
+        draft=dict(
+            dict(
+                operation="message.send",
+                target="test-recipient",
+                audience="test-audience",
+                subject="Safe subject",
+                body="Safe body",
+            ),
+            **extra,
+        ),
+        **cut(record),
+    )
+    refused = await c.post(commands, json=request)
+    assert refused.status_code == status, refused.text
+    original_path = commands + "/" + request["command_id"]
+    if status == 409:
+        receipt = refused.json()
+        assert receipt["reason"] == reason and receipt["intent_id"] is None
+        assert (await c.get(original_path)).json() == receipt
+        assert (await c.post(commands, json=request)).json() == {**receipt, "duplicate": True}
+    else:
+        assert error(refused, status, "not_applied") == reason
+        assert error(await c.get(original_path), 503, "unknown") == "original_unresolved"
+    assert (await c.get(original_path, headers=surface.headers[1])).status_code == 404
+    assert (await c.get(summary)).json()["intents"] == []
+    assert "withheld-fixture" not in refused.text + caplog.text
+    assert not surface.owner._effects_runtime.receiver._operations
+
+
+@pytest.mark.asyncio
+async def test_one_byte_message_revision_requires_an_independent_decision(surface):
+    record, first, path, commands = await prepared(surface)
+    c, owner = surface.client, surface.owner
+    receiver = owner._effects_runtime.receiver
+    held = receiver.reserve()
+    original = approve(record, first)
+    try:
+        accepted = await c.post(commands, json=original)
+        assert accepted.status_code == 200
+        expiry = (datetime.now(UTC) + timedelta(minutes=30)).isoformat()
+        before = first["action"]["payload"]
+        draft = {k: before[k] for k in ("operation", "target", "audience", "subject", "body")}
+        revision = command(
+            "revise_intent",
+            intent_id=first["intent"]["intent_id"],
+            expected_generation=1,
+            permission_name="One text fixture",
+            accept_preparation=True,
+            forward_expires_at=expiry,
+            recovery_expires_at=expiry,
+            draft={**draft, "body": "[[aven-secret]] withheld-fixture"},
+            **cut(record),
+        )
+        rejected = await c.post(commands, json=revision)
+        assert rejected.status_code == 409
+        assert rejected.json()["reason"] == "outbound_content_refused"
+        assert (await c.get(path)).json()["approval"]["status"] == "approved"
+        revision["command_id"] = str(uuid4())
+        revision["command"]["draft"] = {**draft, "body": draft["body"] + "!"}
+        assert (await c.post(commands, json=revision)).status_code == 200
+        await asyncio.sleep(0.51)
+        worker = await hello(owner)
+        claim = await owner.worker_effect_command(
+            worker,
+            EffectPreparationEnvelope(
+                **command("claim", intent_id=first["intent"]["intent_id"], generation=2)
+            ),
+        )
+        adopted = await owner.worker_effect_command(
+            worker,
+            EffectPreparationEnvelope(
+                **command(
+                    "propose",
+                    intent_id=first["intent"]["intent_id"],
+                    generation=2,
+                    preparation_no=claim.preparation_no,
+                    fence=claim.fence,
+                    draft=claim.draft.model_dump(mode="json"),
+                    fixture_units=1,
+                )
+            ),
+        )
+        assert adopted.outcome == "applied"
+        current = (await c.get(path, params={"include_decision": True})).json()
+        assert current["decision_availability"] == "review_required"
+        assert current["action"]["payload"]["body"] == before["body"] + "!"
+        assert current["action"]["digest"] != first["action"]["digest"]
+        history = (await c.get(path, params={"action_id": first["action"]["action_id"]})).json()
+        assert history["historical"] and history["action"]["payload"] == before
+        assert history["approval"]["review_context"] is None
+        stale = await c.post(commands, json={**original, "command_id": str(uuid4())})
+        assert stale.status_code == 409
+        assert not receiver._operations
+    finally:
+        held.close()
+    decision = approve(record, current)
+    applied = await c.post(commands, json=decision)
+    assert applied.status_code == 200
+    final = await eventually(
+        c, path, lambda d: d["attempt"] and d["attempt"]["outcome"] == "succeeded"
+    )
+    assert final["attempt"]["observed_invocations"] == final["attempt"]["committed_effects"] == 1
+    raw = json.dumps(
+        current["action"]["payload"], sort_keys=True, ensure_ascii=False, separators=(",", ":")
+    ).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    (operation,) = receiver._operations.values()
+    assert operation["identity"]["digest"] == operation["fact"].digest == digest
+    assert digest == final["action"]["digest"]
+    assert (await c.get(commands + "/" + decision["command_id"])).json() == applied.json()
+    assert (await c.get(commands + "/" + original["command_id"])).json() == accepted.json()
+
+
+@pytest.mark.asyncio
+async def test_policy_revision_rejects_a_saved_token_and_an_approved_witness(surface, monkeypatch):
+    from deeptutor.services.responsibility import effects
+
+    record, first, path, commands = await prepared(surface)
+    c = surface.client
+    receiver = surface.owner._effects_runtime.receiver
+    held = receiver.reserve()
+    try:
+        stale = approve(record, first)
+        monkeypatch.setattr(effects, "OUTBOUND_POLICY_VERSION", "policy-fixture-2")
+        denied = await c.post(commands, json=stale)
+        assert denied.status_code == 409
+        assert denied.json()["reason"] == "review_context_required"
+        second = (await c.get(path)).json()
+        assert second["approval"]["review_context"] != first["approval"]["review_context"]
+        assert second["action"] == first["action"]
+        approval = approve(record, second)
+        receipt = await c.post(commands, json=approval)
+        assert receipt.status_code == 200
+        monkeypatch.setattr(effects, "OUTBOUND_POLICY_VERSION", "policy-fixture-3")
+    finally:
+        held.close()
+    current = await eventually(c, path, lambda d: d["approval"]["status"] == "needs_fresh_review")
+    assert current["attempt"] is None and not receiver._operations
+    assert (await c.get(commands + "/" + approval["command_id"])).json() == receipt.json()
+    renewed = await c.post(
+        commands,
+        json=command(
+            "renew_review",
+            intent_id=current["intent"]["intent_id"],
+            action_id=current["action"]["action_id"],
+            **cut(record),
+        ),
+    )
+    assert renewed.status_code == 200
+    new = (await c.get(path)).json()
+    assert new["approval"]["approval_id"] != second["approval"]["approval_id"]
+    assert new["approval"]["review_context"]
+    assert not receiver._operations
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "change",
+    ["policy_before_call", "policy_at_invocation_write", "policy_after_call", "receiver_bytes"],
+)
+async def test_final_outbound_cut_preserves_original_call_and_receipt(surface, monkeypatch, change):
+    from deeptutor.services.responsibility import effects, effects_store
+
+    record, first, path, commands = await prepared(surface)
+    c = surface.client
+    receiver = surface.owner._effects_runtime.receiver
+    accept = receiver._accept
+    append = receiver._append
+    reached = Event()
+
+    def changed_accept(admission, validate):
+        if change == "policy_before_call":
+            monkeypatch.setattr(effects, "OUTBOUND_POLICY_VERSION", "policy-fixture-cut")
+            reached.set()
+        elif change == "receiver_bytes":
+            payload = json.loads(admission.canonical_bytes)
+            payload["body"] += "!"
+            raw = json.dumps(
+                payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+            ).encode()
+            admission = replace(
+                admission, canonical_bytes=raw, digest=hashlib.sha256(raw).hexdigest()
+            )
+            reached.set()
+        return accept(admission, validate)
+
+    def changed_append(value, **kwargs):
+        if change == "policy_at_invocation_write" and value["kind"] == "invocation":
+            monkeypatch.setattr(effects, "OUTBOUND_POLICY_VERSION", "policy-fixture-cut")
+            reached.set()
+        result = append(value, **kwargs)
+        if change == "policy_after_call" and value["kind"] == "invocation":
+            monkeypatch.setattr(effects, "OUTBOUND_POLICY_VERSION", "policy-fixture-cut")
+            monkeypatch.setattr(
+                effects_store, "outbound_content_refusal", lambda _: "outbound_content_refused"
+            )
+            reached.set()
+        return result
+
+    monkeypatch.setattr(receiver, "_accept", changed_accept)
+    monkeypatch.setattr(receiver, "_append", changed_append)
+    approval = approve(record, first)
+    response = await c.post(commands, json=approval)
+    assert response.status_code == 200
+    final = await eventually(
+        c,
+        path + "?include_decision=true",
+        lambda d: d["attempt"] and d["attempt"]["outcome"] == "failed",
+    )
+    called = change == "policy_after_call"
+    assert reached.is_set()
+    assert final["attempt"]["observed_invocations"] == int(called)
+    assert final["attempt"]["committed_effects"] == 0
+    assert final["decision_availability"] == (
+        "unavailable" if called else "blocked_before_invocation"
+    )
+    assert (await c.get(commands + "/" + approval["command_id"])).json() == response.json()
+    assert (await c.post(commands, json=approval)).json() == {**response.json(), "duplicate": True}
+    lookup = await c.post(
+        commands,
+        json=command(
+            "lookup",
+            intent_id=first["intent"]["intent_id"],
+            action_id=first["action"]["action_id"],
+            **cut(record),
+        ),
+    )
+    assert lookup.status_code == 200
+    checked = await eventually(c, path, lambda d: d["lookups"][0]["state"] != "pending")
+    assert checked["attempt"] == final["attempt"]
+    assert [item["invocations"] for item in receiver._operations.values()] == (
+        [1] if called else []
+    )
+    if called:
+        (operation,) = receiver._operations.values()
+        assert operation["fact"].digest == first["action"]["digest"]
+        assert operation["fact"].committed_effects == 0
+        assert final["action"] is checked["action"] is None
+        assert b"invalid.example" not in receiver.path.read_bytes()
+
+
+@pytest.mark.asyncio
+async def test_newly_disallowed_saved_text_is_withheld_but_current_revision_can_be_corrected(
+    surface, monkeypatch
+):
+    from deeptutor.multi_user.paths import user_context
+    from deeptutor.services.responsibility import effects, effects_store
+    from deeptutor.services.workspace import get_content_workspace_service
+    from tests.responsibility.test_u2_http import reviewed
+
+    record, first, path, commands = await prepared(surface)
+    c = surface.client
+    denied_body = first["action"]["payload"]["body"]
+    inspect = effects.outbound_content_refusal
+
+    def tightened_policy(payload):
+        if payload.operation == "message.send" and payload.body == denied_body:
+            return "outbound_content_refused"
+        return inspect(payload)
+
+    monkeypatch.setattr(effects_store, "outbound_content_refusal", tightened_policy)
+    monkeypatch.setattr(effects, "OUTBOUND_POLICY_VERSION", "policy-fixture-tightened")
+    headers = await reviewed(c)
+    filtered = await c.get("inbox?filter=decisions", headers=headers)
+    assert filtered.status_code == 200 and first["approval"]["approval_id"] not in filtered.text
+    opted = await c.get(
+        path, params={"include_decision": True, "approval_id": first["approval"]["approval_id"]}
+    )
+    assert opted.status_code == 200
+    hold = opted.json()
+    assert hold["decision_availability"] == "outbound_content_refused"
+    assert hold["action"] is None and hold["approval"]["review_context"] is None
+    assert denied_body not in opted.text
+    legacy = (await c.get(path)).json()
+    assert "decision_availability" not in legacy and legacy["action"] is legacy["approval"] is None
+    rejected = await c.post(commands, json=approve(record, first))
+    assert rejected.status_code == 409 and rejected.json()["reason"] == "outbound_content_refused"
+    assert denied_body not in rejected.text
+    assert (await c.get(path, headers=surface.headers[1])).status_code == 404
+    with user_context(surface.users[0]):
+        workspace = get_content_workspace_service().create_workspace("Separate G5 scope")
+    foreign_workspace = {"x-deeptutor-workspace": workspace["workspace_id"]}
+    assert (await c.get(path, headers=foreign_workspace)).status_code == 404
+    expiry = (datetime.now(UTC) + timedelta(minutes=30)).isoformat()
+    draft = first["action"]["payload"]
+    corrected = await c.post(
+        commands,
+        json=command(
+            "revise_intent",
+            intent_id=first["intent"]["intent_id"],
+            expected_generation=1,
+            permission_name="Corrected test message",
+            accept_preparation=True,
+            forward_expires_at=expiry,
+            recovery_expires_at=expiry,
+            draft={k: draft[k] for k in ("operation", "target", "audience", "subject")}
+            | {"body": "Explicitly corrected"},
+            **cut(record),
+        ),
+    )
+    assert corrected.status_code == 200
+    withheld_history = await c.get(path, params={"action_id": first["action"]["action_id"]})
+    assert withheld_history.status_code == 200 and denied_body not in withheld_history.text
+    assert withheld_history.json()["historical"] and withheld_history.json()["action"] is None
+    assert not surface.owner._effects_runtime.receiver._operations

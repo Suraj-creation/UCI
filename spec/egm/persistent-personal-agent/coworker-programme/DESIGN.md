@@ -107,6 +107,8 @@ Acceptance requires one allowed fake action, an excluded destination with zero r
 
 **Evidence.** Controlled disallowed fields and foreign audience items are held. A changed byte or resulting meaning invalidates the approved payload.
 
+The first increment is specified in [Outbound data review](OUTBOUND_DATA_REVIEW.md).
+
 ### 07 · G3 · Give consequential actions one owner
 
 **Experience.** An action has one original receipt and one place to check it from every eligible entry. Reconnect or a duplicated reply cannot issue it twice.

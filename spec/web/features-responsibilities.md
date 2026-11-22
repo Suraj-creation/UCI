@@ -145,6 +145,27 @@ counts readable. Other recorded failures and unknown outcomes keep their
 existing presentation. This UI never substitutes a destination or sends a
 follow-up command in response to a refusal.
 
+### G5 exact outbound text review
+
+For a test message, the exact native action shows the signed-in account,
+approved test recipient, audience, subject, full body and the absence of
+attachments. Text remains literal and wraps on narrow screens. The native
+form keeps the entered draft on a confirmed content or attachment refusal and
+offers keyboard focus on the text fields. An explicit correction returns a
+new review. A pending saved record withheld by the current rules offers a
+revision on the full Work view and a link that selects that saved intent from
+Inbox. A held linked notice opens its read-only saved details. An older
+restricted revision can still show its selected digest, review history and
+original outcome without redisplaying the text. An open comparison refreshes
+the current revision and removes text if the scoped read withholds it.
+
+The client accepts the existing detail and the opt-in disposition, verifies
+the saved action/review relationship and offers no approval for a withheld
+payload. Policy refusal, quiet hours, and already recorded or uncertain
+original operations keep distinct presentations. Test-message attachment
+requests have no editor control or delivery path.
+[G5 design and evidence](../egm/persistent-personal-agent/coworker-programme/OUTBOUND_DATA_REVIEW.md)
+
 ## Governed memory on a selected responsibility
 
 `MemorySection.tsx` renders the level-7 review queue, history, scoped recall and retained artifact pages. A proposal starts with owner-entered plain text or an owner-selected U2 artifact version and optional occurrence notice. The owner approves or rejects the separate server-rendered review. Corrections preserve the previous expiry until the owner changes it and create a subsequent review. Deleting the memory series and withdrawing version access use the shared confirmation dialog.

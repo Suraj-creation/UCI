@@ -9,6 +9,7 @@ import {
   type EffectResult,
 } from './effectsModel'
 import type { PendingEffect } from './effectsPending'
+export const EFFECT_READ_INTERVAL_MS = 2000
 const path = (id: string) => '/responsibilities/' + encodeURIComponent(id)
 // Positive preapplication refusals, not the whole native error vocabulary. Inherently
 // uncertain storage/unfinished/original-unresolved reasons can never prove no apply.
@@ -67,7 +68,7 @@ export async function readEffectDetail(
   if (
     detail.responsibility_id !== id ||
     detail.intent.intent_id !== intent ||
-    (selection.actionId && detail.action?.action_id !== selection.actionId) ||
+    (selection.actionId && (detail.action?.action_id ?? detail.approval?.action_id) !== selection.actionId) ||
     (selection.approvalId && detail.approval?.approval_id !== selection.approvalId) ||
     (!selection.actionId && !selection.approvalId && detail.historical)
   )
@@ -142,7 +143,8 @@ export async function effectDisposition(
       // called and before request.state receives a validated command ID. No other
       // missing-ID status/reason establishes a disposition.
       const rejectedBeforeDispatch =
-        res.status === 422 && error.code === 'invalid_request' && error.command_id === null
+        res.status === 422 && error.command_id === null &&
+        (error.code === 'invalid_request' || error.code === 'outbound_attachment_unsupported')
       if (correlated || rejectedBeforeDispatch)
         return { kind: 'not_applied', code: error.code, denied }
     }

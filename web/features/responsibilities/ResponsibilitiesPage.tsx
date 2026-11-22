@@ -509,6 +509,7 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                         record={detail.record}
                         readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
                         startDisabled={controlDisabled}
+                        initialIntent={uuid(intent) ? intent : undefined}
                       />
                       <OccurrencesSection
                         gate={gate}

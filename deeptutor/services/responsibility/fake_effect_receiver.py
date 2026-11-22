@@ -18,7 +18,14 @@ import shutil
 import threading
 from uuid import uuid4
 
-from .effects import canonical_json, lookup_query, lookup_response, sign_fact, verify_fact
+from .effects import (
+    canonical_json,
+    lookup_query,
+    lookup_response,
+    outbound_content_refusal,
+    sign_fact,
+    verify_fact,
+)
 from .effects_models import ACTION_ADAPTER, ProviderFact
 
 MAX_JOURNAL_BYTES = 8388608
@@ -245,14 +252,11 @@ class FakeEffectReceiver:
                 prior["invocations"] += 1
         elif body.get("kind") == "accepted":
             fact = ProviderFact.model_validate(body["fact"])
-            action = ACTION_ADAPTER.validate_python(body["action"])
-            raw = canonical_json(action.model_dump(mode="json"))
             prior = self._operations[fact.operation_id]
             identity = prior["identity"]
             if (
                 prior["fact"] is not None
                 or not verify_fact(fact, self._key)
-                or fact.digest != hashlib.sha256(raw).hexdigest()
                 or (fact.action_id, fact.attempt_id, fact.digest, fact.target)
                 != tuple(identity[k] for k in ("action_id", "attempt_id", "digest", "target"))
                 or fact.receiver_id != self.binding.receiver_id
@@ -262,14 +266,22 @@ class FakeEffectReceiver:
             succeeds = body["mutation"]
             if type(succeeds) is not bool or (fact.outcome == "succeeded") != succeeds:
                 raise ValueError()
-            if action.operation == "document.update":
-                key = action.account_id, action.target
-                current = self._documents.get(key, (1, ""))
-                if succeeds:
+            if fact.committed_effects != int(succeeds):
+                raise ValueError()
+            if "action" in body:
+                action = ACTION_ADAPTER.validate_python(body["action"])
+                raw = canonical_json(action.model_dump(mode="json"))
+                if hashlib.sha256(raw).hexdigest() != fact.digest:
+                    raise ValueError()
+                if action.operation == "document.update" and succeeds:
+                    key = action.account_id, action.target
+                    current = self._documents.get(key, (1, ""))
                     if current[0] != action.expected_version:
                         raise ValueError()
                     self._documents[key] = (current[0] + 1, action.content)
-            if fact.committed_effects != int(succeeds):
+            elif fact.outcome != "failed" or set(body) != {"kind", "mutation", "fact"}:
+                # G5 message refusals retain signed evidence and the original
+                # digest in the invocation frame, without retaining the text.
                 raise ValueError()
             prior["fact"] = fact
         else:
@@ -326,6 +338,7 @@ class FakeEffectReceiver:
         action = ACTION_ADAPTER.validate_json(admission.canonical_bytes)
         if (
             len(admission.canonical_bytes) > 16384
+            or canonical_json(action.model_dump(mode="json")) != admission.canonical_bytes
             or hashlib.sha256(admission.canonical_bytes).hexdigest() != admission.digest
             or action.store_epoch != self.epoch
             or admission.store_epoch != self.epoch
@@ -350,9 +363,16 @@ class FakeEffectReceiver:
         prior = self._operations.get(admission.operation_id)
         if prior is not None and prior["identity"] != identity:
             raise ReceiverError("receiver_identity_mismatch")
-        if not validate():  # The actual native/time check immediately precedes invocation.
+
+        def permit():
+            return outbound_content_refusal(action) is None and validate(admission)
+
+        try:
+            invocation_bytes = self._append(
+                dict(kind="invocation", identity=identity), accept_check=permit
+            )
+        except _AcceptanceRefused:
             return None
-        invocation_bytes = self._append(dict(kind="invocation", identity=identity))
         prior = self._operations[admission.operation_id]
         if prior["fact"] is not None:
             return CompletionHandle(prior["fact"], self.completion_gate)
@@ -400,10 +420,11 @@ class FakeEffectReceiver:
             for _ in range(10):
                 accepted = dict(
                     kind="accepted",
-                    action=action.model_dump(mode="json"),
                     mutation=success,
                     fact=fact.model_dump(mode="json"),
                 )
+                if success or action.operation != "message.send":
+                    accepted["action"] = action.model_dump(mode="json")
                 framed, _ = self._frame(accepted)
                 measured = (
                     len(admission.canonical_bytes)
@@ -420,7 +441,7 @@ class FakeEffectReceiver:
         try:
             # The mutation handoff linearizes at this final permit/write entry,
             # after invocation fsync, framing and every private test barrier.
-            self._append(accepted, accept_check=validate)
+            self._append(accepted, accept_check=permit)
         except _AcceptanceRefused:
             # One invocation occurred, but no mutation was accepted. Persist
             # truthful nonmutating failure evidence, not a zero-call owner fact.

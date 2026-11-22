@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 import hashlib
 import hmac
 import json
+import unicodedata
 
 from pydantic import ValidationError
 
@@ -38,6 +39,29 @@ def canonical_action(context: ActionContext, draft) -> tuple[bytes, str]:
     except (ValidationError, ValueError, UnicodeError, TypeError, RecursionError):
         raise EffectValidationError() from None
     return raw, hashlib.sha256(raw).hexdigest()
+
+
+# Increment when any message classification or qualification rule changes.
+OUTBOUND_POLICY_VERSION = "fake-message-text-v1"
+
+
+def outbound_policy_revision(binding):
+    return (OUTBOUND_POLICY_VERSION, binding.digest)
+
+
+def outbound_content_refusal(draft):
+    """Closed synthetic text classification. Never returns the matched span."""
+    if draft.operation != "message.send":
+        return None
+    if not draft.body.strip():
+        return "outbound_content_refused"
+    for field in (draft.subject, draft.body):
+        inspected = field.replace("\r\n", "\n")
+        if "[[aven-" in inspected.casefold() or any(
+            unicodedata.category(char) in {"Cc", "Cf"} and char not in "\t\n" for char in inspected
+        ):
+            return "outbound_content_refused"
+    return None
 
 
 def command_fingerprint(envelope) -> str:

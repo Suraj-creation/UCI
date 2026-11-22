@@ -516,6 +516,41 @@ async def test_monotonic_witness_never_exceeds_five_minutes_after_wall_rollback(
 
 
 @pytest.mark.asyncio
+async def test_expired_witness_retires_when_outbound_text_is_withheld(v4, monkeypatch):
+    from deeptutor.services.responsibility import effects_store
+
+    owner, _, clock = v4()
+    await owner.start()
+    runtime = owner._effects_runtime
+    held = runtime.receiver.reserve()
+    try:
+        record, detail = await prepared(owner)
+        proof = actor("u_alice")
+        rid = record.responsibility_id
+        approved = await owner.effect_command(proof, rid, approval(record, detail))
+        assert approved.outcome == "applied"
+        monkeypatch.setattr(
+            effects_store, "outbound_content_refusal", lambda _: "outbound_content_refused"
+        )
+        after_review = (
+            datetime.fromisoformat(detail.approval.expires_at) + timedelta(seconds=1)
+        ).isoformat()
+        monkeypatch.setattr(owner._ledger._effects, "_now", lambda: after_review)
+        clock.offset += 301
+        for _ in range(40):
+            current = await owner.effect_detail(proof, rid, detail.intent.intent_id)
+            if current.approval.status == "needs_fresh_review":
+                break
+            await asyncio.sleep(0.025)
+        assert current.action is None and current.attempt is None
+        assert current.approval.status == "needs_fresh_review"
+        assert not runtime.receiver._operations
+    finally:
+        held.close()
+        await owner.close()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("phase", ["after_commit", "after_invocation"])
 async def test_final_permit_rechecks_withdrawn_base_profile(v4, tmp_path, phase):
     owner, access, clock = v4()

@@ -1,4 +1,12 @@
 {
+  "responsibilitiesEffects.outboundSavedTextHidden": "Die aktuellen Regeln für ausgehende Nachrichten halten den gespeicherten Nachrichtentext zurück.",
+  "responsibilitiesEffects.outboundContentRefused": "AVEN hat diese Testnachricht zurückgehalten, weil der Text nicht zulässig oder der Nachrichtentext leer ist.",
+  "responsibilitiesEffects.outboundAttachmentUnsupported": "Diese Testaktion unterstützt nur Text. Entferne den Anhang und bereite den Entwurf erneut vor.",
+  "responsibilitiesEffects.editMessageText": "Nachrichtentext bearbeiten",
+  "responsibilitiesEffects.openSavedWork": "Gespeicherte Aufgabe öffnen",
+  "responsibilitiesEffects.approvedRecipient": "Genehmigter Testempfänger",
+  "responsibilitiesEffects.attachments": "Anhänge",
+  "responsibilitiesEffects.noAttachments": "Keine",
   "responsibilitiesEffects.viewSavedAction": "Gespeicherte Aktion anzeigen",
   "responsibilitiesEffects.targetRefused": "AVEN hat diese Testaktion blockiert, weil das Ziel nicht von deinen Testberechtigungen abgedeckt ist.",
   "responsibilitiesEffects.viewAllowedDestinations": "Erlaubte Ziele anzeigen",

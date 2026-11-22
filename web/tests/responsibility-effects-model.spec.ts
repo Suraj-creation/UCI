@@ -35,6 +35,22 @@ describe('exact scoped effect review', () => {
     expect(parseEffectDetail(current).decision_availability).toBeUndefined()
   })
 
+  it('requires a withheld outbound review to carry only current metadata', () => {
+    const current = effectDetail()
+    const held = {
+      ...current,
+      action: null,
+      approval: { ...current.approval, review_context: null },
+      approval_history: [],
+      decision_availability: 'outbound_content_refused',
+    }
+    expect(parseEffectDetail(held).action).toBeNull()
+    expect(() => parseEffectDetail({ ...held, historical: true })).toThrow()
+    expect(() => parseEffectDetail({ ...held, action: current.action })).toThrow()
+    expect(() => parseEffectDetail({ ...held, approval: current.approval })).toThrow()
+    expect(() => parseEffectDetail({ ...held, action_history: [] })).toThrow()
+  })
+
   it('requires proven zero-call attempt details for a stored pre-invocation refusal', () => {
     const current = effectDetail()
     const attempt = {

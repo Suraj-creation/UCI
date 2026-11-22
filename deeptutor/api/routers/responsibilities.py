@@ -71,6 +71,7 @@ _STATUS = {
     "inbox_cursor_stale": 409,
     "snapshot_required": 409,
     "invalid_request": 422,
+    "outbound_attachment_unsupported": 422,
     "invalid_history_bounds": 422,
 }
 _UNAVAILABLE = frozenset(
@@ -307,7 +308,7 @@ def _invalid_constant(_):
     raise ValueError("nonfinite number")
 
 
-async def _command_body(request, limit, *, model=CommandEnvelope):
+async def _command_body(request, limit, *, model=CommandEnvelope, validation_code=None):
     data = bytearray()
     async for chunk in request.stream():
         # Do not retain an arbitrarily large ASGI chunk or trust Content-Length.
@@ -320,7 +321,9 @@ async def _command_body(request, limit, *, model=CommandEnvelope):
             data.decode("utf-8"), object_pairs_hook=_unique_keys, parse_constant=_invalid_constant
         )
         return model.model_validate(value)
-    except (ValidationError, ValueError, RecursionError):
+    except ValidationError as exc:
+        raise OwnerError(validation_code(exc) if validation_code else "invalid_request") from None
+    except (ValueError, RecursionError):
         raise OwnerError("invalid_request") from None
 
 

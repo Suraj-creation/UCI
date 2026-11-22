@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ReadFailure } from './api'
-import { effectDisposition, readEffectDetail, readEffects } from './effectsApi'
+import { EFFECT_READ_INTERVAL_MS, effectDisposition, readEffectDetail, readEffects } from './effectsApi'
 import {
   acceptEffectView,
   parentMatches,
@@ -20,9 +20,17 @@ import {
 import { newId } from './pending'
 import type { Summary } from './model'
 import { notifyAvailability, type Qualified } from './useAvailability'
-const FLOOR = 2000
 type EffectIdentity = { intent: string; action: string; approval: string }
-type Notice = 'applied' | 'rejected' | 'targetRefused' | 'unknown' | 'storageFailed'
+const refusalNotices = {
+  unsupported_target: 'targetRefused',
+  outbound_content_refused: 'outboundContentRefused',
+  outbound_attachment_unsupported: 'outboundAttachmentUnsupported',
+} as const
+type RefusalNotice = typeof refusalNotices[keyof typeof refusalNotices]
+type Notice = 'applied' | 'rejected' | RefusalNotice | 'unknown' | 'storageFailed'
+export function isDraftRefusal(notice: Notice | null): notice is RefusalNotice {
+  return notice !== null && Object.values(refusalNotices).some(value => value === notice)
+}
 export type ExactEffectReview = EffectIdentity & { revision: number }
 export type ExactEffectAttempt = EffectIdentity & { attempt: string }
 export type EffectFocus = ExactEffectReview | ExactEffectAttempt
@@ -40,8 +48,8 @@ const initial: State = {
   stale: false,
   parentAhead: false,
 }
-export function useEffects(gate: Qualified, record: Summary, readCurrent: boolean, review?: EffectFocus) {
-  const key = JSON.stringify([gate.owner, record.responsibility_id, review ?? null])
+export function useEffects(gate: Qualified, record: Summary, readCurrent: boolean, review?: EffectFocus, initialIntent?: string) {
+  const key = JSON.stringify([gate.owner, record.responsibility_id, review ?? null, initialIntent ?? null])
   const [state, setState] = useState<{ key: string; value: State } | null>(null)
   const [selection, setSelection] = useState<{
     key: string
@@ -63,7 +71,7 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
   const lock = useRef(false),
     refresh = useRef<(() => void) | null>(null)
   const lastStart = useRef<{ key: string; at: number } | null>(null)
-  const selected = review?.intent ?? (selection?.key === key ? selection.id : null)
+  const selected = review?.intent ?? (selection?.key === key ? selection.id : initialIntent)
   const selectedAction = review?.action ?? (selection?.key === key ? selection.actionId : null)
   const selectedApproval = review?.approval ?? (selection?.key === key ? selection.approvalId : null)
   const pinned = !!review
@@ -112,7 +120,7 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
     const schedule = () => {
       clearTimeout(timer)
       if (live() && !stopped)
-        timer = setTimeout(() => void read(), Math.max(0, startedAt + FLOOR - Date.now()))
+        timer = setTimeout(() => void read(), Math.max(0, startedAt + EFFECT_READ_INTERVAL_MS - Date.now()))
     }
     async function read() {
       if (!live() || reading || stopped) return
@@ -140,7 +148,7 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
         view = accepted.view
         const id = selected && view.intents.some(i => i.intent_id === selected)
           ? selected
-          : pinned ? null : view.intents[0]?.intent_id
+          : pinned || initialIntent ? null : view.intents[0]?.intent_id
         if (id) {
           const candidate = await readEffectDetail(
             gateRef.current.owner,
@@ -201,7 +209,7 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
       clearTimeout(timer)
       refresh.current = null
     }
-  }, [key, pinned, selected, selectedAction, selectedApproval, record.responsibility_id])
+  }, [key, pinned, initialIntent, selected, selectedAction, selectedApproval, record.responsibility_id])
   useEffect(() => {
     refresh.current?.()
   }, [record])
@@ -209,7 +217,7 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
   const pinnedAttempt = review && 'attempt' in review ? review.attempt : null
   const matchesPinned = !review || (
     value.detail?.intent.intent_id === review.intent &&
-    value.detail.action?.action_id === review.action &&
+    (value.detail.action?.action_id ?? value.detail.approval?.action_id) === review.action &&
     value.detail.approval?.approval_id === review.approval &&
     ('attempt' in review
       ? value.detail.attempt?.attempt_id === review.attempt
@@ -262,9 +270,11 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
         return false
       }
       const result = reply.kind === 'result' ? reply.result : null
-      const targetRefused = result?.reason === 'unsupported_target' &&
-        (result.operation === 'request_intent' || result.operation === 'revise_intent')
-      setNotice(result?.outcome === 'applied' ? 'applied' : targetRefused ? 'targetRefused' : 'rejected')
+
+      const reason = result?.reason ?? (reply.kind === 'not_applied' ? reply.code : null)
+      const refusal = reason && Object.hasOwn(refusalNotices, reason)
+        ? refusalNotices[reason as keyof typeof refusalNotices] : null
+      setNotice(result?.outcome === 'applied' ? 'applied' : refusal || 'rejected')
       if (reply.kind === 'result' && reply.result.intent_id)
         setSelection({ key, id: reply.result.intent_id, actionId: null, approvalId: null })
       shown.current = { ...shown.current, stale: true }
@@ -333,8 +343,8 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
     storageFailed,
     busy,
     notice,
-    clearTargetRefusal: () => setFeedback(current =>
-      current?.key === key && current.notice === 'targetRefused' ? null : current
+    clearDraftRefusal: () => setFeedback(current =>
+      current?.key === key && isDraftRefusal(current.notice) ? null : current
     ),
     writable,
     submit,

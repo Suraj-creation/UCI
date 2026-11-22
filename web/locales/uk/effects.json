@@ -1,4 +1,12 @@
 {
+  "responsibilitiesEffects.outboundSavedTextHidden": "Текст збереженого повідомлення приховано згідно з чинними правилами надсилання.",
+  "responsibilitiesEffects.outboundContentRefused": "AVEN призупинив це тестове повідомлення, оскільки текст має обмеження або тіло повідомлення порожнє.",
+  "responsibilitiesEffects.outboundAttachmentUnsupported": "Ця тестова дія підтримує лише текст. Видаліть вкладення та підготуйте чернетку знову.",
+  "responsibilitiesEffects.editMessageText": "Редагувати текст повідомлення",
+  "responsibilitiesEffects.openSavedWork": "Відкрити збережене завдання",
+  "responsibilitiesEffects.approvedRecipient": "Затверджений тестовий одержувач",
+  "responsibilitiesEffects.attachments": "Вкладення",
+  "responsibilitiesEffects.noAttachments": "Немає",
   "responsibilitiesEffects.viewSavedAction": "Переглянути збережену дію",
   "responsibilitiesEffects.targetRefused": "AVEN заблокував цю тестову дію, оскільки ваші тестові дозволи не охоплюють цей пункт призначення.",
   "responsibilitiesEffects.viewAllowedDestinations": "Переглянути дозволені пункти призначення",

@@ -1,4 +1,12 @@
 {
+  "responsibilitiesEffects.outboundSavedTextHidden": "Treść zapisanej wiadomości jest ukryta zgodnie z bieżącymi zasadami wysyłania.",
+  "responsibilitiesEffects.outboundContentRefused": "AVEN wstrzymał tę wiadomość testową, ponieważ tekst podlega ograniczeniom lub treść wiadomości jest pusta.",
+  "responsibilitiesEffects.outboundAttachmentUnsupported": "Ta operacja testowa obsługuje tylko tekst. Usuń załącznik i ponownie przygotuj wersję roboczą.",
+  "responsibilitiesEffects.editMessageText": "Edytuj tekst wiadomości",
+  "responsibilitiesEffects.openSavedWork": "Otwórz zapisane zadanie",
+  "responsibilitiesEffects.approvedRecipient": "Zatwierdzony odbiorca testowy",
+  "responsibilitiesEffects.attachments": "Załączniki",
+  "responsibilitiesEffects.noAttachments": "Brak",
   "responsibilitiesEffects.viewSavedAction": "Zobacz zapisaną akcję",
   "responsibilitiesEffects.targetRefused": "AVEN zablokował tę akcję testową, ponieważ miejsce docelowe wykracza poza Twoje uprawnienia testowe.",
   "responsibilitiesEffects.viewAllowedDestinations": "Zobacz dozwolone miejsca docelowe",

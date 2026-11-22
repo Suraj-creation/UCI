@@ -1,4 +1,12 @@
 {
+  "responsibilitiesEffects.outboundSavedTextHidden": "The saved message text is withheld under the current outbound rules.",
+  "responsibilitiesEffects.outboundContentRefused": "AVEN held this test message because the text is restricted or the body is empty.",
+  "responsibilitiesEffects.outboundAttachmentUnsupported": "This test action supports text only. Remove the attachment and prepare the draft again.",
+  "responsibilitiesEffects.editMessageText": "Edit message text",
+  "responsibilitiesEffects.openSavedWork": "Open saved work",
+  "responsibilitiesEffects.approvedRecipient": "Approved test recipient",
+  "responsibilitiesEffects.attachments": "Attachments",
+  "responsibilitiesEffects.noAttachments": "None",
   "responsibilitiesEffects.viewSavedAction": "View saved action",
   "responsibilitiesEffects.targetRefused": "AVEN blocked this test action because the destination is outside your test permissions.",
   "responsibilitiesEffects.viewAllowedDestinations": "View allowed destinations",

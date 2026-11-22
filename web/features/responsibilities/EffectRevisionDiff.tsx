@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
 import { InlineAlert } from '@/shared/ui'
-import { readEffectDetail } from './effectsApi'
+import { EFFECT_READ_INTERVAL_MS, readEffectDetail } from './effectsApi'
 import { parentMatches, reviewCurrent, type EffectDetail } from './effectsModel'
 import type { Summary } from './model'
 import type { Qualified } from './useAvailability'
@@ -63,6 +63,7 @@ function Comparison({ prior, gate, record, now }: Omit<Props, 'prior'> & { prior
 
   useLayoutEffect(() => {
     const abort = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
     const live = () => !abort.signal.aborted && isCurrent()
     const onPrincipalChanged = () => {
       if (isCurrent()) return
@@ -70,25 +71,33 @@ function Comparison({ prior, gate, record, now }: Omit<Props, 'prior'> & { prior
       setRead({ kind: 'hidden' })
     }
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, onPrincipalChanged)
-    readEffectDetail(binding.gate.owner, binding.record.responsibility_id, intentId, abort.signal)
-      .then(current => {
-        if (!live()) return
-        if (
-          !inScope(current, binding.gate, binding.record) ||
-          current.revision !== revision ||
-          current.action.generation <= priorGeneration ||
-          current.action.action_id !== expectedAction ||
-          current.action.digest !== expectedDigest
-        ) {
-          setRead({ kind: 'unavailable' })
-          return
-        }
-        setRead({ kind: 'ready', value: current })
-      })
-      .catch(() => {
-        if (live()) setRead({ kind: 'unavailable' })
-      })
+    const refresh = () => {
+      void readEffectDetail(binding.gate.owner, binding.record.responsibility_id, intentId, abort.signal)
+        .then(current => {
+
+          if (!live()) return
+          if (
+            !inScope(current, binding.gate, binding.record) ||
+            current.revision !== revision ||
+            current.action.generation <= priorGeneration ||
+            current.action.action_id !== expectedAction ||
+            current.action.digest !== expectedDigest
+          ) {
+            setRead({ kind: 'unavailable' })
+            return
+          }
+          setRead({ kind: 'ready', value: current })
+        })
+        .catch(() => {
+          if (live()) setRead({ kind: 'unavailable' })
+        })
+        .finally(() => {
+          if (live()) timer = setTimeout(refresh, EFFECT_READ_INTERVAL_MS)
+        })
+    }
+    refresh()
     return () => {
+      clearTimeout(timer)
       abort.abort()
       window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, onPrincipalChanged)
     }

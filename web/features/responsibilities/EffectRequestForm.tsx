@@ -9,7 +9,7 @@ import {
   type EffectsView,
   type Draft,
 } from './effectsModel'
-import type { EffectsController } from './useEffects'
+import { isDraftRefusal, type EffectsController } from './useEffects'
 import type { Qualified } from './useAvailability'
 import { newId } from './pending'
 const P = 'responsibilitiesEffects.'
@@ -39,6 +39,7 @@ export function EffectRequestForm({
     revision ? destinationKey(revision.permission) : view.catalogue[0] ? destinationKey(view.catalogue[0]) : ''
   )
   const destination = useRef<HTMLSelectElement>(null)
+  const subjectField = useRef<HTMLTextAreaElement>(null)
   const [name, setName] = useState(revision?.permission.name ?? '')
   const [subject, setSubject] = useState(
     initial?.operation === 'message.send' ? initial.subject : ''
@@ -193,6 +194,18 @@ export function EffectRequestForm({
             )}
           </InlineAlert>
         )}
+        {(controller.notice === 'outboundContentRefused' || controller.notice === 'outboundAttachmentUnsupported') && (
+          <InlineAlert tone="warning">
+            <p>{t(P + controller.notice)}</p>
+            <Button
+              variant="secondary"
+              className="mt-2 h-auto min-h-11 max-w-full whitespace-normal"
+              onClick={() => subjectField.current?.focus()}
+            >
+              {t(P + 'editMessageText')}
+            </Button>
+          </InlineAlert>
+        )}
         <Field label={t(P + 'permissionName')} hint={t(P + 'permissionNote')}>
           <input
             className={inputClass}
@@ -208,7 +221,7 @@ export function EffectRequestForm({
             value={target ? selectedDestination : ''}
             disabled={controller.busy}
             onChange={e => {
-              controller.clearTargetRefusal()
+              controller.clearDraftRefusal()
               setSelectedDestination(e.target.value)
             }}
           >
@@ -236,6 +249,7 @@ export function EffectRequestForm({
             </p>
             <Field label={t(P + 'subject')}>
               <textarea
+                ref={subjectField}
                 rows={2}
                 className={inputClass}
                 value={subject}
@@ -282,7 +296,7 @@ export function EffectRequestForm({
           />
           <span>{t(P + 'acceptPreparation')}</span>
         </label>
-        {controller.notice && controller.notice !== 'targetRefused' && (
+        {controller.notice && !isDraftRefusal(controller.notice) && (
           <InlineAlert tone="warning">{t(P + controller.notice)}</InlineAlert>
         )}
       </form>
