@@ -161,10 +161,57 @@ it('reveals checked answers on demand and removes result content when access is 
   expect(screen.getByText('Checked content')).toBeVisible()
   fireEvent.click(screen.getAllByRole('button', { name: 'Open source message 12' })[0])
   expect(screen.getByRole('dialog', { name: 'Source message' })).toHaveTextContent('Source quote')
+  await act(async () => invalidateStudyReviews(scope.workspace))
+  expect(screen.getByRole('dialog', { name: 'Source message' })).toHaveTextContent('Source quote')
   allowed = false
   act(() => invalidateStudyReviews(scope.workspace))
   expect(await screen.findByText('This review is unavailable.')).toBeVisible()
   expect(screen.queryByText(metadata.title)).toBeNull()
   expect(screen.queryByText('Checked content')).toBeNull()
   expect(screen.queryByText('Source quote')).toBeNull()
+
+  allowed = true
+  act(() => invalidateStudyReviews(scope.workspace))
+  expect(await screen.findByText('Checked content')).toBeVisible()
+  expect(screen.queryByRole('dialog', { name: 'Source message' })).toBeNull()
+  expect(screen.queryByText('Source quote')).toBeNull()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open source message 12' })[0])
+  expect(screen.getByRole('dialog', { name: 'Source message' })).toHaveTextContent('Source quote')
+})
+
+
+it('discards a selected citation when access is being checked or a different revision opens', async () => {
+  const oldTarget = { id: metadata.id, revision: 2 }
+  const nextTarget = { id: metadata.id, revision: 3 }
+  fetch.mockImplementation(async input => {
+    const revision = Number(new URL(String(input), window.location.origin).searchParams.get('revision'))
+    return Response.json({ ...metadata, revision, branch_id: revision + 40, source_revision: String(revision).repeat(64), result: {
+      recap: [{ text: 'Checked content ' + revision, citations: [{ message_id: 12, quote: 'Quote from revision ' + revision }] }],
+      worked_example: { text: 'Example', citations: [] },
+      questions: [],
+      checks: [],
+    } })
+  })
+  window.history.replaceState(null, '', reviewHref(oldTarget, scope.workspace))
+  const rendered = render(<StudyReviewResultPage scope={scope} target={oldTarget} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open source message 12' }))
+  expect(screen.getByRole('dialog', { name: 'Source message' })).toHaveTextContent('Quote from revision 2')
+
+  rendered.rerender(<StudyReviewResultPage scope={scope} target={oldTarget} workspace={scope.workspace} checking />)
+  expect(screen.queryByRole('dialog', { name: 'Source message' })).toBeNull()
+  expect(screen.queryByText('Checked content 2')).toBeNull()
+
+  window.history.replaceState(null, '', reviewHref(nextTarget, scope.workspace))
+  rendered.rerender(<StudyReviewResultPage scope={scope} target={nextTarget} workspace={scope.workspace} />)
+  expect(await screen.findByText('Checked content 3')).toBeVisible()
+  expect(screen.queryByRole('dialog', { name: 'Source message' })).toBeNull()
+  expect(screen.queryByText('Quote from revision 2')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Open source message 12' }))
+  const dialog = screen.getByRole('dialog', { name: 'Source message' })
+  expect(dialog).toHaveTextContent('Quote from revision 3')
+  const link = within(dialog).getByRole('link').getAttribute('href')!
+  const url = new URL(link, window.location.origin)
+  expect(url.pathname).toBe('/chat/' + sessionId)
+  expect(url.searchParams.get('dt_workspace')).toBe(scope.workspace)
+  expect(url.searchParams.get('branch')).toBe('43')
 })

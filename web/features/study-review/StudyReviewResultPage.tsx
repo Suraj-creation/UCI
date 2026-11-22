@@ -12,7 +12,7 @@ import { Button, Field, InlineAlert, StatusChip } from '@/shared/ui'
 import { downloadStudyReview, readStudyReview, StudyReviewHttpError, studyReviewDenied, submitReviewAction } from './api'
 import { ReviewDate, ReviewLoadState, ReviewProgress, ReviewStatusChip } from './ReviewCards'
 import { ReviewDialog } from './ReviewDialog'
-import { hasReviewResult, reviewHref, reviewInboxHref, studyConversationHref, studyLearningSourceHref, type Citation, type ReviewAction, type ReviewResult, type ReviewScope, type ReviewStatus, type ReviewTarget } from './model'
+import { hasReviewResult, reviewHref, reviewInboxHref, studyConversationHref, studyLearningSourceHref, type Citation, type ReviewAction, type ReviewDetail, type ReviewResult, type ReviewScope, type ReviewStatus, type ReviewTarget } from './model'
 import { invalidateStudyReviews, isReviewScopeCurrent, useStudyReviewRead } from './useStudyReview'
 
 type OpenCitation = (citation: Citation) => void
@@ -67,9 +67,16 @@ function Checks({ items, keep }: { items: ReviewResult['checks']; keep?: ReactNo
   </section>
 }
 
-function ResultSections({ result, open, keep, isLearning }: {
-  result: ReviewResult; open: OpenCitation; keep: (section: ReviewSection) => ReactNode; isLearning: boolean
+function ResultSections({ result, keep, source, workspace, learningSource }: {
+  result: ReviewResult
+  keep: (section: ReviewSection) => ReactNode
+  source: Pick<ReviewDetail, 'session_id' | 'branch_id'>
+  workspace: string
+  learningSource: string | null
 }) {
+  const { t } = useTranslation()
+  const [citation, open] = useState<Citation | null>(null)
+  const isLearning = source.session_id === null
   return <div className="grid min-w-0 items-start gap-6 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,1fr)_18rem]">
     <div className="min-w-0 space-y-6">
     <section className="space-y-2">
@@ -88,6 +95,11 @@ function ResultSections({ result, open, keep, isLearning }: {
         {result.questions.map((entry, i) => <Question entry={entry} open={open} isLearning={isLearning} key={i} />)}
       </ol>
     </section>
+    {citation && <ReviewDialog open title={t(isLearning ? 'studyReview.sourcePassage' : 'studyReview.sourceMessage')} onClose={() => open(null)}>
+      <blockquote className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{citation.quote}</blockquote>
+      {source.session_id && <Link href={studyConversationHref(source.session_id, workspace, citation.message_id, source.branch_id)} prefetch={false} className={textLink}>{t('studyReview.openConversation')}</Link>}
+      {learningSource && <Link href={learningSource} prefetch={false} className={textLink}>{t('studyReview.openLearningSource')}</Link>}
+    </ReviewDialog>}
   </div>
 }
 
@@ -109,7 +121,6 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
   const [error, setError] = useState<string | null>(null)
   const [changes, setChanges] = useState(false)
   const [note, setNote] = useState('')
-  const [citation, setCitation] = useState<Citation | null>(null)
   const controller = useRef<AbortController | null>(null)
   const scrollRoot = useRef<HTMLElement | null>(null)
   const focusedSection = useRef<ReviewSection | undefined>(undefined)
@@ -119,7 +130,7 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
     operation?.abort()
   }, [])
 
-  const detail = target && scope && view.kind === 'ready' ? view.data : null
+  const detail = !checking && target && scope && view.kind === 'ready' ? view.data : null
   const result = detail && hasReviewResult(detail.status) ? detail.result : null
   const status = detail?.status
   const notice = status && noticeKey(status)
@@ -212,9 +223,11 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
           </div>
         </div>
         <ReviewProgress item={detail} />
-        {result && <ResultSections result={result} open={setCitation} isLearning={isLearning} keep={value => scope && (
-          <KeepPlaceButton workspace={workspace} place={{ kind: 'review', id: detail.id, revision: detail.revision, section: value }} />
-        )} />}
+        {result && scope && <ResultSections
+          key={JSON.stringify([scope.principal, scope.workspace, detail.id, detail.revision, detail.source_revision])}
+          result={result} source={detail} workspace={scope.workspace} learningSource={learningSource} keep={value => (
+            <KeepPlaceButton workspace={workspace} place={{ kind: 'review', id: detail.id, revision: detail.revision, section: value }} />
+          )} />}
         <div className="sticky bottom-0 flex min-w-0 flex-wrap items-center gap-2 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11">
           {canChange && (status === 'ready' || status === 'partial') && <>
             <Button onClick={() => void run(status === 'ready' ? 'complete' : 'accept_partial')} disabled={busy}>
@@ -232,11 +245,6 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
           {!canChange && latestRevision > detail.revision && <InlineAlert tone="info">{t('continue.newRevision', { revision: latestRevision })}</InlineAlert>}
           <Field label={t('studyReview.changeNote')}><textarea data-autofocus rows={4} maxLength={600} value={note} onChange={event => setNote(event.target.value)}
             className="w-full rounded-lg border border-border bg-background p-3" disabled={busy} /></Field>
-        </ReviewDialog>}
-        {citation && result && <ReviewDialog open title={t(isLearning ? 'studyReview.sourcePassage' : 'studyReview.sourceMessage')} onClose={() => setCitation(null)}>
-          <blockquote className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{citation.quote}</blockquote>
-          {detail.session_id && <Link href={studyConversationHref(detail.session_id, workspace, citation.message_id, detail.branch_id)} prefetch={false} className={textLink}>{t('studyReview.openConversation')}</Link>}
-          {learningSource && <Link href={learningSource} prefetch={false} className={textLink}>{t('studyReview.openLearningSource')}</Link>}
         </ReviewDialog>}
       </>}
     </div>}

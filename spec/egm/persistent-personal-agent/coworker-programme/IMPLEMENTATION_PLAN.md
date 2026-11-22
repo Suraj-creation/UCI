@@ -21,7 +21,8 @@ Start with no new storage schema, provider dependency, auth exception or migrati
 - **✓ Done within scope** B1 Offer History reopened after a deliberately delayed read in the packaged Windows desktop and phone-sized Chromium audit. A correction and Undo followed the same scoped account across browsers. [Timeout follow-up](STUDY_SUGGESTIONS_EVIDENCE.md#offer-history-timeout-follow-up)
 - **Pending** B1 cohort measurement. Packaged Windows and Linux evidence is recorded. Measurement needs an approved study period and consenting participants.
 - **✓ Done within scope** G11 private Markdown reviews treat quoted and generated content as literal text. The authorized download, denied reads, and desktop, tablet and phone-sized renderer checks passed. [Source evidence export](SOURCE_EVIDENCE_EXPORT.md#verified-scope)
-- **Pending** Broader G11 source and action paths and the 28 later capabilities remain in the build sequence.
+- **✓ Done within scope** G11 private review citations close when the authorized result disappears and stay closed after access returns. The component tests and Chromium desktop, tablet and phone-width audit passed. [Citation scope](SOURCE_CITATION_SCOPE.md#verified-scope)
+- **Pending** Broader G11 research and provider paths and the 28 later capabilities remain in the build sequence.
 - The parallel Study Suggestions work moved forward separately in work commit 7bb9cdd57. Its review-from-offer paths and generated contracts are outside this branch's edit set.
 
 ## Slice 01 · A4 conversation search
