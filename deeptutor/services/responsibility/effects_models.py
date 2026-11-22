@@ -398,6 +398,46 @@ class EffectDetailWithDecision(EffectDetail):
     ]
 
 
+MessageCostRefusal = Literal[
+    "payer_unresolved",
+    "payer_ambiguous",
+    "payer_evidence_conflict",
+    "provider_evidence_conflict",
+    "parent_overrun_recorded",
+    "parent_attempts_exhausted",
+    "parent_checkpoint_bytes_exhausted",
+    "parent_fixture_units_exhausted",
+    "payer_open_attempts_in_use",
+    "payer_fixture_units_exhausted",
+    "handoff_capacity_exhausted",
+    "receiver_unavailable",
+]
+
+
+class EffectMeterAmount(StrictModel):
+    limit: DecimalAmount
+    counted: DecimalAmount
+    reserved: DecimalAmount
+    held: DecimalAmount
+
+
+class TestMessageCost(StrictModel):
+    meter: Literal["test_message_v1"]
+    pricing: Literal["unavailable"]
+    deadline: UtcTimestamp
+    attempt_id: UUID4String | None
+    attempt_limit: DecimalAmount
+    slot_limit: DecimalAmount
+    accounted_bytes: EffectMeterAmount
+    test_units: EffectMeterAmount
+    protected_recovery: DecimalAmount
+    refusal: MessageCostRefusal | None
+
+
+class EffectDetailWithCost(EffectDetailWithDecision):
+    work_cost: TestMessageCost
+
+
 class CombinedUnit(StrictModel):
     unit: Literal["attempts", "bytes", "fixture_units", "execution_slots"]
     allowance: DecimalAmount

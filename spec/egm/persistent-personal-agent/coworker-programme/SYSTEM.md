@@ -41,3 +41,10 @@ Link a prepared result notice to its saved action in the same workspace.
 Focus the exact review heading after the scoped read. Show unknown and
 confirmed outcomes on that same record. Keep original outcome checks as a
 separate, explicit action.
+
+In the exact test-message review, place the dispatch deadline, maximum units
+and protected recovery above the approval buttons. Use the Work Accounting
+section for the selected responsibility's totals. Keep unconfirmed held
+amounts visible and label a counted amount as confirmed only after final usage
+evidence. A scoped capacity hold explains the blocked approval while leaving
+the current Reject action available.

@@ -4,7 +4,8 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scopedUrl } from '@/lib/workspace-scope'
 import { Button, InlineAlert, StatusChip } from '@/shared/ui'
-import { buildDecision, commandCut, isOutboundHold, reviewCurrent, type EffectDetail } from './effectsModel'
+import { formatAmount } from './combinedAccountingModel'
+import { buildDecision, commandCut, isOutboundHold, reviewCurrent, workCostRefusalKeys, type EffectDetail } from './effectsModel'
 import type { EffectsController } from './useEffects'
 import type { Summary } from './model'
 import type { Qualified } from './useAvailability'
@@ -77,6 +78,62 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
     </div>
   )
 }
+const meterLabels = {
+  limit: 'workCostMax',
+  counted: 'workCostConfirmed',
+  reserved: 'workCostReserved',
+  held: 'workCostHeld',
+} as const
+
+function TestMessageUsage({
+  cost,
+  usage,
+}: {
+  cost: NonNullable<EffectDetail['work_cost']>
+  usage: NonNullable<EffectDetail['attempt']>['usage_state'] | undefined
+}) {
+  const { t, i18n } = useTranslation()
+  const amount = (value: string) => formatAmount(value, i18n.language)
+  return (
+    <section
+      className="min-w-0 space-y-3 rounded-md border border-border p-3"
+      aria-label={t(P + 'workCostTitle')}
+    >
+      <h5 className="text-sm font-medium">{t(P + 'workCostTitle')}</h5>
+      <p className="text-xs text-muted-foreground">{t(P + 'workCostPricing')}</p>
+      <dl className="grid min-w-0 grid-cols-2 gap-3">
+        <Fact label={t(P + 'workCostAttempts')}>{amount(cost.attempt_limit)}</Fact>
+        <Fact label={t(P + 'workCostSlots')}>{amount(cost.slot_limit)}</Fact>
+        <Fact label={t(P + 'workCostRecovery')}>{amount(cost.protected_recovery)}</Fact>
+        <Fact label={t(P + 'workCostDeadline')}>
+          {new Date(cost.deadline).toLocaleString(i18n.language)}
+        </Fact>
+      </dl>
+      {(['accounted_bytes', 'test_units'] as const).map(unit => (
+        <div key={unit} className="space-y-1">
+          <h6 className="text-sm font-medium">
+            {t(P + (unit === 'accounted_bytes' ? 'workCostBytes' : 'workCostTestUnits'))}
+          </h6>
+          <dl className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+            {(Object.keys(meterLabels) as (keyof typeof meterLabels)[]).map(key => (
+              <Fact
+                key={key}
+                label={t(P + (key === 'counted' && usage && usage !== 'final'
+                  ? 'workCostCounted' : meterLabels[key]))}
+              >
+                {amount(cost[unit][key])}
+              </Fact>
+            ))}
+          </dl>
+        </div>
+      ))}
+      {cost.refusal && (
+        <InlineAlert tone="warning">{t(P + workCostRefusalKeys[cost.refusal])}</InlineAlert>
+      )}
+    </section>
+  )
+}
+
 export function EffectReview({
   detail: d,
   controller: c,
@@ -117,8 +174,8 @@ export function EffectReview({
   const savedAction = useRef<HTMLParagraphElement>(null)
   const outcomeRecord = useRef<HTMLElement>(null)
   const format = (value: string) => new Date(value).toLocaleString(i18n.language)
-  const runnable =
-    !d.historical && c.writable && !!c.view?.provider_available && !c.view?.provider_quarantined
+  const canReview = !d.historical && c.writable
+  const runnable = canReview && !!c.view?.provider_available && !c.view?.provider_quarantined
   const waitingForWindow = !d.historical && d.decision_availability === 'waiting_for_window'
   const availability = !d.historical && !c.stale && !c.parentAhead ? d.decision_availability : undefined
   const policyRefusal = availability === 'permission_refused' || availability === 'occurrence_policy_refused'
@@ -129,16 +186,20 @@ export function EffectReview({
     !waitingForWindow &&
     !policyRefusal &&
     !recoveryOnly &&
-    runnable &&
+    canReview &&
     a?.payload.store_epoch === gate.availability.store_epoch &&
     reviewCurrent(d, gate.owner, record, now)
+  const cost = d.work_cost
+  const approveBlocked = !!cost && (!!cost.refusal || now >= Date.parse(cost.deadline))
+  const canApprove = decision && runnable && !approveBlocked
+  const canReject = decision && (runnable || !!cost)
   const expired = !!r && now >= Date.parse(r.expires_at)
   const forward = p.forward_active && now < Date.parse(p.forward_expires_at)
   const recovery = p.recovery_active && now < Date.parse(p.recovery_expires_at)
   const cut = commandCut(d.parent)
   const act = (operation: 'approve' | 'reject') => {
     const command = buildDecision(operation, d, gate.owner, record, Date.now())
-    if (command && decision) void c.submit(command)
+    if (command && (operation === 'approve' ? canApprove : canReject)) void c.submit(command)
   }
   return (
     <article
@@ -268,6 +329,7 @@ export function EffectReview({
       {!a && !d.historical && !attempt && !isOutboundHold(d.decision_availability) && (
         <InlineAlert>{t(P + 'preparingNote')}</InlineAlert>
       )}
+      {cost && <TestMessageUsage cost={cost} usage={attempt?.usage_state} />}
       {r && (
         <div className="space-y-2">
           <StatusChip
@@ -311,19 +373,19 @@ export function EffectReview({
             <InlineAlert action={
               <Button variant="secondary" onClick={c.retry}>{t(P + 'refresh')}</Button>
             }>{t(P + 'waitingForReviewWindow')}</InlineAlert>
-          ) : !d.historical && !attempt && !decision && !policyRefusal && !outboundRefused && (
+          ) : !d.historical && !attempt && !canReject && !policyRefusal && !outboundRefused && (
             <p className="text-xs text-muted-foreground">{t(P + 'staleReview')}</p>
           )}
         </div>
       )}
       {!d.historical && !attempt && a && !policyRefusal && (
         <div className="space-y-2">
-          {!waitingForWindow && <p className="text-sm">{t(P + 'approveNote')}</p>}
+          {!waitingForWindow && !approveBlocked && <p className="text-sm">{t(P + 'approveNote')}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!decision} loading={c.busy} onClick={() => act('approve')}>
+            <Button disabled={!canApprove} loading={c.busy} onClick={() => act('approve')}>
               {t(P + 'approveRun')}
             </Button>
-            <Button variant="secondary" disabled={!decision} onClick={() => act('reject')}>
+            <Button variant="secondary" disabled={!canReject} onClick={() => act('reject')}>
               {t(P + 'rejectAction')}
             </Button>
             {!waitingForWindow && !decisionOnly && !recoveryOnly && (!r || r.status !== 'pending' || expired || !r.review_context) && (

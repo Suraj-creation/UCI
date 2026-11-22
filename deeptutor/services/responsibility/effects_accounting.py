@@ -188,7 +188,14 @@ class EffectAccounting:
         )
 
     def planning_predicate(self, alias="a"):
-        """Indexed combined eligibility BEFORE the old planning discovery LIMIT."""
+        """Indexed combined eligibility before the planning discovery limit."""
+        attempt = self.terms.attempt
+        return self.forward_predicate(
+            alias, (attempt.attempts, attempt.checkpoint_bytes, attempt.fixture_units, 1)
+        )
+
+    def forward_predicate(self, alias, bounds):
+        attempts, nbytes, units, slots = bounds
         return (
             f" AND EXISTS(SELECT 1 FROM effect_combined_parents p WHERE p.account_id={alias}.account_id AND p.workspace_id={alias}.workspace_id AND p.responsibility_id={alias}.responsibility_id AND p.quarantined=0 AND p.overrun_count=0"
             " AND p.attempts_used+?<=p.attempts_allowance AND p.bytes_consumed+p.bytes_reserved+p.bytes_unknown+?<=p.checkpoint_bytes_allowance"
@@ -196,13 +203,9 @@ class EffectAccounting:
             " AND p.fixture_consumed+p.fixture_reserved+p.fixture_unknown+?<=p.fixture_units_allowance)"
             f" AND (SELECT count(*) FROM accounting_payer_members m WHERE m.account_id={alias}.account_id)=1"
             f" AND EXISTS(SELECT 1 FROM accounting_payer_members m JOIN effect_combined_payers y USING(payer_id) WHERE m.account_id={alias}.account_id AND y.quarantined=0"
-            " AND y.slots_held+1<=y.open_attempts_ceiling AND y.fixture_forward+?<=y.fixture_units_ceiling-y.recovery_reserve"
+            " AND y.slots_held+?<=y.open_attempts_ceiling AND y.fixture_forward+?<=y.fixture_units_ceiling-y.recovery_reserve"
             " AND y.fixture_consumed+y.fixture_reserved+y.fixture_unknown+?<=y.fixture_units_ceiling)",
-            (
-                self.terms.attempt.attempts,
-                self.terms.attempt.checkpoint_bytes,
-                *(self.terms.attempt.fixture_units,) * 4,
-            ),
+            (attempts, nbytes, units, units, slots, units, units),
         )
 
     def bounds(self, kind, content_bytes=0):
@@ -271,6 +274,23 @@ class EffectAccounting:
             "content_retained" if kind == "content" else "reserved",
             amounts,
             stamp,
+        )
+
+    def dispatch_charge_current(self, charge_id, *, key, payer, permission, attempt):
+        charge = self.charge(charge_id)
+        return (
+            charge["account_id"],
+            charge["workspace_id"],
+            charge["responsibility_id"],
+            charge["payer_id"],
+            charge["permission_id"],
+            charge["source_id"],
+            charge["kind"],
+            charge["partition"],
+            charge["revision"],
+        ) == (*key, payer, permission, attempt, "effect", "forward", 1) and all(
+            charge[name] == value
+            for name, value in self.initial("effect", self.bounds("effect")).items()
         )
 
     def _event(self, charge_id, number, source, witness, reason, amounts, stamp):

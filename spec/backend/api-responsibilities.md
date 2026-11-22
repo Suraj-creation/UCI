@@ -166,6 +166,12 @@ The current Inbox decision query omits reviews that fail the text policy.
 Read, replay and original lookup cannot reauthorize a forward operation.
 [G5 design and evidence](../egm/persistent-personal-agent/coworker-programme/OUTBOUND_DATA_REVIEW.md)
 
+### H4 native test-message usage
+
+For the current exact test-message read, request `include_decision=true&include_cost=true` to receive the additive `EffectDetailWithCost` response when a quote or original attempt is available. `work_cost` has the local `test_message_v1` meter, unavailable pricing, a dispatch deadline, maximum attempts/slots, exact decimal strings for accounted bytes and test units (maximum, counted, reserved, held), and protected recovery test units remaining on this parent. The existing attempt usage state identifies when the counted total is confirmed. The original attempt ID is null before admission. A typed capacity refusal describes why this message cannot proceed without reporting another payer member, payer identifiers or balances. Both prior GET forms and accounting 1.0/1.1 keep their wire shapes. An older backend can return the prior detail. Inspection never issues an effect command.
+
+An approval sent after capacity has changed can receive a 409 with an original `EffectCommandResult` and a capacity reason. An already recorded approval and its replay retain their original disposition. Parent controls, expiry, payload review, and original-only lookup use their existing contracts. See the [H4 design and evidence](../egm/persistent-personal-agent/coworker-programme/WORK_COST.md).
+
 ## Scoped Inbox
 
 `GET /api/responsibilities/v1/inbox` requires native auth and the exact `X-Responsibility-Context` for the selected account, workspace, instance and store epoch. Level 4 and later support the decision projection, with occurrence results available at level 6 and later. The owner rechecks current scope and reads the projection in one read-only transaction. The response contains `read_only`, `items` and `has_more`. There are at most 50 rows and no cross-scope counts, action payloads, review contexts or detached authority tokens.

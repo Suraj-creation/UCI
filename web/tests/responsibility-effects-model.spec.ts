@@ -12,15 +12,39 @@ import {
   attemptId,
   digest,
   effectDetail,
+  effectStamp,
   effectsView,
   combinedView,
   messagePayload,
   parentCut,
   planningHeldView,
+  testMessageCost,
 } from './fixtures/responsibility-effects'
 import { owner, summary } from './fixtures/responsibilities'
 
 describe('exact scoped effect review', () => {
+
+  it('accepts the opt-in test message meter and rejects incoherent or leaking quotes', () => {
+    const detail = {
+      ...effectDetail(),
+      decision_availability: 'review_required',
+      work_cost: testMessageCost,
+    }
+    expect(parseEffectDetail(detail).work_cost).toEqual(testMessageCost)
+    for (const change of [
+      { attempt_id: attemptId },
+      { payer_id: 'p_other' },
+      { pricing: 'USD' },
+      { deadline: '2099-01-01T00:00:00Z' },
+      { test_units: { ...testMessageCost.test_units, held: '16' } },
+      { accounted_bytes: { ...testMessageCost.accounted_bytes, limit: '0278528' } },
+      { refusal: 'unqualified_reason' },
+    ]) {
+      expect(() => parseEffectDetail({ ...detail, work_cost: { ...testMessageCost, ...change } })).toThrow()
+    }
+    expect(buildDecision('approve', parseEffectDetail(detail), owner, summary(1), Date.parse(effectStamp))).toBeNull()
+    expect(buildDecision('reject', parseEffectDetail(detail), owner, summary(1), Date.parse(effectStamp))).not.toBeNull()
+  })
   it('accepts a typed quiet hold only for a current pending review without a context', () => {
     const current = effectDetail()
     const held = {

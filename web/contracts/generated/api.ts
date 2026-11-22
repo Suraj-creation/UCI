@@ -15100,6 +15100,64 @@ export interface components {
        */
       readonly synthetic_exercise: true;
     };
+    /** EffectDetailWithCost */
+    readonly EffectDetailWithCost: {
+      readonly action: components["schemas"]["ActionView"] | null;
+      /**
+       * Action History
+       * @default []
+       */
+      readonly action_history: readonly components["schemas"]["EffectActionHistory"][];
+      readonly approval: components["schemas"]["ApprovalView"] | null;
+      /**
+       * Approval History
+       * @default []
+       */
+      readonly approval_history: readonly components["schemas"]["ApprovalView"][];
+      readonly attempt: components["schemas"]["AttemptView"] | null;
+      /** Audit */
+      readonly audit: readonly components["schemas"]["EffectAuditEntry"][];
+      /**
+       * Decision Availability
+       * @enum {string}
+       */
+      readonly decision_availability:
+        | "review_required"
+        | "waiting_for_window"
+        | "permission_refused"
+        | "occurrence_policy_refused"
+        | "outbound_content_refused"
+        | "outbound_notice_content_refused"
+        | "blocked_before_invocation"
+        | "unavailable";
+      /**
+       * Historical
+       * @default false
+       */
+      readonly historical: boolean;
+      readonly intent: components["schemas"]["IntentSummary"];
+      /** Lookups */
+      readonly lookups: readonly components["schemas"]["LookupView"][];
+      readonly parent: components["schemas"]["HandoffParentCut"];
+      readonly permission: components["schemas"]["PermissionView"];
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /** Revision */
+      readonly revision: number;
+      /**
+       * Synthetic Exercise
+       * @default true
+       * @constant
+       */
+      readonly synthetic_exercise: true;
+      readonly work_cost: components["schemas"]["TestMessageCost"];
+    };
     /** EffectDetailWithDecision */
     readonly EffectDetailWithDecision: {
       readonly action: components["schemas"]["ActionView"] | null;
@@ -15156,6 +15214,17 @@ export interface components {
        * @constant
        */
       readonly synthetic_exercise: true;
+    };
+    /** EffectMeterAmount */
+    readonly EffectMeterAmount: {
+      /** Counted */
+      readonly counted: string;
+      /** Held */
+      readonly held: string;
+      /** Limit */
+      readonly limit: string;
+      /** Reserved */
+      readonly reserved: string;
     };
     /** EffectsProtocolDocument */
     readonly EffectsProtocolDocument: {
@@ -20266,6 +20335,48 @@ export interface components {
       /** Workspace Id */
       readonly workspace_id?: string | null;
     };
+    /** TestMessageCost */
+    readonly TestMessageCost: {
+      readonly accounted_bytes: components["schemas"]["EffectMeterAmount"];
+      /** Attempt Id */
+      readonly attempt_id: string | null;
+      /** Attempt Limit */
+      readonly attempt_limit: string;
+      /** Deadline */
+      readonly deadline: string;
+      /**
+       * Meter
+       * @constant
+       */
+      readonly meter: "test_message_v1";
+      /**
+       * Pricing
+       * @constant
+       */
+      readonly pricing: "unavailable";
+      /** Protected Recovery */
+      readonly protected_recovery: string;
+      /** Refusal */
+      readonly refusal:
+        | (
+            | "payer_unresolved"
+            | "payer_ambiguous"
+            | "payer_evidence_conflict"
+            | "provider_evidence_conflict"
+            | "parent_overrun_recorded"
+            | "parent_attempts_exhausted"
+            | "parent_checkpoint_bytes_exhausted"
+            | "parent_fixture_units_exhausted"
+            | "payer_open_attempts_in_use"
+            | "payer_fixture_units_exhausted"
+            | "handoff_capacity_exhausted"
+            | "receiver_unavailable"
+          )
+        | null;
+      /** Slot Limit */
+      readonly slot_limit: string;
+      readonly test_units: components["schemas"]["EffectMeterAmount"];
+    };
     /** TestResponse */
     readonly TestResponse: {
       /** Error */
@@ -22096,8 +22207,12 @@ export type SchemaEffectCommandEnvelope =
 export type SchemaEffectCommandResult =
   components["schemas"]["EffectCommandResult"];
 export type SchemaEffectDetail = components["schemas"]["EffectDetail"];
+export type SchemaEffectDetailWithCost =
+  components["schemas"]["EffectDetailWithCost"];
 export type SchemaEffectDetailWithDecision =
   components["schemas"]["EffectDetailWithDecision"];
+export type SchemaEffectMeterAmount =
+  components["schemas"]["EffectMeterAmount"];
 export type SchemaEffectsProtocolDocument =
   components["schemas"]["EffectsProtocolDocument"];
 export type SchemaEffectsView = components["schemas"]["EffectsView"];
@@ -22530,6 +22645,7 @@ export type SchemaSyntheticPlan = components["schemas"]["SyntheticPlan"];
 export type SchemaSyntheticTrack = components["schemas"]["SyntheticTrack"];
 export type SchemaTaskBoard = components["schemas"]["TaskBoard"];
 export type SchemaTaskCard = components["schemas"]["TaskCard"];
+export type SchemaTestMessageCost = components["schemas"]["TestMessageCost"];
 export type SchemaTestResponse = components["schemas"]["TestResponse"];
 export type SchemaTextPositionSelectorPayload =
   components["schemas"]["TextPositionSelectorPayload"];
@@ -40242,6 +40358,7 @@ export interface operations {
         readonly action_id?: string | null;
         readonly approval_id?: string | null;
         readonly dt_workspace?: string;
+        readonly include_cost?: boolean;
         readonly include_decision?: boolean;
       };
       readonly header?: {
@@ -40267,6 +40384,7 @@ export interface operations {
         };
         content: {
           readonly "application/json":
+            | components["schemas"]["EffectDetailWithCost"]
             | components["schemas"]["EffectDetailWithDecision"]
             | components["schemas"]["EffectDetail"];
         };

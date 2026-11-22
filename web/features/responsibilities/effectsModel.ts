@@ -9,12 +9,15 @@ import type {
   SchemaEffectCommandResult,
   SchemaEffectDetail,
   SchemaEffectDetailWithDecision,
+  SchemaEffectMeterAmount,
+  SchemaTestMessageCost,
   SchemaEffectsView,
   SchemaEffectTargetView,
   SchemaIntentSummary,
   SchemaLookupView,
   SchemaPermissionView,
 } from '@/contracts/generated/api'
+import { amount } from './combinedAccountingModel'
 import { uuid, type BrowserOwner, type Summary } from './model'
 import {
   bool,
@@ -52,6 +55,7 @@ export type EffectDetail = Omit<
   approval_history: Approval[]
   approval: Approval | null
   decision_availability?: SchemaEffectDetailWithDecision['decision_availability']
+  work_cost?: SchemaTestMessageCost
 }
 export type EffectEnvelope = SchemaEffectCommandEnvelope
 export type EffectCommand = EffectEnvelope['command']
@@ -212,14 +216,54 @@ const detailFields = {
   action_history: list(actionHistory),
   approval_history: list(approval),
 }
-const detail = object<Omit<EffectDetail, 'decision_availability'>>(detailFields)
-const detailWithDecision = object<EffectDetail>({
+export const workCostRefusalKeys = {
+  payer_unresolved: 'workCostNoPayer',
+  payer_ambiguous: 'workCostAmbiguousPayer',
+  payer_evidence_conflict: 'workCostPayerConflict',
+  provider_evidence_conflict: 'workCostReceiverConflict',
+  parent_overrun_recorded: 'workCostOverrun',
+  parent_attempts_exhausted: 'workCostAttemptsExhausted',
+  parent_checkpoint_bytes_exhausted: 'workCostBytesExhausted',
+  parent_fixture_units_exhausted: 'workCostUnitsExhausted',
+  payer_open_attempts_in_use: 'workCostSharedSlots',
+  payer_fixture_units_exhausted: 'workCostSharedUnits',
+  handoff_capacity_exhausted: 'workCostStoreExhausted',
+  receiver_unavailable: 'workCostReceiverUnavailable',
+} as const satisfies Record<NonNullable<SchemaTestMessageCost['refusal']>, string>
+
+const meterAmount = object<SchemaEffectMeterAmount>({
+  limit: amount,
+  counted: amount,
+  reserved: amount,
+  held: amount,
+})
+const workCost = object<SchemaTestMessageCost>({
+  meter: one('test_message_v1'),
+  pricing: one('unavailable'),
+  deadline: utc,
+  attempt_id: nullable(uuid),
+  attempt_limit: amount,
+  slot_limit: amount,
+  accounted_bytes: meterAmount,
+  test_units: meterAmount,
+  protected_recovery: amount,
+  refusal: nullable(one(...Object.keys(workCostRefusalKeys))),
+})
+type LegacyDetail = Omit<EffectDetail, 'work_cost'>
+const detail = object<Omit<LegacyDetail, 'decision_availability'>>(detailFields)
+const decisionAvailability = one(
+  'review_required', 'waiting_for_window', 'permission_refused',
+  'occurrence_policy_refused', 'outbound_content_refused', 'outbound_notice_content_refused',
+  'blocked_before_invocation', 'unavailable'
+)
+const detailWithDecision = object<LegacyDetail>({
   ...detailFields,
-  decision_availability: one(
-    'review_required', 'waiting_for_window', 'permission_refused',
-    'occurrence_policy_refused', 'outbound_content_refused', 'outbound_notice_content_refused',
-    'blocked_before_invocation', 'unavailable'
-  ),
+  decision_availability: decisionAvailability,
+})
+const detailWithCost = object<EffectDetail>({
+  ...detailFields,
+  decision_availability: decisionAvailability,
+  work_cost: workCost,
 })
 const result = object<EffectResult>({
   protocol_version: one('1.0'),
@@ -257,9 +301,26 @@ export function isOutboundHold(availability: EffectDetail['decision_availability
 }
 
 export function parseEffectDetail(v: unknown): EffectDetail {
-  if (!detailWithDecision(v) && !detail(v)) return fail()
+  if (!detailWithCost(v) && !detailWithDecision(v) && !detail(v)) return fail()
   const parsed: EffectDetail = v
   const { intent: i, action: a, permission: p, approval: r, attempt: t, decision_availability: availability } = parsed
+  const cost = parsed.work_cost
+  if (cost) {
+    if (
+      v.historical ||
+      p.operation !== 'message.send' ||
+      !r ||
+      Date.parse(cost.deadline) > Date.parse(r.expires_at) ||
+      cost.attempt_id !== (t?.attempt_id ?? null) ||
+      [cost.attempt_limit, cost.slot_limit, cost.accounted_bytes.limit, cost.test_units.limit].includes('0')
+    ) return fail()
+    if (t ? cost.refusal !== null : (
+      !a || (r.status !== 'pending' && r.status !== 'approved') ||
+      [cost.accounted_bytes, cost.test_units].some(m =>
+        m.counted !== '0' || m.reserved !== '0' || m.held !== '0'
+      )
+    )) fail()
+  }
   if (availability !== undefined && (availability === 'review_required') !== !!r?.review_context) fail()
   if (availability === 'waiting_for_window' && (v.historical || !a || r?.status !== 'pending' || t)) fail()
   if ((availability === 'permission_refused' || availability === 'occurrence_policy_refused') &&
@@ -399,7 +460,13 @@ export function buildDecision(
   known: Summary,
   now: number
 ): Extract<EffectCommand, { operation: 'approve' | 'reject' }> | null {
-  if (!reviewCurrent(d, owner, known, now) || !d.action || !d.approval?.review_context)
+  if (
+    !reviewCurrent(d, owner, known, now) ||
+    !d.action ||
+    !d.approval?.review_context ||
+    (operation === 'approve' && d.work_cost &&
+      (d.work_cost.refusal || now >= Date.parse(d.work_cost.deadline)))
+  )
     return null
   return {
     operation,

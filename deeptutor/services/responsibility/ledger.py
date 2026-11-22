@@ -4412,6 +4412,7 @@ class SQLiteLedger:
         intent_id,
         action_id=None,
         approval_id=None,
+        include_cost=False,
         *,
         include_availability=False,
     ):
@@ -4433,7 +4434,10 @@ class SQLiteLedger:
                     availability = (
                         "outbound_notice_content_refused" if linked else "outbound_content_refused"
                     )
-            return (detail, availability) if include_availability else detail
+            if not include_availability:
+                return detail
+            cost = self._effects.message_cost(actor, detail) if include_cost else None
+            return detail, availability, cost
 
     def effect_command(
         self, actor, responsibility_id, envelope, *, authority=None, owner_refusal=None

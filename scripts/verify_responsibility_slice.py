@@ -1973,15 +1973,15 @@ def main():
     p.add_argument(
         "--packaged-browser",
         action="store_true",
-        help="Use the packaged frontend in the n6-browser phase",
+        help="Use the packaged frontend in effects-browser or n6-browser",
     )
     a = p.parse_args()
     if a.check and a.phase != "contracts":
         p.error("--check applies to the contracts phase")
     if a.companion_dev and a.phase not in ("companion-browser", "study-review-browser"):
         p.error("--companion-dev applies to companion-browser and study-review-browser")
-    if a.packaged_browser and a.phase != "n6-browser":
-        p.error("--packaged-browser applies to the n6-browser phase")
+    if a.packaged_browser and a.phase not in ("effects-browser", "n6-browser"):
+        p.error("--packaged-browser applies to effects-browser and n6-browser")
     python = qualified_interpreter(a.qualified_python)
     if a.phase == "handoff" or a.phase in HANDOFF_PHASES:
         # `handoff` runs every Slice 2 group in order, each in its own fresh home.
@@ -2074,7 +2074,15 @@ def main():
                 raise SystemExit(2)
             browser(python, env, home, handoff=True, accounting=True)
         elif a.phase == "effects-browser":
-            browser(python, env, home, handoff=True, accounting=True, effects=True)
+            browser(
+                python,
+                env,
+                home,
+                handoff=True,
+                accounting=True,
+                effects=True,
+                packaged_browser=a.packaged_browser,
+            )
         elif a.phase == "u2-browser":
             browser(python, env, home, u2=True)
         elif a.phase == "n6-browser":

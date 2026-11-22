@@ -7155,6 +7155,141 @@
         "title": "EffectDetail",
         "type": "object"
       },
+      "EffectDetailWithCost": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action_history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EffectActionHistory"
+            },
+            "title": "Action History",
+            "type": "array"
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approval_history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ApprovalView"
+            },
+            "title": "Approval History",
+            "type": "array"
+          },
+          "attempt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttemptView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audit": {
+            "items": {
+              "$ref": "#/components/schemas/EffectAuditEntry"
+            },
+            "title": "Audit",
+            "type": "array"
+          },
+          "decision_availability": {
+            "enum": [
+              "review_required",
+              "waiting_for_window",
+              "permission_refused",
+              "occurrence_policy_refused",
+              "outbound_content_refused",
+              "outbound_notice_content_refused",
+              "blocked_before_invocation",
+              "unavailable"
+            ],
+            "title": "Decision Availability",
+            "type": "string"
+          },
+          "historical": {
+            "default": false,
+            "title": "Historical",
+            "type": "boolean"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/IntentSummary"
+          },
+          "lookups": {
+            "items": {
+              "$ref": "#/components/schemas/LookupView"
+            },
+            "title": "Lookups",
+            "type": "array"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/HandoffParentCut"
+          },
+          "permission": {
+            "$ref": "#/components/schemas/PermissionView"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "synthetic_exercise": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic Exercise",
+            "type": "boolean"
+          },
+          "work_cost": {
+            "$ref": "#/components/schemas/TestMessageCost"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "parent",
+          "revision",
+          "intent",
+          "permission",
+          "action",
+          "approval",
+          "attempt",
+          "lookups",
+          "audit",
+          "decision_availability",
+          "work_cost"
+        ],
+        "title": "EffectDetailWithCost",
+        "type": "object"
+      },
       "EffectDetailWithDecision": {
         "additionalProperties": false,
         "properties": {
@@ -7284,6 +7419,39 @@
           "decision_availability"
         ],
         "title": "EffectDetailWithDecision",
+        "type": "object"
+      },
+      "EffectMeterAmount": {
+        "additionalProperties": false,
+        "properties": {
+          "counted": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Counted",
+            "type": "string"
+          },
+          "held": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Held",
+            "type": "string"
+          },
+          "limit": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Limit",
+            "type": "string"
+          },
+          "reserved": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Reserved",
+            "type": "string"
+          }
+        },
+        "required": [
+          "limit",
+          "counted",
+          "reserved",
+          "held"
+        ],
+        "title": "EffectMeterAmount",
         "type": "object"
       },
       "EffectTargetView": {
@@ -19453,6 +19621,98 @@
           "updated_at"
         ],
         "title": "TaskCard",
+        "type": "object"
+      },
+      "TestMessageCost": {
+        "additionalProperties": false,
+        "properties": {
+          "accounted_bytes": {
+            "$ref": "#/components/schemas/EffectMeterAmount"
+          },
+          "attempt_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Id"
+          },
+          "attempt_limit": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Attempt Limit",
+            "type": "string"
+          },
+          "deadline": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "meter": {
+            "const": "test_message_v1",
+            "title": "Meter",
+            "type": "string"
+          },
+          "pricing": {
+            "const": "unavailable",
+            "title": "Pricing",
+            "type": "string"
+          },
+          "protected_recovery": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Protected Recovery",
+            "type": "string"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "enum": [
+                  "payer_unresolved",
+                  "payer_ambiguous",
+                  "payer_evidence_conflict",
+                  "provider_evidence_conflict",
+                  "parent_overrun_recorded",
+                  "parent_attempts_exhausted",
+                  "parent_checkpoint_bytes_exhausted",
+                  "parent_fixture_units_exhausted",
+                  "payer_open_attempts_in_use",
+                  "payer_fixture_units_exhausted",
+                  "handoff_capacity_exhausted",
+                  "receiver_unavailable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          },
+          "slot_limit": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Slot Limit",
+            "type": "string"
+          },
+          "test_units": {
+            "$ref": "#/components/schemas/EffectMeterAmount"
+          }
+        },
+        "required": [
+          "meter",
+          "pricing",
+          "deadline",
+          "attempt_id",
+          "attempt_limit",
+          "slot_limit",
+          "accounted_bytes",
+          "test_units",
+          "protected_recovery",
+          "refusal"
+        ],
+        "title": "TestMessageCost",
         "type": "object"
       },
       "TestResponse": {
@@ -59879,6 +60139,16 @@
             }
           },
           {
+            "in": "query",
+            "name": "include_cost",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Cost",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "Authorization",
             "required": false,
@@ -59941,6 +60211,9 @@
               "application/json": {
                 "schema": {
                   "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EffectDetailWithCost"
+                    },
                     {
                       "$ref": "#/components/schemas/EffectDetailWithDecision"
                     },

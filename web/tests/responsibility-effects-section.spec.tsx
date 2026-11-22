@@ -16,6 +16,7 @@ import {
   actionId,
   attemptId,
   historyViews,
+  testMessageCost,
 } from './fixtures/responsibility-effects'
 import { availability, owner, parentId, summary } from './fixtures/responsibilities'
 import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
@@ -951,4 +952,66 @@ it('discards a historical reply that arrives after returning to the current sele
   expect(screen.queryByText(word('historicalNote'))).toBeNull()
   expect(screen.getByRole('button', { name: word('approveRun') })).not.toBeDisabled()
   expect(posts).toHaveLength(0)
+})
+
+it('shows exact test-message limits and a shared slot hold before approval without writing', async () => {
+  currentDetail = effectDetail({
+    decision_availability: 'review_required',
+    work_cost: testMessageCost,
+  })
+  mount()
+  await flush()
+  const budget = within(screen.getByRole('region', { name: 'Test message limits and usage' }))
+  expect(budget.getByText('278,528')).toBeVisible()
+  expect(budget.getByText('16')).toBeVisible()
+  expect(budget.getByText('8')).toBeVisible()
+  expect(budget.getByText('Pricing is unavailable for this local test.')).toBeVisible()
+  expect(budget.getByText('The shared execution slot is in use.')).toBeVisible()
+  expect(screen.getByRole('button', { name: word('approveRun') })).toBeDisabled()
+  expect(screen.getByRole('button', { name: word('rejectAction') })).toBeEnabled()
+  expect(fetch.mock.calls.some(([url]) => String(url).includes('include_cost=true'))).toBe(true)
+  expect(posts).toHaveLength(0)
+})
+
+
+it('keeps Reject available when the metered message receiver cannot run', async () => {
+  currentView = effectsView({ provider_available: false, provider_reason: 'receiver_unavailable' })
+  currentDetail = effectDetail({
+    decision_availability: 'review_required',
+    work_cost: { ...testMessageCost, refusal: 'receiver_unavailable' },
+  })
+  mount()
+  await flush()
+  expect(screen.getByRole('button', { name: word('approveRun') })).toBeDisabled()
+  expect(screen.getByRole('button', { name: word('rejectAction') })).toBeEnabled()
+  expect(posts).toHaveLength(0)
+})
+
+
+it('shows conflicting usage as counted exposure rather than confirmed use', async () => {
+  const current = effectDetail()
+  currentDetail = effectDetail({
+    approval: {
+      ...current.approval, status: 'consumed', decision: 'approved',
+      decided_at: effectStamp, consumed_at: effectStamp, review_context: null,
+    },
+    attempt: {
+      attempt_id: attemptId, action_id: actionId, admitted_at: effectStamp,
+      outcome: 'succeeded', usage_state: 'conflicted', stop_state: 'stopped',
+      possible_invocations: 1, observed_invocations: 1, committed_effects: 1,
+    },
+    decision_availability: 'unavailable',
+    work_cost: {
+      ...testMessageCost, attempt_id: attemptId, refusal: null,
+      test_units: { limit: '16', counted: '30', reserved: '0', held: '15' },
+      accounted_bytes: { limit: '278528', counted: '200', reserved: '0', held: '0' },
+    },
+  })
+  mount()
+  await flush()
+  const budget = within(screen.getByRole('region', { name: 'Test message limits and usage' }))
+  expect(budget.getAllByText('Counted from reports')).toHaveLength(2)
+  expect(budget.queryByText('Confirmed')).toBeNull()
+  expect(budget.getByText('30')).toBeVisible()
+  expect(budget.getByText('15')).toBeVisible()
 })

@@ -914,6 +914,20 @@ def test_released_usage_loss_persists_literal_over_limit_truth_and_exact_inciden
     assert sql(ledger, "SELECT fixture_credit FROM effect_budget_incidents") == [(44,)]
     view = ledger.responsibility_accounting(first.actor, first.record.responsibility_id)
     assert next(u for u in view.units if u.unit == "fixture_units").over_limit == "6"
+    detail, _, cost = ledger.effect_detail(
+        first.actor,
+        first.record.responsibility_id,
+        first.result.intent_id,
+        include_availability=True,
+        include_cost=True,
+    )
+    assert detail.attempt.usage_state == "conflicted"
+    assert cost.test_units.model_dump() == {
+        "limit": "16",
+        "counted": "30",
+        "reserved": "0",
+        "held": "15",
+    }
     verify_all(ledger)
 
 
@@ -1043,3 +1057,18 @@ def test_preparation_candidate_scan_accepts_history_bound_before_owner_native_fi
     )
     with pytest.raises(env.m.LedgerError, match="invalid_discovery_bounds"):
         env.ledger.effect_prepare_candidates(env.limits.history_max + 1)
+
+
+def test_message_final_handoff_rejects_changed_charge_meter(eenv, monkeypatch):
+    ledger = eenv.ledger
+    item = admitted(eenv)
+    original = (item.actor, item.record.responsibility_id, item.admission, item.authority)
+    assert ledger.effect_message_handoff_current(*original)
+    accounting = ledger._effects.accounting
+    limits = {**accounting.binding.limits, "dispatch_fixture_units": 17}
+    monkeypatch.setattr(accounting, "binding", replace(accounting.binding, limits=limits))
+    assert not ledger.effect_message_handoff_current(*original)
+    assert sql(
+        ledger,
+        "SELECT source_id, fixture_unknown, revision FROM effect_charges WHERE kind='effect'",
+    ) == [(item.admission.attempt_id, 16, 1)]

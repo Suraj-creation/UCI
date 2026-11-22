@@ -6,6 +6,7 @@ import {
   acceptEffectView,
   parentMatches,
   reviewCurrent,
+  workCostRefusalKeys,
   type EffectCommand,
   type EffectDetail,
   type EffectsView,
@@ -28,7 +29,8 @@ const refusalNotices = {
   occurrence_notice_requires_original: 'noticeRequiresOriginal',
 } as const
 type RefusalNotice = typeof refusalNotices[keyof typeof refusalNotices]
-type Notice = 'applied' | 'rejected' | RefusalNotice | 'unknown' | 'storageFailed'
+type CostNotice = typeof workCostRefusalKeys[keyof typeof workCostRefusalKeys]
+type Notice = 'applied' | 'rejected' | RefusalNotice | CostNotice | 'unknown' | 'storageFailed'
 export function isDraftRefusal(notice: Notice | null): notice is RefusalNotice {
   return notice !== null && Object.values(refusalNotices).some(value => value === notice)
 }
@@ -275,7 +277,10 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
       const reason = result?.reason ?? (reply.kind === 'not_applied' ? reply.code : null)
       const refusal = reason && Object.hasOwn(refusalNotices, reason)
         ? refusalNotices[reason as keyof typeof refusalNotices] : null
-      setNotice(result?.outcome === 'applied' ? 'applied' : refusal || 'rejected')
+      const costRefusal = reason && result?.operation === 'approve' &&
+        Object.hasOwn(workCostRefusalKeys, reason)
+        ? workCostRefusalKeys[reason as keyof typeof workCostRefusalKeys] : null
+      setNotice(result?.outcome === 'applied' ? 'applied' : refusal || costRefusal || 'rejected')
       if (reply.kind === 'result' && reply.result.intent_id)
         setSelection({ key, id: reply.result.intent_id, actionId: null, approvalId: null })
       shown.current = { ...shown.current, stale: true }

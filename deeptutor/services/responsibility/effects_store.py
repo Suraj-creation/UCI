@@ -32,6 +32,7 @@ from .effects_models import (
     EffectCommandEnvelope,
     EffectCommandResult,
     EffectDetail,
+    EffectMeterAmount,
     EffectPreparationEnvelope,
     EffectPreparationOutcome,
     EffectPreparationResult,
@@ -42,6 +43,7 @@ from .effects_models import (
     PermissionView,
     ProviderFact,
     ReceiverState,
+    TestMessageCost,
 )
 from .handoff_models import HandoffParentCut
 from .inbox_models import InboxDecision, InboxReconciliation
@@ -430,6 +432,20 @@ class EffectStore:
             (rows[0][0], None)
             if len(rows) == 1
             else (None, "payer_unresolved" if not rows else "payer_ambiguous")
+        )
+
+    def _dispatch_refusal(self, key, payer):
+        if not self.receiver_state().initialized:
+            return "receiver_unavailable"
+        attempts, nbytes, units, slots = self.accounting.bounds("effect")
+        return self._operational_refusal(extra_bytes=8192, extra_rows=6) or self.accounting.refusal(
+            key,
+            payer,
+            attempts=attempts,
+            nbytes=nbytes,
+            fixture_units=units,
+            slots=slots,
+            provider=True,
         )
 
     @staticmethod
@@ -897,6 +913,11 @@ class EffectStore:
             authority, key, record, action, approval, permission, context=command.review_context
         ):
             return dict(reason="review_context_required")
+        if command.operation == "approve" and permission["operation"] == "message.send":
+            payer, unresolved = self._payer(key[0])
+            refusal = unresolved or self._dispatch_refusal(key, payer)
+            if refusal:
+                return dict(reason=refusal)
         status = "approved" if command.operation == "approve" else "rejected"
         self._run(
             "UPDATE effect_approvals SET status=?,session_hash=?,context_hash=?,expires_at=?,decided_at=?,review_revision=review_revision+1 WHERE approval_id=?",
@@ -1591,7 +1612,7 @@ class EffectStore:
             return ()
         # Session witnesses are rechecked by the owner. SQL is canonical
         # discovery only and includes combined resource eligibility before LIMIT.
-        capacity, args = self.accounting.planning_predicate("i")
+        capacity, args = self.accounting.forward_predicate("i", self.accounting.bounds("effect"))
         return tuple(
             tuple(r)
             for r in self._run(
@@ -1632,14 +1653,8 @@ class EffectStore:
             authority, key, record, action, approval, permission, approved=True
         ):
             return None
-        if not self.receiver_state().initialized or self._operational_refusal(
-            extra_bytes=8192, extra_rows=6
-        ):
-            return None
         payer, unresolved = self._payer(key[0])
-        if unresolved or self.accounting.refusal(
-            key, payer, attempts=1, nbytes=278528, fixture_units=16, slots=1, provider=True
-        ):
+        if unresolved or self._dispatch_refusal(key, payer):
             return None
         stamp = self._now()
         attempt_id, operation_id, charge_id = self._uuid(), self._uuid(), self._uuid()
@@ -1710,6 +1725,7 @@ class EffectStore:
         action = self.action(intent, admission.action_id)
         approval = self.approval(admission.action_id)
         attempt = self._one("effect_attempts", ATTEMPT, "attempt_id=?", (admission.attempt_id,))
+        payer, unresolved = self._payer(key[0])
         return (
             action is not None
             and approval is not None
@@ -1727,6 +1743,14 @@ class EffectStore:
             and self._admission_value(attempt, action) == admission
             and self._forward_refusal(record, permission) is None
             and self._message_current(key, record, intent, permission, action)
+            and not unresolved
+            and self.accounting.dispatch_charge_current(
+                admission.charge_id,
+                key=key,
+                payer=payer,
+                permission=permission["permission_id"],
+                attempt=admission.attempt_id,
+            )
         )
 
     def record_evidence(self, fact, *, lookup_id=None, local=False):
@@ -1969,6 +1993,57 @@ class EffectStore:
         return (not is_linked and is_generated_notice(payload)) or outbound_content_refusal(
             payload
         ) is not None
+
+    def message_cost(self, actor, detail):
+        if detail.permission.operation != "message.send" or detail.historical:
+            return None
+        if detail.approval is None or (
+            detail.attempt is None
+            and (detail.action is None or detail.approval.status not in ("pending", "approved"))
+        ):
+            return None
+        key = (actor.principal_id, actor.workspace_id, detail.responsibility_id)
+        attempts, nbytes, units, slots = self.accounting.bounds("effect")
+        attempt_id, amounts, refusal = None, {}, None
+        deadline = detail.approval.expires_at
+        if detail.attempt is not None:
+            attempt_id = detail.attempt.attempt_id
+            attempt = self._one("effect_attempts", ATTEMPT, "attempt_id=?", (attempt_id,))
+            deadline = attempt["acceptance_expires_at"]
+            amounts = self.accounting.charge(attempt["charge_id"])
+            attempts, nbytes, units, slots = (
+                amounts[f"reserved_{name}"]
+                for name in ("attempts", "bytes", "fixture_units", "slots")
+            )
+        else:
+            intent = self.intent(key, detail.intent.intent_id)
+            if not self._forward_refusal(self.parent(key), self.permission(intent)):
+                payer, unresolved = self._payer(key[0])
+                refusal = unresolved or self._dispatch_refusal(key, payer)
+
+        def meter(prefix, limit):
+            return EffectMeterAmount(
+                limit=str(limit),
+                counted=str(amounts.get(f"{prefix}_consumed", 0)),
+                reserved=str(amounts.get(f"{prefix}_reserved", 0)),
+                held=str(amounts.get(f"{prefix}_unknown", 0)),
+            )
+
+        parent = self.accounting.parent(key)
+        return TestMessageCost(
+            meter="test_message_v1",
+            pricing="unavailable",
+            deadline=deadline,
+            attempt_id=attempt_id,
+            attempt_limit=str(attempts),
+            slot_limit=str(slots),
+            accounted_bytes=meter("bytes", nbytes),
+            test_units=meter("fixture", units),
+            protected_recovery=str(
+                max(0, parent["fixture_units_recovery_reserve"] - parent["fixture_recovery"])
+            ),
+            refusal=refusal,
+        )
 
     def decision_availability(self, actor, detail):
         if detail.historical or detail.approval is None:

@@ -393,6 +393,30 @@ def test_openapi_existing_paths_and_components_unchanged():
         assert canonical_digest(document) == BASELINE_OPENAPI
 
 
+def test_effect_cost_is_opt_in_and_additive_to_existing_exact_review():
+    document = rendered_openapi()
+    route = document["paths"]["/api/responsibilities/v1/responsibilities/{id}/effects/{intent_id}"]
+    operation = route["get"]
+    parameters = {p["name"]: p for p in operation["parameters"]}
+    for name in ("include_decision", "include_cost"):
+        assert parameters[name]["in"] == "query"
+        assert parameters[name]["required"] is False
+        assert parameters[name]["schema"]["default"] is False
+    result = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert [arm["$ref"].rsplit("/", 1)[1] for arm in result["anyOf"]] == [
+        "EffectDetailWithCost",
+        "EffectDetailWithDecision",
+        "EffectDetail",
+    ]
+
+    schemas = document["components"]["schemas"]
+    fields = schemas["EffectDetailWithCost"]["properties"]
+    old_fields = schemas["EffectDetailWithDecision"]["properties"]
+    assert "work_cost" not in schemas["EffectDetail"]["properties"]
+    assert {name: value for name, value in fields.items() if name != "work_cost"} == old_fields
+    assert fields["work_cost"] == {"$ref": "#/components/schemas/TestMessageCost"}
+
+
 def test_protocol_document_schema_unchanged():
     from deeptutor.api.contracts.responsibility_protocol import ResponsibilityProtocolDocument
 

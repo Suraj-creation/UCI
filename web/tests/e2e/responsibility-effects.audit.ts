@@ -5,7 +5,8 @@ import { createServer } from 'node:http'
 import path from 'node:path'
 import type {
   SchemaCommandEnvelope, SchemaCommandResult, SchemaEffectCommandEnvelope,
-  SchemaEffectCommandResult, SchemaEffectDetail, SchemaResponsibilityDetail,
+  SchemaCombinedAccountingView, SchemaEffectCommandResult, SchemaEffectDetail,
+  SchemaEffectDetailWithCost, SchemaResponsibilityDetail,
 } from '../../contracts/generated/api'
 
 // One real-backend scenario per Desktop Chrome / Pixel 7 project. Preparation
@@ -78,10 +79,18 @@ test('exact test review survives lost completion and restart without resending',
   const arm = (name: string, value = '') => writeFileSync(flag(name), value, { flag: 'wx' })
   const effects = page.getByRole('region', { name: 'Test actions', exact: true })
   const review = effects.getByRole('article', { name: 'Exact action review', exact: true })
+  const cost = review.getByRole('region', { name: 'Test message limits and usage', exact: true })
+  const accounting = page.getByRole('region', { name: 'Usage and limits (test exercise)', exact: true })
+  const messageUnits = cost.getByRole('heading', { name: 'Test units', exact: true }).locator('..')
+  const amount = (group: Locator, label: string) =>
+    group.getByText(label, { exact: true }).locator('..').locator('dd')
+  const totalTestUnits = accounting.getByRole('group', { name: 'Combined usage totals' })
+    .getByRole('article', { name: 'Test units', exact: true })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const effectPosts: SchemaEffectCommandEnvelope[] = []
   const parentPosts: SchemaCommandEnvelope[] = []
   const parentReads = new Map<string, Response[]>()
+  const parentDetailUnavailable = new Map<string, Response>()
   const readNetwork: { kind: string; event: string; at: number; status?: number; attempt?: number;
     delay_ms?: number; code?: string; outcome?: string }[] = []
   let storeEpoch: string | null = null
@@ -162,6 +171,9 @@ test('exact test review survives lost completion and restart without resending',
     if (kind && response.request().method() === 'GET' && readNetwork.length < 400) {
       readNetwork.push({ kind, event: 'response', status: response.status(), at: Date.now() })
     }
+    if (kind === 'parent_detail' && response.request().method() === 'GET' && response.status() === 503) {
+      parentDetailUnavailable.set(url.pathname.split('/').at(-1)!, response)
+    }
     if (url.pathname.startsWith(prefix + '/commands/') && response.request().method() === 'GET') {
       const id = url.pathname.split('/').at(-1)!
       parentReads.set(id, [...(parentReads.get(id) ?? []), response])
@@ -203,6 +215,9 @@ test('exact test review survives lost completion and restart without resending',
   }
   const parentDetail = (id: string) => read<SchemaResponsibilityDetail>(api, scoped('responsibilities/' + id))
   const detail = (id: string, intent: string) => read<SchemaEffectDetail>(api, scoped(`responsibilities/${id}/effects/${intent}`))
+  const readCost = (id: string, intent: string) => read<SchemaEffectDetailWithCost>(
+    api, scoped(`responsibilities/${id}/effects/${intent}`) + '&include_decision=true&include_cost=true'
+  )
   const receiver = async (): Promise<ReceiverState> => {
     for (let number = 0; ; number++) {
       try { return JSON.parse(readFileSync(flag('effects-receiver-state.json'), 'utf8')) as ReceiverState }
@@ -397,13 +412,32 @@ test('exact test review survives lost completion and restart without resending',
     const heading = page.getByRole('heading', { name: label, exact: true })
     const entry = page.getByRole('link', { name: 'View ' + label, exact: true })
     const selected = () => new URL(page.url()).searchParams.get('responsibility') === result.record!.responsibility_id
-    await expect(heading.or(entry).first()).toBeVisible()
-    if (!(await heading.isVisible()) && !selected()) {
+    const retryLoad = page.getByRole('region', { name: 'Current scope', exact: true })
+      .getByRole('button', { name: 'Retry loading', exact: true })
+    await expect(heading.or(entry).or(retryLoad).first()).toBeVisible()
+    if (!(await heading.isVisible()) && !selected() && !(await retryLoad.isVisible())) {
       // The matching receipt can navigate while the old list is still visible.
       // On narrow screens the detail then replaces the list entry.
       await entry.click({ timeout: 5_000 }).catch((error: Error) => {
         if (error.name !== 'TimeoutError' || !selected()) throw error
       })
+    }
+    await expect(heading.or(retryLoad).first()).toBeVisible()
+    if (await retryLoad.isVisible()) {
+      const before = { effects: effectPosts.length, parent: parentPosts.length }
+      const id = result.record!.responsibility_id
+      const failedRead = parentDetailUnavailable.get(id)
+      if (!failedRead) throw new Error('Missing native transient detail response for the accepted parent')
+      const proof = await failedRead.json()
+      expect(proof.protocol_version).toBe('1.0')
+      expect(transientReads).toContain(proof.error.code)
+      expect(['unknown', 'not_applied']).toContain(proof.error.outcome)
+      expect((await parentDetail(id)).record).toMatchObject(result.record!)
+      await retryLoad.click()
+      await expect(heading).toBeVisible()
+      expect(effectPosts).toHaveLength(before.effects)
+      expect(parentPosts).toHaveLength(before.parent)
+      log('read-only accepted-parent detail recovery', { code: proof.error.code })
     }
     await expect(heading).toBeVisible()
     await expect(effects.getByRole('button', { name: 'Prepare a test action', exact: true })).toBeEnabled()
@@ -659,6 +693,13 @@ test('exact test review survives lost completion and restart without resending',
     await capture('exact-message-context', fact('Native account'))
     await capture('exact-message-review')
     const messageViewport = page.viewportSize()!
+    const inspection = { effects: effectPosts.length, parent: parentPosts.length }
+    const quote = (await readCost(messageParent, messageIntent)).work_cost
+    expect(quote).toMatchObject({
+      pricing: 'unavailable', attempt_id: null, refusal: null, protected_recovery: '8',
+      accounted_bytes: { limit: '278528', counted: '0', reserved: '0', held: '0' },
+      test_units: { limit: '16', counted: '0', reserved: '0', held: '0' },
+    })
     for (const width of mobile ? [messageViewport.width] : [1440, 820, 360]) {
       await page.setViewportSize({ width, height: messageViewport.height })
       await expect.poll(() => review.getByTestId('effect-full-content').textContent()).toBe(body)
@@ -666,7 +707,19 @@ test('exact test review survives lost completion and restart without resending',
       await approveButton.focus()
       await expect(approveButton).toBeFocused()
       expect(await review.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+      await expect(cost.getByText('Pricing is unavailable for this local test.')).toBeVisible()
+      await expect(cost.getByText('278,528', { exact: true })).toBeVisible()
+      await expect(amount(messageUnits, 'Maximum')).toHaveText('16')
+      await expect(amount(cost, 'Test units protected for recovery')).toHaveText('8')
+      await expect(amount(totalTestUnits, 'Unspent and unheld recovery protection')).toHaveText('8')
+      expect(await cost.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+      expect(await accounting.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+      await capture('h4-review-' + width, cost)
+      await capture('h4-accounting-' + width, totalTestUnits)
     }
+    expect(effectPosts).toHaveLength(inspection.effects)
+    expect(parentPosts).toHaveLength(inspection.parent)
+    log('H4 pre-approval quote and parent accounting', { quote, inspection })
     await page.setViewportSize(messageViewport)
     log('N4-APR01/UI01 exact full review', { account: account.uid, workspace: ws, action: message.action, approval: message.approval })
     await test.step('Inbox opens the exact current review in the authorized workspace without deciding', async () => {
@@ -705,6 +758,12 @@ test('exact test review survives lost completion and restart without resending',
     ])
     const unknown = await detail(messageParent, messageIntent)
     expect(unknown.attempt).toMatchObject({ outcome: 'unknown', usage_state: 'unknown', stop_state: 'unknown', possible_invocations: 1 })
+    const heldCost = (await readCost(messageParent, messageIntent)).work_cost
+    expect(heldCost.attempt_id).toBe(unknown.attempt!.attempt_id)
+    expect(heldCost.test_units.held).toBe('16')
+    await expect(amount(messageUnits, 'Held, unconfirmed')).toHaveText('16')
+    await expect(amount(totalTestUnits, 'Uncertain')).toHaveText('16')
+    await capture('h4-held-test-message', cost)
     await capture('lost-completion-unknown', effects.getByRole('region', { name: 'Original test operation outcome', exact: true }))
     const before = await read<{ pid: number }>(api, '/api/evaluation-instance')
     const posts = effectPosts.length
@@ -717,6 +776,7 @@ test('exact test review survives lost completion and restart without resending',
     expect(effectPosts).toHaveLength(posts)
     const restarted = await detail(messageParent, messageIntent)
     expect(restarted.attempt).toEqual(unknown.attempt)
+    expect((await readCost(messageParent, messageIntent)).work_cost).toEqual(heldCost)
     await page.getByRole('link', { name: 'Inbox', exact: true }).click()
     const inbox = page.getByRole('region', { name: 'Inbox', exact: true })
     await inbox.getByRole('button', { name: 'Needs reconciliation', exact: true }).click()
@@ -748,6 +808,21 @@ test('exact test review survives lost completion and restart without resending',
     const confirmed = await detail(messageParent, messageIntent)
     expect(confirmed.attempt).toMatchObject({ attempt_id: unknown.attempt!.attempt_id, outcome: 'succeeded', observed_invocations: 1, committed_effects: 1 })
     expect(confirmed.lookups).toHaveLength(1)
+    const settledCost = (await readCost(messageParent, messageIntent)).work_cost
+    expect(settledCost).toMatchObject({
+      attempt_id: heldCost.attempt_id, protected_recovery: '7',
+      test_units: { counted: '1', held: '0', reserved: '0' },
+    })
+    expect(Number(settledCost.accounted_bytes.counted)).toBeGreaterThan(0)
+    await expect(amount(messageUnits, 'Confirmed')).toHaveText('1')
+    await expect(amount(messageUnits, 'Held, unconfirmed')).toHaveText('0')
+    const combined = await read<SchemaCombinedAccountingView>(
+      api, scoped(`responsibilities/${messageParent}/accounting`)
+    )
+    expect(combined.attribution.find(source => source.source === 'effect')?.units
+      .find(unit => unit.unit === 'bytes')?.consumed).toBe(settledCost.accounted_bytes.counted)
+    expect(combined.units.find(unit => unit.unit === 'fixture_units')?.recovery_remaining).toBe('7')
+    log('H4 original usage and protected recovery settlement', { heldCost, settledCost })
     expect(await read(api, scoped(`responsibilities/${messageParent}/effect-commands/${approved.command_id}`))).toEqual(approved)
     expect(await read(api, scoped(`responsibilities/${messageParent}/effect-commands/${checked.command_id}`))).toEqual(checked)
     expect((await receiver()).operations.filter(item => item.action_id === message.action!.action_id)).toEqual([
@@ -826,6 +901,13 @@ test('exact test review survives lost completion and restart without resending',
       renewed: renewed.approval, staleStatus: stale.status(), failed: failed.attempt, historicalReadsDoNotPost: true })
     await capture('document-precondition-refused', effects.getByRole('region', { name: 'Original test operation outcome', exact: true }))
 
+    const wrongWorkspaceCost = new URL(scoped(`responsibilities/${messageParent}/effects/${messageIntent}`), baseURL!)
+    wrongWorkspaceCost.searchParams.set('dt_workspace', fixture.workspaces[1])
+    wrongWorkspaceCost.searchParams.set('include_decision', 'true')
+    wrongWorkspaceCost.searchParams.set('include_cost', 'true')
+    const foreignWorkspace = await api.get(wrongWorkspaceCost.href, { maxRedirects: 0 })
+    expect([403, 404]).toContain(foreignWorkspace.status())
+    expect(await foreignWorkspace.text()).not.toContain('work_cost')
     const bob = await playwright.request.newContext({ baseURL })
     try {
       expect((await bob.post('/api/auth/login', { data: { username: fixture.bob.username, password: fixture.bob.password } })).status()).toBe(200)
@@ -834,7 +916,9 @@ test('exact test review survives lost completion and restart without resending',
       historical.searchParams.set('approval_id', old.approval!.approval_id)
       const deniedUrls = [`responsibilities/${messageParent}/effects`, `responsibilities/${messageParent}/effects/${messageIntent}`,
         `responsibilities/${messageParent}/effect-commands/${approved.command_id}`].map(scoped)
-      for (const url of [...deniedUrls, historical.href]) {
+      const deniedCost = scoped(`responsibilities/${messageParent}/effects/${messageIntent}`)
+        + '&include_decision=true&include_cost=true'
+      for (const url of [...deniedUrls, deniedCost, historical.href]) {
         const response = await bob.get(url, { maxRedirects: 0 })
         expect([403, 404]).toContain(response.status())
         expect(await response.text()).not.toContain(messageParent)

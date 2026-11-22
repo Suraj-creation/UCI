@@ -251,6 +251,12 @@ forward boundary refuses redelivery of the same identity. A separate guarded
 lookup can return retained signed evidence. An invocation without that
 evidence stays unknown. [G3 design and evidence](../../egm/persistent-personal-agent/coworker-programme/SINGLE_DISPATCH_OWNER.md)
 
+### H4 test-message reservation and settlement
+
+The exact native test-message review projects the current dispatch bounds or the original attempt's charge from the same owner read cut. Approve checks capacity, while only admission atomically consumes the approval and reserves the pinned dispatch budget across the parent and payer. Discovery uses dispatch bounds even when the planner's limits differ. At final handoff the owner rechecks the current binding and confirms the original forward charge's parent, permission, payer, attempt source, bounds and initial held state. The original receipt, stored expiry, canonical payload and receiver identity continue to govern that same handoff.
+
+The qualified local measurement is exact bytes for the accounted fixture framing and one test unit on final invocation evidence. No billing currency or pricing is available. A missing reply leaves exposure held, and an original lookup uses protected recovery. The existing qualified effects binding activates the meter projection without a store schema or journal change. See the [H4 design](../../egm/persistent-personal-agent/coworker-programme/WORK_COST.md).
+
 ## Level 7 governed memory
 
 The fresh evaluation profile can pin `data/system/aven-memory/memory.json` to its N6 occurrence binding. The native owner rechecks that binding and the lifetime lock on replacement. SQLite level 7 appends the review, approved-version, disposition and artifact-withdrawal records. Scope, parent ledger and native owner epoch validation precede every operation. The worker listener has no memory mutation or inspection-cut command.

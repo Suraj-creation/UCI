@@ -129,6 +129,8 @@ original recovery to the responsibility owner.
 
 **Evidence.** Simultaneous claims share one ceiling. Replay settles once. An ambiguous provider response holds usage. Verify each provider's units with an approved ceiling.
 
+[The scoped H4 design and acceptance matrix](WORK_COST.md) qualify the native test-message meter first.
+
 ### 09 · G9 · Trace access, retention and deletion
 
 **Experience.** Distinguish source access, AVEN's stored copy, a derived fact, an already downloaded file and an external copy. Show what removal is confirmed and where another action remains necessary.

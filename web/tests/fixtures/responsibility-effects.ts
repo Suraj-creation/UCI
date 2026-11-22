@@ -303,3 +303,16 @@ export function planningHeldView() {
     })),
   })
 }
+
+export const testMessageCost = {
+  meter: 'test_message_v1',
+  pricing: 'unavailable',
+  deadline: '2026-11-16T10:03:00Z',
+  attempt_id: null,
+  attempt_limit: '1',
+  slot_limit: '1',
+  accounted_bytes: { limit: '278528', counted: '0', reserved: '0', held: '0' },
+  test_units: { limit: '16', counted: '0', reserved: '0', held: '0' },
+  protected_recovery: '8',
+  refusal: 'payer_open_attempts_in_use',
+} as const

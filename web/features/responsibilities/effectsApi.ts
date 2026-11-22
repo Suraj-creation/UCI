@@ -53,7 +53,7 @@ export async function readEffectDetail(
   signal?: AbortSignal,
   selection: EffectSelection = {}
 ) {
-  const query = new URLSearchParams({ include_decision: 'true' })
+  const query = new URLSearchParams({ include_decision: 'true', include_cost: 'true' })
   if (selection.actionId) query.set('action_id', selection.actionId)
   if (selection.approvalId) query.set('approval_id', selection.approvalId)
   const detail = await get(

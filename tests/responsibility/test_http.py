@@ -586,3 +586,16 @@ async def test_reviewed_context_checked_against_authenticated_native_store(surfa
     )
     assert native_cut == (await c.get("snapshot")).json()
     assert (await c.get(path, headers={**surface.headers[0], **reviewed})).json() == original
+
+
+@pytest.mark.asyncio
+async def test_test_message_cost_opt_in_keeps_tracking_store_unsupported(surface):
+    response = await surface.client.post("commands", json=admit().model_dump(mode="json"))
+    assert response.status_code == 200, response.text
+    record = response.json()["record"]
+    path = f"responsibilities/{record['responsibility_id']}/effects/{uuid4()}"
+    for query in ("", "?include_decision=true&include_cost=true"):
+        assert (
+            error(await surface.client.get(path + query), 404, "not_applied")
+            == "effects_unsupported"
+        )

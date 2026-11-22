@@ -181,6 +181,12 @@ the original preparation envelope can be retried only with a matching current
 binding. Manual entry of the generated notice format directs the learner to
 the linked result notice. [G3 design and evidence](../egm/persistent-personal-agent/coworker-programme/SINGLE_DISPATCH_OWNER.md)
 
+### H4 test-message limits and usage
+
+The exact native test-message review shows maximum attempts, execution slots, accounted bytes and test units, the dispatch deadline, and the parent's protected recovery. Confirmed, reserved, and unconfirmed held amounts appear independently. Partial or conflicting reports display the amount counted from reports alongside the attempt's usage state. Pricing is explicitly unavailable. A fresh capacity refusal disables approval and identifies the blocked unit or owner condition. A changed-capacity rejection preserves and explains the original receipt. Work Accounting continues to expose the selected parent's totals and retained attribution.
+
+The browser opts into the cost projection on the existing scoped GET and validates the closed shape, original attempt identity, and review deadline. Older responses remain readable. Resizing, focus and inspection issue no commands. See the [H4 design and evidence](../egm/persistent-personal-agent/coworker-programme/WORK_COST.md).
+
 ## Governed memory on a selected responsibility
 
 `MemorySection.tsx` renders the level-7 review queue, history, scoped recall and retained artifact pages. A proposal starts with owner-entered plain text or an owner-selected U2 artifact version and optional occurrence notice. The owner approves or rejects the separate server-rendered review. Corrections preserve the previous expiry until the owner changes it and create a subsequent review. Deleting the memory series and withdrawing version access use the shared confirmation dialog.

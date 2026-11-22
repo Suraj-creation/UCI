@@ -75,7 +75,7 @@ def paths(record, intent_id=None):
     return path + "/effects" + ("/" + intent_id if intent_id else ""), path + "/effect-commands"
 
 
-async def prepared(surface, *, operation="message.send", record=None):
+async def prepared(surface, *, operation="message.send", record=None, worker=None):
     c = surface.client
     if record is None:
         admitted = await c.post("commands", json=admit().model_dump(mode="json"))
@@ -116,7 +116,7 @@ async def prepared(surface, *, operation="message.send", record=None):
     )
     assert requested.status_code == 200, requested.text
     intent_id = requested.json()["intent_id"]
-    worker = await hello(surface.owner)
+    worker = worker or await hello(surface.owner)
     claimed = await surface.owner.worker_effect_command(
         worker, EffectPreparationEnvelope(**command("claim", intent_id=intent_id, generation=1))
     )
@@ -472,16 +472,21 @@ async def test_unknown_adapter_cannot_borrow_an_exact_approval(surface, tmp_path
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("after_invocation", [False, True], ids=["before-call", "after-call"])
-async def test_registration_change_at_receiver_cut_keeps_original_receipt(
-    surface, tmp_path, monkeypatch, after_invocation
+@pytest.mark.parametrize(
+    ("after_invocation", "meter_change"),
+    [(False, False), (True, False), (False, True)],
+    ids=["before-call", "after-call", "meter-pin"],
+)
+async def test_binding_change_at_receiver_cut_keeps_original_receipt(
+    surface, tmp_path, monkeypatch, after_invocation, meter_change
 ):
     from deeptutor.services.responsibility.config import registration_path
+    from deeptutor.services.responsibility.effects_config import effects_path
 
     record, detail, path, command_path = await prepared(surface)
     runtime = surface.owner._effects_runtime
-    registration = registration_path(tmp_path)
-    original = registration.read_bytes()
+    binding_path = effects_path(tmp_path) if meter_change else registration_path(tmp_path)
+    original = binding_path.read_bytes()
     accept = runtime.receiver._accept
     append = runtime.receiver._append
     cut_reached = Event()
@@ -489,18 +494,25 @@ async def test_registration_change_at_receiver_cut_keeps_original_receipt(
     def append_and_withdraw(value, **kwargs):
         result = append(value, **kwargs)
         if after_invocation and value["kind"] == "invocation":
-            registration.write_bytes(b"{}")
+            binding_path.write_bytes(b"{}")
             cut_reached.set()
         return result
 
     def accept_with_changed_registration(admission, validate):
         try:
             if not after_invocation:
-                registration.write_bytes(b"{}")
+                binding_path.write_bytes(
+                    original.replace(
+                        b'"dispatch_fixture_units": 16', b'"dispatch_fixture_units": 17'
+                    )
+                    if meter_change
+                    else b"{}"
+                )
+                assert binding_path.read_bytes() != original
                 cut_reached.set()
             return accept(admission, validate)
         finally:
-            registration.write_bytes(original)
+            binding_path.write_bytes(original)
 
     monkeypatch.setattr(runtime.receiver, "_append", append_and_withdraw)
     monkeypatch.setattr(runtime.receiver, "_accept", accept_with_changed_registration)
@@ -510,7 +522,7 @@ async def test_registration_change_at_receiver_cut_keeps_original_receipt(
     assert approved.status_code == 200, approved.text
     final = await eventually(
         c,
-        path + "?include_decision=true",
+        path + "?include_decision=true&include_cost=true",
         lambda value: value["attempt"] and value["attempt"]["outcome"] == "failed",
     )
     assert cut_reached.is_set()
@@ -518,6 +530,8 @@ async def test_registration_change_at_receiver_cut_keeps_original_receipt(
     assert final["attempt"]["committed_effects"] == 0
     assert final["attempt"]["usage_state"] == "final"
     assert final["attempt"]["stop_state"] == "stopped"
+    assert final["work_cost"]["test_units"]["counted"] == str(int(after_invocation))
+    assert final["work_cost"]["test_units"]["held"] == "0"
     assert final["decision_availability"] == (
         "unavailable" if after_invocation else "blocked_before_invocation"
     )
@@ -1128,7 +1142,7 @@ async def test_final_outbound_cut_preserves_original_call_and_receipt(surface, m
     monkeypatch.setattr(receiver, "_append", changed_append)
     approval = approve(record, first)
     response = await c.post(commands, json=approval)
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
     final = await eventually(
         c,
         path + "?include_decision=true",
@@ -1230,3 +1244,199 @@ async def test_newly_disallowed_saved_text_is_withheld_but_current_revision_can_
     assert withheld_history.status_code == 200 and denied_body not in withheld_history.text
     assert withheld_history.json()["historical"] and withheld_history.json()["action"] is None
     assert not surface.owner._effects_runtime.receiver._operations
+
+
+@pytest.mark.asyncio
+async def test_test_message_quote_settles_to_original_native_evidence(surface):
+    record, legacy, path, commands = await prepared(surface)
+    client = surface.client
+    query = "?include_decision=true&include_cost=true"
+    assert "work_cost" not in legacy
+    assert "work_cost" not in (await client.get(path + "?include_decision=true")).json()
+    preview = (await client.get(path + query)).json()
+    cost = preview["work_cost"]
+    assert cost == {
+        "meter": "test_message_v1",
+        "pricing": "unavailable",
+        "deadline": cost["deadline"],
+        "attempt_id": None,
+        "attempt_limit": "1",
+        "slot_limit": "1",
+        "accounted_bytes": {"limit": "278528", "counted": "0", "reserved": "0", "held": "0"},
+        "test_units": {"limit": "16", "counted": "0", "reserved": "0", "held": "0"},
+        "protected_recovery": "8",
+        "refusal": None,
+    }
+    assert datetime.fromisoformat(cost["deadline"]) <= datetime.fromisoformat(
+        preview["approval"]["expires_at"]
+    )
+    envelope = approve(record, preview)
+    accepted = await client.post(commands, json=envelope)
+    assert accepted.status_code == 200
+    final = await eventually(
+        client, path + query, lambda d: d["attempt"] and d["attempt"]["usage_state"] == "final"
+    )
+    receiver = surface.owner._effects_runtime.receiver
+    operation = next(iter(receiver._operations.values()))
+    fact = operation["fact"]
+    charge = final["work_cost"]
+    assert charge["attempt_id"] == fact.attempt_id == final["attempt"]["attempt_id"]
+    assert charge["deadline"] == cost["deadline"]
+    assert charge["accounted_bytes"] == {
+        "limit": "278528",
+        "counted": str(fact.byte_count),
+        "reserved": "0",
+        "held": "0",
+    }
+    assert int(charge["accounted_bytes"]["counted"]) > 0
+    assert charge["test_units"] == {"limit": "16", "counted": "1", "reserved": "0", "held": "0"}
+    assert (await client.post(commands, json=envelope)).headers[
+        "x-responsibility-duplicate"
+    ] == "true"
+    assert (await client.get(path + query)).json()["work_cost"] == charge
+
+
+@pytest.mark.asyncio
+async def test_test_message_quote_explains_shared_hold_and_survives_restart(surface):
+    worker = await hello(surface.owner)
+    a, first, first_path, first_commands = await prepared(surface, worker=worker)
+    b, second, second_path, second_commands = await prepared(surface, worker=worker)
+    client = surface.client
+    query = "?include_decision=true&include_cost=true"
+    surface.owner._effects_runtime.receiver.scenario = "lost_result"
+    assert (await client.post(first_commands, json=approve(a, first))).status_code == 200
+    unknown = await eventually(client, first_path + query, lambda d: d["attempt"] is not None)
+    held = unknown["work_cost"]
+    assert held["attempt_id"] == unknown["attempt"]["attempt_id"]
+    assert held["test_units"] == {"limit": "16", "counted": "0", "reserved": "0", "held": "16"}
+    assert held["accounted_bytes"]["held"] == "278528"
+    blocked = (await client.get(second_path + query)).json()
+    assert blocked["work_cost"]["refusal"] == "payer_open_attempts_in_use"
+    assert blocked["work_cost"]["attempt_id"] is None
+    assert held["attempt_id"] not in json.dumps(blocked["work_cost"])
+    assert "p_shared" not in json.dumps(blocked["work_cost"])
+    envelope = approve(b, second)
+    refused = await client.post(second_commands, json=envelope)
+    assert refused.status_code == 409
+    assert refused.json()["reason"] == "payer_open_attempts_in_use"
+    assert (
+        await client.get(second_commands + "/" + envelope["command_id"])
+    ).json() == refused.json()
+    assert (await client.get(first_path + query, headers=surface.headers[1])).status_code == 404
+
+    await surface.restart()
+    restored = (await client.get(first_path + query)).json()
+    assert restored["work_cost"] == held
+    lookup = command(
+        "lookup",
+        intent_id=first["intent"]["intent_id"],
+        action_id=first["action"]["action_id"],
+        **cut(a),
+    )
+    assert (await client.post(first_commands, json=lookup)).status_code == 200
+    final = await eventually(
+        client, first_path + query, lambda d: d["attempt"]["usage_state"] == "final"
+    )
+    assert final["work_cost"]["attempt_id"] == held["attempt_id"]
+    assert final["work_cost"]["test_units"]["counted"] == "1"
+    assert final["work_cost"]["protected_recovery"] == "7"
+    assert (await client.get(second_path + query)).json()["work_cost"]["refusal"] is None
+    assert (await client.post(second_commands, json=envelope)).json()[
+        "reason"
+    ] == "payer_open_attempts_in_use"
+    assert len(surface.owner._effects_runtime.receiver._operations) == 1
+
+
+@pytest.mark.asyncio
+async def test_concurrent_message_approvals_share_one_dispatch_reservation(surface):
+    worker = await hello(surface.owner)
+    first = await prepared(surface, worker=worker)
+    second = await prepared(surface, worker=worker)
+    client = surface.client
+    query = "?include_decision=true&include_cost=true"
+    receiver = surface.owner._effects_runtime.receiver
+    receiver.scenario = "lost_result"
+    receiver_slot = receiver.reserve()
+    try:
+        approvals = await asyncio.gather(
+            *(
+                client.post(commands, json=approve(record, detail))
+                for record, detail, _, commands in (first, second)
+            )
+        )
+        assert [response.status_code for response in approvals] == [200, 200]
+    finally:
+        receiver_slot.close()
+
+    for _ in range(120):
+        states = [(await client.get(path + query)).json() for _, _, path, _ in (first, second)]
+        if any(item.get("attempt") is not None for item in states):
+            break
+        await asyncio.sleep(0.025)
+    else:
+        pytest.fail("neither approved message entered its original attempt")
+    admitted, blocked = sorted(states, key=lambda item: item["attempt"] is None)
+    assert admitted["work_cost"]["test_units"]["held"] == "16"
+    assert blocked["attempt"] is None
+    assert blocked["approval"]["status"] == "approved"
+    assert blocked["work_cost"]["refusal"] == "payer_open_attempts_in_use"
+    assert len(receiver._operations) == 1
+
+
+@pytest.mark.asyncio
+async def test_message_cost_refuses_approval_after_observed_receiver_loss_but_allows_reject(
+    surface,
+):
+    record, _, path, commands = await prepared(surface)
+    client = surface.client
+    query = "?include_decision=true&include_cost=true"
+    before = (await client.get(path + query)).json()
+    assert before["work_cost"]["refusal"] is None
+
+    receiver = surface.owner._effects_runtime.receiver
+    with receiver.path.open("ab") as journal:
+        journal.write(b"unexpected fixture data")
+    assert receiver.reserve() is None
+    assert not receiver.available
+    quote = (await client.get(path + query)).json()
+    assert quote["work_cost"]["refusal"] == "receiver_unavailable"
+    assert quote["approval"]["review_context"] == before["approval"]["review_context"]
+
+    envelope = approve(record, before)
+    refused = await client.post(commands, json=envelope)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["reason"] == "receiver_unavailable"
+    assert (await client.get(commands + "/" + envelope["command_id"])).json() == refused.json()
+
+    decision = command(
+        "reject", **{k: v for k, v in envelope["command"].items() if k != "operation"}
+    )
+    rejected = await client.post(commands, json=decision)
+    assert rejected.status_code == 200, rejected.text
+    final = (await client.get(path + query)).json()
+    assert final["approval"]["status"] == "rejected" and final["attempt"] is None
+    assert not receiver._operations
+
+
+@pytest.mark.asyncio
+async def test_message_quote_reports_exhausted_parent_attempts_before_approval(surface):
+    worker = await hello(surface.owner)
+    record, first, first_path, first_commands = await prepared(surface, worker=worker)
+    await prepared(surface, record=record, worker=worker)
+    client = surface.client
+    accepted = await client.post(first_commands, json=approve(record, first))
+    assert accepted.status_code == 200, accepted.text
+    await eventually(
+        client,
+        first_path,
+        lambda detail: detail["attempt"] and detail["attempt"]["usage_state"] == "final",
+    )
+    _, last, path, commands = await prepared(surface, record=record, worker=worker)
+    quote = (await client.get(path + "?include_decision=true&include_cost=true")).json()[
+        "work_cost"
+    ]
+    assert quote["refusal"] == "parent_attempts_exhausted"
+    assert quote["attempt_id"] is None and quote["protected_recovery"] == "8"
+    refused = await client.post(commands, json=approve(record, last))
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["reason"] == "parent_attempts_exhausted"

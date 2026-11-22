@@ -17,6 +17,7 @@ from .effects_models import (
     CheckedEffectAuthority,
     CheckedNoHandoff,
     EffectCommandEnvelope,
+    EffectDetailWithCost,
     EffectDetailWithDecision,
 )
 from .fake_effect_receiver import FakeEffectReceiver, ReceiverError
@@ -174,12 +175,15 @@ class EffectsOwner:
             parent_control_version=detail.parent.control_version,
         )
 
+    def _receiver_available(self):
+        return self.dispatcher is not None and self.receiver.available
+
     def perform(self, job, actor):
         owner, ledger = self.owner, self.owner._ledger
         rid = job.args[0]
         if job.action == "effect_view":
             result = ledger.effect_view(actor, rid)
-            available = self.dispatcher is not None and self.receiver.available
+            available = self._receiver_available()
             return result.model_copy(
                 update={
                     "provider_available": available,
@@ -190,10 +194,27 @@ class EffectsOwner:
         if job.action == "effect_result":
             return ledger.effect_result(actor, *job.args)
         if job.action == "effect_detail":
-            result, availability = ledger.effect_detail(actor, *job.args, include_availability=True)
+            rid, intent, action_id, approval_id, include_cost = job.args
+            result, availability, cost = ledger.effect_detail(
+                actor,
+                rid,
+                intent,
+                action_id,
+                approval_id,
+                include_availability=True,
+                include_cost=include_cost,
+            )
             if availability == "review_required":
                 with self._session(job.proof, write=False) as session:
                     context = self._context(actor, result, session, self._outbound_revision(result))
+                    if cost is not None:
+                        cost = cost.model_copy(
+                            update={
+                                "deadline": self._expiry(result, session)
+                                .isoformat()
+                                .replace("+00:00", "Z")
+                            }
+                        )
                 if context is None:
                     availability = "unavailable"
                 else:
@@ -204,9 +225,18 @@ class EffectsOwner:
                             )
                         }
                     )
-            return EffectDetailWithDecision(
-                **result.model_dump(), decision_availability=availability
-            )
+            values = result.model_dump()
+            if cost is not None:
+                if (
+                    cost.attempt_id is None
+                    and cost.refusal is None
+                    and not self._receiver_available()
+                ):
+                    cost = cost.model_copy(update={"refusal": "receiver_unavailable"})
+                return EffectDetailWithCost(
+                    **values, decision_availability=availability, work_cost=cost
+                )
+            return EffectDetailWithDecision(**values, decision_availability=availability)
         if job.action != "effect_command":
             raise RuntimeError("unknown effect owner operation")
         envelope = EffectCommandEnvelope.model_validate(job.args[1].model_dump(mode="json"))
@@ -233,7 +263,12 @@ class EffectsOwner:
                             w.proof.principal_id == actor.principal_id
                             for w in self._witnesses.values()
                         )
-                        if len(self._witnesses) >= 32 or count >= 4:
+                        if (
+                            detail.permission.operation == "message.send"
+                            and not self._receiver_available()
+                        ):
+                            refusal = "receiver_unavailable"
+                        elif len(self._witnesses) >= 32 or count >= 4:
                             refusal = "approval_capacity"
                         expiry = self._expiry(detail, session)
                         witness = _Witness(
@@ -249,7 +284,7 @@ class EffectsOwner:
                             ),
                         )
         if command.operation == "lookup":
-            if self.dispatcher is None or not self.receiver.available:
+            if not self._receiver_available():
                 refusal = "receiver_unavailable"
             else:
                 reservation = self.dispatcher.reserve("lookup")
