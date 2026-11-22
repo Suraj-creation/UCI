@@ -66,6 +66,7 @@
   "responsibilitiesEffects.reviewCut": "Versions de la responsabilité examinées",
   "responsibilitiesEffects.expired": "Cette revue exacte a expiré. Lancez une nouvelle revue avant de décider.",
   "responsibilitiesEffects.staleReview": "Une décision exige le compte, le périmètre, l'autorisation et l'action exacts actuels ainsi qu'une revue non expirée. Relisez une nouvelle revue après tout changement.",
+  "responsibilitiesEffects.waitingForReviewWindow": "Cette vérification est suspendue pendant les heures de tranquillité. Consultez-la de nouveau à la fin de cette période.",
   "responsibilitiesEffects.approveNote": "L'approbation permet une seule exécution de cette action exacte par le récepteur de test protégé. Elle ne confirme pas à elle seule un effet.",
   "responsibilitiesEffects.approveRun": "Approuver et exécuter l'action de test",
   "responsibilitiesEffects.rejectAction": "Rejeter l'action exacte",

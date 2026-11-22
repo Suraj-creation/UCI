@@ -1761,21 +1761,26 @@ class EffectStore:
                 AND NOT EXISTS(SELECT 1 FROM effect_attempts t WHERE t.intent_id=i.intent_id)"""
         return query, (actor.principal_id, actor.workspace_id, now.isoformat())
 
-    def _review_notice_current(self, intent_id, is_linked):
-        return not is_linked or self._notice_refusal(intent_id) is None
+    def _review_notice_refusal(self, intent_id, is_linked):
+        return self._notice_refusal(intent_id) if is_linked else None
 
-    def pending_review_available(self, actor, detail):
+    def pending_review_availability(self, actor, detail):
         if detail.historical or detail.approval is None or detail.approval.status != "pending":
-            return False
+            return "unavailable"
         pending = self._pending_review_query(actor)
         if pending is None:
-            return False
+            return "unavailable"
         query, params = pending
         rows = self._run(
             query + " AND i.responsibility_id=? AND p.approval_id=?",
             (*params, detail.responsibility_id, detail.approval.approval_id),
         )
-        return bool(rows and self._review_notice_current(rows[0][2], rows[0][8]))
+        if not rows:
+            return "unavailable"
+        refusal = self._review_notice_refusal(rows[0][2], rows[0][8])
+        if refusal == "policy_quiet":
+            return "waiting_for_window"
+        return "review_required" if refusal is None else "unavailable"
 
     def inbox_decisions(self, actor, limit, *, after=None):
         pending = self._pending_review_query(actor)
@@ -1787,7 +1792,7 @@ class EffectStore:
         seek = None
         if after is not None:
             anchor = self._run(query + " AND p.approval_id=?", (*params, after))
-            if not anchor or not self._review_notice_current(anchor[0][2], anchor[0][8]):
+            if not anchor or self._review_notice_refusal(anchor[0][2], anchor[0][8]) is not None:
                 raise self._error("inbox_cursor_stale")
             seek = (anchor[0][7], after)
 
@@ -1813,7 +1818,7 @@ class EffectStore:
                 target,
                 audience,
             ) in page:
-                if not self._review_notice_current(intent, is_linked):
+                if self._review_notice_refusal(intent, is_linked) is not None:
                     continue
                 decisions.append(
                     InboxDecision(

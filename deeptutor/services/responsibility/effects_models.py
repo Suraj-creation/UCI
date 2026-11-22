@@ -385,6 +385,10 @@ class EffectDetail(StrictModel):
     approval_history: tuple[ApprovalView, ...] = ()
 
 
+class EffectDetailWithDecision(EffectDetail):
+    decision_availability: Literal["review_required", "waiting_for_window", "unavailable"]
+
+
 class CombinedUnit(StrictModel):
     unit: Literal["attempts", "bytes", "fixture_units", "execution_slots"]
     allowance: DecimalAmount

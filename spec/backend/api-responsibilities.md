@@ -120,6 +120,18 @@ Current and historical U2 reads list only currently downloadable files. With `?d
 
 `GET /api/responsibilities/v1/responsibilities/{responsibility_id}/occurrences` includes a nullable `report` manifest on each occurrence. An available manifest identifies `decision_report.md`, its SHA-256 and its length. The row supplies the immutable producing run and scope version. The same scoped withdrawal and artifact checks serve the original U2 download. Withdrawal clears the report manifest while preserving completion and the notice, including its acknowledgment.
 
+### Typed availability on the exact action read
+
+The exact test-action detail GET accepts `include_decision=true`, which adds
+`decision_availability` to the scoped response. The default response keeps its
+existing fields. `review_required` accompanies the current session-bound review
+context. `waiting_for_window` identifies a pending current review whose linked
+occurrence policy is holding it during quiet hours. That response keeps the
+exact payload readable and withholds the context. `unavailable` covers the other
+withheld-context states. The current review query, Inbox selection, and command
+authorization still share the existing account, workspace, version and policy
+checks. The availability field grants no command authority.
+
 ## Scoped Inbox
 
 `GET /api/responsibilities/v1/inbox` requires native auth and the exact `X-Responsibility-Context` for the selected account, workspace, instance and store epoch. Level 4 and later support the decision projection, with occurrence results available at level 6 and later. The owner rechecks current scope and reads the projection in one read-only transaction. The response contains `read_only`, `items` and `has_more`. There are at most 50 rows and no cross-scope counts, action payloads, review contexts or detached authority tokens.

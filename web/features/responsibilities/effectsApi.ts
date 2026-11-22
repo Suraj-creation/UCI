@@ -52,7 +52,7 @@ export async function readEffectDetail(
   signal?: AbortSignal,
   selection: EffectSelection = {}
 ) {
-  const query = new URLSearchParams()
+  const query = new URLSearchParams({ include_decision: 'true' })
   if (selection.actionId) query.set('action_id', selection.actionId)
   if (selection.approvalId) query.set('approval_id', selection.approvalId)
   const detail = await get(
@@ -60,7 +60,7 @@ export async function readEffectDetail(
     path(id) +
       '/effects/' +
       encodeURIComponent(intent) +
-      (query.size ? '?' + query.toString() : ''),
+      '?' + query.toString(),
     parseEffectDetail,
     signal
   )
@@ -69,7 +69,7 @@ export async function readEffectDetail(
     detail.intent.intent_id !== intent ||
     (selection.actionId && detail.action?.action_id !== selection.actionId) ||
     (selection.approvalId && detail.approval?.approval_id !== selection.approvalId) ||
-    (!query.size && detail.historical)
+    (!selection.actionId && !selection.approvalId && detail.historical)
   )
     throw new TypeError('invalid_responsibility_protocol')
   return detail

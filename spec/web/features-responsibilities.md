@@ -126,6 +126,14 @@ With a prior action version selected, **Compare with current** opens a read-only
 
 The six effects bundles currently have 148 matching keys and the six accounting bundles have 20 additions each. The latest scoped model/rendered gate covered 32 cases plus scoped TypeScript/ESLint/i18n checks; real desktop/Pixel 7 browser runs, full build/route budgets and final implementation review remain pending in the [in-progress results](../egm/persistent-personal-agent/implementation/slice_04_results.md).
 
+Exact action screens request the typed availability when reading detail. A
+current review held during quiet hours keeps its matching action and review
+readable, including from a saved Inbox link. The screen explains the hold,
+disables Approve and Reject, and offers a read-only refresh. It omits the
+fresh-review action while the hold applies. Once a refresh returns a current
+review context, the existing decision controls become available for the same
+review. Historical and mismatched detail keeps its inspection-only treatment.
+
 ## Governed memory on a selected responsibility
 
 `MemorySection.tsx` renders the level-7 review queue, history, scoped recall and retained artifact pages. A proposal starts with owner-entered plain text or an owner-selected U2 artifact version and optional occurrence notice. The owner approves or rejects the separate server-rendered review. Corrections preserve the previous expiry until the owner changes it and create a subsequent review. Deleting the memory series and withdrawing version access use the shared confirmation dialog.

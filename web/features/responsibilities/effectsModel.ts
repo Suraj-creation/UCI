@@ -8,6 +8,7 @@ import type {
   SchemaEffectCommandEnvelope,
   SchemaEffectCommandResult,
   SchemaEffectDetail,
+  SchemaEffectDetailWithDecision,
   SchemaEffectsView,
   SchemaEffectTargetView,
   SchemaIntentSummary,
@@ -50,6 +51,7 @@ export type EffectDetail = Omit<
   action_history: ActionHistory[]
   approval_history: Approval[]
   approval: Approval | null
+  decision_availability?: SchemaEffectDetailWithDecision['decision_availability']
 }
 export type EffectEnvelope = SchemaEffectCommandEnvelope
 export type EffectCommand = EffectEnvelope['command']
@@ -197,7 +199,7 @@ const view = object<EffectsView>({
   provider_reason: nullable(text(1, 160)),
   read_only: bool,
 })
-const detail = object<EffectDetail>({
+const detailFields = {
   ...common,
   intent,
   permission,
@@ -209,6 +211,11 @@ const detail = object<EffectDetail>({
   historical: bool,
   action_history: list(actionHistory),
   approval_history: list(approval),
+}
+const detail = object<Omit<EffectDetail, 'decision_availability'>>(detailFields)
+const detailWithDecision = object<EffectDetail>({
+  ...detailFields,
+  decision_availability: one('review_required', 'waiting_for_window', 'unavailable'),
 })
 const result = object<EffectResult>({
   protocol_version: one('1.0'),
@@ -242,8 +249,11 @@ export function parseEffectsView(v: unknown): EffectsView {
   return v
 }
 export function parseEffectDetail(v: unknown): EffectDetail {
-  if (!detail(v)) return fail()
-  const { intent: i, action: a, permission: p, approval: r, attempt: t } = v
+  if (!detailWithDecision(v) && !detail(v)) return fail()
+  const parsed: EffectDetail = v
+  const { intent: i, action: a, permission: p, approval: r, attempt: t, decision_availability: availability } = parsed
+  if (availability !== undefined && (availability === 'review_required') !== !!r?.review_context) fail()
+  if (availability === 'waiting_for_window' && (v.historical || !a || r?.status !== 'pending' || t)) fail()
   if (
     (!v.historical && (i.operation !== p.operation || i.target !== p.target)) ||
     (p.operation === 'message.send') !== (p.audience !== null)

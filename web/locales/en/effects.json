@@ -66,6 +66,7 @@
   "responsibilitiesEffects.reviewCut": "Reviewed responsibility versions",
   "responsibilitiesEffects.expired": "This exact review has expired. Start a fresh review before deciding.",
   "responsibilitiesEffects.staleReview": "Decisions require the current account, scope, permission, exact action and unexpired review. Read a fresh review after any change.",
+  "responsibilitiesEffects.waitingForReviewWindow": "This review is paused during quiet hours. Check again when quiet hours end.",
   "responsibilitiesEffects.approveNote": "Approval permits this exact test action to run once through the guarded test receiver. Approval alone does not confirm an effect.",
   "responsibilitiesEffects.approveRun": "Approve and run test action",
   "responsibilitiesEffects.rejectAction": "Reject exact action",

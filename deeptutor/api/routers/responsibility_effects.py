@@ -17,6 +17,7 @@ from deeptutor.services.responsibility.effects_models import (
     EffectCommandEnvelope,
     EffectCommandResult,
     EffectDetail,
+    EffectDetailWithDecision,
     EffectsView,
 )
 from deeptutor.services.responsibility.models import UUID4String
@@ -43,7 +44,7 @@ async def effects(request: Request, id: UUID4String, actor=Depends(_actor)):
 @router.get(
     "/responsibilities/{id}/effects/{intent_id}",
     operation_id="responsibility_v1_effect_detail_get",
-    response_model=EffectDetail,
+    response_model=EffectDetailWithDecision | EffectDetail,
 )
 async def effect_detail(
     request: Request,
@@ -51,9 +52,10 @@ async def effect_detail(
     intent_id: UUID4String,
     action_id: UUID4String | None = None,
     approval_id: UUID4String | None = None,
+    include_decision: bool = False,
     actor=Depends(_actor),
 ):
-    return await _container(request).responsibility_owner.effect_detail(
+    detail = await _container(request).responsibility_owner.effect_detail(
         actor,
         id,
         intent_id,
@@ -61,6 +63,9 @@ async def effect_detail(
         action_id=action_id,
         approval_id=approval_id,
     )
+    if include_decision:
+        return detail
+    return EffectDetail.model_validate(detail.model_dump(exclude={"decision_availability"}))
 
 
 @router.post(

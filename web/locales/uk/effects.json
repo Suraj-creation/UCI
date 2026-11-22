@@ -66,6 +66,7 @@
   "responsibilitiesEffects.reviewCut": "Переглянуті версії відповідальності",
   "responsibilitiesEffects.expired": "Цей точний перегляд прострочений. Перед рішенням почніть новий перегляд.",
   "responsibilitiesEffects.staleReview": "Рішення потребує поточного облікового запису, обсягу, дозволу, точної дії та чинного перегляду. Після змін прочитайте новий перегляд.",
+  "responsibilitiesEffects.waitingForReviewWindow": "Цей перегляд призупинено на час тихих годин. Перевірте його знову, коли вони закінчаться.",
   "responsibilitiesEffects.approveNote": "Схвалення дозволяє цій точній тестовій дії виконатися один раз через захищений тестовий приймач. Саме схвалення не підтверджує ефекту.",
   "responsibilitiesEffects.approveRun": "Схвалити й виконати тестову дію",
   "responsibilitiesEffects.rejectAction": "Відхилити точну дію",

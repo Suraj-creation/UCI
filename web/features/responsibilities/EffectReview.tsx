@@ -97,7 +97,9 @@ export function EffectReview({
   const format = (value: string) => new Date(value).toLocaleString(i18n.language)
   const runnable =
     !d.historical && c.writable && !!c.view?.provider_available && !c.view?.provider_quarantined
+  const waitingForWindow = !d.historical && d.decision_availability === 'waiting_for_window'
   const decision =
+    !waitingForWindow &&
     !recoveryOnly &&
     runnable &&
     a?.payload.store_epoch === gate.availability.store_epoch &&
@@ -213,14 +215,18 @@ export function EffectReview({
           {!d.historical && expired && (
             <InlineAlert tone="warning">{t(P + 'expired')}</InlineAlert>
           )}
-          {!d.historical && !attempt && !decision && (
+          {waitingForWindow ? (
+            <InlineAlert action={
+              <Button variant="secondary" onClick={c.retry}>{t(P + 'refresh')}</Button>
+            }>{t(P + 'waitingForReviewWindow')}</InlineAlert>
+          ) : !d.historical && !attempt && !decision && (
             <p className="text-xs text-muted-foreground">{t(P + 'staleReview')}</p>
           )}
         </div>
       )}
       {!d.historical && !attempt && a && (
         <div className="space-y-2">
-          <p className="text-sm">{t(P + 'approveNote')}</p>
+          {!waitingForWindow && <p className="text-sm">{t(P + 'approveNote')}</p>}
           <div className="flex flex-wrap gap-2">
             <Button disabled={!decision} loading={c.busy} onClick={() => act('approve')}>
               {t(P + 'approveRun')}
@@ -228,7 +234,7 @@ export function EffectReview({
             <Button variant="secondary" disabled={!decision} onClick={() => act('reject')}>
               {t(P + 'rejectAction')}
             </Button>
-            {!decisionOnly && !recoveryOnly && (!r || r.status !== 'pending' || expired || !r.review_context) && (
+            {!waitingForWindow && !decisionOnly && !recoveryOnly && (!r || r.status !== 'pending' || expired || !r.review_context) && (
               <Button
                 variant="secondary"
                 disabled={

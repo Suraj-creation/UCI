@@ -264,6 +264,11 @@ async def test_pending_fake_notice_review_respects_current_quiet_hours(occurrenc
     )
     detail, effect_path, _ = await prepare_exact(surface, record, prepared["intent_id"], headers)
     assert detail["approval"]["review_context"]
+    assert "decision_availability" not in detail
+    extended_path = effect_path + "?include_decision=true"
+    ready = await read(client, extended_path, headers)
+    assert ready.pop("decision_availability") == "review_required"
+    assert ready == detail
     [decision] = (await read(client, "inbox?filter=decisions", headers))["items"]
     assert decision["approval_id"] == detail["approval"]["approval_id"]
 
@@ -272,10 +277,17 @@ async def test_pending_fake_notice_review_respects_current_quiet_hours(occurrenc
     quiet = await read(client, effect_path, headers)
     assert quiet["action"] == detail["action"]
     assert quiet["approval"] == {**detail["approval"], "review_context": None}
+    pending = await read(client, extended_path, headers)
+    assert pending.pop("decision_availability") == "waiting_for_window"
+    assert pending == quiet
 
     surface.timeline.now += timedelta(hours=1)
     assert (await read(client, "inbox?filter=decisions", headers))["items"] == [decision]
-    assert (await read(client, effect_path, headers))["approval"]["review_context"]
+    resumed = await read(client, extended_path, headers)
+    assert resumed["decision_availability"] == "review_required"
+    assert resumed["action"] == detail["action"]
+    assert resumed["approval"]["approval_id"] == detail["approval"]["approval_id"]
+    assert resumed["approval"]["review_context"]
     assert not surface.owner._effects_runtime.receiver._operations
 
 

@@ -22,7 +22,8 @@ Start with no new storage schema, provider dependency, auth exception or migrati
 - **Pending** B1 cohort measurement. Packaged Windows and Linux evidence is recorded. Measurement needs an approved study period and consenting participants.
 - **✓ Done within scope** G11 private Markdown reviews treat quoted and generated content as literal text. The authorized download, denied reads, and desktop, tablet and phone-sized renderer checks passed. [Source evidence export](SOURCE_EVIDENCE_EXPORT.md#verified-scope)
 - **✓ Done within scope** G11 private review citations close when the authorized result disappears and stay closed after access returns. The component tests and Chromium desktop, tablet and phone-width audit passed. [Citation scope](SOURCE_CITATION_SCOPE.md#verified-scope)
-- **Pending** Broader G11 research and provider paths and the 28 later capabilities remain in the build sequence.
+- **✓ Done within scope** G1 exact native test-action reviews explain a quiet-hours hold and keep the same readable review available for a refresh. Native API and Chromium desktop, tablet and phone-width checks passed. [Decision availability](ACTION_DECISION_AVAILABILITY.md#verified-scope)
+- **Pending** Broader G11 source paths, live provider and additional G1 decision reasons, and the 27 later capabilities remain in the build sequence.
 - The parallel Study Suggestions work moved forward separately in work commit 7bb9cdd57. Its review-from-offer paths and generated contracts are outside this branch's edit set.
 
 ## Slice 01 · A4 conversation search

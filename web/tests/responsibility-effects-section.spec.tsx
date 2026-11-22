@@ -133,6 +133,22 @@ it('shows all exact content and authority context without rendering markup or cl
   expect(screen.getByRole('button', { name: word('approveRun') })).not.toBeDisabled()
   expect(screen.queryByRole('button', { name: /^send$/i })).toBeNull()
 })
+it('explains a scheduled hold on the current review without offering a replacement review', async () => {
+  currentDetail = effectDetail({
+    approval: { ...effectDetail().approval, review_context: null },
+    decision_availability: 'waiting_for_window',
+  })
+  mount()
+  await flush()
+  expect(screen.getByText('This review is paused during quiet hours. Check again when quiet hours end.')).toBeVisible()
+  expect(screen.getByRole('button', { name: word('approveRun') })).toBeDisabled()
+  expect(screen.getByRole('button', { name: word('rejectAction') })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: word('renewReview') })).toBeNull()
+  expect(screen.queryByText(word('staleReview'))).toBeNull()
+  expect(fetch.mock.calls.some(([url]) => String(url).includes('include_decision=true'))).toBe(true)
+  expect(posts).toHaveLength(0)
+})
+
 it('approves the exact displayed review once and blocks a replacement occurrence after a lost reply', async () => {
   const first = fetch.getMockImplementation()!
   fetch.mockImplementation(async (url: string, opts?: RequestInit) => {

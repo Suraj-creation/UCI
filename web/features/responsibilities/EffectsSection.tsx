@@ -53,6 +53,8 @@ export function EffectsSection({
     ? detail.action : null
   const reviewMatches = !review || (controller.exact && !controller.stale && !controller.parentAhead && readCurrent)
   const canInspectPinned = !!review && controller.matchesPinned && !controller.stale && !controller.parentAhead && readCurrent
+  const canShowHeldReview = canInspectPinned && !pinnedRecovery && !detail?.historical &&
+    detail?.decision_availability === 'waiting_for_window'
   return (
     <section
       className="min-w-0 space-y-3 border-t border-border pt-5"
@@ -245,7 +247,7 @@ export function EffectsSection({
           )}
           {detail && (reviewMatches || canInspectPinned) && (
             <EffectReview
-              detail={reviewMatches ? detail : { ...detail, historical: true }}
+              detail={reviewMatches || canShowHeldReview ? detail : { ...detail, historical: true }}
               controller={controller}
               gate={gate}
               record={record}
@@ -255,7 +257,7 @@ export function EffectsSection({
               onRevise={() => setForm('revise')}
             />
           )}
-          {review && !controller.exact && !controller.stale && !controller.parentAhead && readCurrent && controller.notice !== 'applied' && (
+          {review && !canShowHeldReview && !controller.exact && !controller.stale && !controller.parentAhead && readCurrent && controller.notice !== 'applied' && (
             <InlineAlert tone="warning">
               <p>{t(changed)}</p>
               {'revision' in review && <p className="text-xs">{t(P + 'reviewRevision')} {review.revision}</p>}

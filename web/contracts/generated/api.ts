@@ -15100,6 +15100,56 @@ export interface components {
        */
       readonly synthetic_exercise: true;
     };
+    /** EffectDetailWithDecision */
+    readonly EffectDetailWithDecision: {
+      readonly action: components["schemas"]["ActionView"] | null;
+      /**
+       * Action History
+       * @default []
+       */
+      readonly action_history: readonly components["schemas"]["EffectActionHistory"][];
+      readonly approval: components["schemas"]["ApprovalView"] | null;
+      /**
+       * Approval History
+       * @default []
+       */
+      readonly approval_history: readonly components["schemas"]["ApprovalView"][];
+      readonly attempt: components["schemas"]["AttemptView"] | null;
+      /** Audit */
+      readonly audit: readonly components["schemas"]["EffectAuditEntry"][];
+      /**
+       * Decision Availability
+       * @enum {string}
+       */
+      readonly decision_availability:
+        "review_required" | "waiting_for_window" | "unavailable";
+      /**
+       * Historical
+       * @default false
+       */
+      readonly historical: boolean;
+      readonly intent: components["schemas"]["IntentSummary"];
+      /** Lookups */
+      readonly lookups: readonly components["schemas"]["LookupView"][];
+      readonly parent: components["schemas"]["HandoffParentCut"];
+      readonly permission: components["schemas"]["PermissionView"];
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /** Revision */
+      readonly revision: number;
+      /**
+       * Synthetic Exercise
+       * @default true
+       * @constant
+       */
+      readonly synthetic_exercise: true;
+    };
     /** EffectsProtocolDocument */
     readonly EffectsProtocolDocument: {
       readonly accounting: components["schemas"]["CombinedAccountingView"];
@@ -22039,6 +22089,8 @@ export type SchemaEffectCommandEnvelope =
 export type SchemaEffectCommandResult =
   components["schemas"]["EffectCommandResult"];
 export type SchemaEffectDetail = components["schemas"]["EffectDetail"];
+export type SchemaEffectDetailWithDecision =
+  components["schemas"]["EffectDetailWithDecision"];
 export type SchemaEffectsProtocolDocument =
   components["schemas"]["EffectsProtocolDocument"];
 export type SchemaEffectsView = components["schemas"]["EffectsView"];
@@ -40183,6 +40235,7 @@ export interface operations {
         readonly action_id?: string | null;
         readonly approval_id?: string | null;
         readonly dt_workspace?: string;
+        readonly include_decision?: boolean;
       };
       readonly header?: {
         readonly Authorization?: string | null;
@@ -40206,7 +40259,9 @@ export interface operations {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/json": components["schemas"]["EffectDetail"];
+          readonly "application/json":
+            | components["schemas"]["EffectDetailWithDecision"]
+            | components["schemas"]["EffectDetail"];
         };
       };
       /** @description Unauthorized */

@@ -19,6 +19,20 @@ import {
 import { owner, summary } from './fixtures/responsibilities'
 
 describe('exact scoped effect review', () => {
+  it('accepts a typed quiet hold only for a current pending review without a context', () => {
+    const current = effectDetail()
+    const held = {
+      ...current,
+      decision_availability: 'waiting_for_window',
+      approval: { ...current.approval, review_context: null },
+    }
+    expect(parseEffectDetail(held).decision_availability).toBe('waiting_for_window')
+    expect(() => parseEffectDetail({ ...held, approval: current.approval })).toThrow()
+    expect(() => parseEffectDetail({ ...held, historical: true })).toThrow()
+    expect(() => parseEffectDetail({ ...held, decision_availability: 'review_required' })).toThrow()
+    expect(parseEffectDetail(current).decision_availability).toBeUndefined()
+  })
+
   it('accepts old complete actions only as read-only historical detail without a decision context', () => {
     const old = effectDetail()
     const historical = effectDetail({

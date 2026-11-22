@@ -4402,16 +4402,18 @@ class SQLiteLedger:
         action_id=None,
         approval_id=None,
         *,
-        review_eligibility=False,
+        include_availability=False,
     ):
         self._effect_check(actor=actor)
         with self._transaction(write=False):
             detail = self._effects.detail(
                 actor, responsibility_id, intent_id, action_id=action_id, approval_id=approval_id
             )
-            if review_eligibility:
-                return detail, not self.read_only and self._effects.pending_review_available(
-                    actor, detail
+            if include_availability:
+                return detail, (
+                    "unavailable"
+                    if self.read_only
+                    else self._effects.pending_review_availability(actor, detail)
                 )
             return detail
 

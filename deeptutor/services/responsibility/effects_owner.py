@@ -13,7 +13,12 @@ from .access import AccessError
 from .arbitration import CONTROL
 from .effects import canonical_json
 from .effects_dispatcher import TrustedDispatcher
-from .effects_models import CheckedEffectAuthority, CheckedNoHandoff, EffectCommandEnvelope
+from .effects_models import (
+    CheckedEffectAuthority,
+    CheckedNoHandoff,
+    EffectCommandEnvelope,
+    EffectDetailWithDecision,
+)
 from .fake_effect_receiver import FakeEffectReceiver, ReceiverError
 from .leases import LeaseTable
 from .models import CheckedActor
@@ -175,17 +180,19 @@ class EffectsOwner:
         if job.action == "effect_result":
             return ledger.effect_result(actor, *job.args)
         if job.action == "effect_detail":
-            result, eligible = ledger.effect_detail(actor, *job.args, review_eligibility=True)
-            if eligible:
+            result, availability = ledger.effect_detail(actor, *job.args, include_availability=True)
+            if availability == "review_required":
                 with self._session(job.proof, write=False) as session:
+                    context = self._context(actor, result, session)
+                if context is None:
+                    availability = "unavailable"
+                else:
                     result = result.model_copy(
-                        update={
-                            "approval": result.approval.model_copy(
-                                update={"review_context": self._context(actor, result, session)}
-                            )
-                        }
+                        update={"approval": result.approval.model_copy(update={"review_context": context})}
                     )
-            return result
+            return EffectDetailWithDecision(
+                **result.model_dump(), decision_availability=availability
+            )
         if job.action != "effect_command":
             raise RuntimeError("unknown effect owner operation")
         envelope = EffectCommandEnvelope.model_validate(job.args[1].model_dump(mode="json"))

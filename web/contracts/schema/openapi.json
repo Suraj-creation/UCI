@@ -7155,6 +7155,132 @@
         "title": "EffectDetail",
         "type": "object"
       },
+      "EffectDetailWithDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action_history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EffectActionHistory"
+            },
+            "title": "Action History",
+            "type": "array"
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approval_history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ApprovalView"
+            },
+            "title": "Approval History",
+            "type": "array"
+          },
+          "attempt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttemptView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audit": {
+            "items": {
+              "$ref": "#/components/schemas/EffectAuditEntry"
+            },
+            "title": "Audit",
+            "type": "array"
+          },
+          "decision_availability": {
+            "enum": [
+              "review_required",
+              "waiting_for_window",
+              "unavailable"
+            ],
+            "title": "Decision Availability",
+            "type": "string"
+          },
+          "historical": {
+            "default": false,
+            "title": "Historical",
+            "type": "boolean"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/IntentSummary"
+          },
+          "lookups": {
+            "items": {
+              "$ref": "#/components/schemas/LookupView"
+            },
+            "title": "Lookups",
+            "type": "array"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/HandoffParentCut"
+          },
+          "permission": {
+            "$ref": "#/components/schemas/PermissionView"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "synthetic_exercise": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic Exercise",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "parent",
+          "revision",
+          "intent",
+          "permission",
+          "action",
+          "approval",
+          "attempt",
+          "lookups",
+          "audit",
+          "decision_availability"
+        ],
+        "title": "EffectDetailWithDecision",
+        "type": "object"
+      },
       "EffectTargetView": {
         "additionalProperties": false,
         "properties": {
@@ -59738,6 +59864,16 @@
             }
           },
           {
+            "in": "query",
+            "name": "include_decision",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Decision",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "Authorization",
             "required": false,
@@ -59799,7 +59935,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EffectDetail"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EffectDetailWithDecision"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EffectDetail"
+                    }
+                  ],
+                  "title": "Response Responsibility V1 Effect Detail Get"
                 }
               }
             },
