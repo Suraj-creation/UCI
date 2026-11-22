@@ -61,6 +61,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   updateRecoveryPrincipal(null)
   vi.unstubAllGlobals()
 })
@@ -263,4 +264,40 @@ it('rechecks a restored auth snapshot before showing the same account’s offers
 
   await act(async () => oldAction(Response.json({ href: goodUrl })))
   expect(push).not.toHaveBeenCalled()
+})
+
+const correctionProjection = { ...base, items: [], history: [{
+  id: 10, offer_id: mastery.id, title: mastery.title, kind: 'mastery',
+  status: 'corrected', reason: 'already_know', at: checked, undo_version: 8,
+}] }
+
+it('loads Offer History even when a full read takes longer than the compact preview deadline', async () => {
+  vi.useFakeTimers()
+  fetch.mockImplementation((_input, options) => new Promise((resolve, reject) => {
+    const finish = setTimeout(() => resolve(Response.json(correctionProjection)), 9_000)
+    options?.signal?.addEventListener('abort', () => {
+      clearTimeout(finish)
+      reject(options.signal?.reason)
+    }, { once: true })
+  }))
+  render(<Page />)
+  await act(async () => { await vi.advanceTimersByTimeAsync(9_000) })
+  const history = screen.getByRole('region', { name: 'Offer history' })
+  expect(history).toHaveTextContent('Electron transport')
+  expect(within(history).getByRole('button', { name: 'Undo' })).toBeEnabled()
+})
+
+it('keeps one in-flight history read when phone foreground events arrive together', async () => {
+  let finish: (response: Response) => void = () => {}
+  fetch.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+  render(<Page />)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  const signal = fetch.mock.calls[0][1]?.signal
+  fireEvent.focus(window)
+  fireEvent(document, new Event('visibilitychange'))
+  fireEvent(window, new Event('online'))
+  expect(signal?.aborted).toBe(false)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  await act(async () => finish(Response.json(correctionProjection)))
+  expect(await screen.findByRole('region', { name: 'Offer history' })).toHaveTextContent('Electron transport')
 })

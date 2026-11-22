@@ -67,6 +67,23 @@ The report and synthetic fixture passed 15 tests each on Windows with Python 3.1
 
 ## Related product checks on work merge 19a6bd0b4
 
-The Windows production package built and started. The Study Suggestions browser audit reached the scoped Mastery and Practice screens using desktop and a 360 px phone-sized Chromium context. It then failed to show Offer history within 30 seconds when the phone reopened the Inbox after a desktop correction. The phone displayed the read error and Retry. The backend log recorded successful offer reads. The reason the browser could not display the history remains open. Mark the fresh packaged cross-device audit **Pending**. The [earlier Windows and Linux evidence](../../../../research/research/aven/coworker-implementation-plan.md#step-2a-and-2b--study-suggestions) remains tied to its recorded commits.
+The Windows production package built and started. The Study Suggestions browser audit reached the scoped Mastery and Practice screens using desktop and a 360 px phone-sized Chromium context. It then failed to show Offer history within 30 seconds when the phone reopened the Inbox after a desktop correction. The phone displayed the read error and Retry. The backend log recorded successful offer reads. This result records the run before the timeout fix. The [earlier Windows and Linux evidence](../../../../research/research/aven/coworker-implementation-plan.md#step-2a-and-2b--study-suggestions) remains tied to its recorded commits.
 
 The merged Chat History passed separate Chromium checks at 1440, 820 and 360 px using fixture data. These covered excerpts, workspace provenance, partial search and retry, and no horizontal overflow. Desktop keyboard navigation requested the exact message route. Physical-device coverage remains **Pending**.
+
+## Offer History timeout follow-up
+
+**✓ Done** for packaged Windows Chromium on a 1280 × 800 desktop and a 360 × 640
+phone-sized context. A nine-second controlled response reproduced the previous
+read error under the old eight-second limit. Overlapping foreground events also
+reproduced a cancelled in-flight read. The Inbox now has a bounded 20-second read
+deadline for history, and passive foreground refreshes share the read in flight.
+
+The focused Study Suggestions and review-offer suites passed 23 tests. Packaged
+build `mIB1OXHxKLEetqTSus_iq` passed the full `learning-offers-browser` audit
+with one pass, zero failures, zero skips and zero retries. The phone received
+the deliberately delayed history, saw the desktop correction, and undid it.
+The audit also checked scoped learning destinations, history and source
+withdrawal. It recorded zero model turns and outbound attempts and cleaned up
+its synthetic fixture. Linux verification of this change, physical hardware and
+consenting learner results remain **Pending**.

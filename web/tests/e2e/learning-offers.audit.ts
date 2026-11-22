@@ -240,9 +240,20 @@ test('scoped study suggestions hand off to real learning records and follow the 
       await expect.poll(async () => titles(await snapshot(page.request))).toEqual([])
 
       await phone.bringToFront()
+      let slowHistoryReads = 0
+      await phone.route(url =>
+        url.pathname === OFFERS && url.searchParams.get('dt_workspace') === workspace &&
+        url.searchParams.get('summary') !== 'true',
+      async route => {
+        slowHistoryReads += 1
+        const response = await route.fetch({ maxRedirects: 0 })
+        await new Promise(resolve => setTimeout(resolve, 9_000))
+        await route.fulfill({ response })
+      }, { times: 1 })
       await phone.goto(inbox)
       const history = phone.getByRole('region', { name: 'Offer history', exact: true })
       await expect(history).toContainText(extra.title)
+      expect(slowHistoryReads).toBe(1)
       expect((await snapshot(phone.request)).history).toContainEqual(expect.objectContaining({
         offer_id: extra.id, status: 'corrected', reason: 'already_know', title: extra.title,
       }))
