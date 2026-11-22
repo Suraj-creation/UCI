@@ -11,7 +11,7 @@ import { FeaturePage, PageHeader, PAGE_SECTION_TITLE_CLASS } from '@/components/
 import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel'
 import { useAuthStatus, type AuthStatusState } from '@/hooks/useAuthStatus'
 import { useLearningOffers } from '@/features/learning-offers/useLearningOffers'
-import { reviewTarget, type ReviewScope } from '@/features/study-review/model'
+import { offerReviewTarget, reviewTarget, type ReviewScope } from '@/features/study-review/model'
 import { useStudyReviewAvailability, useStudyReviewScope } from '@/features/study-review/useStudyReview'
 import { takeResponsibilityDraft, type ResponsibilityDraftReference } from '@/lib/responsibility-draft'
 import { scopedUrl } from '@/lib/workspace-scope'
@@ -652,13 +652,16 @@ export default function ResponsibilitiesPage() {
 }
 
 function ResponsibilitiesHome({ auth, workspace, inbox, filter }: { auth: AuthStatusState; workspace: string; inbox: boolean; filter: string | null }) {
+  const query = useSearchParams()
   const access = useAvailability(auth, workspace)
   const studyReviewScope = useStudyReviewAvailability(workspace, auth, inbox)
   const scope = useStudyReviewScope(workspace, auth)
   const offers = useLearningOffers(workspace, inbox ? scope?.principal : null)
   const { t } = useTranslation()
   if (inbox && filter === 'offers') return <LearningOffersPage key={JSON.stringify([workspace, scope?.principal])}
-    workspace={workspace} controller={offers} nativeInbox={!!access.qualified} reviewInbox={!!studyReviewScope} checking={auth.loading} />
+    workspace={workspace} controller={offers} nativeInbox={!!access.qualified} reviewInbox={!!studyReviewScope} checking={auth.loading}
+    reviewScope={scope} canPrepareReview={studyReviewScope?.canPrepare === true}
+    prepareOffer={query.has('prepare_offer') ? offerReviewTarget(query) : undefined} />
   const showOffers = offers.view.kind === 'ready'
   if (access.qualified)
     return (
@@ -675,7 +678,8 @@ function ResponsibilitiesHome({ auth, workspace, inbox, filter }: { auth: AuthSt
     )
   if (studyReviewScope) return <StudyReviewInboxPage scope={studyReviewScope} filter={filter === 'reconciliation' ? 'commands' : 'ready'}
     showOffers={showOffers} />
-  if (showOffers) return <LearningOffersPage key={JSON.stringify([workspace, scope?.principal])} workspace={workspace} controller={offers} />
+  if (showOffers) return <LearningOffersPage key={JSON.stringify([workspace, scope?.principal])} workspace={workspace} controller={offers}
+    reviewScope={scope} canPrepareReview={studyReviewScope?.canPrepare === true} />
   return (
     <FeaturePage>
       <PageHeader title={t('responsibilities.title')} />

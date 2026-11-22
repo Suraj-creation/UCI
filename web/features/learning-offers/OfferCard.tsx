@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, ChevronDown, GraduationCap, ListChecks } from 'lucide-react'
 import { Button, StatusChip } from '@/shared/ui'
+import { offerReviewHref } from '@/features/study-review/model'
 import type { OfferAction, StudyOffer } from './model'
 
 export const offerLinkClass = 'inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -24,12 +25,13 @@ export function OfferDate({ value, timezone }: { value: number; timezone: string
 
 const choices = ['snooze_hour', 'snooze_tomorrow', 'dismiss', 'already_know', 'wrong_topic', 'stop_kind'] as const
 
-export function OfferCard({ item, timezone, busy, act, chatInboxHref }: {
+export function OfferCard({ item, timezone, busy, act, chatInboxHref, prepareWorkspace }: {
   item: StudyOffer
   timezone: string
   busy: boolean
   act: (id: string, version: number, action: OfferAction) => Promise<boolean | string>
   chatInboxHref?: string
+  prepareWorkspace?: string
 }) {
   const { t } = useTranslation()
   const router = useRouter()
@@ -49,6 +51,10 @@ export function OfferCard({ item, timezone, busy, act, chatInboxHref }: {
   const compact = !!chatInboxHref
   const Icon = item.kind === 'mastery' ? GraduationCap : ListChecks
   const Heading = compact ? 'h2' : 'h3'
+  const prepareHref = !snoozed && prepareWorkspace !== undefined ? offerReviewHref(item, prepareWorkspace) : ''
+  const prepare = prepareHref && <Link href={prepareHref} prefetch={false} data-prepare-offer={item.id} className={offerLinkClass}>
+    {t('studyReview.offerPrepare')}
+  </Link>
   const run = async (action: OfferAction) => {
     const result = await act(item.id, item.version, action)
     if (action === 'open' && typeof result === 'string') router.push(result)
@@ -69,10 +75,13 @@ export function OfferCard({ item, timezone, busy, act, chatInboxHref }: {
         </div>}
       </div>
     </div>
-    {!snoozed && <Button className={'min-h-11 whitespace-normal ' + (compact ? 'mt-2 px-3' : 'my-3 w-full sm:w-auto')}
-      disabled={busy} onClick={() => void run('open')}>
-      {t('learningOffers.open.' + item.kind)}<ArrowRight aria-hidden size={compact ? 14 : 16} />
-    </Button>}
+    {!snoozed && <div className={compact ? 'mt-2' : 'my-3 flex flex-wrap items-center gap-2'}>
+      <Button className={'min-h-11 whitespace-normal ' + (compact ? 'px-3' : 'w-full sm:w-auto')}
+        disabled={busy} onClick={() => void run('open')}>
+        {t('learningOffers.open.' + item.kind)}<ArrowRight aria-hidden size={compact ? 14 : 16} />
+      </Button>
+      {!compact && prepare}
+    </div>}
     <div className={compact ? 'grid min-w-0 grid-cols-2 items-start gap-x-2' : undefined}>
       <details className={'group ' + (compact ? 'min-w-0 open:col-span-2' : snoozed ? 'mt-3' : '')}>
         <summary className={disclosureClass + (compact ? ' px-1 text-xs' : ' px-2 text-sm')}>
@@ -90,6 +99,7 @@ export function OfferCard({ item, timezone, busy, act, chatInboxHref }: {
             {item.evidence_at !== null && <><dt className="font-medium text-foreground">{t('learningOffers.evidence')}</dt>
               <dd><OfferDate value={item.evidence_at} timezone={timezone} /></dd></>}
           </dl>
+          {compact && prepare}
         </div>
       </details>
       {chatInboxHref && <Link href={chatInboxHref} prefetch={false}

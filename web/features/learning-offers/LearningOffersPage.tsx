@@ -1,13 +1,16 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import { Settings2 } from 'lucide-react'
 import { FeaturePage, PageHeader } from '@/components/layout/FeaturePage'
 import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel'
 import { scopedUrl } from '@/lib/workspace-scope'
 import { Button, InlineAlert, StatusChip } from '@/shared/ui'
+import OfferReviewBrief from '@/features/study-review/OfferReviewBrief'
+import type { OfferReviewTarget, ReviewScope } from '@/features/study-review/model'
 import { OfferCard, OfferDate } from './OfferCard'
 import { OffersFeedback } from './LearningOfferPreview'
 import { OfferPreferencesForm } from './OfferPreferencesForm'
@@ -63,12 +66,20 @@ function History({ entries, timezone, controller }: {
   </section>
 }
 
-export default function LearningOffersPage({ workspace, controller, nativeInbox = false, reviewInbox = false, checking = false }: {
+export default function LearningOffersPage({
+  workspace, controller, nativeInbox = false, reviewInbox = false, checking = false,
+  reviewScope, canPrepareReview, prepareOffer,
+}: {
   workspace: string; controller: LearningOfferController; nativeInbox?: boolean; reviewInbox?: boolean; checking?: boolean
+  reviewScope?: ReviewScope | null; canPrepareReview?: boolean; prepareOffer?: OfferReviewTarget | null
 }) {
   const { t } = useTranslation()
+  const router = useRouter()
   const settingsId = useId()
   const settingsButton = useRef<HTMLButtonElement>(null)
+  const inboxTitle = useRef<HTMLSpanElement>(null)
+  const offersRegion = useRef<HTMLDivElement>(null)
+  const returnOffer = useRef<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { view, busy, save, act, feedback } = controller
   const data = view.kind === 'ready' ? view.data : null
@@ -77,8 +88,20 @@ export default function LearningOffersPage({ workspace, controller, nativeInbox 
   const snoozed = showOffers ? data.items.filter(item => item.status === 'snoozed') : []
   const history = data?.history.filter(entry => data.phase === 'visible' || !['proposed', 'suppressed'].includes(entry.status)) ?? []
   const home = '/responsibilities?view=inbox'
+  const briefOpen = prepareOffer !== undefined
+  useEffect(() => {
+    if (briefOpen || view.kind === 'loading' || returnOffer.current === null) return
+    const id = returnOffer.current
+    const frame = requestAnimationFrame(() => {
+      returnOffer.current = null
+      const trigger = offersRegion.current?.querySelector<HTMLElement>('[data-prepare-offer="' + id + '"]')
+      const destination = trigger ?? settingsButton.current ?? inboxTitle.current
+      destination?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [briefOpen, view.kind])
   return <FeaturePage>
-    <PageHeader title={t('responsibilitiesInbox.title')}
+    <PageHeader title={<span ref={inboxTitle} tabIndex={-1}>{t('responsibilitiesInbox.title')}</span>}
       meta={<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]"><WorkspaceScopeLabel workspace={workspace} /></span>} />
     <nav aria-label={t('responsibilitiesInbox.filter')} className="mb-4 flex min-w-0 flex-wrap gap-1 border-b border-border pb-2">
       {nativeInbox && <Link className={tabClass} href={scopedUrl(home, workspace)} prefetch={false}>{t('responsibilitiesInbox.decisions')}</Link>}
@@ -95,7 +118,7 @@ export default function LearningOffersPage({ workspace, controller, nativeInbox 
     {view.kind === 'error' && <InlineAlert tone="warning" action={<Button variant="secondary" onClick={controller.refresh}>
       {t('learningOffers.retry')}
     </Button>}>{t('learningOffers.readError')}</InlineAlert>}
-    {data && <div className="max-w-4xl space-y-5">
+    {data && <div ref={offersRegion} className="max-w-4xl space-y-5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h2 className="font-serif text-2xl font-semibold tracking-tight">{t('learningOffers.title')}</h2>
@@ -122,7 +145,8 @@ export default function LearningOffersPage({ workspace, controller, nativeInbox 
             ? <p className="rounded-xl border border-border px-3.5 py-3 text-sm text-muted-foreground">{t('learningOffers.empty')}</p>
             : null}
       {current.length > 0 && <div className="space-y-3">
-        {current.map(item => <OfferCard key={item.id} item={item} timezone={data.preferences.timezone} busy={busy} act={act} />)}
+        {current.map(item => <OfferCard key={item.id} item={item} timezone={data.preferences.timezone} busy={busy} act={act}
+          prepareWorkspace={canPrepareReview ? workspace : undefined} />)}
       </div>}
       <SourceChecks sources={data.preferences.enabled ? data.sources : []} timezone={data.preferences.timezone} />
       {snoozed.length > 0 && <section className="space-y-2">
@@ -131,5 +155,10 @@ export default function LearningOffersPage({ workspace, controller, nativeInbox 
       </section>}
       <History entries={history} timezone={data.preferences.timezone} controller={controller} />
     </div>}
+    {briefOpen && !checking && <OfferReviewBrief key={JSON.stringify([reviewScope?.principal, workspace, prepareOffer])}
+      scope={reviewScope ?? null} target={prepareOffer ?? null} close={() => {
+        returnOffer.current = prepareOffer?.id ?? ''
+        router.replace(offersInboxHref(workspace), { scroll: false })
+      }} />}
   </FeaturePage>
 }

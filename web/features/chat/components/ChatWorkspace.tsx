@@ -3187,7 +3187,8 @@ function AccountChatWorkspace() {
               {!sessionIdParam && !hasMessages && continueEnabled && principal && (
                 <div key={principal + "\0" + reviewWorkspace}>
                   <ContinueCard workspace={reviewWorkspace} principal={principal} />
-                  <LearningOfferPreview workspace={reviewWorkspace} principal={principal} />
+                  <LearningOfferPreview workspace={reviewWorkspace} principal={principal}
+                    canPrepareReview={reviewScope?.canPrepare === true} />
                 </div>
               )}
               <ChatComposer

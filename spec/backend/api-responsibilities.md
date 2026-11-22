@@ -12,6 +12,8 @@ Implementation contract, 2026-11-12. Owns `deeptutor/api/routers/responsibilitie
 | GET | `/source` | Eligible persisted messages on the requested conversation branch. |
 | POST | `/preview` | The exact selected-source digest and default review brief. |
 | POST | Root | Serialize one private acceptance with the original command ID and source digest. Replays resolve the same revision. Conflicting reuse and a stale digest return 409. |
+| GET | `/offers/{offer_id}?version=N` | Read the brief for an active visible Study Suggestion. Return its exact learning label, source link, current digest and default criteria. |
+| POST | `/offers/{offer_id}` | Accept with the original command ID, offer version, source digest, title and criteria. Recheck the offer and source before admitting through the private review owner. |
 | GET | Root | Origin status items or eligible Ready items when `ready_only=true`. |
 | GET | `/commands` or `/commands/{command_id}` | Owner/workspace-scoped original dispositions. An authenticated lookup with confirmed absence returns `receipt_missing`. |
 | GET | `/{id}?revision=N` | Redacted status or that exact protected result revision. |
@@ -19,6 +21,10 @@ Implementation contract, 2026-11-12. Owns `deeptutor/api/routers/responsibilitie
 | GET | `/{id}/download?revision=N` | Markdown for the requested live and authorized revision. |
 
 Chat and Inbox use the same resource identity. The API keeps the draft checkpoint, model references, and usage outside user result responses.
+
+The offer brief requires current access to both pilots, an available offer at the shown version, enabled suggestions for its source, and current native learning evidence. Preview leaves the offer and private review ledger untouched. The request accepts no learner-supplied source ID. A changed offer or source digest returns 409 with `offer_changed` or `source_changed`. Exact repeat commands can recover the accepted review after the offer is no longer active. Admission leaves the suggestion available.
+
+An accepted learning review binds one Mastery objective or one Practice question to the digest of the exact source passages. Live native projections include `source_kind`, `source_label`, `source_href` and a null `session_id`. Numeric citation IDs identify passages in that pinned source. The worker and detail/download endpoints repeat the native source check independent of the due schedule. When the source is withdrawn, the result, link and citations are withheld. Chat reviews keep their existing message selection and five-question contract.
 
 | Method | Path under `/api/responsibilities/v1` | Result |
 | --- | --- | --- |

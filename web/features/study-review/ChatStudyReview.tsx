@@ -9,6 +9,7 @@ import { Button, Field, InlineAlert } from '@/shared/ui'
 import { admitStudyReview, checkReviewCommand, listStudyReviews, previewStudyReview, readReviewSource, StudyReviewHttpError } from './api'
 import { ReviewCards, ReviewDate, ReviewLoadState } from './ReviewCards'
 import { ReviewDialog } from './ReviewDialog'
+import { ReviewCriteriaFields } from './ReviewCriteriaFields'
 import { selectedMessageIds, reviewInboxHref, type ReviewAdmission, type ReviewedSource, type ReviewScope, type SourceSelection } from './model'
 import { forgetPendingReview, readPendingReview, rememberPendingReview } from './pending'
 import { invalidateStudyReviews, isReviewScopeCurrent, useStudyReviewRead } from './useStudyReview'
@@ -252,18 +253,7 @@ export function ReviewBriefDialog({ scope, sessionId, launch, close, onAdmit }: 
               <p className="text-xs text-muted-foreground"><ReviewDate value={chosenMessages[0]?.created_at ?? null} /></p></div>
           </div>
           <div className="space-y-1"><p className="text-sm font-semibold">{t('studyReview.deliverable')}</p><p className="text-sm leading-relaxed text-muted-foreground">{t('studyReview.deliverableHint')}</p></div>
-          <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-semibold">{t('studyReview.criteria')}</legend>
-            {criteria.map((criterion, index) => <div key={index} className="flex items-start gap-2">
-              <div className="min-w-0 flex-1"><Field label={t('studyReview.criterion', { index: index + 1 })}>
-                <textarea rows={2} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value={criterion} maxLength={500} disabled={busy} required
-                  onChange={event => setCriteria(criteria.map((value, i) => i === index ? event.target.value : value))} />
-              </Field></div>
-              {criteria.length > 1 && <Button variant="ghost" className="mt-4" aria-label={t('studyReview.removeCriterion', { index: index + 1 })} disabled={busy}
-                onClick={() => setCriteria(criteria.filter((_, i) => i !== index))}>{t('studyReview.remove')}</Button>}
-            </div>)}
-            {criteria.length < 20 && <Button variant="secondary" disabled={busy} onClick={() => setCriteria([...criteria, ''])}>{t('studyReview.addCriterion')}</Button>}
-          </fieldset>
+          <ReviewCriteriaFields criteria={criteria} change={setCriteria} disabled={busy} />
           <p className="text-sm text-muted-foreground">{t('studyReview.returnHint')}</p>
         </>}
       </div>

@@ -1,7 +1,9 @@
 import { scopedUrl } from '@/lib/workspace-scope'
 import { apiFetch } from '@/shared/api/client'
-import type {
-  ReviewAction, ReviewAdmission, ReviewDetail, ReviewMetadata, ReviewedSource, ReviewSource, ReviewTarget, SourceSelection,
+import {
+  studyLearningSourceHref, type OfferReviewAdmission, type OfferReviewPreview, type OfferReviewTarget,
+  type ReviewAction, type ReviewAdmission, type ReviewDetail, type ReviewMetadata, type ReviewedSource,
+  type ReviewSource, type ReviewTarget, type SourceSelection,
 } from './model'
 
 export class StudyReviewHttpError extends Error {
@@ -50,6 +52,27 @@ export function previewStudyReview(workspace: string, source: SourceSelection, s
 
 export function admitStudyReview(workspace: string, command: ReviewAdmission, signal: AbortSignal) {
   return json<ReviewMetadata>(workspace, '', signal, command)
+}
+
+function offerPath(id: string) {
+  return '/offers/' + encodeURIComponent(id)
+}
+
+export async function readOfferReview(workspace: string, target: OfferReviewTarget, signal: AbortSignal) {
+  const preview = await json<OfferReviewPreview>(workspace, offerPath(target.id) + '?version=' + target.version, signal)
+  const href = studyLearningSourceHref(preview?.source_href, preview?.source_kind, workspace)
+  if (!preview || !href || preview.offer_id !== target.id || preview.offer_version !== target.version ||
+      typeof preview.source_title !== 'string' || typeof preview.source_label !== 'string' ||
+      typeof preview.title !== 'string' || typeof preview.source_revision !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(preview.source_revision) || !Array.isArray(preview.criteria) ||
+      !preview.criteria.length || preview.criteria.some(value => typeof value !== 'string')) {
+    throw new Error('Invalid learning review brief')
+  }
+  return { ...preview, source_href: href }
+}
+
+export function admitOfferReview(workspace: string, offerId: string, command: OfferReviewAdmission, signal: AbortSignal) {
+  return json<ReviewMetadata>(workspace, offerPath(offerId), signal, command)
 }
 
 export async function listStudyReviews(workspace: string, query: { sessionId: string } | 'ready' | 'commands', signal: AbortSignal) {

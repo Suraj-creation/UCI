@@ -6165,5 +6165,16 @@
   "learningOffers.feedback.undo": "Choice undone.",
   "learningOffers.confirmStop": "Stop {{source}} suggestions in this workspace?",
   "learningOffers.resumeSource": "You can turn this source back on in Offer settings.",
-  "learningOffers.confirmStopAction": "Stop suggestions"
+  "learningOffers.confirmStopAction": "Stop suggestions",
+  "studyReview.offerPrepare": "Prepare a review for later",
+  "studyReview.sourceMastery": "Mastery objective",
+  "studyReview.sourcePractice": "Practice question",
+  "studyReview.offerPrivacy": "Coworker uses this source and your workspace model. Only you can view the saved review.",
+  "studyReview.offerDeliverable": "A short recap, practice questions with hidden answers, and a worked example based on this source.",
+  "studyReview.offerReturn": "Open the checked review from Inbox → Ready or Continue.",
+  "studyReview.offerUnavailable": "This suggestion is unavailable.",
+  "studyReview.offerStale": "This suggestion changed. Return to Study Suggestions to open a new brief.",
+  "studyReview.openSourcePassage": "Open source passage {{id}}",
+  "studyReview.sourcePassage": "Source passage",
+  "studyReview.openLearningSource": "Open learning source"
 }

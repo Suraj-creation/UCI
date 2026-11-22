@@ -89,6 +89,7 @@ BROWSER_KEYS = [
     PACKAGED_BUILD_TIMEOUT_KEY,
     "DEEPTUTOR_EVAL_STUDY_REVIEW_BROWSER_TIMEOUT_SECONDS",
     "DEEPTUTOR_EVAL_LEARNING_OFFERS_BROWSER_TIMEOUT_SECONDS",
+    "DEEPTUTOR_EVAL_OFFER_REVIEW_BROWSER_TIMEOUT_SECONDS",
 ]
 # Turn protocol from origin/work f23fa3e7e before this AVEN integration.
 TURN_HASHES = {
@@ -1246,6 +1247,7 @@ def browser(
     continuity=False,
     study_review=False,
     learning_offers=False,
+    offer_review=False,
     companion_dev=False,
     packaged_browser=False,
 ):
@@ -1287,8 +1289,12 @@ def browser(
         fixture_args.append("--study-review")
     if learning_offers:
         fixture_args.append("--learning-offers")
+    if offer_review:
+        fixture_args.append("--offer-review")
     projects = (
-        ("learning-offers-browser",)
+        ("offer-review-browser",)
+        if offer_review
+        else ("learning-offers-browser",)
         if learning_offers
         else ("study-review-cross-device",)
         if study_review
@@ -1593,7 +1599,7 @@ def browser(
         report = json.loads(result.read_text(encoding="utf-8"))
         stats = report["stats"]
         print("Playwright", stats, "ready marker SHA256", ready, flush=True)
-        if companion and not study_review:
+        if companion and not study_review and not offer_review:
             # Per-project counters the audit prints (never hidden): reloads, projection 503s, console errors.
             def counters(suite):
                 for spec in suite.get("specs", []):
@@ -1611,7 +1617,9 @@ def browser(
             for top in report["suites"]:
                 for name, values in counters(top):
                     print("Companion counters", name, json.dumps(values), flush=True)
-        required_journeys = 1 if continuity or study_review or learning_offers else 2
+        required_journeys = (
+            1 if continuity or study_review or learning_offers or offer_review else 2
+        )
         if (
             playwright.returncode
             or stats["expected"] != required_journeys
@@ -1697,8 +1705,21 @@ def browser(
         )
         print("Companion fixture summary", summary, flush=True)
         expected_turns = 2 if study_review else COMPANION_TURNS_PER_PROJECT * len(projects)
-        if learning_offers:
+        if learning_offers or offer_review:
             expected_turns = 0
+        if offer_review:
+            review_stages = [
+                f"{kind}:{stage}"
+                for kind in ("mastery", "practice")
+                for stage in ("draft", "verifying", "verified")
+            ]
+            if (
+                summary["review_stages"] != review_stages
+                or summary["review_patch_restored"] is not True
+            ):
+                raise RuntimeError(
+                    f"Native offer review fixture summary rejected. Inspect {evidence}"
+                )
         if (
             summary["outbound_attempts"]
             or summary["patches_restored"] is not True
@@ -1920,6 +1941,7 @@ def main():
             "companion-browser",
             "study-review-browser",
             "learning-offers-browser",
+            "offer-review-browser",
             "handoff-browser",
             "accounting-browser",
             *HANDOFF_PHASES,
@@ -1984,6 +2006,7 @@ def main():
             "companion-browser",
             "study-review-browser",
             "learning-offers-browser",
+            "offer-review-browser",
             "handoff-browser",
             "accounting-browser",
             "effects-browser",
@@ -2071,6 +2094,8 @@ def main():
             )
         elif a.phase == "learning-offers-browser":
             browser(python, env, home, companion=True, learning_offers=True)
+        elif a.phase == "offer-review-browser":
+            browser(python, env, home, companion=True, offer_review=True)
         else:
             browser(
                 python, env, home, a.phase == "companion-browser", companion_dev=a.companion_dev

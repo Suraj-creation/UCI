@@ -1,5 +1,6 @@
 import { scopedUrl } from '@/lib/workspace-scope'
 import type { ReviewSection } from '@/features/continue/model'
+import { offerDestination, type OfferSource } from '@/features/learning-offers/model'
 
 export type ReviewTarget = { id: string; revision: number }
 export type ReviewScope = { principal: string; workspace: string }
@@ -17,6 +18,9 @@ export type ReviewMetadata = ReviewTarget & {
   updated_at: string | number
   older_source: boolean
   source_revision?: string | null
+  source_kind?: 'chat' | OfferSource | null
+  source_label?: string | null
+  source_href?: string | null
   branch_id?: number | null
   message_ids?: number[]
 }
@@ -31,6 +35,15 @@ export type ReviewedSource = {
 }
 export type ReviewAdmission = SourceSelection & {
   source_revision: string; command_id: string; title: string; criteria: string[]
+}
+export type OfferReviewTarget = { id: string; version: number }
+export type OfferReviewPreview = {
+  offer_id: string; offer_version: number; source_kind: OfferSource
+  source_title: string; source_label: string; source_revision: string; source_href: string
+  title: string; criteria: string[]
+}
+export type OfferReviewAdmission = Pick<OfferReviewPreview, 'offer_version' | 'source_revision' | 'title' | 'criteria'> & {
+  command_id: string
 }
 export type ReviewAction = 'complete' | 'accept_partial' | 'request_changes' | 'cancel' | 'retry'
 export type Citation = { message_id: number; quote: string }
@@ -59,6 +72,31 @@ export function reviewTarget(query: Pick<URLSearchParams, 'get'>): ReviewTarget 
 
 export function reviewInboxHref(workspace: string, filter: 'results' | 'reconciliation' = 'results') {
   return scopedUrl('/responsibilities?view=inbox&filter=' + filter, workspace)
+}
+
+function validOfferTarget(id: string | null, version: number): id is string {
+  return !!id && /^[0-9a-f]{32}$/.test(id) && Number.isSafeInteger(version) && version > 0
+}
+
+export function offerReviewTarget(query: Pick<URLSearchParams, 'get'>): OfferReviewTarget | null {
+  const id = query.get('prepare_offer')
+  const raw = query.get('offer_version') ?? ''
+  const version = /^[1-9]\d*$/.test(raw) ? Number(raw) : 0
+  return validOfferTarget(id, version) ? { id, version } : null
+}
+
+export function offerReviewHref({ id, version }: OfferReviewTarget, workspace: string): string {
+  if (!validOfferTarget(id, version)) return ''
+  return scopedUrl('/responsibilities?' + new URLSearchParams({
+    view: 'inbox', filter: 'offers', prepare_offer: id, offer_version: String(version),
+  }), workspace)
+}
+
+export function studyLearningSourceHref(href: unknown, kind: unknown, workspace: string) {
+  const path = offerDestination(href, workspace)
+  if (kind === 'mastery' && path?.startsWith('/learning/mastery/')) return path
+  if (kind === 'practice' && path?.startsWith('/learning/practice?')) return path
+  return null
 }
 
 export function studyConversationHref(sessionId: string, workspace: string, messageId?: number, branchId?: number | null) {

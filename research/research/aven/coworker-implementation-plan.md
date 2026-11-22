@@ -20,7 +20,8 @@ The product decisions come from the [Coworker spec](coworker-product-and-ux-spec
 | ✓ Done | Study Suggestions shadow evaluator, enrollment gates, timing caps and durable consent | Mastery and Practice, scoped adult pilot, with synthetic rule and replay checks. [Step 2a](#step-2a-and-2b--study-suggestions) |
 | ✓ Done | Study Suggestions visible list, exact links, settings, snooze, dismissal and correction | Scoped adult pilot. Packaged Windows desktop and phone-sized journeys. [Step 2b](#step-2a-and-2b--study-suggestions) |
 | Pending | Study Suggestions Linux and human measurement | Run packaged Linux and collect consented labels, relevance, timing and learning outcomes. [Step 2 acceptance](#step-2a-and-2b--study-suggestions) |
-| Pending | Prepare-for-later, guided review and new sources | Depends on applicable evidence and explicit admission. [Milestone 2c](recommended-capability-roadmap.md#2c-prepare-for-later-offers-and-more-signals) |
+| Pending | Prepare a review for later from Study Suggestions | Opens a private brief with one exact Mastery or Practice source. [Step 2c](#step-2c--prepare-a-review-for-later) |
+| Pending | Guided review and additional offer sources | Each needs its own evidence and acceptance. [Milestone 2c](recommended-capability-roadmap.md#2c-prepare-for-later-offers-and-more-signals) |
 | Pending | Contextual research, checked office exports, qualified CLI hosts and wider cohorts | See the individual roadmap gates and owner decisions. [Roadmap](recommended-capability-roadmap.md#recommended-order-and-why-it-changed) |
 | Pending | Eight deferred Paper artboards | [Remaining designs](#deferred-paper-artboards) |
 
@@ -128,6 +129,18 @@ The live check used the configured Azure OpenAI chat deployment and a synthetic 
 **Linux qualification.** The same code at `d372af20d05869e2760f2de64341b790aaf2b435` passed the unchanged packaged phase in standalone build `klnHPzxUUbuA42gyNT70e` with one pass, zero failures, skips or flakiness, and exit zero. Debian 13.7 qualified writable ext4 at `/dev/vda` with `TMPDIR=/qualification/tmp`, 64-bit CPython 3.12.16, SQLite 3.53.1, Node 22.23.4 and Chromium 156.0.8078.79. The 1280 × 800 and 360 × 640 Warm Dark journey covered the same native evidence, preferences, correction, Undo, snooze, withdrawal and scope denial. The fixture again recorded zero model turns and outbound attempts. All 21 focused Linux store, API and signal-reader tests passed. The 1,800-second build budget and 600-second overall audit budget accommodated software emulation.
 
 **Focused regressions.** Passed 72 Python tests for the store, API, native signals, Practice, Mastery assistance and the release harness. Passed 181 browser-code regressions across the offer UI, source destinations and shared Coworker, responsibility and study-review components. TypeScript, locale checks, architecture checks and generated HTTP contract checks passed. The existing Windows `study-review-browser` audit passed at the same commit in standalone build `5ybY3nFp7Pl42YJXtINlk` with no skips, retries or flakiness.
+
+### Step 2c — Prepare a review for later
+
+An enrolled learner can choose **Prepare a review for later** on an active Study Suggestion. The private brief shows the exact pinned objective or mistake, its source, the review title, private audience and criteria. Opening or closing the brief leaves the suggestion available. Confirmation queues one private review with the existing admission receipt. On a phone, the source and privacy information appear before the editable title and criteria, with the confirmation in the dialog footer.
+
+The server resolves the offer ID and displayed version inside both the visible offer and private review pilots. Preview is read-only. Admission rechecks the exact eligible offer and compares a server-derived digest of the authorized learning evidence to the approved brief. The client can change the title or criteria. The source comes from the offer. A changed or inaccessible source requires a new brief. An exact retry can recover the original accepted command.
+
+An accepted pin identifies one native Mastery objective or Practice question and any exact supporting evidence used. The existing ledger keeps the reference and digest in its versioned source document, with no chat session for a learning source. The worker reads that pin independently of whether the question is still due. The same owner lease, bounds, usage reservation, output verification and publication checks apply. If the native content needed for the accepted revision can no longer be read as pinned, the review cannot publish or expose its derived content. Numbered citations from these reviews refer to passages in the selected learning source. Inbox → Ready and Continue open the existing exact revision route. A short source can yield fewer grounded practice questions.
+
+1. Add focused tests for source reads, offer and review scope, a changed brief, exact retry, and the existing chat-review contract.
+2. Wire the action and mobile brief into Study Suggestions. Preserve the exact source on the result, citation and download paths.
+3. Run the packaged phone-sized and desktop journey on Windows and Linux. Verify that opening or cancelling does no work, acceptance queues the review, and a scoped loss of source access withholds derived content. Record the exact code and verification evidence.
 
 ### Later milestones
 

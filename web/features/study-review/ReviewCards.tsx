@@ -55,6 +55,7 @@ export function ReviewCards({ items, workspace }: { items: ReviewMetadata[]; wor
             <span className="mt-0.5 shrink-0 rounded-lg bg-muted p-2 text-foreground"><ClipboardCheck aria-hidden size={19} /></span>
             <div className="min-w-0 space-y-0.5 [overflow-wrap:anywhere]">
               <h3 className="font-semibold leading-snug">{item.title || t('studyReview.title')}</h3>
+              {item.status !== 'withdrawn' && item.source_label && <p className="text-sm text-muted-foreground">{item.source_label}</p>}
               {item.status !== 'withdrawn' && item.source_title && <p className="text-sm text-muted-foreground">{item.source_title}</p>}
             </div>
           </div>

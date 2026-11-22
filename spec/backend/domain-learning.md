@@ -246,6 +246,8 @@ Observed direct importing consumers in the analyzed platform/domain scope: [deep
 
 Study suggestions read due paths through `LearningStore.read_due_review_snapshots` in the current content workspace. The read opens the existing V2 database in SQLite read-only mode. It selects active paths with due repetition state and skips paths with an unfinished question. The application signal reader then validates objective membership, deferred state and available declared sources. The schedule deadline and anchor identify an occurrence. The latest evidence ID and time remain separate. A targeted recheck resolves the named path directly.
 
+`LearningStore.read_study_review_objective` resolves one objective in the existing scoped V2 database for a private review pin. It reads the current objective name, the path name, the named evidence identity, and required source availability from one read-only transaction. The selected reference can remain readable as the schedule advances. A missing exact evidence row, an archived path, or an unavailable required source withholds its content projection.
+
 - Learning identity resolves explicit path then selected book then session-owned fallback. Pending public projections omit expected answers. Assessment identity is (origin_type, origin_ref, turn_id, question_id); immutable attempts accompany the latest review projection. Objective relation metadata is validated but does not itself gate learning/retrieval.
 
 ## Side Effects

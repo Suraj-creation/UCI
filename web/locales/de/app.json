@@ -6165,5 +6165,16 @@
   "learningOffers.feedback.undo": "Auswahl rückgängig gemacht.",
   "learningOffers.confirmStop": "{{source}}-Vorschläge in diesem Arbeitsbereich ausschalten?",
   "learningOffers.resumeSource": "Sie können diese Quelle in den Einstellungen für Lernvorschläge wieder aktivieren.",
-  "learningOffers.confirmStopAction": "Lernvorschläge ausschalten"
+  "learningOffers.confirmStopAction": "Lernvorschläge ausschalten",
+  "studyReview.offerPrepare": "Wiederholung für später vorbereiten",
+  "studyReview.sourceMastery": "Mastery-Lernziel",
+  "studyReview.sourcePractice": "Übungsfrage",
+  "studyReview.offerPrivacy": "Coworker verwendet diese Quelle und das Modell Ihres Arbeitsbereichs. Nur Sie können die gespeicherte Wiederholung ansehen.",
+  "studyReview.offerDeliverable": "Eine kurze Zusammenfassung, Übungsfragen mit ausgeblendeten Antworten und ein ausgearbeitetes Beispiel zu dieser Quelle.",
+  "studyReview.offerReturn": "Öffnen Sie die geprüfte Wiederholung über Posteingang → Bereit oder Fortsetzen.",
+  "studyReview.offerUnavailable": "Dieser Vorschlag ist nicht verfügbar.",
+  "studyReview.offerStale": "Dieser Vorschlag hat sich geändert. Öffnen Sie unter Lernvorschläge einen neuen Entwurf.",
+  "studyReview.openSourcePassage": "Quellenabschnitt {{id}} öffnen",
+  "studyReview.sourcePassage": "Quellenabschnitt",
+  "studyReview.openLearningSource": "Lernquelle öffnen"
 }

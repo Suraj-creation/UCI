@@ -25,7 +25,7 @@ from deeptutor.services.learning_offer_store import (
 from deeptutor.services.path_service import get_path_service
 from deeptutor.services.responsibility.access import AccessError
 
-from .learning_offer_signals import OfferSourceUnavailable, find_signal, scan_signals
+from .learning_offer_signals import OfferSignal, OfferSourceUnavailable, find_signal, scan_signals
 
 logger = logging.getLogger(__name__)
 _PROFILE_BYTES = 128 * 1024
@@ -273,8 +273,37 @@ class LearningOfferService:
                 if signal is None:
                     raise LearningOfferConflict("The source changed")
             store.act(offer_id, command.version, command.action, now, preferences, signal)
-            href = _learning_href(signal, proof.workspace_id) if command.action == "open" else None
+            href = (
+                learning_source_href(signal.kind, signal.resource_id, signal.item_id, proof.workspace_id)
+                if signal is not None and command.action == "open"
+                else None
+            )
             return LearningOfferDisposition(href=href)
+
+    def review_source(self, proof, offer_id: str, version: int) -> OfferSignal:
+        """Read the exact source of a currently visible offer without changing its disposition."""
+        with self._actor(proof) as (phase, store):
+            if phase != "visible":
+                raise LearningOffersUnavailable
+            row = store.entry(offer_id)
+            if row is None:
+                raise LearningOffersUnavailable
+            now = self._clock()
+            preferences = store.preferences()
+            if (
+                row["status"] != "available"
+                or row["version"] != version
+                or not preferences.enabled
+                or row["kind"] not in preferences.sources
+                or not preferences.in_window(now)
+                or offer_id not in store.reserved(preferences.local_time(now).date().isoformat())
+            ):
+                raise LearningOfferConflict("The suggestion is no longer available")
+            signal = _current_signal(row, now)
+            current = store.entry(offer_id)
+            if signal is None or current != row or store.preferences() != preferences:
+                raise LearningOfferConflict("The suggestion or its source changed")
+            return signal
 
     def _view(self, phase, store, *, summary=False):
         preferences = store.preferences(phase)
@@ -383,12 +412,12 @@ def _current_signal(row, now, *, exact_evidence=True):
     return signal
 
 
-def _learning_href(signal, workspace):
+def learning_source_href(kind: SignalKind, resource_id: str, item_id: str, workspace: str) -> str:
     params = {"dt_workspace": workspace}
-    if signal.kind == "practice":
-        params["question"] = signal.item_id
+    if kind == "practice":
+        params["question"] = item_id
         path = "/learning/practice"
     else:
-        params["objective"] = signal.item_id
-        path = "/learning/mastery/" + quote(signal.resource_id, safe="")
+        params["objective"] = item_id
+        path = "/learning/mastery/" + quote(resource_id, safe="")
     return path + "?" + urlencode(params)

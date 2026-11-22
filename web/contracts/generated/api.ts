@@ -10662,6 +10662,24 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/study-reviews/offers/{offer_id}": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Preview Offer */
+    readonly get: operations["preview_offer_api_study_reviews_offers__offer_id__get"];
+    readonly put?: never;
+    /** Admit Offer */
+    readonly post: operations["admit_offer_api_study_reviews_offers__offer_id__post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/study-reviews/preview": {
     readonly parameters: {
       readonly query?: never;
@@ -16354,6 +16372,46 @@ export interface components {
        * @default UTC
        */
       readonly timezone: string;
+    };
+    /** LearningOfferReviewAdmission */
+    readonly LearningOfferReviewAdmission: {
+      /**
+       * Command Id
+       * Format: uuid
+       */
+      readonly command_id: string;
+      /** Criteria */
+      readonly criteria: readonly string[];
+      /** Offer Version */
+      readonly offer_version: number;
+      /** Source Revision */
+      readonly source_revision: string;
+      /** Title */
+      readonly title: string;
+    };
+    /** LearningOfferReviewBrief */
+    readonly LearningOfferReviewBrief: {
+      /** Criteria */
+      readonly criteria: readonly string[];
+      /** Offer Id */
+      readonly offer_id: string;
+      /** Offer Version */
+      readonly offer_version: number;
+      /** Source Href */
+      readonly source_href: string;
+      /**
+       * Source Kind
+       * @enum {string}
+       */
+      readonly source_kind: "mastery" | "practice";
+      /** Source Label */
+      readonly source_label: string;
+      /** Source Revision */
+      readonly source_revision: string;
+      /** Source Title */
+      readonly source_title: string;
+      /** Title */
+      readonly title: string;
     };
     /** LearningOfferSourceCheck */
     readonly LearningOfferSourceCheck: {
@@ -22099,6 +22157,10 @@ export type SchemaLearningOfferPreferences =
   components["schemas"]["LearningOfferPreferences"];
 export type SchemaLearningOfferPreferencesWrite =
   components["schemas"]["LearningOfferPreferencesWrite"];
+export type SchemaLearningOfferReviewAdmission =
+  components["schemas"]["LearningOfferReviewAdmission"];
+export type SchemaLearningOfferReviewBrief =
+  components["schemas"]["LearningOfferReviewBrief"];
 export type SchemaLearningOfferSourceCheck =
   components["schemas"]["LearningOfferSourceCheck"];
 export type SchemaLearningOfferView =
@@ -47690,6 +47752,82 @@ export interface operations {
     readonly responses: {
       /** @description Successful Response */
       readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly preview_offer_api_study_reviews_offers__offer_id__get: {
+    readonly parameters: {
+      readonly query: {
+        readonly version: number;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly offer_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["LearningOfferReviewBrief"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly admit_offer_api_study_reviews_offers__offer_id__post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly offer_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["LearningOfferReviewAdmission"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 201: {
         headers: {
           readonly [name: string]: unknown;
         };

@@ -6165,5 +6165,16 @@
   "learningOffers.feedback.undo": "选择已撤销。",
   "learningOffers.confirmStop": "停止此工作区的{{source}}建议？",
   "learningOffers.resumeSource": "你可以在建议设置中重新启用此来源。",
-  "learningOffers.confirmStopAction": "停止建议"
+  "learningOffers.confirmStopAction": "停止建议",
+  "studyReview.offerPrepare": "准备稍后的复习",
+  "studyReview.sourceMastery": "掌握路径目标",
+  "studyReview.sourcePractice": "练习题",
+  "studyReview.offerPrivacy": "Coworker 会使用此来源和你的工作区模型。只有你可以查看保存的复习。",
+  "studyReview.offerDeliverable": "根据此来源准备简短回顾、答案默认隐藏的练习题，以及带解题过程的示例。",
+  "studyReview.offerReturn": "从收件箱 → 已就绪或“继续”打开已核查的复习。",
+  "studyReview.offerUnavailable": "此建议不可用。",
+  "studyReview.offerStale": "此建议已更改。请返回学习建议，打开新的复习简报。",
+  "studyReview.openSourcePassage": "打开来源段落 {{id}}",
+  "studyReview.sourcePassage": "来源段落",
+  "studyReview.openLearningSource": "打开学习来源"
 }

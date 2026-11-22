@@ -58,6 +58,7 @@ def bootstrap(
     n8=False,
     study_review=False,
     learning_offers=False,
+    offer_review=False,
 ):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
@@ -119,7 +120,7 @@ def bootstrap(
                     write_computer_file(home, marker, Path(os.environ["N8_TEST_CHROMIUM"]))
     if mode == "companion":
         fixture["companion"] = seed_companion(accounts[1]["uid"])
-    if study_review:
+    if study_review or offer_review:
         start = datetime.now(UTC)
         private_file(
             home / "data/system/aven/study-review-pilot.json",
@@ -139,10 +140,11 @@ def bootstrap(
                 ],
             ),
         )
+    if study_review:
         fixture["study_review"] = dict(
             workspace=workspaces[0], prompt=STUDY_REVIEW_PROMPT, reply=STUDY_REVIEW_REPLY
         )
-    if learning_offers:
+    if learning_offers or offer_review:
         from tests.responsibility.learning_offers_fixture import (
             pilot_configuration,
             seed_learning_records,
@@ -155,6 +157,8 @@ def bootstrap(
         )
         with user_context(alice_user):
             fixture["learning_offers"] = asyncio.run(seed_learning_records(workspace_id))
+    if offer_review:
+        fixture["offer_review"] = True
     with (home / "browser-fixture.json").open("x", encoding="utf-8") as output:
         json.dump(fixture, output)
     print("Synthetic native accounts and workspaces", marker["synthetic_uids"], workspaces)
@@ -1229,6 +1233,7 @@ def make_app(
     n8=False,
     study_review=False,
     learning_offers=False,
+    offer_review=False,
 ):
     import sqlite3
 
@@ -1243,7 +1248,9 @@ def make_app(
     from deeptutor.services.workspace.activity import WorkspaceActivityMiddleware
 
     system = load_system_settings()
-    if learning_offers:
+    with_offers = learning_offers or offer_review
+    with_reviews = study_review or offer_review
+    if with_offers:
         from deeptutor.app.container import ApplicationContainer
 
         container = ApplicationContainer.build()
@@ -1339,15 +1346,15 @@ def make_app(
         from deeptutor.app.service import TurnApplicationService
         from deeptutor.runtime.coordination import MemoryCoordinator
 
-        coordinator = container.coordinator if learning_offers else MemoryCoordinator()
-        store_provider = container.store_provider if learning_offers else StoreProvider()
+        coordinator = container.coordinator if with_offers else MemoryCoordinator()
+        store_provider = container.store_provider if with_offers else StoreProvider()
         engine = CompanionEngine(
             observations, STUDY_REVIEW_REPLY if study_review else COMPANION_REPLY
         )
         registry = RuntimeRegistry(coordinator, "companion-eval", turn_engine=engine)
         container.turns = TurnApplicationService(store_provider, registry, coordinator)
         container.coordinator = coordinator
-        if study_review:
+        if with_reviews:
             from unittest.mock import patch
 
             from deeptutor.api.routers import study_reviews
@@ -1356,15 +1363,23 @@ def make_app(
 
             fixture = json.loads((home / "browser-fixture.json").read_text(encoding="utf-8"))
             review_account = fixture["alice"]["uid"]
-            review_workspace = fixture["study_review"]["workspace"]
-            container.study_reviews = StudyReviewService(
-                home, owner, access, store_provider, get_turn_engine()
-            )
+            if offer_review:
+                from tests.responsibility.learning_offers_fixture import offer_review_completion
+
+                seeded = fixture["learning_offers"]
+                review_workspace = seeded["workspace"]
+                completion = offer_review_completion(observations, seeded, COMPANION_PAIR)
+            else:
+                review_workspace = fixture["study_review"]["workspace"]
+                container.study_reviews = StudyReviewService(
+                    home, owner, access, store_provider, get_turn_engine()
+                )
+                completion = study_review_completion(home, observations)
             original_review_provider = TurnEngine.complete_private_study_review
             review_provider = patch.object(
                 TurnEngine,
                 "complete_private_study_review",
-                study_review_completion(home, observations),
+                completion,
             )
 
     @asynccontextmanager
@@ -1419,9 +1434,9 @@ def make_app(
                 _Pipe.open = observed_open
                 SandboxJob.clean = cut_cleanup
             await owner.start()
-            if learning_offers:
+            if with_offers:
                 container.learning_offers.start()
-            if study_review:
+            if with_reviews:
                 reviews = container.study_reviews
                 profile = reviews.profile()
                 member = profile.member(review_account, review_workspace) if profile else None
@@ -1473,10 +1488,12 @@ def make_app(
             closed = False
             try:
                 try:
-                    if study_review:
-                        await container.study_reviews.close()
-                    if learning_offers:
-                        await container.learning_offers.close()
+                    try:
+                        if with_reviews:
+                            await container.study_reviews.close()
+                    finally:
+                        if with_offers:
+                            await container.learning_offers.close()
                 finally:
                     await owner.close()
                 closed = True
@@ -1556,12 +1573,12 @@ def make_app(
         app.include_router(sessions.router, prefix="/api/sessions", dependencies=guarded)
         app.include_router(voice.router, prefix="/api/voice", dependencies=guarded)
         app.include_router(unified_ws.router)
-        if study_review:
+        if with_reviews:
             from deeptutor.api.routers import continue_targets
 
             app.include_router(study_reviews.router)
             app.include_router(continue_targets.router)
-        if learning_offers:
+        if with_offers:
             from deeptutor.api.routers import (
                 learning_offers as offers_router,
             )
@@ -1586,11 +1603,14 @@ def make_app(
         @app.get("/api/evaluation-companion")
         def companion_state():
             snapshot = observations.snapshot()
-            if study_review:
+            if with_reviews:
                 with access.current_account(review_account, review_workspace, write=False):
-                    rows = container.study_reviews.ledger().list(
-                        review_account, review_workspace, ready_only=True
-                    )
+                    ledger = container.study_reviews.ledger()
+                    rows = ledger.list(review_account, review_workspace, ready_only=True)
+                    if offer_review:
+                        snapshot["review_count"] = len(
+                            ledger.list(review_account, review_workspace)
+                        )
                 snapshot["ready_reviews"] = sum(row["status"] == "ready" for row in rows)
             return snapshot
 
@@ -1654,6 +1674,7 @@ async def serve(
     n8=False,
     study_review=False,
     learning_offers=False,
+    offer_review=False,
 ):
     import uvicorn
 
@@ -1662,7 +1683,9 @@ async def serve(
     observations = None
     profile_cleanup = None
     if mode == "companion":
-        observations = StudyReviewObservations() if study_review else CompanionObservations()
+        observations = (
+            StudyReviewObservations() if study_review or offer_review else CompanionObservations()
+        )
         deny_outbound(observations)
     elif handoff:
         # As the companion fixture: refuse and count outbound connections; also
@@ -1675,7 +1698,12 @@ async def serve(
     # The default fixture is built exactly as before.
     if mode == "companion":
         app = make_app(
-            home, mode, observations, study_review=study_review, learning_offers=learning_offers
+            home,
+            mode,
+            observations,
+            study_review=study_review,
+            learning_offers=learning_offers,
+            offer_review=offer_review,
         )
     elif handoff:
         app = make_app(
@@ -1744,6 +1772,7 @@ if __name__ == "__main__":
     parser.add_argument("--mode", choices=MODES, default="responsibility")
     parser.add_argument("--study-review", action="store_true")
     parser.add_argument("--learning-offers", action="store_true")
+    parser.add_argument("--offer-review", action="store_true")
     # Slice 2: a version 2 store (registration before the first start) and its listener.
     parser.add_argument("--handoff", action="store_true")
     parser.add_argument("--listener-port", type=int)
@@ -1762,6 +1791,10 @@ if __name__ == "__main__":
         parser.error(
             "--learning-offers applies to the companion mode and runs separately from --study-review"
         )
+    if args.offer_review and (
+        args.mode != "companion" or args.study_review or args.learning_offers
+    ):
+        parser.error("--offer-review is the combined pilot fixture in companion mode")
     if args.n8:
         args.n7 = True
     if args.n7:
@@ -1806,6 +1839,7 @@ if __name__ == "__main__":
                 args.mode,
                 study_review=args.study_review,
                 learning_offers=args.learning_offers,
+                offer_review=args.offer_review,
             )
     elif args.handoff:
         asyncio.run(
@@ -1829,5 +1863,6 @@ if __name__ == "__main__":
                 args.mode,
                 study_review=args.study_review,
                 learning_offers=args.learning_offers,
+                offer_review=args.offer_review,
             )
         )

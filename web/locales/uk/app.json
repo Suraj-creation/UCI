@@ -6181,5 +6181,16 @@
   "learningOffers.feedback.undo": "Вибір скасовано.",
   "learningOffers.confirmStop": "Вимкнути пропозиції з {{source}} у цій робочій області?",
   "learningOffers.resumeSource": "Це джерело можна знову ввімкнути в налаштуваннях пропозицій.",
-  "learningOffers.confirmStopAction": "Вимкнути пропозиції"
+  "learningOffers.confirmStopAction": "Вимкнути пропозиції",
+  "studyReview.offerPrepare": "Підготувати повторення на потім",
+  "studyReview.sourceMastery": "Навчальна ціль Mastery",
+  "studyReview.sourcePractice": "Практичне питання",
+  "studyReview.offerPrivacy": "Coworker використовує це джерело й модель вашої робочої області. Збережене повторення доступне лише вам.",
+  "studyReview.offerDeliverable": "Короткий підсумок, практичні питання з прихованими відповідями та розібраний приклад на основі цього джерела.",
+  "studyReview.offerReturn": "Відкрийте перевірене повторення у Вхідні → Готові або Продовжити.",
+  "studyReview.offerUnavailable": "Ця пропозиція недоступна.",
+  "studyReview.offerStale": "Ця пропозиція змінилася. Поверніться до навчальних пропозицій, щоб відкрити новий опис повторення.",
+  "studyReview.openSourcePassage": "Відкрити уривок джерела {{id}}",
+  "studyReview.sourcePassage": "Уривок джерела",
+  "studyReview.openLearningSource": "Відкрити навчальне джерело"
 }

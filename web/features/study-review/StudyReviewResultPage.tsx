@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Check, ChevronDown, Download, LockKeyhole, MessageSquareText, Pencil } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Download, GraduationCap, ListChecks, LockKeyhole, MessageSquareText, Pencil } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FeaturePage, PageHeader } from '@/components/layout/FeaturePage'
@@ -12,20 +12,21 @@ import { Button, Field, InlineAlert, StatusChip } from '@/shared/ui'
 import { downloadStudyReview, readStudyReview, StudyReviewHttpError, studyReviewDenied, submitReviewAction } from './api'
 import { ReviewDate, ReviewLoadState, ReviewProgress, ReviewStatusChip } from './ReviewCards'
 import { ReviewDialog } from './ReviewDialog'
-import { hasReviewResult, reviewHref, reviewInboxHref, studyConversationHref, type Citation, type ReviewAction, type ReviewResult, type ReviewScope, type ReviewStatus, type ReviewTarget } from './model'
+import { hasReviewResult, reviewHref, reviewInboxHref, studyConversationHref, studyLearningSourceHref, type Citation, type ReviewAction, type ReviewResult, type ReviewScope, type ReviewStatus, type ReviewTarget } from './model'
 import { invalidateStudyReviews, isReviewScopeCurrent, useStudyReviewRead } from './useStudyReview'
 
 type OpenCitation = (citation: Citation) => void
 const textLink = 'inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-function References({ citations, open }: { citations: Citation[]; open: OpenCitation }) {
+function References({ citations, open, isLearning }: { citations: Citation[]; open: OpenCitation; isLearning: boolean }) {
   const { t } = useTranslation()
   return citations.map((citation, i) => <button key={i} type="button" tabIndex={0}
     className="inline-flex min-h-11 min-w-8 items-center justify-center rounded-md px-1 align-baseline text-xs font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    aria-label={t('studyReview.openSource', { id: citation.message_id })} onClick={() => open(citation)}>[{i + 1}]</button>)
+    aria-label={t(isLearning ? 'studyReview.openSourcePassage' : 'studyReview.openSource', { id: citation.message_id })}
+    onClick={() => open(citation)}>[{i + 1}]</button>)
 }
 
-function Question({ entry, open }: { entry: ReviewResult['questions'][number]; open: OpenCitation }) {
+function Question({ entry, open, isLearning }: { entry: ReviewResult['questions'][number]; open: OpenCitation; isLearning: boolean }) {
   const { t } = useTranslation()
   const [revealed, setRevealed] = useState(false)
   const answerId = useId()
@@ -35,7 +36,7 @@ function Question({ entry, open }: { entry: ReviewResult['questions'][number]; o
       {t(revealed ? 'studyReview.hideAnswer' : 'studyReview.showAnswer')}<ChevronDown aria-hidden size={16} className={revealed ? 'rotate-180' : ''} />
     </Button>
     <p id={answerId} hidden={!revealed} className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-      {revealed && <><span>{entry.answer}</span> <References citations={entry.citations} open={open} /></>}
+      {revealed && <><span>{entry.answer}</span> <References citations={entry.citations} open={open} isLearning={isLearning} /></>}
     </p>
   </li>
 }
@@ -66,23 +67,25 @@ function Checks({ items, keep }: { items: ReviewResult['checks']; keep?: ReactNo
   </section>
 }
 
-function ResultSections({ result, open, keep }: { result: ReviewResult; open: OpenCitation; keep: (section: ReviewSection) => ReactNode }) {
+function ResultSections({ result, open, keep, isLearning }: {
+  result: ReviewResult; open: OpenCitation; keep: (section: ReviewSection) => ReactNode; isLearning: boolean
+}) {
   return <div className="grid min-w-0 items-start gap-6 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,1fr)_18rem]">
     <div className="min-w-0 space-y-6">
     <section className="space-y-2">
       <SectionHeading section="recap" keep={keep('recap')} />
-      {result.recap.map((part, i) => <p key={i} className="whitespace-pre-wrap text-[15px] leading-relaxed sm:text-base">{part.text} <References citations={part.citations} open={open} /></p>)}
+      {result.recap.map((part, i) => <p key={i} className="whitespace-pre-wrap text-[15px] leading-relaxed sm:text-base">{part.text} <References citations={part.citations} open={open} isLearning={isLearning} /></p>)}
     </section>
     <section className="space-y-2">
       <SectionHeading section="example" keep={keep('example')} />
-      {result.worked_example?.text && <p className="whitespace-pre-wrap text-[15px] leading-relaxed sm:text-base">{result.worked_example.text} <References citations={result.worked_example.citations} open={open} /></p>}
+      {result.worked_example?.text && <p className="whitespace-pre-wrap text-[15px] leading-relaxed sm:text-base">{result.worked_example.text} <References citations={result.worked_example.citations} open={open} isLearning={isLearning} /></p>}
     </section>
     </div>
     <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-2"><Checks items={result.checks} keep={keep('checks')} /></aside>
     <section className="space-y-3 lg:col-start-1">
       <SectionHeading section="practice" keep={keep('practice')} />
       <ol className="space-y-2.5">
-        {result.questions.map((entry, i) => <Question entry={entry} open={open} key={i} />)}
+        {result.questions.map((entry, i) => <Question entry={entry} open={open} isLearning={isLearning} key={i} />)}
       </ol>
     </section>
   </div>
@@ -121,6 +124,11 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
   const status = detail?.status
   const notice = status && noticeKey(status)
   const conversation = detail?.session_id && status !== 'withdrawn' ? studyConversationHref(detail.session_id, workspace) : null
+  const isLearning = detail?.session_id === null
+  const learningSource = isLearning && status !== 'withdrawn'
+    ? studyLearningSourceHref(detail?.source_href, detail?.source_kind, workspace) : null
+  const SourceIcon = detail?.source_kind === 'mastery' ? GraduationCap
+    : detail?.source_kind === 'practice' ? ListChecks : MessageSquareText
   const latestRevision = detail?.latest_revision ?? 0
   const canChange = canWrite && !!detail && latestRevision <= detail.revision
   const resultReady = !!result
@@ -179,6 +187,7 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
       <Link href={reviewInboxHref(workspace)} prefetch={false} className={textLink}><ArrowLeft aria-hidden size={16} />{t('studyReview.backInbox')}</Link>
       {conversation && <Link href={conversation} prefetch={false} className={textLink}>{t('studyReview.backConversation')}</Link>}
+      {learningSource && <Link href={learningSource} prefetch={false} className={textLink}>{t('studyReview.openLearningSource')}</Link>}
     </div>
     <PageHeader title={detail?.title || t('studyReview.title')} description={detail && status !== 'withdrawn' ? t('studyReview.revision', { revision: detail.revision }) : undefined} />
     <ReviewLoadState view={target && checking ? { kind: 'loading' } : scope && target ? view : { kind: 'unavailable' }} refresh={refresh} unavailable={t('studyReview.resultUnavailable')} />
@@ -192,9 +201,10 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
         {notice && <InlineAlert tone="warning">{t(notice)}</InlineAlert>}
         {error && <InlineAlert tone="warning" action={<Button variant="secondary" onClick={refresh}>{t('studyReview.checkStatus')}</Button>}>{t('studyReview.' + error)}</InlineAlert>}
         <div className="flex min-w-0 items-start gap-3 rounded-xl border border-border p-3.5">
-          <MessageSquareText aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" size={19} />
+          <SourceIcon aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" size={19} />
           <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
-            {detail.source_title && <p className="font-semibold">{detail.source_title}</p>}
+            {(detail.source_label || detail.source_title) && <p className="font-semibold">{detail.source_label || detail.source_title}</p>}
+            {detail.source_label && detail.source_title && <p className="text-xs text-muted-foreground">{detail.source_title}</p>}
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"><LockKeyhole aria-hidden size={13} />{t('studyReview.private')}<span aria-hidden>·</span><ReviewDate value={detail.updated_at} />
               {detail.message_ids && <><span aria-hidden>·</span>{t('studyReview.selected', { count: detail.message_ids.length })}</>}
             </p>
@@ -202,7 +212,7 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
           </div>
         </div>
         <ReviewProgress item={detail} />
-        {result && <ResultSections result={result} open={setCitation} keep={value => scope && (
+        {result && <ResultSections result={result} open={setCitation} isLearning={isLearning} keep={value => scope && (
           <KeepPlaceButton workspace={workspace} place={{ kind: 'review', id: detail.id, revision: detail.revision, section: value }} />
         )} />}
         <div className="sticky bottom-0 flex min-w-0 flex-wrap items-center gap-2 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11">
@@ -223,9 +233,10 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
           <Field label={t('studyReview.changeNote')}><textarea data-autofocus rows={4} maxLength={600} value={note} onChange={event => setNote(event.target.value)}
             className="w-full rounded-lg border border-border bg-background p-3" disabled={busy} /></Field>
         </ReviewDialog>}
-        {citation && result && <ReviewDialog open title={t('studyReview.sourceMessage')} onClose={() => setCitation(null)}>
+        {citation && result && <ReviewDialog open title={t(isLearning ? 'studyReview.sourcePassage' : 'studyReview.sourceMessage')} onClose={() => setCitation(null)}>
           <blockquote className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{citation.quote}</blockquote>
           {detail.session_id && <Link href={studyConversationHref(detail.session_id, workspace, citation.message_id, detail.branch_id)} prefetch={false} className={textLink}>{t('studyReview.openConversation')}</Link>}
+          {learningSource && <Link href={learningSource} prefetch={false} className={textLink}>{t('studyReview.openLearningSource')}</Link>}
         </ReviewDialog>}
       </>}
     </div>}

@@ -254,6 +254,72 @@ class PracticeStore:
             ).fetchall()  # nosec B608
         return [dict(row) for row in rows]
 
+    def read_study_review_question(
+        self,
+        entry_id: int | None,
+        *,
+        evidence_id: str = "",
+        linkage: tuple[str, str, str, str] | None = None,
+    ) -> dict | None:
+        """Read one notebook reference and, when requested, its exact native receipt."""
+        with closing(
+            sqlite3.connect(f"{self.db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
+        ) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN")
+            receipt = None
+            if linkage is not None:
+                receipt = conn.execute(
+                    """
+                    SELECT notebook_entry_id, origin_type, origin_ref, turn_id,
+                           mastery_path_id, knowledge_point_id, source, question_id,
+                           linked_applied, result = 'voided' AS voided,
+                           json_extract(assessment_json, '$.question') AS question,
+                           json_extract(assessment_json, '$.options') AS options_json,
+                           json_extract(assessment_json, '$.correct_answer') AS correct_answer,
+                           json_extract(assessment_json, '$.explanation') AS explanation
+                    FROM assessment_attempts WHERE attempt_id = ?
+                    """,
+                    (evidence_id,),
+                ).fetchone()
+                if receipt is None:
+                    return None
+                if tuple(
+                    receipt[key]
+                    for key in ("mastery_path_id", "knowledge_point_id", "source", "question_id")
+                ) != linkage or (
+                    receipt["source"] != "mastery_path" and not receipt["linked_applied"]
+                ):
+                    raise ValueError("Unconfirmed native evidence linkage")
+                if receipt["voided"]:
+                    return {"withdrawn": True}
+                entry_id = receipt["notebook_entry_id"]
+
+            row = conn.execute(
+                """
+                SELECT n.question, n.options_json, n.correct_answer, n.explanation,
+                       n.origin_type, n.origin_ref, n.turn_id, n.question_id,
+                       COALESCE(NULLIF(n.material_title, ''), s.title, '') AS source_title,
+                       (n.result = 'voided' OR s.deleted_at IS NOT NULL OR
+                        (n.origin_type = 'conversation' AND s.id IS NULL)) AS withdrawn,
+                       json_extract(s.preferences_json, '$.workspace_id') AS session_workspace
+                FROM notebook_entries n LEFT JOIN sessions s ON s.id = n.session_id
+                WHERE n.id = ?
+                """,
+                (entry_id,),
+            ).fetchone()
+            if row is None:
+                return {"withdrawn": True}
+            if receipt is not None and any(
+                row[key] != receipt[key]
+                for key in ("origin_type", "origin_ref", "turn_id", "question_id")
+            ):
+                raise ValueError("Unconfirmed native evidence origin")
+            return {
+                **dict(row),
+                "receipt": dict(receipt) if receipt is not None else None,
+            }
+
     def is_visible(self, entry_id: int) -> bool:
         with self.connect() as conn:
             return (

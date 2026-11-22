@@ -1,7 +1,8 @@
-"""Native account API for the private, one-conversation review pilot."""
+"""Native account API for the private, single-source review pilot."""
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import contextmanager
 from typing import Annotated, Literal
 from uuid import UUID
@@ -11,8 +12,11 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 
 from deeptutor.api.routers.auth import require_auth
 from deeptutor.api.routers.responsibilities import _capture, _container
-from deeptutor.app.study_review import DEFAULT_CRITERIA, PilotUnavailable
+from deeptutor.app.learning_offer_signals import OfferSourceUnavailable
+from deeptutor.app.learning_offers import LearningOffersUnavailable, learning_source_href
+from deeptutor.app.study_review import DEFAULT_CRITERIA, LEARNING_SOURCE_CRITERIA, PilotUnavailable
 from deeptutor.app.study_review_source import StudySourceUnavailable
+from deeptutor.services.learning_offer_store import LearningOfferConflict
 from deeptutor.services.responsibility.access import AccessError
 from deeptutor.services.responsibility.config import ProfileError
 from deeptutor.services.responsibility.owner import OwnerError
@@ -26,6 +30,8 @@ _SessionId = Annotated[str, StringConstraints(min_length=1, max_length=128)]
 _Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 _Criterion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 _MessageId = Annotated[int, Field(gt=0, strict=True)]
+_OfferId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
+_SourceDigest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 _CACHE_HEADERS = {"Cache-Control": "private, no-store"}
 _UNAVAILABLE = "This review is unavailable."
 _SOURCE_CHANGED = "The selected messages changed. Review the selection again."
@@ -50,9 +56,29 @@ class _Selection(_Request):
 
 class _Admission(_Selection):
     command_id: UUID
-    source_revision: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    source_revision: _SourceDigest
     title: _Title
     criteria: Annotated[list[_Criterion], Field(min_length=1, max_length=20)]
+
+
+class LearningOfferReviewAdmission(_Request):
+    command_id: UUID
+    offer_version: Annotated[int, Field(ge=1, strict=True)]
+    source_revision: _SourceDigest
+    title: _Title
+    criteria: Annotated[list[_Criterion], Field(min_length=1, max_length=20)]
+
+
+class LearningOfferReviewBrief(BaseModel):
+    offer_id: _OfferId
+    offer_version: int
+    source_kind: Literal["mastery", "practice"]
+    source_title: str
+    source_label: str
+    source_revision: _SourceDigest
+    title: str
+    criteria: list[str]
+    source_href: str
 
 
 class _OwnerAction(_Request):
@@ -100,6 +126,71 @@ async def _selected(service, workspace: str, selection: _Selection) -> dict:
         )
     except StudySourceUnavailable as exc:
         raise HTTPException(409, _SOURCE_CHANGED, headers=_CACHE_HEADERS) from exc
+
+
+def _offer_changed() -> HTTPException:
+    return HTTPException(
+        409,
+        {"code": "offer_changed", "message": "This suggestion changed. Open the current suggestion."},
+        headers=_CACHE_HEADERS,
+    )
+
+
+def _learning_source_changed() -> HTTPException:
+    return HTTPException(
+        409,
+        {"code": "source_changed", "message": "The learning source changed. Open a fresh brief."},
+        headers=_CACHE_HEADERS,
+    )
+
+
+async def _offer_pin(request, service, proof, offer_id: str, version: int) -> tuple[dict, dict]:
+    offers = _container(request).learning_offers
+    try:
+        signal = await asyncio.to_thread(offers.review_source, proof, offer_id, version)
+        pin = {
+            "kind": signal.kind,
+            "resource_id": signal.resource_id,
+            "item_id": signal.item_id,
+            "evidence_id": signal.evidence_id,
+            "offer_id": offer_id,
+            "offer_version": version,
+        }
+        source = await service.learning_source(proof.workspace_id, pin)
+        if await asyncio.to_thread(offers.review_source, proof, offer_id, version) != signal:
+            raise _offer_changed()
+        return {**pin, "digest": source["digest"], "source_title": source["source_title"]}, source
+    except LearningOfferConflict as exc:
+        raise _offer_changed() from exc
+    except LearningOffersUnavailable as exc:
+        raise HTTPException(404, _UNAVAILABLE, headers=_CACHE_HEADERS) from exc
+    except OfferSourceUnavailable as exc:
+        raise HTTPException(
+            503, "The learning source is temporarily unavailable.", headers=_CACHE_HEADERS
+        ) from exc
+    except StudySourceUnavailable as exc:
+        if exc.code == "withdrawn":
+            raise _learning_source_changed() from exc
+        raise
+
+
+def _queue(service, ledger, proof, member, admission, pin):
+    with service.actor(proof, write=True) as (profile, current_member):
+        if current_member.selection() != member.selection():
+            raise StudyReviewConflict()
+        service.assert_model(current_member.selection())
+        record = ledger.admit(
+            proof.principal_id,
+            proof.workspace_id,
+            str(admission.command_id),
+            pin,
+            admission.title,
+            admission.criteria,
+            current_member.selection(),
+            retention_seconds=profile.retention_days * 86400,
+        )
+    service.notify()
+    return record
 
 
 async def _items(service, records: list[dict]) -> list[dict]:
@@ -168,6 +259,66 @@ async def preview(request: Request, selection: _Selection, payload=Depends(requi
         }
 
 
+@router.get("/offers/{offer_id}", dependencies=[Depends(_private)])
+async def preview_offer(
+    request: Request,
+    offer_id: _OfferId,
+    version: Annotated[int, Query(ge=1)],
+    payload=Depends(require_auth),
+) -> LearningOfferReviewBrief:
+    with _actor(request, payload, write=True) as (service, proof, _, member):
+        service.assert_model(member.selection())
+        pin, source = await _offer_pin(request, service, proof, offer_id, version)
+        return LearningOfferReviewBrief(
+            offer_id=offer_id,
+            offer_version=version,
+            source_kind=pin["kind"],
+            source_title=source["source_title"],
+            source_label=source["source_label"],
+            source_revision=pin["digest"],
+            title=("Review " + source["source_label"])[:120].rstrip(),
+            criteria=list(LEARNING_SOURCE_CRITERIA),
+            source_href=learning_source_href(
+                pin["kind"], pin["resource_id"], pin["item_id"], proof.workspace_id
+            ),
+        )
+
+
+@router.post("/offers/{offer_id}", status_code=201, dependencies=[Depends(_private)])
+async def admit_offer(
+    request: Request,
+    offer_id: _OfferId,
+    admission: LearningOfferReviewAdmission,
+    payload=Depends(require_auth),
+):
+    with _actor(request, payload, write=True) as (service, proof, _, member):
+        ledger = service.ledger()
+        owner, workspace = proof.principal_id, proof.workspace_id
+        command_id = str(admission.command_id)
+        receipt = ledger.command(owner, workspace, command_id)
+        if receipt:
+            record = ledger.get(owner, workspace, receipt["id"], receipt["revision"])
+            if not record:
+                raise StudyReviewNotFound()
+            pin = record["source"]
+            if (
+                receipt["action"] != "admit"
+                or pin.get("offer_id") != offer_id
+                or pin.get("offer_version") != admission.offer_version
+                or pin["digest"] != admission.source_revision
+                or record["title"] != admission.title
+                or record["criteria"] != admission.criteria
+            ):
+                raise StudyReviewConflict()
+            return await service.project(record)
+
+        pin, _ = await _offer_pin(request, service, proof, offer_id, admission.offer_version)
+        if pin["digest"] != admission.source_revision:
+            raise _learning_source_changed()
+        record = _queue(service, ledger, proof, member, admission, pin)
+        return await service.project(record)
+
+
 @router.post("", status_code=201, dependencies=[Depends(_private)])
 async def admit(request: Request, admission: _Admission, payload=Depends(require_auth)):
     with _actor(request, payload, write=True) as (service, proof, _, member):
@@ -182,7 +333,7 @@ async def admit(request: Request, admission: _Admission, payload=Depends(require
             pinned = record["source"]
             if (
                 receipt["action"] != "admit"
-                or admission.session_id != pinned["session_id"]
+                or admission.session_id != pinned.get("session_id")
                 or admission.branch_id != pinned.get("requested_branch_id")
                 or set(admission.message_ids) != set(pinned["message_ids"])
                 or admission.source_revision != pinned["digest"]
@@ -201,15 +352,7 @@ async def admit(request: Request, admission: _Admission, payload=Depends(require
         # A later, unselected branch tail can disappear without changing the brief.
         pinned["branch_id"] = source["message_ids"][-1]
         pinned["requested_branch_id"] = admission.branch_id
-        with service.actor(proof, write=True) as (profile, current_member):
-            if current_member.selection() != member.selection():
-                raise StudyReviewConflict()
-            service.assert_model(current_member.selection())
-            record = ledger.admit(
-                owner, workspace, command_id, pinned, admission.title, admission.criteria,
-                current_member.selection(), retention_seconds=profile.retention_days * 86400,
-            )
-        service.notify()
+        record = _queue(service, ledger, proof, member, admission, pinned)
         return await service.project(record)
 
 
@@ -328,7 +471,8 @@ async def download(
         citations = {
             (item["message_id"], item["quote"]) for s in sections for item in s["citations"]
         }
-        text.extend(f"- Message {num}: {quote}" for num, quote in sorted(citations))
+        label = "Source passage" if reviewed.get("source_kind") else "Message"
+        text.extend(f"- {label} {num}: {quote}" for num, quote in sorted(citations))
         return Response(
             "\n".join(text) + "\n",
             media_type="text/markdown",

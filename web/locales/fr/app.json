@@ -6499,5 +6499,16 @@
   "learningOffers.feedback.undo": "Choix annulé.",
   "learningOffers.confirmStop": "Arrêter les suggestions de {{source}} dans cet espace ?",
   "learningOffers.resumeSource": "Vous pouvez réactiver cette source dans les paramètres des suggestions.",
-  "learningOffers.confirmStopAction": "Arrêter les suggestions"
+  "learningOffers.confirmStopAction": "Arrêter les suggestions",
+  "studyReview.offerPrepare": "Préparer une révision pour plus tard",
+  "studyReview.sourceMastery": "Objectif Mastery",
+  "studyReview.sourcePractice": "Question d’entraînement",
+  "studyReview.offerPrivacy": "Coworker utilise cette source et le modèle de votre espace. Vous seul pouvez consulter la révision enregistrée.",
+  "studyReview.offerDeliverable": "Un bref récapitulatif, des questions d’entraînement aux réponses masquées et un exemple détaillé fondés sur cette source.",
+  "studyReview.offerReturn": "Ouvrez la révision vérifiée depuis Boîte de réception → Prêt ou Continuer.",
+  "studyReview.offerUnavailable": "Cette suggestion est indisponible.",
+  "studyReview.offerStale": "Cette suggestion a changé. Revenez aux suggestions d’étude pour ouvrir une nouvelle fiche.",
+  "studyReview.openSourcePassage": "Ouvrir le passage source {{id}}",
+  "studyReview.sourcePassage": "Passage source",
+  "studyReview.openLearningSource": "Ouvrir la source d’apprentissage"
 }

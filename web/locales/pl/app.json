@@ -6181,5 +6181,16 @@
   "learningOffers.feedback.undo": "Cofnięto wybór.",
   "learningOffers.confirmStop": "Wyłączyć sugestie z {{source}} w tej przestrzeni roboczej?",
   "learningOffers.resumeSource": "Możesz ponownie włączyć to źródło w ustawieniach sugestii.",
-  "learningOffers.confirmStopAction": "Wyłącz sugestie"
+  "learningOffers.confirmStopAction": "Wyłącz sugestie",
+  "studyReview.offerPrepare": "Przygotuj powtórkę na później",
+  "studyReview.sourceMastery": "Cel Mastery",
+  "studyReview.sourcePractice": "Pytanie z ćwiczeń",
+  "studyReview.offerPrivacy": "Coworker używa tego źródła i modelu Twojej przestrzeni roboczej. Tylko Ty możesz zobaczyć zapisaną powtórkę.",
+  "studyReview.offerDeliverable": "Krótkie podsumowanie, pytania z ukrytymi odpowiedziami i rozwiązany przykład na podstawie tego źródła.",
+  "studyReview.offerReturn": "Otwórz sprawdzoną powtórkę w Odebrane → Gotowe lub Kontynuuj.",
+  "studyReview.offerUnavailable": "Ta sugestia jest niedostępna.",
+  "studyReview.offerStale": "Ta sugestia się zmieniła. Wróć do sugestii do nauki, aby otworzyć nowy plan powtórki.",
+  "studyReview.openSourcePassage": "Otwórz fragment źródła {{id}}",
+  "studyReview.sourcePassage": "Fragment źródła",
+  "studyReview.openLearningSource": "Otwórz źródło nauki"
 }

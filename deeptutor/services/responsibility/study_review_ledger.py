@@ -346,7 +346,9 @@ class StudyReviewLedger:
         _check_text(command_id)
         _check_text(title, limit=160)
         source_json = _document(source, limit=32768)
-        session_id = _check_text(source.get("session_id"))
+        session_id = ""
+        if source.get("kind") not in {"mastery", "practice"}:
+            session_id = _check_text(source.get("session_id"))
         if not isinstance(criteria, (list, tuple)) or not 1 <= len(criteria) <= 20:
             raise ValueError("Expected one to twenty study review criteria")
         criteria_json = _encode([_check_text(item, limit=1000) for item in criteria])

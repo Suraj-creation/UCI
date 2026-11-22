@@ -1,18 +1,24 @@
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import json
 from types import SimpleNamespace
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 import pytest
 
 from deeptutor.api.routers import learning_offers as router
+from deeptutor.api.routers import study_reviews
 from deeptutor.app import learning_offers
 from deeptutor.app.learning_offer_signals import OfferSignal, OfferSourceUnavailable
+from deeptutor.app.study_review import StudyReviewService
+from deeptutor.app.study_review_source import StudySourceUnavailable
 from deeptutor.services.learning_offer_store import LearningOfferStore
 from deeptutor.services.responsibility.access import AccessError
+from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
 
 NOW = datetime(2026, 11, 23, 10, tzinfo=UTC)
 
@@ -100,7 +106,8 @@ def setup(tmp_path, monkeypatch):
         native["scans"].append(kind)
         if native["unavailable"]:
             raise OfferSourceUnavailable
-        return [native["signal"]] if kind == "mastery" and native["signal"] else []
+        signal = native["signal"]
+        return [signal] if signal and signal.kind == kind else []
 
     monkeypatch.setattr(learning_offers, "scan_signals", scan)
     monkeypatch.setattr(learning_offers, "find_signal", find)
@@ -240,8 +247,6 @@ def test_shadow_permission_does_not_enable_the_visible_pilot(setup):
 
 
 def test_one_failed_recheck_hides_all_that_sources_titles(setup, monkeypatch):
-    from dataclasses import replace
-
     client, owner, native, _, _ = setup
     first = native["signal"]
     other = replace(first, item_id="objective-2", title="Glycolysis", due_at=first.due_at + 1)
@@ -263,3 +268,136 @@ def test_one_failed_recheck_hides_all_that_sources_titles(setup, monkeypatch):
     assert response.json()["items"] == []
     assert response.json()["sources"][0]["status"] == "unavailable"
     assert "Photosynthesis" not in response.text and "Glycolysis" not in response.text
+
+
+@pytest.fixture
+def offer_reviews(setup, tmp_path, monkeypatch):
+    client, _, native, _, access = setup
+    profile_path = tmp_path / "data/system/aven/study-review-pilot.json"
+    now = datetime.now(UTC)
+    selection = {"profile_id": "private-review", "model_id": "qualified"}
+    profile = {
+        "version": 1,
+        "enabled": True,
+        "starts_at": (now - timedelta(hours=1)).isoformat(),
+        "ends_at": (now + timedelta(hours=1)).isoformat(),
+        "retention_days": 7,
+        "members": [{"account_id": "alice", "workspace_id": "biology",
+                     "adult_confirmed": True, **selection}],
+    }
+    profile_path.write_text(json.dumps(profile), encoding="utf-8")
+    ledger = StudyReviewLedger(tmp_path / "reviews.sqlite3")
+    service = StudyReviewService(
+        tmp_path, SimpleNamespace(study_review_ledger=lambda: ledger), access, None, None
+    )
+    revision = {"digest": "a" * 64, "withdrawn": False}
+
+    async def read_source(workspace, pin):
+        signal = native["signal"]
+        assert workspace == "biology"
+        assert (pin["kind"], pin["resource_id"], pin["item_id"], pin["evidence_id"]) == (
+            signal.kind, signal.resource_id, signal.item_id, signal.evidence_id
+        )
+        if revision["withdrawn"]:
+            raise StudySourceUnavailable("withdrawn")
+        return {
+            "source_title": signal.source_title,
+            "source_label": signal.title,
+            "digest": revision["digest"],
+            "messages": [{"id": 1, "role": "source", "text": "Exact reference answer."}],
+        }
+
+    monkeypatch.setattr(service, "learning_source", read_source, raising=False)
+    monkeypatch.setattr(service, "assert_model", lambda model: None)
+    client.app.state.application_container.study_reviews = service
+    client.app.include_router(study_reviews.router)
+    monkeypatch.setattr(study_reviews, "_capture", router._capture)
+    return ledger, profile_path, profile, revision
+
+
+@pytest.mark.parametrize("kind", ["mastery", "practice"])
+def test_prepare_review_pins_the_exact_offer_without_consuming_it(setup, offer_reviews, kind):
+    client, owner, native, write_profile, _ = setup
+    ledger, _, _, revision = offer_reviews
+    if kind == "practice":
+        native["signal"] = replace(
+            native["signal"], kind=kind, resource_id="", item_id="42",
+            title="Which pigment absorbs light?", source_title="Practice"
+        )
+    opt_in(client)
+    owner.evaluate_once()
+    offers = client.get("/api/learning-offers").json()
+    (offer,) = offers["items"]
+    endpoint = f"/api/study-reviews/offers/{offer['id']}"
+    preview = client.get(endpoint, params={"version": offer["version"]})
+    assert preview.status_code == 200, preview.text
+    assert preview.headers["cache-control"] == "private, no-store"
+    brief = preview.json()
+    assert brief["source_kind"] == kind
+    assert brief["source_label"] == native["signal"].title
+    assert "Exact reference answer" not in preview.text
+    assert ledger.list("alice", "biology") == []
+    assert client.get("/api/learning-offers").json() == offers
+    assert client.get(endpoint, params={"version": offer["version"] + 1}).status_code == 409
+    assert client.get(endpoint, params={"version": offer["version"], "dt_workspace": "other"}).status_code == 404
+    payload = {
+        "command_id": str(uuid4()),
+        "offer_version": brief["offer_version"],
+        "source_revision": brief["source_revision"],
+        "title": "Review after class",
+        "criteria": ["Use the exact reference"],
+    }
+    revision["digest"] = "b" * 64
+    assert client.post(endpoint, json=payload).status_code == 409
+    assert ledger.list("alice", "biology") == []
+    revision["digest"] = brief["source_revision"]
+    assert client.post(endpoint, json={**payload, "item_id": "wrong"}).status_code == 422
+    accepted = client.post(endpoint, json=payload)
+    assert accepted.status_code == 201, accepted.text
+    review = accepted.json()
+    assert review["status"] == "queued" and review["session_id"] is None
+    assert review["source_href"] == brief["source_href"]
+    (record,) = ledger.list("alice", "biology")
+    assert record["source"]["item_id"] == native["signal"].item_id
+    assert record["source"]["evidence_id"] == native["signal"].evidence_id
+    assert "messages" not in record["source"]
+    assert client.get("/api/learning-offers").json() == offers
+
+    write_profile("shadow")
+    assert client.get(endpoint, params={"version": offer["version"]}).status_code == 404
+    assert client.post(endpoint, json=payload).json() == review
+    assert client.post(endpoint, json={**payload, "title": "A new title"}).status_code == 409
+    recovered = client.get(f"/api/study-reviews/commands/{payload['command_id']}")
+    assert recovered.json() == review
+    assert client.get(
+        f"/api/study-reviews/commands/{payload['command_id']}", params={"dt_workspace": "other"}
+    ).status_code == 404
+    revision["withdrawn"] = True
+    details = client.get(f"/api/study-reviews/{review['id']}", params={"revision": 1}).json()
+    assert details["status"] == "withdrawn"
+    assert not details.get("source_href") and details["result"] is None
+    assert len(ledger.list("alice", "biology")) == 1
+
+
+def test_prepare_review_rechecks_both_pilots_and_the_offer_after_preview(setup, offer_reviews):
+    client, owner, native, _, _ = setup
+    ledger, profile_path, profile, _ = offer_reviews
+    opt_in(client)
+    owner.evaluate_once()
+    (offer,) = client.get("/api/learning-offers").json()["items"]
+    endpoint = f"/api/study-reviews/offers/{offer['id']}"
+    query = {"version": offer["version"]}
+    profile_path.write_text(json.dumps({**profile, "enabled": False}), encoding="utf-8")
+    assert client.get(endpoint, params=query).status_code == 404
+    profile_path.write_text(json.dumps(profile), encoding="utf-8")
+    brief = client.get(endpoint, params=query).json()
+    post = {
+        "command_id": str(uuid4()),
+        "offer_version": offer["version"],
+        "source_revision": brief["source_revision"],
+        "title": brief["title"],
+        "criteria": brief["criteria"],
+    }
+    native["signal"] = replace(native["signal"], evidence_id="later-attempt")
+    assert client.post(endpoint, json=post).status_code == 409
+    assert ledger.list("alice", "biology") == []

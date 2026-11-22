@@ -18,6 +18,10 @@ The browser loads preferences and projected offers under the confirmed account a
 
 Chat uses a compact preview with the exact learning action and expandable reason. The adjacent link opens the full Inbox for management. The settings panel closes after a successful save and returns focus to its toggle. Stopping one source requires confirmation and explains where to re-enable it. Offer actions are touch-sized, and labels and status feedback are localized.
 
+An available suggestion can offer **Prepare a review for later** when the private review pilot allows preparation. The Inbox link carries its exact offer ID and version. The private brief reads the matching native source and displays it before the editable title and criteria. The learner can cancel from the dialog footer and return to the original offer where it remains visible. Accepting sends the approved source digest and one original command ID. An interruption keeps that command within the browser's account and workspace scope. The native receipt can reopen the canonical result, and a confirmed receipt miss permits an exact retry.
+
+Native review results show the exact objective or Practice question and link to the authorized learning source. Their citations open a source passage. Chat-based results keep their conversation and branch links. A withdrawn or inaccessible source withholds its quote and learning link.
+
 | Owned source | Responsibility |
 | --- | --- |
 | `web/app/(workspace)/responsibilities/page.tsx` | Additive workspace route; query `responsibility` selects detail and dt_workspace retains scope. |

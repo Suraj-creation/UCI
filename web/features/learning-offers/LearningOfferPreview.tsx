@@ -7,7 +7,7 @@ import { offersInboxHref } from './model'
 import { OfferCard, offerLinkClass } from './OfferCard'
 import { useLearningOffers, type LearningOfferController } from './useLearningOffers'
 
-type Props = { workspace: string; principal: string; compact?: boolean }
+type Props = { workspace: string; principal: string; compact?: boolean; canPrepareReview?: boolean }
 
 export function OffersFeedback({ feedback }: { feedback: LearningOfferController['feedback'] }) {
   const { t } = useTranslation()
@@ -17,7 +17,7 @@ export function OffersFeedback({ feedback }: { feedback: LearningOfferController
   </p> : null
 }
 
-export default function LearningOfferPreview({ workspace, principal, compact = false }: Props) {
+export default function LearningOfferPreview({ workspace, principal, compact = false, canPrepareReview = false }: Props) {
   const { t } = useTranslation()
   const controller = useLearningOffers(workspace, principal, true)
   const { view, act, busy, feedback } = controller
@@ -35,7 +35,7 @@ export default function LearningOfferPreview({ workspace, principal, compact = f
     <section aria-label={t('learningOffers.title')} className="mx-auto w-full min-w-0 max-w-[960px] space-y-2 px-6 py-2">
       <OffersFeedback feedback={feedback} />
       {item ? <OfferCard key={item.id} item={item} timezone={preferences.timezone} busy={busy} act={act}
-        chatInboxHref={inboxHref} /> : all}
+        chatInboxHref={inboxHref} prepareWorkspace={canPrepareReview ? workspace : undefined} /> : all}
       {view.data.sources.filter(source => source.status === 'unavailable').map(source => (
         <p key={source.kind} className="text-sm text-muted-foreground">
           {t('learningOffers.check.unavailable', { source: t('learningOffers.source.' + source.kind) })}

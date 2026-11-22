@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
+import json
 import time
 
 
@@ -161,3 +162,86 @@ async def seed_learning_records(workspace_id):
         "mastery": mastery,
         "practice": mistakes,
     }
+
+
+def offer_review_completion(observations, seeded, model_pair):
+    """Stub the provider while keeping the worker, citation checker, and ledger real."""
+    from deeptutor.services.llm.factory import CompletionReceipt
+
+    labels = {kind: seeded[kind][0]["title"] for kind in ("mastery", "practice")}
+    other_labels = {seeded[kind][1]["title"] for kind in labels}
+
+    async def complete(_engine, selection, content, instructions):
+        try:
+            payload = json.loads(content)
+            verifying = "draft" in payload
+            expected = {"messages", "criteria", "note"} | ({"draft"} if verifying else set())
+            messages = payload["messages"]
+            criteria = payload["criteria"]
+            if (
+                selection != model_pair
+                or set(payload) != expected
+                or payload["note"] != ""
+                or not isinstance(criteria, list)
+                or not criteria
+                or not all(isinstance(criterion, str) and criterion for criterion in criteria)
+                or not messages
+                or any(
+                    set(row) != {"id", "role", "text"}
+                    or row["role"] != "source"
+                    or type(row["id"]) is not int
+                    or row["id"] <= 0
+                    or not isinstance(row["text"], str)
+                    for row in messages
+                )
+                or len({row["id"] for row in messages}) != len(messages)
+            ):
+                raise ValueError
+            visible_text = "\n".join(row["text"] for row in messages)
+            matches = [(kind, label) for kind, label in labels.items() if label in visible_text]
+            if len(matches) != 1 or any(label in visible_text for label in other_labels):
+                raise ValueError
+            kind, label = matches[0]
+            passage = next(row for row in messages if label in row["text"])
+            citations = [dict(message_id=passage["id"], quote=label)]
+            draft = {
+                "recap": [dict(text="Pinned study source: " + label, citations=citations)],
+                "questions": [
+                    dict(
+                        question="What should you recall from this selected source?",
+                        answer=label,
+                        citations=citations,
+                    )
+                ],
+                "worked_example": dict(text="Start by restating: " + label, citations=citations),
+            }
+            if verifying and (
+                "Independently verify" not in instructions or payload["draft"] != draft
+            ):
+                raise ValueError
+        except (TypeError, KeyError, IndexError, ValueError, StopIteration):
+            observations.stage("invalid_offer_review_payload")
+            raise RuntimeError(
+                "The offer review fixture did not receive one exact native source"
+            ) from None
+
+        if verifying:
+            observations.stage(kind + ":verifying")
+            result = {
+                "source_supported": True,
+                "checks": [
+                    dict(index=index, status="met", detail="Checked against the selected source.")
+                    for index, _ in enumerate(criteria)
+                ],
+            }
+            observations.stage(kind + ":verified")
+        else:
+            result = draft
+            observations.stage(kind + ":draft")
+        return CompletionReceipt(
+            content=json.dumps(result, ensure_ascii=False),
+            finish_reason="stop",
+            usage={"input_tokens": 150, "output_tokens": 100, "total_tokens": 250},
+        )
+
+    return complete

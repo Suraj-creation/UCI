@@ -189,6 +189,71 @@ async def test_executor_checks_two_passes_and_projects_only_the_saved_revision(e
     assert ledger.list("adult", "", ready_only=True)[0]["revision"] == 1
 
 
+@pytest.mark.parametrize("change_during_verification", [False, True])
+async def test_native_review_checks_numbered_passages_before_publishing(
+    execution, monkeypatch, change_during_verification
+):
+    service, ledger, chat_review, _, _, _ = execution
+    ledger.action("adult", "", chat_review["id"], 1, "cancel")
+    pin = {
+        "kind": "practice",
+        "resource_id": "",
+        "item_id": "42",
+        "evidence_id": "17",
+        "source_title": "Practice",
+        "digest": "d" * 64,
+    }
+    review = ledger.admit(
+        "adult", "", str(uuid4()), pin, "Review chlorophyll", ["Use the question"],
+        chat_review["model"], retention_seconds=604800,
+    )
+    source = {
+        "source_title": "Practice",
+        "source_label": "Which pigment absorbs light?",
+        "digest": pin["digest"],
+        "messages": [{"id": 1, "role": "source", "text": "Chlorophyll absorbs light."}],
+    }
+    calls = []
+
+    async def read_source(workspace_id, accepted_pin):
+        assert workspace_id == "" and accepted_pin == pin
+        return source
+
+    async def complete(selection, text, instructions):
+        payload = json.loads(text)
+        assert payload["messages"] == source["messages"]
+        calls.append(instructions)
+        if "draft" not in payload:
+            draft = _draft(message_id=1)
+            draft["questions"] = draft["questions"][:1]
+            return _receipt(draft)
+        if change_during_verification:
+            source["digest"] = "e" * 64
+        return _receipt(
+            {
+                "source_supported": True,
+                "checks": [{"index": 0, "status": "met", "detail": "Grounded in the question."}],
+            }
+        )
+
+    monkeypatch.setattr(service, "learning_source", read_source)
+    service.engine = SimpleNamespace(complete_private_study_review=complete)
+    await service._work(ledger.claim({("adult", "")}), ledger)
+    saved = ledger.get("adult", "", review["id"], 1)
+    projected = await service.project(saved, detail=True)
+    assert len(calls) == 2 and "numbered passages" in calls[0]
+    assert projected["session_id"] is None and projected["source_kind"] == "practice"
+    assert "message_ids" not in projected
+    if change_during_verification:
+        assert saved["status"] == "blocked" and saved["result"] is None
+        assert projected["status"] == "withdrawn" and "source_href" not in projected
+    else:
+        assert projected["status"] == "ready"
+        assert projected["source_label"] == source["source_label"]
+        assert projected["source_href"] == "/learning/practice?dt_workspace=&question=42"
+        assert len(projected["result"]["questions"]) == 1
+
+
 async def test_revocation_during_verification_prevents_publication(execution):
     service, ledger, review, _, profile_path, profile = execution
     verifying = asyncio.Event()
