@@ -42,7 +42,10 @@ type Guided = {
 const expect = baseExpect.configure({ timeout: 30_000 })
 const OFFERS = '/api/learning-offers'
 const REVIEWS = '/api/study-reviews'
-const ANSWER_PROMPT = 'What should you recall from this selected source?'
+const RECALL_PROMPTS = {
+  mastery: 'Which colors of visible light does chlorophyll absorb strongly?',
+  practice: 'What gas do plants release during photosynthesis?',
+} as const
 const GUIDED_ANSWER = 'I think photosynthesis releases oxygen.'
 const CHECK_ANSWER = 'Oxygen is released during photosynthesis.'
 const EARLY_ANSWER = 'An early response must not be saved.'
@@ -261,7 +264,7 @@ test('prepare exact private reviews from both native study suggestion sources', 
         await expect(sourceLink).toBeVisible()
         assertSource((await sourceLink.getAttribute('href'))!, origin, workspace, source)
         await expect(phone.getByText('Ready to review', { exact: true })).toBeVisible()
-        const question = phone.getByText(ANSWER_PROMPT, { exact: true }).locator('..')
+        const question = phone.getByText(RECALL_PROMPTS[kind], { exact: true }).locator('..')
         await expect(question.getByRole('button', { name: 'Show answer', exact: true })).toBeVisible()
         await expect(question.getByText(source.label, { exact: true })).toHaveCount(0)
         if (kind === 'mastery') {
@@ -282,7 +285,7 @@ test('prepare exact private reviews from both native study suggestion sources', 
       await phone.getByRole('link', { name: 'Start guided review', exact: true }).tap()
       await phone.waitForURL(url => matchesRevision(url, practiceReview, true))
       const question = guidedPhase(phone, 'question')
-      await expect(question.getByText(ANSWER_PROMPT, { exact: true })).toBeVisible()
+      await expect(question.getByText(RECALL_PROMPTS.practice, { exact: true })).toBeVisible()
       const learningSource = question.getByRole('link', { name: 'Open learning source', exact: true })
       await expect(learningSource).toBeVisible()
       assertSource((await learningSource.getAttribute('href'))!, origin, workspace, native.practice)
@@ -350,7 +353,7 @@ test('prepare exact private reviews from both native study suggestion sources', 
       })
       expect(tooEarly.status()).toBe(409)
       const earlyBody = await tooEarly.text()
-      expect(earlyBody).not.toContain(ANSWER_PROMPT)
+      expect(earlyBody).not.toContain(RECALL_PROMPTS.practice)
       expect(earlyBody).not.toContain(native.practice.label)
       expect(await read<Guided>(page.request, guidedPath(practiceReview))).toEqual(scheduled)
     })
@@ -375,19 +378,21 @@ test('prepare exact private reviews from both native study suggestion sources', 
       await page.waitForURL(url => matchesRevision(url, practiceReview, true))
       const due = guidedPhase(page, 'due')
       await expect(due.getByRole('heading', { name: 'Unaided check', exact: true })).toBeVisible()
-      await expect(due.getByText(ANSWER_PROMPT, { exact: true })).toBeVisible()
+      await expect(due.getByText(RECALL_PROMPTS.practice, { exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Open learning source', exact: true })).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Back to saved review', exact: true })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Show reference answer', exact: true })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Show worked example', exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Open coworker', exact: true })).toHaveCount(0)
       await expect(page.getByText(native.practice.label, { exact: true })).toHaveCount(0)
       const unaided = await read<Guided>(page.request, guidedPath(practiceReview))
       expect(unaided).toMatchObject({
-        phase: 'due', question: ANSWER_PROMPT, title: null, source_title: null, source_label: null,
+        phase: 'due', question: RECALL_PROMPTS.practice, title: null, source_title: null, source_label: null,
         source_href: null, hint: null, answer: null, reference: null,
       })
       expect(JSON.stringify(unaided)).not.toContain(native.practice.label)
       expect(JSON.stringify(unaided)).not.toContain(GUIDED_ANSWER)
+      expect(JSON.stringify(unaided)).not.toContain('Oxygen')
       page.off('request', trackReads)
       expect(fullResultReads).toEqual([])
       await capture(page, 'desktop-unaided-check-question-only')
@@ -395,7 +400,8 @@ test('prepare exact private reviews from both native study suggestion sources', 
       const checkingPhone = await mobile.newPage()
       await checkingPhone.goto(savedHref(practiceReview) + '&guided=1')
       const phoneCheck = guidedPhase(checkingPhone, 'due')
-      await expect(phoneCheck.getByText(ANSWER_PROMPT, { exact: true })).toBeVisible()
+      await expect(phoneCheck.getByText(RECALL_PROMPTS.practice, { exact: true })).toBeVisible()
+      await expect(checkingPhone.getByRole('button', { name: 'Open coworker', exact: true })).toHaveCount(0)
       expect(await checkingPhone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361)
       const answer = phoneCheck.getByRole('textbox', { name: 'Your response', exact: true })
       await answer.fill(CHECK_ANSWER)
@@ -409,9 +415,11 @@ test('prepare exact private reviews from both native study suggestion sources', 
       expect(response.status()).toBe(200)
       const command = response.request().postDataJSON()
       expect(command).toMatchObject({ action: 'check', revision: practiceReview.revision, answer: CHECK_ANSWER })
-      await expect(guidedPhase(checkingPhone, 'checked').getByRole('heading', { name: 'Check complete', exact: true })).toBeVisible()
+      const checkedPhone = guidedPhase(checkingPhone, 'checked')
+      await expect(checkedPhone.getByRole('heading', { name: 'Check complete', exact: true })).toBeVisible()
+      await expect(checkedPhone.getByText('Oxygen', { exact: true })).toBeVisible()
       const completed = await read<Guided>(page.request, guidedPath(practiceReview))
-      expect(completed).toMatchObject({ phase: 'checked', used_help: false, answer: CHECK_ANSWER })
+      expect(completed).toMatchObject({ phase: 'checked', used_help: false, answer: CHECK_ANSWER, reference: 'Oxygen' })
       expect(completed.version).toBe(unaided.version + 1)
       const replay = await page.request.post(guidedPath(practiceReview), { data: command })
       expect(replay.status()).toBe(200)
@@ -472,11 +480,11 @@ test('prepare exact private reviews from both native study suggestion sources', 
     const revoked = await page.request.get(guidedPath(practiceReview), { maxRedirects: 0 })
     expect([403, 404, 410]).toContain(revoked.status())
     const body = await revoked.text()
-    expect(body).not.toContain(ANSWER_PROMPT)
+    expect(body).not.toContain(RECALL_PROMPTS.practice)
     expect(body).not.toContain(CHECK_ANSWER)
     await page.goto(savedHref(practiceReview))
     await expect(page.getByText('The source is no longer available.', { exact: true })).toBeVisible()
-    await expect(page.getByText(ANSWER_PROMPT, { exact: true })).toHaveCount(0)
+    await expect(page.getByText(RECALL_PROMPTS.practice, { exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Open learning source', exact: true })).toHaveCount(0)
     expect(await read<Review>(page.request, detailPath(accepted.mastery!))).toMatchObject({ status: 'ready' })
   })

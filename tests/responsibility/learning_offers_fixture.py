@@ -170,6 +170,10 @@ def offer_review_completion(observations, seeded, model_pair):
 
     labels = {kind: seeded[kind][0]["title"] for kind in ("mastery", "practice")}
     other_labels = {seeded[kind][1]["title"] for kind in labels}
+    recall = {
+        "mastery": ("Which colors of visible light does chlorophyll absorb strongly?", "Red and blue"),
+        "practice": ("What gas do plants release during photosynthesis?", "Oxygen"),
+    }
 
     async def complete(_engine, selection, content, instructions):
         try:
@@ -204,13 +208,15 @@ def offer_review_completion(observations, seeded, model_pair):
             kind, label = matches[0]
             passage = next(row for row in messages if label in row["text"])
             citations = [dict(message_id=passage["id"], quote=label)]
+            question, answer = recall[kind]
+            reference = next(row for row in messages if answer in row["text"])
             draft = {
                 "recap": [dict(text="Pinned study source: " + label, citations=citations)],
                 "questions": [
                     dict(
-                        question="What should you recall from this selected source?",
-                        answer=label,
-                        citations=citations,
+                        question=question,
+                        answer=answer,
+                        citations=[dict(message_id=reference["id"], quote=answer)],
                     )
                 ],
                 "worked_example": dict(text="Start by restating: " + label, citations=citations),
