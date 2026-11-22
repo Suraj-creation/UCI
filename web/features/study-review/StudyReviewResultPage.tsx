@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Check, ChevronDown, Download, GraduationCap, ListChecks, LockKeyhole, MessageSquareText, Pencil } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Download, GraduationCap, ListChecks, LockKeyhole, MessageSquareText, Pencil } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FeaturePage, PageHeader } from '@/components/layout/FeaturePage'
@@ -12,7 +12,7 @@ import { Button, Field, InlineAlert, StatusChip } from '@/shared/ui'
 import { downloadStudyReview, readStudyReview, StudyReviewHttpError, studyReviewDenied, submitReviewAction } from './api'
 import { ReviewDate, ReviewLoadState, ReviewProgress, ReviewStatusChip } from './ReviewCards'
 import { ReviewDialog } from './ReviewDialog'
-import { hasReviewResult, reviewHref, reviewInboxHref, studyConversationHref, studyLearningSourceHref, type Citation, type ReviewAction, type ReviewResult, type ReviewScope, type ReviewStatus, type ReviewTarget } from './model'
+import { guidedReviewHref, hasReviewResult, reviewHref, reviewInboxHref, studyConversationHref, studyLearningSourceHref, type Citation, type ReviewAction, type ReviewResult, type ReviewScope, type ReviewStatus, type ReviewTarget } from './model'
 import { invalidateStudyReviews, isReviewScopeCurrent, useStudyReviewRead } from './useStudyReview'
 
 type OpenCitation = (citation: Citation) => void
@@ -212,6 +212,10 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
           </div>
         </div>
         <ReviewProgress item={detail} />
+        {canWrite && result && result.questions.length > 0 && <Link href={guidedReviewHref(detail, workspace)} prefetch={false}
+          className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {t('studyReview.guided.start')}<ArrowRight aria-hidden size={16} />
+        </Link>}
         {result && <ResultSections result={result} open={setCitation} isLearning={isLearning} keep={value => scope && (
           <KeepPlaceButton workspace={workspace} place={{ kind: 'review', id: detail.id, revision: detail.revision, section: value }} />
         )} />}

@@ -1,7 +1,8 @@
 import { scopedUrl } from '@/lib/workspace-scope'
 import { apiFetch } from '@/shared/api/client'
 import {
-  studyLearningSourceHref, type OfferReviewAdmission, type OfferReviewPreview, type OfferReviewTarget,
+  guidedReviewPhases, studyLearningSourceHref, type GuidedReview, type GuidedReviewAction,
+  type OfferReviewAdmission, type OfferReviewPreview, type OfferReviewTarget,
   type ReviewAction, type ReviewAdmission, type ReviewDetail, type ReviewMetadata, type ReviewedSource,
   type ReviewSource, type ReviewTarget, type SourceSelection,
 } from './model'
@@ -95,6 +96,34 @@ export async function readStudyReview(workspace: string, target: ReviewTarget, s
   const detail = await json<ReviewDetail>(workspace, reviewPath(target), signal)
   if (detail.id !== target.id || detail.revision !== target.revision) throw new StudyReviewHttpError(404)
   return detail
+}
+
+function guidedProjection(raw: GuidedReview, target: ReviewTarget): GuidedReview {
+  if (!raw || raw.id !== target.id || raw.revision !== target.revision) throw new StudyReviewHttpError(404)
+  if (!guidedReviewPhases.includes(raw.phase) || !Number.isSafeInteger(raw.version) || raw.version < 0 ||
+      !Number.isSafeInteger(raw.position) || raw.position < 1 || !Number.isSafeInteger(raw.total) ||
+      !['chat', 'mastery', 'practice'].includes(raw.source_kind) || typeof raw.can_write !== 'boolean') {
+    throw new Error('Invalid guided review')
+  }
+  if (raw.phase === 'due') {
+    // Keep the delayed check question-only even if a response carries extra fields.
+    return {
+      ...raw, title: null, source_title: null, source_label: null, source_href: null,
+      hint: null, answer: null, reference: null, used_help: false,
+    }
+  }
+  return raw
+}
+
+export async function readGuidedReview(workspace: string, target: ReviewTarget, signal: AbortSignal) {
+  return guidedProjection(await json<GuidedReview>(workspace, reviewPath(target, '/guided'), signal), target)
+}
+
+export async function submitGuidedReviewAction(
+  workspace: string, target: ReviewTarget, version: number, action: GuidedReviewAction, signal: AbortSignal, answer?: string,
+) {
+  const command = { revision: target.revision, version, action, ...(answer === undefined ? {} : { answer }) }
+  return guidedProjection(await json<GuidedReview>(workspace, reviewPath(target, '/guided'), signal, command), target)
 }
 
 export function submitReviewAction(workspace: string, target: ReviewTarget, action: ReviewAction, signal: AbortSignal, note?: string) {

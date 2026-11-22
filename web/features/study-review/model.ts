@@ -1,6 +1,7 @@
 import { scopedUrl } from '@/lib/workspace-scope'
 import type { ReviewSection } from '@/features/continue/model'
 import { offerDestination, type OfferSource } from '@/features/learning-offers/model'
+import { normalizeInternalReturnPath } from '@/shared/auth/return-url'
 
 export type ReviewTarget = { id: string; revision: number }
 export type ReviewScope = { principal: string; workspace: string }
@@ -55,11 +56,38 @@ export type ReviewResult = {
   checks: { criterion: string; status: 'met' | 'not_met' | 'unchecked'; detail: string }[]
 }
 export type ReviewDetail = ReviewMetadata & { result: ReviewResult | null; latest_revision?: number }
+export const guidedReviewPhases = ['question', 'comparison', 'scheduled', 'due', 'checked', 'finished'] as const
+export type GuidedReviewPhase = typeof guidedReviewPhases[number]
+export type GuidedReviewAction = 'help' | 'reveal' | 'answer' | 'advance' | 'check'
+export type GuidedReview = ReviewTarget & {
+  version: number
+  phase: GuidedReviewPhase
+  source_kind: 'chat' | OfferSource
+  position: number
+  total: number
+  used_help: boolean
+  title: string | null
+  source_title: string | null
+  source_label: string | null
+  source_href: string | null
+  question: string | null
+  hint: string | null
+  answer: string | null
+  reference: string | null
+  due_at: number | null
+  answered: number
+  assisted: number
+  can_write: boolean
+}
 
 export function reviewHref(target: ReviewTarget, workspace: string, section?: ReviewSection): string {
   const params = new URLSearchParams({ study_review: target.id, revision: String(target.revision), dt_workspace: workspace })
   if (section && section !== 'overview') params.set('section', section)
   return scopedUrl('/responsibilities?' + params.toString(), workspace)
+}
+
+export function guidedReviewHref(target: ReviewTarget, workspace: string) {
+  return reviewHref(target, workspace) + '&guided=1'
 }
 
 export function reviewTarget(query: Pick<URLSearchParams, 'get'>): ReviewTarget | null {
@@ -97,6 +125,17 @@ export function studyLearningSourceHref(href: unknown, kind: unknown, workspace:
   if (kind === 'mastery' && path?.startsWith('/learning/mastery/')) return path
   if (kind === 'practice' && path?.startsWith('/learning/practice?')) return path
   return null
+}
+
+export function guidedSourceHref(review: GuidedReview, workspace: string) {
+  if (review.phase === 'due' || !review.source_href) return null
+  if (review.source_kind !== 'chat') return studyLearningSourceHref(review.source_href, review.source_kind, workspace)
+  const href = normalizeInternalReturnPath(review.source_href, '')
+  if (!href) return null
+  const target = new URL(href, 'https://deeptutor.invalid')
+  const scopes = target.searchParams.getAll('dt_workspace')
+  return /^\/chat\/[\w-]+\/?$/.test(target.pathname) && scopes.length === 1 && scopes[0] === workspace &&
+    !target.searchParams.has('workspace') ? href : null
 }
 
 export function studyConversationHref(sessionId: string, workspace: string, messageId?: number, branchId?: number | null) {

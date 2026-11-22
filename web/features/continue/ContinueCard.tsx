@@ -19,6 +19,8 @@ function actionFor(item: Target) {
   if (item.kind === 'decision') return 'continue.reviewDecision'
   if (item.kind !== 'review') return item.kind === 'conversation' ? 'continue.openChat' : 'continue.openWork'
   if (item.status === 'withdrawn') return 'continue.viewStatus'
+  if (item.guided === 'due') return 'continue.guided.check'
+  if (item.guided === 'in_progress') return 'continue.guided.resume'
   return hasReviewResult(item.status as ReviewStatus) ? 'studyReview.open' : 'continue.viewProgress'
 }
 
@@ -63,8 +65,10 @@ export default function ContinueCard({ workspace, principal }: { workspace: stri
       <ul className="divide-y divide-border">
         {items.map(item => {
           const isReview = item.kind === 'review'
+          const checkDue = item.guided === 'due'
           const Icon = isReview ? ClipboardCheck : item.kind === 'conversation' || item.kind === 'question' ? MessageSquareText : ListTodo
-          const label = item.title || t(isReview ? 'studyReview.title' : 'Untitled conversation')
+          const label = checkDue ? t('continue.guided.title') : item.title || t(isReview ? 'studyReview.title' : 'Untitled conversation')
+          const action = t(actionFor(item))
           return <li key={`${item.kind}:${item.id}:${item.revision ?? 0}`} className="flex min-w-0 items-start gap-2.5 py-2.5 sm:items-center sm:gap-3">
             <span className="mt-1 shrink-0 rounded-lg bg-muted p-2 text-primary sm:mt-0"><Icon aria-hidden size={17} /></span>
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
@@ -72,7 +76,7 @@ export default function ContinueCard({ workspace, principal }: { workspace: stri
                 <h3 className="text-sm font-semibold leading-snug text-foreground">{label}</h3>
                 {item.source_title && <p className="text-xs text-muted-foreground">{item.source_title}</p>}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  {isReview && <ReviewStatusChip status={item.status as ReviewStatus} />}
+                  {isReview && !item.guided && <ReviewStatusChip status={item.status as ReviewStatus} />}
                   {item.kind === 'question' && <StatusChip tone="warning">{t('continue.waiting')}</StatusChip>}
                   {item.kind === 'decision' && <StatusChip tone="warning">{t('continue.decision')}</StatusChip>}
                   {item.kind === 'work' && <StatusChip tone="neutral">{t('responsibilities.' + (item.status === 'waiting' ? 'waitingExecutorUnavailable' : item.status))}</StatusChip>}
@@ -86,9 +90,9 @@ export default function ContinueCard({ workspace, principal }: { workspace: stri
                 {item.older_source && <p className="text-xs text-muted-foreground">{t('studyReview.olderSource')}</p>}
               </div>
               <Link href={item.href} prefetch={false}
-                aria-label={`${t(actionFor(item))} — ${label}`}
-                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3">
-                {t(actionFor(item))}<ArrowRight aria-hidden size={15} />
+                aria-label={checkDue ? action : `${action} — ${label}`}
+                className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3">
+                {action}<ArrowRight aria-hidden className="shrink-0" size={15} />
               </Link>
             </div>
           </li>

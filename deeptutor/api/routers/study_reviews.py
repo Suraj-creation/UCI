@@ -8,7 +8,14 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from deeptutor.api.routers.auth import require_auth
 from deeptutor.api.routers.responsibilities import _capture, _container
@@ -24,6 +31,11 @@ from deeptutor.services.responsibility.study_review_errors import (
     StudyReviewConflict,
     StudyReviewNotFound,
 )
+from deeptutor.services.responsibility.study_review_guidance import (
+    ANSWER_LIMIT,
+    GuidanceAction,
+    GuidancePhase,
+)
 
 router = APIRouter(prefix="/api/study-reviews", tags=["study-reviews"])
 _SessionId = Annotated[str, StringConstraints(min_length=1, max_length=128)]
@@ -35,6 +47,7 @@ _SourceDigest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 _CACHE_HEADERS = {"Cache-Control": "private, no-store"}
 _UNAVAILABLE = "This review is unavailable."
 _SOURCE_CHANGED = "The selected messages changed. Review the selection again."
+_MAX_SQLITE_INTEGER = (1 << 63) - 1
 
 
 class _Request(BaseModel):
@@ -88,6 +101,45 @@ class _OwnerAction(_Request):
     command_id: UUID | None = None
 
 
+class StudyReviewGuidedCommand(_Request):
+    revision: Annotated[int, Field(ge=1, le=_MAX_SQLITE_INTEGER, strict=True)]
+    version: Annotated[int, Field(ge=0, le=_MAX_SQLITE_INTEGER, strict=True)]
+    action: GuidanceAction
+    answer: Annotated[str, StringConstraints(max_length=ANSWER_LIMIT, strict=True)] | None = None
+
+    @model_validator(mode="after")
+    def answer_for_submission(self):
+        if self.action in {"answer", "check"}:
+            if not self.answer or not self.answer.strip() or "\0" in self.answer:
+                raise ValueError("Enter an answer for this submission.")
+        elif "answer" in self.model_fields_set:
+            raise ValueError("Only a submission can include an answer.")
+        return self
+
+
+class StudyReviewGuidedView(BaseModel):
+    id: str
+    revision: int
+    version: int
+    phase: GuidancePhase
+    source_kind: Literal["chat", "mastery", "practice"]
+    position: int
+    total: int
+    used_help: bool
+    title: str | None
+    source_title: str | None
+    source_label: str | None
+    source_href: str | None
+    question: str | None
+    hint: str | None
+    answer: str | None
+    reference: str | None
+    due_at: float | None
+    answered: int
+    assisted: int
+    can_write: bool
+
+
 def _private(response: Response) -> None:
     response.headers.update(_CACHE_HEADERS)
 
@@ -131,7 +183,10 @@ async def _selected(service, workspace: str, selection: _Selection) -> dict:
 def _offer_changed() -> HTTPException:
     return HTTPException(
         409,
-        {"code": "offer_changed", "message": "This suggestion changed. Open the current suggestion."},
+        {
+            "code": "offer_changed",
+            "message": "This suggestion changed. Open the current suggestion.",
+        },
         headers=_CACHE_HEADERS,
     )
 
@@ -214,7 +269,15 @@ async def _disposition(service, record: dict, operation: str) -> dict:
         return {
             **{
                 key: record[key]
-                for key in ("id", "revision", "status", "phase", "reason", "created_at", "updated_at")
+                for key in (
+                    "id",
+                    "revision",
+                    "status",
+                    "phase",
+                    "reason",
+                    "created_at",
+                    "updated_at",
+                )
             },
             "title": "Study review",
             "session_id": "",
@@ -346,8 +409,7 @@ async def admit(request: Request, admission: _Admission, payload=Depends(require
         if source["digest"] != admission.source_revision:
             raise HTTPException(409, _SOURCE_CHANGED, headers=_CACHE_HEADERS)
         pinned = {
-            key: source[key]
-            for key in ("session_id", "source_title", "message_ids", "digest")
+            key: source[key] for key in ("session_id", "source_title", "message_ids", "digest")
         }
         # A later, unselected branch tail can disappear without changing the brief.
         pinned["branch_id"] = source["message_ids"][-1]
@@ -426,6 +488,71 @@ async def detail(
         return await service.project(_get(service, proof, review_id, revision), detail=True)
 
 
+async def _guide_projection(service, proof, review_id, revision):
+    reviewed = await service.project(_get(service, proof, review_id, revision), detail=True)
+    if not reviewed["result"] or reviewed["status"] == "withdrawn":
+        raise StudyReviewNotFound()
+    return reviewed
+
+
+async def _guide(request, payload, review_id, revision, command=None):
+    writing = command is not None
+    with _actor(request, payload, write=writing) as (service, proof, _, _):
+        if writing:
+            await _guide_projection(service, proof, review_id, revision)
+        ledger = service.ledger()
+        args = (proof.principal_id, proof.workspace_id, str(review_id), revision)
+        with service.actor(proof, write=writing) as (profile, _):
+            if command is None:
+                guide = ledger.guided(*args)
+            else:
+                guide = ledger.guided_action(
+                    *args,
+                    command.version,
+                    command.action,
+                    answer=command.answer,
+                    pilot_ends_at=profile.ends_at.timestamp(),
+                )
+        # The pin may be revoked while the owner's state is read or written.
+        reviewed = await _guide_projection(service, proof, review_id, revision)
+        question_only = guide["phase"] == "due"
+        return StudyReviewGuidedView(
+            id=str(review_id),
+            revision=revision,
+            source_kind=reviewed.get("source_kind", "chat"),
+            can_write=profile.active(),
+            **{
+                key: None if question_only else reviewed.get(key)
+                for key in ("title", "source_title", "source_label", "source_href")
+            },
+            **guide,
+        )
+
+
+@router.get(
+    "/{review_id}/guided", dependencies=[Depends(_private)], response_model=StudyReviewGuidedView
+)
+async def guided(
+    request: Request,
+    review_id: UUID,
+    revision: Annotated[int, Query(ge=1, le=_MAX_SQLITE_INTEGER)],
+    payload=Depends(require_auth),
+):
+    return await _guide(request, payload, review_id, revision)
+
+
+@router.post(
+    "/{review_id}/guided", dependencies=[Depends(_private)], response_model=StudyReviewGuidedView
+)
+async def guided_action(
+    request: Request,
+    review_id: UUID,
+    command: StudyReviewGuidedCommand,
+    payload=Depends(require_auth),
+):
+    return await _guide(request, payload, review_id, command.revision, command)
+
+
 @router.post("/{review_id}/action", dependencies=[Depends(_private)])
 async def action(
     request: Request,
@@ -440,8 +567,12 @@ async def action(
                 raise StudyReviewNotFound()
         with service.actor(proof, write=True):
             row = service.ledger().action(
-                proof.principal_id, proof.workspace_id, str(review_id),
-                operation.revision, operation.action, note=operation.note,
+                proof.principal_id,
+                proof.workspace_id,
+                str(review_id),
+                operation.revision,
+                operation.action,
+                note=operation.note,
                 command_id=str(operation.command_id) if operation.command_id else None,
             )
         service.notify()

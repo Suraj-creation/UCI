@@ -17,9 +17,16 @@ import time
 from uuid import uuid4
 
 from .study_review_errors import StudyReviewConflict, StudyReviewNotFound
+from .study_review_guidance import (
+    ANSWER_LIMIT,
+    GuidanceAction,
+    GuidedPractice,
+    GuidedQuestions,
+    visible_phase,
+)
 
 _APPLICATION_ID = 0x41565256
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 _TRANSACTION_SECONDS = 1.0
 _MAX_OPEN = 3
 _MAX_ATTEMPTS = 3
@@ -131,6 +138,23 @@ _SCHEMA = (
     """CREATE INDEX study_review_recent_receipts
        ON study_review_receipts(owner_id, workspace_id, created_at DESC, command_id)""",
 )
+_GUIDANCE_SCHEMA = """CREATE TABLE study_review_guidance (
+    id TEXT NOT NULL, revision INTEGER NOT NULL,
+    version INTEGER NOT NULL CHECK(version >= 1),
+    phase TEXT NOT NULL CHECK(phase IN ('question','comparison','scheduled','checked','finished')),
+    position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 3),
+    responses TEXT NOT NULL, due_at REAL, check_answer TEXT,
+    last_command TEXT NOT NULL, updated_at REAL NOT NULL,
+    PRIMARY KEY(id, revision),
+    FOREIGN KEY(id, revision) REFERENCES study_review_revisions(id, revision),
+    CHECK((phase IN ('scheduled','checked')) = (due_at IS NOT NULL)),
+    CHECK((phase = 'checked') = (check_answer IS NOT NULL))
+) STRICT"""
+_GUIDANCE_SCOPE = """
+    WHERE i.owner_id=? AND i.workspace_id=? AND r.id=? AND r.revision=?
+      AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL AND r.result IS NOT NULL
+"""
+_GUIDANCE_JOIN = " JOIN study_review_guidance AS g ON g.id=r.id AND g.revision=r.revision"
 _RECORD_FIELDS = """
     SELECT i.id, i.owner_id, i.workspace_id, i.latest_revision, i.expires_at,
         i.title, i.source, i.criteria, i.model, r.revision, r.created_at, r.updated_at,
@@ -204,9 +228,10 @@ def _usage_report(usage: dict[str, int]) -> tuple[int, str] | None:
 class StudyReviewLedger:
     """A fresh, versioned store whose record and receipt writes are atomic."""
 
-    def __init__(self, path: Path, *, clock=time.time):
+    def __init__(self, path: Path, *, clock=time.time, guided_clock=None):
         self.path = Path(path)
         self._clock = clock
+        self._guided_clock = guided_clock if guided_clock is not None else clock
         try:
             descriptor = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except FileExistsError:
@@ -218,13 +243,19 @@ class StudyReviewLedger:
             application_id = connection.execute("PRAGMA application_id").fetchone()[0]
             if (application_id, version) == (_APPLICATION_ID, _SCHEMA_VERSION):
                 return
-            if (application_id, version) != (0, 0) or connection.execute(
-                "SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' LIMIT 1"
-            ).fetchone():
+            existing = connection.execute(
+                "SELECT sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+            if (application_id, version) == (_APPLICATION_ID, 1):
+                if {row["sql"] for row in existing} != set(_SCHEMA):
+                    raise StudyReviewConflict("Incompatible study review store")
+            elif (application_id, version) == (0, 0) and not existing:
+                for statement in _SCHEMA:
+                    connection.execute(statement)
+                connection.execute(f"PRAGMA application_id={_APPLICATION_ID}")
+            else:
                 raise StudyReviewConflict("Incompatible study review store")
-            for statement in _SCHEMA:
-                connection.execute(statement)
-            connection.execute(f"PRAGMA application_id={_APPLICATION_ID}")
+            connection.execute(_GUIDANCE_SCHEMA)
             connection.execute(f"PRAGMA user_version={_SCHEMA_VERSION}")
 
     @contextmanager
@@ -405,6 +436,134 @@ class StudyReviewLedger:
             if row is None or (row["owner_id"], row["workspace_id"]) != (owner_id, workspace_id):
                 return None
             return self._render(row, self._clock())
+
+    def _guided_practice(self, connection, owner_id, workspace_id, review_id, revision):
+        if type(revision) is not int or revision < 1:
+            raise StudyReviewNotFound()
+        review = connection.execute(
+            "SELECT i.expires_at, r.result" + _JOIN + _GUIDANCE_SCOPE,
+            (owner_id, workspace_id, review_id, revision, self._clock()),
+        ).fetchone()
+        if review is None:
+            raise StudyReviewNotFound()
+        questions = GuidedQuestions.from_result(json.loads(review["result"]))
+        row = connection.execute(
+            "SELECT * FROM study_review_guidance WHERE id=? AND revision=?",
+            (review_id, revision),
+        ).fetchone()
+        return (
+            GuidedPractice.from_row(row, len(questions.practice)),
+            questions,
+            review["expires_at"],
+        )
+
+    def guided(self, owner_id, workspace_id, review_id, revision):
+        """Read one published revision's guidance without starting practice."""
+        with self._transaction(write=False) as connection:
+            state, questions, _ = self._guided_practice(
+                connection, owner_id, workspace_id, review_id, revision
+            )
+            return state.projection(questions, self._guided_clock())
+
+    def guided_status(self, owner_id, workspace_id, review_id, revision):
+        """Return only persisted guidance availability for an exact review revision."""
+        if type(revision) is not int or revision < 1:
+            return None
+        with self._transaction(write=False) as connection:
+            row = connection.execute(
+                "SELECT g.phase, g.due_at, g.updated_at" + _JOIN + _GUIDANCE_JOIN + _GUIDANCE_SCOPE,
+                (owner_id, workspace_id, review_id, revision, self._clock()),
+            ).fetchone()
+            if row is None:
+                return None
+            phase = visible_phase(row["phase"], row["due_at"], self._guided_clock())
+            updated_at = row["updated_at"]
+            if phase in {"question", "comparison"}:
+                phase = "in_progress"
+            elif phase == "due":
+                updated_at = max(updated_at, row["due_at"])
+            return {"phase": phase, "updated_at": updated_at}
+
+    def guided_targets(self, owner_id, workspace_id):
+        """Find retained exact revisions with unfinished practice or a due check."""
+        with self._transaction(write=False) as connection:
+            rows = connection.execute(
+                "SELECT g.id, g.revision"
+                + _JOIN
+                + _GUIDANCE_JOIN
+                + """
+                WHERE i.owner_id=? AND i.workspace_id=?
+                  AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL
+                  AND r.result IS NOT NULL
+                  AND (g.phase IN ('question','comparison') OR (g.phase='scheduled' AND g.due_at<=?))
+                ORDER BY CASE g.phase WHEN 'scheduled' THEN MAX(g.updated_at,g.due_at)
+                        ELSE g.updated_at END DESC, g.id, g.revision DESC
+                LIMIT 12
+                """,
+                (owner_id, workspace_id, self._clock(), self._guided_clock()),
+            ).fetchall()
+            return [(row["id"], row["revision"]) for row in rows]
+
+    def guided_action(
+        self,
+        owner_id,
+        workspace_id,
+        review_id,
+        revision,
+        version,
+        action: GuidanceAction,
+        *,
+        answer=None,
+        pilot_ends_at,
+    ):
+        if type(version) is not int or version < 0:
+            raise ValueError("Invalid guided review version")
+        if action in {"answer", "check"}:
+            if not _check_text(answer, limit=ANSWER_LIMIT).strip():
+                raise ValueError("A guided answer is required")
+        elif answer is not None:
+            raise ValueError("Only a submission can include an answer")
+        fingerprint = _fingerprint([action, answer])
+        with self._transaction(write=True) as connection:
+            state, questions, expires_at = self._guided_practice(
+                connection, owner_id, workspace_id, review_id, revision
+            )
+            now = self._guided_clock()
+            if version != state.version:
+                if version + 1 == state.version and fingerprint == state.last_command:
+                    return state.projection(questions, now)
+                raise StudyReviewConflict("Guided review version changed")
+            state.apply(
+                action,
+                answer.strip() if answer is not None else None,
+                now=now,
+                schedule_until=min(expires_at, pilot_ends_at),
+            )
+            state.version += 1
+            state.updated_at = now
+            state.last_command = fingerprint
+            connection.execute(
+                """INSERT INTO study_review_guidance
+                   (id,revision,version,phase,position,responses,due_at,check_answer,last_command,updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(id,revision) DO UPDATE SET version=excluded.version,
+                   phase=excluded.phase, position=excluded.position, responses=excluded.responses,
+                   due_at=excluded.due_at, check_answer=excluded.check_answer,
+                   last_command=excluded.last_command, updated_at=excluded.updated_at""",
+                (
+                    review_id,
+                    revision,
+                    state.version,
+                    state.phase,
+                    state.position,
+                    _encode(state.responses),
+                    state.due_at,
+                    state.check_answer,
+                    fingerprint,
+                    now,
+                ),
+            )
+            return state.projection(questions, now)
 
     def list(self, owner_id, workspace_id, *, session_id=None, ready_only=False):
         with self._transaction(write=False) as connection:
@@ -658,6 +817,11 @@ class StudyReviewLedger:
                    ORDER BY expires_at, rowid LIMIT ?""",
                 (now, _RETIRE_BATCH),
             ).fetchall()
+            if items:
+                connection.execute("PRAGMA secure_delete=ON")
+                connection.executemany(
+                    "DELETE FROM study_review_guidance WHERE id=?", ((row["id"],) for row in items)
+                )
             connection.executemany(
                 """UPDATE study_review_items SET title='', session_id='', source='{}',
                    criteria='[]', model='{}', retired_at=? WHERE id=?""",

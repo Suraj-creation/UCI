@@ -10611,6 +10611,24 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/study-reviews/{review_id}/guided": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Guided */
+    readonly get: operations["guided_api_study_reviews__review_id__guided_get"];
+    readonly put?: never;
+    /** Guided Action */
+    readonly post: operations["guided_action_api_study_reviews__review_id__guided_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/study-reviews/availability": {
     readonly parameters: {
       readonly query?: never;
@@ -14265,6 +14283,8 @@ export interface components {
     };
     /** ContinueTarget */
     readonly ContinueTarget: {
+      /** Guided */
+      readonly guided?: ("in_progress" | "due") | null;
       /** Href */
       readonly href: string;
       /** Id */
@@ -19924,6 +19944,75 @@ export interface components {
       /** Permission Id */
       readonly permission_id: string;
     };
+    /** StudyReviewGuidedCommand */
+    readonly StudyReviewGuidedCommand: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      readonly action: "help" | "reveal" | "answer" | "advance" | "check";
+      /** Answer */
+      readonly answer?: string | null;
+      /** Revision */
+      readonly revision: number;
+      /** Version */
+      readonly version: number;
+    };
+    /** StudyReviewGuidedView */
+    readonly StudyReviewGuidedView: {
+      /** Answer */
+      readonly answer: string | null;
+      /** Answered */
+      readonly answered: number;
+      /** Assisted */
+      readonly assisted: number;
+      /** Can Write */
+      readonly can_write: boolean;
+      /** Due At */
+      readonly due_at: number | null;
+      /** Hint */
+      readonly hint: string | null;
+      /** Id */
+      readonly id: string;
+      /**
+       * Phase
+       * @enum {string}
+       */
+      readonly phase:
+        | "question"
+        | "comparison"
+        | "scheduled"
+        | "due"
+        | "checked"
+        | "finished";
+      /** Position */
+      readonly position: number;
+      /** Question */
+      readonly question: string | null;
+      /** Reference */
+      readonly reference: string | null;
+      /** Revision */
+      readonly revision: number;
+      /** Source Href */
+      readonly source_href: string | null;
+      /**
+       * Source Kind
+       * @enum {string}
+       */
+      readonly source_kind: "chat" | "mastery" | "practice";
+      /** Source Label */
+      readonly source_label: string | null;
+      /** Source Title */
+      readonly source_title: string | null;
+      /** Title */
+      readonly title: string | null;
+      /** Total */
+      readonly total: number;
+      /** Used Help */
+      readonly used_help: boolean;
+      /** Version */
+      readonly version: number;
+    };
     /** SubagentMessageRequest */
     readonly SubagentMessageRequest: {
       /**
@@ -22443,6 +22532,10 @@ export type SchemaSoulUpdateBody = components["schemas"]["SoulUpdateBody"];
 export type SchemaStatusColors = components["schemas"]["StatusColors"];
 export type SchemaStopOutcomeChecks =
   components["schemas"]["StopOutcomeChecks"];
+export type SchemaStudyReviewGuidedCommand =
+  components["schemas"]["StudyReviewGuidedCommand"];
+export type SchemaStudyReviewGuidedView =
+  components["schemas"]["StudyReviewGuidedView"];
 export type SchemaSubagentMessageRequest =
   components["schemas"]["SubagentMessageRequest"];
 export type SchemaSubagentSettingsPayload =
@@ -47656,6 +47749,82 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly guided_api_study_reviews__review_id__guided_get: {
+    readonly parameters: {
+      readonly query: {
+        readonly revision: number;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly review_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["StudyReviewGuidedView"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly guided_action_api_study_reviews__review_id__guided_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly review_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["StudyReviewGuidedCommand"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["StudyReviewGuidedView"];
         };
       };
       /** @description Validation Error */
