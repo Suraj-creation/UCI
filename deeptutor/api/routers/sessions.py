@@ -391,6 +391,7 @@ async def list_sessions(
 
 @router.get("/search")
 async def search_sessions(
+    response: Response,
     q: str = Query(..., min_length=1, max_length=MAX_SEARCH_QUERY_CHARS),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
@@ -399,6 +400,7 @@ async def search_sessions(
     """Search titles and persisted user/assistant messages for a literal term."""
     if not q.strip():
         raise HTTPException(status_code=400, detail="Search query cannot be empty")
+    response.headers["Cache-Control"] = "private, no-store"
     if all_workspaces:
         from deeptutor.services.workspace.navigation import session_index
 

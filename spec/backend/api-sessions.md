@@ -2,11 +2,21 @@
 
 ## Account-wide conversation search
 
-The existing all-workspaces search response reports successfully read rows and
-their total, and lists unavailable workspaces separately. Each match has an
-authoritative originating workspace. A message match also identifies its
-message and speaker. Opening a result uses current authorization at the
-conversation's existing detail route.
+`GET /api/sessions/search` reads the selected workspace by default.
+`all_workspaces=true` searches workspaces in the requesting account's catalog.
+When auth is enabled, unauthenticated searches receive `401`. A `dt_workspace`
+belonging to another account receives `404` on search and conversation detail
+requests, even when the requesting account has the same session ID.
+
+All-workspaces results report successfully read rows and their total, with
+unavailable workspaces listed separately. Each row names its originating
+workspace. A message match includes its stored message ID, speaker and excerpt.
+To reopen the result, request `GET /api/sessions/{session_id}` with the row's
+`content_workspace_id` as `dt_workspace`. The detail route checks current
+authorization. Use the stored match message ID to locate it in the response.
+
+Both search modes return `Cache-Control: private, no-store` on successful
+responses, including empty pages.
 
 ## Cross-device Continue
 
@@ -128,7 +138,7 @@ The bounded schema and actual writer transaction belong to `services/session/lea
 - `[deeptutor/api/routers/sessions.py:session_store_capabilities]`: `async session_store_capabilities()`. Expose operations the configured store can perform atomically. Imported AVEN calls: `get_session_store`. The response also carries `lesson_experience: {explorations, reader, generation, selection_actions, explainer, quiet, interactive, figures}`, from `lesson_flags()` (`figures` is default off and is reported true only while `reader` is also on), and `grounded_exploration_anchors`, which is false for stores without integer ids and branch paths, i.e. PocketBase (spec/egm/design_draft.md TP3.6). `selection_actions: list[str]` (Slice 2, spec/egm/concepts_brief_slice2.md) lists the learning-action ids the server accepts now: `available_selection_actions()` when the store is grounded, else `[]`; it is empty unless both `selection_actions` and `explorations` are on.
 - `[deeptutor/api/routers/sessions.py:replace_submission]`: `async replace_submission(body: SubmissionReplacementRequest)`. Resolve admission atomically before an edited retry is sent.
 - `[deeptutor/api/routers/sessions.py:list_sessions]`: `async list_sessions(limit: int=Query(default=50, ge=1, le=200), offset: int=Query(default=0, ge=0), workspace_id: str \| None=Query(default=None), all_workspaces: bool=False)`. Imported AVEN calls: `get_session_store`.
-- `[deeptutor/api/routers/sessions.py:search_sessions]`: `async search_sessions(q: str=Query(..., min_length=1, max_length=MAX_SEARCH_QUERY_CHARS), limit: int=Query(default=50, ge=1, le=100), offset: int=Query(default=0, ge=0), all_workspaces: bool=False)`. Search titles and persisted user/assistant messages for a literal term. Imported AVEN calls: `get_session_store`.
+- `[deeptutor/api/routers/sessions.py:search_sessions]`: `async search_sessions(response: Response, q: str=Query(..., min_length=1, max_length=MAX_SEARCH_QUERY_CHARS), limit: int=Query(default=50, ge=1, le=100), offset: int=Query(default=0, ge=0), all_workspaces: bool=False)`. Search titles and persisted user/assistant messages for a literal term. Imported AVEN calls: `get_session_store`, `session_index`.
 - `[deeptutor/api/routers/sessions.py:list_recycle_bin]`: `async list_recycle_bin(limit: int=Query(default=50, ge=1, le=200), offset: int=Query(default=0, ge=0))`. Imported AVEN calls: `get_session_store`.
 - `[deeptutor/api/routers/sessions.py:migrate_watching_session]`: `async migrate_watching_session(session_id: str)`. Imported AVEN calls: `get_session_store`.
 - `[deeptutor/api/routers/sessions.py:get_session]`: `async get_session(session_id: str)`. Imported AVEN calls: `get_session_store`.
