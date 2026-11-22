@@ -1,4 +1,5 @@
 {
+  "responsibilitiesEffects.noticeRequiresOriginal": "Otwórz powiązane powiadomienie o wyniku, aby przygotować tę wiadomość testową.",
   "responsibilitiesEffects.outboundSavedTextHidden": "Treść zapisanej wiadomości jest ukryta zgodnie z bieżącymi zasadami wysyłania.",
   "responsibilitiesEffects.outboundContentRefused": "AVEN wstrzymał tę wiadomość testową, ponieważ tekst podlega ograniczeniom lub treść wiadomości jest pusta.",
   "responsibilitiesEffects.outboundAttachmentUnsupported": "Ta operacja testowa obsługuje tylko tekst. Usuń załącznik i ponownie przygotuj wersję roboczą.",
@@ -13,7 +14,7 @@
   "responsibilitiesEffects.selectDestination": "Wybierz dozwolone miejsce docelowe",
   "responsibilitiesEffects.actionPermission": "Uprawnienie do akcji",
   "responsibilitiesEffects.permissionRefused": "AVEN zablokował tę akcję testową, ponieważ jej uprawnienie przestało obowiązywać.",
-  "responsibilitiesEffects.occurrencePolicyRefused": "AVEN zablokował to powiadomienie, ponieważ jego stałe uprawnienie nie jest już aktualne.",
+  "responsibilitiesEffects.occurrencePolicyRefused": "AVEN zablokował to powiadomienie, ponieważ nie ma ono aktualnego stałego uprawnienia.",
   "responsibilitiesEffects.blockedBeforeInvocation": "AVEN zablokował tę akcję testową, zanim odbiornik testowy zarejestrował wywołanie.",
   "responsibilitiesEffects.viewPermission": "Zobacz uprawnienie",
   "responsibilitiesEffects.viewSavedOutcome": "Zobacz zapisany wynik",

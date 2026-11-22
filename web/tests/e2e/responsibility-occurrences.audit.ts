@@ -1,8 +1,10 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type APIRequestContext } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { isAvailabilityBusy } from '../../features/responsibilities/api'
+import { parseAvailability, parseError } from '../../features/responsibilities/model'
 import type { Occurrence, OccurrencesView } from '../../features/responsibilities/occurrenceApi'
 import type { U2View } from '../../features/responsibilities/u2Api'
 
@@ -136,10 +138,36 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
   const occurrencePath = parent + '/occurrences'
   const commandPath = occurrencePath + '/commands'
   const scoped = (path: string, scope = query) => path + '?' + scope
-  const availability = await context.request.get(scoped(prefix + '/availability'), { maxRedirects: 0 })
-  expect(availability.status()).toBe(200)
-  const authority = await availability.json()
-  expect(authority).toMatchObject({ principal_id: account.uid, workspace_id: workspace, instance_id: fixture.instance })
+  const readDeferrals: { status: number; reason: string | null }[] = []
+  async function nativeGet(request: APIRequestContext, url: string, headers?: Record<string, string>) {
+    const pathname = new URL(url, origin).pathname
+    const originalReceipt = pathname.startsWith(commandPath + '/')
+    for (const backoff of [0, 350, 1000, 2500]) {
+      if (backoff) await delay(backoff)
+      const reply = await request.get(url, { headers, timeout: 8000, maxRedirects: 0 })
+      if (reply.status() !== 503) return reply
+      const proof = parseError(await reply.json())
+      expect(isAvailabilityBusy(proof.code)).toBe(true)
+      expect(proof.outcome).toBe(originalReceipt || proof.code === 'operation_unfinished' ? 'unknown' : 'not_applied')
+      if (originalReceipt) expect(proof.command_id).toBe(pathname.split('/').at(-1))
+      readDeferrals.push({ status: 503, reason: proof.code })
+    }
+    throw Error('The exact scoped GET remained busy: ' + url)
+  }
+  async function availability(request: APIRequestContext, url: string) {
+    for (const backoff of [0, 350, 1000, 2500]) {
+      if (backoff) await delay(backoff)
+      const reply = await nativeGet(request, url)
+      expect(reply.status()).toBe(200)
+      const value = parseAvailability(await reply.json())
+      if (value.available || !isAvailabilityBusy(value.reason)) return value
+      readDeferrals.push({ status: 200, reason: value.reason })
+    }
+    throw Error('The exact scoped availability read remained busy: ' + url)
+  }
+  const authority = await availability(context.request, scoped(prefix + '/availability'))
+  expect(authority).toMatchObject({ available: true, read_only: false,
+    principal_id: account.uid, workspace_id: workspace, instance_id: fixture.instance })
   const region = page.getByRole('region', { name: 'Synthetic occurrences', exact: true })
   const refresh = region.getByRole('button', { name: 'Refresh occurrences', exact: true })
   const grant = region.getByRole('button', { name: 'Authorize synthetic routine', exact: true })
@@ -181,7 +209,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
     expected_policy_revision: 0, grant_kind: 'reusable', reuse_grant_id: null, max_occurrences: 2, schedule } })
   const expiry = Date.parse(configuredBody.command.expires_at)
   expect(expiry).toBeGreaterThan(Date.now())
-  expect(expiry).toBeLessThanOrEqual(Date.parse(authority.evaluation_expires_at))
+  expect(expiry).toBeLessThanOrEqual(Date.parse(authority.evaluation_expires_at!))
 
   const reviewed = (await configuredReply.request().allHeaders())['x-responsibility-context']
   expect(reviewed).toBeTruthy()
@@ -189,18 +217,9 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
     .toEqual([1, account.uid, workspace, fixture.instance])
   const headers = { 'X-Responsibility-Context': reviewed }
   const read = async <T>(path: string): Promise<T> => {
-    for (const delay of [0, 250, 750]) {
-      if (delay) await new Promise(resolve => setTimeout(resolve, delay))
-      const reply = await context.request.get(scoped(path), { headers, timeout: 8000, maxRedirects: 0 })
-      if (reply.ok()) {
-        expect(reply.status()).toBe(200)
-        return await reply.json() as T
-      }
-      const body = await reply.text()
-      expect(reply.status(), body).toBe(503)
-      expect(JSON.parse(body)).toMatchObject({ protocol_version: '1.0', error: { code: 'queue_full', outcome: 'not_applied' } })
-    }
-    throw Error('The exact scoped read stayed busy after three attempts: ' + path)
+    const reply = await nativeGet(context.request, scoped(path), headers)
+    expect(reply.status(), await reply.text()).toBe(200)
+    return await reply.json() as T
   }
   const view = () => read<OccurrencesView>(occurrencePath)
   const fresh = (snapshot: OccurrencesView) => ({ expected_scope_version: snapshot.scope_version,
@@ -397,8 +416,9 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
   await expect(region).toBeVisible({ timeout: 30_000 })
 
   let fakeOperation: ReceiverOperation | undefined
+  const originalWidths: number[] = []
   const effectCommands = parent + '/effect-commands'
-  if (!mobile) {
+  {
     const target = region.getByRole('combobox', { name: 'Fake target and audience', exact: true })
     const prepare = region.getByRole('button', { name: 'Prepare fake notice', exact: true })
     await expect(prepare).toBeDisabled()
@@ -415,7 +435,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
     const detail = () => read<EffectDetail>(parent + '/effects/' + prepared.intent_id)
     expect((await detail()).action).toBeNull()
     expect(receiver()).toEqual([])
-    const preparer = join(home, 'effects-start-n6-desktop')
+    const preparer = join(home, 'effects-start-' + info.project.name)
     writeFileSync(preparer, '', { flag: 'wx' })
     await expect.poll(() => existsSync(preparer), { timeout: 90_000 }).toBe(false)
 
@@ -449,6 +469,59 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
       const originalOperation = originalNotice!.operation_id
       expect(receiver()).toEqual([expect.objectContaining({ operation_id: originalOperation,
         action_id: exact.action?.action_id, invocations: 1, committed_effects: 1 })])
+      const savedAction = region.getByRole('link', { name: 'View saved action', exact: true })
+      const href = await savedAction.getAttribute('href')
+      const originalUrl = new URL(href!, origin)
+      expect(Object.fromEntries(originalUrl.searchParams)).toEqual({
+        responsibility: record.responsibility_id, intent: prepared.intent_id, dt_workspace: workspace,
+      })
+      const expiry = new Date(Date.now() + 10 * 60_000).toISOString()
+      const alternate = await context.request.post(scoped(effectCommands), { headers, data: {
+        command_id: randomUUID(),
+        command: {
+          operation: 'request_intent', request_id: randomUUID(), permission_name: 'Independent test document',
+          accept_preparation: true, forward_expires_at: expiry, recovery_expires_at: expiry,
+          expected_record_version: record.record_version, expected_scope_version: record.scope_version,
+          expected_control_version: record.control_version,
+          draft: { operation: 'document.update', target: 'test-document', expected_version: 1, content: 'Independent fixture' },
+        },
+      } })
+      expect(alternate.status(), await alternate.text()).toBe(200)
+      const alternateIntent: string = (await alternate.json()).intent_id
+      expect(alternateIntent).not.toBe(prepared.intent_id)
+      const beforeOriginalRead = [...writes]
+      const heading = exactReview.getByRole('heading', { name: 'Exact action review', exact: true })
+      const originalOutcome = exactReview.getByText('The original test effect is unknown. No confirmation of success or failure is available.',
+        { exact: true })
+      const viewport = page.viewportSize()!
+      const openOriginal = async () => {
+        await expect(savedAction).toHaveAttribute('href', href!)
+        await savedAction.focus()
+        await expect(savedAction).toBeFocused()
+        await Promise.all([page.waitForEvent('domcontentloaded'), savedAction.press('Enter')])
+        await expect(page).toHaveURL(originalUrl.href)
+        await expect(heading).toBeFocused({ timeout: 30_000 })
+        await expect(originalOutcome).toBeVisible()
+        expect(await originalOutcome.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+        expect((await detail()).attempt?.attempt_id).toBe(original.attempt_id)
+      }
+      for (const width of mobile ? [viewport.width] : [1440, 820, 360]) {
+        if (!mobile) await page.setViewportSize({ ...viewport, width })
+        await openOriginal()
+        if (!originalWidths.length) {
+          await effects.getByRole('button', { name: /test-document/ }).click()
+          await expect(exactReview.getByText(alternateIntent, { exact: true })).toBeVisible()
+          await expect(page).toHaveURL(originalUrl.href)
+          await openOriginal()
+          await openOriginal()
+        }
+        originalWidths.push(width)
+      }
+      if (!mobile) await page.setViewportSize(viewport)
+      expect(writes).toEqual(beforeOriginalRead)
+      expect(receiver()).toEqual([expect.objectContaining({
+        operation_id: originalOperation, invocations: 1, committed_effects: 1,
+      })])
       const lookingUp = posted(effectCommands)
       await effects.getByRole('button', { name: 'Check original outcome', exact: true }).click()
       const checked = await lookingUp
@@ -466,6 +539,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
       fakeOperation = actual[0]
       expect(firstRow(await view())?.notice?.fake).toMatchObject({ intent_id: prepared.intent_id,
         operation_id: originalOperation, effect_certainty: 'succeeded' })
+      await expect(savedAction).toHaveAttribute('href', href!)
     } finally {
       unlinkSync(scenario)
     }
@@ -502,15 +576,14 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
     expect((await bob.post('/api/auth/login', { data: { username: fixture.bob.username,
       password: fixture.bob.password }, maxRedirects: 0 })).status()).toBe(200)
     const bobQuery = 'dt_workspace='
-    const availability = await bob.get(scoped(prefix + '/availability', bobQuery), { maxRedirects: 0 })
-    expect(availability.status()).toBe(200)
-    const scope = await availability.json()
-    expect(scope.principal_id).toBe(fixture.bob.uid)
+    const scope = await availability(bob, scoped(prefix + '/availability', bobQuery))
+    expect(scope).toMatchObject({ available: true, read_only: false, principal_id: fixture.bob.uid,
+      workspace_id: '', instance_id: fixture.instance, store_epoch: authority.store_epoch })
     const bobHeaders = { 'X-Responsibility-Context': Buffer.from(JSON.stringify([1, scope.principal_id,
       scope.workspace_id, scope.instance_id, scope.store_epoch])).toString('base64url') }
     for (const path of [occurrencePath, commandPath + '/' + acknowledged.command_id, historyPath,
       ...artifacts.map(name => historyPath + '/artifacts/' + name)]) {
-      const denied = await bob.get(scoped(path, bobQuery), { headers: bobHeaders, maxRedirects: 0 })
+      const denied = await nativeGet(bob, scoped(path, bobQuery), bobHeaders)
       expect(denied.status()).toBe(404)
       const body = await denied.text()
       expect(body).not.toContain(deferred.notice_id)
@@ -526,11 +599,12 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
 
   expect(writes).toEqual(['POST /api/auth/login', 'POST ' + prefix + '/commands',
     'POST ' + commandPath, ...(mobile ? [] : ['POST ' + commandPath]), 'POST ' + commandPath,
-    ...(mobile ? [] : ['POST ' + commandPath, 'POST ' + effectCommands, 'POST ' + effectCommands])])
+    'POST ' + commandPath, 'POST ' + effectCommands, 'POST ' + effectCommands])
   expect(receiver()).toEqual(fakeOperation ? [fakeOperation] : [])
   expect(outside).toEqual([])
   await region.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('occurrences.png'), animations: 'disabled', scale: 'css' })
   writeFileSync(info.outputPath('observations.json'), JSON.stringify({ configuration, deferred, released,
-    acknowledged, event, bounded, fakeOperation, artifacts: finished.artifacts, browserExternalRequests: outside.length }, null, 2))
+    acknowledged, event, bounded, fakeOperation, originalWidths, readDeferrals, artifacts: finished.artifacts,
+    browserExternalRequests: outside.length }, null, 2))
 })

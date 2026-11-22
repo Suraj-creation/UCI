@@ -419,6 +419,30 @@ async def test_two_same_parent_occurrences_and_one_native_exact_fake_send(
     runtime = surface.owner._effects_runtime
     assert not runtime.receiver._operations
     detail, effect_path, effect_commands = await prepare_exact(surface, record, intent_id, headers)
+    expires = (datetime.now(UTC) + timedelta(minutes=10)).isoformat()
+    manual_copy = command(
+        "request_intent",
+        request_id=str(uuid4()),
+        permission_name="Copied notice",
+        accept_preparation=True,
+        forward_expires_at=expires,
+        recovery_expires_at=expires,
+        draft={
+            field: detail["action"]["payload"][field]
+            for field in ("operation", "subject", "body", "target", "audience")
+        },
+        **cut(record),
+    )
+    refused = await client.post(effect_commands, headers=headers, json=manual_copy)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["reason"] == "occurrence_notice_requires_original"
+    assert (
+        await read(client, effect_commands + "/" + manual_copy["command_id"], headers)
+    ) == refused.json()
+    assert (await read(client, parent + "/effects", headers))["intents"][0][
+        "intent_id"
+    ] == intent_id
+    assert len((await read(client, parent + "/effects", headers))["intents"]) == 1
     assert notice["digest"] in detail["action"]["payload"]["body"]
     assert detail["approval"]["status"] == "pending" and not runtime.receiver._operations
     decision, result = (await read(client, "inbox", headers))["items"]
@@ -601,6 +625,154 @@ async def test_manual_u2_cannot_overlap_standing_work(occurrence_surface):
     await post(surface, path, headers, await signal(surface, record, path, headers))
     response = await client.post(parent + "/u2/commands", headers=headers, json=manual)
     assert error(response, 409, "not_applied") == "u2_work_in_progress"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("legacy_stage", ["queued", "prepared", "admitted"])
+async def test_legacy_manual_notice_copy_keeps_history_without_new_forward_authority(
+    occurrence_surface, legacy_stage, monkeypatch
+):
+    from deeptutor.services.responsibility import effects_store
+
+    surface = occurrence_surface
+    client = surface.client
+    headers = await reviewed(client)
+    record, parent, _ = await admitted(client, headers)
+    path = parent + "/occurrences"
+    await grant(surface, record, parent, headers, triggers=["event"], quiet=(601, 660))
+    await post(surface, path, headers, await signal(surface, record, path, headers))
+    [work] = (await read(client, path, headers))["occurrences"]
+    await complete_work(surface.owner, work["run_id"])
+    published = await wait_view(
+        surface, path, headers, lambda value: value["occurrences"][0]["notice"]
+    )
+    notice = published["occurrences"][0]["notice"]
+    assert notice["state"] == "available" and notice["fake"] is None
+    expiry = (datetime.now(UTC) + timedelta(minutes=10)).isoformat()
+    draft = dict(
+        operation="message.send",
+        target="test-recipient",
+        audience="test-audience",
+        subject="Synthetic U2 result available",
+        body=f"Owner notice {notice['notice_id']}. Retained decision report SHA-256: {notice['digest']}.",
+    )
+    fields = dict(
+        permission_name="Manual copy saved before G3",
+        accept_preparation=True,
+        forward_expires_at=expiry,
+        recovery_expires_at=expiry,
+        **cut(record),
+    )
+    original = command("request_intent", request_id=str(uuid4()), draft=draft, **fields)
+    _, commands = paths(record)
+    runtime = surface.owner._effects_runtime
+    # Store the fixture through native ingress with the G3 guard disabled.
+    # Canonical serialization, preparation, approval and receiver are real.
+    with monkeypatch.context() as legacy:
+        legacy.setattr(effects_store, "is_generated_notice", lambda _: False)
+        response = await client.post(commands, headers=headers, json=original)
+        assert response.status_code == 200, response.text
+        receipt = response.json()
+        intent = receipt["intent_id"]
+        effect_path, _ = paths(record, intent)
+        before = await read(client, effect_path, headers)
+        if legacy_stage != "queued":
+            before, _, _ = await prepare_exact(surface, record, intent, headers)
+        if legacy_stage == "admitted":
+            runtime.receiver.scenario = "lost_result"
+            decision = await client.post(commands, headers=headers, json=approve(record, before))
+            assert decision.status_code == 200, decision.text
+            before = await eventually(
+                client, effect_path, lambda value: value["attempt"], headers=headers
+            )
+
+    assert (await read(client, commands + "/" + original["command_id"], headers)) == receipt
+    after = await read(client, effect_path + "?include_decision=true", headers)
+    assert after["action"] == before["action"]
+    if after["action"]:
+        assert (
+            sha256(canonical_json(after["action"]["payload"])).hexdigest()
+            == after["action"]["digest"]
+        )
+    if legacy_stage == "queued":
+        assert after["decision_availability"] == "outbound_content_refused"
+        new = command(
+            "request_intent",
+            request_id=str(uuid4()),
+            draft={**draft, "body": "Independent test message"},
+            **fields,
+        )
+        legitimate = await client.post(commands, headers=headers, json=new)
+        assert legitimate.status_code == 200, legitimate.text
+        legitimate_intent = legitimate.json()["intent_id"]
+        revision = command(
+            "revise_intent",
+            intent_id=legitimate_intent,
+            expected_generation=1,
+            draft=draft,
+            **fields,
+        )
+        refused = await client.post(commands, headers=headers, json=revision)
+        assert (
+            refused.status_code == 409
+            and refused.json()["reason"] == "occurrence_notice_requires_original"
+        )
+        original_id = await worker_turn(
+            lambda: surface.owner._submit_worker(
+                lambda job: surface.owner._ledger.effect_prepare_candidates(1), write=False
+            )
+        )
+        assert [candidate[0] for candidate in original_id] == [legitimate_intent]
+        preparer = await worker_turn(lambda: hello(surface.owner))
+        discovery = await worker_turn(lambda: surface.owner.worker_effect_discover(preparer))
+        assert discovery["handles"] == [dict(intent_id=legitimate_intent, generation=1)]
+        legacy_claim = await worker_turn(
+            lambda: surface.owner.worker_effect_command(
+                preparer,
+                EffectPreparationEnvelope(**command("claim", intent_id=intent, generation=1)),
+            )
+        )
+        assert legacy_claim.outcome == "rejected" and legacy_claim.draft is None
+        assert not runtime.receiver._operations
+    elif legacy_stage == "prepared":
+        assert after["decision_availability"] == "occurrence_policy_refused"
+        assert after["attempt"] is None and after["approval"]["review_context"] is None
+        assert not (await read(client, "inbox?filter=decisions", headers))["items"]
+        denied = await client.post(commands, headers=headers, json=approve(record, before))
+        assert denied.status_code == 409, denied.text
+        assert not runtime.receiver._operations
+    else:
+        [operation_id] = runtime.receiver._operations
+        assert runtime.receiver.counts(operation_id) == (1, 1)
+        assert after["attempt"] == before["attempt"] and after["attempt"]["outcome"] == "unknown"
+        linked = occurrence_command(
+            record,
+            "prepare_fake",
+            notice_id=notice["notice_id"],
+            target=draft["target"],
+            audience=draft["audience"],
+        )
+        denied = await client.post(path + "/commands", headers=headers, json=linked)
+        assert error(denied, 409, "not_applied") == "occurrence_fake_preparation_unavailable"
+        assert (await read(client, path, headers))["occurrences"][0]["notice"]["fake"] is None
+        assert [
+            entry["intent_id"]
+            for entry in (await read(client, parent + "/effects", headers))["intents"]
+        ] == [intent]
+        lookup = command(
+            "lookup", intent_id=intent, action_id=after["action"]["action_id"], **cut(record)
+        )
+        recovered = await client.post(commands, headers=headers, json=lookup)
+        assert recovered.status_code == 200, recovered.text
+        confirmed = await eventually(
+            client,
+            effect_path,
+            lambda value: value["attempt"]["outcome"] == "succeeded",
+            headers=headers,
+        )
+        assert confirmed["attempt"]["attempt_id"] == before["attempt"]["attempt_id"]
+        assert list(runtime.receiver._operations) == [operation_id]
+        assert runtime.receiver.counts(operation_id) == (1, 1)
 
 
 @pytest.mark.asyncio

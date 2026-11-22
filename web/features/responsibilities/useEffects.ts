@@ -25,6 +25,7 @@ const refusalNotices = {
   unsupported_target: 'targetRefused',
   outbound_content_refused: 'outboundContentRefused',
   outbound_attachment_unsupported: 'outboundAttachmentUnsupported',
+  occurrence_notice_requires_original: 'noticeRequiresOriginal',
 } as const
 type RefusalNotice = typeof refusalNotices[keyof typeof refusalNotices]
 type Notice = 'applied' | 'rejected' | RefusalNotice | 'unknown' | 'storageFailed'

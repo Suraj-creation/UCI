@@ -723,9 +723,23 @@ test('exact test review survives lost completion and restart without resending',
     const originalRow = inbox.getByRole('listitem').filter({ hasText: 'Exact message · ' + info.project.name })
     const originalOperation = originalRow.getByRole('link', { name: 'View original operation', exact: true })
     await expect(originalRow.getByText('Outcome unknown', { exact: true })).toBeVisible()
-    expect(new URL((await originalOperation.getAttribute('href'))!, owned.origin).searchParams.get('attempt')).toBe(unknown.attempt!.attempt_id)
+    const savedHref = (await originalOperation.getAttribute('href'))!
+    const savedQuery = new URL(savedHref, owned.origin).searchParams
+    expect(savedQuery.get('attempt')).toBe(unknown.attempt!.attempt_id)
+    expect(savedQuery.get('intent')).toBe(messageIntent)
+    expect(savedQuery.get('dt_workspace')).toBe(ws)
+    const startingViewport = page.viewportSize()!
+    for (const width of mobile ? [startingViewport.width] : [1440, 820, 360]) {
+      if (!mobile) await page.setViewportSize({ ...startingViewport, width })
+      await expect(originalOperation).toHaveAttribute('href', savedHref)
+      await expect(originalRow.getByText('Outcome unknown', { exact: true })).toBeVisible()
+      expect(await originalRow.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+    }
+    if (!mobile) await page.setViewportSize(startingViewport)
     await capture('durable-inbox-after-owner-restart', originalRow)
-    await originalOperation.click()
+    await originalOperation.focus()
+    await expect(originalOperation).toBeFocused()
+    await originalOperation.press('Enter')
     await expect(effects.getByRole('button', { name: 'Check original outcome', exact: true })).toBeEnabled()
     await expect(effects.getByRole('button', { name: 'Prepare a test action', exact: true })).toHaveCount(0)
     expect(effectPosts).toHaveLength(posts)

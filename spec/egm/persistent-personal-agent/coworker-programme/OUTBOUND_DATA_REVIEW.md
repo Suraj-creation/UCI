@@ -78,5 +78,6 @@ evidence.
 
 **Pending** Inspectable attachment delivery, use of real data, generalized
 classification, approval and qualification for a live adapter, physical
-devices, Firefox/WebKit, Linux and stronger platform isolation. G3 and E1
-remain queued.
+devices, Firefox/WebKit, Linux and stronger platform isolation. The [G3
+test-message owner increment](SINGLE_DISPATCH_OWNER.md) follows this slice.
+E1 mailbox adoption remains queued.

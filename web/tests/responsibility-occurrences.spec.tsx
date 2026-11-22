@@ -270,9 +270,47 @@ it('shows read-only history without controls or claims of acknowledgment or deli
   render(tree())
   expect(await screen.findByText('Notice available')).toBeInTheDocument()
   expect(screen.getByText('Fake effect certainty · unknown')).toBeInTheDocument()
+  const savedAction = screen.getByRole('link', { name: 'View saved action' })
+  const url = new URL(savedAction.getAttribute('href')!, window.location.origin)
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    responsibility: parentId, intent: commandId, dt_workspace: owner.workspace,
+  })
   expect(screen.queryByRole('button', { name: authorizeName })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Acknowledge notice' })).toBeNull()
   expect(posts()).toHaveLength(0)
+})
+
+it('checks the original notice preparation receipt before a retry can post', async () => {
+  const target = { target: 'test-inbox', audience: 'test-owner' }
+  let lostCommand: string | null = null
+  let recorded = false
+  fetchMock.mockImplementation(async (url, options) => {
+    if (options.method === 'POST') {
+      lostCommand = JSON.parse(String(options.body)).command_id
+      throw Error('response lost after preparation')
+    }
+    if (new URL(url, window.location.origin).pathname === path + '/commands/' + lostCommand) {
+      recorded = true
+      return Response.json({
+        command_id: lostCommand, operation: 'prepare_fake', duplicate: false,
+        policy_id: commandId, occurrence_id: commandId, notice_id: commandId, intent_id: commandId,
+      })
+    }
+    const fake = recorded
+      ? { intent_id: commandId, status: 'queued', operation_id: null, effect_certainty: null }
+      : null
+    return view({ policy: policy(), occurrences: [occurrence(fake)], fake_targets: [target] })
+  })
+  render(tree())
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Fake target and audience' }), {
+    target: { value: '0' },
+  })
+  fireEvent.click(button('Prepare fake notice'))
+  await screen.findByText('Command outcome is unresolved.')
+  fireEvent.click(button('Retry original occurrence command'))
+  expect(await screen.findByRole('link', { name: 'View saved action' })).toBeInTheDocument()
+  expect(recorded).toBe(true)
+  expect(posts()).toHaveLength(1)
 })
 
 it('aborts an in-flight view when the selected responsibility changes', async () => {

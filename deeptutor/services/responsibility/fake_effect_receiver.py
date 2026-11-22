@@ -361,8 +361,13 @@ class FakeEffectReceiver:
         action = self._action(admission)
         identity = self._identity(admission, action)
         prior = self._operations.get(admission.operation_id)
-        if prior is not None and prior["identity"] != identity:
-            raise ReceiverError("receiver_identity_mismatch")
+        if prior is not None:
+            if prior["identity"] != identity:
+                raise ReceiverError("receiver_identity_mismatch")
+            if action.operation == "message.send":
+                # A durable invocation closes forward delivery for this
+                # operation. Only guarded lookup can return its saved fact.
+                return CompletionHandle(None)
 
         def permit():
             return outbound_content_refusal(action) is None and validate(admission)

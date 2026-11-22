@@ -8,6 +8,7 @@ import json
 from threading import Event
 from uuid import uuid4
 
+from httpx import ASGITransport, AsyncClient
 import pytest
 import pytest_asyncio
 
@@ -569,6 +570,150 @@ async def test_revoked_permission_keeps_exact_review_readable_without_a_decision
     assert "decision_availability" not in (await c.get(path)).json()
     rejected = await c.post(command_path, json=approve(record, detail))
     assert rejected.status_code == 409, rejected.text
+    assert not surface.owner._effects_runtime.receiver._operations
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_stored", [True, False])
+async def test_message_request_rewrap_after_lost_response_and_parent_change(surface, first_stored):
+    client = surface.client
+    admitted = await client.post("commands", json=admit().model_dump(mode="json"))
+    record = admitted.json()["record"]
+    summary, commands = paths(record)
+    expiry = (datetime.now(UTC) + timedelta(minutes=10)).isoformat()
+    item = command(
+        "request_intent",
+        request_id=str(uuid4()),
+        permission_name="One synthetic message",
+        accept_preparation=True,
+        forward_expires_at=expiry,
+        recovery_expires_at=expiry,
+        draft=dict(
+            operation="message.send",
+            target="test-recipient",
+            audience="test-audience",
+            subject="Safe subject",
+            body="Safe body",
+        ),
+        **cut(record),
+    )
+
+    async def lose_response(scope, receive, send):
+        if not first_stored:
+            raise ConnectionResetError("before owner ingress")
+
+        async def drop(message):
+            if message["type"] == "http.response.start":
+                raise ConnectionResetError("after owner commit")
+            await send(message)
+
+        await surface.app(scope, receive, drop)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=lose_response),
+        base_url=client.base_url,
+        headers=surface.headers[0],
+    ) as offline:
+        with pytest.raises(ConnectionResetError):
+            await offline.post(commands, json=item)
+    receipt_url = commands + "/" + item["command_id"]
+    response = await client.get(receipt_url)
+    if first_stored:
+        assert response.status_code == 200 and response.json()["reason"] == "intent_requested"
+    else:
+        assert error(response, 503, "unknown") == "original_unresolved"
+        first = await client.post(commands, json=item)
+        assert first.status_code == 200, first.text
+        response = first
+    original = response.json()
+    assert (await client.get(receipt_url, headers=surface.headers[1])).status_code == 404
+    paused = await client.post(
+        "commands",
+        json=command("pause", responsibility_id=record["responsibility_id"], **cut(record)),
+    )
+    assert paused.status_code == 200, paused.text
+    repeated = {**item, "command_id": str(uuid4())}
+    replay = await client.post(commands, json=repeated)
+    assert replay.status_code == 200, replay.text
+    assert replay.json() == {**original, "command_id": repeated["command_id"]}
+    changed = {**item["command"], **cut(paused.json()["record"])}
+    conflict = await client.post(
+        commands, json={**item, "command_id": str(uuid4()), "command": changed}
+    )
+    assert conflict.status_code == 409 and conflict.json()["reason"] == "request_conflict"
+    assert [row["intent_id"] for row in (await client.get(summary)).json()["intents"]] == [
+        original["intent_id"]
+    ]
+    assert not surface.owner._effects_runtime.receiver._operations
+
+
+@pytest.mark.asyncio
+async def test_refused_message_request_does_not_become_new_authority(surface, monkeypatch):
+    from deeptutor.multi_user.paths import user_context
+    from deeptutor.services.responsibility.effects_store import EffectStore
+    from deeptutor.services.workspace import get_content_workspace_service
+
+    client = surface.client
+    parent = await client.post("commands", json=admit().model_dump(mode="json"))
+    record = parent.json()["record"]
+    summary, commands = paths(record)
+    expiry = (datetime.now(UTC) + timedelta(minutes=10)).isoformat()
+    item = command(
+        "request_intent",
+        request_id=str(uuid4()),
+        permission_name="Original message",
+        accept_preparation=True,
+        forward_expires_at=expiry,
+        recovery_expires_at=expiry,
+        draft=dict(
+            operation="message.send",
+            target="test-recipient",
+            audience="test-audience",
+            subject="Safe subject",
+            body="Safe body",
+        ),
+        **cut(record),
+    )
+    with monkeypatch.context() as fault:
+        fault.setattr(EffectStore, "_operational_refusal", lambda *_: "handoff_capacity_exhausted")
+        refused = await client.post(commands, json=item)
+    assert refused.status_code == 409 and refused.json()["reason"] == "handoff_capacity_exhausted"
+    repeated = {**item, "command_id": str(uuid4())}
+    replay = await client.post(commands, json=repeated)
+    assert replay.status_code == 409, replay.text
+    assert replay.json() == {**refused.json(), "command_id": repeated["command_id"]}
+    assert (await client.get(commands + "/" + repeated["command_id"])).json() == replay.json()
+    assert (await client.get(summary)).json()["intents"] == []
+    with user_context(surface.users[0]):
+        workspace = get_content_workspace_service().create_workspace("Separate G3 scope")
+    workspace_headers = {"x-deeptutor-workspace": workspace["workspace_id"]}
+    for headers in (workspace_headers, surface.headers[1]):
+        assert (
+            await client.get(commands + "/" + item["command_id"], headers=headers)
+        ).status_code == 404
+        scoped_parent = await client.post(
+            "commands", headers=headers, json=admit().model_dump(mode="json")
+        )
+        assert scoped_parent.status_code == 200, scoped_parent.text
+        _, scoped_commands = paths(scoped_parent.json()["record"])
+        scoped = await client.post(scoped_commands, headers=headers, json=item)
+        assert scoped.status_code == 200 and scoped.json()["intent_id"], scoped.text
+        assert (
+            await client.get(scoped_commands + "/" + item["command_id"], headers=headers)
+        ).json() == scoped.json()
+    distinct = []
+    for _ in range(2):
+        new = await client.post(
+            commands,
+            json={
+                **item,
+                "command_id": str(uuid4()),
+                "command": {**item["command"], "request_id": str(uuid4())},
+            },
+        )
+        assert new.status_code == 200, new.text
+        distinct.append(new.json()["intent_id"])
+    assert len(set(distinct)) == 2
     assert not surface.owner._effects_runtime.receiver._operations
 
 

@@ -1,9 +1,26 @@
 """Pure clock matching and fake notice values for the closed N6 fixture."""
 
 from datetime import UTC, date, datetime, time, timedelta
+from fnmatch import fnmatchcase
 from zoneinfo import ZoneInfo
 
 from .occurrence_models import Schedule
+
+NOTICE_SUBJECT = "Synthetic U2 result available"
+_NOTICE_BODY = "Owner notice {notice_id}. Retained decision report SHA-256: {digest}."
+_HEX = "[0-9a-f]"
+NOTICE_BODY_GLOB = _NOTICE_BODY.format(
+    notice_id="-".join((_HEX * 8, _HEX * 4, "4" + _HEX * 3, "[89ab]" + _HEX * 3, _HEX * 12)),
+    digest=_HEX * 64,
+)
+
+
+def is_generated_notice(draft) -> bool:
+    return (
+        draft.operation == "message.send"
+        and draft.subject == NOTICE_SUBJECT
+        and fnmatchcase(draft.body, NOTICE_BODY_GLOB)
+    )
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -66,6 +83,6 @@ def notice_draft(notice_id: str, digest: str, target: str, audience: str) -> dic
         operation="message.send",
         target=target,
         audience=audience,
-        subject="Synthetic U2 result available",
-        body=f"Owner notice {notice_id}. Retained decision report SHA-256: {digest}.",
+        subject=NOTICE_SUBJECT,
+        body=_NOTICE_BODY.format(notice_id=notice_id, digest=digest),
     )

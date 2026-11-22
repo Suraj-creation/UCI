@@ -166,6 +166,21 @@ original operations keep distinct presentations. Test-message attachment
 requests have no editor control or delivery path.
 [G5 design and evidence](../egm/persistent-personal-agent/coworker-programme/OUTBOUND_DATA_REVIEW.md)
 
+### Saved test action from a result notice
+
+**View saved action** opens the linked intent in its scoped Work view. The
+matching loaded review receives keyboard focus. The URL continues to identify
+the same intent when a provider outcome becomes known. Reopening it restores
+the exact selection and focus after another action was inspected. Following
+the link and inspecting an original command receipt use scoped reads. **Check original
+outcome** remains an explicit action under the retained recovery permission.
+
+After an uncertain notice preparation response, the browser looks up the
+original command before an explicit retry. If the receipt remains unresolved,
+the original preparation envelope can be retried only with a matching current
+binding. Manual entry of the generated notice format directs the learner to
+the linked result notice. [G3 design and evidence](../egm/persistent-personal-agent/coworker-programme/SINGLE_DISPATCH_OWNER.md)
+
 ## Governed memory on a selected responsibility
 
 `MemorySection.tsx` renders the level-7 review queue, history, scoped recall and retained artifact pages. A proposal starts with owner-entered plain text or an owner-selected U2 artifact version and optional occurrence notice. The owner approves or rejects the separate server-rendered review. Corrections preserve the previous expiry until the owner changes it and create a subsequent review. Deleting the memory series and withdrawing version access use the shared confirmation dialog.

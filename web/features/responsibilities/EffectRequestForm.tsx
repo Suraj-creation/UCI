@@ -194,7 +194,8 @@ export function EffectRequestForm({
             )}
           </InlineAlert>
         )}
-        {(controller.notice === 'outboundContentRefused' || controller.notice === 'outboundAttachmentUnsupported') && (
+        {(controller.notice === 'outboundContentRefused' || controller.notice === 'outboundAttachmentUnsupported' ||
+          controller.notice === 'noticeRequiresOriginal') && (
           <InlineAlert tone="warning">
             <p>{t(P + controller.notice)}</p>
             <Button

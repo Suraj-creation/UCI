@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scopedUrl } from '@/lib/workspace-scope'
 import { Button, InlineAlert, StatusChip } from '@/shared/ui'
@@ -86,6 +86,7 @@ export function EffectReview({
   onRevise,
   decisionOnly = false,
   recoveryOnly = false,
+  focusHeading = false,
 }: {
   detail: EffectDetail
   controller: EffectsController
@@ -95,8 +96,18 @@ export function EffectReview({
   onRevise: () => void
   decisionOnly?: boolean
   recoveryOnly?: boolean
+  focusHeading?: boolean
 }) {
   const { t, i18n } = useTranslation()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focusedIntent = useRef<string>(null)
+  const intentId = d.intent.intent_id
+  useEffect(() => {
+    if (focusHeading && focusedIntent.current !== intentId) {
+      heading.current?.focus()
+      focusedIntent.current = intentId
+    }
+  }, [focusHeading, intentId])
   const a = d.action,
     r = d.approval,
     p = d.permission,
@@ -135,7 +146,7 @@ export function EffectReview({
       aria-label={t(P + 'exactReview')}
       data-testid="effect-review"
     >
-      <h4 className="text-sm font-medium">{t(P + 'exactReview')}</h4>
+      <h4 ref={heading} tabIndex={-1} className="text-sm font-medium">{t(P + 'exactReview')}</h4>
       {d.historical && <InlineAlert>{t(P + 'historicalNote')}</InlineAlert>}
       {outboundRefused && (
         <InlineAlert tone="warning">

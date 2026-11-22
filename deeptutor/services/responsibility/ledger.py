@@ -4272,6 +4272,17 @@ class SQLiteLedger:
         cutoff = datetime.fromisoformat(self.authority.evaluation_expires_at)
         forward = min(cutoff, now + timedelta(minutes=10)).isoformat()
         recovery = min(cutoff, now + timedelta(minutes=20)).isoformat()
+        draft = notice_draft(notice_id, digest, target, audience)
+        if self._run(
+            """SELECT 1 FROM effect_attempts t JOIN effect_actions a USING(action_id)
+            JOIN effect_intents i ON i.intent_id=t.intent_id
+            WHERE i.account_id=? AND i.workspace_id=? AND i.responsibility_id=?
+            AND json_extract(a.canonical_json,'$.operation')='message.send'
+            AND json_extract(a.canonical_json,'$.subject')=?
+            AND json_extract(a.canonical_json,'$.body')=? LIMIT 1""",
+            (*key, draft["subject"], draft["body"]),
+        ):
+            raise LedgerError("occurrence_fake_preparation_unavailable")
         envelope = EffectCommandEnvelope.model_validate(
             dict(
                 protocol_version="1.0",
@@ -4286,11 +4297,11 @@ class SQLiteLedger:
                     expected_control_version=record.control_version,
                     forward_expires_at=forward,
                     recovery_expires_at=recovery,
-                    draft=notice_draft(notice_id, digest, target, audience),
+                    draft=draft,
                 ),
             )
         )
-        result = self._effects.command(actor, key[2], envelope)
+        result = self._effects.command(actor, key[2], envelope, notice_link_pending=True)
         if result.outcome != "applied" or result.intent_id is None:
             raise LedgerError("occurrence_fake_preparation_unavailable")
         return result.intent_id

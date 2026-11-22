@@ -1426,7 +1426,7 @@ def browser(
             stack.callback(controls.close)
         if n6 and not n7:
             occurrence_preparer = EffectsControls(
-                python, home, evidence, signal_pattern="effects-start-n6-desktop"
+                python, home, evidence, signal_pattern="effects-start-n6-*"
             )
             stack.callback(occurrence_preparer.close)
         if json.loads(marker.read_text()) != {**original, "initialization": "ready"}:
@@ -1629,9 +1629,9 @@ def browser(
         if controls:
             controls.verify()
         if occurrence_preparer:
-            occurrence_preparer.verify(minimum_runs=1)
-            if len(occurrence_preparer.runs) != 1:
-                raise RuntimeError("N6 must run exactly one explicitly requested fake preparer")
+            occurrence_preparer.verify(minimum_runs=2)
+            if len(occurrence_preparer.runs) != 2:
+                raise RuntimeError("N6 must run one explicitly requested fake preparer per project")
     if effects:
         level = 8 if n8 else 7 if n7 else 6 if n6 else 5 if u2 else 4
         if any(
@@ -1650,13 +1650,18 @@ def browser(
             ]
             if (
                 generation != 3
-                or len(operations) != 1
-                or operations[0]["account_id"] != fixture["alice"]["uid"]
-                or operations[0]["invocations"] != 1
-                or operations[0]["committed_effects"] != 1
+                or len(operations) != 2
+                or {operation["account_id"] for operation in operations}
+                != {fixture["alice"]["uid"], fixture["carol"]["uid"]}
+                or len({operation["action_id"] for operation in operations}) != 2
+                or len({operation["operation_id"] for operation in operations}) != 2
+                or any(
+                    operation["invocations"] != 1 or operation["committed_effects"] != 1
+                    for operation in operations
+                )
             ):
                 raise RuntimeError(
-                    f"N6 must restart on both devices and invoke one explicitly approved fake effect. Inspect {evidence}"
+                    f"N6 must restart on both devices and retain one approved fake effect per account. Inspect {evidence}"
                 )
         elif u2:
             if (

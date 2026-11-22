@@ -137,8 +137,8 @@ def test_atomic_mutation_idempotency_cas_and_independent_counts(receiver_env):
         canonical_json(result.model_dump(mode="json"))
     )
     assert receiver.counts(first.operation_id) == (1, 1)
-    assert accept(receiver, first).result() == result
-    assert receiver.counts(first.operation_id) == (2, 1)
+    assert accept(receiver, first).result() is None
+    assert receiver.counts(first.operation_id) == (1, 1)
     doc = receiver_env[3]("document.update")
     assert accept(receiver, doc).result().outcome == "succeeded"
     stale = receiver_env[3]("document.update")
@@ -147,6 +147,19 @@ def test_atomic_mutation_idempotency_cas_and_independent_counts(receiver_env):
     reopened = open_receiver(receiver_env, initialized=True)
     assert reopened.document("u_alice", "test-document") == (2, "exact update")
     assert reopened.lookup(first).outcome == "succeeded"
+
+
+def test_message_with_only_an_invocation_record_is_not_sent_again_after_reopen(receiver_env):
+    receiver = open_receiver(receiver_env)
+    original = receiver_env[3]()
+    receiver.scenario = "timeout_before_accept"
+    assert accept(receiver, original).result() is None
+    assert receiver.counts(original.operation_id) == (1, 0)
+
+    reopened = open_receiver(receiver_env, initialized=True)
+    assert reopened.lookup(original) is None
+    assert accept(reopened, original).result() is None
+    assert reopened.counts(original.operation_id) == (1, 0)
 
 
 def test_missing_corrupt_foreign_and_partial_journal_never_recreated(receiver_env):

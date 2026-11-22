@@ -264,6 +264,8 @@ export function EffectsSection({
               now={now}
               decisionOnly={!!review && !pinnedRecovery}
               recoveryOnly={pinnedRecovery}
+              focusHeading={!!initialIntent && detail.intent.intent_id === initialIntent &&
+                readCurrent && !controller.stale && !controller.parentAhead}
               onRevise={() => openForm('revise')}
             />
           )}

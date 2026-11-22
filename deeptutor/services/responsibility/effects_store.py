@@ -46,6 +46,7 @@ from .effects_models import (
 from .handoff_models import HandoffParentCut
 from .inbox_models import InboxDecision, InboxReconciliation
 from .models import MAX_INTEGER
+from .occurrence_policy import NOTICE_BODY_GLOB, NOTICE_SUBJECT, is_generated_notice
 
 INTENT = (
     "intent_id",
@@ -302,15 +303,22 @@ class EffectStore:
         original = self._receipt(key, principal_id, command_id)
         return EffectCommandResult.model_validate_json(original[1]) if original else None
 
-    def _save_receipt(self, key, principal, envelope, result, stamp, instance_id=None):
+    def _save_receipt(
+        self, key, principal, envelope, result, stamp, instance_id=None, *, request_fingerprint=None
+    ):
         raw = result.model_dump_json()
+        command_id = envelope.command_id
+        fingerprint = command_fingerprint(envelope)
+        if request_fingerprint is not None:
+            command_id = envelope.command.request_id
+            fingerprint = request_fingerprint
         self._insert(
             "effect_command_receipts",
             (
                 *key,
                 principal,
-                envelope.command_id,
-                command_fingerprint(envelope),
+                command_id,
+                fingerprint,
                 envelope.command.operation,
                 instance_id,
                 raw,
@@ -338,8 +346,20 @@ class EffectStore:
             or _date(self._now()) >= _date(permission["forward_expires_at"])
         ):
             return "permission_not_current"
-        if permission and self._notice_refusal is not None:
-            return self._notice_refusal(permission["intent_id"])
+        if permission:
+            intent_id = permission["intent_id"]
+            if self._notice_refusal is not None:
+                refusal = self._notice_refusal(intent_id)
+                if refusal is not None:
+                    return refusal
+            if permission["operation"] == "message.send":
+                raw = self._run(
+                    """SELECT v.canonical_json FROM effect_intents i
+                    JOIN effect_intent_versions v USING(intent_id,generation) WHERE i.intent_id=?""",
+                    (intent_id,),
+                )[0][0]
+                if self._unlinked_generated_notice(intent_id, ACTION_ADAPTER.validate_json(raw)):
+                    return "occurrence_notice_requires_original"
         return None
 
     def _target_valid(self, account, draft):
@@ -355,13 +375,21 @@ class EffectStore:
             (intent_id, generation),
         )[0]
 
+    def _unlinked_generated_notice(self, intent_id, payload):
+        return is_generated_notice(payload) and not (
+            self._notice_linked is not None and self._notice_linked(intent_id)
+        )
+
     def outbound_detail_refusal(self, detail):
         if detail.permission.operation != "message.send":
             return None
         if detail.action is not None:
             return outbound_content_refusal(detail.action.payload)
         raw, _ = self._version_bytes(detail.intent.intent_id, detail.intent.generation)
-        return outbound_content_refusal(ACTION_ADAPTER.validate_json(raw))
+        payload = ACTION_ADAPTER.validate_json(raw)
+        if self._unlinked_generated_notice(detail.intent.intent_id, payload):
+            return "occurrence_notice_requires_original"
+        return outbound_content_refusal(payload)
 
     def _message_current(self, key, record, intent, permission, action):
         if permission["operation"] != "message.send":
@@ -404,7 +432,40 @@ class EffectStore:
             else (None, "payer_unresolved" if not rows else "payer_ambiguous")
         )
 
-    def command(self, actor, responsibility_id, envelope, *, authority=None, owner_refusal=None):
+    @staticmethod
+    def _request_original(command_id, fingerprint, prior):
+        if prior[0] != fingerprint:
+            return EffectCommandResult(
+                command_id=command_id,
+                operation="request_intent",
+                outcome="rejected",
+                reason="request_conflict",
+            )
+        return EffectCommandResult.model_validate_json(prior[1]).model_copy(
+            update={"command_id": command_id}
+        )
+
+    def _intent_request_receipt(self, key, request_id):
+        rows = self._run(
+            """SELECT i.request_fingerprint, r.result_json FROM effect_intents i
+            JOIN effect_intent_versions v ON v.intent_id=i.intent_id AND v.generation=1
+            JOIN effect_command_receipts r USING(account_id,workspace_id,responsibility_id)
+            WHERE i.account_id=? AND i.workspace_id=? AND i.responsibility_id=? AND i.request_id=?
+            AND r.principal_id=i.account_id AND r.command_id=v.created_command_id""",
+            (*key, request_id),
+        )
+        return rows[0] if rows else None
+
+    def command(
+        self,
+        actor,
+        responsibility_id,
+        envelope,
+        *,
+        authority=None,
+        owner_refusal=None,
+        notice_link_pending=False,
+    ):
         envelope = EffectCommandEnvelope.model_validate(envelope.model_dump(mode="json"))
         key = (actor.principal_id, actor.workspace_id, responsibility_id)
         self.parent(key)
@@ -421,6 +482,31 @@ class EffectStore:
                 update={"duplicate": True}
             )
         stamp, command = self._now(), envelope.command
+        first_message_request = None
+        replay = None
+        request_principal = "request:" + actor.principal_id
+        if command.operation == "request_intent":
+            fingerprint = command_fingerprint(command)
+            prior = self._receipt(key, request_principal, command.request_id)
+            if command.draft.operation == "message.send":
+                prior = prior or self._intent_request_receipt(key, command.request_id)
+                if prior is None:
+                    first_message_request = fingerprint
+            if prior is not None:
+                replay = self._request_original(envelope.command_id, fingerprint, prior)
+        if (
+            self._run(
+                "SELECT count(*) FROM effect_command_receipts WHERE account_id=? AND workspace_id=? AND responsibility_id=?",
+                key,
+            )[0][0]
+            + 1
+            + int(first_message_request is not None)
+            > self.receipt_rows
+        ):
+            raise self._error("capacity_exhausted")
+        if replay is not None:
+            self._save_receipt(key, actor.principal_id, envelope, replay, stamp)
+            return replay
         result = dict(
             command_id=envelope.command_id,
             operation=command.operation,
@@ -438,21 +524,22 @@ class EffectStore:
             refusal = "invalid_effect_action"
         elif _date(stamp) >= _date(self.profile_expiry):
             refusal = "evaluation_expired"
-        elif (
-            self._run(
-                "SELECT count(*) FROM effect_command_receipts WHERE account_id=? AND workspace_id=? AND responsibility_id=?",
-                key,
-            )[0][0]
-            >= self.receipt_rows
-        ):
-            raise self._error("capacity_exhausted")
         if not refusal and owner_refusal is not None:
             if owner_refusal not in {"approval_capacity", "receiver_unavailable", "lookup_busy"}:
                 raise ValueError("invalid owner refusal")
             refusal = owner_refusal
         if not refusal:
             if command.operation in ("request_intent", "revise_intent"):
-                result.update(self._request(key, record, command, envelope.command_id, stamp))
+                result.update(
+                    self._request(
+                        key,
+                        record,
+                        command,
+                        envelope.command_id,
+                        stamp,
+                        notice_link_pending=notice_link_pending,
+                    )
+                )
             else:
                 intent = self.intent(key, command.intent_id)
                 result.update(intent_id=intent["intent_id"], generation=intent["generation"])
@@ -490,27 +577,28 @@ class EffectStore:
             result["reason"] = refusal
         answer = EffectCommandResult(**result)
         self._save_receipt(key, actor.principal_id, envelope, answer, stamp)
+        if first_message_request is not None:
+            self._save_receipt(
+                key,
+                request_principal,
+                envelope,
+                answer,
+                stamp,
+                request_fingerprint=first_message_request,
+            )
         return answer
 
-    def _request(self, key, record, command, command_id, stamp):
-        fingerprint = hashlib.sha256(canonical_json(command.model_dump(mode="json"))).hexdigest()
+    def _request(self, key, record, command, command_id, stamp, *, notice_link_pending):
+        fingerprint = command_fingerprint(command)
         old = None
         if command.operation == "request_intent":
-            prior = self._rows(
-                "effect_intents",
-                INTENT,
-                "account_id=? AND workspace_id=? AND responsibility_id=? AND request_id=?",
-                (*key, command.request_id),
+            prior = (
+                self._intent_request_receipt(key, command.request_id)
+                if command.draft.operation != "message.send"
+                else None
             )
-            if prior:
-                prior = prior[0]
-                if prior["request_fingerprint"] != fingerprint:
-                    return dict(reason="request_conflict")
-                original_command = self._run(
-                    "SELECT created_command_id FROM effect_intent_versions WHERE intent_id=? AND generation=1",
-                    (prior["intent_id"],),
-                )[0][0]
-                original = self.result(key, key[0], original_command)
+            if prior is not None:
+                original = self._request_original(command_id, fingerprint, prior)
                 return dict(
                     outcome=original.outcome,
                     reason=original.reason,
@@ -530,6 +618,8 @@ class EffectStore:
         refusal = refusal or payer_refusal
         if not self._target_valid(key[0], command.draft):
             refusal = refusal or "unsupported_target"
+        if not notice_link_pending and is_generated_notice(command.draft):
+            refusal = refusal or "occurrence_notice_requires_original"
         refusal = refusal or outbound_content_refusal(command.draft)
         if not (
             _date(stamp)
@@ -1111,11 +1201,36 @@ class EffectStore:
         )
 
     def prepare_candidates(self, limit):
+        linked_notice = (
+            "AND NOT EXISTS (SELECT 1 FROM n6_effect_links l WHERE l.intent_id=i.intent_id)"
+            if self._notice_linked is not None
+            else ""
+        )
         return tuple(
             tuple(r)
             for r in self._run(
-                "SELECT i.intent_id,i.account_id,i.workspace_id,i.responsibility_id,i.generation FROM effect_intents i JOIN responsibilities r ON r.account_id=i.account_id AND r.workspace_id=i.workspace_id AND r.responsibility_id=i.responsibility_id JOIN effect_permissions g ON g.permission_id=i.permission_id JOIN effect_combined_parents p ON p.account_id=i.account_id AND p.workspace_id=i.workspace_id AND p.responsibility_id=i.responsibility_id WHERE i.status='queued' AND r.state='waiting' AND r.blocker='execution_unavailable' AND g.forward_active=1 AND g.scope_version=r.scope_version AND g.forward_expires_at>? AND p.quarantined=0 AND p.overrun_count=0 AND p.attempts_used+1<=p.attempts_allowance AND p.bytes_consumed+p.bytes_reserved+p.bytes_unknown+16384<=p.checkpoint_bytes_allowance AND p.fixture_forward+1<=p.fixture_units_allowance-p.fixture_units_recovery_reserve AND (SELECT count(*) FROM accounting_payer_members m WHERE m.account_id=i.account_id)=1 AND EXISTS(SELECT 1 FROM accounting_payer_members m JOIN effect_combined_payers y USING(payer_id) WHERE m.account_id=i.account_id AND y.quarantined=0 AND y.slots_held+1<=y.open_attempts_ceiling AND y.fixture_forward+1<=y.fixture_units_ceiling-y.recovery_reserve AND y.fixture_consumed+y.fixture_reserved+y.fixture_unknown+1<=y.fixture_units_ceiling) ORDER BY i.created_at,i.intent_id LIMIT ?",
-                (self._now(), limit),
+                f"""SELECT i.intent_id,i.account_id,i.workspace_id,i.responsibility_id,i.generation
+                FROM effect_intents i
+                JOIN effect_intent_versions v USING(intent_id,generation)
+                JOIN responsibilities r ON r.account_id=i.account_id AND r.workspace_id=i.workspace_id
+                    AND r.responsibility_id=i.responsibility_id
+                JOIN effect_permissions g ON g.permission_id=i.permission_id
+                JOIN effect_combined_parents p ON p.account_id=i.account_id AND p.workspace_id=i.workspace_id
+                    AND p.responsibility_id=i.responsibility_id
+                WHERE i.status='queued' AND r.state='waiting' AND r.blocker='execution_unavailable'
+                    AND g.forward_active=1 AND g.scope_version=r.scope_version AND g.forward_expires_at>?
+                    AND NOT (g.operation='message.send' AND json_extract(v.canonical_json,'$.subject')=?
+                        AND json_extract(v.canonical_json,'$.body') GLOB ? {linked_notice})
+                    AND p.quarantined=0 AND p.overrun_count=0 AND p.attempts_used+1<=p.attempts_allowance
+                    AND p.bytes_consumed+p.bytes_reserved+p.bytes_unknown+16384<=p.checkpoint_bytes_allowance
+                    AND p.fixture_forward+1<=p.fixture_units_allowance-p.fixture_units_recovery_reserve
+                    AND (SELECT count(*) FROM accounting_payer_members m WHERE m.account_id=i.account_id)=1
+                    AND EXISTS (SELECT 1 FROM accounting_payer_members m JOIN effect_combined_payers y USING(payer_id)
+                        WHERE m.account_id=i.account_id AND y.quarantined=0 AND y.slots_held+1<=y.open_attempts_ceiling
+                        AND y.fixture_forward+1<=y.fixture_units_ceiling-y.recovery_reserve
+                        AND y.fixture_consumed+y.fixture_reserved+y.fixture_unknown+1<=y.fixture_units_ceiling)
+                ORDER BY i.created_at,i.intent_id LIMIT ?""",
+                (self._now(), NOTICE_SUBJECT, NOTICE_BODY_GLOB, limit),
             )
         )
 
@@ -1847,6 +1962,14 @@ class EffectStore:
     def _review_notice_refusal(self, intent_id, is_linked):
         return self._notice_refusal(intent_id) if is_linked else None
 
+    def _inbox_review_refused(self, intent_id, is_linked, raw):
+        if self._review_notice_refusal(intent_id, is_linked) is not None:
+            return True
+        payload = ACTION_ADAPTER.validate_json(raw)
+        return (not is_linked and is_generated_notice(payload)) or outbound_content_refusal(
+            payload
+        ) is not None
+
     def decision_availability(self, actor, detail):
         if detail.historical or detail.approval is None:
             return "unavailable"
@@ -1873,6 +1996,7 @@ class EffectStore:
         if refusal == "permission_not_current":
             return "permission_refused"
         if refusal in {
+            "occurrence_notice_requires_original",
             "policy_revoked",
             "policy_superseded",
             "policy_expired",
@@ -1906,11 +2030,7 @@ class EffectStore:
         seek = None
         if after is not None:
             anchor = self._run(query + " AND p.approval_id=?", (*params, after))
-            if (
-                not anchor
-                or self._review_notice_refusal(anchor[0][2], anchor[0][8]) is not None
-                or outbound_content_refusal(ACTION_ADAPTER.validate_json(anchor[0][-1]))
-            ):
+            if not anchor or self._inbox_review_refused(anchor[0][2], anchor[0][8], anchor[0][-1]):
                 raise self._error("inbox_cursor_stale")
             seek = (anchor[0][7], after)
 
@@ -1937,9 +2057,7 @@ class EffectStore:
                 audience,
                 raw,
             ) in page:
-                if self._review_notice_refusal(
-                    intent, is_linked
-                ) is not None or outbound_content_refusal(ACTION_ADAPTER.validate_json(raw)):
+                if self._inbox_review_refused(intent, is_linked, raw):
                     continue
                 decisions.append(
                     InboxDecision(

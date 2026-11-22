@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
+import { scopedUrl } from '@/lib/workspace-scope'
 import { Button, Dialog, Field, InlineAlert, StatusChip } from '@/shared/ui'
 import { isAvailabilityBusy, ReadFailure, ReadTransportFailure } from './api'
 import { useEffectsStrings } from './effectsStrings'
@@ -239,13 +240,14 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: P
       return
     }
     setFeedback(result === 'refused' && action === 'retry' ? 'retryRefused' : result)
-    if (result === 'unresolved' || (result === 'refused' && action === 'retry')) return
+    if (result === 'unresolved' || (result === 'refused' && action === 'retry')) return result
     try {
       occurrenceStorage(owner, epoch, id).forget(saved.command_id)
     } catch {
       setStorageFailed(true)
     }
     await load(signal)
+    return result
   }
 
   if (!stringsReady || !current() || read.kind === 'loading') return null
@@ -309,6 +311,8 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: P
     if (!canRetry || !windowOpen()) return
     void work(async signal => {
       const revision = freshness.current
+      if (saved.command.operation === 'prepare_fake' &&
+        await settle(saved, signal, 'lookup') !== 'unresolved') return
       const latest = await load(signal)
       if (
         !live(signal) ||
@@ -522,6 +526,8 @@ function OccurrencesPanel({ gate, record, readCurrent, writeDisabled, focus }: P
               <OccurrenceRow
                 key={JSON.stringify([row.occurrence_id, view.fake_targets])}
                 row={row}
+                workspace={owner.workspace}
+                responsibility={id}
                 targets={focus ? [] : view.fake_targets}
                 inspection={inspection}
                 writable={canSubmit}
@@ -834,6 +840,8 @@ function GrantDetails({
 
 function OccurrenceRow({
   row,
+  workspace,
+  responsibility,
   targets,
   inspection,
   writable,
@@ -842,6 +850,8 @@ function OccurrenceRow({
   download,
 }: {
   row: Occurrence
+  workspace: string
+  responsibility: string
   targets: OccurrencesView['fake_targets']
   inspection: boolean
   writable: boolean
@@ -894,6 +904,15 @@ function OccurrenceRow({
                   certainty: notice.fake.effect_certainty ?? t(prefix + 'unknown'),
                 })}
               </p>
+              {/* A document navigation restores this exact saved selection even from the same URL. */}
+              <a
+                href={scopedUrl('/responsibilities?' + new URLSearchParams({
+                  responsibility, intent: notice.fake.intent_id,
+                }), workspace)}
+                className="inline-flex min-h-11 items-center underline underline-offset-4"
+              >
+                {t('responsibilitiesEffects.viewSavedAction')}
+              </a>
             </div>
           )}
           {!inspection && notice.state === 'available' && (

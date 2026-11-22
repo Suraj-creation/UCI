@@ -1,4 +1,5 @@
 {
+  "responsibilitiesEffects.noticeRequiresOriginal": "Відкрийте пов’язане сповіщення про результат, щоб підготувати це тестове повідомлення.",
   "responsibilitiesEffects.outboundSavedTextHidden": "Текст збереженого повідомлення приховано згідно з чинними правилами надсилання.",
   "responsibilitiesEffects.outboundContentRefused": "AVEN призупинив це тестове повідомлення, оскільки текст має обмеження або тіло повідомлення порожнє.",
   "responsibilitiesEffects.outboundAttachmentUnsupported": "Ця тестова дія підтримує лише текст. Видаліть вкладення та підготуйте чернетку знову.",
@@ -13,7 +14,7 @@
   "responsibilitiesEffects.selectDestination": "Виберіть дозволений пункт призначення",
   "responsibilitiesEffects.actionPermission": "Дозвіл на дію",
   "responsibilitiesEffects.permissionRefused": "AVEN заблокував цю тестову дію, оскільки строк дії дозволу минув або його відкликано.",
-  "responsibilitiesEffects.occurrencePolicyRefused": "AVEN заблокував це сповіщення, оскільки його постійний дозвіл більше не чинний.",
+  "responsibilitiesEffects.occurrencePolicyRefused": "AVEN заблокував це сповіщення, оскільки для нього немає чинного постійного дозволу.",
   "responsibilitiesEffects.blockedBeforeInvocation": "AVEN заблокував цю тестову дію до того, як тестовий отримувач зафіксував виклик.",
   "responsibilitiesEffects.viewPermission": "Переглянути дозвіл",
   "responsibilitiesEffects.viewSavedOutcome": "Переглянути збережений результат",

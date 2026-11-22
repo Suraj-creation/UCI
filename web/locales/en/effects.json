@@ -1,4 +1,5 @@
 {
+  "responsibilitiesEffects.noticeRequiresOriginal": "Open the linked result notice to prepare this test message.",
   "responsibilitiesEffects.outboundSavedTextHidden": "The saved message text is withheld under the current outbound rules.",
   "responsibilitiesEffects.outboundContentRefused": "AVEN held this test message because the text is restricted or the body is empty.",
   "responsibilitiesEffects.outboundAttachmentUnsupported": "This test action supports text only. Remove the attachment and prepare the draft again.",
@@ -13,7 +14,7 @@
   "responsibilitiesEffects.selectDestination": "Choose an allowed destination",
   "responsibilitiesEffects.actionPermission": "Action permission",
   "responsibilitiesEffects.permissionRefused": "AVEN blocked this test action because its permission ended.",
-  "responsibilitiesEffects.occurrencePolicyRefused": "AVEN blocked this notice because its standing permission is no longer current.",
+  "responsibilitiesEffects.occurrencePolicyRefused": "AVEN blocked this notice because it has no current standing permission.",
   "responsibilitiesEffects.blockedBeforeInvocation": "AVEN blocked this test action before the test receiver recorded a call.",
   "responsibilitiesEffects.viewPermission": "View permission",
   "responsibilitiesEffects.viewSavedOutcome": "View saved outcome",

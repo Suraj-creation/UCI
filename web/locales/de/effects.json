@@ -1,4 +1,5 @@
 {
+  "responsibilitiesEffects.noticeRequiresOriginal": "Öffne den verknüpften Ergebnishinweis, um diese Testnachricht vorzubereiten.",
   "responsibilitiesEffects.outboundSavedTextHidden": "Die aktuellen Regeln für ausgehende Nachrichten halten den gespeicherten Nachrichtentext zurück.",
   "responsibilitiesEffects.outboundContentRefused": "AVEN hat diese Testnachricht zurückgehalten, weil der Text nicht zulässig oder der Nachrichtentext leer ist.",
   "responsibilitiesEffects.outboundAttachmentUnsupported": "Diese Testaktion unterstützt nur Text. Entferne den Anhang und bereite den Entwurf erneut vor.",
@@ -13,7 +14,7 @@
   "responsibilitiesEffects.selectDestination": "Erlaubtes Ziel auswählen",
   "responsibilitiesEffects.actionPermission": "Berechtigung für die Aktion",
   "responsibilitiesEffects.permissionRefused": "AVEN hat diese Testaktion blockiert, weil ihre Berechtigung nicht mehr gilt.",
-  "responsibilitiesEffects.occurrencePolicyRefused": "AVEN hat diese Benachrichtigung blockiert, weil ihre dauerhafte Berechtigung nicht mehr gilt.",
+  "responsibilitiesEffects.occurrencePolicyRefused": "AVEN hat diese Benachrichtigung blockiert, weil keine gültige dauerhafte Berechtigung vorliegt.",
   "responsibilitiesEffects.blockedBeforeInvocation": "AVEN hat diese Testaktion blockiert, bevor der Testempfänger einen Aufruf aufgezeichnet hat.",
   "responsibilitiesEffects.viewPermission": "Berechtigung anzeigen",
   "responsibilitiesEffects.viewSavedOutcome": "Gespeichertes Ergebnis anzeigen",

@@ -117,6 +117,10 @@ The first increment is specified in [Outbound data review](OUTBOUND_DATA_REVIEW.
 
 **Evidence.** Duplicate actions, route differences and a dropped response preserve one logical operation and its auditable uncertainty.
 
+The [first native fake-message increment](SINGLE_DISPATCH_OWNER.md) traces the
+manual request, preparation worker, linked result notice, scheduler and
+original recovery to the responsibility owner.
+
 ### 08 · H4 · Show limits and real work cost
 
 **Experience.** Show limits before acceptance, then used, reserved and unconfirmed amounts. A pause explains which limit was reached and what the owner can authorize.

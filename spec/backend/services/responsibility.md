@@ -224,6 +224,33 @@ digest and signed evidence. The reader also accepts earlier records containing
 their action. The canonical action schema, N6 links and document update path
 keep their existing encodings. [G5 design and evidence](../../egm/persistent-personal-agent/coworker-programme/OUTBOUND_DATA_REVIEW.md)
 
+### Original test-message ownership
+
+A native test message binds its first stored request disposition to the
+account, workspace, parent and request UUID. The exact request fingerprint
+includes the submitted parent cuts, permission fields and full draft. A new
+command wrapper can recover that disposition under its own receipt ID.
+Changed request fields conflict. The owner's transaction uses the existing
+receipt capacity and keeps the request binding separate from public and worker
+command IDs. Older admitted requests recover through their original intent
+version and command receipt.
+
+The generated occurrence notice identifies the single linked test-message
+intent. Its creation and link commit together through the occurrence owner.
+Manual request and revision refuse that generated format. Forward checks
+and Inbox eligibility exclude unlinked legacy copies. Worker discovery
+filters those copies before its bounded limit. Scoped reads and recovery
+retain the original records. The first link also
+checks for an already admitted legacy copy of that scoped notice. A schedule
+or preparation worker can produce work or adopt a proposal within its
+authority. Only the exact native decision can lead to message admission.
+
+The first durable message admission keeps the operation UUID for its entire
+recovery window. After the receiver has durably recorded that invocation, its
+forward boundary refuses redelivery of the same identity. A separate guarded
+lookup can return retained signed evidence. An invocation without that
+evidence stays unknown. [G3 design and evidence](../../egm/persistent-personal-agent/coworker-programme/SINGLE_DISPATCH_OWNER.md)
+
 ## Level 7 governed memory
 
 The fresh evaluation profile can pin `data/system/aven-memory/memory.json` to its N6 occurrence binding. The native owner rechecks that binding and the lifetime lock on replacement. SQLite level 7 appends the review, approved-version, disposition and artifact-withdrawal records. Scope, parent ledger and native owner epoch validation precede every operation. The worker listener has no memory mutation or inspection-cut command.

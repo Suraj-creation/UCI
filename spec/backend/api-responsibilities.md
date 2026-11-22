@@ -206,3 +206,19 @@ Fresh level-8 stores expose the owner-only `/api/responsibilities/v1/responsibil
 The existing scope-bound `/events` stream can send a content-free `computer_changed` hint. It leaves the parent change cursor in place. Clients reread through the reviewed context. The browser fixture has neither external effect dispatch nor memory mutation.
 
 During `cleanup_required`, the runtime read uses `process_stop_unconfirmed` for an unresolved process witness. `scratch_cleanup_unconfirmed` confirms job stop. `profile_cleanup_unconfirmed` confirms both job stop and scratch removal. Generic cleanup and identity-conflict reasons leave the witnesses unknown. The original `GET /computer` response keeps the aggregate `cleanup_unconfirmed` reason and the original shape. A valid level-8 store supports legacy command fingerprints. A missing qualified image disables forward execution while keeping the canonical read, receipt and governance paths available when their own authority checks pass. [N9 design](../egm/persistent-personal-agent/implementation/slice_09_design.md)
+
+## Original test-message request and receipt
+
+For `request_intent` on a test message, the first stored disposition is
+scoped to the account, workspace, parent and `request_id`. An identical
+request submitted under another command ID gets the original disposition,
+intent and generation under the submitted command ID. A changed request
+returns `request_conflict`. The existing duplicate flag describes replay of
+the command ID. An original command GET requires current scoped access and
+preserves the recorded outcome even after a parent change.
+
+The manual request and revision routes can return a stored
+`occurrence_notice_requires_original` refusal for the generated notice
+format. The occurrence route retains the linked `intent_id` in its existing
+receipt and notice view. Scoped effect detail and original lookup still use
+their existing fields and authorization. [G3 design and evidence](../egm/persistent-personal-agent/coworker-programme/SINGLE_DISPATCH_OWNER.md)

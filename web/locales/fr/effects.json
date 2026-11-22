@@ -1,4 +1,5 @@
 {
+  "responsibilitiesEffects.noticeRequiresOriginal": "Ouvrez la notification de résultat associée pour préparer ce message de test.",
   "responsibilitiesEffects.outboundSavedTextHidden": "Le texte du message enregistré est masqué selon les règles d’envoi actuelles.",
   "responsibilitiesEffects.outboundContentRefused": "AVEN a retenu ce message de test, car le texte est soumis à des restrictions ou le corps du message est vide.",
   "responsibilitiesEffects.outboundAttachmentUnsupported": "Cette action de test accepte uniquement du texte. Retirez la pièce jointe et préparez à nouveau le brouillon.",
@@ -13,7 +14,7 @@
   "responsibilitiesEffects.selectDestination": "Choisir une destination autorisée",
   "responsibilitiesEffects.actionPermission": "Autorisation de l’action",
   "responsibilitiesEffects.permissionRefused": "AVEN a bloqué cette action de test car son autorisation a pris fin.",
-  "responsibilitiesEffects.occurrencePolicyRefused": "AVEN a bloqué cette notification car son autorisation permanente n’est plus valide.",
+  "responsibilitiesEffects.occurrencePolicyRefused": "AVEN a bloqué cette notification, faute d’autorisation permanente valide.",
   "responsibilitiesEffects.blockedBeforeInvocation": "AVEN a bloqué cette action de test avant que le destinataire de test n’enregistre un appel.",
   "responsibilitiesEffects.viewPermission": "Voir l’autorisation",
   "responsibilitiesEffects.viewSavedOutcome": "Voir le résultat enregistré",
