@@ -17,8 +17,11 @@ Start with no new storage schema, provider dependency, auth exception or migrati
 ## Progress on this branch
 
 - **✓ Done within scope** Native Chat History shows and opens matches with their source workspace, handles a partial workspace failure, and keeps the existing management controls. The cross-account, linked-surface and broader retrieval-quality requirements for A4 remain pending. [Session API contract](../../../backend/api-sessions.md#account-wide-conversation-search) · [History UI contract](../../../web/components-space.md#chat-history-search)
+- **✓ Done within scope** B1 offline reporting and synthetic rehearsal. The report accepts approved counts and keeps shadow, visible and holdout evidence separate. [Evidence design](STUDY_SUGGESTIONS_EVIDENCE.md)
+- **✓ Done within scope** B1 Offer History reopened after a deliberately delayed read in the packaged Windows desktop and phone-sized Chromium audit. A correction and Undo followed the same scoped account across browsers. [Timeout follow-up](STUDY_SUGGESTIONS_EVIDENCE.md#offer-history-timeout-follow-up)
 - **Pending** B1 cohort measurement. Packaged Windows and Linux evidence is recorded. Measurement needs an approved study period and consenting participants.
-- **Pending** The other 29 capability implementations remain in the build sequence. The current programme records UX, owner, dependencies and acceptance evidence for each.
+- **✓ Done within scope** G11 private Markdown reviews treat quoted and generated content as literal text. The authorized download, denied reads, and desktop, tablet and phone-sized renderer checks passed. [Source evidence export](SOURCE_EVIDENCE_EXPORT.md#verified-scope)
+- **Pending** Broader G11 source and action paths and the 28 later capabilities remain in the build sequence.
 - The parallel Study Suggestions work moved forward separately in work commit 7bb9cdd57. Its review-from-offer paths and generated contracts are outside this branch's edit set.
 
 ## Slice 01 · A4 conversation search
@@ -97,6 +100,8 @@ The first scope in each row is the testable increment. Extend only after it pass
 | 31 | E6 · Live voice | Voice API and native turn owner → bounded call and transcript projection | Device permission and retention proof | Latency, barge-in, mobile mic denial, audio stop and durable turn recovery |
 
 ## Slice 02 · Collect actual Study Suggestions evidence
+
+The [reporting design](STUDY_SUGGESTIONS_EVIDENCE.md) defines the aggregate input, phase boundaries, denominators and acceptance checks. The first implementation is an offline report and synthetic rehearsal. An actual learner sample and pilot decision remain **Pending**.
 
 1. Start with the [existing offer metrics](../../../../research/research/aven/coworker-product-and-ux-spec.md#57-measuring-usefulness). Approve the observation period and the minimum usable denominators with the pilot owner before starting. Freeze the phase, source eligibility, revision and holdout assignment for that window.
 2. In shadow mode, sampled checks include eligible, suppressed and missed signals. Retain an opaque sample ID, source kind, check time, eligible/quiet state and suppression reason. An authorized reviewer labels relevance and timing. Summaries use counts and time windows. Leave raw material, answer text, private excerpts, names and message IDs in their original store.

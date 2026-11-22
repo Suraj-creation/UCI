@@ -4,6 +4,7 @@ import asyncio
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import json
+import re
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -369,10 +370,8 @@ async def test_revoked_scope_after_source_read_never_reaches_provider(execution,
     assert saved["status"] == "blocked" and not calls
 
 
-async def test_api_replays_one_original_and_refuses_a_foreign_reader(execution, monkeypatch):
+def _review_app(service, monkeypatch):
     from deeptutor.api.routers import study_reviews
-
-    service, _, _, _, _, _ = execution
 
     @contextmanager
     def current(proof, *, write):
@@ -391,6 +390,14 @@ async def test_api_replays_one_original_and_refuses_a_foreign_reader(execution, 
     app.state.application_container = SimpleNamespace(study_reviews=service)
     app.dependency_overrides[study_reviews.require_auth] = lambda: None
     app.include_router(study_reviews.router)
+    return app
+
+
+async def test_api_replays_one_original_and_refuses_a_foreign_reader(execution, monkeypatch):
+    from deeptutor.api.routers import study_reviews
+
+    service, *_ = execution
+    app = _review_app(service, monkeypatch)
     path = "/api/study-reviews"
     command = str(uuid4())
     selected = {"session_id": "chat-1", "branch_id": 9, "message_ids": [5]}
@@ -442,3 +449,62 @@ async def test_api_replays_one_original_and_refuses_a_foreign_reader(execution, 
         assert first.json()["title"] not in cancelled.text
         recovery = await client.get(path + "/commands/" + cancel_id)
         assert recovery.json() == cancelled.json()
+
+
+async def test_authorized_download_preserves_literal_source_and_review_text(
+    execution, monkeypatch, tmp_path
+):
+    service, ledger, review, source, _, _ = execution
+    quote = "Source example:\n~~~~\n[Lesson notes](https://example.invalid/notes)"
+    source["messages"][0]["text"] += "\n" + quote
+    draft = _draft()
+    recap = "Review example:\n~~~\n## Practice reminder"
+    example = "<em>A lesson example</em> may appear in notes."
+    question = "What does the title [Lesson notes] refer to?"
+    answer = "It names the lesson at https://example.invalid/notes."
+    draft["recap"][0] = {"text": recap, "citations": [{"message_id": 5, "quote": quote}]}
+    draft["worked_example"]["text"] = example
+    draft["questions"][0].update(question=question, answer=answer)
+
+    async def complete(selection, text, instructions):
+        if "draft" not in json.loads(text):
+            return _receipt(draft)
+        return _receipt(
+            {
+                "source_supported": True,
+                "checks": [{"index": 0, "status": "met", "detail": "Source checked."}],
+            }
+        )
+
+    service.engine = SimpleNamespace(complete_private_study_review=complete)
+    await service._work(ledger.claim({("adult", "")}), ledger)
+    app = _review_app(service, monkeypatch)
+    path = f"/api/study-reviews/{review['id']}/download?revision=1"
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        headers={"X-Fixture-Actor": "adult"},
+    ) as client:
+        response = await client.get(path)
+        assert response.status_code == 200
+        assert response.headers["Cache-Control"] == "private, no-store"
+        assert response.headers["Content-Disposition"].endswith('-r1.md"')
+        assert response.text.startswith("# Study review\n")
+        assert "Revision 1" in response.text
+        fences = re.findall(r"^(~{3,})\n(.*?)\n\1$", response.text, flags=re.M | re.S)
+        content = [block for _, block in fences]
+        assert review["title"] in content
+        assert recap in content
+        assert example in content
+        assert f"{question}\n\nAnswer: {answer}" in content
+        source_block = next(block for block in content if quote in block)
+        assert source_block.startswith("Message 5: ")
+        assert len(next(fence for fence, block in fences if block == source_block)) >= 5
+        (tmp_path / "review-export.md").write_bytes(response.content)
+
+        denied = await client.get(path, headers={"X-Fixture-Actor": "other"})
+        assert denied.status_code == 404 and recap not in denied.text
+
+        source["digest"] = "d" * 64
+        withdrawn = await client.get(path)
+        assert withdrawn.status_code == 404 and quote not in withdrawn.text

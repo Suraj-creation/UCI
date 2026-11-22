@@ -1,5 +1,13 @@
 # Backend test structure and configuration
 
+## Study Suggestions pilot report
+
+The offline evaluator at `tests/evals/study_suggestions/report.py` validates an
+explicit JSON aggregate and computes one report per source. The fixture and CLI
+tests exercise separated shadow and visible measures, distinct holdout
+denominators, invalid counts, unavailable evidence and exact comparisons against
+existing pilot benchmarks. See the [evidence design](../egm/persistent-personal-agent/coworker-programme/STUDY_SUGGESTIONS_EVIDENCE.md).
+
 ## Overview
 
 Test layout, runner configuration and shared test infrastructure. Individual test bodies/fixture data are excluded from architectural behavior inference; the root conftest infrastructure was reviewed statically, and no test suite was executed in this docs-only analysis.

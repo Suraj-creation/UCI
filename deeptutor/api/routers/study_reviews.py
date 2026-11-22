@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import contextmanager
+import re
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -448,6 +449,46 @@ async def action(
         return await _disposition(service, row, operation.action)
 
 
+def _literal_review_block(text: str) -> str:
+    # A closing fence must have at least as many tildes as the opening fence.
+    longest = max((len(run) for run in re.findall(r"~+", text)), default=0)
+    fence = "~" * max(3, longest + 1)
+    return f"{fence}\n{text}\n{fence}"
+
+
+def _review_markdown(title: str, revision: int, result: dict, *, learning: bool) -> str:
+    parts = ["# Study review", _literal_review_block(title), f"Revision {revision}", "## Recap"]
+    parts.extend(_literal_review_block(row["text"]) for row in result["recap"])
+    parts.extend(
+        [
+            "## Worked example",
+            _literal_review_block(result["worked_example"]["text"]),
+            "## Practice",
+        ]
+    )
+    for index, row in enumerate(result["questions"], start=1):
+        parts.extend(
+            [
+                f"### Question {index}",
+                _literal_review_block(f"{row['question']}\n\nAnswer: {row['answer']}"),
+            ]
+        )
+    sections = [*result["recap"], result["worked_example"], *result["questions"]]
+    citations = {
+        (item["message_id"], item["quote"]) for row in sections for item in row["citations"]
+    }
+    label = "Source passage" if learning else "Message"
+    parts.extend(
+        [
+            "## Source citations",
+            _literal_review_block(
+                "\n\n".join(f"{label} {number}: {quote}" for number, quote in sorted(citations))
+            ),
+        ]
+    )
+    return "\n\n".join(parts) + "\n"
+
+
 @router.get("/{review_id}/download", dependencies=[Depends(_private)])
 async def download(
     request: Request,
@@ -460,21 +501,10 @@ async def download(
         result = reviewed["result"]
         if not result:
             raise StudyReviewNotFound()
-        text = [f"# {reviewed['title']}", "", f"Revision {revision}", "", "## Recap", ""]
-        text.extend(f"{row['text']}\n" for row in result["recap"])
-        text.extend(
-            ["", "## Worked example", "", result["worked_example"]["text"], "", "## Practice", ""]
-        )
-        text.extend(f"- {row['question']}\n  {row['answer']}" for row in result["questions"])
-        text.extend(["", "## Source citations", ""])
-        sections = [*result["recap"], result["worked_example"], *result["questions"]]
-        citations = {
-            (item["message_id"], item["quote"]) for s in sections for item in s["citations"]
-        }
-        label = "Source passage" if reviewed.get("source_kind") else "Message"
-        text.extend(f"- {label} {num}: {quote}" for num, quote in sorted(citations))
         return Response(
-            "\n".join(text) + "\n",
+            _review_markdown(
+                reviewed["title"], revision, result, learning=bool(reviewed.get("source_kind"))
+            ),
             media_type="text/markdown",
             headers={
                 **_CACHE_HEADERS,

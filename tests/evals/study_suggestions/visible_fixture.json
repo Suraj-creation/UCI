@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "origin": "fixture",
+  "phase": "visible",
+  "window_start": "2026-11-01T00:00:00+00:00",
+  "window_end": "2026-11-08T00:00:00+00:00",
+  "sources": {
+    "mastery": {
+      "shown": 20,
+      "accepted": 8,
+      "completed": 4,
+      "dismissed": 4,
+      "interrupted": 6,
+      "false_interruptions": 2,
+      "returned": 8,
+      "median_return_seconds": 75,
+      "visible_recall": {
+        "count": 11,
+        "sample": 20
+      },
+      "holdout_recall": {
+        "count": 6,
+        "sample": 16
+      },
+      "study_completion_before": {
+        "count": 1,
+        "sample": 4
+      },
+      "study_completion_after": {
+        "count": 2,
+        "sample": 4
+      },
+      "suppression": {
+        "quiet": 3,
+        "duplicate": 2
+      }
+    },
+    "practice": {
+      "shown": 0,
+      "accepted": 0,
+      "completed": 0
+    }
+  }
+}

@@ -15,6 +15,8 @@ const emptyPrincipal = { principal: null, resolution: 'confirmed' } as const
 const path = '/api/learning-offers'
 const changed = 'deeptutor:learning-offers-changed'
 const pollDelay = 8_000
+const previewReadDeadline = 8_000
+const inboxReadDeadline = 20_000
 const unauthorized = (status: number) => [401, 403, 404].includes(status)
 
 function subscribePrincipal(listener: () => void) {
@@ -55,7 +57,8 @@ export function useLearningOffers(workspace: string, principal: string | null | 
       const request = new AbortController()
       pending = request
       let poll = true
-      const deadline = setTimeout(() => request.abort(), 8_000)
+      // The full Inbox also rechecks the native sources behind its retained history.
+      const deadline = setTimeout(() => request.abort(), summary ? previewReadDeadline : inboxReadDeadline)
       const live = () => !retired && pending === request && !document.hidden && current()
       try {
         const response = await apiFetch(scopedUrl(summary ? path + '?summary=true' : path, workspace), {
@@ -87,14 +90,16 @@ export function useLearningOffers(workspace: string, principal: string | null | 
       },
     }
     read.current = listeners
-    const onFocus = () => void load()
+    const onFocus = () => {
+      if (!pending) void load()
+    }
     const onVisibility = () => {
       if (document.hidden) cancel()
       else onFocus()
     }
     const onChanged = (event: Event) => {
       const detail = (event as CustomEvent<{ scope: string; observer: symbol }>).detail
-      if (detail?.scope === requestScope.key && detail.observer !== observerId) onFocus()
+      if (detail?.scope === requestScope.key && detail.observer !== observerId) void load()
     }
     void load()
     window.addEventListener('focus', onFocus)
