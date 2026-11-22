@@ -7,6 +7,7 @@ verified results. A lease permits writing only to the revision that issued it.
 from __future__ import annotations
 
 from contextlib import closing, contextmanager
+from dataclasses import dataclass
 from hashlib import sha256
 import json
 import math
@@ -14,6 +15,7 @@ import os
 from pathlib import Path
 import sqlite3
 import time
+from typing import Literal
 from uuid import uuid4
 
 from .study_review_errors import StudyReviewConflict, StudyReviewNotFound
@@ -25,6 +27,7 @@ _MAX_OPEN = 3
 _MAX_ATTEMPTS = 3
 _MAX_LIST = 100
 _RETIRE_BATCH = 16
+_MAX_REVISION = 2**63 - 1  # SQLite INTEGER
 _MAX_DOCUMENT_BYTES = 262144
 _MAX_STAGE_OUTPUT_TOKENS = 3072
 _OUTPUT_TOKEN_KEYS = {"completion_tokens", "output_tokens"}
@@ -199,6 +202,12 @@ def _usage_report(usage: dict[str, int]) -> tuple[int, str] | None:
     if len(output) != 1:
         return None
     return output.pop(), _encode(report)
+
+
+@dataclass(frozen=True)
+class ReviewRetention:
+    expires_at: float
+    state: Literal["live", "expired_cleanup_pending", "expired_removed"]
 
 
 class StudyReviewLedger:
@@ -398,13 +407,47 @@ class StudyReviewLedger:
             return self._render(self._lookup(connection, review_id, 1), now)
 
     def get(self, owner_id, workspace_id, review_id, revision):
-        if revision is not None and (type(revision) is not int or revision < 1):
+        if revision is not None and (
+            type(revision) is not int or not 1 <= revision <= _MAX_REVISION
+        ):
             return None
         with self._transaction(write=False) as connection:
-            row = self._lookup(connection, review_id, revision)
-            if row is None or (row["owner_id"], row["workspace_id"]) != (owner_id, workspace_id):
-                return None
+            match = "r.revision=i.latest_revision" if revision is None else "r.revision=?"
+            params = (owner_id, workspace_id, review_id, self._clock())
+            row = connection.execute(
+                _RECORD
+                + """
+                WHERE i.owner_id=? AND i.workspace_id=? AND i.id=? AND i.expires_at>?
+                AND i.retired_at IS NULL AND r.retired_at IS NULL AND
+                """
+                + match,
+                params if revision is None else (*params, revision),
+            ).fetchone()
             return self._render(row, self._clock())
+
+    def retention(self, owner_id, workspace_id, review_id, revision) -> ReviewRetention | None:
+        """Read the exact revision's deadline and shared cleanup markers in one snapshot."""
+        if type(revision) is not int or not 1 <= revision <= _MAX_REVISION:
+            return None
+        with self._transaction(write=False) as connection:
+            row = connection.execute(
+                """SELECT i.expires_at, i.retired_at IS NOT NULL AS item_retired,
+                       r.retired_at IS NOT NULL AS revision_retired,
+                       EXISTS(
+                           SELECT 1 FROM study_review_revisions AS remaining
+                           WHERE remaining.id=i.id AND remaining.retired_at IS NULL
+                       ) AS revisions_pending
+                   FROM study_review_items AS i JOIN study_review_revisions AS r USING(id)
+                   WHERE i.owner_id=? AND i.workspace_id=? AND i.id=? AND r.revision=?""",
+                (owner_id, workspace_id, review_id, revision),
+            ).fetchone()
+            if row is None:
+                return None
+            if row["item_retired"] and not row["revisions_pending"]:
+                return ReviewRetention(row["expires_at"], "expired_removed")
+            if row["item_retired"] or row["revision_retired"] or row["expires_at"] <= self._clock():
+                return ReviewRetention(row["expires_at"], "expired_cleanup_pending")
+            return ReviewRetention(row["expires_at"], "live")
 
     def list(self, owner_id, workspace_id, *, session_id=None, ready_only=False):
         with self._transaction(write=False) as connection:

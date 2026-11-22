@@ -2,7 +2,7 @@ import { scopedUrl } from '@/lib/workspace-scope'
 import { apiFetch } from '@/shared/api/client'
 import {
   studyLearningSourceHref, type OfferReviewAdmission, type OfferReviewPreview, type OfferReviewTarget,
-  type ReviewAction, type ReviewAdmission, type ReviewDetail, type ReviewMetadata, type ReviewedSource,
+  type ReviewAction, type ReviewAdmission, type ReviewCustodyView, type ReviewDetail, type ReviewMetadata, type ReviewedSource,
   type ReviewSource, type ReviewTarget, type SourceSelection,
 } from './model'
 
@@ -91,10 +91,27 @@ function reviewPath(target: ReviewTarget, suffix = '') {
   return '/' + encodeURIComponent(target.id) + suffix + '?revision=' + target.revision
 }
 
-export async function readStudyReview(workspace: string, target: ReviewTarget, signal: AbortSignal) {
-  const detail = await json<ReviewDetail>(workspace, reviewPath(target), signal)
-  if (detail.id !== target.id || detail.revision !== target.revision) throw new StudyReviewHttpError(404)
-  return detail
+export async function readStudyReview(workspace: string, target: ReviewTarget, signal: AbortSignal): Promise<ReviewCustodyView> {
+  const payload = await json<{
+    id: unknown; revision: unknown; custody?: { state?: unknown; expires_at?: unknown }; review: ReviewDetail | null
+  }>(workspace, reviewPath(target) + '&include_custody=true', signal)
+  if (payload?.id !== target.id || payload.revision !== target.revision) throw new StudyReviewHttpError(404)
+  const { custody, review } = payload
+  if (Object.keys(payload).length !== 4 || !custody || Object.keys(custody).length !== 2 ||
+      typeof custody.expires_at !== 'number' || !Number.isFinite(custody.expires_at)) {
+    throw new Error('Invalid study review custody')
+  }
+  const expiresAt = new Date(custody.expires_at * 1000)
+  if (Number.isNaN(expiresAt.getTime())) throw new Error('Invalid study review deadline')
+  const { state } = custody
+  if (state === 'available' && review?.id === target.id && review.revision === target.revision &&
+      typeof review.status === 'string' && review.status !== 'withdrawn' && Object.hasOwn(review, 'result')) {
+    return { state, expiresAt, review }
+  }
+  if (review === null && (state === 'source_withdrawn' || state === 'expired_cleanup_pending' || state === 'expired_removed')) {
+    return { state, expiresAt, review }
+  }
+  throw new Error('Invalid study review custody')
 }
 
 export function submitReviewAction(workspace: string, target: ReviewTarget, action: ReviewAction, signal: AbortSignal, note?: string) {

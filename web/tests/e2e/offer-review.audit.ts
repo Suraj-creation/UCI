@@ -328,7 +328,7 @@ test('prepare exact private reviews from both native study suggestion sources', 
     expect(removed.status()).toBe(200)
     expect(await read<Review>(page.request, detailPath(practiceReview))).toMatchObject({ status: 'withdrawn', result: null })
     await page.reload()
-    await expect(page.getByText('The source is no longer available.', { exact: true })).toBeVisible()
+    await expect(page.getByText(/The source changed or was removed/)).toBeVisible()
     await expect(page.getByText(ANSWER_PROMPT, { exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Open learning source', exact: true })).toHaveCount(0)
     expect(await read<Review>(page.request, detailPath(accepted.mastery!))).toMatchObject({ status: 'ready' })

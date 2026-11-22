@@ -55,6 +55,9 @@ export type ReviewResult = {
   checks: { criterion: string; status: 'met' | 'not_met' | 'unchecked'; detail: string }[]
 }
 export type ReviewDetail = ReviewMetadata & { result: ReviewResult | null; latest_revision?: number }
+export type ReviewCustodyState = 'source_withdrawn' | 'expired_cleanup_pending' | 'expired_removed'
+export type ReviewCustodyView = { state: 'available'; expiresAt: Date; review: ReviewDetail } |
+  { state: ReviewCustodyState; expiresAt: Date; review: null }
 
 export function reviewHref(target: ReviewTarget, workspace: string, section?: ReviewSection): string {
   const params = new URLSearchParams({ study_review: target.id, revision: String(target.revision), dt_workspace: workspace })

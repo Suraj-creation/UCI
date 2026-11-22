@@ -17,10 +17,15 @@ Implementation contract, 2026-11-12. Owns `deeptutor/api/routers/responsibilitie
 | GET | Root | Origin status items or eligible Ready items when `ready_only=true`. |
 | GET | `/commands` or `/commands/{command_id}` | Owner/workspace-scoped original dispositions. An authenticated lookup with confirmed absence returns `receipt_missing`. |
 | GET | `/{id}?revision=N` | Redacted status or that exact protected result revision. |
+| GET | `/{id}?revision=N&include_custody=true` | Exact revision and its private custody status. |
 | POST | `/{id}/action` | Versioned completion, partial acceptance, change request, retry, or stop. |
 | GET | `/{id}/download?revision=N` | Markdown for the requested live and authorized revision. |
 
 Chat and Inbox use the same resource identity. The API keeps the draft checkpoint, model references, and usage outside user result responses.
+
+The opt-in detail returns only `id`, `revision`, `custody: {state, expires_at}`, and `review`. The deadline is the finite Unix timestamp in seconds stored at admission and shared by all revisions. `available` includes the existing exact detail as `review`. `source_withdrawn`, `expired_cleanup_pending`, and `expired_removed` set `review` to null. Expiry can be reported for an authorized exact row after its source pin has been cleared. Confirmed withdrawal requires a current resolver witness or digest mismatch for a live review.
+
+Current native account, workspace and pilot read eligibility apply throughout the request. A scope denial, absent exact row, or indeterminate live source check uses the existing generic unavailable response. Exact detail and Markdown recheck the stored lifetime after the awaited source read and deny expired content. Unflagged detail retains its existing shape and limited withdrawal status. Custody successes and concealed denials use `Cache-Control: private, no-store`.
 
 The offer brief requires current access to both pilots, an available offer at the shown version, enabled suggestions for its source, and current native learning evidence. Preview leaves the offer and private review ledger untouched. The request accepts no learner-supplied source ID. A changed offer or source digest returns 409 with `offer_changed` or `source_changed`. Exact repeat commands can recover the accepted review after the offer is no longer active. Admission leaves the suggestion available.
 

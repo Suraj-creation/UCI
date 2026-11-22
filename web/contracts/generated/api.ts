@@ -20050,6 +20050,38 @@ export interface components {
       /** Permission Id */
       readonly permission_id: string;
     };
+    /** StudyReviewCustody */
+    readonly StudyReviewCustody: {
+      /**
+       * Expires At
+       * @description Stored Unix time in seconds.
+       */
+      readonly expires_at: number;
+      /**
+       * State
+       * @enum {string}
+       */
+      readonly state:
+        | "available"
+        | "source_withdrawn"
+        | "expired_cleanup_pending"
+        | "expired_removed";
+    };
+    /** StudyReviewCustodyDetail */
+    readonly StudyReviewCustodyDetail: {
+      readonly custody: components["schemas"]["StudyReviewCustody"];
+      /**
+       * Id
+       * Format: uuid
+       */
+      readonly id: string;
+      /** Review */
+      readonly review: {
+        readonly [key: string]: unknown;
+      } | null;
+      /** Revision */
+      readonly revision: number;
+    };
     /** SubagentMessageRequest */
     readonly SubagentMessageRequest: {
       /**
@@ -22617,6 +22649,10 @@ export type SchemaSoulUpdateBody = components["schemas"]["SoulUpdateBody"];
 export type SchemaStatusColors = components["schemas"]["StatusColors"];
 export type SchemaStopOutcomeChecks =
   components["schemas"]["StopOutcomeChecks"];
+export type SchemaStudyReviewCustody =
+  components["schemas"]["StudyReviewCustody"];
+export type SchemaStudyReviewCustodyDetail =
+  components["schemas"]["StudyReviewCustodyDetail"];
 export type SchemaSubagentMessageRequest =
   components["schemas"]["SubagentMessageRequest"];
 export type SchemaSubagentSettingsPayload =
@@ -47739,6 +47775,8 @@ export interface operations {
   readonly detail_api_study_reviews__review_id__get: {
     readonly parameters: {
       readonly query: {
+        /** @description Return the exact review and its private custody status. */
+        readonly include_custody?: boolean;
         readonly revision: number;
       };
       readonly header?: {
@@ -47759,7 +47797,11 @@ export interface operations {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/json": unknown;
+          readonly "application/json":
+            | components["schemas"]["StudyReviewCustodyDetail"]
+            | {
+                readonly [key: string]: unknown;
+              };
         };
       };
       /** @description Validation Error */

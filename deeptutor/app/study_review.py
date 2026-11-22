@@ -260,20 +260,27 @@ class StudyReviewService:
         )
 
     async def project(self, record: dict, *, detail: bool = False) -> dict:
+        current = await self.projection_source(record)
+        return self.project_record(record, current, detail=detail)
+
+    async def projection_source(self, record: dict) -> dict | None:
+        """Resolve the current pin, returning None only for a confirmed withdrawal."""
         from deeptutor.app.study_review_source import StudySourceUnavailable
 
         source = record["source"]
-        kind = source.get("kind")
-        withdrawn = False
-        older = False
         try:
             current = await self._read_pin(record["workspace_id"], source)
-            withdrawn = current["digest"] != source["digest"]
-            older = bool(current.get("older_source"))
         except StudySourceUnavailable as exc:
             if exc.code != "withdrawn":
                 raise
-            withdrawn = True
+            return None
+        return current if current["digest"] == source["digest"] else None
+
+    @staticmethod
+    def project_record(record: dict, current: dict | None, *, detail: bool = False) -> dict:
+        source = record["source"]
+        kind = source.get("kind")
+        withdrawn = current is None
         payload = {
             "id": record["id"],
             "revision": record["revision"],
@@ -285,11 +292,11 @@ class StudyReviewService:
             "reason": "source_withdrawn" if withdrawn else record["reason"],
             "created_at": record["created_at"],
             "updated_at": record["updated_at"],
-            "older_source": older and not withdrawn,
+            "older_source": bool(current and current.get("older_source")),
         }
         if kind in {"mastery", "practice"}:
             payload["source_kind"] = kind
-            if not withdrawn:
+            if current is not None:
                 payload["source_label"] = current["source_label"]
                 payload["source_href"] = learning_source_href(
                     kind, source["resource_id"], source["item_id"], record["workspace_id"]

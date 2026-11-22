@@ -12,6 +12,8 @@ takes the quote and source action off-screen. Once access returns, the learner
 can choose a citation again. Background updates that keep the same authorized
 revision visible preserve the open citation and revealed answers.
 
+The existing result URL requests custody for the matched account, workspace and exact revision. A live result shows its saved review expiry in local date and time. Confirmed withdrawal, expiry awaiting cleanup and removal from AVEN's active review store replace the result with a generic heading, revision label and a localized status. Current denials and temporary failures use the existing load states. When a read withholds the result, the browser drops the citation, answers, source links and result actions and aborts any in-progress export. A later authorized read starts with the result controls closed. The export area and custody alerts explain how to handle downloaded copies where they were saved.
+
 Continue reuses that same revision route. **Keep my place** beside a result section writes the revision and section ID. The section-specific URL focuses and scrolls to its heading after a successful authorized read. Answer visibility remains local. When the authorized detail reports a newer revision, the current revision stays open with an explicit link to the newer one. Source citations carry the conversation branch so that a reopened message lands on the correct path.
 
 ## Study suggestions

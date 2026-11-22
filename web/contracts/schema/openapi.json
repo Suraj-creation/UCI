@@ -18856,6 +18856,67 @@
         "title": "StopOutcomeChecks",
         "type": "object"
       },
+      "StudyReviewCustody": {
+        "properties": {
+          "expires_at": {
+            "description": "Stored Unix time in seconds.",
+            "title": "Expires At",
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "available",
+              "source_withdrawn",
+              "expired_cleanup_pending",
+              "expired_removed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "expires_at"
+        ],
+        "title": "StudyReviewCustody",
+        "type": "object"
+      },
+      "StudyReviewCustodyDetail": {
+        "properties": {
+          "custody": {
+            "$ref": "#/components/schemas/StudyReviewCustody"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "custody",
+          "review"
+        ],
+        "title": "StudyReviewCustodyDetail",
+        "type": "object"
+      },
       "SubagentMessageRequest": {
         "properties": {
           "chat_session_id": {
@@ -75475,6 +75536,18 @@
             }
           },
           {
+            "description": "Return the exact review and its private custody status.",
+            "in": "query",
+            "name": "include_custody",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Return the exact review and its private custody status.",
+              "title": "Include Custody",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "Authorization",
             "required": false,
@@ -75511,7 +75584,18 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/StudyReviewCustodyDetail"
+                    },
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  ],
+                  "title": "Response 200 Detail Api Study Reviews  Review Id  Get"
+                }
               }
             },
             "description": "Successful Response"

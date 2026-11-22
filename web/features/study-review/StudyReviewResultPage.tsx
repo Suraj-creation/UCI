@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Check, ChevronDown, Download, GraduationCap, ListChecks, LockKeyhole, MessageSquareText, Pencil } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FeaturePage, PageHeader } from '@/components/layout/FeaturePage'
 import KeepPlaceButton from '@/features/continue/KeepPlaceButton'
@@ -12,8 +12,8 @@ import { Button, Field, InlineAlert, StatusChip } from '@/shared/ui'
 import { downloadStudyReview, readStudyReview, StudyReviewHttpError, studyReviewDenied, submitReviewAction } from './api'
 import { ReviewDate, ReviewLoadState, ReviewProgress, ReviewStatusChip } from './ReviewCards'
 import { ReviewDialog } from './ReviewDialog'
-import { hasReviewResult, reviewHref, reviewInboxHref, studyConversationHref, studyLearningSourceHref, type Citation, type ReviewAction, type ReviewDetail, type ReviewResult, type ReviewScope, type ReviewStatus, type ReviewTarget } from './model'
-import { invalidateStudyReviews, isReviewScopeCurrent, useStudyReviewRead } from './useStudyReview'
+import { hasReviewResult, reviewHref, reviewInboxHref, studyConversationHref, studyLearningSourceHref, type Citation, type ReviewAction, type ReviewCustodyView, type ReviewDetail, type ReviewResult, type ReviewScope, type ReviewStatus, type ReviewTarget } from './model'
+import { invalidateStudyReviews, isReviewScopeCurrent, useStudyReviewRead, type StudyReviewRead } from './useStudyReview'
 
 type OpenCitation = (citation: Citation) => void
 const textLink = 'inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -108,40 +108,76 @@ function noticeKey(status: ReviewStatus) {
   return null
 }
 
+function SavedReviewExpiry({ value }: { value: Date }) {
+  const { t, i18n } = useTranslation()
+  return <time dateTime={value.toISOString()}>
+    {t('studyReview.custody.expires', { date: value.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) })}
+  </time>
+}
+
 export default function StudyReviewResultPage({ scope, target, workspace, section, checking = false, canWrite = true }: {
   scope: ReviewScope | null; target: ReviewTarget | null; workspace: string; section?: ReviewSection; checking?: boolean; canWrite?: boolean
 }) {
   const { t } = useTranslation()
-  const router = useRouter()
   const id = target?.id
   const revision = target?.revision
+  const controller = useRef<AbortController | null>(null)
+  const scrollRoot = useRef<HTMLElement | null>(null)
   const read = useCallback((signal: AbortSignal) => readStudyReview(workspace, { id: id!, revision: revision! }, signal), [id, revision, workspace])
-  const { view, refresh } = useStudyReviewRead(scope, target ? 'review:' + id + ':' + revision : null, read, 3_000)
+  const onRead = useCallback((next: StudyReviewRead<ReviewCustodyView>) => {
+    if (next.kind !== 'ready' || next.data.state !== 'available') controller.current?.abort()
+  }, [])
+  const { view, refresh } = useStudyReviewRead(scope, target ? 'review:' + id + ':' + revision : null, read, 3_000, onRead)
+  const custody = !checking && target && scope && view.kind === 'ready' ? view.data : null
+  const detail = custody?.review
+  const conversation = detail?.session_id ? studyConversationHref(detail.session_id, workspace) : null
+  const learningSource = detail?.session_id === null
+    ? studyLearningSourceHref(detail.source_href, detail.source_kind, workspace) : null
+  return <FeaturePage scrollRef={scrollRoot} className="[&>[data-page-container]]:px-4 md:[&>[data-page-container]]:px-9">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+      <Link href={reviewInboxHref(workspace)} prefetch={false} className={textLink}><ArrowLeft aria-hidden size={16} />{t('studyReview.backInbox')}</Link>
+      {conversation && <Link href={conversation} prefetch={false} className={textLink}>{t('studyReview.backConversation')}</Link>}
+      {learningSource && <Link href={learningSource} prefetch={false} className={textLink}>{t('studyReview.openLearningSource')}</Link>}
+    </div>
+    <PageHeader title={detail?.title || t('studyReview.title')} description={custody && revision ? t('studyReview.revision', { revision }) : undefined} />
+    <ReviewLoadState view={target && checking ? { kind: 'loading' } : scope && target ? view : { kind: 'unavailable' }} refresh={refresh} unavailable={t('studyReview.resultUnavailable')} />
+    {custody && custody.state !== 'available' && <InlineAlert tone="warning">
+      <p>{t('studyReview.custody.' + custody.state)}</p>
+      {custody.state === 'source_withdrawn' && <p className="mt-1"><SavedReviewExpiry value={custody.expiresAt} /></p>}
+      <p className="mt-1">{t('studyReview.custody.downloadedCopies')}</p>
+    </InlineAlert>}
+    {custody?.state === 'available' && scope && <AvailableReview
+      key={JSON.stringify([scope.principal, scope.workspace, id, revision, custody.review.source_revision])}
+      detail={custody.review} expiresAt={custody.expiresAt} scope={scope} workspace={workspace}
+      section={section} canWrite={canWrite} learningSource={learningSource} controller={controller}
+      scrollRoot={scrollRoot} refresh={refresh} />}
+  </FeaturePage>
+}
+
+function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrite, learningSource, controller, scrollRoot, refresh }: {
+  detail: ReviewDetail; expiresAt: Date; scope: ReviewScope; workspace: string; section?: ReviewSection; canWrite: boolean
+  learningSource: string | null; controller: RefObject<AbortController | null>; scrollRoot: RefObject<HTMLElement | null>; refresh: () => void
+}) {
+  const { t } = useTranslation()
+  const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [changes, setChanges] = useState(false)
   const [note, setNote] = useState('')
-  const controller = useRef<AbortController | null>(null)
-  const scrollRoot = useRef<HTMLElement | null>(null)
   const focusedSection = useRef<ReviewSection | undefined>(undefined)
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     const operation = controller.current
     controller.current = null
     operation?.abort()
-  }, [])
+  }, [controller])
 
-  const detail = !checking && target && scope && view.kind === 'ready' ? view.data : null
-  const result = detail && hasReviewResult(detail.status) ? detail.result : null
-  const status = detail?.status
-  const notice = status && noticeKey(status)
-  const conversation = detail?.session_id && status !== 'withdrawn' ? studyConversationHref(detail.session_id, workspace) : null
-  const isLearning = detail?.session_id === null
-  const learningSource = isLearning && status !== 'withdrawn'
-    ? studyLearningSourceHref(detail?.source_href, detail?.source_kind, workspace) : null
-  const SourceIcon = detail?.source_kind === 'mastery' ? GraduationCap
-    : detail?.source_kind === 'practice' ? ListChecks : MessageSquareText
-  const latestRevision = detail?.latest_revision ?? 0
-  const canChange = canWrite && !!detail && latestRevision <= detail.revision
+  const status = detail.status
+  const result = hasReviewResult(status) ? detail.result : null
+  const notice = noticeKey(status)
+  const SourceIcon = detail.source_kind === 'mastery' ? GraduationCap
+    : detail.source_kind === 'practice' ? ListChecks : MessageSquareText
+  const latestRevision = detail.latest_revision ?? detail.revision
+  const canChange = canWrite && latestRevision <= detail.revision
   const resultReady = !!result
   useEffect(() => {
     if (!section || !resultReady || focusedSection.current === section) return
@@ -150,11 +186,12 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
     focusedSection.current = section
     heading.focus({ preventScroll: true })
     heading.scrollIntoView?.({ block: 'start' })
-  }, [resultReady, section])
+  }, [resultReady, scrollRoot, section])
 
   async function run(action: ReviewAction | 'download') {
-    if (!scope || !target || !detail || controller.current || !isReviewScopeCurrent(scope) || (action !== 'download' && !canChange)) return
+    if (controller.current || !isReviewScopeCurrent(scope) || (action !== 'download' && !canChange)) return
     const operation = new AbortController()
+    const target = { id: detail.id, revision: detail.revision }
     controller.current = operation
     const timeout = setTimeout(() => operation.abort(), 10_000)
     setBusy(true)
@@ -189,22 +226,15 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
       else setError(failure instanceof StudyReviewHttpError && failure.status === 409 ? 'actionStale' : 'actionError')
     } finally {
       clearTimeout(timeout)
-      if (controller.current === operation) controller.current = null
-      setBusy(false)
+      if (controller.current === operation) {
+        controller.current = null
+        setBusy(false)
+      }
     }
   }
 
-  return <FeaturePage scrollRef={scrollRoot} className="[&>[data-page-container]]:px-4 md:[&>[data-page-container]]:px-9">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
-      <Link href={reviewInboxHref(workspace)} prefetch={false} className={textLink}><ArrowLeft aria-hidden size={16} />{t('studyReview.backInbox')}</Link>
-      {conversation && <Link href={conversation} prefetch={false} className={textLink}>{t('studyReview.backConversation')}</Link>}
-      {learningSource && <Link href={learningSource} prefetch={false} className={textLink}>{t('studyReview.openLearningSource')}</Link>}
-    </div>
-    <PageHeader title={detail?.title || t('studyReview.title')} description={detail && status !== 'withdrawn' ? t('studyReview.revision', { revision: detail.revision }) : undefined} />
-    <ReviewLoadState view={target && checking ? { kind: 'loading' } : scope && target ? view : { kind: 'unavailable' }} refresh={refresh} unavailable={t('studyReview.resultUnavailable')} />
-    {detail && <div data-study-review-id={detail.id} data-study-review-revision={detail.revision} className="min-w-0 space-y-5">
+  return <div data-study-review-id={detail.id} data-study-review-revision={detail.revision} className="min-w-0 space-y-5">
       <p role="status"><ReviewStatusChip status={detail.status} /></p>
-      {status === 'withdrawn' ? <InlineAlert tone="warning">{t('studyReview.withdrawn')}</InlineAlert> : <>
         {latestRevision > detail.revision && <InlineAlert tone="info" action={
           <Link href={reviewHref({ id: detail.id, revision: latestRevision }, workspace, section)} prefetch={false} className={textLink}>{t('continue.openNewRevision', { revision: latestRevision })}</Link>
         }><span role="status">{t('continue.newRevision', { revision: latestRevision })}</span></InlineAlert>}
@@ -220,11 +250,11 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
               {detail.message_ids && <><span aria-hidden>·</span>{t('studyReview.selected', { count: detail.message_ids.length })}</>}
             </p>
             {detail.source_revision && <p className="text-xs text-muted-foreground" title={detail.source_revision}>{t('studyReview.sourceVersion', { revision: detail.source_revision.slice(0, 12) })}</p>}
+            <p className="text-xs text-muted-foreground"><SavedReviewExpiry value={expiresAt} /></p>
           </div>
         </div>
         <ReviewProgress item={detail} />
-        {result && scope && <ResultSections
-          key={JSON.stringify([scope.principal, scope.workspace, detail.id, detail.revision, detail.source_revision])}
+        {result && <ResultSections
           result={result} source={detail} workspace={scope.workspace} learningSource={learningSource} keep={value => (
             <KeepPlaceButton workspace={workspace} place={{ kind: 'review', id: detail.id, revision: detail.revision, section: value }} />
           )} />}
@@ -239,6 +269,7 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
           {canChange && (status === 'queued' || status === 'working' || status === 'blocked' || status === 'partial') && <Button variant="secondary" onClick={() => void run('cancel')} disabled={busy}>{t('studyReview.cancel')}</Button>}
           {canChange && status === 'failed' && <Button onClick={() => void run('retry')} disabled={busy}>{t('studyReview.tryAgain')}</Button>}
           {(status === 'stopping' || status === 'stop_not_confirmed') && <Button variant="secondary" onClick={refresh}>{t('studyReview.checkStatus')}</Button>}
+          {result && <p className="w-full text-xs text-muted-foreground">{t('studyReview.custody.downloadedCopies')}</p>}
         </div>
         {changes && result && <ReviewDialog open title={t('studyReview.changes')} onClose={() => setChanges(false)} busy={busy}
           footer={<Button disabled={busy || !canChange} onClick={() => void run('request_changes')}>{t('studyReview.sendChanges')}</Button>}>
@@ -246,7 +277,5 @@ export default function StudyReviewResultPage({ scope, target, workspace, sectio
           <Field label={t('studyReview.changeNote')}><textarea data-autofocus rows={4} maxLength={600} value={note} onChange={event => setNote(event.target.value)}
             className="w-full rounded-lg border border-border bg-background p-3" disabled={busy} /></Field>
         </ReviewDialog>}
-      </>}
-    </div>}
-  </FeaturePage>
+    </div>
 }

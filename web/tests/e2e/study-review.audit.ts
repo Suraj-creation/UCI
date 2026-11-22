@@ -17,6 +17,9 @@ type Observations = {
   ready_reviews: number
 }
 type ReviewReceipt = { id: string; revision: number; session_id: string; status: string }
+type ReviewCustody = {
+  id: string; revision: number; custody: { state: string; expires_at: number }; review: ReviewReceipt | null
+}
 type Conversation = {
   status: string
   preferences: { workspace_id: string; llm_selection: Fixture['companion'] }
@@ -343,6 +346,56 @@ test('Continue restores Coworker and a private review across signed-in browsers'
       } finally {
         await laptopContext.close()
       }
+    })
+
+    await test.step('Remove a pinned Chat message and recheck the exact saved review', async () => {
+      await phone.goto(canonical)
+      await expect(phone.getByRole('heading', { name: TITLE })).toBeVisible()
+      await expect(phone.getByText(/^Saved review expires/)).toBeVisible()
+      const reviewPath = REVIEWS + '/' + receipt!.id
+      const detailPath = scoped(reviewPath + '?revision=1&include_custody=true', workspace)
+      const downloadPath = scoped(reviewPath + '/download?revision=1', workspace)
+      const live = await read<ReviewCustody>(phoneContext.request, detailPath)
+      expect(live).toMatchObject({ id: receipt!.id, revision: 1, custody: { state: 'available' },
+        review: { id: receipt!.id, revision: 1, status: 'ready' } })
+      expect(Number.isFinite(live.custody.expires_at)).toBe(true)
+      const saved = await phoneContext.request.get(downloadPath)
+      expect(saved.status()).toBe(200)
+      expect(saved.headers()['content-disposition']).toContain('-r1.md')
+      expect(await saved.text()).toContain(QUESTION)
+      await phone.getByRole('button', { name: 'Show answer', exact: true }).first().click()
+      await phone.getByRole('button', { name: new RegExp('source message.*' + assistantId, 'i') }).last().click()
+      const citation = phone.getByRole('dialog', { name: 'Source message' })
+      await expect(citation).toBeVisible()
+
+      const session = '/api/sessions/' + encodeURIComponent(sessionId)
+      const deletion = await phoneContext.request.delete(scoped(session + '/messages/' + assistantId, workspace))
+      expect(deletion.status()).toBe(200)
+      expect(await deletion.json()).toMatchObject({ deleted: true })
+      const surviving = await read<Conversation>(phoneContext.request, scoped(session, workspace))
+      expect(surviving.messages.some(message => message.id === assistantId)).toBe(false)
+      expect(surviving.messages.length).toBeGreaterThan(0)
+
+      await expect(phone.getByText(/The source changed or was removed/)).toBeVisible()
+      await expect(phone).toHaveURL(origin + canonical)
+      await expect(phone.getByRole('heading', { name: 'Study review', exact: true })).toBeVisible()
+      await expect(phone.getByText('Revision 1', { exact: true })).toBeVisible()
+      for (const privateText of [TITLE, QUESTION, ANSWER]) {
+        await expect(phone.getByText(privateText, { exact: true })).toHaveCount(0)
+      }
+      await expect(citation).toHaveCount(0)
+      await expect(phone.getByRole('button', { name: /export markdown|keep my place|mark complete/i })).toHaveCount(0)
+      await expect(phone.getByRole('link', { name: /back to conversation/i })).toHaveCount(0)
+      const redacted = await phoneContext.request.get(detailPath)
+      expect(redacted.status()).toBe(200)
+      expect(redacted.headers()['cache-control']).toBe('private, no-store')
+      expect(await redacted.json()).toEqual({ id: receipt!.id, revision: 1,
+        custody: { state: 'source_withdrawn', expires_at: live.custody.expires_at }, review: null })
+      const denied = await phoneContext.request.get(downloadPath)
+      expect(denied.status()).toBe(404)
+      expect(denied.headers()['cache-control']).toBe('private, no-store')
+      expect(await denied.json()).toEqual({ detail: 'This review is unavailable.' })
+      await capture(phone, 'phone-review-source-withdrawn')
     })
   } finally {
     await phoneContext.close()

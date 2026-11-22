@@ -186,9 +186,11 @@ it('retains a real native source link and withholds passages after withdrawal', 
     recap: [{ text: 'ATP review content', citations: [{ message_id: 1, quote: 'Authorized passage' }] }],
     worked_example: { text: 'Example', citations: [] }, questions: [], checks: [],
   }
-  fetch.mockImplementation(async () => Response.json(withdrawn
-    ? { ...saved, status: 'withdrawn', source_label: null, source_href: null, result: null }
-    : { ...saved, status: 'ready', result }))
+  fetch.mockImplementation(async () => Response.json({
+    id: saved.id, revision: saved.revision,
+    custody: { state: withdrawn ? 'source_withdrawn' : 'available', expires_at: 1700604800 },
+    review: withdrawn ? null : { ...saved, status: 'ready', result },
+  }))
   window.history.replaceState(null, '', reviewHref(saved, scope.workspace))
   render(<StudyReviewResultPage scope={scope} target={saved} workspace={scope.workspace} />)
   expect(await screen.findByText(preview.source_label)).toBeVisible()
@@ -199,7 +201,7 @@ it('retains a real native source link and withholds passages after withdrawal', 
   expect(within(citation).queryByRole('link', { name: 'Open conversation' })).not.toBeInTheDocument()
   withdrawn = true
   act(() => invalidateStudyReviews(scope.workspace))
-  expect(await screen.findByText('The source is no longer available.')).toBeVisible()
+  expect(await screen.findByText(/The source changed or was removed/)).toBeVisible()
   expect(screen.queryByText('Authorized passage')).not.toBeInTheDocument()
   expect(screen.queryByText('ATP review content')).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Open learning source' })).not.toBeInTheDocument()

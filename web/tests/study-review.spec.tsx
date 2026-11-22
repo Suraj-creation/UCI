@@ -5,6 +5,7 @@ import StudyReviewInbox from '@/features/study-review/StudyReviewInbox'
 import StudyReviewResultPage from '@/features/study-review/StudyReviewResultPage'
 import ContinueCard from '@/features/continue/ContinueCard'
 import { reviewHref, reviewTarget, selectedMessageIds } from '@/features/study-review/model'
+import { readStudyReview } from '@/features/study-review/api'
 import { invalidateStudyReviews } from '@/features/study-review/useStudyReview'
 import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
 
@@ -22,6 +23,18 @@ const metadata = {
   id: '0fd57293-1f5e-478d-ad6c-d217a9315fe4', revision: 2, title: 'Light reactions',
   session_id: sessionId, source_title: 'Biology class', status: 'ready', older_source: false,
   created_at: 1700000000, updated_at: 1700000001,
+}
+const target = { id: metadata.id, revision: metadata.revision }
+const expiresAt = 1700604800
+const custodyResponse = (state: string, review: object | null, revision = target.revision) => ({
+  id: target.id, revision, custody: { state, expires_at: expiresAt }, review,
+})
+const reference = { message_id: 12, quote: 'Source quote' }
+const checkedResult = {
+  recap: [{ text: 'Checked content', citations: [reference] }],
+  worked_example: { text: 'Example', citations: [] },
+  questions: [{ question: 'How is ATP made?', answer: 'Hidden answer', citations: [reference] }],
+  checks: [{ criterion: 'Cite sources', status: 'met', detail: 'All claims cite their source' }],
 }
 
 beforeEach(() => {
@@ -133,23 +146,20 @@ it('pins the selected source at approval and resends the original command only a
 })
 
 it('reveals checked answers on demand and removes result content when access is revoked', async () => {
-  const target = { id: metadata.id, revision: metadata.revision }
-  const reference = { message_id: 12, quote: 'Source quote' }
   let allowed = true
   let latestRevision = 2
   fetch.mockImplementation(async input => {
     const url = new URL(String(input), window.location.origin)
     expect(url.searchParams.get('revision')).toBe('2')
-    return allowed ? Response.json({ ...metadata, latest_revision: latestRevision, result: {
-      recap: [{ text: 'Checked content', citations: [reference] }],
-      worked_example: { text: 'Example', citations: [] },
-      questions: [{ question: 'How is ATP made?', answer: 'Hidden answer', citations: [reference] }],
-      checks: [{ criterion: 'Cite sources', status: 'met', detail: 'All claims cite their source' }],
-    } }) : Response.json({ detail: 'Not found' }, { status: 404 })
+    expect(url.searchParams.get('include_custody')).toBe('true')
+    return allowed ? Response.json(custodyResponse('available', {
+      ...metadata, latest_revision: latestRevision, result: checkedResult,
+    })) : Response.json({ detail: 'Not found' }, { status: 404 })
   })
   window.history.replaceState(null, '', reviewHref(target, scope.workspace))
   render(<StudyReviewResultPage scope={scope} target={target} workspace={scope.workspace} />)
   expect(await screen.findByText('Checked content')).toBeVisible()
+  expect(screen.getByText(/^Saved review expires/)).toBeVisible()
   expect(screen.getByRole('region', { name: 'Checks' })).toBeVisible()
   expect(screen.queryByText('Hidden answer')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Show answer' }))
@@ -163,18 +173,21 @@ it('reveals checked answers on demand and removes result content when access is 
   expect(screen.getByRole('dialog', { name: 'Source message' })).toHaveTextContent('Source quote')
   await act(async () => invalidateStudyReviews(scope.workspace))
   expect(screen.getByRole('dialog', { name: 'Source message' })).toHaveTextContent('Source quote')
+  expect(screen.getByText('Hidden answer')).toBeVisible()
   allowed = false
   act(() => invalidateStudyReviews(scope.workspace))
   expect(await screen.findByText('This review is unavailable.')).toBeVisible()
   expect(screen.queryByText(metadata.title)).toBeNull()
   expect(screen.queryByText('Checked content')).toBeNull()
   expect(screen.queryByText('Source quote')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Export Markdown' })).toBeNull()
 
   allowed = true
   act(() => invalidateStudyReviews(scope.workspace))
   expect(await screen.findByText('Checked content')).toBeVisible()
   expect(screen.queryByRole('dialog', { name: 'Source message' })).toBeNull()
   expect(screen.queryByText('Source quote')).toBeNull()
+  expect(screen.queryByText('Hidden answer')).toBeNull()
   fireEvent.click(screen.getAllByRole('button', { name: 'Open source message 12' })[0])
   expect(screen.getByRole('dialog', { name: 'Source message' })).toHaveTextContent('Source quote')
 })
@@ -185,12 +198,12 @@ it('discards a selected citation when access is being checked or a different rev
   const nextTarget = { id: metadata.id, revision: 3 }
   fetch.mockImplementation(async input => {
     const revision = Number(new URL(String(input), window.location.origin).searchParams.get('revision'))
-    return Response.json({ ...metadata, revision, branch_id: revision + 40, source_revision: String(revision).repeat(64), result: {
+    return Response.json(custodyResponse('available', { ...metadata, revision, branch_id: revision + 40, source_revision: String(revision).repeat(64), result: {
       recap: [{ text: 'Checked content ' + revision, citations: [{ message_id: 12, quote: 'Quote from revision ' + revision }] }],
       worked_example: { text: 'Example', citations: [] },
       questions: [],
       checks: [],
-    } })
+    } }, revision))
   })
   window.history.replaceState(null, '', reviewHref(oldTarget, scope.workspace))
   const rendered = render(<StudyReviewResultPage scope={scope} target={oldTarget} workspace={scope.workspace} />)
@@ -214,4 +227,107 @@ it('discards a selected citation when access is being checked or a different rev
   expect(url.pathname).toBe('/chat/' + sessionId)
   expect(url.searchParams.get('dt_workspace')).toBe(scope.workspace)
   expect(url.searchParams.get('branch')).toBe('43')
+})
+
+it('closes protected controls and fences a delayed blob when custody changes', async () => {
+  let state = 'available'
+  let releaseBlob!: (blob: Blob) => void
+  const blob = vi.fn(() => new Promise<Blob>(resolve => { releaseBlob = resolve }))
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+  let exportSignal: AbortSignal | null | undefined
+  fetch.mockImplementation(async (input, init) => {
+    if (String(input).includes('/download?')) {
+      exportSignal = init?.signal
+      const response = new Response()
+      response.blob = blob
+      return response
+    }
+    return Response.json(custodyResponse(state, state === 'available' ? { ...metadata, result: checkedResult } : null))
+  })
+  window.history.replaceState(null, '', reviewHref(target, scope.workspace))
+  const local = JSON.stringify(localStorage)
+  try {
+    render(<StudyReviewResultPage scope={scope} target={target} workspace={scope.workspace} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Export Markdown' }))
+    await act(async () => {})
+    expect(blob).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Show answer' }))
+    expect(screen.getByText('Hidden answer')).toBeVisible()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Open source message 12' })[0])
+    expect(screen.getByRole('dialog')).toHaveTextContent('Source quote')
+
+    state = 'source_withdrawn'
+    act(() => invalidateStudyReviews(scope.workspace))
+    expect(await screen.findByText(/The source changed or was removed/)).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Study review' })).toBeVisible()
+    expect(screen.getByText('Revision 2')).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    for (const text of [metadata.title, 'Checked content', 'Hidden answer', 'Source quote']) {
+      expect(screen.queryByText(text)).toBeNull()
+    }
+    expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual(['Back to Inbox'])
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(exportSignal?.aborted).toBe(true)
+
+    state = 'available'
+    act(() => invalidateStudyReviews(scope.workspace))
+    expect(await screen.findByText('Checked content')).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText('Hidden answer')).toBeNull()
+    await act(async () => releaseBlob(new Blob(['old protected bytes'])))
+    expect(click).not.toHaveBeenCalled()
+
+    state = 'expired_cleanup_pending'
+    act(() => invalidateStudyReviews(scope.workspace))
+    expect(await screen.findByText(/AVEN is still clearing its stored copy/)).toBeVisible()
+    state = 'expired_removed'
+    act(() => invalidateStudyReviews(scope.workspace))
+    expect(await screen.findByText(/AVEN removed the saved content from its active review store/)).toBeVisible()
+    expect(screen.getByText('Manage downloaded copies where you saved them.')).toBeVisible()
+    expect(screen.queryByText('Checked content')).toBeNull()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(JSON.stringify(localStorage)).toBe(local)
+    expect(sessionStorage.length).toBe(0)
+  } finally {
+    click.mockRestore()
+  }
+})
+
+it('ignores a delayed response from the previous revision', async () => {
+  let releaseRead!: (value: Response) => void
+  let delayedSignal: AbortSignal | null | undefined
+  fetch.mockImplementation(async (input, init) => {
+    const revision = Number(new URL(String(input), window.location.origin).searchParams.get('revision'))
+    if (revision === 2) {
+      delayedSignal = init?.signal
+      return new Promise<Response>(resolve => { releaseRead = resolve })
+    }
+    return Response.json(custodyResponse('expired_removed', null, revision))
+  })
+  const next = { ...target, revision: 3 }
+  window.history.replaceState(null, '', reviewHref(target, scope.workspace))
+  const result = render(<StudyReviewResultPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(delayedSignal?.aborted).toBe(false)
+  window.history.replaceState(null, '', reviewHref(next, scope.workspace))
+  result.rerender(<StudyReviewResultPage scope={scope} target={next} workspace={scope.workspace} />)
+  expect(await screen.findByText('Revision 3')).toBeVisible()
+  expect(delayedSignal?.aborted).toBe(true)
+  await act(async () => releaseRead(Response.json(custodyResponse('available', { ...metadata, result: checkedResult }))))
+  expect(screen.getByText('Revision 3')).toBeVisible()
+  expect(screen.queryByText('Checked content')).toBeNull()
+})
+
+it.each([
+  { ...custodyResponse('source_withdrawn', null), revision: 3 },
+  { ...custodyResponse('source_withdrawn', null), id: 'somewhere-else' },
+  custodyResponse('invented_status', null),
+  custodyResponse('expired_removed', { ...metadata, result: checkedResult }),
+  custodyResponse('available', null),
+  custodyResponse('available', { ...metadata, revision: 3, result: checkedResult }),
+  custodyResponse('available', { ...metadata, status: 'withdrawn', result: null }),
+  { ...custodyResponse('source_withdrawn', null), custody: { state: 'source_withdrawn', expires_at: '1700604800' } },
+  { ...custodyResponse('source_withdrawn', null), title: 'Private extra field' },
+])('rejects misplaced or malformed custody data (%#)', async payload => {
+  fetch.mockResolvedValue(Response.json(payload))
+  await expect(readStudyReview(scope.workspace, target, new AbortController().signal)).rejects.toThrow()
 })

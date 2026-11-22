@@ -89,6 +89,20 @@ class _OwnerAction(_Request):
     command_id: UUID | None = None
 
 
+class StudyReviewCustody(BaseModel):
+    state: Literal["available", "source_withdrawn", "expired_cleanup_pending", "expired_removed"]
+    expires_at: Annotated[
+        float, Field(allow_inf_nan=False, description="Stored Unix time in seconds.")
+    ]
+
+
+class StudyReviewCustodyDetail(BaseModel):
+    id: UUID
+    revision: int
+    custody: StudyReviewCustody
+    review: dict[str, object] | None
+
+
 def _private(response: Response) -> None:
     response.headers.update(_CACHE_HEADERS)
 
@@ -416,15 +430,62 @@ def _get(service, proof, review_id, revision):
     return record
 
 
-@router.get("/{review_id}", dependencies=[Depends(_private)])
+async def _exact_detail(service, proof, review_id, revision, *, include_custody=False):
+    ledger = service.ledger()
+    target = (proof.principal_id, proof.workspace_id, str(review_id), revision)
+    record = ledger.get(*target)
+    current = None
+    if record is not None:
+        current = await service.projection_source(record)
+        with service.actor(proof):
+            pass
+    elif not include_custody:
+        raise StudyReviewNotFound()
+
+    # Source resolution can outlast the stored deadline and even the cleanup sweep.
+    retention = ledger.retention(*target)
+    if retention is None:
+        raise StudyReviewNotFound()
+    review = None
+    if retention.state == "live":
+        if record is None:
+            raise StudyReviewNotFound()
+        if not include_custody:
+            return service.project_record(record, current, detail=True)
+        state = "available" if current is not None else "source_withdrawn"
+        if current is not None:
+            review = service.project_record(record, current, detail=True)
+    else:
+        if not include_custody:
+            raise StudyReviewNotFound()
+        state = retention.state
+
+    return {
+        "id": target[2],
+        "revision": revision,
+        "custody": {"state": state, "expires_at": retention.expires_at},
+        "review": review,
+    }
+
+
+@router.get(
+    "/{review_id}",
+    dependencies=[Depends(_private)],
+    responses={200: {"model": StudyReviewCustodyDetail | dict[str, object]}},
+)
 async def detail(
     request: Request,
     review_id: UUID,
     revision: Annotated[int, Query(ge=1)],
+    include_custody: Annotated[
+        bool, Query(description="Return the exact review and its private custody status.")
+    ] = False,
     payload=Depends(require_auth),
 ):
     with _actor(request, payload) as (service, proof, _, _):
-        return await service.project(_get(service, proof, review_id, revision), detail=True)
+        return await _exact_detail(
+            service, proof, review_id, revision, include_custody=include_custody
+        )
 
 
 @router.post("/{review_id}/action", dependencies=[Depends(_private)])
@@ -497,7 +558,7 @@ async def download(
     payload=Depends(require_auth),
 ):
     with _actor(request, payload) as (service, proof, _, _):
-        reviewed = await service.project(_get(service, proof, review_id, revision), detail=True)
+        reviewed = await _exact_detail(service, proof, review_id, revision)
         result = reviewed["result"]
         if not result:
             raise StudyReviewNotFound()

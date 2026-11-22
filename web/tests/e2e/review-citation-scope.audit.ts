@@ -20,7 +20,7 @@ const result = {
   result: {
     recap: [{ text: recap, citations: [{ message_id: 12, quote }] }],
     worked_example: { text: 'A checked example', citations: [] },
-    questions: [],
+    questions: [{ question: 'How do leaves use light?', answer: 'A private answer.', citations: [] }],
     checks: [{ criterion: 'Cite the source', status: 'met', detail: 'Checked' }],
   },
 }
@@ -30,11 +30,11 @@ for (const [device, width, height] of [
   ['tablet', 820, 1180],
   ['phone', 360, 740],
 ] as const) {
-  test('closes withdrawn citations until explicitly reopened on ' + device, async ({ page, baseURL }) => {
+  test('rechecks private review custody on ' + device, async ({ page, baseURL }, info) => {
     test.setTimeout(150_000)
     if (!baseURL) throw new Error('The audit requires the AVEN frontend URL')
     const origin = new URL(baseURL).origin
-    let withdrawn = false
+    let state = 'available'
     await page.setViewportSize({ width, height })
     await page.addInitScript(() => {
       localStorage.setItem('deeptutor-language', 'en')
@@ -50,12 +50,14 @@ for (const [device, width, height] of [
         return route.fulfill({ json: { enabled: true, can_prepare: true } })
       }
       if (url.pathname === '/api/study-reviews/' + reviewId) {
-        if (url.searchParams.get('dt_workspace') !== workspace || url.searchParams.get('revision') !== String(revision)) {
+        if (url.searchParams.get('dt_workspace') !== workspace || url.searchParams.get('revision') !== String(revision) ||
+            url.searchParams.get('include_custody') !== 'true') {
           return route.fulfill({ status: 404, json: { detail: 'Not found' } })
         }
-        return route.fulfill({ json: withdrawn
-          ? { ...result, status: 'withdrawn', source_title: '', source_revision: null, result: null }
-          : result })
+        return route.fulfill({ json: {
+          id: reviewId, revision, custody: { state, expires_at: 1700604800 },
+          review: state === 'available' ? result : null,
+        } })
       }
       if (url.pathname === '/api/sessions') return route.fulfill({ json: { sessions: [], total: 0 } })
       return route.fulfill({ json: { workspaces: [], courses: [], sessions: [], items: [], capabilities: [] } })
@@ -66,17 +68,23 @@ for (const [device, width, height] of [
     await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 100_000 })
     const openCitation = page.getByRole('button', { name: 'Open source message 12', exact: true })
     const dialog = page.getByRole('dialog', { name: 'Source message', exact: true })
+    await expect(page.getByText(/^Saved review expires/)).toBeVisible({ timeout: 35_000 })
+    await page.getByRole('button', { name: 'Show answer', exact: true }).click()
+    await expect(page.getByText('A private answer.', { exact: true })).toBeVisible()
     await openCitation.click({ timeout: 35_000 })
     await expect(dialog).toContainText(quote)
 
-    withdrawn = true
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await expect(page.getByText('The source is no longer available.', { exact: true })).toBeVisible()
+    const recheck = () => page.evaluate(value =>
+      window.dispatchEvent(new CustomEvent('deeptutor:study-reviews-changed', { detail: value })), workspace)
+    state = 'source_withdrawn'
+    await recheck()
+    await expect(page.getByText(/The source changed or was removed/)).toBeVisible()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByText(quote, { exact: true })).toHaveCount(0)
+    await expect(page.getByText('A private answer.', { exact: true })).toHaveCount(0)
 
-    withdrawn = false
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    state = 'available'
+    await recheck()
     await expect(page.getByText(recap)).toBeVisible()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByText(quote, { exact: true })).toHaveCount(0)
@@ -91,5 +99,40 @@ for (const [device, width, height] of [
     const box = await dialog.boundingBox()
     expect(box?.x).toBeGreaterThanOrEqual(0)
     expect((box?.x ?? width) + (box?.width ?? width)).toBeLessThanOrEqual(width)
+
+    const inbox = page.getByRole('link', { name: 'Back to Inbox', exact: true })
+    const feature = page.locator('[data-feature-page]').filter({ has: inbox })
+    for (const [status, text] of [
+      ['expired_cleanup_pending', 'Review expired. AVEN is still clearing its stored copy.'],
+      ['expired_removed', 'AVEN removed the saved content from its active review store.'],
+    ]) {
+      state = status
+      await recheck()
+      const notice = feature.getByRole('status').filter({ hasText: text })
+      await expect(notice).toBeVisible()
+      const noticeBox = (await notice.boundingBox())!
+      expect(noticeBox.x).toBeGreaterThanOrEqual(0)
+      expect(noticeBox.x + noticeBox.width).toBeLessThanOrEqual(width)
+      await expect(feature.getByRole('heading', { name: 'Study review', exact: true })).toBeVisible()
+      await expect(feature.getByText('Revision 2', { exact: true })).toBeVisible()
+      await expect(feature.getByText('Manage downloaded copies where you saved them.')).toBeVisible()
+      for (const privateText of [result.title, result.source_title, recap, quote, 'A private answer.']) {
+        await expect(feature.getByText(privateText, { exact: true })).toHaveCount(0)
+      }
+      await expect(dialog).toHaveCount(0)
+      await expect(feature.getByRole('button')).toHaveCount(0)
+      await expect(feature.getByRole('link')).toHaveCount(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      expect(await feature.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(width)
+      await page.screenshot({ path: info.outputPath(status + '.png'), animations: 'disabled',
+        style: 'nextjs-portal { display: none !important }' })
+    }
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    for (let i = 0; i < 35 && !(await inbox.evaluate(element => element === document.activeElement)); i++) {
+      await page.keyboard.press('Tab')
+    }
+    await expect(inbox).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(origin + '/responsibilities?view=inbox&filter=results&dt_workspace=' + workspace)
   })
 }

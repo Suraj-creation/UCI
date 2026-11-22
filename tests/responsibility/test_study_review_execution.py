@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 import json
 import re
+import sqlite3
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -253,6 +254,13 @@ async def test_native_review_checks_numbered_passages_before_publishing(
         assert projected["source_label"] == source["source_label"]
         assert projected["source_href"] == "/learning/practice?dt_workspace=&question=42"
         assert len(projected["result"]["questions"]) == 1
+        async with _custody_client(service, monkeypatch) as client:
+            exact = await client.get(_custody_path(review))
+            assert exact.status_code == 200
+            assert exact.json() == {**_custody_proof(review, "available"), "review": projected}
+            download = await client.get(f"/api/study-reviews/{review['id']}/download?revision=1")
+            assert download.status_code == 200
+            assert "Source passage 1: Chlorophyll absorbs light." in download.text
 
 
 async def test_revocation_during_verification_prevents_publication(execution):
@@ -383,7 +391,7 @@ def _review_app(service, monkeypatch):
         "_capture",
         lambda request, _: SimpleNamespace(
             principal_id=request.headers["X-Fixture-Actor"],
-            workspace_id="",
+            workspace_id=request.headers.get("X-Fixture-Workspace", ""),
         ),
     )
     app = FastAPI()
@@ -508,3 +516,226 @@ async def test_authorized_download_preserves_literal_source_and_review_text(
         source["digest"] = "d" * 64
         withdrawn = await client.get(path)
         assert withdrawn.status_code == 404 and quote not in withdrawn.text
+
+
+def _publish_custody_fixture(ledger):
+    record = ledger.claim({("adult", "")})
+    result = {**_draft(), "checks": []}
+    assert ledger.finish(record["id"], record["revision"], record["lease_id"],
+                         state="ready", result=result)
+    return result
+
+
+def _custody_client(service, monkeypatch):
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=_review_app(service, monkeypatch)),
+        base_url="http://test",
+        headers={"X-Fixture-Actor": "adult"},
+    )
+
+
+def _custody_path(review, revision=1):
+    return f"/api/study-reviews/{review['id']}?revision={revision}&include_custody=true"
+
+
+def _custody_proof(review, state, revision=1):
+    return {
+        "id": review["id"],
+        "revision": revision,
+        "custody": {"state": state, "expires_at": review["expires_at"]},
+        "review": None,
+    }
+
+
+async def test_exact_custody_keeps_admission_deadline_through_revision_and_cleanup(
+    execution, monkeypatch
+):
+    from deeptutor.services.responsibility import study_review_ledger
+
+    service, ledger, review, _, profile_path, profile = execution
+    clock = SimpleNamespace(now=review["created_at"])
+    monkeypatch.setattr(ledger, "_clock", lambda: clock.now)
+    result = _publish_custody_fixture(ledger)
+    action = ledger.action(
+        "adult",
+        "",
+        review["id"],
+        1,
+        "request_changes",
+        note="Private change request",
+        command_id=str(uuid4()),
+    )
+    assert action["revision"] == 2
+    _publish_custody_fixture(ledger)
+    profile_path.write_text(json.dumps({**profile, "retention_days": 2}), encoding="utf-8")
+    path = _custody_path(review)
+    legacy = path.split("&")[0]
+    download = legacy.replace("?revision", "/download?revision")
+    clock.now = review["expires_at"] - 0.001
+    async with _custody_client(service, monkeypatch) as client:
+        for revision in (1, 2):
+            live_path = _custody_path(review, revision)
+            plain = await client.get(live_path.split("&")[0])
+            live = await client.get(live_path)
+            assert live.status_code == plain.status_code == 200
+            assert live.headers["Cache-Control"] == "private, no-store"
+            assert live.json() == {
+                **_custody_proof(review, "available", revision),
+                "review": plain.json(),
+            }
+            assert plain.json()["result"] == result
+            assert plain.json()["latest_revision"] == 2
+        assert (await client.get(download)).status_code == 200
+
+        async def no_source(*args, **kwargs):
+            pytest.fail("Expired reads must not look up a source")
+
+        monkeypatch.setattr(service, "source", no_source)
+        clock.now = review["expires_at"]
+        miss = await client.get(_custody_path({"id": str(uuid4())}))
+        for denied in (
+            legacy,
+            download,
+            f"/api/study-reviews/commands/{'7e2dfbbc-94da-4ce9-8d5b-824b8241326c'}",
+        ):
+            response = await client.get(denied)
+            assert response.status_code == miss.status_code == 404
+            assert response.headers["Cache-Control"] == "private, no-store"
+            assert "Chlorophyll" not in response.text
+        assert (await client.get("/api/study-reviews?ready_only=true")).json() == {"items": []}
+        assert (await client.get("/api/study-reviews/commands")).json() == {"items": []}
+        assert (await client.get(path)).json() == _custody_proof(review, "expired_cleanup_pending")
+
+        monkeypatch.setattr(study_review_ledger, "_RETIRE_BATCH", 1)
+        assert ledger.retire_expired() == 2  # shared parent and first revision
+        for revision in (1, 2):
+            assert (await client.get(_custody_path(review, revision))).json() == _custody_proof(
+                review, "expired_cleanup_pending", revision
+            )
+        assert ledger.retire_expired() == 1
+        assert ledger.retire_expired() == 0
+        reopened = study_review_ledger.StudyReviewLedger(ledger.path, clock=lambda: clock.now)
+        monkeypatch.setattr(service.owner, "study_review_ledger", lambda: reopened)
+        for revision in (1, 2):
+            removed = await client.get(_custody_path(review, revision))
+            assert removed.headers["Cache-Control"] == "private, no-store"
+            assert removed.json() == _custody_proof(review, "expired_removed", revision)
+        assert (await client.get(legacy)).status_code == 404
+        assert (await client.get(download)).status_code == 404
+        with closing(sqlite3.connect(ledger.path)) as raw:
+            assert raw.execute(
+                "SELECT expires_at, title, session_id, source, criteria, model "
+                "FROM study_review_items WHERE id=?",
+                (review["id"],),
+            ).fetchone() == (review["expires_at"], "", "", "{}", "[]", "{}")
+            assert (
+                raw.execute(
+                    "SELECT note, reason, draft, result FROM study_review_revisions WHERE id=?",
+                    (review["id"],),
+                ).fetchall()
+                == [("", "", None, None)] * 2
+            )
+
+
+@pytest.mark.parametrize("mode", ["custody", "legacy", "download"])
+async def test_exact_read_rechecks_expiry_after_awaited_source(execution, monkeypatch, mode):
+    service, ledger, review, source, _, _ = execution
+    _publish_custody_fixture(ledger)
+    clock = SimpleNamespace(now=review["expires_at"] - 1)
+    monkeypatch.setattr(ledger, "_clock", lambda: clock.now)
+    checking, release = asyncio.Event(), asyncio.Event()
+
+    async def read_source(*args, **kwargs):
+        checking.set()
+        await release.wait()
+        return source
+
+    monkeypatch.setattr(service, "source", read_source)
+    path = _custody_path(review)
+    if mode != "custody":
+        path = path.split("&")[0]
+    if mode == "download":
+        path = path.replace("?revision", "/download?revision")
+    async with _custody_client(service, monkeypatch) as client:
+        pending = asyncio.create_task(client.get(path))
+        await asyncio.wait_for(checking.wait(), timeout=5)
+        clock.now = review["expires_at"]
+        release.set()
+        response = await pending
+        assert response.headers["Cache-Control"] == "private, no-store"
+        assert "Chlorophyll" not in response.text
+        if mode == "custody":
+            assert response.status_code == 200
+            assert response.json() == _custody_proof(review, "expired_cleanup_pending")
+        else:
+            assert response.status_code == 404
+            assert response.json() == {"detail": "This review is unavailable."}
+
+
+async def test_custody_distinguishes_confirmed_withdrawal_and_conceals_denials(
+    execution, monkeypatch
+):
+    from deeptutor.app.study_review_source import StudySourceUnavailable
+
+    service, ledger, review, source, profile_path, profile = execution
+    _publish_custody_fixture(ledger)
+    member = profile["members"][0]
+    profile_path.write_text(
+        json.dumps({**profile, "members": [member, {**member, "account_id": "other"}]}),
+        encoding="utf-8",
+    )
+    path = _custody_path(review)
+    async with _custody_client(service, monkeypatch) as client:
+        miss = await client.get(_custody_path({"id": str(uuid4())}))
+        assert miss.status_code == 404
+        for response in (
+            await client.get(_custody_path(review, 2)),
+            await client.get(_custody_path(review, 2**63)),
+            await client.get(path, headers={"X-Fixture-Actor": "other"}),
+            await client.get(path, headers={"X-Fixture-Workspace": "foreign"}),
+        ):
+            assert response.status_code == miss.status_code
+            assert response.json() == miss.json()
+            assert response.headers["Cache-Control"] == "private, no-store"
+        missing_revision = await client.get(path.split("?")[0], params={"include_custody": "true"})
+        assert missing_revision.status_code == 422 and "custody" not in missing_revision.json()
+
+        source["digest"] = "d" * 64
+        drift = await client.get(path)
+        assert drift.json() == _custody_proof(review, "source_withdrawn")
+        legacy = await client.get(path.split("&")[0])
+        assert legacy.json()["status"] == "withdrawn"
+        assert legacy.json()["title"] == review["title"]
+        assert legacy.json()["result"] is None
+
+        async def withdrawn(*args, **kwargs):
+            raise StudySourceUnavailable("withdrawn")
+
+        monkeypatch.setattr(service, "source", withdrawn)
+        assert (await client.get(path)).json() == drift.json()
+
+        async def unavailable(*args, **kwargs):
+            raise StudySourceUnavailable("unavailable")
+
+        monkeypatch.setattr(service, "source", unavailable)
+        neutral = await client.get(path)
+        assert neutral.status_code == miss.status_code
+        assert neutral.json() == miss.json()
+
+        source["digest"] = "c" * 64
+        checking, release = asyncio.Event(), asyncio.Event()
+
+        async def read_source(*args, **kwargs):
+            checking.set()
+            await release.wait()
+            return source
+
+        monkeypatch.setattr(service, "source", read_source)
+        pending = asyncio.create_task(client.get(path))
+        await asyncio.wait_for(checking.wait(), timeout=5)
+        profile_path.write_text(json.dumps({**profile, "members": []}), encoding="utf-8")
+        release.set()
+        for response in (await pending, await client.get(path)):
+            assert response.status_code == miss.status_code
+            assert response.json() == miss.json()
+            assert response.headers["Cache-Control"] == "private, no-store"

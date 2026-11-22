@@ -34,7 +34,7 @@ export function invalidateStudyReviews(workspace: string) {
 export type StudyReviewRead<T> = { kind: 'loading' | 'unavailable' | 'error' } | { kind: 'ready'; data: T }
 const loading = { kind: 'loading' } as const
 
-export function useStudyReviewRead<T>(scope: ReviewScope | null, resource: string | null, read: (signal: AbortSignal) => Promise<T>, pollMs = 0) {
+export function useStudyReviewRead<T>(scope: ReviewScope | null, resource: string | null, read: (signal: AbortSignal) => Promise<T>, pollMs = 0, onRead?: (view: StudyReviewRead<T>) => void) {
   const [attempt, setAttempt] = useState(0)
   const key = scope && resource ? JSON.stringify([scope.principal, scope.workspace, resource, attempt]) : null
   const [received, setReceived] = useState<{ key: string; view: StudyReviewRead<T> } | null>(null)
@@ -54,12 +54,16 @@ export function useStudyReviewRead<T>(scope: ReviewScope | null, resource: strin
       request = controller
       const timeout = setTimeout(() => controller.abort(new DOMException('Request timed out', 'TimeoutError')), 10_000)
       const current = () => controller === request && !document.hidden && isReviewScopeCurrent(scope!)
+      const receive = (view: StudyReviewRead<T>) => {
+        onRead?.(view)
+        setReceived({ key: key!, view })
+      }
       void read(controller.signal).then(
         data => {
-          if (current() && !controller.signal.aborted) setReceived({ key: key!, view: { kind: 'ready', data } })
+          if (current() && !controller.signal.aborted) receive({ kind: 'ready', data })
         },
         error => {
-          if (current()) setReceived({ key: key!, view: { kind: studyReviewDenied(error) ? 'unavailable' : 'error' } })
+          if (current()) receive({ kind: studyReviewDenied(error) ? 'unavailable' : 'error' })
         },
       ).finally(() => {
         clearTimeout(timeout)
@@ -85,7 +89,7 @@ export function useStudyReviewRead<T>(scope: ReviewScope | null, resource: strin
       window.removeEventListener('focus', onVisibility)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [key, pollMs, read, scope])
+  }, [key, onRead, pollMs, read, scope])
 
   return { view: key !== null && received?.key === key ? received.view : loading, refresh }
 }
