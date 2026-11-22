@@ -21,7 +21,7 @@ The product decisions come from the [Coworker spec](coworker-product-and-ux-spec
 | ✓ Done | Study Suggestions visible list, exact links, settings, snooze, dismissal and correction | Scoped adult pilot. Packaged Windows desktop and phone-sized journeys. [Step 2b](#step-2a-and-2b--study-suggestions) |
 | Pending | Study Suggestions Linux and human measurement | Run packaged Linux and collect consented labels, relevance, timing and learning outcomes. [Step 2 acceptance](#step-2a-and-2b--study-suggestions) |
 | ✓ Done | Prepare a review for later from Study Suggestions | Exact Mastery and Practice pins qualified in packaged Windows and Linux browsers. [Step 2c](#step-2c--prepare-a-review-for-later) |
-| Pending | Guided review and later unaided check | Start from the exact saved private review. [Guided review](#step-2c--guided-review-and-later-check) |
+| ✓ Done | Guided review and later unaided check | Exact saved revisions in the adult pilot. Packaged Windows and Linux browser evidence. [Guided review](#step-2c--guided-review-and-later-check) |
 | Pending | Additional offer sources | Each needs its own evidence and acceptance. [Milestone 2c](recommended-capability-roadmap.md#2c-prepare-for-later-offers-and-more-signals) |
 | Pending | Contextual research, checked office exports, qualified CLI hosts and wider cohorts | See the individual roadmap gates and owner decisions. [Roadmap](recommended-capability-roadmap.md#recommended-order-and-why-it-changed) |
 | Pending | Eight deferred Paper artboards | [Remaining designs](#deferred-paper-artboards) |
@@ -160,6 +160,12 @@ The private review owner matches account, workspace and revision and rechecks th
 1. Add the owner state and scoped API. Prove the delay, no pre-submission cues, replay, upgrades from existing review stores, and withdrawal.
 2. Add the responsive review flow to the result and Continue. Prove keyboard focus and the separate question-only check surface.
 3. Run the packaged phone and fresh desktop scenarios on Windows and Linux with a controlled clock and the real review owner. Record the exact tested commit.
+
+**Windows qualification.** Release `e1fada9deff9ff403896c026948590c523920091` passed `python scripts/verify_responsibility_slice.py --phase offer-review-browser` on Windows 11 with 64-bit CPython 3.12.10 and SQLite 3.53.1. In standalone build `jESftTQHrUyZ4H_4nLLvD`, a 360 × 640 phone-sized browser answered a guided question with help. An independently signed-in 1280 × 800 desktop resumed the exact revision and scheduled a check. The clock advanced only for the owned fixture account and workspace. The early submission was refused. The phone submitted the later question without a reference, hint or Coworker control on screen. The desktop reopened the saved response. An exact retry returned the same response, and source withdrawal withheld it. Playwright recorded one pass with zero skips, failures or flakiness.
+
+**Linux qualification.** The same release and command passed in standalone build `0Ehifu5b_YmxSHhvvLaYX` on Debian 13.7 with writable ext4, 64-bit CPython 3.12.16, SQLite 3.53.1, Node 22.23.4 and Chromium 156.0.8078.79. The same phone-sized and desktop journey passed with zero skips, failures or flakiness. On both platforms, the fixture recorded one draft and one verification for each of the two saved reviews. It recorded zero ordinary chat turns and zero outbound attempts. The audit compared native Mastery and Practice records before and after guidance and recall.
+
+**Focused checks.** Linux passed all 29 guided-review and SQLite ledger tests, including migration from schema 1 and source revocation during a request. All six Continue tests passed on Linux. Windows passed 104 frontend access and guided-review tests, including closing an open Coworker panel when guidance starts. TypeScript, architecture, locale parity and generated API contract checks passed.
 
 ### Later milestones
 
