@@ -678,8 +678,7 @@ function ResponsibilitiesHome({ auth, workspace, inbox, filter }: { auth: AuthSt
     )
   if (studyReviewScope) return <StudyReviewInboxPage scope={studyReviewScope} filter={filter === 'reconciliation' ? 'commands' : 'ready'}
     showOffers={showOffers} />
-  if (showOffers) return <LearningOffersPage key={JSON.stringify([workspace, scope?.principal])} workspace={workspace} controller={offers}
-    reviewScope={scope} canPrepareReview={studyReviewScope?.canPrepare === true} />
+  if (showOffers) return <LearningOffersPage key={JSON.stringify([workspace, scope?.principal])} workspace={workspace} controller={offers} />
   return (
     <FeaturePage>
       <PageHeader title={t('responsibilities.title')} />
