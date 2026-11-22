@@ -6,6 +6,7 @@ import {
   masteryPathIdOf,
   readingWorkspaceIdOf,
   sessionRoute,
+  sessionSearchRoute,
 } from "../lib/mastery-session";
 import type { SessionSummary } from "../lib/session-api";
 import { workspaceActionNeedsConfiguration } from "../lib/workspace-mode";
@@ -126,4 +127,31 @@ test("reading session ids survive URL encoding and trailing path noise", () => {
 test("only reading URLs are read as reading conversations", () => {
   assert.equal(readingSessionIdFromPath("/chat/abc"), null);
   assert.equal(readingSessionIdFromPath("/learning/mastery/p1/sessions/abc"), null);
+});
+
+test("a Chat history match opens the exact message in its originating workspace", () => {
+  const match = {
+    ...session({ workspace_id: "stale-preference" }),
+    content_workspace_id: "",
+    match_excerpt: "An earlier explanation",
+    match_role: "assistant" as const,
+    match_message_id: 42,
+  };
+
+  assert.equal(sessionSearchRoute(match), "/chat/session-1?dt_workspace=&message=42");
+  assert.equal(sessionSearchRoute({ ...match, content_workspace_id: "chemistry" }),
+    "/chat/session-1?dt_workspace=chemistry&message=42");
+  assert.equal(sessionSearchRoute({ ...match, match_message_id: "remote-ref" }), sessionRoute(match));
+  assert.equal(sessionSearchRoute({ ...match, match_message_id: null }), sessionRoute(match));
+});
+
+test("a Reading match keeps its native destination", () => {
+  const match = {
+    ...session({ workspace_mode: "immersive_reading", reading_workspace_id: "doc-42" }),
+    match_excerpt: "An earlier explanation",
+    match_role: "user" as const,
+    match_message_id: 42,
+  };
+
+  assert.equal(sessionSearchRoute(match), sessionRoute(match));
 });

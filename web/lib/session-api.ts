@@ -243,6 +243,7 @@ export interface SessionSummary {
 }
 
 export interface SessionSearchResult extends SessionSummary {
+  content_workspace_name?: string;
   match_excerpt: string;
   match_role?: "user" | "assistant" | null;
   match_message_id?: number | string | null;
@@ -254,6 +255,7 @@ export interface SessionSearchPage {
   total: number;
   limit: number;
   offset: number;
+  unavailable_workspaces?: string[];
 }
 
 export interface ActiveTurnSummary {
@@ -384,25 +386,34 @@ export async function searchAllSessions(
   signal?: AbortSignal,
   options?: { allWorkspaces?: boolean },
 ): Promise<SessionSearchResult[]> {
+  const result = await searchSessionHistory(query, signal, options);
+  return result.sessions;
+}
+
+/** Collect matches and preserve workspace availability across pages. */
+export async function searchSessionHistory(
+  query: string,
+  signal?: AbortSignal,
+  options?: { allWorkspaces?: boolean },
+): Promise<{ sessions: SessionSearchResult[]; unavailableWorkspaces: string[] }> {
   const pageSize = 100;
   const sessions: SessionSearchResult[] = [];
   const seen = new Set<string>();
+  const unavailable = new Set<string>();
   for (let offset = 0; ; offset += pageSize) {
-    const page = await searchSessions(
-      query,
-      pageSize,
-      offset,
-      signal,
-      options,
-    );
+    const page = await searchSessions(query, pageSize, offset, signal, options);
+    for (const id of page.unavailable_workspaces ?? []) unavailable.add(id);
     for (const session of page.sessions) {
-      const key = `${sessionWorkspaceId(session)}:${session.session_id}`;
+      const key = JSON.stringify([sessionWorkspaceId(session), session.session_id]);
       if (seen.has(key)) continue;
       seen.add(key);
       sessions.push(session);
     }
-    if (sessions.length >= page.total || page.sessions.length < pageSize) {
-      return sessions;
+    if (offset + page.sessions.length >= page.total || page.sessions.length < pageSize) {
+      return {
+        sessions: sessions.filter((session) => !unavailable.has(sessionWorkspaceId(session))),
+        unavailableWorkspaces: Array.from(unavailable),
+      };
     }
   }
 }

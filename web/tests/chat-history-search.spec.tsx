@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import ChatHistorySection from "@/components/space/ChatHistorySection";
-import { searchAllSessions, updateSessionOrganization } from "@/lib/session-api";
+import { searchSessionHistory, updateSessionOrganization } from "@/lib/session-api";
+import { navigateTask } from "@/lib/workspace-scope";
 
-const searchMock = vi.mocked(searchAllSessions);
+const searchMock = vi.mocked(searchSessionHistory);
 
 const fixture = vi.hoisted(() => ({
   calls: [] as Array<{ query: string; signal?: AbortSignal }>,
@@ -21,7 +22,8 @@ vi.mock("@/context/AppShellContext", () => ({
     setActiveSessionId: vi.fn(),
   }),
 }));
-vi.mock("@/lib/workspace-scope", () => ({
+vi.mock("@/lib/workspace-scope", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/workspace-scope")>()),
   navigateTask: vi.fn(),
 }));
 vi.mock("@/lib/learning-api", () => ({
@@ -44,28 +46,7 @@ vi.mock("@/components/space/ArchivedConversations", () => ({
     <button onClick={() => onRestore("older")}>Unarchive</button>
   ),
 }));
-vi.mock("@/components/courses/OrganizedSessionList", () => ({
-  default: ({
-    sessions,
-  }: {
-    sessions: Array<{
-      session_id: string;
-      title: string;
-      match_excerpt?: string;
-    }>;
-  }) => (
-    <div>
-      {sessions.map((session) => (
-        <div key={session.session_id}>
-          <span>{session.title}</span>
-          {session.match_excerpt ? (
-            <span>{session.match_excerpt}</span>
-          ) : null}
-        </div>
-      ))}
-    </div>
-  ),
-}));
+vi.mock("@/lib/task-board-store", () => ({ useTaskBoard: () => ({ board: null }) }));
 vi.mock("@/lib/session-api", () => ({
   sessionWorkspaceId: (session?: { content_workspace_id?: string }) => session?.content_workspace_id ?? "",
   listAllSessions: vi.fn(async () => [
@@ -79,10 +60,10 @@ vi.mock("@/lib/session-api", () => ({
       last_message: "unrelated ending",
     },
   ]),
-  searchAllSessions: vi.fn(
+  searchSessionHistory: vi.fn(
     async (query: string, signal?: AbortSignal) => {
       fixture.calls.push({ query, signal });
-      return [
+      return { unavailableWorkspaces: [], sessions: [
         {
           id: "older",
           session_id: "older",
@@ -91,12 +72,14 @@ vi.mock("@/lib/session-api", () => ({
           updated_at: 2,
           message_count: 4,
           last_message: "unrelated ending",
-          match_excerpt: "Earlier transcript contains the term",
+          match_excerpt: "Earlier transcript explains Bayes",
+          content_workspace_id: "statistics",
+          content_workspace_name: "Statistics",
           match_role: "user",
           match_message_id: 7,
           match_created_at: 1,
         },
-      ];
+      ] };
     },
   ),
   updateSessionTitle: vi.fn(),
@@ -126,7 +109,10 @@ it("searches the full account history, then restores the unfiltered index", asyn
   });
 
   expect(fixture.calls.map((call) => call.query)).toEqual(["Bayes"]);
-  expect(screen.getByText("Earlier transcript contains the term")).toBeInTheDocument();
+  expect(screen.getByText("Bayes", { selector: "mark" })).toBeInTheDocument();
+  expect(screen.getByText("Statistics")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Older conversation/ }));
+  expect(navigateTask).toHaveBeenCalledWith("/chat/older?dt_workspace=statistics&message=7", expect.any(Function));
   expect(screen.getByText("Older conversation")).toBeInTheDocument();
   expect(screen.queryByText("Recent chat")).toBeNull();
 
@@ -196,15 +182,46 @@ it("restores an archived search match in its own workspace", async () => {
   render(<ChatHistorySection />);
   await act(async () => { await Promise.resolve(); });
   vi.useFakeTimers();
-  searchMock.mockResolvedValueOnce([{
+  searchMock.mockResolvedValueOnce({ unavailableWorkspaces: [], sessions: [{
     id: "older", session_id: "older", title: "Archived chat", created_at: 1, updated_at: 2,
     message_count: 4, last_message: "", content_workspace_id: "other-workspace",
     preferences: { archived: true }, match_excerpt: "Bayes", match_role: "user",
     match_message_id: 7, match_created_at: 1,
-  }]);
+  }] });
   fireEvent.change(screen.getByLabelText("Filter by archive status"), { target: { value: "archived" } });
   fireEvent.change(screen.getByPlaceholderText("Search chat history..."), { target: { value: "Bayes" } });
   await act(async () => { vi.advanceTimersByTime(300); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Unarchive" })); });
   expect(updateSessionOrganization).toHaveBeenCalledWith("older", { archived: false }, "other-workspace");
+});
+
+it("shows a partial search, opens the right same-ID workspace and retries the same query", async () => {
+  const match = {
+    id: "same", session_id: "same", title: "Intro to inference", created_at: 1, updated_at: 3,
+    message_count: 2, last_message: "", content_workspace_id: "math", content_workspace_name: "Math",
+    match_excerpt: "Bayes depends on this prior", match_role: "assistant" as const, match_message_id: 2,
+  };
+  searchMock.mockResolvedValueOnce({
+    unavailableWorkspaces: ["offline"],
+    sessions: [
+      match,
+      { ...match, title: "Revision notes", content_workspace_id: "study", content_workspace_name: "Study", match_message_id: 8 },
+    ],
+  });
+  render(<ChatHistorySection />);
+  await act(async () => { await Promise.resolve(); });
+  vi.useFakeTimers();
+  fireEvent.change(screen.getByPlaceholderText("Search chat history..."), { target: { value: "Bayes" } });
+  await act(async () => { vi.advanceTimersByTime(300); });
+
+  expect(screen.getByText("Some workspaces could not be loaded. Available content is shown.")).toBeInTheDocument();
+  expect(screen.getAllByText("Bayes", { selector: "mark" })).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: /Revision notes/ }));
+  expect(navigateTask).toHaveBeenCalledWith("/chat/same?dt_workspace=study&message=8", expect.any(Function));
+
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await act(async () => { vi.advanceTimersByTime(300); });
+  expect(searchMock).toHaveBeenLastCalledWith("Bayes", expect.any(AbortSignal), { allWorkspaces: true });
+  expect(screen.getByText("Older conversation")).toBeInTheDocument();
+  expect(screen.queryByText("Some workspaces could not be loaded. Available content is shown.")).toBeNull();
 });
