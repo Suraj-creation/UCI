@@ -19,7 +19,8 @@ Start with no new storage schema, provider dependency, auth exception or migrati
 - **✓ Done within scope** Native Chat History shows and opens matches with their source workspace, handles a partial workspace failure, and keeps the existing management controls. The cross-account, linked-surface and broader retrieval-quality requirements for A4 remain pending. [Session API contract](../../../backend/api-sessions.md#account-wide-conversation-search) · [History UI contract](../../../web/components-space.md#chat-history-search)
 - **✓ Done within scope** B1 offline reporting and synthetic rehearsal. The report accepts approved counts and keeps shadow, visible and holdout evidence separate. [Evidence design](STUDY_SUGGESTIONS_EVIDENCE.md)
 - **Pending** B1 cohort measurement. Packaged Windows and Linux evidence is recorded. Measurement needs an approved study period and consenting participants.
-- **Pending** The other 29 capability implementations remain in the build sequence. The current programme records UX, owner, dependencies and acceptance evidence for each.
+- **✓ Done within scope** G11 private Markdown reviews treat quoted and generated content as literal text. The authorized download, denied reads, and desktop, tablet and phone-sized renderer checks passed. [Source evidence export](SOURCE_EVIDENCE_EXPORT.md#verified-scope)
+- **Pending** Broader G11 source and action paths and the 28 later capabilities remain in the build sequence.
 - The parallel Study Suggestions work moved forward separately in work commit 7bb9cdd57. Its review-from-offer paths and generated contracts are outside this branch's edit set.
 
 ## Slice 01 · A4 conversation search

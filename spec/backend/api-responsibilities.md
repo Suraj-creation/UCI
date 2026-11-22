@@ -26,6 +26,11 @@ The offer brief requires current access to both pilots, an available offer at th
 
 An accepted learning review binds one Mastery objective or one Practice question to the digest of the exact source passages. Live native projections include `source_kind`, `source_label`, `source_href` and a null `session_id`. Numeric citation IDs identify passages in that pinned source. The worker and detail/download endpoints repeat the native source check independent of the due schedule. When the source is withdrawn, the result, link and citations are withheld. Chat reviews keep their existing message selection and five-question contract.
 
+The Markdown attachment keeps static section headings and the authorized
+revision number. The review title, result text, and exact citation quotes are
+literal fenced blocks. Saved prose and excerpts retain their wording and cannot
+define Markdown links, images, HTML, or new sections in the download.
+
 | Method | Path under `/api/responsibilities/v1` | Result |
 | --- | --- | --- |
 | GET | `/availability` | Current mode, scope/instance/epoch, read-only/expiry and reason; execution_supported is always false. |
