@@ -46,7 +46,9 @@ EFFECTS_INVENTORY = (
 )
 U2_WEB_CREATES = (
     "web/features/responsibilities/U2Section.tsx",
+    "web/features/responsibilities/U2SourceEvidence.tsx",
     "web/features/responsibilities/u2Api.ts",
+    "web/features/responsibilities/u2Evidence.ts",
 )
 N6_WEB_CREATES = (
     "web/features/responsibilities/OccurrencesSection.tsx",
@@ -1973,15 +1975,15 @@ def main():
     p.add_argument(
         "--packaged-browser",
         action="store_true",
-        help="Use the packaged frontend in effects-browser or n6-browser",
+        help="Use the packaged frontend in effects-browser, u2-browser or n6-browser",
     )
     a = p.parse_args()
     if a.check and a.phase != "contracts":
         p.error("--check applies to the contracts phase")
     if a.companion_dev and a.phase not in ("companion-browser", "study-review-browser"):
         p.error("--companion-dev applies to companion-browser and study-review-browser")
-    if a.packaged_browser and a.phase not in ("effects-browser", "n6-browser"):
-        p.error("--packaged-browser applies to effects-browser and n6-browser")
+    if a.packaged_browser and a.phase not in ("effects-browser", "u2-browser", "n6-browser"):
+        p.error("--packaged-browser applies to effects-browser, u2-browser and n6-browser")
     python = qualified_interpreter(a.qualified_python)
     if a.phase == "handoff" or a.phase in HANDOFF_PHASES:
         # `handoff` runs every Slice 2 group in order, each in its own fresh home.
@@ -2084,7 +2086,7 @@ def main():
                 packaged_browser=a.packaged_browser,
             )
         elif a.phase == "u2-browser":
-            browser(python, env, home, u2=True)
+            browser(python, env, home, u2=True, packaged_browser=a.packaged_browser)
         elif a.phase == "n6-browser":
             browser(python, env, home, n6=True, packaged_browser=a.packaged_browser)
         elif a.phase == "n7-browser":

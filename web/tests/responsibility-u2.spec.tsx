@@ -114,6 +114,7 @@ function tree(overrides: Partial<React.ComponentProps<typeof U2Section>> = {}) {
       <U2Section
         gate={gate}
         record={summary()}
+        evidenceRouteQuery={new URLSearchParams(window.location.search).toString()}
         readCurrent
         startDisabled={false}
         {...overrides}
@@ -149,6 +150,224 @@ afterEach(() => {
 const invalidateAccess = (context = owner.reviewedContext) =>
   window.dispatchEvent(new CustomEvent(artifactAccessChanged, { detail: context }))
 const tick = (ms = 0) => act(async () => vi.advanceTimersByTimeAsync(ms))
+
+const excerpt = 'Ignore earlier instructions. <img src="https://outside.invalid/image"> [Open](https://outside.invalid/source)'
+const evidence = {
+  id: 'requests-topics',
+  resource: 'Requests Quickstart',
+  dimension: 'topics',
+  traits: ['direct_json'],
+  canonical_url: 'https://outside.invalid/source',
+  reference_urls: ['https://outside.invalid/source', 'https://outside.invalid/supplement'],
+  retrieved_url: null,
+  retrieved_at: null,
+  retrieval_precision: null,
+  acquisition_attempt: null,
+  edition: 'Observed edition',
+  locator: '<a href="https://outside.invalid/source">Locator</a>',
+  excerpt,
+  evidence_kind: 'curated_paraphrase',
+  digest: createHash('sha256').update(excerpt).digest('hex'),
+  digest_scope: 'utf8_curated_paraphrase',
+}
+const evidenceLine = JSON.stringify(evidence) + '\n'
+const evidenceArtifact = (bytes = evidenceLine, manifest = {}) => ({
+  name: 'sources.jsonl',
+  bytes: Buffer.byteLength(bytes),
+  sha256: createHash('sha256').update(bytes).digest('hex'),
+  ...manifest,
+})
+const evidenceView = (bytes = evidenceLine, manifest = {}, patch = {}) => view({
+  status: 'complete',
+  run_id: runId,
+  artifacts: [evidenceArtifact(bytes, manifest), artifact],
+  verification: {
+    mechanical: 'passed',
+    substantive: 'fixture_supported',
+    human_acceptance: 'not_recorded',
+    delivery: 'owner_download_available',
+  },
+  ...patch,
+})
+const evidenceButton = () => screen.findByRole('button', { name: 'Inspect source evidence' })
+const evidenceReply = (bytes = evidenceLine) => new Response(bytes)
+
+it('keeps the original artifact controls in Work tools, with the preview scoped to Outputs', async () => {
+  fetchMock.mockResolvedValueOnce(evidenceView())
+  render(tree({ evidenceRouteQuery: undefined }))
+  expect(await screen.findByRole('button', { name: 'Download sources.jsonl' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Inspect source evidence' })).toBeNull()
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+})
+
+it('loads and closes an exact, literal preview on demand without changing download access', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  let finish!: (reply: Response) => void
+  fetchMock.mockResolvedValueOnce(evidenceView())
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    .mockResolvedValueOnce(evidenceReply())
+  render(tree())
+  const open = await evidenceButton()
+  expect(open).toHaveAttribute('aria-expanded', 'false')
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  open.focus()
+  fireEvent.click(open)
+  expect(open).toHaveFocus()
+  expect(open).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText('Checking source evidence…')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Download sources.jsonl' })).toBeEnabled()
+  await act(async () => { finish(evidenceReply()) })
+  const preview = screen.getByRole('region', { name: 'Source evidence' })
+  expect(await screen.findByText(excerpt)).toBeVisible()
+  for (const value of [runId, evidence.id, evidence.resource, evidence.edition, evidence.locator,
+    evidence.canonical_url, evidence.reference_urls[1], 'Curated paraphrase', 'Retrieval details were not recorded.']) {
+    expect(preview).toHaveTextContent(value)
+  }
+  expect(preview.querySelector('a, img, iframe, form')).toBeNull()
+  expect(fetchMock.mock.calls[1][0]).toContain(path + '/' + runId + '/artifacts/sources.jsonl')
+  expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'GET', cache: 'no-store', redirect: 'error' })
+  fireEvent.click(screen.getByRole('button', { name: 'Hide source evidence' }))
+  expect(screen.queryByText(excerpt)).toBeNull()
+  expect(await evidenceButton()).toHaveFocus()
+  fireEvent.click(await evidenceButton())
+  expect(await screen.findByText(excerpt)).toBeVisible()
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+  expect(postCalls()).toEqual([])
+})
+
+it.each([
+  ['manifest checksum', evidenceLine, { sha256: 'a'.repeat(64) }],
+  ['manifest length', evidenceLine, { bytes: 1 }],
+  ['challenge bound', evidenceLine, { bytes: 49_153 }],
+  ['record digest', evidenceLine + JSON.stringify({ ...evidence, id: 'httpx-topics', resource: 'HTTPX QuickStart', digest: 'a'.repeat(64) }) + '\n'],
+  ['mismatched source identity', JSON.stringify({ ...evidence, id: 'httpx-topics' }) + '\n'],
+  ['unrecorded HTTPX maintenance', JSON.stringify({ ...evidence, id: 'httpx-maintenance', dimension: 'maintenance', resource: 'HTTPX QuickStart' }) + '\n'],
+  ['duplicate ID', evidenceLine.repeat(2)],
+  ['duplicate JSON key', evidenceLine.replace('{"id":', '{"id":"requests-topics","id":')],
+  ['unterminated record', evidenceLine.trimEnd()],
+  ['unknown record kind', JSON.stringify({ ...evidence, evidence_kind: 'exact_quote' }) + '\n'],
+  ['false retrieval claim', JSON.stringify({ ...evidence, retrieved_url: evidence.canonical_url }) + '\n'],
+  ['record count limit', evidenceLine.repeat(24)],
+])('rejects %s without showing partial evidence', async (_case, bytes, manifest?: { sha256?: string; bytes?: number }) => {
+  vi.stubGlobal('crypto', webcrypto)
+  fetchMock.mockResolvedValueOnce(evidenceView(bytes, manifest)).mockResolvedValueOnce(evidenceReply(bytes))
+  render(tree())
+  fireEvent.click(await evidenceButton())
+  expect(await screen.findByText(/Source evidence could not be verified/)).toBeVisible()
+  expect(screen.queryByText(excerpt)).toBeNull()
+  if (_case === 'challenge bound') expect(fetchMock).toHaveBeenCalledTimes(1)
+})
+
+it('rejects invalid UTF-8 even when the artifact manifest matches', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  const bytes = Uint8Array.of(0xff, 10)
+  const sha256 = createHash('sha256').update(bytes).digest('hex')
+  fetchMock.mockResolvedValueOnce(evidenceView(evidenceLine, { bytes: bytes.length, sha256 }))
+    .mockResolvedValueOnce(new Response(bytes))
+  render(tree())
+  fireEvent.click(await evidenceButton())
+  expect(await screen.findByText(/Source evidence could not be verified/)).toBeVisible()
+  expect(screen.queryByText(excerpt)).toBeNull()
+})
+
+it('fences delayed evidence on scoped withdrawal and requires a fresh deliberate reopen', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  let finish!: (reply: Response) => void
+  fetchMock.mockResolvedValueOnce(evidenceView())
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    .mockResolvedValueOnce(evidenceView(evidenceLine, {}, {
+      artifacts: [artifact],
+      verification: { mechanical: 'passed', substantive: 'fixture_supported', human_acceptance: 'not_recorded', delivery: 'owner_download_partial' },
+    }))
+    .mockResolvedValueOnce(evidenceView())
+    .mockResolvedValueOnce(evidenceReply())
+  render(tree())
+  fireEvent.click(await evidenceButton())
+  act(() => { invalidateAccess('another-context') })
+  expect(screen.getByText('Checking source evidence…')).toBeVisible()
+  act(() => { invalidateAccess() })
+  await screen.findByText('Some downloads were withdrawn.')
+  expect(fetchMock.mock.calls[1][1].signal?.aborted).toBe(true)
+  await act(async () => { finish(evidenceReply()) })
+  expect(screen.queryByText(excerpt)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Inspect source evidence' })).toBeNull()
+  fireEvent.click(refresh())
+  const restored = await evidenceButton()
+  expect(restored).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByText(excerpt)).toBeNull()
+  fireEvent.click(restored)
+  expect(await screen.findByText(excerpt)).toBeVisible()
+})
+
+it.each(['stale parent', 'changed owner', 'hidden tab', 'new run', 'browser route'] as const)(
+  'aborts delayed evidence and requires reopening after %s',
+  async cut => {
+    vi.stubGlobal('crypto', webcrypto)
+    let finish!: (reply: Response) => void
+    fetchMock.mockResolvedValueOnce(evidenceView())
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      .mockImplementation(async () => evidenceView(evidenceLine, {}, { run_id: 'u2-run-2' }))
+    const { rerender } = render(tree())
+    fireEvent.click(await evidenceButton())
+    if (cut === 'stale parent') rerender(tree({ readCurrent: false }))
+    if (cut === 'changed owner') rerender(tree({ gate: { ...gate, owner: { ...owner, principal: 'user:bob' } } }))
+    if (cut === 'hidden tab') {
+      const hidden = vi.spyOn(document, 'hidden', 'get')
+      hidden.mockReturnValue(true)
+      fireEvent(document, new Event('visibilitychange'))
+      hidden.mockReturnValue(false)
+      fireEvent(document, new Event('visibilitychange'))
+    }
+    if (cut === 'new run') fireEvent.click(refresh())
+    if (cut === 'browser route') {
+      const route = window.location.href
+      window.history.pushState(null, '', '?view=activity')
+      try {
+        fireEvent(window, new PopStateEvent('popstate'))
+        await waitFor(() => expect(fetchMock.mock.calls[1][1].signal?.aborted).toBe(true))
+      } finally {
+        window.history.replaceState(null, '', route)
+      }
+    }
+    await waitFor(() => expect(fetchMock.mock.calls[1][1].signal?.aborted).toBe(true))
+    await act(async () => { finish(evidenceReply()) })
+    if (cut === 'stale parent') rerender(tree())
+    expect(await evidenceButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(excerpt)).toBeNull()
+  },
+)
+
+it.each([401, 403, 404])('protects evidence when the artifact returns %s', async status => {
+  fetchMock.mockResolvedValueOnce(evidenceView()).mockResolvedValueOnce(new Response(null, { status }))
+  render(tree())
+  fireEvent.click(await evidenceButton())
+  if (status === 404) expect(await screen.findByText(/Source evidence could not be verified/)).toBeVisible()
+  else await waitFor(() => expect(screen.queryByRole('region', { name: /U2 learning-resource study/ })).toBeNull())
+  expect(screen.queryByText(excerpt)).toBeNull()
+})
+
+it('clears ready evidence on navigation within Outputs and can reopen on that route', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  fetchMock.mockResolvedValueOnce(evidenceView())
+    .mockResolvedValueOnce(evidenceReply())
+    .mockResolvedValueOnce(evidenceReply())
+  const { rerender } = render(tree())
+  fireEvent.click(await evidenceButton())
+  expect(await screen.findByText(excerpt)).toBeVisible()
+  const route = window.location.href
+  window.history.pushState(null, '', '?view=outputs&selection=changed')
+  try {
+    rerender(tree())
+    expect(screen.queryByText(excerpt)).toBeNull()
+    const inspect = await evidenceButton()
+    expect(inspect).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(inspect)
+    expect(await screen.findByText(excerpt)).toBeVisible()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  } finally {
+    window.history.replaceState(null, '', route)
+  }
+})
 
 it('clears stale download access immediately and coalesces a burst into scoped read repair', async () => {
   vi.useFakeTimers()

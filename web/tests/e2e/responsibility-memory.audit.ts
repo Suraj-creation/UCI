@@ -59,6 +59,15 @@ async function setClock(home: string, value: string) {
 
 test.use({ serviceWorkers: 'block' })
 
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    // Keep the development issue badge off the mobile confirmation controls.
+    const style = document.createElement('style')
+    style.textContent = 'nextjs-portal { display: none !important }'
+    document.head.appendChild(style)
+  }))
+})
+
 test('owner reviews exact evidence, recovers a lost receipt, and removes the memory history', async ({
   page,
   baseURL,
@@ -333,6 +342,7 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
   const originalUrl = await native(parent + '/u2/' + run + '/artifacts/decision_report.md')
   expect(originalUrl.status()).toBe(mobile ? 200 : 404)
   if (!mobile) {
+    await page.getByRole('link', { name: 'Outputs', exact: true }).click()
     const partial = page.getByText('Some downloads were withdrawn.', { exact: true })
     const readFailed = page.getByText('The U2 study could not be loaded.', { exact: true })
     await expect(partial.or(readFailed)).toBeVisible({ timeout: 25_000 })
@@ -347,6 +357,56 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
     await expect(partial).toBeVisible({ timeout: 25_000 })
     await expect(button('Download comparison.csv')).toBeEnabled()
     await expect(page.getByText(/Mechanical checks/)).toBeVisible()
+
+    const sources = clean.artifacts.find(item => item.name === 'sources.jsonl')!
+    const sourcesPath = parent + '/u2/' + run + '/artifacts/sources.jsonl'
+    const inspect = button('Inspect source evidence')
+    const hide = button('Hide source evidence')
+    const preview = page.getByRole('region', { name: 'Source evidence', exact: true })
+    await inspect.click()
+    await expect(preview.getByRole('listitem')).toHaveCount(23)
+    await hide.click()
+    const captured = Promise.withResolvers<unknown>()
+    const held = Promise.withResolvers<void>()
+    const drained = Promise.withResolvers<void>()
+    await page.route(url => url.pathname === sourcesPath, async route => {
+      try {
+        const reply = await route.fetch({ maxRedirects: 0, timeout: 15_000 })
+        captured.resolve(reply.status())
+        await held.promise
+        await route.fulfill({ response: reply })
+      } catch (error) {
+        // A canceled browser request can close interception before late fulfillment.
+        captured.resolve(error)
+      } finally {
+        drained.resolve()
+      }
+    }, { times: 1 })
+    try {
+      await inspect.click()
+      expect(await captured.promise).toBe(200)
+      await expect(preview.getByRole('status')).toHaveText('Checking source evidence…')
+      const withdrawn = await native(memoryPath + '/commands', {
+        command_id: randomUUID(),
+        command: {
+          operation: 'withdraw',
+          expected_scope_version: record.scope_version,
+          source: { kind: 'artifact', run_id: run, name: sources.name, sha256: sources.sha256 },
+        },
+      })
+      expect(withdrawn.status(), await withdrawn.text()).toBe(200)
+      await expect(preview).toHaveCount(0)
+      await expect(inspect.or(hide)).toHaveCount(0)
+    } finally {
+      held.resolve()
+    }
+    await drained.promise
+    await expect(preview).toHaveCount(0)
+    expect((await native(sourcesPath)).status()).toBe(404)
+    await expect(button('Download comparison.csv')).toBeEnabled()
+    await expect(button('Download sources.jsonl')).toHaveCount(0)
+    await page.getByRole('link', { name: 'Work tools', exact: true }).click()
+    await syncPanel()
   }
 
   // The rejection commits at the owner. Its response is lost to the browser.
@@ -479,6 +539,7 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
         source: noticeId ? 'N6 notice' : 'N5 artifact',
         recoveredPreview: true,
         lostRejectReceipt: true,
+        sourcePreviewWithdrawal: !mobile,
         finalStates: (await memoryView()).memories.map(entry => entry.state),
         browserExternalRequests: outside.length,
       },

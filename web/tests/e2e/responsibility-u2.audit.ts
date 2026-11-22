@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import type { U2View } from '../../features/responsibilities/u2Api'
 
 type Account = { username: string; password: string; uid: string }
@@ -40,6 +41,15 @@ const stageAttempt = (view: U2View, stage: Stage, attemptNo: number) =>
   view.attempts.find(attempt => attempt.stage === stage && attempt.attempt_no === attemptNo)
 
 test.use({ serviceWorkers: 'block' })
+
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    // The development issue badge covers application controls on Pixel 7.
+    const style = document.createElement('style')
+    style.textContent = 'nextjs-portal { display: none !important }'
+    document.head.appendChild(style)
+  }))
+})
 
 test.afterEach(() => {
   if (armedHold && existsSync(armedHold)) unlinkSync(armedHold)
@@ -89,6 +99,12 @@ test('U2 specialists resume through owner restart without repeating an accepted 
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const region = page.getByRole('region', { name: 'U2 learning-resource study', exact: true })
   const refresh = region.getByRole('button', { name: 'Refresh U2', exact: true })
+  const readFailed = region.getByText('The U2 study could not be loaded.', { exact: true })
+  const waitForAction = async (action: typeof refresh) => {
+    await expect(action.or(readFailed)).toBeVisible({ timeout: 35_000 })
+    if (await readFailed.isVisible()) await refresh.click()
+    await expect(action).toBeEnabled({ timeout: 35_000 })
+  }
   const instance = async () => {
     const reply = await context.request.get('/api/evaluation-instance')
     expect(reply.status()).toBe(200)
@@ -116,7 +132,13 @@ test('U2 specialists resume through owner restart without repeating an accepted 
   await expect(page).toHaveURL(url => url.pathname === '/responsibilities'
     && url.searchParams.get('responsibility') === record.responsibility_id
     && url.searchParams.get('dt_workspace') === new URLSearchParams(workspaceQuery).get('dt_workspace'))
-  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+  const heading = page.getByRole('heading', { name: title, exact: true })
+  const retryRead = page.getByRole('region', { name: 'Current scope', exact: true })
+    .getByRole('button', { name: 'Retry loading', exact: true })
+  await expect(heading.or(retryRead)).toBeVisible({ timeout: 35_000 })
+  if (await retryRead.isVisible()) await retryRead.click()
+  await expect(heading).toBeVisible({ timeout: 35_000 })
+  const outputs = page.getByRole('link', { name: 'Outputs', exact: true })
 
   const studyPath = prefix + '/responsibilities/' + record.responsibility_id + '/u2'
   const commandPath = studyPath + '/commands'
@@ -125,7 +147,7 @@ test('U2 specialists resume through owner restart without repeating an accepted 
   expect(originalProcess.instance).toBe(fixture.instance)
   await waitForHellos(originalProcess.pid)
   const start = region.getByRole('button', { name: 'Start U2 study', exact: true })
-  await expect(start).toBeEnabled()
+  await waitForAction(start)
   writeFileSync(hold, record.responsibility_id, { flag: 'wx' })
   armedHold = hold
   const startBodies: unknown[] = []
@@ -158,8 +180,18 @@ test('U2 specialists resume through owner restart without repeating an accepted 
   const contextBinding = JSON.parse(Buffer.from(reviewed, 'base64url').toString('utf8'))
   expect(contextBinding.slice(0, 4)).toEqual([1, account.uid, workspace, fixture.instance])
   const headers = { 'X-Responsibility-Context': reviewed }
+  let transientReadRetries = 0
   const readStudy = async () => {
-    const reply = await context.request.get(scoped(studyPath), { headers, timeout: 5000 })
+    const request = () => context.request.get(scoped(studyPath), { headers, timeout: 5000 })
+    let reply = await request()
+    for (const backoff of [500, 1_000]) {
+      if (reply.status() !== 503) break
+      const failure = await reply.json()
+      expect(['operation_unfinished', 'queue_expired', 'queue_full']).toContain(failure.error?.code)
+      transientReadRetries += 1
+      await delay(backoff)
+      reply = await request()
+    }
     expect(reply.status()).toBe(200)
     return await reply.json() as U2View
   }
@@ -293,6 +325,7 @@ test('U2 specialists resume through owner restart without repeating an accepted 
     files.set(artifact.name, bytes.toString('utf8'))
   }
   const sources = files.get('sources.jsonl')!.trim().split('\n').map(line => JSON.parse(line))
+  expect(sources).toHaveLength(23)
   expect(new Set(sources.map(source => source.id)).size).toBe(sources.length)
   for (const source of sources) {
     expect(checksum(source.excerpt)).toBe(source.digest)
@@ -306,6 +339,93 @@ test('U2 specialists resume through owner restart without repeating an accepted 
   expect(files.get('decision_report.md')).toContain('## Study plan')
   expect(files.get('verification.md')).toContain('access #1: owner_restart')
 
+  const sourcesPath = historyPath + '/artifacts/sources.jsonl'
+  const manifest = finished.artifacts.find(artifact => artifact.name === 'sources.jsonl')!
+  const preview = region.getByRole('region', { name: 'Source evidence', exact: true })
+  const inspect = region.getByRole('button', { name: 'Inspect source evidence', exact: true })
+  const hide = region.getByRole('button', { name: 'Hide source evidence', exact: true })
+  const previewWrites = writes.length
+  await expect(inspect).toHaveCount(0)
+  await outputs.click()
+  await expect(page).toHaveURL(url => url.searchParams.get('view') === 'outputs')
+  await waitForAction(inspect)
+  const viewports = mobile ? [page.viewportSize()!.width] : [1440, 820, 360]
+  for (const width of viewports) {
+    if (!mobile) await page.setViewportSize({ width, height: 900 })
+    const received = page.waitForResponse(reply => new URL(reply.url()).pathname === sourcesPath)
+    await inspect.focus()
+    await inspect.press('Enter')
+    const reply = await received
+    expect(reply.status()).toBe(200)
+    expect(reply.request().method()).toBe('GET')
+    expect((await reply.request().allHeaders())['x-responsibility-context']).toBe(headers['X-Responsibility-Context'])
+    expect(reply.headers().etag).toBe('"' + manifest.sha256 + '"')
+    await expect(hide).toBeFocused()
+    await expect(preview).toContainText(receipt.run_id)
+    await expect(preview).toContainText('Curated paraphrase')
+    await expect(preview).toContainText('Retrieval details were not recorded.')
+    const evidenceRows = preview.getByRole('listitem')
+    await expect(evidenceRows).toHaveCount(sources.length)
+    for (const [i, source] of sources.entries()) {
+      const row = evidenceRows.nth(i)
+      for (const expected of [source.id, source.resource, source.edition, source.locator, source.excerpt, ...source.reference_urls])
+        await expect(row.getByText(expected, { exact: true }).first()).toBeVisible()
+    }
+    await expect(preview.locator('a, img, iframe, form, button')).toHaveCount(0)
+    expect(await preview.evaluate(element =>
+      element.scrollWidth <= element.clientWidth && document.documentElement.scrollWidth <= innerWidth
+    )).toBe(true)
+    await hide.evaluate(element => element.scrollIntoView({ block: 'center' }))
+    await page.screenshot({ path: info.outputPath(`source-evidence-${width}.png`), animations: 'disabled', scale: 'css' })
+    await hide.press('Space')
+    await expect(preview).toBeHidden()
+    await expect(inspect).toBeFocused()
+  }
+  // Leave Work Outputs while an authenticated response is in flight.
+  const captured = Promise.withResolvers<unknown>()
+  const held = Promise.withResolvers<void>()
+  const drained = Promise.withResolvers<void>()
+  await page.route(url => url.pathname === sourcesPath, async route => {
+    try {
+      const response = await route.fetch({ maxRedirects: 0, timeout: 15_000 })
+      captured.resolve(response.status())
+      await held.promise
+      await route.fulfill({ response })
+    } catch (error) {
+      // A canceled browser request can close interception before late fulfillment.
+      captured.resolve(error)
+    } finally {
+      drained.resolve()
+    }
+  }, { times: 1 })
+  try {
+    await inspect.click()
+    await expect(preview.getByRole('status')).toHaveText('Checking source evidence…')
+    expect(await captured.promise).toBe(200)
+    await page.getByRole('link', { name: 'Activity', exact: true }).click()
+    await expect(preview).toHaveCount(0)
+  } finally {
+    held.resolve()
+  }
+  await drained.promise
+  await expect(preview).toHaveCount(0)
+  await outputs.click()
+  await waitForAction(inspect)
+  await expect(inspect).toHaveAttribute('aria-expanded', 'false')
+  await expect(preview).toBeHidden()
+  expect(writes.slice(previewWrites)).toEqual([])
+  const wrongWorkspace = mobile ? fixture.workspaces[0] : ''
+  const wrongScope = 'dt_workspace=' + encodeURIComponent(wrongWorkspace)
+  const deniedEvidence = await Promise.all([
+    context.request.get(scoped(sourcesPath, wrongScope), { headers }),
+    context.request.get(scoped(studyPath.replace(record.responsibility_id, randomUUID()) + '/' + receipt.run_id + '/artifacts/sources.jsonl'), { headers }),
+    context.request.get(scoped(sourcesPath.replace(receipt.run_id, randomUUID())), { headers }),
+  ])
+  for (const [i, reply] of deniedEvidence.entries()) {
+    expect(reply.status()).toBe(i === 0 ? 403 : 404)
+    expect(await reply.text()).not.toContain(sources[0].excerpt)
+  }
+
   const bob = await playwright.request.newContext({ baseURL })
   try {
     expect((await bob.post('/api/auth/login', { data: { username: fixture.bob.username,
@@ -318,7 +438,7 @@ test('U2 specialists resume through owner restart without repeating an accepted 
     const bobHeader = Buffer.from(JSON.stringify([1, bobScope.principal_id, bobScope.workspace_id,
       bobScope.instance_id, bobScope.store_epoch])).toString('base64url')
     const urls = [studyPath, commandPath + '/' + receipt.command_id, historyPath,
-      historyPath + '/artifacts/decision_report.md']
+      historyPath + '/artifacts/decision_report.md', sourcesPath]
     for (const url of urls) {
       const denied = await bob.get(scoped(url, bobQuery), { headers: { 'X-Responsibility-Context': bobHeader } })
       expect(denied.status()).toBe(404)
@@ -336,5 +456,6 @@ test('U2 specialists resume through owner restart without repeating an accepted 
   await page.screenshot({ path: info.outputPath('verification.png'), animations: 'disabled', scale: 'css' })
   writeFileSync(info.outputPath('observations.json'), JSON.stringify({ originalProcess, replacementProcess,
     oldWorkers, retainedWorkers, workerActivity: activity, receipt, finished,
-    sources: sources.length, retriedUnsentStart: !mobile, browserExternalRequests: outside.length }, null, 2))
+    sources: sources.length, previewViewports: viewports, previewWrites: writes.length - previewWrites, transientReadRetries,
+    retriedUnsentStart: !mobile, browserExternalRequests: outside.length }, null, 2))
 })

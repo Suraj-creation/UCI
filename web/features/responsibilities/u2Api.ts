@@ -231,10 +231,14 @@ export async function readU2Artifact(
   )
   if (!response.ok) throw new ReadFailure(response.status, 'u2_download_failed')
   const blob = await response.blob()
-  const subtle = globalThis.crypto?.subtle
-  if (blob.size !== artifact.bytes || !subtle) return fail()
-  const checksum = await subtle.digest('SHA-256', await blob.arrayBuffer())
-  const sha256 = Array.from(new Uint8Array(checksum), byte => byte.toString(16).padStart(2, '0')).join('')
-  if (sha256 !== artifact.sha256) return fail()
+  if (blob.size !== artifact.bytes || await sha256Hex(await blob.arrayBuffer()) !== artifact.sha256)
+    return fail()
   return blob
+}
+
+export async function sha256Hex(bytes: BufferSource) {
+  const subtle = globalThis.crypto?.subtle
+  if (!subtle) return fail()
+  const checksum = await subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(checksum), byte => byte.toString(16).padStart(2, '0')).join('')
 }

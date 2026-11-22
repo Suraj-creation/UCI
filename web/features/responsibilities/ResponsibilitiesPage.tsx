@@ -531,6 +531,7 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                     <U2Section
                       gate={gate}
                       record={detail.record}
+                      evidenceRouteQuery={query.toString()}
                       readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
                       startDisabled
                       showUnavailable

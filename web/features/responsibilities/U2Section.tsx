@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { RECOVERY_PRINCIPAL_CHANGED } from '@/lib/recovery-principal'
@@ -10,11 +10,14 @@ import type { Summary } from './model'
 import { forgetU2, newId, readU2Original, rememberU2, type U2Original } from './pending'
 import { artifactAccessChanged } from './stream'
 import { readU2, readU2Artifact, u2Disposition, type U2Artifact, type U2View } from './u2Api'
+import { readU2Evidence } from './u2Evidence'
+import { U2SourceEvidence } from './U2SourceEvidence'
 import type { Qualified } from './useAvailability'
 
 type Props = {
   gate: Qualified
   record: Summary
+  evidenceRouteQuery?: string
   readCurrent: boolean
   startDisabled: boolean
   showUnavailable?: boolean
@@ -28,6 +31,7 @@ type Loaded = { view: U2View; saved: U2Original | null }
 type ReadWatch = {
   signal: AbortSignal
   view: U2View | null
+  pathname: string
   load: () => Promise<Loaded | undefined>
   hide: () => void
 }
@@ -89,7 +93,7 @@ export default function U2Section(props: Props) {
   return <U2Panel key={key} {...props} />
 }
 
-function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: Props) {
+function U2Panel({ gate, record, evidenceRouteQuery, readCurrent, startDisabled, showUnavailable }: Props) {
   const { owner, current, availability } = gate
   const { responsibility_id: id, scope_version: scope, control_version: control } = record
   const epoch = availability.store_epoch
@@ -104,6 +108,8 @@ function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: 
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<keyof typeof notices | null>(null)
+  const [evidenceEpoch, setEvidenceEpoch] = useState(0)
+  const evidenceEnabled = evidenceRouteQuery !== undefined
   const writableParent =
     readCurrent &&
     !startDisabled &&
@@ -115,7 +121,7 @@ function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: 
 
   useLayoutEffect(() => {
     const lifetime = new AbortController()
-    const watch: ReadWatch = { signal: lifetime.signal, view: null, load, hide }
+    const watch: ReadWatch = { signal: lifetime.signal, view: null, pathname: window.location.pathname, load, hide }
     monitor.current = watch
     let request: { controller: AbortController; result: Promise<Loaded | undefined> } | undefined
     let latest: Ready | null = null
@@ -216,12 +222,23 @@ function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: 
       }, retryDelay)
     }
 
+    const invalidateEvidence = () => {
+      if (evidenceEnabled) setEvidenceEpoch(epoch => epoch + 1)
+    }
     const boundary = () => {
       if (!current()) hide()
+    }
+    const popped = () => {
+      boundary()
+      if (evidenceEnabled) {
+        freshness.current += 1
+        invalidateEvidence()
+      }
     }
     const changed = (event: Event) => {
       if (!live(watch.signal) || (event as CustomEvent).detail !== owner.reviewedContext) return
       freshness.current += 1
+      invalidateEvidence()
       generation += 1
       accessUnconfirmed = true
       watch.view = null
@@ -236,6 +253,7 @@ function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: 
       if (!live(watch.signal)) return
       if (document.hidden) {
         freshness.current += 1
+        invalidateEvidence()
         if (request) resumeRead = true
         clearRead()
       } else if (repairAttempt !== null) scheduleRepair()
@@ -243,7 +261,7 @@ function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: 
     }
 
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
-    window.addEventListener('popstate', boundary)
+    window.addEventListener('popstate', popped)
     window.addEventListener(artifactAccessChanged, changed)
     document.addEventListener('visibilitychange', visibility)
     setRead({ kind: 'loading' })
@@ -255,11 +273,11 @@ function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: 
       clearRead()
       monitor.current = null
       window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
-      window.removeEventListener('popstate', boundary)
+      window.removeEventListener('popstate', popped)
       window.removeEventListener(artifactAccessChanged, changed)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [control, current, epoch, id, live, owner, scope])
+  }, [control, current, epoch, evidenceEnabled, id, live, owner, scope])
 
   useLayoutEffect(() => {
     freshness.current += 1
@@ -316,6 +334,10 @@ function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: 
     ) : null
   }
   const view = read.kind === 'ready' ? read.view : null
+  const run = view?.run_id
+  const source = evidenceEnabled && view?.status === 'complete' && view.verification && readCurrent
+    ? view.artifacts.find(artifact => artifact.name === 'sources.jsonl')
+    : undefined
   const accessNeedsCheck = read.kind === 'checkingAccess' || read.kind === 'accessFailed'
   const observed = accessNeedsCheck ? read.previous : read.kind === 'ready' ? read : null
   const inspection = availability.read_only || !!view?.read_only
@@ -391,6 +413,30 @@ function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: 
     }, view)
   }
 
+  async function inspectEvidence(run: string, artifact: U2Artifact, signal: AbortSignal) {
+    const watch = monitor.current
+    if (!watch) return
+    const revision = freshness.current
+    const stillCurrent = () => {
+      if (signal.aborted || !live(watch.signal) || !readCurrent ||
+        window.location.pathname !== watch.pathname ||
+        new URLSearchParams(window.location.search).toString() !== evidenceRouteQuery ||
+        freshness.current !== revision || document.hidden || watch.view?.status !== 'complete' ||
+        watch.view.run_id !== run) return false
+      return watch.view.artifacts.some(candidate => candidate.name === artifact.name &&
+        candidate.bytes === artifact.bytes && candidate.sha256 === artifact.sha256)
+    }
+    if (!stillCurrent()) return
+    try {
+      const records = await readU2Evidence(owner, id, run, artifact, signal)
+      if (stillCurrent()) return records
+    } catch (error) {
+      if (!stillCurrent()) return
+      if (denied(error)) watch.hide()
+      else throw error
+    }
+  }
+
   const title = t(prefix + 'title', 'U2 learning-resource study')
   return (
     <section className="min-w-0 space-y-3 border-t border-border pt-5" aria-label={title}>
@@ -453,7 +499,21 @@ function U2Panel({ gate, record, readCurrent, startDisabled, showUnavailable }: 
         </Button>
       )}
       {observed && readCurrent && (
-        <StudyDetails view={observed.view} checkedAt={observed.checkedAt} accessCurrent={!!view} busy={busy} download={download} />
+        <StudyDetails
+          view={observed.view}
+          checkedAt={observed.checkedAt}
+          accessCurrent={!!view}
+          busy={busy}
+          download={download}
+          sourcePreview={source && run && (
+            <U2SourceEvidence
+              key={JSON.stringify([evidenceEpoch, evidenceRouteQuery, run, source.bytes, source.sha256])}
+              run={run}
+              disabled={busy}
+              read={signal => inspectEvidence(run, source, signal)}
+            />
+          )}
+        />
       )}
     </section>
   )
@@ -465,12 +525,14 @@ function StudyDetails({
   accessCurrent,
   busy,
   download,
+  sourcePreview,
 }: {
   view: U2View
   checkedAt: number
   accessCurrent: boolean
   busy: boolean
   download: (artifact: U2Artifact) => void
+  sourcePreview: ReactNode
 }) {
   const { t, i18n } = useTranslation()
   const { assumptions, verification, execution_authority: authority } = view
@@ -611,6 +673,7 @@ function StudyDetails({
                   })}{' · '}
                   {t(prefix + 'sha256', 'SHA-256:')} <code>{artifact.sha256}</code>
                 </p>
+                {artifact.name === 'sources.jsonl' && sourcePreview}
               </li>
             ))}
           </ul>
