@@ -7215,6 +7215,9 @@
             "enum": [
               "review_required",
               "waiting_for_window",
+              "permission_refused",
+              "occurrence_policy_refused",
+              "blocked_before_invocation",
               "unavailable"
             ],
             "title": "Decision Availability",

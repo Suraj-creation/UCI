@@ -386,7 +386,14 @@ class EffectDetail(StrictModel):
 
 
 class EffectDetailWithDecision(EffectDetail):
-    decision_availability: Literal["review_required", "waiting_for_window", "unavailable"]
+    decision_availability: Literal[
+        "review_required",
+        "waiting_for_window",
+        "permission_refused",
+        "occurrence_policy_refused",
+        "blocked_before_invocation",
+        "unavailable",
+    ]
 
 
 class CombinedUnit(StrictModel):

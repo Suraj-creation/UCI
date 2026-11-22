@@ -53,8 +53,14 @@ export function EffectsSection({
     ? detail.action : null
   const reviewMatches = !review || (controller.exact && !controller.stale && !controller.parentAhead && readCurrent)
   const canInspectPinned = !!review && controller.matchesPinned && !controller.stale && !controller.parentAhead && readCurrent
-  const canShowHeldReview = canInspectPinned && !pinnedRecovery && !detail?.historical &&
-    detail?.decision_availability === 'waiting_for_window'
+  const canShowCurrentRead = canInspectPinned && !pinnedRecovery && !detail?.historical &&
+    (detail?.decision_availability === 'waiting_for_window' ||
+      detail?.decision_availability === 'permission_refused' ||
+      detail?.decision_availability === 'occurrence_policy_refused')
+  const openForm = (next: 'new' | 'revise') => {
+    controller.clearTargetRefusal()
+    setForm(next)
+  }
   return (
     <section
       className="min-w-0 space-y-3 border-t border-border pt-5"
@@ -116,7 +122,7 @@ export function EffectsSection({
               view.provider_quarantined ||
               record.state !== 'waiting'
             }
-            onClick={() => setForm('new')}
+            onClick={() => openForm('new')}
           >
             {t(P + 'newAction')}
           </Button>}
@@ -154,7 +160,7 @@ export function EffectsSection({
               {t(P + 'storageFailed')}
             </InlineAlert>
           )}
-          {controller.notice && (
+          {controller.notice && (controller.notice !== 'targetRefused' || !form) && (
             <InlineAlert tone={controller.notice === 'applied' ? 'success' : 'warning'}>
               {t(P + controller.notice)}
             </InlineAlert>
@@ -247,17 +253,17 @@ export function EffectsSection({
           )}
           {detail && (reviewMatches || canInspectPinned) && (
             <EffectReview
-              detail={reviewMatches || canShowHeldReview ? detail : { ...detail, historical: true }}
+              detail={reviewMatches || canShowCurrentRead ? detail : { ...detail, historical: true }}
               controller={controller}
               gate={gate}
               record={record}
               now={now}
               decisionOnly={!!review && !pinnedRecovery}
               recoveryOnly={pinnedRecovery}
-              onRevise={() => setForm('revise')}
+              onRevise={() => openForm('revise')}
             />
           )}
-          {review && !canShowHeldReview && !controller.exact && !controller.stale && !controller.parentAhead && readCurrent && controller.notice !== 'applied' && (
+          {review && !canShowCurrentRead && !controller.exact && !controller.stale && !controller.parentAhead && readCurrent && controller.notice !== 'applied' && (
             <InlineAlert tone="warning">
               <p>{t(changed)}</p>
               {'revision' in review && <p className="text-xs">{t(P + 'reviewRevision')} {review.revision}</p>}

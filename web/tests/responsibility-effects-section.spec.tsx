@@ -149,6 +149,125 @@ it('explains a scheduled hold on the current review without offering a replaceme
   expect(posts).toHaveLength(0)
 })
 
+it('takes the learner to the current permission after a confirmed refusal', async () => {
+  currentDetail = effectDetail({
+    permission: { ...effectDetail().permission, forward_active: false },
+    approval: { ...effectDetail().approval, status: 'invalidated', review_context: null },
+    decision_availability: 'permission_refused',
+  })
+  mount()
+  await flush()
+  expect(screen.getByText('AVEN blocked this test action because its permission ended.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: word('approveRun') })).toBeNull()
+  expect(screen.queryByRole('button', { name: word('renewReview') })).toBeNull()
+  expect(screen.queryByText(word('waitingForReviewWindow'))).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'View permission' }))
+  expect(screen.getByRole('region', { name: 'Action permission' })).toHaveFocus()
+  expect(posts).toHaveLength(0)
+})
+
+it('takes the learner to the saved action when the standing policy refused it', async () => {
+  currentDetail = effectDetail({
+    approval: { ...effectDetail().approval, review_context: null },
+    decision_availability: 'occurrence_policy_refused',
+  })
+  mount()
+  await flush()
+  expect(screen.getByText(word('occurrencePolicyRefused'))).toBeVisible()
+  expect(screen.queryByRole('button', { name: word('viewPermission') })).toBeNull()
+  expect(screen.queryByRole('button', { name: word('approveRun') })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'View saved action' }))
+  expect(screen.getByText(word('messageOperation'))).toHaveFocus()
+  expect(posts).toHaveLength(0)
+})
+
+it('explains a confirmed excluded target in the request form and focuses allowed choices', async () => {
+  const original = fetch.getMockImplementation()!
+  let complete = () => {}
+  const inFlight = new Promise<void>(resolve => { complete = resolve })
+  fetch.mockImplementation(async (url: string, options: RequestInit = {}) => {
+    if (options.method !== 'POST') return original(url, options)
+    const envelope = JSON.parse(String(options.body))
+    posts.push(envelope)
+    await inFlight
+    return Response.json({
+      ...result(envelope, 'rejected'),
+      reason: 'unsupported_target',
+      intent_id: null,
+      generation: null,
+      action_id: null,
+    }, { status: 409 })
+  })
+  mount()
+  await flush()
+  fireEvent.click(screen.getByRole('button', { name: word('newAction') }))
+  await flush()
+  const dialog = within(screen.getByRole('dialog'))
+  fireEvent.change(dialog.getByRole('textbox', { name: word('permissionName') }), { target: { value: 'New test action' } })
+  fireEvent.click(dialog.getByRole('checkbox'))
+  fireEvent.click(dialog.getByRole('button', { name: word('prepareAction') }))
+  const select = dialog.getByLabelText(word('testTarget'))
+  expect(select).toBeDisabled()
+  complete()
+  await flush()
+  expect(dialog.getByText('AVEN blocked this test action because the destination is outside your test permissions.')).toBeVisible()
+  fireEvent.click(dialog.getByRole('button', { name: 'View allowed destinations' }))
+  expect(select).toHaveFocus()
+  const document = dialog.getByRole<HTMLOptionElement>('option', { name: /test-document/ })
+  fireEvent.change(select, { target: { value: document.value } })
+  expect(dialog.queryByText(word('targetRefused'))).toBeNull()
+  expect(posts).toHaveLength(1)
+})
+
+it('requires an explicit choice when the selected destination disappears', async () => {
+  const catalogue = effectsView().catalogue
+  currentView = effectsView({ catalogue: [...catalogue, { ...catalogue[0], audience: 'test-other-audience' }] })
+  mount()
+  await flush()
+  fireEvent.click(screen.getByRole('button', { name: word('newAction') }))
+  await flush()
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByRole('option', { name: 'Send test message · test-recipient · test-audience' })).toBeVisible()
+  expect(dialog.getByRole('option', { name: 'Send test message · test-recipient · test-other-audience' })).toBeVisible()
+  fireEvent.change(dialog.getByRole('textbox', { name: word('permissionName') }), { target: { value: 'New test action' } })
+  fireEvent.click(dialog.getByRole('checkbox'))
+  expect(dialog.getByRole('button', { name: word('prepareAction') })).toBeEnabled()
+  currentView = effectsView({ catalogue: [effectsView().catalogue[1]] })
+  await flush(2000)
+  const select = dialog.getByLabelText(word('testTarget'))
+  expect(select).toHaveValue('')
+  expect(dialog.getByRole('button', { name: word('prepareAction') })).toBeDisabled()
+  fireEvent.change(select, { target: { value: dialog.getByRole<HTMLOptionElement>('option', { name: /test-document/ }).value } })
+  expect(dialog.getByRole('button', { name: word('prepareAction') })).toBeEnabled()
+  expect(posts).toHaveLength(0)
+})
+
+it.each([0, 1])('preserves the original outcome and distinguishes a recorded call (%s)', async observed => {
+  const current = effectDetail()
+  currentDetail = effectDetail({
+    approval: { ...current.approval, status: 'consumed', decision: 'approved', decided_at: effectStamp, consumed_at: effectStamp, review_context: null },
+    attempt: {
+      attempt_id: attemptId, action_id: actionId, admitted_at: effectStamp,
+      outcome: 'failed', usage_state: 'final', stop_state: 'stopped',
+      possible_invocations: 1, observed_invocations: observed, committed_effects: 0,
+    },
+    decision_availability: observed ? 'unavailable' : 'blocked_before_invocation',
+  })
+  mount()
+  await flush()
+  const original = screen.getByRole('region', { name: word('outcomeTitle') })
+  expect(within(original).getByText(word('outcomeFailed'))).toBeVisible()
+  const saved = screen.queryByRole('button', { name: 'View saved outcome' })
+  if (observed) {
+    expect(saved).toBeNull()
+  } else {
+    expect(screen.getByText('AVEN blocked this test action before the test receiver recorded a call.')).toBeVisible()
+    fireEvent.click(saved!)
+    expect(original).toHaveFocus()
+  }
+  expect(posts).toHaveLength(0)
+})
+
 it('approves the exact displayed review once and blocks a replacement occurrence after a lost reply', async () => {
   const first = fetch.getMockImplementation()!
   fetch.mockImplementation(async (url: string, opts?: RequestInit) => {

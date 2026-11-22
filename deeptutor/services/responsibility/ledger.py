@@ -4413,7 +4413,7 @@ class SQLiteLedger:
                 return detail, (
                     "unavailable"
                     if self.read_only
-                    else self._effects.pending_review_availability(actor, detail)
+                    else self._effects.decision_availability(actor, detail)
                 )
             return detail
 

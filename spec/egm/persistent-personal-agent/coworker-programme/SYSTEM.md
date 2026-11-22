@@ -34,3 +34,5 @@ Reference direction is Linear's compact hierarchy and precise action placement, 
 | Live voice | Existing panel / covered mobile drawer | Mic permission and connection, transcript, interrupt or end audio | Denied, listening, transcribing, speaking, interrupted, disconnected |
 
 Use the existing native route helpers. Back returns to the originating context through ordinary browser history. Restoring position focuses the intended content. A settings grant, action approval and owner closure are separate focusable actions even when they refer to the same work. If no data is available, explain the recovery action near the affected area.
+
+Show a confirmed test-action refusal near the affected destination or exact review. Stack the action below its reason on narrow screens. Take the learner to permitted destinations, the current permission, the saved action or the saved outcome. Keep quiet-hours holds and original operation uncertainty legible in their existing locations.

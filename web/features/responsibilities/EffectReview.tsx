@@ -1,5 +1,5 @@
 'use client'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, InlineAlert, StatusChip } from '@/shared/ui'
 import { buildDecision, commandCut, reviewCurrent, type EffectDetail } from './effectsModel'
@@ -60,6 +60,11 @@ const actorKeys = {
   owner: 'actorOwner',
   receiver: 'actorReceiver',
 } as const
+const refusalCopy = {
+  permission_refused: { message: 'permissionRefused', label: 'viewPermission' },
+  occurrence_policy_refused: { message: 'occurrencePolicyRefused', label: 'viewSavedAction' },
+  blocked_before_invocation: { message: 'blockedBeforeInvocation', label: 'viewSavedOutcome' },
+} as const
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
@@ -94,12 +99,19 @@ export function EffectReview({
     r = d.approval,
     p = d.permission,
     attempt = d.attempt
+  const permissionRecord = useRef<HTMLElement>(null)
+  const savedAction = useRef<HTMLParagraphElement>(null)
+  const outcomeRecord = useRef<HTMLElement>(null)
   const format = (value: string) => new Date(value).toLocaleString(i18n.language)
   const runnable =
     !d.historical && c.writable && !!c.view?.provider_available && !c.view?.provider_quarantined
   const waitingForWindow = !d.historical && d.decision_availability === 'waiting_for_window'
+  const availability = !d.historical && !c.stale && !c.parentAhead ? d.decision_availability : null
+  const policyRefusal = availability === 'permission_refused' || availability === 'occurrence_policy_refused'
+  const refusal = policyRefusal || availability === 'blocked_before_invocation' ? availability : null
   const decision =
     !waitingForWindow &&
+    !policyRefusal &&
     !recoveryOnly &&
     runnable &&
     a?.payload.store_epoch === gate.availability.store_epoch &&
@@ -120,18 +132,39 @@ export function EffectReview({
     >
       <h4 className="text-sm font-medium">{t(P + 'exactReview')}</h4>
       {d.historical && <InlineAlert>{t(P + 'historicalNote')}</InlineAlert>}
-      <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-        <Fact label={t(P + 'permissionName')}>{p.name}</Fact>
-        <Fact label={t(P + 'permissionVersion')}>{p.version}</Fact>
-        <Fact label={t(P + 'permissionIdentity')}>{p.permission_id}</Fact>
-        <Fact label={t(P + 'intentIdentity')}>{d.intent.intent_id}</Fact>
-        <Fact label={t(P + 'actionVersion')}>{a?.generation ?? d.intent.generation}</Fact>
-        <Fact label={t(P + 'target')}>{p.target}</Fact>
-        {p.audience && <Fact label={t(P + 'audience')}>{p.audience}</Fact>}
-        <Fact label={t(P + 'forwardDeadline')}>{format(p.forward_expires_at)}</Fact>
-        <Fact label={t(P + 'recoveryDeadline')}>{format(p.recovery_expires_at)}</Fact>
-      </dl>
-      {!forward && <InlineAlert tone="warning">{t(P + 'forwardStopped')}</InlineAlert>}
+      {refusal && (
+        <InlineAlert tone="warning">
+          <p>{t(P + refusalCopy[refusal].message)}</p>
+          <Button
+            variant="secondary"
+            className="mt-2 h-auto min-h-11 max-w-full whitespace-normal"
+            onClick={() => {
+              const targets = {
+                permission_refused: permissionRecord,
+                occurrence_policy_refused: savedAction,
+                blocked_before_invocation: outcomeRecord,
+              }
+              targets[refusal].current?.focus()
+            }}
+          >
+            {t(P + refusalCopy[refusal].label)}
+          </Button>
+        </InlineAlert>
+      )}
+      <section ref={permissionRecord} tabIndex={-1} aria-label={t(P + 'actionPermission')} className="outline-offset-4">
+        <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <Fact label={t(P + 'permissionName')}>{p.name}</Fact>
+          <Fact label={t(P + 'permissionVersion')}>{p.version}</Fact>
+          <Fact label={t(P + 'permissionIdentity')}>{p.permission_id}</Fact>
+          <Fact label={t(P + 'intentIdentity')}>{d.intent.intent_id}</Fact>
+          <Fact label={t(P + 'actionVersion')}>{a?.generation ?? d.intent.generation}</Fact>
+          <Fact label={t(P + 'target')}>{p.target}</Fact>
+          {p.audience && <Fact label={t(P + 'audience')}>{p.audience}</Fact>}
+          <Fact label={t(P + 'forwardDeadline')}>{format(p.forward_expires_at)}</Fact>
+          <Fact label={t(P + 'recoveryDeadline')}>{format(p.recovery_expires_at)}</Fact>
+        </dl>
+      </section>
+      {!forward && availability !== 'permission_refused' && <InlineAlert tone="warning">{t(P + 'forwardStopped')}</InlineAlert>}
       {!recovery && <InlineAlert tone="warning">{t(P + 'recoveryStopped')}</InlineAlert>}
       {a && (
         <>
@@ -148,7 +181,7 @@ export function EffectReview({
             <Fact label={t(P + 'actionPermissionVersion')}>{a.payload.permission_version}</Fact>
             <Fact label={t(P + 'digest')}>{a.digest}</Fact>
           </dl>
-          <p className="text-sm font-medium">
+          <p ref={savedAction} tabIndex={-1} className="text-sm font-medium outline-offset-4">
             {t(
               P +
                 (a.payload.operation === 'message.send'
@@ -219,12 +252,12 @@ export function EffectReview({
             <InlineAlert action={
               <Button variant="secondary" onClick={c.retry}>{t(P + 'refresh')}</Button>
             }>{t(P + 'waitingForReviewWindow')}</InlineAlert>
-          ) : !d.historical && !attempt && !decision && (
+          ) : !d.historical && !attempt && !decision && !policyRefusal && (
             <p className="text-xs text-muted-foreground">{t(P + 'staleReview')}</p>
           )}
         </div>
       )}
-      {!d.historical && !attempt && a && (
+      {!d.historical && !attempt && a && !policyRefusal && (
         <div className="space-y-2">
           {!waitingForWindow && <p className="text-sm">{t(P + 'approveNote')}</p>}
           <div className="flex flex-wrap gap-2">
@@ -259,7 +292,7 @@ export function EffectReview({
         </div>
       )}
       {attempt && (
-        <section className="space-y-2" aria-label={t(P + 'outcomeTitle')}>
+        <section ref={outcomeRecord} tabIndex={-1} className="space-y-2 outline-offset-4" aria-label={t(P + 'outcomeTitle')}>
           <h4 className="text-sm font-medium">{t(P + 'outcomeTitle')}</h4>
           <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
             <Fact label={t(P + 'attemptIdentity')}>{attempt.attempt_id}</Fact>
@@ -312,7 +345,7 @@ export function EffectReview({
       {!d.historical && !decisionOnly && !recoveryOnly && (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            {!attempt && (
+            {!attempt && availability !== 'occurrence_policy_refused' && (
               <Button
                 variant="secondary"
                 disabled={!runnable || record.state !== 'waiting'}

@@ -388,6 +388,172 @@ async def test_native_scope_session_digest_and_strict_json_cannot_authorize(surf
 
 
 @pytest.mark.asyncio
+async def test_outside_catalogue_request_has_an_original_refusal_and_cannot_prepare(surface):
+    c = surface.client
+    admitted = await c.post("commands", json=admit().model_dump(mode="json"))
+    assert admitted.status_code == 200, admitted.text
+    record = admitted.json()["record"]
+    summary_path, command_path = paths(record)
+    expiry = (datetime.now(UTC) + timedelta(minutes=30)).isoformat()
+    request = command(
+        "request_intent",
+        request_id=str(uuid4()),
+        permission_name="Excluded destination fixture",
+        accept_preparation=True,
+        forward_expires_at=expiry,
+        recovery_expires_at=expiry,
+        draft=dict(
+            operation="message.send",
+            target="test-recipient",
+            audience="test-excluded-audience",
+            subject="Excluded subject",
+            body="Excluded body",
+        ),
+        **cut(record),
+    )
+    rejected = await c.post(command_path, json=request)
+    assert rejected.status_code == 409, rejected.text
+    receipt = rejected.json()
+    assert receipt["reason"] == "unsupported_target" and receipt["intent_id"] is None
+    assert "test-excluded-audience" not in rejected.text
+    assert "Excluded subject" not in rejected.text
+    receipt_path = command_path + "/" + request["command_id"]
+    assert (await c.get(receipt_path)).json() == receipt
+    assert (await c.get(receipt_path, headers=surface.headers[1])).status_code == 404
+    replay = await c.post(command_path, json=request)
+    assert replay.status_code == 409 and replay.json() == {**receipt, "duplicate": True}
+    repeat = await c.post(command_path, json={**request, "command_id": str(uuid4())})
+    assert repeat.status_code == 409 and repeat.json()["reason"] == "unsupported_target"
+    assert (await c.get(summary_path)).json()["intents"] == []
+    assert not surface.owner._effects_runtime.receiver._operations
+
+
+@pytest.mark.asyncio
+async def test_unknown_adapter_cannot_borrow_an_exact_approval(surface, tmp_path):
+    from deeptutor.services.responsibility.effects_config import effects_path
+
+    record, detail, path, command_path = await prepared(surface)
+    config = effects_path(tmp_path)
+    original = config.read_bytes()
+    data = json.loads(original)
+    data["catalogue_version"] = "unqualified-adapter"
+    c = surface.client
+    try:
+        config.write_text(json.dumps(data), encoding="utf-8")
+        response = await c.post(command_path, json=approve(record, detail))
+        assert error(response, 503, "not_applied") == "effects_binding_mismatch"
+        assert "unqualified-adapter" not in response.text
+    finally:
+        config.write_bytes(original)
+    still_pending = (await c.get(path)).json()
+    assert still_pending["approval"]["status"] == "pending"
+    assert still_pending["attempt"] is None
+    assert not surface.owner._effects_runtime.receiver._operations
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("after_invocation", [False, True], ids=["before-call", "after-call"])
+async def test_registration_change_at_receiver_cut_keeps_original_receipt(
+    surface, tmp_path, monkeypatch, after_invocation
+):
+    from deeptutor.services.responsibility.config import registration_path
+
+    record, detail, path, command_path = await prepared(surface)
+    runtime = surface.owner._effects_runtime
+    registration = registration_path(tmp_path)
+    original = registration.read_bytes()
+    accept = runtime.receiver._accept
+    append = runtime.receiver._append
+    cut_reached = Event()
+
+    def append_and_withdraw(value, **kwargs):
+        result = append(value, **kwargs)
+        if after_invocation and value["kind"] == "invocation":
+            registration.write_bytes(b"{}")
+            cut_reached.set()
+        return result
+
+    def accept_with_changed_registration(admission, validate):
+        try:
+            if not after_invocation:
+                registration.write_bytes(b"{}")
+                cut_reached.set()
+            return accept(admission, validate)
+        finally:
+            registration.write_bytes(original)
+
+    monkeypatch.setattr(runtime.receiver, "_append", append_and_withdraw)
+    monkeypatch.setattr(runtime.receiver, "_accept", accept_with_changed_registration)
+    c = surface.client
+    approval = approve(record, detail)
+    approved = await c.post(command_path, json=approval)
+    assert approved.status_code == 200, approved.text
+    final = await eventually(
+        c,
+        path + "?include_decision=true",
+        lambda value: value["attempt"] and value["attempt"]["outcome"] == "failed",
+    )
+    assert cut_reached.is_set()
+    assert final["attempt"]["observed_invocations"] == int(after_invocation)
+    assert final["attempt"]["committed_effects"] == 0
+    assert final["attempt"]["usage_state"] == "final"
+    assert final["attempt"]["stop_state"] == "stopped"
+    assert final["decision_availability"] == (
+        "unavailable" if after_invocation else "blocked_before_invocation"
+    )
+    legacy = (await c.get(path)).json()
+    assert "decision_availability" not in legacy and legacy["attempt"] == final["attempt"]
+    assert (await c.get(command_path + "/" + approval["command_id"])).json() == approved.json()
+    replay = await c.post(command_path, json=approval)
+    assert replay.json() == {**approved.json(), "duplicate": True}
+    repeated = await c.post(command_path, json={**approval, "command_id": str(uuid4())})
+    assert repeated.status_code == 409
+    lookup = await c.post(
+        command_path,
+        json=command(
+            "lookup",
+            intent_id=detail["intent"]["intent_id"],
+            action_id=detail["action"]["action_id"],
+            **cut(record),
+        ),
+    )
+    assert lookup.status_code == 200, lookup.text
+    checked = await eventually(c, path, lambda value: value["lookups"][0]["state"] != "pending")
+    assert checked["attempt"] == final["attempt"]
+    assert [entry["invocations"] for entry in runtime.receiver._operations.values()] == (
+        [1] if after_invocation else []
+    )
+
+
+@pytest.mark.asyncio
+async def test_revoked_permission_keeps_exact_review_readable_without_a_decision(surface):
+    record, detail, path, command_path = await prepared(surface)
+    c = surface.client
+    revoked = await c.post(
+        command_path,
+        json=command(
+            "revoke_permission",
+            intent_id=detail["intent"]["intent_id"],
+            permission_id=detail["permission"]["permission_id"],
+            stop_recovery=False,
+            **cut(record),
+        ),
+    )
+    assert revoked.status_code == 200, revoked.text
+    current = await c.get(path + "?include_decision=true")
+    assert current.status_code == 200, current.text
+    saved = current.json()
+    assert saved["decision_availability"] == "permission_refused"
+    assert saved["action"] == detail["action"]
+    assert saved["approval"]["review_context"] is None
+    assert saved["attempt"] is None
+    assert "decision_availability" not in (await c.get(path)).json()
+    rejected = await c.post(command_path, json=approve(record, detail))
+    assert rejected.status_code == 409, rejected.text
+    assert not surface.owner._effects_runtime.receiver._operations
+
+
+@pytest.mark.asyncio
 async def test_lost_result_original_lookup_never_resends_and_permission_can_stop_checks(surface):
     record, detail, path, command_path = await prepared(surface, operation="document.update")
     runtime = surface.owner._effects_runtime

@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Dialog, Field, InlineAlert } from '@/shared/ui'
 import {
@@ -15,6 +15,8 @@ import { newId } from './pending'
 const P = 'responsibilitiesEffects.'
 const inputClass =
   'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+const destinationKey = ({ operation, target, audience }: EffectsView['catalogue'][number]) =>
+  JSON.stringify([operation, target, audience])
 export function EffectRequestForm({
   gate,
   view,
@@ -33,14 +35,10 @@ export function EffectRequestForm({
   const { t, i18n } = useTranslation()
   const initial = revision?.action?.payload
   const [base] = useState(view.parent)
-  const [targetIndex, setTargetIndex] = useState(() =>
-    Math.max(
-      0,
-      view.catalogue.findIndex(
-        c => initial && c.operation === initial.operation && c.target === initial.target
-      )
-    )
+  const [selectedDestination, setSelectedDestination] = useState(() =>
+    revision ? destinationKey(revision.permission) : view.catalogue[0] ? destinationKey(view.catalogue[0]) : ''
   )
+  const destination = useRef<HTMLSelectElement>(null)
   const [name, setName] = useState(revision?.permission.name ?? '')
   const [subject, setSubject] = useState(
     initial?.operation === 'message.send' ? initial.subject : ''
@@ -53,7 +51,7 @@ export function EffectRequestForm({
   )
   const [accepted, setAccepted] = useState(false)
   const [identityFailed, setIdentityFailed] = useState(false)
-  const target = view.catalogue[targetIndex]
+  const target = view.catalogue.find(item => destinationKey(item) === selectedDestination)
   const [deadlines] = useState(() =>
     permissionDeadlines(gate.availability.evaluation_expires_at!)
   )
@@ -181,6 +179,20 @@ export function EffectRequestForm({
         </p>
         {identityFailed && <InlineAlert tone="warning">{t(P + 'identityFailed')}</InlineAlert>}
         {stale && <InlineAlert tone="warning">{t(P + 'staleReview')}</InlineAlert>}
+        {controller.notice === 'targetRefused' && (
+          <InlineAlert tone="warning">
+            <p>{t(P + 'targetRefused')}</p>
+            {view.catalogue.length > 0 && (
+              <Button
+                variant="secondary"
+                className="mt-2 h-auto min-h-11 max-w-full whitespace-normal"
+                onClick={() => destination.current?.focus()}
+              >
+                {t(P + 'viewAllowedDestinations')}
+              </Button>
+            )}
+          </InlineAlert>
+        )}
         <Field label={t(P + 'permissionName')} hint={t(P + 'permissionNote')}>
           <input
             className={inputClass}
@@ -191,12 +203,18 @@ export function EffectRequestForm({
         </Field>
         <Field label={t(P + 'testTarget')}>
           <select
+            ref={destination}
             className={inputClass}
-            value={targetIndex}
-            onChange={e => setTargetIndex(Number(e.target.value))}
+            value={target ? selectedDestination : ''}
+            disabled={controller.busy}
+            onChange={e => {
+              controller.clearTargetRefusal()
+              setSelectedDestination(e.target.value)
+            }}
           >
-            {view.catalogue.map((item, index) => (
-              <option value={index} key={item.operation + item.target}>
+            {!target && <option value="" disabled>{t(P + 'selectDestination')}</option>}
+            {view.catalogue.map(item => (
+              <option value={destinationKey(item)} key={destinationKey(item)}>
                 {t(
                   P +
                     (item.operation === 'message.send'
@@ -204,6 +222,9 @@ export function EffectRequestForm({
                       : 'documentOperation')
                 )}{' '}
                 · {item.target}
+                {item.audience && view.catalogue.some(other =>
+                  other.operation === item.operation && other.target === item.target && other.audience !== item.audience
+                ) && ' · ' + item.audience}
               </option>
             ))}
           </select>
@@ -261,7 +282,7 @@ export function EffectRequestForm({
           />
           <span>{t(P + 'acceptPreparation')}</span>
         </label>
-        {controller.notice && (
+        {controller.notice && controller.notice !== 'targetRefused' && (
           <InlineAlert tone="warning">{t(P + controller.notice)}</InlineAlert>
         )}
       </form>

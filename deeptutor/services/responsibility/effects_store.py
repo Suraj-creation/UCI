@@ -1764,8 +1764,40 @@ class EffectStore:
     def _review_notice_refusal(self, intent_id, is_linked):
         return self._notice_refusal(intent_id) if is_linked else None
 
-    def pending_review_availability(self, actor, detail):
-        if detail.historical or detail.approval is None or detail.approval.status != "pending":
+    def decision_availability(self, actor, detail):
+        if detail.historical or detail.approval is None:
+            return "unavailable"
+        attempt = detail.attempt
+        if attempt is not None:
+            # A zero in the invocation counter alone can mean missing evidence.
+            if (
+                attempt.outcome == "failed"
+                and attempt.usage_state == "final"
+                and attempt.stop_state == "stopped"
+                and attempt.observed_invocations == attempt.committed_effects == 0
+                and self._run(
+                    "SELECT 1 FROM effect_evidence WHERE attempt_id=? AND source='local_no_handoff'",
+                    (attempt.attempt_id,),
+                )
+            ):
+                return "blocked_before_invocation"
+            return "unavailable"
+        if detail.approval.status in ("rejected", "consumed"):
+            return "unavailable"
+        key = (actor.principal_id, actor.workspace_id, detail.responsibility_id)
+        permission = self.permission(self.intent(key, detail.intent.intent_id))
+        refusal = self._forward_refusal(self.parent(key), permission)
+        if refusal == "permission_not_current":
+            return "permission_refused"
+        if refusal in {
+            "policy_revoked",
+            "policy_superseded",
+            "policy_expired",
+            "policy_paused",
+            "policy_not_current",
+        }:
+            return "occurrence_policy_refused"
+        if detail.approval.status != "pending":
             return "unavailable"
         pending = self._pending_review_query(actor)
         if pending is None:
@@ -1777,7 +1809,6 @@ class EffectStore:
         )
         if not rows:
             return "unavailable"
-        refusal = self._review_notice_refusal(rows[0][2], rows[0][8])
         if refusal == "policy_quiet":
             return "waiting_for_window"
         return "review_required" if refusal is None else "unavailable"

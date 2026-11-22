@@ -2,6 +2,8 @@
 
 Capability G1, first slice in the sealed native test-action flow. The [programme design](DESIGN.md#04--g1--explain-when-an-action-needs-a-decision) covers the wider registered-operation contract. Live provider operations remain **Pending**.
 
+G4 extends the [opt-in detail contract](../../../backend/api-responsibilities.md#typed-availability-on-the-exact-action-read) with confirmed refusal states.
+
 ## User flow
 
 The owner opens one saved exact test action and sees its account, target, audience and content. When the routine's quiet window prevents a decision, the same review stays readable and explains when the owner can act. Approve and Reject stay disabled, and the screen leaves out the fresh-review action while the rule applies. When the next current read confirms the window is open, the same review can be approved or rejected with its existing version-bound context. History, expiry and provider restrictions retain their existing handling.

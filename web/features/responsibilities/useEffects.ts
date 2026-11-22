@@ -22,6 +22,7 @@ import type { Summary } from './model'
 import { notifyAvailability, type Qualified } from './useAvailability'
 const FLOOR = 2000
 type EffectIdentity = { intent: string; action: string; approval: string }
+type Notice = 'applied' | 'rejected' | 'targetRefused' | 'unknown' | 'storageFailed'
 export type ExactEffectReview = EffectIdentity & { revision: number }
 export type ExactEffectAttempt = EffectIdentity & { attempt: string }
 export type EffectFocus = ExactEffectReview | ExactEffectAttempt
@@ -51,9 +52,9 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
   const [pending, setPending] = useState<PendingEffect[]>([])
   const [storageFailed, setStorageFailed] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<
-    'applied' | 'rejected' | 'unknown' | 'storageFailed' | null
-  >(null)
+  const [feedback, setFeedback] = useState<{ key: string; notice: Notice | null } | null>(null)
+  const notice = feedback?.key === key ? feedback.notice : null
+  const setNotice = (notice: Notice | null) => setFeedback({ key, notice })
   const gateRef = useRef(gate),
     known = useRef(record),
     currentRead = useRef(readCurrent),
@@ -260,9 +261,10 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
         setNotice('storageFailed')
         return false
       }
-      setNotice(
-        reply.kind === 'result' && reply.result.outcome === 'applied' ? 'applied' : 'rejected'
-      )
+      const result = reply.kind === 'result' ? reply.result : null
+      const targetRefused = result?.reason === 'unsupported_target' &&
+        (result.operation === 'request_intent' || result.operation === 'revise_intent')
+      setNotice(result?.outcome === 'applied' ? 'applied' : targetRefused ? 'targetRefused' : 'rejected')
       if (reply.kind === 'result' && reply.result.intent_id)
         setSelection({ key, id: reply.result.intent_id, actionId: null, approvalId: null })
       shown.current = { ...shown.current, stale: true }
@@ -331,6 +333,9 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
     storageFailed,
     busy,
     notice,
+    clearTargetRefusal: () => setFeedback(current =>
+      current?.key === key && current.notice === 'targetRefused' ? null : current
+    ),
     writable,
     submit,
     recover,

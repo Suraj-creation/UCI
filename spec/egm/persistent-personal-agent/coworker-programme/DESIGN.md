@@ -93,6 +93,12 @@ A missing approval, implementation or check keeps the affected scope pending. A 
 
 **Evidence.** Approval, stale authorization and fallback cannot expand the rule. The unavailable adapter never receives the request.
 
+The first G4 increment covers native Slice 4 test actions. The closed registration, current account and workspace, learner eligibility, exact approval, forward permission and declared destination continue to govern dispatch and receiver acceptance. The request form explains an authenticated `unsupported_target` receipt beside the destination field and offers to focus the permitted choices. Changing the catalogue never silently changes the selected destination or substitutes one when revising an unavailable destination.
+
+The exact review can show a current forward permission or linked occurrence policy refusal, or a saved owner refusal before invocation. Each message takes the learner to the relevant permission, saved action or saved outcome in the review. Only scoped server evidence can select these messages. Quiet hours keep their own waiting state, ordinary review keeps its decision, and uncertain or already invoked operations keep their existing outcome presentation. Current refusal reasons stay out of historical review reads. Section and dialog copy use a finite reason mapping and omit excluded destinations and adapter or registration internals.
+
+Acceptance requires one allowed fake action, an excluded destination with zero receiver calls and an unchanged original refusal on replay, and a registration change after review at both receiver cuts. The evidence must distinguish a proven refusal before invocation from one recorded invocation with zero committed effects. An unknown adapter must fail registration, and command replay or an original outcome check must never switch provider or dispatch again. Verify the native route at desktop, tablet and phone widths and record physical-device and platform coverage separately.
+
 ### 06 · G5 · Review what would leave AVEN
 
 **Experience.** Show all outbound fields and named attachments. Sensitive or unexpected content is held with a clear explanation. A redaction changes the preview and needs its own approval.

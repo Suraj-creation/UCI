@@ -498,6 +498,64 @@ test('exact test review survives lost completion and restart without resending',
     const messageParent = await admit('Exact message · ' + info.project.name)
     ids.push(messageParent)
     expect(await read(api, scoped('availability'))).toMatchObject({ principal_id: account.uid, workspace_id: ws, execution_supported: false })
+    await test.step('native destination refusal stays readable and offers permitted choices', async () => {
+      const commandPath = prefix + '/responsibilities/' + messageParent + '/effect-commands'
+      const summaryPath = scoped('responsibilities/' + messageParent + '/effects')
+      const viewport = page.viewportSize()!
+      const before = effectPosts.length
+      await page.route(url => url.pathname === commandPath, async route => {
+        const envelope: SchemaEffectCommandEnvelope = route.request().postDataJSON()
+        if (envelope.command.operation !== 'request_intent' || envelope.command.draft.operation !== 'message.send') {
+          throw Error('Expected a native test message request')
+        }
+        // Submit a well-formed excluded audience to the real server. The
+        // catalogue selector itself offers only the allowed destinations.
+        await route.continue({ postData: JSON.stringify({
+          ...envelope,
+          command: { ...envelope.command, draft: { ...envelope.command.draft, audience: 'test-excluded-audience' } },
+        }) })
+      }, { times: 1 })
+      await effectClickOpen('Prepare a test action')
+      const dialog = page.getByRole('dialog', { name: 'Prepare one test action', exact: true })
+      await dialog.getByLabel('Permission name', { exact: true }).fill('Excluded destination fixture')
+      const destinations = dialog.getByLabel('Test target', { exact: true })
+      await destinations.selectOption({ label: 'Send test message · test-recipient' })
+      await dialog.getByRole('checkbox', { name: 'I allow bounded preparation of this one test action.', exact: true }).check()
+      const response = page.waitForResponse(reply => new URL(reply.url()).pathname === commandPath && reply.request().method() === 'POST')
+      await dialog.getByRole('button', { name: 'Prepare exact action', exact: true }).click()
+      const refused = await response
+      expect(refused.status()).toBe(409)
+      const receipt: SchemaEffectCommandResult = await refused.json()
+      expect(receipt).toMatchObject({ outcome: 'rejected', reason: 'unsupported_target', intent_id: null })
+      expect(receipt.command_id).toBe(effectPosts.at(-1)!.command_id)
+      expect(await read(api, scoped('responsibilities/' + messageParent + '/effect-commands/' + receipt.command_id))).toEqual(receipt)
+      expect(await read(api, summaryPath)).toMatchObject({ intents: [] })
+      const notice = dialog.getByText('AVEN blocked this test action because the destination is outside your test permissions.', { exact: true })
+      const viewDestinations = dialog.getByRole('button', { name: 'View allowed destinations', exact: true })
+      const widths = mobile ? [viewport] : [{ width: 1440, height: 900 }, { width: 820, height: 1180 }, { width: 360, height: 740 }]
+      try {
+        for (const size of widths) {
+          await page.setViewportSize(size)
+          await expect(notice).toBeVisible()
+          await expect(dialog.getByText('test-excluded-audience')).toHaveCount(0)
+          const reasonBounds = await notice.boundingBox()
+          const buttonBounds = await viewDestinations.boundingBox()
+          expect(reasonBounds!.width).toBeGreaterThanOrEqual(180)
+          expect(buttonBounds!.y).toBeGreaterThanOrEqual(reasonBounds!.y + reasonBounds!.height)
+          await viewDestinations.click()
+          await expect(destinations).toBeFocused()
+          expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+          await capture('g4-destination-refusal-' + size.width, notice)
+        }
+      } finally {
+        await page.setViewportSize(viewport)
+      }
+      await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+      await expect(dialog).toHaveCount(0)
+      expect(effectPosts).toHaveLength(before + 1)
+      expect((await receiver()).operations.filter(item => item.account_id === account.uid)).toEqual([])
+      log('G4 native refusal', { widths: widths.map(size => size.width), status: refused.status(), reason: receipt.reason, invocations: 0 })
+    })
     const body = '  Entire inert message 世界\n<img src="https://invalid.example/must-not-load">\n  exact final line  '
     const messageIntent = await prepare(body, 'message')
     const message = await detail(messageParent, messageIntent)

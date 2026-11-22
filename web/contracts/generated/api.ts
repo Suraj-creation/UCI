@@ -15122,7 +15122,12 @@ export interface components {
        * @enum {string}
        */
       readonly decision_availability:
-        "review_required" | "waiting_for_window" | "unavailable";
+        | "review_required"
+        | "waiting_for_window"
+        | "permission_refused"
+        | "occurrence_policy_refused"
+        | "blocked_before_invocation"
+        | "unavailable";
       /**
        * Historical
        * @default false

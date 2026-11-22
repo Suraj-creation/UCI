@@ -234,7 +234,9 @@ async def prepare_exact(surface, record, intent_id, headers):
 
 
 @pytest.mark.asyncio
-async def test_pending_fake_notice_review_respects_current_quiet_hours(occurrence_surface):
+async def test_pending_fake_notice_review_distinguishes_quiet_hours_and_policy_refusal(
+    occurrence_surface,
+):
     surface = occurrence_surface
     client = surface.client
     headers = await reviewed(client)
@@ -288,6 +290,13 @@ async def test_pending_fake_notice_review_respects_current_quiet_hours(occurrenc
     assert resumed["action"] == detail["action"]
     assert resumed["approval"]["approval_id"] == detail["approval"]["approval_id"]
     assert resumed["approval"]["review_context"]
+
+    await post(surface, path, headers, occurrence_command(record, "pause"))
+    refused = await read(client, extended_path, headers)
+    assert refused["decision_availability"] == "occurrence_policy_refused"
+    assert refused["approval"]["review_context"] is None
+    assert refused["action"] == detail["action"]
+    assert (await read(client, "inbox?filter=decisions", headers))["items"] == []
     assert not surface.owner._effects_runtime.receiver._operations
 
 

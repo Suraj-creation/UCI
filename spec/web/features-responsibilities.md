@@ -124,7 +124,7 @@ The selected intent has action-version and review-history controls with at most 
 
 With a prior action version selected, **Compare with current** opens a read-only comparison. The comparison requests the current detail through the existing owner-scoped endpoint, then checks the account, workspace, store, parent cut, effect revision and current action identity and digest against the selected history. It shows the exact target, audience, payload and applicable document precondition as plain text. Each changed field and each version’s review status is labeled. Scope or selection changes discard the comparison and abort its pending read.
 
-The six effects bundles currently have 148 matching keys and the six accounting bundles have 20 additions each. The latest scoped model/rendered gate covered 32 cases plus scoped TypeScript/ESLint/i18n checks; real desktop/Pixel 7 browser runs, full build/route budgets and final implementation review remain pending in the [in-progress results](../egm/persistent-personal-agent/implementation/slice_04_results.md).
+The original Slice 4 model and rendering gate covered 32 cases and recorded 148 matching keys across six effects bundles. The six accounting bundles had 20 additions each. See the [Slice 4 results](../egm/persistent-personal-agent/implementation/slice_04_results.md) for that slice's qualification scope and the [G4 verification](../egm/persistent-personal-agent/coworker-programme/IMPLEMENTATION_PLAN.md#slice-05-verification) for the later scoped results.
 
 Exact action screens request the typed availability when reading detail. A
 current review held during quiet hours keeps its matching action and review
@@ -133,6 +133,17 @@ disables Approve and Reject, and offers a read-only refresh. It omits the
 fresh-review action while the hold applies. Once a refresh returns a current
 review context, the existing decision controls become available for the same
 review. Historical and mismatched detail keeps its inspection-only treatment.
+
+The request form explains a scoped `unsupported_target` receipt beside the
+destination selector. **View allowed destinations** focuses that selector.
+Selection is bound to the operation, target and audience. A disappeared choice
+requires an explicit selection from the refreshed catalogue. A current review
+links a confirmed permission refusal to the permission details and a standing
+policy refusal to the saved action. A proven block before invocation offers **View
+saved outcome** and keeps the exact recorded outcome, usage, stop and call
+counts readable. Other recorded failures and unknown outcomes keep their
+existing presentation. This UI never substitutes a destination or sends a
+follow-up command in response to a refusal.
 
 ## Governed memory on a selected responsibility
 

@@ -8,6 +8,8 @@ import {
 } from '@/features/responsibilities/effectsModel'
 import { parseCombinedAccounting } from '@/features/responsibilities/combinedAccountingModel'
 import {
+  actionId,
+  attemptId,
   digest,
   effectDetail,
   effectsView,
@@ -31,6 +33,25 @@ describe('exact scoped effect review', () => {
     expect(() => parseEffectDetail({ ...held, historical: true })).toThrow()
     expect(() => parseEffectDetail({ ...held, decision_availability: 'review_required' })).toThrow()
     expect(parseEffectDetail(current).decision_availability).toBeUndefined()
+  })
+
+  it('requires proven zero-call attempt details for a stored pre-invocation refusal', () => {
+    const current = effectDetail()
+    const attempt = {
+      attempt_id: attemptId, action_id: actionId, admitted_at: current.approval.created_at,
+      outcome: 'failed', usage_state: 'final', stop_state: 'stopped',
+      possible_invocations: 1, observed_invocations: 0, committed_effects: 0,
+    }
+    const refusal = effectDetail({
+      approval: { ...current.approval, status: 'consumed', decision: 'approved',
+        decided_at: attempt.admitted_at, consumed_at: attempt.admitted_at, review_context: null },
+      attempt,
+      decision_availability: 'blocked_before_invocation',
+    })
+    expect(parseEffectDetail(refusal).decision_availability).toBe('blocked_before_invocation')
+    for (const inconsistent of [{ outcome: 'unknown' }, { observed_invocations: 1 }])
+      expect(() => parseEffectDetail({ ...refusal, attempt: { ...attempt, ...inconsistent } })).toThrow()
+    expect(() => parseEffectDetail({ ...refusal, historical: true })).toThrow()
   })
 
   it('accepts old complete actions only as read-only historical detail without a decision context', () => {

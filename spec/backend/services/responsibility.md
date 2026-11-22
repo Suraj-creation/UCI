@@ -164,6 +164,14 @@ Original ActorProof witnesses remain only in RAM, at most 32 total/four per UID.
 
 Both pre-admission and actual receiver acceptance re-read qualified current profile, ready initialization, UID membership, registration/accounting/effects bindings and native original-session predicates. The final permit is inside the accepted-record write entry, after invocation fsync, record framing, file checks and private fault barriers. If authority disappears after a recorded invocation, the receiver records failed/nonmutating evidence with one invocation, zero committed effects and final fixture use of one. Only a positive owner check before any invocation can produce local zero-call evidence. No provider method spans a SQLite transaction.
 
+At both receiver checks the live native session must still resolve the same
+trusted workspace scope as admission. The opt-in detail projection reads
+the existing forward and notice predicates for current reviews. For admitted
+work it requires immutable `local_no_handoff` evidence and matching terminal
+attempt dimensions before identifying a refusal before invocation. A missing
+receiver result retains its original uncertainty. History, original command
+receipts and read-only recovery keep their existing authority and identity.
+
 Two completion runners and one lookup runner, including reserved result ingress, are bounded before the mutation that depends on them. Priority control wakeups coalesce to one marker. Each owner pass serves accepted invalidating controls, at most one reserved result, then ordinary queued work; a due forward pass may admit at most one operation at the 500 ms floor only after ordinary work is empty. Runners carry no native proof, SQL handle or owner-job callback. Shutdown joins the bounded runners, drains at most their three reserved results and retains native lifetime ownership if cleanup is unconfirmed.
 
 An original lookup has finite guarded acceptance after COMMIT, with fresh profile/bindings/current account/retained recovery permission and deadline checks. A synchronous failure before a runner takes ownership closes that lookup unknown; it cannot leave a permanently pending query, refund the effect or authorize resend. The lookup's one fixture unit is a **nonrefundable admitted original-check/owner-work unit**, consumed at query admission even if its later guard refuses. It is an explicit synthetic cost, not a measurement of receiver use, money or a provider bill. Qualified query bytes are the materialized compact original-identity request, request-bound response and canonical fact copy: three frames of at most 4 KiB each within the 16 KiB reserve. No qualified result/framing retains the full unknown 16 KiB. `ProviderFact.byte_count` continues to describe the separate original effect workload.

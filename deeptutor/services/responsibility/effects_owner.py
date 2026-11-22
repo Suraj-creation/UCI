@@ -188,7 +188,11 @@ class EffectsOwner:
                     availability = "unavailable"
                 else:
                     result = result.model_copy(
-                        update={"approval": result.approval.model_copy(update={"review_context": context})}
+                        update={
+                            "approval": result.approval.model_copy(
+                                update={"review_context": context}
+                            )
+                        }
                     )
             return EffectDetailWithDecision(
                 **result.model_dump(), decision_availability=availability
@@ -417,6 +421,7 @@ class EffectsOwner:
                                     session_deadline = _date(final.expires_at)
                                     if (
                                         final.session_hash != witness.session_hash
+                                        or final.scope != actor.trusted_scope
                                         or datetime.now(UTC) >= session_deadline
                                         or not owner._ledger.effect_notice_current(
                                             admission.intent_id

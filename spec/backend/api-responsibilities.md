@@ -127,10 +127,22 @@ The exact test-action detail GET accepts `include_decision=true`, which adds
 existing fields. `review_required` accompanies the current session-bound review
 context. `waiting_for_window` identifies a pending current review whose linked
 occurrence policy is holding it during quiet hours. That response keeps the
-exact payload readable and withholds the context. `unavailable` covers the other
-withheld-context states. The current review query, Inbox selection, and command
+exact payload readable and withholds the context. `permission_refused` identifies
+a current action whose forward permission has ended. `occurrence_policy_refused`
+identifies a current linked notice that its standing policy refuses.
+`blocked_before_invocation` requires saved owner evidence of a final refusal
+before the receiver recorded a call. It accompanies the original failed attempt
+with final usage, confirmed stop and zero observed calls and committed effects.
+`unavailable` covers the remaining withheld-context states, including historical
+detail and already invoked failures. The current review query, Inbox selection, and command
 authorization still share the existing account, workspace, version and policy
 checks. The availability field grants no command authority.
+
+A request or revision outside the approved test destination catalogue can return
+a stored `unsupported_target` command receipt. That reason echoes neither the
+excluded draft nor the catalogue's private registration details. A scoped GET
+of the original command returns its original disposition. Replaying the same
+command preserves it and marks it duplicate.
 
 ## Scoped Inbox
 

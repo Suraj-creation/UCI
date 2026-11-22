@@ -215,7 +215,10 @@ const detailFields = {
 const detail = object<Omit<EffectDetail, 'decision_availability'>>(detailFields)
 const detailWithDecision = object<EffectDetail>({
   ...detailFields,
-  decision_availability: one('review_required', 'waiting_for_window', 'unavailable'),
+  decision_availability: one(
+    'review_required', 'waiting_for_window', 'permission_refused',
+    'occurrence_policy_refused', 'blocked_before_invocation', 'unavailable'
+  ),
 })
 const result = object<EffectResult>({
   protocol_version: one('1.0'),
@@ -254,6 +257,11 @@ export function parseEffectDetail(v: unknown): EffectDetail {
   const { intent: i, action: a, permission: p, approval: r, attempt: t, decision_availability: availability } = parsed
   if (availability !== undefined && (availability === 'review_required') !== !!r?.review_context) fail()
   if (availability === 'waiting_for_window' && (v.historical || !a || r?.status !== 'pending' || t)) fail()
+  if ((availability === 'permission_refused' || availability === 'occurrence_policy_refused') &&
+      (v.historical || !a || !r || t || r.status === 'rejected' || r.status === 'consumed')) fail()
+  if (availability === 'blocked_before_invocation' &&
+      (v.historical || !t || t.outcome !== 'failed' || t.usage_state !== 'final' ||
+        t.stop_state !== 'stopped' || t.observed_invocations !== 0 || t.committed_effects !== 0)) fail()
   if (
     (!v.historical && (i.operation !== p.operation || i.target !== p.target)) ||
     (p.operation === 'message.send') !== (p.audience !== null)

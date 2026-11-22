@@ -23,7 +23,8 @@ Start with no new storage schema, provider dependency, auth exception or migrati
 - **✓ Done within scope** G11 private Markdown reviews treat quoted and generated content as literal text. The authorized download, denied reads, and desktop, tablet and phone-sized renderer checks passed. [Source evidence export](SOURCE_EVIDENCE_EXPORT.md#verified-scope)
 - **✓ Done within scope** G11 private review citations close when the authorized result disappears and stay closed after access returns. The component tests and Chromium desktop, tablet and phone-width audit passed. [Citation scope](SOURCE_CITATION_SCOPE.md#verified-scope)
 - **✓ Done within scope** G1 exact native test-action reviews explain a quiet-hours hold and keep the same readable review available for a refresh. Native API and Chromium desktop, tablet and phone-width checks passed. [Decision availability](ACTION_DECISION_AVAILABILITY.md#verified-scope)
-- **Pending** Broader G11 source paths, live provider and additional G1 decision reasons, and the 27 later capabilities remain in the build sequence.
+- **✓ Done within scope** G4 refuses excluded destinations and explains confirmed refusals in native Slice 4 test actions. The current review and original operation records retain their separate states and exact authority. [G4 verification](#slice-05-verification)
+- **Pending** Broader G11 source paths, additional G1 decision reasons, and G4 qualification beyond the native fake actions. G5 outbound data is the next queued capability.
 - The parallel Study Suggestions work moved forward separately in work commit 7bb9cdd57. Its review-from-offer paths and generated contracts are outside this branch's edit set.
 
 ## Slice 01 · A4 conversation search
@@ -62,6 +63,42 @@ distinct results. Both layouts showed the matching passage and partial workspace
 warning, then cleared that warning after Retry. Neither layout overflowed.
 Keyboard activation on desktop requested the correct native Chat message and
 workspace. Broader source support and real cohort results have their own gates.
+
+## Slice 05 · G4 native test-action refusals
+
+1. Extend the native HTTP checks with an excluded destination and a registration change at both receiver cuts. Add section and model regressions for typed refusal copy, permitted focus targets, and original outcomes. Run the new cases against the baseline.
+2. Map confirmed request receipts in the existing effect form. Project current restrictions and proven zero-call evidence through the opt-in exact detail read. Keep approval and receiver validation authoritative and retain the strict default response.
+3. Run the qualified effect and occurrence tests, exercise the native Responsibilities route at three widths, and check contracts, architecture, types and focused lint. Record the scoped results and review the diff before local integration.
+
+### Slice 05 verification
+
+Windows 11 with qualified 64-bit CPython 3.13.15 and SQLite 3.53.1 passed
+all 120 packaged `effects` cases, all 47 focused owner, HTTP and occurrence
+cases, and all 17 packaged `effects-process` cases. These suites overlap. The
+HTTP cases exercised an allowed action, a stored excluded-destination refusal,
+an unqualified adapter and withdrawn permission. A registration change before
+invocation left zero calls and zero effects. A change after the recorded call
+left one call and zero effects. Replays and original outcome checks preserved
+the original records without another call. The exact workspace scope also had
+to match at receiver acceptance.
+
+All 50 focused web model and section tests passed. They covered the legacy
+shape, waiting for quiet hours, current permission, standing-policy refusal,
+zero-call evidence and focus. Backend and frontend architecture, generated
+contract checks, TypeScript, focused Ruff and ESLint, and locale parity passed.
+
+Both packaged `effects-browser` projects passed in Chromium 143.0.7499.4 on
+Windows 11. The desktop project checked 1440, 820 and 360 px, and the emulated
+Pixel 7 project checked 412 px. The browser fixture changed only the synthetic
+request audience for the exclusion case. The real local server returned and
+saved the refusal. Both projects confirmed zero receiver calls for that action
+and completed the allowed action and original-outcome recovery. The refusal
+copy used the available width and its action focused the destination selector
+without issuing another command. [Browser audit](../../../../web/tests/e2e/responsibility-effects.audit.ts)
+
+**Pending** Physical device and Firefox/WebKit checks, Linux platform
+qualification and live provider coverage. This increment uses the qualified
+native fake receiver. G5 remains queued.
 
 ## Continuing slices
 

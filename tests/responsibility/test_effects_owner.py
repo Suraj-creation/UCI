@@ -28,6 +28,7 @@ class SessionAccess(FakeAccess):
     def __init__(self):
         super().__init__()
         self.session_denied = False
+        self.approval_scope_override = None
         self.expires = datetime.now(UTC) + timedelta(hours=1)
         self.checks = 0
 
@@ -38,7 +39,7 @@ class SessionAccess(FakeAccess):
             raise AccessError("authentication_required")
         with self.current(proof, write=write) as scope:
             yield ApprovalSession(
-                scope,
+                self.approval_scope_override if self.approval_scope_override is not None else scope,
                 hashlib.sha256(proof.token.get_secret_value().encode()).hexdigest(),
                 self.expires.isoformat(),
             )
@@ -198,7 +199,9 @@ async def test_approve_once_full_session_rechecks_and_completion_off_owner(v4):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("cut_kind", ["control_first", "native_denied", "expiry_after_commit"])
+@pytest.mark.parametrize(
+    "cut_kind", ["control_first", "native_denied", "expiry_after_commit", "scope_after_commit"]
+)
 async def test_guarded_controls_and_actual_acceptance_freshness(v4, cut_kind):
     owner, access, clock = v4()
     await owner.start()
@@ -207,6 +210,10 @@ async def test_guarded_controls_and_actual_acceptance_freshness(v4, cut_kind):
         runtime = owner._effects_runtime
         if cut_kind == "expiry_after_commit":
             runtime.after_admission = lambda admission: setattr(access, "session_denied", True)
+        elif cut_kind == "scope_after_commit":
+            runtime.after_admission = lambda admission: setattr(
+                access, "approval_scope_override", object()
+            )
         result = await owner.effect_command(
             actor("u_alice"), record.responsibility_id, approval(record, detail)
         )
@@ -224,7 +231,7 @@ async def test_guarded_controls_and_actual_acceptance_freshness(v4, cut_kind):
             actor("u_alice"), record.responsibility_id, detail.intent.intent_id
         )
         assert not runtime.receiver._operations
-        if cut_kind == "expiry_after_commit":
+        if cut_kind in ("expiry_after_commit", "scope_after_commit"):
             assert current.attempt is not None and current.attempt.outcome == "failed"
             assert current.attempt.observed_invocations == 0
         else:
