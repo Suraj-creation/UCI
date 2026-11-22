@@ -187,6 +187,7 @@ test('prepare exact private reviews from both native study suggestion sources', 
           expect(brief.source_revision).toMatch(/^[a-f0-9]{64}$/)
           assertSource(brief.source_href, origin, workspace, source)
           await expect(dialog.getByText('Private to you', { exact: true })).toBeVisible()
+          await expect(dialog.locator('[data-autofocus]')).toBeFocused()
           const pinned = dialog.getByRole('region', { name: 'Selected source', exact: true })
           await expect(pinned.getByText(source.label, { exact: true }).first()).toBeVisible()
           await expect(pinned.getByText(brief.source_title, { exact: true }).first()).toBeVisible()

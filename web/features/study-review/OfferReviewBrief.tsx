@@ -142,7 +142,7 @@ export default function OfferReviewBrief({ scope, target, close }: {
         {t('studyReview.prepare')}<ArrowRight aria-hidden size={16} />
       </Button>}
     </div>}>
-    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+    <div data-autofocus tabIndex={-1} className="min-w-0 space-y-4 [overflow-wrap:anywhere] outline-none">
       {pending && resolution && <InlineAlert tone={busy ? 'info' : 'warning'}>
         {t('studyReview.recovery.' + resolution)}
       </InlineAlert>}
