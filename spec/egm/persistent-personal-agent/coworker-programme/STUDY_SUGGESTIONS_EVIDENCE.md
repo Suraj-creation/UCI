@@ -64,3 +64,9 @@ python -m pytest -q tests/evals/study_suggestions
 ## Implementation evidence
 
 The report and synthetic fixture passed 15 tests each on Windows with Python 3.12.10 and 3.13.15. The checks cover the actual command, missing and zero samples, phase separation, holdout comparisons, invalid counts, duplicate fields, and an exact threshold near a rounding boundary. Real learner measurement remains **Pending**.
+
+## Related product checks on work merge 19a6bd0b4
+
+The Windows production package built and started. The Study Suggestions browser audit reached the scoped Mastery and Practice screens using desktop and a 360 px phone-sized Chromium context. It then failed to show Offer history within 30 seconds when the phone reopened the Inbox after a desktop correction. The phone displayed the read error and Retry. The backend log recorded successful offer reads. The reason the browser could not display the history remains open. Mark the fresh packaged cross-device audit **Pending**. The [earlier Windows and Linux evidence](../../../../research/research/aven/coworker-implementation-plan.md#step-2a-and-2b--study-suggestions) remains tied to its recorded commits.
+
+The merged Chat History passed separate Chromium checks at 1440, 820 and 360 px using fixture data. These covered excerpts, workspace provenance, partial search and retry, and no horizontal overflow. Desktop keyboard navigation requested the exact message route. Physical-device coverage remains **Pending**.
