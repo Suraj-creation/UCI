@@ -131,11 +131,15 @@ The **Continue** list uses native conversation, work, decision and private revie
 
 ### 2a. Shadow evaluation (in parallel with Milestone 1)
 
+The first pilot implementation uses the scoped V1 offer store and the native Mastery and Practice readers. It merges a Practice mistake into a due Mastery objective when the two have a trusted native assessment link. The underlying schedulers own their original records. Shadow mode can collect suppression and eligibility evidence under the learner's consent. [Implementation and rollout boundary](coworker-implementation-plan.md#step-2a-and-2b--study-suggestions).
+
 - **Evaluator.** A scoped evaluator (GAP-46) runs for opted-in pilot accounts. It reads Mastery due reviews and Practice due mistakes from the stores, with no model call. It writes `proposed` or `suppressed` offers with reasons, but shows nothing.
 - **Dedupe.** The dedupe key is `(account, workspace, kind, signal ref, signal revision)`. A cross-path due query or an index may be needed, because Mastery state is JSON ([gap §2.1](agent-capability-gap-analysis.md#21-signals-the-learning-platform-already-produces)).
 - **Labeling.** Label a sample for relevance and timing, and compare against what learners did themselves. Shadow mode validates **eligibility and timing only**. Decide D-4: one scheduler, or a merged view.
 
 ### 2b. Visible interactive offers
+
+The initial visible pilot opens an exact objective report or Practice question using the existing learning routes. The operator can keep the pilot in shadow, and the visible phase retains an assigned holdout. A targeted recap, fixed exercise sequence, and learning-outcome measurement each have separate acceptance criteria.
 
 - **Surfaces.** The offer card, the reason disclosure, snooze, dismiss, **Stop offers like this**, and the correction sheet ([spec §5.1–§5.4](coworker-product-and-ux-spec.md#5-experience-c--proactive-adaptive-learning-help)).
 - **What the choices open.** Choices open ordinary review turns or the existing Mastery review flow. No resume target is needed: the way back is the offer list and the Mastery objective.

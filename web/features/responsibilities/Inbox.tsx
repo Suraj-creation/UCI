@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { scopedUrl } from '@/lib/workspace-scope'
+import { offersInboxHref } from '@/features/learning-offers/model'
 import StudyReviewInbox from '@/features/study-review/StudyReviewInbox'
 import type { ReviewScope } from '@/features/study-review/model'
 import { Button, EmptyState, InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
@@ -137,8 +138,8 @@ function subjectLink(item: Item, workspace: string) {
 }
 
 type InboxLifecycle = Pick<Lifecycle, 'cut' | 'readCurrent' | 'pending' | 'recover' | 'busy' | 'storageFailed'>
-export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', initialHistory = false, studyReviewScope }: {
-  gate: Qualified; lifecycle: InboxLifecycle; initialFilter?: Filter; initialHistory?: boolean; studyReviewScope?: ReviewScope | null
+export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', initialHistory = false, studyReviewScope, showOffers }: {
+  gate: Qualified; lifecycle: InboxLifecycle; initialFilter?: Filter; initialHistory?: boolean; studyReviewScope?: ReviewScope | null; showOffers?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const { owner, availability, current } = gate
@@ -294,6 +295,10 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
               {t(option === 'results' && studyReviewScope ? 'studyReview.ready' : prefix + option)}
             </Button>
           ))}
+          {showOffers && <Link href={offersInboxHref(owner.workspace)} prefetch={false}
+            className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {t('learningOffers.tab')}
+          </Link>}
         </div>
         {phase !== 'unsupported' && (
           <Button variant="secondary" disabled={phase === 'loading'} onClick={refresh}>

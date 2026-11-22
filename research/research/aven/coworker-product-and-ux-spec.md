@@ -308,6 +308,8 @@ These follow the [roadmap exit evidence](recommended-capability-roadmap.md#miles
 
 ## 5. Experience C — Proactive, adaptive learning help
 
+**First release.** Study suggestions come from two checked signals in the adult pilot. The learner can open the exact objective report for a due Mastery review or start Practice on the specific unresolved mistake. People choose timing and sources under **Inbox → Offers → Offer settings**. Chat home and Coworker are quick ways back. Each offer identifies the source, due time and last check. If one selected source cannot be checked, the list identifies it and withholds its offers. The broader guided recap, three-question session, teach-back and later signals below describe the evolution of the experience. [First-offer specification](coworker-implementation-plan.md#step-2a-and-2b--study-suggestions).
+
 ### 5.1 Primary example: an offer to review a concept
 
 **Setup (consent).** In **Settings → Coworker → Offers**, or the first time an offer could appear, the user sees:
@@ -428,6 +430,22 @@ The columns are: the permitted signal (as stored today), the user value, timing,
 9. **Accept.** Accepting opens an interactive turn, or an Experience B brief prefilled with the source.
 
 Nothing in steps 1–8 calls a model, writes learning records, or contacts anyone. [Gap GAP-46](agent-capability-gap-analysis.md#44-new-gaps-from-this-pass).
+
+#### The scope of each control
+
+The confirmation and history row name the record being changed and, when applicable, its next eligible time.
+
+| Control | What it changes | What the learner sees next |
+|---|---|---|
+| **Snooze** | Timing of one offer | The same offer in Snoozed with a local return time. It appears again when the time and source checks allow it. |
+| **Dismiss** | Visibility of one signal occurrence | The disposition in Offer history. A new occurrence can qualify independently. |
+| **Correct this suggestion** | A preference about the current objective or evidence | The chosen correction, its scope, and Undo. A subsequent suggestion respects it. A grade change uses the native evidence flow. |
+| **Stop suggestions from this source** | Consent for one source kind in the current workspace | The source unticked in Offer settings. The learner can select it again. |
+| **Turn off study suggestions** | Evaluation consent for this workspace | The saved preferences and a way to turn evaluation back on. |
+| **Mute alerts** | A delivery channel and optional end time when notification delivery is available | In-app activity and an alert setting that names exactly which delivery is muted. |
+| **Pause routine** | Future occurrences of a named approved routine when routines are available | A paused schedule and the next date on Resume. Work already underway has its own status and controls. |
+
+A daily brief can say **Mastery and Practice checked at 4:52 pm. Reading could not be checked.** A learner with twelve minutes can choose one six-minute due review and one unresolved mistake, swap either, or leave early. Each item shows its queue and reason for priority. If a selected source disappears before the learner opens it, the plan keeps the rest and marks that item unavailable. The brief and time-boxed plan are later milestones.
 
 ### 5.7 Measuring usefulness
 

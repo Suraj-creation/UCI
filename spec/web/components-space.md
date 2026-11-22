@@ -120,6 +120,8 @@ Observed direct importers: `web/app/(utility)/space/chat-history/page.tsx`, `web
 
 ## Invariants
 
+A Mastery topic link can name an `objective` in its query. The topic page validates the ID in the current scoped map, expands the existing objective report, and focuses the selected outline row. An unavailable objective shows the evidence recovery notice. Activity refreshes preserve a learner's manual collapse.
+
 - `[web/components/space/LearningJournalPanel.tsx:LearningJournalPanel]` keys displayed journal data by URL workspace plus reload revision, so an old store response cannot render as the current result. AbortController gates completion after cleanup; request failure renders an explicit preserved-data error instead of empty fabricated journal content.
 
 

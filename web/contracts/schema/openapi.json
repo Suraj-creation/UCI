@@ -10100,6 +10100,427 @@
         "title": "LearningExperienceWrite",
         "type": "object"
       },
+      "LearningOfferCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "open",
+              "snooze_hour",
+              "snooze_tomorrow",
+              "dismiss",
+              "already_know",
+              "wrong_topic",
+              "stop_kind",
+              "undo"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "version"
+        ],
+        "title": "LearningOfferCommand",
+        "type": "object"
+      },
+      "LearningOfferDisposition": {
+        "properties": {
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Href"
+          }
+        },
+        "required": [
+          "href"
+        ],
+        "title": "LearningOfferDisposition",
+        "type": "object"
+      },
+      "LearningOfferHistoryItem": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "mastery",
+              "practice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "offer_id": {
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "undo_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undo Version"
+          }
+        },
+        "required": [
+          "id",
+          "offer_id",
+          "kind",
+          "status",
+          "reason",
+          "at",
+          "title",
+          "undo_version"
+        ],
+        "title": "LearningOfferHistoryItem",
+        "type": "object"
+      },
+      "LearningOfferItem": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "number"
+          },
+          "due_at": {
+            "title": "Due At",
+            "type": "number"
+          },
+          "evidence_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mastery",
+              "practice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source_title": {
+            "title": "Source Title",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "available",
+              "snoozed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "wake_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wake At"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "version",
+          "title",
+          "source_title",
+          "due_at",
+          "checked_at",
+          "evidence_at",
+          "wake_at"
+        ],
+        "title": "LearningOfferItem",
+        "type": "object"
+      },
+      "LearningOfferPreferences": {
+        "additionalProperties": false,
+        "properties": {
+          "daily_cap": {
+            "default": 2,
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Daily Cap",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "maximum": 6.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "end_minute": {
+            "default": 1440,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1440.0,
+            "title": "End Minute",
+            "type": "integer"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "enum": [
+                "mastery",
+                "practice"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Sources",
+            "type": "array"
+          },
+          "start_minute": {
+            "default": 0,
+            "exclusiveMaximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Start Minute",
+            "type": "integer"
+          },
+          "timezone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "title": "LearningOfferPreferences",
+        "type": "object"
+      },
+      "LearningOfferPreferencesWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "daily_cap": {
+            "default": 2,
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Daily Cap",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "maximum": 6.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "end_minute": {
+            "default": 1440,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1440.0,
+            "title": "End Minute",
+            "type": "integer"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "enum": [
+                "mastery",
+                "practice"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Sources",
+            "type": "array"
+          },
+          "start_minute": {
+            "default": 0,
+            "exclusiveMaximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Start Minute",
+            "type": "integer"
+          },
+          "timezone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "LearningOfferPreferencesWrite",
+        "type": "object"
+      },
+      "LearningOfferSourceCheck": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "kind": {
+            "enum": [
+              "mastery",
+              "practice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "checked",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "status",
+          "checked_at"
+        ],
+        "title": "LearningOfferSourceCheck",
+        "type": "object"
+      },
+      "LearningOfferView": {
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/LearningOfferHistoryItem"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LearningOfferItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "phase": {
+            "enum": [
+              "shadow",
+              "visible",
+              "holdout"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/LearningOfferPreferences"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/LearningOfferSourceCheck"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "phase",
+          "preferences",
+          "items",
+          "history",
+          "sources"
+        ],
+        "title": "LearningOfferView",
+        "type": "object"
+      },
       "LessonContinue": {
         "additionalProperties": false,
         "description": "The learner pressed Continue under this stretch (spec/egm design TP4.4).\n\nIgnored unless ``lesson_experience.generation`` is on. The id is opaque:\nSQLite rowids are integers, PocketBase ids are strings.",
@@ -36982,6 +37403,241 @@
         "summary": "Overview",
         "tags": [
           "learning-journal"
+        ]
+      }
+    },
+    "/api/learning-offers": {
+      "get": {
+        "operationId": "view_api_learning_offers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "summary",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Summary",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningOfferView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "View",
+        "tags": [
+          "learning-offers"
+        ]
+      }
+    },
+    "/api/learning-offers/preferences": {
+      "put": {
+        "operationId": "preferences_api_learning_offers_preferences_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearningOfferPreferencesWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningOfferView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preferences",
+        "tags": [
+          "learning-offers"
+        ]
+      }
+    },
+    "/api/learning-offers/{offer_id}/action": {
+      "post": {
+        "operationId": "action_api_learning_offers__offer_id__action_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Offer Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearningOfferCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningOfferDisposition"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Action",
+        "tags": [
+          "learning-offers"
         ]
       }
     },

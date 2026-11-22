@@ -8,6 +8,16 @@ Eligible Chat presents a scoped message picker and a private brief. The accepted
 
 Continue reuses that same revision route. **Keep my place** beside a result section writes the revision and section ID. The section-specific URL focuses and scrolls to its heading after a successful authorized read. Answer visibility remains local. When the authorized detail reports a newer revision, the current revision stays open with an explicit link to the newer one. Source citations carry the conversation branch so that a reopened message lands on the correct path.
 
+## Study suggestions
+
+Eligible Chat home shows at most one available suggestion and links to **All study suggestions**. Coworker uses the same scoped Inbox link in its compact panel. Inbox → **Offers** opens `/responsibilities?view=inbox&filter=offers&dt_workspace=...` independently of the historical native tracking and private study-review profiles.
+
+The browser loads preferences and projected offers under the confirmed account and workspace. Inline mounts request the compact projection. The full Inbox shows available and snoozed items, the current state of selected source checks, and dated history with **Undo** when the server supplies its version. **Why this suggestion?** identifies the objective or question source, due time, checked time and evidence time in the configured time zone. **Review this objective** and **Practice this mistake** use the existing Mastery or Practice route returned after the versioned open action. The client checks that the destination is an internal learning route in the same workspace.
+
+**Offer settings** manages workspace consent, sources, time zone, days, local start and end times, and a daily cap from one to three. Midnight is minute 1440. Shadow and holdout show their own consent copy and settings. Visible suggestions require explicit visible-phase consent. A stale preference edit stays in the form for inspection and can reload the current saved values. Conflicting offer actions refresh the projection. A transport failure during an open permits one retry of the same offer ID and version. An access denial clears titles and actions, and results from a previous account or workspace are discarded. Visible mounts refresh on focus and while the tab is active. Mutation results refresh other mounted views in the same scope.
+
+Chat uses a compact preview with the exact learning action and expandable reason. The adjacent link opens the full Inbox for management. The settings panel closes after a successful save and returns focus to its toggle. Stopping one source requires confirmation and explains where to re-enable it. Offer actions are touch-sized, and labels and status feedback are localized.
+
 | Owned source | Responsibility |
 | --- | --- |
 | `web/app/(workspace)/responsibilities/page.tsx` | Additive workspace route; query `responsibility` selects detail and dt_workspace retains scope. |

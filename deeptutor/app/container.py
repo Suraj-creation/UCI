@@ -28,6 +28,7 @@ from deeptutor.services.session.protocol import SessionStoreProtocol
 from deeptutor.services.session.scope import store_scope
 from deeptutor.services.session.turn_runtime import TurnRuntimeManager
 
+from .learning_offers import LearningOfferService
 from .service import TurnApplicationService
 from .study_review import StudyReviewService
 
@@ -313,9 +314,13 @@ class ApplicationContainer:
         self.turn_engine = TurnEngine(self.capability_registry)
         self.store_provider = StoreProvider()
         self.study_reviews = StudyReviewService(
-            home, self.responsibility_owner, self.responsibility_access,
-            self.store_provider, self.turn_engine,
+            home,
+            self.responsibility_owner,
+            self.responsibility_access,
+            self.store_provider,
+            self.turn_engine,
         )
+        self.learning_offers = LearningOfferService(home, self.responsibility_access)
         self.runtime_registry = RuntimeRegistry(coordinator, worker_id, self.turn_engine)
         self.turns = TurnApplicationService(
             self.store_provider,
@@ -359,6 +364,7 @@ class ApplicationContainer:
         self._started = True
 
     async def close(self) -> None:
+        await self.learning_offers.close()
         await self.study_reviews.close()
         await self.responsibility_owner.close()
         if not self._started:

@@ -88,6 +88,7 @@ BROWSER_KEYS = [
     "PW_CHROMIUM_PATH",
     PACKAGED_BUILD_TIMEOUT_KEY,
     "DEEPTUTOR_EVAL_STUDY_REVIEW_BROWSER_TIMEOUT_SECONDS",
+    "DEEPTUTOR_EVAL_LEARNING_OFFERS_BROWSER_TIMEOUT_SECONDS",
 ]
 # Turn protocol from origin/work f23fa3e7e before this AVEN integration.
 TURN_HASHES = {
@@ -1244,6 +1245,7 @@ def browser(
     n8=False,
     continuity=False,
     study_review=False,
+    learning_offers=False,
     companion_dev=False,
     packaged_browser=False,
 ):
@@ -1283,8 +1285,12 @@ def browser(
     fixture_args = ["--mode", "companion"] if companion else []
     if study_review:
         fixture_args.append("--study-review")
+    if learning_offers:
+        fixture_args.append("--learning-offers")
     projects = (
-        ("study-review-cross-device",)
+        ("learning-offers-browser",)
+        if learning_offers
+        else ("study-review-cross-device",)
         if study_review
         else ("native-continuity",)
         if continuity
@@ -1605,7 +1611,7 @@ def browser(
             for top in report["suites"]:
                 for name, values in counters(top):
                     print("Companion counters", name, json.dumps(values), flush=True)
-        required_journeys = 1 if continuity or study_review else 2
+        required_journeys = 1 if continuity or study_review or learning_offers else 2
         if (
             playwright.returncode
             or stats["expected"] != required_journeys
@@ -1690,11 +1696,13 @@ def browser(
             home / "companion-fixture-summary.json", evidence / "companion-fixture-summary.json"
         )
         print("Companion fixture summary", summary, flush=True)
+        expected_turns = 2 if study_review else COMPANION_TURNS_PER_PROJECT * len(projects)
+        if learning_offers:
+            expected_turns = 0
         if (
             summary["outbound_attempts"]
             or summary["patches_restored"] is not True
-            or summary["engine_turns"]
-            != (2 if study_review else COMPANION_TURNS_PER_PROJECT * len(projects))
+            or summary["engine_turns"] != expected_turns
             or (
                 study_review
                 and (
@@ -1911,6 +1919,7 @@ def main():
             "browser",
             "companion-browser",
             "study-review-browser",
+            "learning-offers-browser",
             "handoff-browser",
             "accounting-browser",
             *HANDOFF_PHASES,
@@ -1974,6 +1983,7 @@ def main():
             "browser",
             "companion-browser",
             "study-review-browser",
+            "learning-offers-browser",
             "handoff-browser",
             "accounting-browser",
             "effects-browser",
@@ -2059,6 +2069,8 @@ def main():
             browser(
                 python, env, home, companion=True, study_review=True, companion_dev=a.companion_dev
             )
+        elif a.phase == "learning-offers-browser":
+            browser(python, env, home, companion=True, learning_offers=True)
         else:
             browser(
                 python, env, home, a.phase == "companion-browser", companion_dev=a.companion_dev

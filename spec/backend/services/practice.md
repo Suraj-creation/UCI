@@ -42,6 +42,8 @@ The following selectors identify implementation owners. Signatures retain source
 
 ## Invariants
 
+`PracticeStore.read_due_mistakes` opens the existing workspace notebook database in SQLite read-only mode. It selects current unresolved mistake rows using the same effective due expression as the practice queue. A linked Mastery objective requires an assessment receipt matching the notebook entry, path, and objective. The projection carries labels, identity, dates, and version so the offer reader can recheck an exact question independently of the current queue order.
+
 - Imports allow nonempty files up to 5 MB, at most 500 questions and unique column names [deeptutor/services/practice/importing.py:parse_rows].
 - Questions/answers and bounded options/tags are validated [deeptutor/services/practice/importing.py:normalize_question].
 - Stale review/submission state fails instead of overwriting another tab [deeptutor/services/practice/storage.py:PracticeStore.review].

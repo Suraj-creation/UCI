@@ -23,6 +23,7 @@ import {
 import type { LLMSelection } from "@/features/chat/model/protocol";
 import KeepPlaceButton from "@/features/continue/KeepPlaceButton";
 import { savedMessageId } from "@/features/continue/model";
+import LearningOfferPreview from "@/features/learning-offers/LearningOfferPreview";
 import { availableFor } from "@/features/responsibilities/model";
 import { useAvailability, type Qualified } from "@/features/responsibilities/useAvailability";
 import type { AuthStatusState } from "@/hooks/useAuthStatus";
@@ -815,13 +816,17 @@ function Panel({
               </p>
             </div>
             {principal.startsWith("user:") && !auth.learningPolicy && !access.companion.learningRestricted ? (
-              <TrackingActions
-                auth={auth}
-                principal={principal}
-                rawWorkspace={rawWorkspace}
-                createDraft={ordinary && chatPath && !state.isStreaming ? createDraft : undefined}
-                canCarryReply={!!(reply && editor.sessionId)}
-              />
+              <>
+                <TrackingActions
+                  auth={auth}
+                  principal={principal}
+                  rawWorkspace={rawWorkspace}
+                  createDraft={ordinary && chatPath && !state.isStreaming ? createDraft : undefined}
+                  canCarryReply={!!(reply && editor.sessionId)}
+                />
+                <LearningOfferPreview compact workspace={rawWorkspace} principal={principal}
+                  key={principal + "\0" + rawWorkspace} />
+              </>
             ) : null}
           </div>
         )}

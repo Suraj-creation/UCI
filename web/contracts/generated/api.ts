@@ -3351,6 +3351,57 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/learning-offers": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** View */
+    readonly get: operations["view_api_learning_offers_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/learning-offers/{offer_id}/action": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Action */
+    readonly post: operations["action_api_learning_offers__offer_id__action_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/learning-offers/preferences": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    /** Preferences */
+    readonly put: operations["preferences_api_learning_offers_preferences_put"];
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/marginnote4/devices": {
     readonly parameters: {
       readonly query?: never;
@@ -16159,6 +16210,181 @@ export interface components {
       /** Expected Revision */
       readonly expected_revision: number;
     };
+    /** LearningOfferCommand */
+    readonly LearningOfferCommand: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      readonly action:
+        | "open"
+        | "snooze_hour"
+        | "snooze_tomorrow"
+        | "dismiss"
+        | "already_know"
+        | "wrong_topic"
+        | "stop_kind"
+        | "undo";
+      /** Version */
+      readonly version: number;
+    };
+    /** LearningOfferDisposition */
+    readonly LearningOfferDisposition: {
+      /** Href */
+      readonly href: string | null;
+    };
+    /** LearningOfferHistoryItem */
+    readonly LearningOfferHistoryItem: {
+      /** At */
+      readonly at: number;
+      /** Id */
+      readonly id: number;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      readonly kind: "mastery" | "practice";
+      /** Offer Id */
+      readonly offer_id: string;
+      /** Reason */
+      readonly reason: string;
+      /** Status */
+      readonly status: string;
+      /** Title */
+      readonly title: string | null;
+      /** Undo Version */
+      readonly undo_version: number | null;
+    };
+    /** LearningOfferItem */
+    readonly LearningOfferItem: {
+      /** Checked At */
+      readonly checked_at: number;
+      /** Due At */
+      readonly due_at: number;
+      /** Evidence At */
+      readonly evidence_at: number | null;
+      /** Id */
+      readonly id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      readonly kind: "mastery" | "practice";
+      /** Source Title */
+      readonly source_title: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      readonly status: "available" | "snoozed";
+      /** Title */
+      readonly title: string;
+      /** Version */
+      readonly version: number;
+      /** Wake At */
+      readonly wake_at: number | null;
+    };
+    /** LearningOfferPreferences */
+    readonly LearningOfferPreferences: {
+      /**
+       * Daily Cap
+       * @default 2
+       */
+      readonly daily_cap: number;
+      /** Days */
+      readonly days?: readonly number[];
+      /**
+       * Enabled
+       * @default false
+       */
+      readonly enabled: boolean;
+      /**
+       * End Minute
+       * @default 1440
+       */
+      readonly end_minute: number;
+      /**
+       * Revision
+       * @default 0
+       */
+      readonly revision: number;
+      /** Sources */
+      readonly sources?: readonly ("mastery" | "practice")[];
+      /**
+       * Start Minute
+       * @default 0
+       */
+      readonly start_minute: number;
+      /**
+       * Timezone
+       * @default UTC
+       */
+      readonly timezone: string;
+    };
+    /** LearningOfferPreferencesWrite */
+    readonly LearningOfferPreferencesWrite: {
+      /**
+       * Daily Cap
+       * @default 2
+       */
+      readonly daily_cap: number;
+      /** Days */
+      readonly days?: readonly number[];
+      /**
+       * Enabled
+       * @default false
+       */
+      readonly enabled: boolean;
+      /**
+       * End Minute
+       * @default 1440
+       */
+      readonly end_minute: number;
+      /** Revision */
+      readonly revision: number;
+      /** Sources */
+      readonly sources?: readonly ("mastery" | "practice")[];
+      /**
+       * Start Minute
+       * @default 0
+       */
+      readonly start_minute: number;
+      /**
+       * Timezone
+       * @default UTC
+       */
+      readonly timezone: string;
+    };
+    /** LearningOfferSourceCheck */
+    readonly LearningOfferSourceCheck: {
+      /** Checked At */
+      readonly checked_at: number | null;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      readonly kind: "mastery" | "practice";
+      /**
+       * Status
+       * @enum {string}
+       */
+      readonly status: "pending" | "checked" | "unavailable";
+    };
+    /** LearningOfferView */
+    readonly LearningOfferView: {
+      /** History */
+      readonly history: readonly components["schemas"]["LearningOfferHistoryItem"][];
+      /** Items */
+      readonly items: readonly components["schemas"]["LearningOfferItem"][];
+      /**
+       * Phase
+       * @enum {string}
+       */
+      readonly phase: "shadow" | "visible" | "holdout";
+      readonly preferences: components["schemas"]["LearningOfferPreferences"];
+      /** Sources */
+      readonly sources: readonly components["schemas"]["LearningOfferSourceCheck"][];
+    };
     /**
      * LessonContinue
      * @description The learner pressed Continue under this stretch (spec/egm design TP4.4).
@@ -21861,6 +22087,22 @@ export type SchemaLearningExperienceDraft =
   components["schemas"]["LearningExperienceDraft"];
 export type SchemaLearningExperienceWrite =
   components["schemas"]["LearningExperienceWrite"];
+export type SchemaLearningOfferCommand =
+  components["schemas"]["LearningOfferCommand"];
+export type SchemaLearningOfferDisposition =
+  components["schemas"]["LearningOfferDisposition"];
+export type SchemaLearningOfferHistoryItem =
+  components["schemas"]["LearningOfferHistoryItem"];
+export type SchemaLearningOfferItem =
+  components["schemas"]["LearningOfferItem"];
+export type SchemaLearningOfferPreferences =
+  components["schemas"]["LearningOfferPreferences"];
+export type SchemaLearningOfferPreferencesWrite =
+  components["schemas"]["LearningOfferPreferencesWrite"];
+export type SchemaLearningOfferSourceCheck =
+  components["schemas"]["LearningOfferSourceCheck"];
+export type SchemaLearningOfferView =
+  components["schemas"]["LearningOfferView"];
 export type SchemaLessonContinue = components["schemas"]["LessonContinue"];
 export type SchemaLessonExperienceFlags =
   components["schemas"]["LessonExperienceFlags"];
@@ -29241,6 +29483,117 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly view_api_learning_offers_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly summary?: boolean;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["LearningOfferView"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly action_api_learning_offers__offer_id__action_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly offer_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["LearningOfferCommand"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["LearningOfferDisposition"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly preferences_api_learning_offers_preferences_put: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["LearningOfferPreferencesWrite"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["LearningOfferView"];
         };
       };
       /** @description Validation Error */

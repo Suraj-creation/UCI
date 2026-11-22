@@ -26,6 +26,7 @@ The source declares **686 explicit mounted registrations: 677 HTTP method/path p
 - [learning_journal](api-learning_journal.md) — 1 mounted registrations.
 - [marginnote4](api-marginnote4.md) — 6 mounted registrations.
 - [mastery_path](api-mastery_path.md) — 29 mounted registrations.
+- [learning offers](api-learning-offers.md) — 3 native adult pilot HTTP registrations.
 - [mcp_settings](api-mcp_settings.md) — 5 mounted registrations.
 - [memory](api-memory.md) — 27 mounted registrations.
 - [multi_user](api-multi_user.md) — 19 mounted registrations.

@@ -1,0 +1,163 @@
+"""Seed real assessment history for the isolated packaged study suggestions audit."""
+
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+import time
+
+
+def pilot_configuration(account_id, workspace_id):
+    # The product resolves holdout membership from the signed-in scope. Keep
+    # the normal 20% holdout and choose a seed that enrolls this test account.
+    holdout_percent = 20
+    for index in range(100):
+        seed = f"native-qa-{index}"
+        ballot = sha256(f"{seed}\0{account_id}\0{workspace_id}".encode()).digest()[:8]
+        if int.from_bytes(ballot, "big") % 100 >= holdout_percent:
+            break
+    else:
+        raise RuntimeError("Could not enroll the synthetic workspace in the visible group")
+    now = datetime.now(UTC)
+    return {
+        "version": 1,
+        "mode": "visible",
+        "starts_at": (now - timedelta(minutes=1)).isoformat(),
+        "ends_at": (now + timedelta(hours=2)).isoformat(),
+        "seed": seed,
+        "holdout_percent": holdout_percent,
+        "members": [
+            {"account_id": account_id, "workspace_id": workspace_id, "adult_confirmed": True}
+        ],
+    }
+
+
+async def seed_learning_records(workspace_id):
+    from deeptutor.learning.assessment import AssessmentRecord, record_assessment
+    from deeptutor.learning.models import (
+        KnowledgePoint,
+        KnowledgeType,
+        LearningModule,
+        TopicMetadata,
+        TopicSource,
+    )
+    from deeptutor.learning.policy import due_reviews
+    from deeptutor.learning.service import LearningService
+    from deeptutor.learning.storage import LearningStore
+    from deeptutor.services.practice.storage import PracticeStore
+    from deeptutor.services.session.sqlite_store import get_sqlite_session_store
+    from deeptutor.services.workspace.context import workspace_context
+
+    now = time.time()
+    day = 86400
+    path_id = "topic_qa_plant_energy"
+    topic_title = "Plant energy conversion"
+    module_id = "plant_energy"
+    objectives = [
+        ("chlorophyll", "Match chlorophyll to the wavelengths it absorbs", "Red and blue"),
+        ("calvin_cycle", "Explain how the Calvin cycle uses energy", "ATP and NADPH"),
+    ]
+    questions = [
+        ("gas", "Which gas is released during photosynthesis?", "Oxygen"),
+        ("inputs", "Which molecule supplies carbon for photosynthesis?", "Carbon dioxide"),
+    ]
+    with workspace_context(workspace_id):
+        learning = LearningStore()
+        path = LearningService(learning).create_topic(
+            path_id,
+            name=topic_title,
+            modules=[
+                LearningModule(
+                    id=module_id,
+                    name="Photosynthesis",
+                    order=0,
+                    knowledge_points=[
+                        KnowledgePoint(
+                            id=key, name=title, type=KnowledgeType.CONCEPT, module_id=module_id
+                        )
+                        for key, title, _ in objectives
+                    ],
+                )
+            ],
+            metadata=TopicMetadata(path_id=path_id, goal="Review how plants make and use sugars."),
+            sources=[TopicSource(id="plant_goal", kind="goal", label=topic_title)],
+        )
+        sessions = get_sqlite_session_store()
+        session = await sessions.create_session(
+            title="Plant science notebook", session_id="plant_science_qa"
+        )
+        mastery = []
+        for index, (key, title, answer) in enumerate(objectives):
+            objective = path.modules[0].knowledge_points[index]
+            assessed_at = now - (25 - 15 * index) * day
+            result = await record_assessment(
+                AssessmentRecord(
+                    source="book",
+                    assessment_type="focus_check",
+                    result="correct",
+                    session_id=session["id"],
+                    turn_id=f"book_{key}",
+                    question_id=key,
+                    question=title,
+                    question_type="short",
+                    user_answer=answer,
+                    correct_answer=answer,
+                    mastery_path_id=path_id,
+                    knowledge_point_id=objective.id,
+                    created_at=assessed_at,
+                    updated_at=assessed_at,
+                )
+            )
+            if not result.attempt_recorded or "linked_retention_updated" not in result.diagnostics:
+                raise RuntimeError("Seeded assessment did not schedule a real Mastery review")
+            mastery.append({"id": objective.id, "title": title})
+
+        practice = PracticeStore(sessions.db_path)
+        mistakes = []
+        for index, (key, question, answer) in enumerate(questions):
+            assessed_at = now - (17 - 15 * index) * day
+            result = await record_assessment(
+                AssessmentRecord(
+                    source="deep_question",
+                    assessment_type="quiz",
+                    result="incorrect",
+                    session_id=session["id"],
+                    turn_id=f"quiz_{key}",
+                    question_id=key,
+                    question=question,
+                    question_type="single_choice",
+                    options={"A": "Nitrogen", "B": answer},
+                    user_answer="A",
+                    correct_answer="B",
+                    created_at=assessed_at,
+                    updated_at=assessed_at,
+                )
+            )
+            if result.entry_id is None or not result.attempt_recorded:
+                raise RuntimeError("Seeded Practice question did not record a real assessment")
+            entry_id = result.entry_id
+            for lapse in range(2):
+                practice.review(
+                    entry_id,
+                    f"aven_qa_repeated_mistake_{key}_{lapse}",
+                    practice.state(entry_id)["version"],
+                    "again",
+                    "A",
+                    now=assessed_at + (lapse + 1) * 660,
+                )
+            if practice.state(entry_id)["lapses"] != 2:
+                raise RuntimeError("Seeded Practice assessment did not record both mistakes")
+            mistakes.append({"id": entry_id, "title": question})
+
+        saved = learning.load(path_id)
+        if saved is None or {row.knowledge_point_id for row in due_reviews(saved, now=now)} != {
+            row["id"] for row in mastery
+        }:
+            raise RuntimeError("The seeded objectives are not both due for review")
+        if practice.queue("UTC", now=now) != [row["id"] for row in mistakes]:
+            raise RuntimeError("The seeded Practice questions are not both due")
+    return {
+        "workspace": workspace_id,
+        "path_id": path_id,
+        "path_title": topic_title,
+        "mastery": mastery,
+        "practice": mistakes,
+    }

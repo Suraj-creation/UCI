@@ -244,6 +244,8 @@ Observed direct importing consumers in the analyzed platform/domain scope: [deep
 
 ## Invariants
 
+Study suggestions read due paths through `LearningStore.read_due_review_snapshots` in the current content workspace. The read opens the existing V2 database in SQLite read-only mode. It selects active paths with due repetition state and skips paths with an unfinished question. The application signal reader then validates objective membership, deferred state and available declared sources. The schedule deadline and anchor identify an occurrence. The latest evidence ID and time remain separate. A targeted recheck resolves the named path directly.
+
 - Learning identity resolves explicit path then selected book then session-owned fallback. Pending public projections omit expected answers. Assessment identity is (origin_type, origin_ref, turn_id, question_id); immutable attempts accompany the latest review projection. Objective relation metadata is validated but does not itself gate learning/retrieval.
 
 ## Side Effects

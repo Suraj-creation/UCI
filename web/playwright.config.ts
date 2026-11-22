@@ -169,6 +169,16 @@ export default defineConfig({
       },
     },
     {
+      name: "learning-offers-browser",
+      testMatch: "**/e2e/learning-offers.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
+    },
+    {
       // Deterministic model fixture (spec/egm/design_draft_slice1.md TP14). Start the
       // stack with `node scripts/e2e-fixture-stack.mjs`, which runs this project.
       name: "lesson-journeys",

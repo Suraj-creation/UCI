@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import json
 from pathlib import Path
 import sqlite3
@@ -211,6 +211,48 @@ class PracticeStore:
                 "due_at": None,
             }
         )
+
+    def read_due_mistakes(
+        self, *, now: float, entry_id: int | None = None, limit: int = 64
+    ) -> list[dict]:
+        """Read the current mistake candidates without initializing or writing the notebook."""
+        try:
+            self.db_path.stat()
+        except FileNotFoundError:
+            return []
+        with closing(
+            sqlite3.connect(f"{self.db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
+        ) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                f"""
+                SELECT n.id,
+                       SUBSTR(n.question, 1, 512) AS title,
+                       SUBSTR(COALESCE(NULLIF(n.material_title, ''), s.title, ''), 1, 512)
+                           AS source_title,
+                       {_DUE_AT_SQL} AS effective_due_at,
+                       r.version, r.first_wrong_at, r.last_review_at, r.review_count,
+                       n.mastery_path_id, n.knowledge_point_id,
+                       EXISTS (
+                           SELECT 1 FROM assessment_attempts a
+                           WHERE a.notebook_entry_id = n.id
+                             AND a.mastery_path_id = n.mastery_path_id
+                             AND a.knowledge_point_id = n.knowledge_point_id
+                             AND a.result NOT IN ('voided', 'ungraded')
+                       ) AS verified_objective
+                FROM practice_review_state r
+                JOIN notebook_entries n ON n.id = r.entry_id
+                LEFT JOIN sessions s ON s.id = n.session_id
+                WHERE r.is_mistake = 1 AND n.resolved = 0 AND n.result != 'voided'
+                  AND (n.session_id IS NULL OR s.deleted_at IS NULL)
+                  AND (:entry_id IS NULL OR n.id = :entry_id)
+                  AND {_DUE_AT_SQL} <= :now
+                ORDER BY effective_due_at, n.id
+                LIMIT :limit
+                """,  # nosec B608 - canonical due expression; values bound
+                {"entry_id": entry_id, "now": now, "limit": min(64, max(1, limit))},
+            ).fetchall()  # nosec B608
+        return [dict(row) for row in rows]
 
     def is_visible(self, entry_id: int) -> bool:
         with self.connect() as conn:

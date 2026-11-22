@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Check,
@@ -79,6 +79,7 @@ export function ModuleOutline({
   topic,
   revision,
   selectedId,
+  focusObjectiveId,
   zh,
   onSelect,
   onOverride,
@@ -86,6 +87,7 @@ export function ModuleOutline({
   topic: MasteryTopic;
   revision: number;
   selectedId: string | null;
+  focusObjectiveId?: string | null;
   zh: boolean;
   onSelect: (id: string | null) => void;
   onOverride: (
@@ -97,6 +99,20 @@ export function ModuleOutline({
   const { t } = useTranslation();
   const nextId = topic.next.knowledge_point_id;
   const topicName = topicDisplayName(topic, t);
+  const linkButton = useRef<HTMLButtonElement>(null);
+  const previousFocus = useRef("");
+  useEffect(() => {
+    if (!focusObjectiveId) {
+      previousFocus.current = "";
+      return;
+    }
+    const key = JSON.stringify([topic.path_id, focusObjectiveId]);
+    const button = linkButton.current;
+    if (selectedId !== focusObjectiveId || previousFocus.current === key || !button) return;
+    previousFocus.current = key;
+    button.focus({ preventScroll: true });
+    button.scrollIntoView?.({ block: "nearest" });
+  }, [focusObjectiveId, selectedId, topic.path_id]);
 
   return (
     // One card per module rather than one card divided into modules. A module
@@ -146,9 +162,10 @@ export function ModuleOutline({
                   <li key={point.id}>
                     <button
                       type="button"
+                      ref={point.id === focusObjectiveId ? linkButton : undefined}
                       onClick={() => onSelect(selected ? null : point.id)}
                       aria-pressed={selected}
-                      className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition ${
+                      className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
                         selected
                           ? "bg-[var(--muted)]"
                           : "hover:bg-[var(--muted)]/60"

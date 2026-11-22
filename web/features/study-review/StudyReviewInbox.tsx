@@ -5,6 +5,7 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FeaturePage, PageHeader } from '@/components/layout/FeaturePage'
 import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel'
+import { offersInboxHref } from '@/features/learning-offers/model'
 import { listStudyReviews } from './api'
 import { ReviewCards, ReviewLoadState } from './ReviewCards'
 import { reviewInboxHref, type ReviewScope } from './model'
@@ -25,7 +26,7 @@ export default function StudyReviewInbox({ scope, filter, showHeading = true }: 
   </section>
 }
 
-export function StudyReviewInboxPage({ scope, filter }: { scope: ReviewScope; filter: 'ready' | 'commands' }) {
+export function StudyReviewInboxPage({ scope, filter, showOffers }: { scope: ReviewScope; filter: 'ready' | 'commands'; showOffers?: boolean }) {
   const { t } = useTranslation()
   return (
     <FeaturePage>
@@ -37,6 +38,10 @@ export function StudyReviewInboxPage({ scope, filter }: { scope: ReviewScope; fi
           className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-muted aria-[current=page]:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {t(option === 'ready' ? 'studyReview.ready' : 'responsibilitiesInbox.reconciliation')}
         </Link>)}
+        {showOffers && <Link href={offersInboxHref(scope.workspace)} prefetch={false}
+          className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {t('learningOffers.tab')}
+        </Link>}
       </nav>
       <StudyReviewInbox filter={filter} scope={scope} showHeading={filter === 'commands'} />
     </FeaturePage>

@@ -57,6 +57,7 @@ def bootstrap(
     n7=False,
     n8=False,
     study_review=False,
+    learning_offers=False,
 ):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
@@ -79,7 +80,8 @@ def bootstrap(
             raise RuntimeError("Synthetic account did not authenticate with its intended role")
         accounts.append(dict(username=name, password=password, uid=credential.user_id))
         if name == "alice":
-            with user_context(user_from_token_payload(credential)):
+            alice_user = user_from_token_payload(credential)
+            with user_context(alice_user):
                 catalog = get_content_workspace_service()
                 workspaces = [
                     catalog.create_workspace(label)["workspace_id"]
@@ -140,6 +142,19 @@ def bootstrap(
         fixture["study_review"] = dict(
             workspace=workspaces[0], prompt=STUDY_REVIEW_PROMPT, reply=STUDY_REVIEW_REPLY
         )
+    if learning_offers:
+        from tests.responsibility.learning_offers_fixture import (
+            pilot_configuration,
+            seed_learning_records,
+        )
+
+        workspace_id = workspaces[0]
+        private_file(
+            home / "data/system/aven/learning-offers-pilot.json",
+            pilot_configuration(alice_user.id, workspace_id),
+        )
+        with user_context(alice_user):
+            fixture["learning_offers"] = asyncio.run(seed_learning_records(workspace_id))
     with (home / "browser-fixture.json").open("x", encoding="utf-8") as output:
         json.dump(fixture, output)
     print("Synthetic native accounts and workspaces", marker["synthetic_uids"], workspaces)
@@ -1213,6 +1228,7 @@ def make_app(
     n7=False,
     n8=False,
     study_review=False,
+    learning_offers=False,
 ):
     import sqlite3
 
@@ -1227,17 +1243,25 @@ def make_app(
     from deeptutor.services.workspace.activity import WorkspaceActivityMiddleware
 
     system = load_system_settings()
-    access = NativeResponsibilityAccess()
-    test_clock = {"occurrence_clock": lambda: read_occurrence_clock(home)} if n6 else {}
-    owner = ResponsibilityOwner(
-        home,
-        system["responsibility_lifecycle"],
-        native_enabled=access.enabled,
-        workers=system["backend_workers"],
-        reload=False,
-        access=access,
-        **test_clock,
-    )
+    if learning_offers:
+        from deeptutor.app.container import ApplicationContainer
+
+        container = ApplicationContainer.build()
+        access = container.responsibility_access
+        owner = container.responsibility_owner
+    else:
+        access = NativeResponsibilityAccess()
+        test_clock = {"occurrence_clock": lambda: read_occurrence_clock(home)} if n6 else {}
+        owner = ResponsibilityOwner(
+            home,
+            system["responsibility_lifecycle"],
+            native_enabled=access.enabled,
+            workers=system["backend_workers"],
+            reload=False,
+            access=access,
+            **test_clock,
+        )
+        container = SimpleNamespace(responsibility_owner=owner, responsibility_access=access)
     streams = StreamRegistry()
     marker = json.loads((home / "data/system/aven/evaluation.json").read_text())
     # Faults are selected by local test-process files only. The original commit
@@ -1276,7 +1300,6 @@ def make_app(
         finally:
             ledger._connection.set_authorizer(None)
 
-    container = SimpleNamespace(responsibility_owner=owner, responsibility_access=access)
     registry = None
     review_provider = None
     if handoff:
@@ -1316,8 +1339,8 @@ def make_app(
         from deeptutor.app.service import TurnApplicationService
         from deeptutor.runtime.coordination import MemoryCoordinator
 
-        coordinator = MemoryCoordinator()
-        store_provider = StoreProvider()
+        coordinator = container.coordinator if learning_offers else MemoryCoordinator()
+        store_provider = container.store_provider if learning_offers else StoreProvider()
         engine = CompanionEngine(
             observations, STUDY_REVIEW_REPLY if study_review else COMPANION_REPLY
         )
@@ -1396,6 +1419,8 @@ def make_app(
                 _Pipe.open = observed_open
                 SandboxJob.clean = cut_cleanup
             await owner.start()
+            if learning_offers:
+                container.learning_offers.start()
             if study_review:
                 reviews = container.study_reviews
                 profile = reviews.profile()
@@ -1450,6 +1475,8 @@ def make_app(
                 try:
                     if study_review:
                         await container.study_reviews.close()
+                    if learning_offers:
+                        await container.learning_offers.close()
                 finally:
                     await owner.close()
                 closed = True
@@ -1534,6 +1561,27 @@ def make_app(
 
             app.include_router(study_reviews.router)
             app.include_router(continue_targets.router)
+        if learning_offers:
+            from deeptutor.api.routers import (
+                learning_offers as offers_router,
+            )
+            from deeptutor.api.routers import (
+                mastery_path,
+                practice,
+                question_notebook,
+            )
+
+            app.include_router(offers_router.router)
+            app.include_router(
+                mastery_path.router, prefix="/api/mastery-paths", dependencies=guarded
+            )
+            app.include_router(mastery_path.ws_router, prefix="/ws")
+            app.include_router(
+                practice.router, prefix="/api/question-notebook/practice", dependencies=guarded
+            )
+            app.include_router(
+                question_notebook.router, prefix="/api/question-notebook", dependencies=guarded
+            )
 
         @app.get("/api/evaluation-companion")
         def companion_state():
@@ -1605,6 +1653,7 @@ async def serve(
     n7=False,
     n8=False,
     study_review=False,
+    learning_offers=False,
 ):
     import uvicorn
 
@@ -1625,7 +1674,9 @@ async def serve(
         )
     # The default fixture is built exactly as before.
     if mode == "companion":
-        app = make_app(home, mode, observations, study_review=study_review)
+        app = make_app(
+            home, mode, observations, study_review=study_review, learning_offers=learning_offers
+        )
     elif handoff:
         app = make_app(
             home,
@@ -1692,6 +1743,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int)
     parser.add_argument("--mode", choices=MODES, default="responsibility")
     parser.add_argument("--study-review", action="store_true")
+    parser.add_argument("--learning-offers", action="store_true")
     # Slice 2: a version 2 store (registration before the first start) and its listener.
     parser.add_argument("--handoff", action="store_true")
     parser.add_argument("--listener-port", type=int)
@@ -1706,6 +1758,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.study_review and args.mode != "companion":
         parser.error("--study-review applies to the companion mode")
+    if args.learning_offers and (args.mode != "companion" or args.study_review):
+        parser.error(
+            "--learning-offers applies to the companion mode and runs separately from --study-review"
+        )
     if args.n8:
         args.n7 = True
     if args.n7:
@@ -1745,7 +1801,12 @@ if __name__ == "__main__":
         elif args.handoff:
             bootstrap(home, args.mode, args.listener_port)
         else:
-            bootstrap(home, args.mode, study_review=args.study_review)
+            bootstrap(
+                home,
+                args.mode,
+                study_review=args.study_review,
+                learning_offers=args.learning_offers,
+            )
     elif args.handoff:
         asyncio.run(
             serve(
@@ -1761,4 +1822,12 @@ if __name__ == "__main__":
             )
         )
     else:
-        asyncio.run(serve(home, args.port, args.mode, study_review=args.study_review))
+        asyncio.run(
+            serve(
+                home,
+                args.port,
+                args.mode,
+                study_review=args.study_review,
+                learning_offers=args.learning_offers,
+            )
+        )

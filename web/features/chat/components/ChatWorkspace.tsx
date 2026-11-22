@@ -298,6 +298,7 @@ function subscribeRecoveryPrincipal(listener: () => void) {
 
 const ChatStudyReview = dynamic(() => import("@/features/study-review/ChatStudyReview"), { ssr: false });
 const ContinueCard = dynamic(() => import("@/features/continue/ContinueCard"), { ssr: false });
+const LearningOfferPreview = dynamic(() => import("@/features/learning-offers/LearningOfferPreview"), { ssr: false });
 
 export default function ChatWorkspace() {
   const account = useSyncExternalStore(subscribeRecoveryPrincipal, recoveryAccountRevision, () => 0);
@@ -3184,7 +3185,10 @@ function AccountChatWorkspace() {
                 </div>
               ) : null}
               {!sessionIdParam && !hasMessages && continueEnabled && principal && (
-                <ContinueCard workspace={reviewWorkspace} principal={principal} key={principal + "\0" + reviewWorkspace} />
+                <div key={principal + "\0" + reviewWorkspace}>
+                  <ContinueCard workspace={reviewWorkspace} principal={principal} />
+                  <LearningOfferPreview workspace={reviewWorkspace} principal={principal} />
+                </div>
               )}
               <ChatComposer
                 composerRef={composerRef}
