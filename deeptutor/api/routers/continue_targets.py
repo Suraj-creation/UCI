@@ -277,8 +277,20 @@ async def list_targets(request: Request, response: Response, payload=Depends(req
     workspace = current_workspace_id()
     kept = await asyncio.to_thread(_places().recent)
     items = await _conversations(workspace, kept)
-    items.extend(await _reviews(request, payload, workspace, kept))
-    items.extend(await _work(request, payload, workspace))
+    reviews = await _reviews(request, payload, workspace, kept)
+    work = await _work(request, payload, workspace)
+    if reviews:
+        try:
+            with _review_actor(request, payload) as (service, proof, _, _):
+                live = service.ledger().live_revisions(
+                    proof.principal_id,
+                    proof.workspace_id,
+                    ((review["id"], review["revision"]) for review in reviews),
+                )
+        except HTTPException:
+            live = set()
+        items.extend(review for review in reviews if (review["id"], review["revision"]) in live)
+    items.extend(work)
     items.sort(key=lambda item: item["updated_at"], reverse=True)
     return {"items": items[:3]}
 

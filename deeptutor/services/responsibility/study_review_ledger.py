@@ -6,6 +6,7 @@ verified results. A lease permits writing only to the revision that issued it.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
@@ -448,6 +449,27 @@ class StudyReviewLedger:
             if row["item_retired"] or row["revision_retired"] or row["expires_at"] <= self._clock():
                 return ReviewRetention(row["expires_at"], "expired_cleanup_pending")
             return ReviewRetention(row["expires_at"], "live")
+
+    def live_revisions(
+        self, owner_id: str, workspace_id: str, targets: Iterable[tuple[str, int]]
+    ) -> set[tuple[str, int]]:
+        """Recheck a bounded set of projected revisions in one scoped read."""
+        keys = tuple(targets)
+        if not keys:
+            return set()
+        with self._transaction(write=False) as connection:
+            rows = connection.execute(
+                """SELECT i.id, r.revision, i.expires_at
+                   FROM json_each(?) AS target
+                   JOIN study_review_items AS i ON i.id=json_extract(target.value,'$[0]')
+                   JOIN study_review_revisions AS r
+                     ON r.id=i.id AND r.revision=json_extract(target.value,'$[1]')
+                   WHERE i.owner_id=? AND i.workspace_id=?
+                     AND i.retired_at IS NULL AND r.retired_at IS NULL""",
+                (json.dumps(keys), owner_id, workspace_id),
+            ).fetchall()
+            now = self._clock()
+            return {(row["id"], row["revision"]) for row in rows if row["expires_at"] > now}
 
     def list(self, owner_id, workspace_id, *, session_id=None, ready_only=False):
         with self._transaction(write=False) as connection:

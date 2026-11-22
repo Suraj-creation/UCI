@@ -521,8 +521,9 @@ async def test_authorized_download_preserves_literal_source_and_review_text(
 def _publish_custody_fixture(ledger):
     record = ledger.claim({("adult", "")})
     result = {**_draft(), "checks": []}
-    assert ledger.finish(record["id"], record["revision"], record["lease_id"],
-                         state="ready", result=result)
+    assert ledger.finish(
+        record["id"], record["revision"], record["lease_id"], state="ready", result=result
+    )
     return result
 
 
@@ -739,3 +740,166 @@ async def test_custody_distinguishes_confirmed_withdrawal_and_conceals_denials(
             assert response.status_code == miss.status_code
             assert response.json() == miss.json()
             assert response.headers["Cache-Control"] == "private, no-store"
+
+
+@pytest.mark.parametrize("sweep", [False, True], ids=["at-deadline", "after-sweep"])
+@pytest.mark.parametrize("projection", ["ready", "recent", "receipt"])
+async def test_metadata_projection_checks_lifetime_after_last_source(
+    execution, monkeypatch, projection, sweep
+):
+    service, ledger, review, source, _, _ = execution
+    clock = SimpleNamespace(now=review["created_at"] - 3)
+    monkeypatch.setattr(ledger, "_clock", lambda: clock.now)
+    survivors = []
+    for session in ("older-live-chat", "newer-live-chat"):
+        survivors.append(
+            ledger.admit(
+                "adult",
+                "",
+                str(uuid4()),
+                {**review["source"], "session_id": session},
+                session,
+                review["criteria"],
+                review["model"],
+                retention_seconds=10 * 86400,
+            )
+        )
+        clock.now += 1
+    for _ in range(3):
+        clock.now += 1
+        _publish_custody_fixture(ledger)
+
+    checked, release = asyncio.Event(), asyncio.Event()
+    sessions = []
+    pause_session = "chat-1" if projection == "receipt" else "newer-live-chat"
+
+    async def read_source(workspace, session, **options):
+        sessions.append(session)
+        if session == pause_session:
+            checked.set()
+            await release.wait()
+        return source
+
+    monkeypatch.setattr(service, "source", read_source)
+    paths = {
+        "ready": "/api/study-reviews?ready_only=true",
+        "recent": "/api/study-reviews/commands",
+        "receipt": "/api/study-reviews/commands/7e2dfbbc-94da-4ce9-8d5b-824b8241326c",
+    }
+    async with _custody_client(service, monkeypatch) as client:
+        path = paths[projection]
+        pending = asyncio.create_task(client.get(path))
+        await asyncio.wait_for(checked.wait(), timeout=5)
+        try:
+            assert sessions[0] == "chat-1"
+            clock.now = review["expires_at"]
+            if sweep:
+                assert ledger.retire_expired() == 2
+        finally:
+            release.set()
+        received = await pending
+        fresh = await client.get(path)
+        assert received.headers["Cache-Control"] == "private, no-store"
+        assert (received.status_code, received.json()) == (fresh.status_code, fresh.json())
+        if projection == "receipt":
+            assert received.status_code == 404
+            assert received.json() == {
+                "detail": {
+                    "code": "receipt_missing",
+                    "message": "No saved review was found for this request.",
+                }
+            }
+        else:
+            assert received.status_code == 200
+            assert [item["id"] for item in received.json()["items"]] == [
+                row["id"] for row in reversed(survivors)
+            ]
+
+
+@pytest.mark.parametrize("sweep", [False, True], ids=["at-deadline", "after-sweep"])
+@pytest.mark.parametrize("pause_at", ["review-source", "work-inbox"])
+async def test_continue_projection_checks_review_lifetime_after_work(
+    execution, monkeypatch, tmp_path, pause_at, sweep
+):
+    from deeptutor.api.routers import continue_targets, study_reviews
+    from deeptutor.services.session.resume_places import ResumePlaces
+
+    service, ledger, review, source, _, _ = execution
+    clock = SimpleNamespace(now=review["created_at"])
+    monkeypatch.setattr(ledger, "_clock", lambda: clock.now)
+    _publish_custody_fixture(ledger)
+    places = ResumePlaces(tmp_path / "continue.sqlite3")
+    places.keep("review", review["id"], revision=1, section="recap")
+    checked, release = asyncio.Event(), asyncio.Event()
+
+    async def read_source(*_args, **_options):
+        if pause_at == "review-source":
+            checked.set()
+            await release.wait()
+        return source
+
+    async def list_sessions(**_options):
+        return [
+            {
+                "id": "unrelated-chat",
+                "title": "Unrelated chat",
+                "updated_at": review["created_at"] - 2,
+                "preferences": {"workspace_id": ""},
+            }
+        ]
+
+    async def snapshot(_actor):
+        return SimpleNamespace(
+            records=[
+                SimpleNamespace(
+                    responsibility_id="unrelated-work",
+                    title="Unrelated work",
+                    state="queued",
+                    updated_at=review["created_at"] - 1,
+                )
+            ]
+        )
+
+    async def inbox(*_args):
+        if pause_at == "work-inbox":
+            checked.set()
+            await release.wait()
+        return SimpleNamespace(items=[])
+
+    app = _review_app(service, monkeypatch)
+    app.include_router(continue_targets.router)
+    app.dependency_overrides[study_reviews.require_auth] = lambda: SimpleNamespace(
+        device_credential_id=None
+    )
+    app.state.application_container.responsibility_owner = SimpleNamespace(
+        profile=object(), snapshot=snapshot, inbox=inbox
+    )
+    monkeypatch.setattr(continue_targets, "_capture", study_reviews._capture)
+    monkeypatch.setattr(continue_targets, "_places", lambda: places)
+    monkeypatch.setattr(continue_targets, "current_workspace_id", lambda: "")
+    monkeypatch.setattr(
+        continue_targets, "get_session_store", lambda: SimpleNamespace(list_sessions=list_sessions)
+    )
+    monkeypatch.setattr(service, "source", read_source)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        headers={"X-Fixture-Actor": "adult"},
+    ) as client:
+        pending = asyncio.create_task(client.get("/api/continue"))
+        await asyncio.wait_for(checked.wait(), timeout=5)
+        try:
+            clock.now = review["expires_at"]
+            if sweep:
+                assert ledger.retire_expired() == 2
+        finally:
+            release.set()
+        received = await pending
+        fresh = await client.get("/api/continue")
+        assert received.headers["Cache-Control"] == "private, no-store"
+        assert received.status_code == fresh.status_code == 200
+        assert received.json() == fresh.json()
+        assert [item["id"] for item in received.json()["items"]] == [
+            "unrelated-work",
+            "unrelated-chat",
+        ]

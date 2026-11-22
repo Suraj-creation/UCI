@@ -208,14 +208,17 @@ def _queue(service, ledger, proof, member, admission, pin):
     return record
 
 
-async def _items(service, records: list[dict]) -> list[dict]:
+async def _items(service, ledger, proof, records: list[dict]) -> list[dict]:
     items = []
     for record in records:
         try:
             items.append(await service.project(record))
         except StudySourceUnavailable:
             continue
-    return items
+    live = ledger.live_revisions(
+        proof.principal_id, proof.workspace_id, ((item["id"], item["revision"]) for item in items)
+    )
+    return [item for item in items if (item["id"], item["revision"]) in live]
 
 
 async def _disposition(service, record: dict, operation: str) -> dict:
@@ -379,13 +382,14 @@ async def list_reviews(
     payload=Depends(require_auth),
 ):
     with _actor(request, payload) as (service, proof, _, _):
-        rows = service.ledger().list(
+        ledger = service.ledger()
+        rows = ledger.list(
             proof.principal_id,
             proof.workspace_id,
             session_id=session_id,
             ready_only=ready_only,
         )
-        return {"items": await _items(service, rows)}
+        return {"items": await _items(service, ledger, proof, rows)}
 
 
 @router.get("/commands", dependencies=[Depends(_private)])
@@ -399,7 +403,18 @@ async def recover_recent(request: Request, payload=Depends(require_auth)):
             if receipt["action"] == "admit"
             if (record := ledger.get(owner, workspace, receipt["id"], receipt["revision"]))
         ]
-        return {"items": await _items(service, records)}
+        return {"items": await _items(service, ledger, proof, records)}
+
+
+def _receipt_missing() -> HTTPException:
+    return HTTPException(
+        404,
+        {
+            "code": "receipt_missing",
+            "message": "No saved review was found for this request.",
+        },
+        headers=_CACHE_HEADERS,
+    )
 
 
 @router.get("/commands/{command_id}", dependencies=[Depends(_private)])
@@ -409,18 +424,23 @@ async def recover_command(request: Request, command_id: UUID, payload=Depends(re
         owner, workspace = proof.principal_id, proof.workspace_id
         receipt = ledger.command(owner, workspace, str(command_id))
         if not receipt:
-            raise HTTPException(
-                404,
-                {
-                    "code": "receipt_missing",
-                    "message": "No saved review was found for this request.",
-                },
-                headers=_CACHE_HEADERS,
-            )
-        record = ledger.get(owner, workspace, receipt["id"], receipt["revision"])
+            raise _receipt_missing()
+        target = receipt["id"], receipt["revision"]
+        record = ledger.get(owner, workspace, *target)
         if not record:
-            raise StudyReviewNotFound()
-        return await _disposition(service, record, receipt["action"])
+            raise _receipt_missing()
+        try:
+            item = await _disposition(service, record, receipt["action"])
+        except StudySourceUnavailable as exc:
+            item, source_failure = None, exc
+        else:
+            source_failure = None
+        with service.actor(proof):
+            if not ledger.live_revisions(owner, workspace, [target]):
+                raise _receipt_missing()
+        if source_failure is not None:
+            raise source_failure
+        return item
 
 
 def _get(service, proof, review_id, revision):

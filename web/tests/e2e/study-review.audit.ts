@@ -112,6 +112,7 @@ test('Continue restores Coworker and a private review across signed-in browsers'
   let userId = 0
   let assistantId = 0
   let receipt: ReviewReceipt | undefined
+  let commandId = ''
   let canonical = ''
 
   await isolateBrowser(context, origin, outside)
@@ -182,10 +183,13 @@ test('Continue restores Coworker and a private review across signed-in browsers'
     await brief.getByRole('button', { name: 'Prepare review', exact: true }).click()
     const response = await admission
     expect(response.status()).toBe(201)
-    expect(response.request().postDataJSON()).toMatchObject({
+    const command = response.request().postDataJSON()
+    expect(command).toMatchObject({
       session_id: sessionId, branch_id: assistantId, message_ids: [userId, assistantId],
       source_revision: expect.stringMatching(/^[a-f0-9]{64}$/),
+      command_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
     })
+    commandId = command.command_id
     receipt = await response.json() as ReviewReceipt
     expect(receipt).toMatchObject({ revision: 1, session_id: sessionId })
     expect(receipt.id).toMatch(/^[a-f0-9-]{36}$/)
@@ -348,13 +352,27 @@ test('Continue restores Coworker and a private review across signed-in browsers'
       }
     })
 
-    await test.step('Remove a pinned Chat message and recheck the exact saved review', async () => {
+    await test.step('Recheck Ready, command recovery and Continue before and after source withdrawal', async () => {
       await phone.goto(canonical)
       await expect(phone.getByRole('heading', { name: TITLE })).toBeVisible()
       await expect(phone.getByText(/^Saved review expires/)).toBeVisible()
       const reviewPath = REVIEWS + '/' + receipt!.id
       const detailPath = scoped(reviewPath + '?revision=1&include_custody=true', workspace)
       const downloadPath = scoped(reviewPath + '/download?revision=1', workspace)
+      const recovery = scoped(REVIEWS + '/commands/' + commandId, workspace)
+      const recent = scoped(REVIEWS + '/commands', workspace)
+      const ready = scoped(REVIEWS + '?ready_only=true', workspace)
+      const continuePath = scoped('/api/continue', workspace)
+      const target = { id: receipt!.id, revision: 1 }
+      expect(await read(phoneContext.request, recovery)).toMatchObject({ ...target, status: 'ready' })
+      for (const path of [recent, ready]) {
+        expect(await read(phoneContext.request, path)).toMatchObject({
+          items: expect.arrayContaining([expect.objectContaining({ ...target, status: 'ready' })]),
+        })
+      }
+      expect(await read(phoneContext.request, continuePath)).toMatchObject({
+        items: expect.arrayContaining([expect.objectContaining({ ...target, href: savedPractice })]),
+      })
       const live = await read<ReviewCustody>(phoneContext.request, detailPath)
       expect(live).toMatchObject({ id: receipt!.id, revision: 1, custody: { state: 'available' },
         review: { id: receipt!.id, revision: 1, status: 'ready' } })
@@ -391,6 +409,17 @@ test('Continue restores Coworker and a private review across signed-in browsers'
       expect(redacted.headers()['cache-control']).toBe('private, no-store')
       expect(await redacted.json()).toEqual({ id: receipt!.id, revision: 1,
         custody: { state: 'source_withdrawn', expires_at: live.custody.expires_at }, review: null })
+      expect(await read(phoneContext.request, recovery)).toMatchObject({
+        ...target, status: 'withdrawn', source_title: '',
+      })
+      for (const path of [recent, ready, continuePath]) {
+        const { items } = await read<{ items: (ReviewReceipt & { href?: string })[] }>(
+          phoneContext.request, path,
+        )
+        const withdrawn = items.find(item => item.id === target.id)
+        expect(withdrawn).toMatchObject({ ...target, status: 'withdrawn', source_title: '' })
+        if (path === continuePath) expect(withdrawn?.href).toBe(canonical)
+      }
       const denied = await phoneContext.request.get(downloadPath)
       expect(denied.status()).toBe(404)
       expect(denied.headers()['cache-control']).toBe('private, no-store')
