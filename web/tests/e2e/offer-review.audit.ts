@@ -267,6 +267,11 @@ test('prepare exact private reviews from both native study suggestion sources', 
   }
 
   await test.step('Reopen both stored revisions from a fresh browser after the phone closes', async () => {
+    const waitForRevision = (item: Review) => page.waitForURL(url =>
+      url.pathname === '/responsibilities' &&
+      url.searchParams.get('study_review') === item.id &&
+      url.searchParams.get('revision') === String(item.revision) &&
+      url.searchParams.get('dt_workspace') === workspace)
     await login(page, fixture.alice, readyInbox)
     expect(await page.evaluate(() => [innerWidth, innerHeight])).toEqual([1280, 800])
     for (const kind of kinds) {
@@ -274,10 +279,8 @@ test('prepare exact private reviews from both native study suggestion sources', 
       const card = page.locator(`[data-study-review-id="${item.id}"]`)
       await expect(card).toHaveAttribute('data-study-review-revision', '1')
       await card.getByRole('link', { name: 'Open review', exact: true }).click()
-      await expect(page.getByRole('heading', { name: item.title, exact: true })).toBeVisible()
-      const url = new URL(page.url())
-      expect([url.searchParams.get('study_review'), url.searchParams.get('revision'), url.searchParams.get('dt_workspace')])
-        .toEqual([item.id, '1', workspace])
+      await waitForRevision(item)
+      await expect(page.getByRole('heading', { name: item.title, level: 1, exact: true })).toBeVisible()
       expect(await read<Review>(page.request, detailPath(item))).toMatchObject({ status: 'ready', source_revision: item.source_revision, result: item.result })
       if (kind === 'practice') await capture(page, 'desktop-offer-review-exact-revision')
       await page.getByRole('link', { name: 'Back to Inbox', exact: true }).click()
@@ -286,9 +289,8 @@ test('prepare exact private reviews from both native study suggestion sources', 
     const review = accepted.practice!
     const resume = page.getByRole('region', { name: 'Continue', exact: true }).getByRole('link', { name: 'Open review — ' + review.title, exact: true })
     await resume.click()
-    await expect(page.getByRole('heading', { name: review.title, exact: true })).toBeVisible()
-    expect(new URL(page.url()).searchParams.get('study_review')).toBe(review.id)
-    expect(new URL(page.url()).searchParams.get('revision')).toBe('1')
+    await waitForRevision(review)
+    await expect(page.getByRole('heading', { name: review.title, level: 1, exact: true })).toBeVisible()
     expect(await read(page.request, practicePath)).toMatchObject(originalPractice)
     expect(await read(page.request, masteryPath)).toMatchObject({ objective: originalMastery })
   })
