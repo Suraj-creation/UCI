@@ -1,5 +1,13 @@
 # API: sessions
 
+## Account-wide conversation search
+
+The existing all-workspaces search response reports successfully read rows and
+their total, and lists unavailable workspaces separately. Each match has an
+authoritative originating workspace. A message match also identifies its
+message and speaker. Opening a result uses current authorization at the
+conversation's existing detail route.
+
 ## Cross-device Continue
 
 `GET /api/continue` returns up to three canonical targets for the authenticated account and selected workspace. It derives recent conversations, parked turn questions, private study review revisions, and eligible responsibility work and decisions from their existing stores. The response carries metadata and internal links with `Cache-Control: private, no-store`. It rechecks live review projection and account and workspace eligibility. Withdrawn review sources retain title and status. Revoked items are omitted. The private review pilot and native responsibility profile keep their own admission and read policies.

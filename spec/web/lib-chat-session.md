@@ -139,6 +139,15 @@ This contract owns 61 eligible files, including nested modules/assets listed bel
 
 | `web/lib/trace-tools.ts` | `ToolProvider`, `mcpToolLabel`, `cliArgvLabel`, `clipLabel`, `formatProgressLabel`, `ProviderGlyph`, `ProviderRow`, `describeProviderTool` |
 
+## Conversation search routing
+
+The History client preserves workspace availability across search pages,
+deduplicates on authoritative workspace plus session ID, and excludes snippets
+from any workspace that became unavailable in that search. Existing callers of
+searchAllSessions can still consume the array. sessionSearchRoute adds the
+existing message selector only when plain Chat can open the persisted numeric
+message ID. Title matches and other native surfaces keep their base routes.
+
 ## Interface
 
 - web/lib/ask-user-state.ts: `[web/lib/ask-user-state.ts:REPLY_NOT_DELIVERED]`; `[web/lib/ask-user-state.ts:REPLY_SENT_AS_NEW_MESSAGE]`; `[web/lib/ask-user-state.ts:hasPendingAskUser]` — `hasPendingAskUser(events: StreamEvent[] | undefined, turnId?: string | null): boolean`; `[web/lib/ask-user-state.ts:hasPendingAskUserInMessages]` — `hasPendingAskUserInMessages(messages: MessageWithEvents[], turnId?: string | null): boolean`; `[web/lib/ask-user-state.ts:pendingAskUserKeyInMessages]` — `pendingAskUserKeyInMessages(messages: MessageWithEvents[], turnId?: string | null): string`; `[web/lib/ask-user-state.ts:hasPendingUserCard]` — `hasPendingUserCard(events: StreamEvent[] | undefined, turnId?: string | null): boolean`.

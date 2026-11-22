@@ -22,7 +22,7 @@ import { masterySessionRoute, readingSessionRoute, watchingRoute } from "@/lib/l
  * navigate somewhere else.
  */
 
-import type { SessionSummary } from "@/lib/session-api";
+import type { SessionSearchResult, SessionSummary } from "@/lib/session-api";
 
 export function masteryPathIdOf(session: SessionSummary): string {
   const preferences = session.preferences;
@@ -49,6 +49,21 @@ export function readingWorkspaceIdOf(session: SessionSummary): string {
 /** Where clicking this conversation should land. */
 export function sessionRoute(session: SessionSummary): string {
   return scopedUrl(surfaceRoute(session), sessionWorkspaceId(session));
+}
+
+/** Reopen the evidence when this conversation's native viewer can position it. */
+export function sessionSearchRoute(result: SessionSearchResult): string {
+  const route = sessionRoute(result);
+  const messageId = result.match_message_id;
+  if (
+    !route.startsWith("/chat/") ||
+    typeof messageId !== "number" || !Number.isSafeInteger(messageId) || messageId <= 0
+  ) {
+    return route;
+  }
+  const url = new URL(route, "http://workspace.local");
+  url.searchParams.set("message", String(messageId));
+  return url.pathname + url.search + url.hash;
 }
 
 function surfaceRoute(session: SessionSummary): string {
