@@ -42,5 +42,9 @@ browser audit ran in the `ui-audit` project against Next development mode. It
 passed 3 of 3 tests at 1440, 820 and 360 px in each of two runs, with zero
 retries. All API responses were the audit's isolated route fixtures. The
 `ui-audit` project now honours `PW_CHROMIUM_PATH`, because this host has no
-Playwright revision 1200 browser. Broader research and provider surfaces,
-Firefox and WebKit, and physical devices remain **Pending**.
+Playwright revision 1200 browser. Chrome for Testing 153.0.8010.12 stood in for
+Playwright 1.57.0's pinned Chromium 143 (build 1200). Qualification on the
+pinned build remains **Pending**. The audit ran against Next development mode,
+not a packaged build, so packaged qualification also remains **Pending**.
+Broader research and provider surfaces, Firefox and WebKit, physical devices,
+OS-level isolation and power loss remain **Pending**.
