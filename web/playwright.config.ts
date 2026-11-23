@@ -47,7 +47,7 @@ export default defineConfig({
         "**/e2e/figure-journeys.audit.ts",
         "**/e2e/history-search.audit.ts",
       ],
-      use: { ...devices["Desktop Chrome"] },
+      use: { ...devices["Desktop Chrome"], ...browserLaunch },
     },
     {
       name: "responsibilities-desktop",

@@ -32,5 +32,15 @@ passed at 1440, 820 and 360 px in Chromium. It uses the real AVEN route and
 isolated HTTP fixtures to exercise withdrawal and restoration without a page
 reload, verify that the modal stays closed, and check the scoped source link
 after reopening. Independent review and source tests were part of the 52 passing
-backend checks on the merged baseline. Broader research and provider surfaces,
-physical devices, and Linux browser verification for this slice remain **Pending**.
+backend checks on the merged baseline.
+
+**✓ Done** on Linux Chromium on 2026-11-23. The host ran Ubuntu 24.04.5 LTS on
+kernel 6.18.44 x86_64, CPython 3.13.18, SQLite 3.53.1, Node 22.23.5 and Chrome
+for Testing 153.0.8010.12 from `/opt/pw-browsers`. With a fresh
+`DEEPTUTOR_HOME`, the review source and execution suites passed 33 tests. The
+browser audit ran in the `ui-audit` project against Next development mode. It
+passed 3 of 3 tests at 1440, 820 and 360 px in each of two runs, with zero
+retries. All API responses were the audit's isolated route fixtures. The
+`ui-audit` project now honours `PW_CHROMIUM_PATH`, because this host has no
+Playwright revision 1200 browser. Broader research and provider surfaces,
+Firefox and WebKit, and physical devices remain **Pending**.

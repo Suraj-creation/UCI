@@ -34,5 +34,15 @@ The returned HTTP attachment was parsed as GitHub-flavored Markdown and rendered
 in Chromium at 1440, 820 and 360 px. All three layouts kept the fixed headings
 and exact quote text and created zero links, images, HTML elements from the
 supplied content or outbound requests. The browser check used a local renderer
-with wrapping enabled. Broader provider and research boundaries and physical
-device coverage remain **Pending**.
+with wrapping enabled.
+
+The same checks passed on Linux on 2026-11-23, on Ubuntu 24.04.5 LTS, kernel
+6.18.44, CPython 3.13.18 and SQLite 3.53.1. The source and execution suites
+passed 33 tests with a fresh `DEEPTUTOR_HOME`. The download regression's
+799-byte attachment was rendered with `react-markdown` 10.1.0 and `remark-gfm`
+4.0.1 in Chrome for Testing 153.0.8010.12. At 1440, 820 and 360 px, each of two
+runs found the 10 fixed headings, 9 literal blocks, zero links, zero images,
+zero supplied HTML elements, zero requests and no horizontal overflow. The same
+file without its fences produced two links, so the check can fail. The renderer
+harness was a temporary script and is not committed. Broader provider and
+research boundaries and physical device coverage remain **Pending**.
