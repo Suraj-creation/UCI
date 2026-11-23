@@ -2008,6 +2008,14 @@ def main():
     if a.packaged_browser and a.phase not in ("effects-browser", "u2-browser", "n6-browser"):
         p.error("--packaged-browser applies to effects-browser, u2-browser and n6-browser")
     python = qualified_interpreter(a.qualified_python)
+    if a.phase.startswith("n8-") and os.name != "nt":
+        # The closed worksheet runs only in the Windows AppContainer sandbox;
+        # the Linux route is the separate KVM guest qualification.
+        print(
+            f"{a.phase}: NOT RUN: the N8 AppContainer worksheet requires Windows 11 x64 (host {sys.platform})",
+            flush=True,
+        )
+        raise SystemExit(2)
     if a.phase == "handoff" or a.phase in HANDOFF_PHASES:
         # `handoff` runs every Slice 2 group in order, each in its own fresh home.
         for phase in HANDOFF_PHASES if a.phase == "handoff" else (a.phase,):

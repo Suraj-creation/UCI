@@ -192,12 +192,12 @@ function TrackingActions({
       {failed && <InlineAlert tone="warning">{t("responsibilities.draftUnavailable")}</InlineAlert>}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {canDraft && (
-          <Button variant="secondary" className="min-h-11 whitespace-normal" disabled={busy} onClick={() => void draft(false)}>
+          <Button variant="secondary" className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]" disabled={busy} onClick={() => void draft(false)}>
             {t("responsibilities.draftAction")}
           </Button>
         )}
         {canDraft && canCarryReply && (
-          <Button variant="ghost" className="min-h-11 whitespace-normal" disabled={busy} onClick={() => void draft(true)}>
+          <Button variant="ghost" className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]" disabled={busy} onClick={() => void draft(true)}>
             {t("responsibilities.draftFromReply")}
           </Button>
         )}

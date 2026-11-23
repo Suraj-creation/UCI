@@ -47,11 +47,15 @@ const isResources400 = (f: Failure) => f.method === 'GET' && f.path === '/api/se
 // the 404 additionally carries the native reason.
 const EXPECTED_DENIALS = new Set<string>(['bob: GET /api/sessions 404'])
 const MAX_RESOURCES_400 = 4
-// Expected unrouted legacy shell reads (the 13 paths observed in every run). A new unmounted call fails.
+// Expected unrouted shell reads (the 13 legacy paths observed in every run, plus three pilot reads).
+// A new unmounted call fails.
 const EXPECTED_LEGACY = new Set([
   '/api/capabilities/registered', '/api/courses', '/api/dashboard/suggestions', '/api/knowledge-bases/list',
   '/api/mastery-paths/topics/index', '/api/partner-groups', '/api/partners', '/api/reading/workspaces/index',
   '/api/subagents/connections', '/api/subagents/settings', '/api/system/status', '/api/system/update', '/api/tools',
+  // Pilot reads the companion fixture leaves unmounted: the Inbox study suggestions (d372af2), Chat home
+  // Continue (43c5ead) and the sidebar study-review availability (4ce974e). Each is still probed below.
+  '/api/learning-offers', '/api/continue', '/api/study-reviews/availability',
 ])
 // The projection 503 and Bob's denials are not quality thresholds. The gate is functional: every wait for
 // the launcher or panel must succeed without a reload, so a read that exhausts the page's own retries
@@ -263,6 +267,11 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   const launcher = (target: Page = page) => target.getByRole('button', { name: 'Open coworker', exact: true })
   const panel = (target: Page = page) => target.locator('[data-companion-dialog-owner] [role="dialog"]')
   const draftBox = (target: Page = page) => panel(target).getByRole('textbox', { name: 'Message draft' })
+  // The panel's own live composer status. Since 43c5ead the shown reply also carries
+  // Keep my place, whose save confirmation is a second role=status region in the dialog.
+  const composerStatus = (target: Page = page) =>
+    panel(target).getByRole('status').and(panel(target).locator('[aria-live="polite"]'))
+  const keepPlace = (target: Page = page) => panel(target).getByRole('button', { name: 'Keep my place', exact: true })
   const model = (target: Page = page) => panel(target).getByLabel('Conversation model')
   const sendButton = (target: Page = page) => panel(target).getByRole('button', { name: 'Send', exact: true })
   const closeButton = (target: Page = page) => panel(target).getByRole('button', { name: 'Close coworker' }).first()
@@ -587,7 +596,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await draftBox().press('End')
       await draftBox().pressSequentially(edit)
       await expect(draftBox()).toHaveValue(text + edit)
-      await expect(panel().getByRole('status')).toContainText('Draft ready')
+      await expect(composerStatus()).toContainText('Draft ready')
       expect(starts(sockets)).toHaveLength(0)
       const before = await counters()
       await capture('draft', panel())
@@ -613,7 +622,11 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await expect(panel()).toHaveCount(1)
       await expect(panel().getByText(fixture.companion.reply, { exact: true })).toBeVisible()
       await expect(draftBox()).toHaveValue('')
-      await expect(panel().getByRole('status')).toContainText('Ready')
+      await expect(composerStatus()).toContainText('Ready')
+      // The promoted reply offers Keep my place; nothing is saved until it is pressed.
+      await expect(keepPlace()).toBeVisible()
+      await expect(panel().getByRole('status')).toHaveCount(2)
+      await expect(panel().getByRole('status').and(panel().locator(':not([aria-live])'))).toHaveText('')
       await expect(panel().getByText('Recording is unavailable for this account')).toBeVisible()
       await expect(panel().getByText('Speech playback is unavailable for this account')).toBeVisible()
       await capture('reply-promoted', panel().getByText(fixture.companion.reply, { exact: true }))
@@ -946,13 +959,18 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
           await expect(panel()).toHaveCount(1)
           const fit = await panel().evaluate(el => {
             const box = el.getBoundingClientRect()
-            const over = [...el.querySelectorAll<HTMLElement>('*')].filter(child => {
+            const outside = [...el.querySelectorAll<HTMLElement>('*')].filter(child => {
               const r = child.getBoundingClientRect()
               return r.width > 0 && (r.right > box.right + 0.5 || r.left < box.left - 0.5)
-            }).length
-            return { over, scrollOverflow: el.scrollWidth > el.clientWidth + 1, right: box.right, width: box.width }
+            })
+            // Name each offender so a failure says which element left the dialog.
+            const offenders = outside.map(child => {
+              const r = child.getBoundingClientRect()
+              return `${child.tagName.toLowerCase()}.${child.className} [${Math.round(r.left)},${Math.round(r.right)}] ${(child.textContent ?? '').trim().slice(0, 40)}`
+            })
+            return { over: outside.length, offenders, scrollOverflow: el.scrollWidth > el.clientWidth + 1, right: box.right, width: box.width }
           })
-          expect(fit.over, `${code} ${size.width}: children outside the dialog`).toBe(0)
+          expect(fit.over, `${code} ${size.width}: children outside the dialog: ${fit.offenders.join(' | ')}`).toBe(0)
           expect(fit.scrollOverflow, `${code} ${size.width}: horizontal scroll inside the dialog`).toBe(false)
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
           for (const button of await panel().getByRole('button').all()) {
@@ -989,7 +1007,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         await openPanel(raced)
         await draftBox(raced).fill('Race probe message')
         await sendButton(raced).click()
-        await expect(panel(raced).getByRole('status')).toContainText('Sending message')
+        await expect(composerStatus(raced)).toContainText('Sending message')
         await expect(draftBox(raced)).toHaveValue('')
         await closeButton(raced).click()
         await expect(panel(raced)).toHaveCount(0)
@@ -1241,7 +1259,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(pageErrors).toEqual([])
       expect([...new Set(mutations)].filter(m => !EXPECTED_MUTATIONS.has(m))).toEqual([])
       // Every non-2xx answer is itemised by phase, method, path, status and detail. Allowed: (a) GETs of
-      // the 13 pinned legacy paths no mounted router serves (each probed to answer exactly the unrouted
+      // the 16 pinned unrouted paths no mounted router serves (each probed to answer exactly the unrouted
       // body); (b) the projection 503, retried by the page and gated by its longest streak (below 3); (c) a capped legacy 400;
       // (d) Bob's denials when the audit navigates him to Alice's conversation: GET /api/sessions 404,
       // GET /api/sessions/<alice's id> 404 (both with the verbatim native reason) and the availability

@@ -1435,6 +1435,15 @@ describe("tracking link", () => {
     expect(availabilityCalls()).toHaveLength(1);
   });
 
+  it("lets the draft action wrap a long single-word label inside a narrow panel", async () => {
+    await mountNative();
+    // German "Verantwortlichkeit entwerfen" left the 206 px dialog when the word could not break.
+    const draft = panel().getByRole("button", { name: "Draft a responsibility" });
+    expect(draft.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["max-w-full", "whitespace-normal", "[overflow-wrap:anywhere]"]),
+    );
+  });
+
   it.each([
     ["off", offer({ enabled: false, available: false, reason: "disabled" })],
     ["unqualified", offer({ available: false, reason: "not_ready" })],

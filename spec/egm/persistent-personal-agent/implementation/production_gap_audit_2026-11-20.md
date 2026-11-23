@@ -61,3 +61,9 @@ The final serial native rerun passed **113/113** for `--phase effects`, **35/35*
 ## November 21 continuation
 
 The [convergence record](coworker_convergence_2026-11-21.md) updates the native handoff, exact actions, occurrence report repair and original-operation Inbox. Distinct approval references and result notice IDs are present. Independent decision notice delivery and acknowledgment remain CAP-07 work. Windows can still hold separate Chromium-managed scratch files after Job stop. The pinned worksheet retains fail-closed cleanup and retry. Broad Scenario C still requires the dedicated qualified host and pinned guest.
+
+## Linux, 2026-11-23
+
+From base `fc14458`, `python scripts/verify_responsibility_slice.py --phase continuity-browser` passed the `native-continuity` journey in each of two runs on Ubuntu 24.04.5 LTS (kernel 6.18.44 x86_64) with CPython 3.13.18, SQLite 3.53.1, Node 22.23.5 and Playwright 1.57.0. Each run had 1 expected result and zero skipped, unexpected or flaky results, in 90.39 and 89.47 seconds of Playwright, and checked 1,156 private frontend inputs. The phase runs Next in development mode; the runner offers no packaged mode for it. The audit's own fixtures were unchanged: synthetic accounts, a held phone cancellation, a fixture plaintext 500 on the phone's availability reads during the backend restart, and blocked off-origin requests. Chrome for Testing 153.0.8010.12 stood in for the pinned Chromium 143, so qualification on the pinned build remains Pending.
+
+`--phase n8-browser` was not run on Linux. The closed worksheet runs only in the Windows AppContainer sandbox, and the runner now reports `n8-browser: NOT RUN` with exit 2 off Windows. N8 computer takeover on Linux remains with the separate KVM guest qualification in [Slice 9](slice_09_qualification.md). Also pending: Firefox and WebKit, physical devices and a packaged continuity run.
