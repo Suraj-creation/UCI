@@ -6,6 +6,8 @@ Implementation contract, 2026-11-12. Owns `deeptutor/api/routers/responsibilitie
 
 `/api/study-reviews` uses the existing native actor proof and workspace selector. An operator-confirmed adult account/workspace pair and an approved model are required. All responses that project protected review data use private, no-store caching. A read repeats source access and the pinned selection check. A confirmed withdrawal returns its limited title and status. An unknown or revoked scope withholds the item.
 
+`GET /api/study-reviews/{id}/guided?revision=N` rechecks the exact saved review and its source before returning the current guided state. `POST` to the same path accepts a revision, state version, and one action. Answer and check submissions take 3,000 characters at most. A due check exposes the question with identity and timing metadata. Comparison exposes only the saved reference for that question. Withdrawn, expired, and out-of-scope reviews return 404. A stale command returns 409 unless it exactly repeats the immediately preceding accepted action.
+
 | Method | Path | Result |
 | --- | --- | --- |
 | GET | `/availability` | Read eligibility and whether new reviews can be accepted. |
@@ -18,6 +20,8 @@ Implementation contract, 2026-11-12. Owns `deeptutor/api/routers/responsibilitie
 | GET | `/commands` or `/commands/{command_id}` | Owner/workspace-scoped original dispositions. An authenticated lookup with confirmed absence returns `receipt_missing`. |
 | GET | `/{id}?revision=N` | Redacted status or that exact protected result revision. |
 | GET | `/{id}?revision=N&include_custody=true` | Exact revision and its private custody status. |
+| GET | `/{id}/guided?revision=N` | Read the current question, comparison, or later check on that saved revision after checking the exact pinned source. |
+| POST | `/{id}/guided` | Apply one versioned guided-review action to the exact revision. Advance past the final comparison to schedule a later private check when the pilot and review remain current through the due time. |
 | POST | `/{id}/action` | Versioned completion, partial acceptance, change request, retry, or stop. |
 | GET | `/{id}/download?revision=N` | Markdown for the requested live and authorized revision. |
 
@@ -37,6 +41,10 @@ The Markdown attachment keeps static section headings and the authorized
 revision number. The review title, result text, and exact citation quotes are
 literal fenced blocks. Saved prose and excerpts retain their wording and cannot
 define Markdown links, images, HTML, or new sections in the download.
+
+Guided review uses the saved questions and existing private owner. Progress is versioned separately for each result revision and expires with that revision. `help` opens the saved worked example and records assistance. `reveal` or `answer` moves to comparison. `advance` moves to the next question or schedules a check 12 hours after finishing. `check` accepts one submitted answer at or after that time. Answers are limited to 3,000 characters. A repeat of the most recent action with the same version and input returns its current state. A competing stale action returns 409. Reads and writes require current access to the original pinned source and review.
+
+The due projection includes the check question, exact review identity, timing and interaction state. Its comparison first exposes the reference after submission. A completed check records private self-comparison evidence. Native Mastery and Practice assessment owners retain authority over their graded learning records. Continue can project the exact guided route for in-progress and due phases. Newer guided progress takes precedence over an older section bookmark. A due check takes precedence over passive activity and appears in place of cue-bearing sibling revisions. The section bookmark can return after submission.
 
 | Method | Path under `/api/responsibilities/v1` | Result |
 | --- | --- | --- |

@@ -20,8 +20,9 @@ The product decisions come from the [Coworker spec](coworker-product-and-ux-spec
 | ✓ Done | Study Suggestions shadow evaluator, enrollment gates, timing caps and durable consent | Mastery and Practice, scoped adult pilot, with synthetic rule and replay checks. [Step 2a](#step-2a-and-2b--study-suggestions) |
 | ✓ Done | Study Suggestions visible list, exact links, settings, snooze, dismissal and correction | Scoped adult pilot. Packaged Windows desktop and phone-sized journeys. [Step 2b](#step-2a-and-2b--study-suggestions) |
 | Pending | Study Suggestions Linux and human measurement | Run packaged Linux and collect consented labels, relevance, timing and learning outcomes. [Step 2 acceptance](#step-2a-and-2b--study-suggestions) |
-| Pending | Prepare a review for later from Study Suggestions | Opens a private brief with one exact Mastery or Practice source. [Step 2c](#step-2c--prepare-a-review-for-later) |
-| Pending | Guided review and additional offer sources | Each needs its own evidence and acceptance. [Milestone 2c](recommended-capability-roadmap.md#2c-prepare-for-later-offers-and-more-signals) |
+| ✓ Done | Prepare a review for later from Study Suggestions | Exact Mastery and Practice pins qualified in packaged Windows and Linux browsers. [Step 2c](#step-2c--prepare-a-review-for-later) |
+| ✓ Done | Guided review and later unaided check | Exact saved revisions in the adult pilot. Packaged Windows and Linux browser evidence. [Guided review](#step-2c--guided-review-and-later-check) |
+| Pending | Additional offer sources | Each needs its own evidence and acceptance. [Milestone 2c](recommended-capability-roadmap.md#2c-prepare-for-later-offers-and-more-signals) |
 | Pending | Contextual research, checked office exports, qualified CLI hosts and wider cohorts | See the individual roadmap gates and owner decisions. [Roadmap](recommended-capability-roadmap.md#recommended-order-and-why-it-changed) |
 | Pending | Eight deferred Paper artboards | [Remaining designs](#deferred-paper-artboards) |
 
@@ -142,9 +143,33 @@ An accepted pin identifies one native Mastery objective or Practice question and
 2. Wire the action and mobile brief into Study Suggestions. Preserve the exact source on the result, citation and download paths.
 3. Run the packaged phone-sized and desktop journey on Windows and Linux. Verify that opening or cancelling does no work, acceptance queues the review, and a scoped loss of source access withholds derived content. Record the exact code and verification evidence.
 
+**Windows qualification.** Release `9f6f8487716265957475aceb6b81737d1cb201ef` passed `python scripts/verify_responsibility_slice.py --phase offer-review-browser` in standalone build `pteJbSq4H6gaRE7kquaxF` on Windows 11 with 64-bit CPython 3.12.10 and SQLite 3.53.1. The 360 × 640 Warm Dark journey verified the pinned source, read-only cancellation, editable criteria, initial focus, reachable confirmation and grounded citations. A fresh 1280 × 800 sign-in opened both accepted revisions in Inbox and returned to the Practice revision from Continue. The audit also checked account and workspace isolation, separate grading with the saved review intact, and source withdrawal. Playwright recorded one pass with no failures, skips or flakiness.
+
+**Linux qualification.** The same release and packaged command passed in standalone build `XbKKuRayw8h1qRd4naeLe` in a disposable Debian 13.7 VM. The harness qualified writable ext4 on `/dev/vda1` with 64-bit CPython 3.12.16, SQLite 3.53.1, Node 22.23.4 and native Chromium 156.0.8078.79. Playwright recorded one pass with no failures, skips or flakiness across the same phone-sized and desktop journey.
+
+The controlled model fixture on each platform observed one draft and one verification for each accepted review. It recorded zero ordinary chat turns and zero outbound calls. All 24 focused offer API, store and signal tests passed on both platforms. The Windows source, execution and ledger suite passed 44 tests, and the final offer-review frontend suite passed 11 tests. The shared frontend regressions, TypeScript, locale parity, architecture and generated contract checks also passed.
+
+### Step 2c — Guided review and later check
+
+From a saved private review, the learner opens **Start guided review** on the exact revision. One question at a time gives the learner room to explain in their own words, request the saved worked example, or compare with the saved reference answer. The review owner keeps the position, submitted responses and help used. On a phone the question and answer field come before the next action. The source and revision remain visible during guided practice.
+
+Finishing creates one private check after 12 hours, within the review's existing retention and pilot window. Use a held-back saved question when the brief has more than one. A one-question brief repeats that question after the delay. Before the check opens, show its local date and time. When it opens, send the question without hints, source links, answer-bearing titles or reference answers. An explicit submission saves one private unaided response and then opens comparison. These questions were generated from the saved source. Comparison records practice within this review, while Mastery and Practice continue to own their native graded assessments.
+
+The private review owner matches account, workspace and revision and rechecks the pinned source at every read and write. Progress and check time travel with the review across devices. Exact retries cannot advance a question or submit the check twice. Expired or withdrawn sources withhold prompts, responses and references. Continue reopens active guided practice and due checks on the same revision in the same workspace, including when a newer review revision exists.
+
+1. Add the owner state and scoped API. Prove the delay, no pre-submission cues, replay, upgrades from existing review stores, and withdrawal.
+2. Add the responsive review flow to the result and Continue. Prove keyboard focus and the separate question-only check surface.
+3. Run the packaged phone and fresh desktop scenarios on Windows and Linux with a controlled clock and the real review owner. Record the exact tested commit.
+
+**Windows qualification.** Release `e1fada9deff9ff403896c026948590c523920091` passed `python scripts/verify_responsibility_slice.py --phase offer-review-browser` on Windows 11 with 64-bit CPython 3.12.10 and SQLite 3.53.1. In standalone build `jESftTQHrUyZ4H_4nLLvD`, a 360 × 640 phone-sized browser answered a guided question with help. An independently signed-in 1280 × 800 desktop resumed the exact revision and scheduled a check. The clock advanced only for the owned fixture account and workspace. The early submission was refused. The phone submitted the later question without a reference, hint or Coworker control on screen. The desktop reopened the saved response. An exact retry returned the same response, and source withdrawal withheld it. Playwright recorded one pass with zero skips, failures or flakiness.
+
+**Linux qualification.** The same release and command passed in standalone build `0Ehifu5b_YmxSHhvvLaYX` on Debian 13.7 with writable ext4, 64-bit CPython 3.12.16, SQLite 3.53.1, Node 22.23.4 and Chromium 156.0.8078.79. The same phone-sized and desktop journey passed with zero skips, failures or flakiness. On both platforms, the fixture recorded one draft and one verification for each of the two saved reviews. It recorded zero ordinary chat turns and zero outbound attempts. The audit compared native Mastery and Practice records before and after guidance and recall.
+
+**Focused checks.** Linux passed all 29 guided-review and SQLite ledger tests, including migration from schema 1 and source revocation during a request. All six Continue tests passed on Linux. Windows passed 104 frontend access and guided-review tests, including closing an open Coworker panel when guidance starts. TypeScript, architecture, locale parity and generated API contract checks passed.
+
 ### Later milestones
 
-- **Pending — broader review offers.** The Mastery and Practice pilot already computes suggestions and opens the existing learning views. Next qualify real relevance and timings, guided review, and a later unaided check. Use the holdout for pilot measurement.
+- **Pending — broader review offers.** Qualify additional sources, relevance, timing and learner outcomes. Use the holdout for pilot measurement.
 - **Contextual research and formats** use the same custody, approved source scope and versioned result. Export Markdown, then qualify DOCX and PDF renders from the same revision. Condensed editions carry their own review.
 - **Qualified CLI hosts** require per-user credentials, runtime isolation, job custody, revocation and stop verification. Prove one adapter first.
 - **Learner, educator and institution variants** depend on D-13 through D-16 in the [product decisions](coworker-product-and-ux-spec.md#12-decisions-that-need-more-evidence).

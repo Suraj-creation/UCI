@@ -62,6 +62,7 @@ class ContinueTarget(BaseModel):
     kept: bool = False
     place_changed: bool = False
     older_source: bool = False
+    guided: Literal["in_progress", "due"] | None = None
 
 
 class ContinueList(BaseModel):
@@ -172,12 +173,15 @@ async def _reviews(request, payload, workspace, kept: list[ResumePlace]):
         return []
     items = []
     try:
-        with _review_actor(request, payload) as (service, proof, _, _):
+        with _review_actor(request, payload) as (service, proof, profile, _):
             ledger = service.ledger()
             scope = proof.principal_id, workspace
             records = {(r["id"], r["revision"]): r for r in ledger.list(*scope)[:12]}
             bookmarks = {(r.object_id, r.revision): r for r in kept if r.kind == "review"}
-            for key in bookmarks:
+            normal_keys = records.keys() | bookmarks.keys()
+            can_guide = profile is not None and profile.active()
+            guided_keys = ledger.guided_targets(*scope) if can_guide else []
+            for key in (*bookmarks, *guided_keys):
                 if key not in records:
                     records[key] = ledger.get(*scope, *key)
             for key, record in records.items():
@@ -190,7 +194,29 @@ async def _reviews(request, payload, workspace, kept: list[ResumePlace]):
                 item = bookmarks.get(key)
                 status = row["status"]
                 section = item.section if item and status in _RESULT_STATES else None
+                title = row["title"]
+                source_title = row["source_title"]
+                updated = max(_seconds(row["updated_at"]), item.kept_at if item else 0)
                 params = {"study_review": key[0], "revision": key[1], "dt_workspace": workspace}
+                guidance = {}
+                if status in _RESULT_STATES and can_guide:
+                    progress = ledger.guided_status(*scope, *key)
+                    if progress and (
+                        progress["phase"] == "due"
+                        or (
+                            progress["phase"] == "in_progress"
+                            and (item is None or progress["updated_at"] > item.kept_at)
+                        )
+                    ):
+                        params["guided"] = 1
+                        guidance["guided"] = progress["phase"]
+                        updated = max(updated, progress["updated_at"])
+                        section = None
+                        if progress["phase"] == "due":
+                            # The learner's editable title can itself give away an answer.
+                            title = source_title = None
+                if key not in normal_keys and not guidance:
+                    continue
                 if section and section != "overview":
                     params["section"] = section
                 items.append(
@@ -198,19 +224,23 @@ async def _reviews(request, payload, workspace, kept: list[ResumePlace]):
                         "kind": "review",
                         "id": key[0],
                         "revision": key[1],
-                        "title": row["title"],
-                        "source_title": row["source_title"],
+                        "title": title,
+                        "source_title": source_title,
                         "status": status,
                         "older_source": row["older_source"],
                         "section": section,
                         "href": _href("/responsibilities", **params),
-                        "updated_at": max(_seconds(row["updated_at"]), item.kept_at if item else 0),
+                        "updated_at": updated,
                         "kept": bool(section),
+                        **guidance,
                     }
                 )
     except HTTPException:
         return []
-    return items
+    due_reviews = {item["id"] for item in items if item.get("guided") == "due"}
+    return [
+        item for item in items if item["id"] not in due_reviews or item.get("guided") == "due"
+    ]
 
 
 async def _work(request, payload, workspace):
@@ -291,7 +321,7 @@ async def list_targets(request: Request, response: Response, payload=Depends(req
             live = set()
         items.extend(review for review in reviews if (review["id"], review["revision"]) in live)
     items.extend(work)
-    items.sort(key=lambda item: item["updated_at"], reverse=True)
+    items.sort(key=lambda item: (item.get("guided") == "due", item["updated_at"]), reverse=True)
     return {"items": items[:3]}
 
 

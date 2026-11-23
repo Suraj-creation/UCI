@@ -34,6 +34,7 @@ const Inbox = dynamic(() => import('./Inbox'))
 const LearningOffersPage = dynamic(() => import('@/features/learning-offers/LearningOffersPage'))
 const StudyReviewInboxPage = dynamic(() => import('@/features/study-review/StudyReviewInbox').then(module => module.StudyReviewInboxPage))
 const StudyReviewResultPage = dynamic(() => import('@/features/study-review/StudyReviewResultPage'))
+const GuidedReviewPage = dynamic(() => import('@/features/study-review/GuidedReviewPage'))
 const detailViews = ['overview', 'activity', 'outputs', 'tools'] as const
 type DetailView = (typeof detailViews)[number] | 'computer'
 const viewNames = {
@@ -644,8 +645,11 @@ export default function ResponsibilitiesPage() {
   const workspace = query.get('dt_workspace') ?? query.get('workspace') ?? ''
   const scope = useStudyReviewScope(workspace, auth)
   const target = reviewTarget(query)
-  const resultAccess = useStudyReviewAvailability(workspace, auth, target !== null)
+  const guided = query.get('guided') === '1'
+  const resultAccess = useStudyReviewAvailability(workspace, auth, target !== null && !guided)
   if (query.has('study_review')) {
+    if (guided) return <GuidedReviewPage key={JSON.stringify([target, workspace, scope?.principal])}
+      scope={scope} target={target} workspace={workspace} checking={auth.loading} />
     return <StudyReviewResultPage key={JSON.stringify([target, workspace, scope?.principal])} scope={scope} target={target}
       workspace={workspace} section={reviewSection(query.get('section'))} checking={auth.loading} canWrite={resultAccess?.canPrepare === true} />
   }

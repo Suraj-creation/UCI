@@ -29,6 +29,7 @@ STUDY_REVIEW_REPLY = (
 HANDOFF_WORKERS = ("w_alpha", "w_beta")
 U2_WORKERS = {"w_u2-" + stage: stage for stage in ("learning", "access", "synthesis", "challenge")}
 OCCURRENCE_CLOCK = "occurrence-clock"
+GUIDED_REVIEW_CLOCK = "guided-review-clock-advanced"
 # Slice 3 accounting fixture (design §12, DESIGN DECISION 24): alice and bob share one payer,
 # carol has her own; the bootstrap admin is allowlisted but belongs to no payer.
 ACCOUNTING_PAYERS = (("p_shared", ("alice", "bob")), ("p_solo", ("carol",)))
@@ -122,13 +123,14 @@ def bootstrap(
         fixture["companion"] = seed_companion(accounts[1]["uid"])
     if study_review or offer_review:
         start = datetime.now(UTC)
+        duration = timedelta(days=2) if offer_review else timedelta(hours=2)
         private_file(
             home / "data/system/aven/study-review-pilot.json",
             dict(
                 version=1,
                 enabled=True,
                 starts_at=(start - timedelta(seconds=10)).isoformat(),
-                ends_at=(start + timedelta(hours=2)).isoformat(),
+                ends_at=(start + duration).isoformat(),
                 retention_days=7,
                 members=[
                     dict(
@@ -170,6 +172,30 @@ def private_file(path, value):
     with os.fdopen(descriptor, "w", encoding="utf-8") as output:
         json.dump(value, output)
     os.chmod(path, 0o600)
+
+
+def guided_review_clock(home, account_id, workspace_id):
+    """Advance only the combined fixture's authorized guided-review scope."""
+    from deeptutor.multi_user.context import get_current_user_or_none
+    from deeptutor.services.workspace.context import get_workspace_scope
+
+    advance = home / GUIDED_REVIEW_CLOCK
+
+    def now():
+        user = get_current_user_or_none()
+        scope = get_workspace_scope()
+        if (
+            user is not None
+            and user.id == account_id
+            and scope is not None
+            and scope.workspace_id == workspace_id
+            and advance.is_file()
+            and not advance.is_symlink()
+        ):
+            return time.time() + 12 * 3600 + 300
+        return time.time()
+
+    return now
 
 
 def write_handoff_registration(home, marker, listener_port, *, u2=False):
@@ -1475,7 +1501,11 @@ def make_app(
                     )
                 with access.current_account(review_account, review_workspace, write=True):
                     reviews.assert_model(member.selection())
-                    reviews.ledger()
+                    ledger = reviews.ledger()
+                    if offer_review:
+                        ledger._guided_clock = guided_review_clock(
+                            home, review_account, review_workspace
+                        )
                 review_provider.start()
                 reviews.start()
             if effects and not owner.effects_enabled:

@@ -16,6 +16,8 @@ The existing result URL requests custody for the matched account, workspace and 
 
 Continue reuses that same revision route. **Keep my place** beside a result section writes the revision and section ID. The section-specific URL focuses and scrolls to its heading after a successful authorized read. Answer visibility remains local. When the authorized detail reports a newer revision, the current revision stays open with an explicit link to the newer one. Source citations carry the conversation branch so that a reopened message lands on the correct path.
 
+**Start guided review** opens the same revision with `guided=1`. The phone view puts the current question and answer field first and advances one comparison at a time. It identifies the pinned source during practice and shows the saved worked example only after an explicit request. The guided route closes the global Coworker panel and hides its launcher. A saved help action stays visible on another device. Finishing displays when a later private check will open. Continue offers **Resume guided review** or **Start unaided check** when the scoped owner reports that state. A due check views the dedicated guided endpoint and renders just the question and submission control. The learner's comparison with the saved reference appears after submission.
+
 ## Study suggestions
 
 Eligible Chat home shows at most one available suggestion and links to **All study suggestions**. Coworker uses the same scoped Inbox link in its compact panel. Inbox → **Offers** opens `/responsibilities?view=inbox&filter=offers&dt_workspace=...` independently of the historical native tracking and private study-review profiles.
@@ -29,6 +31,14 @@ Chat uses a compact preview with the exact learning action and expandable reason
 An available suggestion can offer **Prepare a review for later** when the private review pilot allows preparation. The Inbox link carries its exact offer ID and version. The private brief reads the matching native source and displays it before the editable title and criteria. The learner can cancel from the dialog footer and return to the original offer where it remains visible. Accepting sends the approved source digest and one original command ID. An interruption keeps that command within the browser's account and workspace scope. The native receipt can reopen the canonical result, and a confirmed receipt miss permits an exact retry.
 
 Native review results show the exact objective or Practice question and link to the authorized learning source. Their citations open a source passage. Chat-based results keep their conversation and branch links. A withdrawn or inaccessible source withholds its quote and learning link.
+
+## Guided review
+
+An eligible saved result with questions links to **Start guided review** on the same account, workspace and exact revision. The `guided=1` route reads the guided endpoint without opening the full result detail. During guided practice the learner sees one saved question, can request the saved worked example, or can reveal the saved reference. The comparison shows the submitted response and available reference and identifies practice with help.
+
+Finishing presents the local date and time of the delayed check when the owner schedules one. The due screen has a generic title, exact revision and one question. The browser withholds source links and labels, earlier answers and references until the learner explicitly submits the check and the owner returns its comparison. Responses stay with the private review. Mastery and Practice continue to own their graded assessments.
+
+Every mutation includes the observed guided version. A conflict or interrupted response triggers an authoritative read. The browser keeps an unsent draft in memory while the same question is current. The shared review reader rechecks access on focus and while visible. Moving to a new question or phase focuses its heading, and the narrow layout keeps the answer field and primary action together.
 
 | Owned source | Responsibility |
 | --- | --- |
