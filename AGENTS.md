@@ -1,5 +1,9 @@
 # AVEN — Agent-Native Architecture
 
+## Engineering workflow
+
+When the user requests the engineering workflow, read [WORKFLOW.md](WORKFLOW.md) and follow the shared project guidance in [AGENT.md](AGENT.md). Use `$engineering-workflow` in Codex. This entry point handles scoped fixes, substantial features, plan-only work and resuming a recorded run.
+
 ## Overview
 
 AVEN is an **agent-native** intelligent learning companion organized
