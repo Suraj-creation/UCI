@@ -1831,7 +1831,7 @@ export default function CoWriterWorkspace({ docId }: CoWriterWorkspaceProps) {
       </header>
 
       {/* ── Toolbar ── */}
-      <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-[var(--border)] px-3 py-1">
+      <div className="relative flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-[var(--border)] px-3 py-1">
         {TOOLBAR.map((item) => {
           if (item.type === "separator") {
             return (
