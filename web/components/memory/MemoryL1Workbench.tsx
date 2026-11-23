@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import styles from "./MemoryWorkbench.module.css";
+
 import { apiFetch, apiUrl } from "@/lib/api";
 import { L1View } from "@/components/memory/MemorySection";
 
@@ -139,16 +141,16 @@ export default function MemoryL1Workbench({
   }, [surface, t]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 px-6 py-4 md:px-10">
-      <div className="flex items-center justify-between gap-3">
+    <div className={styles.workbench + " " + styles.snapshot}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Breadcrumb label={nicelabel} t={t} />
         <LayerSwitcher t={t} />
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[180px_minmax(0,1fr)] gap-4">
+      <div className={styles.columns}>
         {/* Left rail */}
         <aside className="min-h-0 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2">
-          <ul className="space-y-0.5">
+          <ul className={styles.selectors}>
             {L1_NAV.map(({ key, icon: Icon, label }) => {
               const active = key === surface;
               const c = counts[key];
@@ -169,7 +171,7 @@ export default function MemoryL1Workbench({
                     }
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="flex-1 truncate">{t(label)}</span>
+                    <span className="min-w-0 flex-1 break-words">{t(label)}</span>
                     {p > 0 ? (
                       <span
                         className="rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-600 dark:text-amber-400"
@@ -228,7 +230,7 @@ function LayerSwitcher({ t }: { t: (k: string) => string }) {
     { key: "L3", href: "/memory/l3", icon: Network, label: t("L3") },
   ];
   return (
-    <nav className="flex items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] p-0.5">
+    <nav className="flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] p-0.5">
       {entries.map(({ key, href, icon: Icon, label }) => {
         const active = key === "L1";
         if (active) {
@@ -259,7 +261,7 @@ function LayerSwitcher({ t }: { t: (k: string) => string }) {
 
 function Breadcrumb({ label, t }: { label: string; t: (k: string) => string }) {
   return (
-    <div className="flex items-center gap-2 text-[12.5px]">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 text-[12.5px]">
       <Link
         href="/memory"
         className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[var(--muted-foreground)] transition hover:bg-[var(--muted)] hover:text-[var(--foreground)]"

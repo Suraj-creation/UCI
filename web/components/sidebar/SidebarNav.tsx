@@ -76,6 +76,7 @@ const EASE_CLASS =
 const MENU_WIDTH = 210;
 
 interface RowMenu {
+  portalRoot: HTMLElement;
   href: string;
   folded: boolean;
   position: FloatingMenuPosition;
@@ -342,6 +343,7 @@ export function SidebarNav({
         href,
         folded,
         position: placeMenu(anchor.getBoundingClientRect(), MENU_WIDTH),
+        portalRoot: anchor.closest<HTMLElement>('[aria-modal="true"]') ?? document.body,
       });
     };
 
@@ -548,7 +550,7 @@ export function SidebarNav({
                 </>
               ) : null}
             </FloatingPanel>,
-            document.body,
+            menu.portalRoot,
           )
         : null}
     </nav>

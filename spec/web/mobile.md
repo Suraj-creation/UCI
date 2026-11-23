@@ -17,7 +17,7 @@ Mobile delivery in this checkout is the responsive Next/React web application. T
 - `[web/components/reading/workspace/useReadingPanelLayout.ts:readingPanelBounds]` constrains panel widths to retain reader space as the frame narrows; this complements the global device hook.
 
 - `[web/hooks/useDevice.ts:DEVICE_BREAKPOINTS]` and `[web/hooks/useDevice.ts:useDevice]`: mobile width <768, tablet 768–1023, desktop ≥1024; `isCompact` combines mobile/tablet.
-- `[web/components/layout/AppShell.tsx:AppShell]` (default export): below md the sidebar is a translated overlay drawer with scrim/top-bar toggle, while desktop keeps flex siblings. The closed mobile drawer is inert. Escape, scrim and route changes close it.
+- `[web/components/layout/AppShell.tsx:AppShell]` (default export): below md the sidebar is a translated overlay drawer with scrim/top-bar toggle, while desktop keeps flex siblings. The closed mobile drawer is inert. The open drawer is a named modal with a Close button and a contained tab order. Close, Escape and the scrim restore launcher focus. Navigation dismisses the drawer.
 - `[web/playwright.config.ts:BASE_URL]` and the default config define `multi-worker-turns-mobile` using iPhone 13 + reduced motion and `epub-reader-webkit` using iPhone 13; desktop counterparts are also configured. These are test configurations, not execution results.
 
 ## Depends on / used by
@@ -28,11 +28,12 @@ The hook uses shared lazy browser matchMedia queries and React useSyncExternalSt
 
 - SSR device snapshot is desktop because server rendering has no viewport. CSS `max-md`/`md` owns first-paint visibility; JS owns stateful behavior and inertness. Changing thresholds requires matching CSS breakpoints.
 - AppShell uses `h-dvh` and overflow-contained main/content regions so mobile browser chrome does not push the composer below the visual viewport.
+- Co-Writer header controls wrap within the workspace width. Memory workbenches stack their selectors and tools when the remaining shell width cannot support the wider panes.
 - A configured iPhone/WebKit project establishes intended mobile-browser testing only; it does not prove tested device compatibility.
 
 ## Side Effects
 
-Media-query change listeners trigger subscriber updates; shell owns an Escape listener only while open. Drawer state resets during pathname changes. Running Playwright would launch browser sessions and write reports/traces; it was not run here.
+Media-query change listeners trigger subscriber updates; the shell listens for Escape and Tab only while the drawer is open. Drawer state resets during pathname changes. Running Playwright would launch browser sessions and write reports/traces; it was not run here.
 
 ## Verification
 
