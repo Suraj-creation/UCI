@@ -181,6 +181,8 @@ test('planning handoff shows ownership, freshness and proposal through kill and 
 
   // ---- Page and API readers.
   const title = 'Plan a study week · ' + (project.endsWith('mobile') ? 'mobile' : 'desktop')
+  // Tailwind `lg` (1024 px): below it a selected record hides the list (ResponsibilitiesPage.tsx).
+  const narrow = (page.viewportSize()?.width ?? 0) < 1024
   const section = page.getByRole('region', { name: 'Synthetic planning exercise' })
   const article = section.locator('article')
   const attemptRow = (n: number) => article.getByRole('listitem').filter({
@@ -240,8 +242,30 @@ test('planning handoff shows ownership, freshness and proposal through kill and 
     })
     await expect(waitingBanner.getByText('Waiting for execution support', { exact: true })).toBeVisible()
     await expect(scope.getByText('Record version ' + recordVersion + ' ·')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'View ' + title })).toContainText('Waiting for execution support')
-    log('parent unchanged', { where, recordVersion })
+    const entry = page.getByRole('link', { name: 'View ' + title, exact: true })
+    if (narrow) {
+      // Below lg the detail pane replaces the list (1699e29, features-responsibilities.md
+      // "Small screens use a separate detail pane with a scoped list return"). Take that
+      // return, check the exact row, then reopen the same parent from it.
+      await expect(entry).toBeHidden()
+      await scope.getByRole('link', { name: 'All responsibilities', exact: true }).click()
+      await expect(scope).toHaveCount(0)
+      await expect(entry).toContainText('Waiting for execution support')
+      await expect(entry).toHaveAttribute('data-responsibility-id', id)
+      await entry.click()
+      await expect.poll(() => new URL(page.url()).searchParams.get('responsibility')).toBe(id)
+      expect(new URL(page.url()).searchParams.get('dt_workspace')).toBe(ws)
+      await ready(page.getByRole('heading', { name: title }), false)
+      await expect(waitingBanner.getByText('Waiting for execution support', { exact: true })).toBeVisible()
+      await expect(scope.getByText('Record version ' + recordVersion + ' ·')).toBeVisible()
+      // The reopened detail remounts the handoff section; let its first read land.
+      await expect(section.getByText(/^Observed /)).toBeVisible()
+      await expect(article).toHaveCount(1)
+    } else {
+      await expect(entry).toContainText('Waiting for execution support')
+      await expect(entry).toHaveAttribute('data-responsibility-id', id)
+    }
+    log('parent unchanged', { where, recordVersion, listReturn: narrow })
   }
   const sectionText = async () => (await section.innerText()).split('\n').filter(l => !l.startsWith('Observed ')).join('\n')
 
