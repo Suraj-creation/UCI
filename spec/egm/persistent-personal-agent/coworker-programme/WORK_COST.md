@@ -198,15 +198,33 @@ GETs. File-armed flags withheld one completion, restarted the owner and,
 while armed for one saved review, set the owner clock to its deadline for
 that review's opted-in expiry reads.
 
-A local read-only query of each run's retained SQLite snapshot joined the
-four test attempts to their charges. The query is not committed. Every
-attempt had exactly one reservation event and one receiver
+The committed checks bound single settlement as follows. In the `effects`
+phase, `test_lookup_existing_qualified_receipt_settles_query_without_duplicate_original_charge`
+in `tests/responsibility/test_effects_ledger.py` asserts one evidence row
+and one consumed, zero unknown test unit after an original lookup.
+`test_test_message_quote_settles_to_original_native_evidence` in
+`tests/responsibility/test_effects_http.py` asserts the settled charge is
+tied to the original attempt with one test unit counted and none reserved
+or held. In the `accounting` phase,
+`test_every_closure_path_settles_once_in_the_closing_transaction` in
+`tests/responsibility/test_accounting_ledger.py` covers the shared
+accounting closure paths. In each `effects-browser` project, the
+[effects audit](../../../../web/tests/e2e/responsibility-effects.audit.ts)
+asserts that the settled message charge keeps the original attempt ID, has
+one test unit counted, zero held and zero reserved, has more than zero
+accounted bytes, and leaves seven protected recovery units. No committed
+browser or runner check counts settlement events.
+
+The following figures are unreproduced from the repository. They are not
+runner output and not a pass criterion. A local, uncommitted read-only
+query of each run's retained SQLite snapshot joined the four test attempts
+to their charges. Every attempt had one reservation event and one receiver
 `original_evidence` settlement event, with zero bytes or test units still
 reserved or unknown. Each test message settled one test unit, with 4,143
 accounted bytes on desktop and 4,073 on Pixel 7. Each document action
-settled one test unit, with 3,933 and 3,863 bytes. The audit's retained
-observations show seven protected recovery units left after each original
-lookup.
+settled one test unit, with 3,933 and 3,863 bytes. No committed check
+asserts these byte values. They support, but do not by themselves
+establish, single settlement on Linux.
 
 `accounting-browser` stopped both projects at the final request allowlist
 check, line 564 of the

@@ -63,7 +63,10 @@ pinned Chromium 143 (build 1200). No source or test was changed for Linux.
 
 With a fresh `DEEPTUTOR_HOME`, `tests/responsibility/test_occurrences_http.py`
 passed 11 tests with `--require-qualified-storage`, including the quiet-hours
-case. The [browser audit](../../../../web/tests/e2e/action-decision-availability.audit.ts)
+case. That file collects 11 cases at this commit: 8 test functions, two of
+them parametrized. The Windows count of thirteen came from a selection this
+document does not name, and the tests have changed since, so the two counts
+are not comparable. The [browser audit](../../../../web/tests/e2e/action-decision-availability.audit.ts)
 ran in the `ui-audit` project against Next development mode. It passed 3 of
 3 tests at 1440, 820 and 360 px in each of two runs, with zero retries. Every
 API response in that audit is a route fixture, including the hold and its
