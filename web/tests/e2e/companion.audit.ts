@@ -36,7 +36,7 @@ const EXPECTED_MUTATIONS = new Set([
 // Paths served by routers the fixture really mounts. Anything else under /api is a legacy shell
 // read the fixture does not serve: FastAPI answers it with exactly {"detail":"Not Found"}.
 const MOUNTED = /^\/api\/(auth|settings|sessions|voice|responsibilities|task-board|evaluation-)/
-type Failure = { phase: string; method: string; path: string; status: number; detail: string; auditedCapability?: true }
+type Failure = { phase: string; method: string; path: string; status: number; detail: string; auditedCapability?: true; auditedLogoutDenial?: true }
 const key = (f: Failure) => `${f.phase}: ${f.method} ${f.path} ${f.status}${f.detail ? ' ' + f.detail : ''}`
 // Candidate only: it is proven unrouted below by probing the path (FastAPI's exact unrouted body).
 const isLegacyUnrouted = (f: Failure) => f.method === 'GET' && !MOUNTED.test(f.path) && f.status === 404
@@ -64,6 +64,9 @@ const EXPECTED_LEGACY = new Set([
 const RUNAWAY_GUARD = 50
 const BOB_REASON = 'The workspace is no longer registered for this user.'
 const SESSION_CAPABILITIES_PATH = '/api/sessions/capabilities'
+const WORKSPACE_RESOURCES_PATH = '/api/settings/workspace/resources'
+const LOGOUT_DENIAL_PATHS = new Set([WORKSPACE_RESOURCES_PATH, SESSION_CAPABILITIES_PATH])
+const LOGGED_OUT_REASON = 'Not authenticated'
 
 async function read<T = Json>(api: APIRequestContext, url: string): Promise<T> {
   const response = await api.get(url, { maxRedirects: 0 })
@@ -143,6 +146,10 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   const probes = new Set<string>()
   const denied = (url: string) => { if (!probes.has(url)) external.push(url) }
   const auditedCapabilities = new WeakSet<BrowserRequest>()
+  const loggedOutReads = new WeakSet<BrowserRequest>()
+  let awaitingLogout = false
+  let signedOutByAudit = false
+  let logoutOracleChecked = false
   const scopedCapabilityRead = (method: string, url: URL) =>
     method === 'GET' && url.pathname === SESSION_CAPABILITIES_PATH &&
     url.searchParams.size === 1 && url.searchParams.get('dt_workspace') === ws
@@ -151,6 +158,8 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const url = new URL(req.url())
       if (['http:', 'https:'].includes(url.protocol) && url.origin !== owned.origin) denied(url.href)
       if (!url.pathname.startsWith('/api/')) return
+      if (target === page && url.origin === owned.origin && signedOutByAudit &&
+        req.method() === 'GET' && LOGOUT_DENIAL_PATHS.has(url.pathname)) loggedOutReads.add(req)
       if (target === page && phase === 'bob' && bobNavigated && scopedCapabilityRead(req.method(), url) &&
         !req.isNavigationRequest() && req.frame().url() === new URL(chatUrl(sessionId), owned).href)
         auditedCapabilities.add(req)
@@ -163,6 +172,11 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
     })
     target.on('response', async response => {
       const url = new URL(response.url())
+      const request = response.request()
+      if (target === page && url.origin === owned.origin && request.method() === 'POST' && response.status() === 200) {
+        if (url.pathname === '/api/auth/logout' && awaitingLogout) signedOutByAudit = true
+        if (url.pathname === '/api/auth/login') signedOutByAudit = false
+      }
       if (url.pathname === '/api/settings/llm-options' && url.searchParams.has('companion_workspace'))
         projectionAnswers.push(response.status())
       if (!url.pathname.startsWith('/api/') || response.status() < 400) return
@@ -171,12 +185,21 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         const body = await response.json()
         detail = String(body?.detail ?? body?.error?.code ?? '').slice(0, 80)
       } catch { /* not JSON */ }
-      const request = response.request()
       const auditedCapability = auditedCapabilities.has(request)
+      // A navigation can discard the response body. The auth challenge and
+      // the original request's absence of credentials still have to match.
+      let auditedLogoutDenial = false
+      if (loggedOutReads.has(request) && response.status() === 401 &&
+        response.headers()['www-authenticate'] === 'Bearer' && (!detail || detail === LOGGED_OUT_REASON)) {
+        const headers = await request.allHeaders().catch(() => null)
+        auditedLogoutDenial = headers !== null && !headers.authorization &&
+          !/(?:^|;\s*)dt_token=/.test(headers.cookie ?? '')
+      }
       failures.push({
         phase: auditedCapability ? 'bob' : phase,
         method: request.method(), path: url.pathname, status: response.status(), detail,
         ...(auditedCapability ? { auditedCapability: true } : {}),
+        ...(auditedLogoutDenial ? { auditedLogoutDenial: true } : {}),
       })
     })
     target.on('pageerror', error => pageErrors.push(error.message.slice(0, 200)))
@@ -288,8 +311,32 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   const signOut = async () => {
     const menu = page.getByRole('button', { name: 'Open navigation' })
     if (await menu.isVisible()) await menu.click()
-    await page.getByRole('button', { name: 'Sign out' }).click()
-    await expect(page).toHaveURL(/\/login/)
+    awaitingLogout = true
+    try {
+      const result = page.waitForResponse(response => {
+        const url = new URL(response.url())
+        return url.origin === owned.origin && url.pathname === '/api/auth/logout' && response.request().method() === 'POST'
+      })
+      await page.getByRole('button', { name: 'Sign out' }).click()
+      expect((await result).status()).toBe(200)
+      await expect(page).toHaveURL(/\/login/)
+    } finally {
+      awaitingLogout = false
+    }
+    if (!logoutOracleChecked) {
+      // Exercise the same mounted routes from the signed-out page. This
+      // proves both denials even when the previous shell finishes quickly.
+      for (const path of LOGOUT_DENIAL_PATHS) {
+        const params = new URLSearchParams({ dt_workspace: ws })
+        if (path === WORKSPACE_RESOURCES_PATH) params.set('workspace_id', ws)
+        const denied = await page.evaluate(async url => {
+          const response = await fetch(url, { cache: 'no-store' })
+          return { status: response.status, challenge: response.headers.get('www-authenticate'), body: await response.json() }
+        }, path + '?' + params.toString())
+        expect(denied).toEqual({ status: 401, challenge: 'Bearer', body: { detail: LOGGED_OUT_REASON } })
+      }
+      logoutOracleChecked = true
+    }
   }
   const sidebar = async (name: string, target: Page = page) => {
     const menu = target.getByRole('button', { name: 'Open navigation' })
@@ -1265,7 +1312,8 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       // GET /api/sessions/<alice's id> 404 (both with the verbatim native reason) and the availability
       // 403 (detail equal to what the real route answers him), each bounded. The session capabilities
       // denial also requires the exact foreign query, audited route initiator and native denial body.
-      // Everything else fails the run.
+      // (e) credential-free 401s from the two mounted GETs during a confirmed
+      // deliberate logout before the next successful login. Everything else fails.
       await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 300))) // plumbing: let in-flight response bodies be read
       const shellBusy = failures.filter(isResources400).length
       const bobList = (f: Failure) => EXPECTED_DENIALS.has(`${f.phase}: ${f.method} ${f.path} ${f.status}`)
@@ -1278,6 +1326,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         f.detail === BOB_REASON && capabilityInitiations.length > 0
       const explained = (f: Failure) => (isLegacyUnrouted(f) && EXPECTED_LEGACY.has(f.path)) || isProjection503(f)
         || isResources400(f) || bobList(f) || bobDetail(f) || bobAvailability(f) || bobCapabilities(f)
+        || f.auditedLogoutDenial === true
       // Prove, per distinct path, that the legacy candidates are really unrouted: the exact FastAPI body.
       const legacyPaths = [...new Set(failures.filter(isLegacyUnrouted).map(f => f.path))].sort()
       const unrouted: Record<string, string> = {}
@@ -1312,7 +1361,9 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const unexplained = failures.filter(f => !explained(f)).map(key)
       const itemised: Record<string, number> = {}
       for (const f of failures) itemised[key(f)] = (itemised[key(f)] ?? 0) + 1
-      log('non-2xx responses itemised', { itemised, legacyUnroutedProbe: unrouted })
+      const logoutDenials = failures.filter(f => f.auditedLogoutDenial)
+      log('non-2xx responses itemised', { itemised, legacyUnroutedProbe: unrouted, logoutDenials: logoutDenials.map(key) })
+      expect([...new Set(logoutDenials.map(f => f.path))].sort()).toEqual([...LOGOUT_DENIAL_PATHS].sort())
       expect(unexplained).toEqual([])
       expect(shellBusy).toBeLessThanOrEqual(MAX_RESOURCES_400)
       expect(projection503(), 'runaway guard').toBeLessThanOrEqual(RUNAWAY_GUARD)

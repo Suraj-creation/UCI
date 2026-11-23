@@ -1995,18 +1995,19 @@ def main():
         action="store_true",
         help="Use Next development mode instead of the packaged companion or study-review runtime",
     )
+    packaged_phases = ("effects-browser", "u2-browser", "n6-browser", "continuity-browser")
     p.add_argument(
         "--packaged-browser",
         action="store_true",
-        help="Use the packaged frontend in effects-browser, u2-browser or n6-browser",
+        help="Use the packaged frontend in " + ", ".join(packaged_phases),
     )
     a = p.parse_args()
     if a.check and a.phase != "contracts":
         p.error("--check applies to the contracts phase")
     if a.companion_dev and a.phase not in ("companion-browser", "study-review-browser"):
         p.error("--companion-dev applies to companion-browser and study-review-browser")
-    if a.packaged_browser and a.phase not in ("effects-browser", "u2-browser", "n6-browser"):
-        p.error("--packaged-browser applies to effects-browser, u2-browser and n6-browser")
+    if a.packaged_browser and a.phase not in packaged_phases:
+        p.error("--packaged-browser applies to " + ", ".join(packaged_phases))
     python = qualified_interpreter(a.qualified_python)
     if a.phase.startswith("n8-") and os.name != "nt":
         # The closed worksheet runs only in the Windows AppContainer sandbox;
@@ -2134,7 +2135,7 @@ def main():
         elif a.phase == "n8-browser":
             browser(python, env, home, n8=True)
         elif a.phase == "continuity-browser":
-            browser(python, env, home, continuity=True)
+            browser(python, env, home, continuity=True, packaged_browser=a.packaged_browser)
         elif a.phase == "study-review-browser":
             browser(
                 python, env, home, companion=True, study_review=True, companion_dev=a.companion_dev
