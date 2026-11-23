@@ -105,6 +105,38 @@ async def test_an_offline_workspace_does_not_hide_other_history(account):
 
 
 @pytest.mark.asyncio
+async def test_an_unopenable_session_store_fails_only_its_workspace_search(account):
+    """The browser audit's mechanism: a directory where one store's database was."""
+    kept = account.create_workspace("Kept")["workspace_id"]
+    broken = account.create_workspace("Broken")["workspace_id"]
+    found = {}
+    for scope in (kept, broken):
+        with workspace_context(scope):
+            store = get_sqlite_session_store()
+            row = await store.create_session(title=f"{scope} lesson", session_id="same-id")
+            await store.add_message(row["id"], "user", "quillfeather vectors")
+            found[scope] = store.db_path
+    path = found[broken]
+    aside = path.with_name(path.name + ".offline")
+    path.rename(aside)
+    path.mkdir()
+    try:
+        partial = await session_index(10, 0, "quillfeather")
+    finally:
+        path.rmdir()
+        aside.rename(path)
+    assert partial["unavailable_workspaces"] == [broken]
+    assert [(r["content_workspace_id"], r["session_id"]) for r in partial["sessions"]] == [
+        (kept, "same-id")
+    ]
+    assert partial["total"] == 1
+    recovered = await session_index(10, 0, "quillfeather")
+    assert recovered["unavailable_workspaces"] == []
+    assert {r["content_workspace_id"] for r in recovered["sessions"]} == {kept, broken}
+    assert recovered["total"] == 2
+
+
+@pytest.mark.asyncio
 async def test_partial_workspace_search_counts_only_successful_workspaces(account, monkeypatch):
     from deeptutor.services import session as session_service
 

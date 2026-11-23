@@ -1,6 +1,6 @@
 import { expect as baseExpect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync } from 'node:fs'
+import { basename, dirname, join, sep } from 'node:path'
 
 type Account = { username: string; password: string; uid: string }
 type Seeded = { session_id: string; title: string; message_id: number; workspace: string }
@@ -15,11 +15,13 @@ type Fixture = {
     shared_session: string
     matches: [Seeded & { role: 'assistant' }, Seeded & { role: 'user' }]
     archived: Seeded
+    offline_store: { workspace: string; path: string }
     deletable: Record<'desktop' | 'mobile', Seeded>
     archived_twins: Record<'desktop' | 'mobile', { term: string; rows: [Seeded, Seeded] }>
   }
 }
 type SearchRow = {
+  title: string
   session_id: string
   content_workspace_id: string
   content_workspace_name: string
@@ -72,6 +74,29 @@ function searchResponse(page: Page) {
   return page.waitForResponse(response =>
     new URL(response.url()).pathname === SEARCH && response.request().method() === 'GET',
   { timeout: 60_000 })
+}
+
+// Takes one owned session store offline for real: the database file moves
+// aside and an empty directory takes its name, so every SQLite open of that
+// workspace's store fails (also as root, unlike a permission change) and
+// nothing can recreate an empty database there. Only a regular file inside
+// the evaluation home is ever touched.
+function offlineStore(home: string, path: string) {
+  const root = realpathSync(home) + sep
+  if (!realpathSync(dirname(path)).startsWith(root) || basename(path) !== 'chat_history.db' ||
+      !lstatSync(path).isFile()) {
+    throw Error('The offline store must be a session database inside the evaluation home')
+  }
+  const aside = path + '.audit-offline'
+  renameSync(path, aside)
+  mkdirSync(path, { mode: 0o700 })
+  let restored = false
+  return () => {
+    if (restored) return
+    restored = true
+    rmdirSync(path)
+    renameSync(aside, path)
+  }
 }
 
 async function openHistory(page: Page) {
@@ -311,36 +336,62 @@ test('a signed-in learner finds, reads and reopens earlier conversations across 
       expect(after.sessions.map(item => item.session_id)).not.toContain(disposable.session_id)
     })
 
-    await test.step('a failed workspace keeps the other results and Retry recovers', async () => {
-      // Fixture injection: the browser receives the real reply with the second
-      // workspace reported unavailable once. The retry reaches the server unmodified.
-      let injected = 0
-      await page.route(url => url.pathname === SEARCH, async route => {
-        const reply = await route.fetch()
-        const body: SearchPage = await reply.json()
-        const kept = body.sessions.filter(row => row.content_workspace_id !== revision.workspace)
-        injected++
-        await route.fulfill({
-          response: reply,
-          json: { ...body, sessions: kept, total: kept.length, unavailable_workspaces: [revision.workspace] },
-        })
-      }, { times: 1 })
-      await page.getByPlaceholder('Search chat history...').fill('')
-      await runSearch(page, seeded.term)
-      expect(injected).toBe(1)
+    await test.step('a failed workspace store keeps the other results and Retry recovers', async () => {
+      // A genuine read failure: the second workspace's session database is
+      // taken offline on disk, the real server reports it, and no reply is altered.
+      const offline = seeded.offline_store
+      expect(offline.workspace).toBe(revision.workspace)
+      expect(offline.workspace).not.toBe(orbit.workspace)
       const warning = page.getByText('Some workspaces could not be loaded. Available content is shown.')
-      await expect(warning).toBeVisible()
-      await expect(result(page, orbit.title)).toBeVisible()
-      await expect(result(page, revision.title)).toHaveCount(0)
-      await noHorizontalOverflow(page, 'Partial search')
-      await capture(page, device + '-partial-search')
+      const restore = offlineStore(home, offline.path)
+      try {
+        await page.getByPlaceholder('Search chat history...').fill('')
+        const reply = searchResponse(page)
+        await runSearch(page, seeded.term)
+        const partial: SearchPage = await (await reply).json()
+        const api = await search(context.request, seeded.term)
+        for (const body of [partial, api]) {
+          expect(body.unavailable_workspaces).toEqual([offline.workspace])
+          expect(body.sessions.filter(row => row.content_workspace_id === offline.workspace)).toEqual([])
+          const kept = body.sessions.filter(row =>
+            row.session_id === orbit.session_id && row.content_workspace_id === orbit.workspace)
+          expect(kept).toHaveLength(1)
+          expect(kept[0]).toMatchObject({
+            title: orbit.title, content_workspace_name: NAMES[0],
+            match_message_id: orbit.message_id, match_role: orbit.role, match_excerpt: seeded.markup,
+          })
+        }
+        await expect(warning).toBeVisible()
+        const kept = result(page, orbit.title)
+        await expect(kept).toHaveCount(1)
+        await expect(kept).toContainText('<b>equal areas</b>')
+        await expect(kept).toContainText(NAMES[0] + '·Assistant')
+        await expect(result(page, revision.title)).toHaveCount(0)
+        await noHorizontalOverflow(page, 'Partial search')
+        await capture(page, device + '-partial-search')
+        // The available result still opens in its own workspace.
+        await kept.click()
+        await expectExactMessage(page, orbit, 'equal areas')
+        await openHistory(page)
+        await runSearch(page, seeded.term)
+        await expect(warning).toBeVisible()
+        await expect(result(page, orbit.title)).toHaveCount(1)
+        await expect(result(page, revision.title)).toHaveCount(0)
+      } finally {
+        restore()
+      }
       const retried = searchResponse(page)
       await history(page).getByRole('button', { name: 'Retry', exact: true }).click()
-      expect((await retried).status()).toBe(200)
+      const full = await retried
+      expect(full.status()).toBe(200)
+      expect(((await full.json()) as SearchPage).unavailable_workspaces).toEqual([])
       await expect(warning).toHaveCount(0)
-      await expect(result(page, orbit.title)).toBeVisible()
-      await expect(result(page, revision.title)).toBeVisible()
-      expect(injected).toBe(1)
+      await expect(result(page, orbit.title)).toHaveCount(1)
+      await expect(result(page, revision.title)).toHaveCount(1)
+      const after = await search(context.request, seeded.term)
+      expect(after.unavailable_workspaces).toEqual([])
+      const keys = after.sessions.map(row => [row.content_workspace_id, row.session_id].join(' '))
+      for (const row of [orbit, revision]) expect(keys).toContain([row.workspace, row.session_id].join(' '))
     })
 
     await test.step('another signed-in account sees none of it', async () => {
@@ -377,7 +428,7 @@ test('a signed-in learner finds, reads and reopens earlier conversations across 
     expect(outside).toEqual([])
     console.log('HISTORY_SEARCH ' + JSON.stringify({
       device, sameIdResults: 2, keyboardOpen: true, archived: 'archived-filter', restored: 'exact-same-id-row', deleted: 'absent',
-      partialRetry: 'fixture-injected', outsider: 'none', offOrigin: outside.length,
+      partialRetry: 'real-store-failure', outsider: 'none', offOrigin: outside.length,
     }))
   } finally {
     await Promise.all([outsider.close(), anonymous.close()])

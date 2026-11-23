@@ -94,6 +94,9 @@ async def seed_history_search(workspaces):
         }
         for device in DEVICES:
             twins[device].append(await _twin(store, device, "Separate"))
+        # The audit takes exactly this owned store offline to prove a real
+        # partial-workspace read failure, then puts it back.
+        offline_store = dict(workspace=second, path=str(store.db_path))
     return dict(
         term=TERM,
         markup=MARKUP_MESSAGE,
@@ -103,6 +106,7 @@ async def seed_history_search(workspaces):
             dict(revision, workspace=second, role="user"),
         ],
         archived=dict(archived, workspace=first),
+        offline_store=offline_store,
         deletable={device: dict(row, workspace=second) for device, row in deletable.items()},
         archived_twins={
             device: dict(

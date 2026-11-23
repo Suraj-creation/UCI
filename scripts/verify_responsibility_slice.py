@@ -1645,10 +1645,31 @@ def browser(
                 for name, values in audit_lines(top, "HISTORY_SEARCH ")
             }
             print("History search summaries", json.dumps(summaries), flush=True)
+            # Each project also took one owned session store offline for real.
             if sorted(summaries) != sorted(projects) or any(
-                values.get("restored") != "exact-same-id-row" for values in summaries.values()
+                values.get("restored") != "exact-same-id-row"
+                or values.get("partialRetry") != "real-store-failure"
+                for values in summaries.values()
             ):
                 raise RuntimeError(f"History search audit summary rejected. Inspect {result}")
+            # The server itself failed to open that one store, and the audit put it back.
+            offline = fixture["history_search"]["offline_store"]
+            backend_log = (evidence / "backend-1.log").read_text(errors="replace")
+            if (
+                f"Workspace navigation index unavailable: {offline['workspace']}" not in backend_log
+                or "sqlite3.OperationalError: unable to open database file" not in backend_log
+                or not Path(offline["path"]).is_file()
+                or Path(offline["path"] + ".audit-offline").exists()
+            ):
+                raise RuntimeError(
+                    f"History search store failure was not real or not restored. Inspect {evidence}"
+                )
+            print(
+                "History search offline store",
+                offline["workspace"],
+                "failed on open and was restored",
+                flush=True,
+            )
         if controls:
             controls.verify()
         if occurrence_preparer:
