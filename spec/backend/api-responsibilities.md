@@ -162,6 +162,10 @@ payload and approval readable with a null context and no attempt.
 when requested and available. The old decision arms still use `unavailable`
 for this cut. Sending the expiry flag alone keeps the default shape. The
 Inbox and command and receiver contracts keep their existing cutoffs.
+On a tracking-only store with no effects runtime, the detail GET returns
+404 `effects_unsupported` with or without these flags. The 2026-11-23
+correction passes the expiry flag to the ledger positionally so that this
+path no longer fails as a 503 `operation_unavailable`.
 
 A request or revision outside the approved test destination catalogue can return
 a stored `unsupported_target` command receipt. That reason echoes neither the

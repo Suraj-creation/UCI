@@ -4413,9 +4413,9 @@ class SQLiteLedger:
         action_id=None,
         approval_id=None,
         include_cost=False,
+        include_review_expiry=False,
         *,
         include_availability=False,
-        include_review_expiry=False,
     ):
         self._effect_check(actor=actor)
         with self._transaction(write=False):
