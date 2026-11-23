@@ -169,15 +169,22 @@ export default function OrganizedSessionList({
   };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [menuPosition, setMenuPosition] = useState<FloatingMenuPosition | null>(
-    null,
-  );
+  const [openMenu, setOpenMenu] = useState<{
+    rowKey: string;
+    anchor: HTMLButtonElement;
+    position: FloatingMenuPosition;
+    modal: HTMLElement | null;
+    viaKeyboard: boolean;
+  } | null>(null);
   const [collapsedParents, setCollapsedParents] = useState<Set<string>>(
     new Set(),
   );
   const menuRootRef = useRef<HTMLDivElement>(null);
-  const menuAnchorRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeMenuAfterAction = () => {
+    if (openMenu?.modal) openMenu.anchor.focus({ preventScroll: true });
+    setOpenMenu(null);
+  };
 
   const { roots, childrenByParent } = useMemo(
     () => organizeSessionTree(sessions, nested && !searchQuery, liveSessionIds),
@@ -254,22 +261,33 @@ export default function OrganizedSessionList({
   };
 
   useEffect(() => {
-    if (!openMenuId) return;
-    const closeMenu = () => {
-      setOpenMenuId(null);
-      setMenuPosition(null);
-    };
+    if (!openMenu) return;
+    if (openMenu.modal && openMenu.viaKeyboard) {
+      menuRootRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
+        ?.focus({ preventScroll: true });
+    }
+    const closeMenu = () => setOpenMenu(null);
     const close = (event: MouseEvent) => {
       const target = event.target as Node;
       if (
         !menuRootRef.current?.contains(target) &&
-        !menuAnchorRef.current?.contains(target)
+        !openMenu.anchor.contains(target)
       ) {
         closeMenu();
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
+      if (event.key !== "Escape") return;
+      const target = event.target;
+      if (
+        !event.defaultPrevented && openMenu.modal && target instanceof Node &&
+        (menuRootRef.current?.contains(target) || openMenu.anchor.contains(target))
+      ) {
+        event.preventDefault();
+        openMenu.anchor.focus({ preventScroll: true });
+      }
+      closeMenu();
     };
     const closeOnViewportChange = (event: Event) => {
       const target = event.target;
@@ -287,7 +305,7 @@ export default function OrganizedSessionList({
       window.removeEventListener("resize", closeMenu);
       window.removeEventListener("scroll", closeOnViewportChange, true);
     };
-  }, [openMenuId]);
+  }, [openMenu]);
 
   const commitEdit = async (session: SessionSummary) => {
     if (!editingId) return;
@@ -325,7 +343,7 @@ export default function OrganizedSessionList({
     const children = childrenByParent.get(session.session_id) ?? [];
     const expanded =
       children.length > 0 && !collapsedParents.has(session.session_id);
-    const menuOpen = openMenuId === rowKey;
+    const menu = openMenu?.rowKey === rowKey ? openMenu : null;
     const archived = Boolean(session.preferences?.archived);
     const pinned = Boolean(session.preferences?.pinned);
     const taskLinks = sessionTaskLinks(
@@ -453,46 +471,48 @@ export default function OrganizedSessionList({
             data-no-drag
             onClick={(event) => {
               event.stopPropagation();
-              if (menuOpen) {
-                setOpenMenuId(null);
-                setMenuPosition(null);
+              if (menu) {
+                setOpenMenu(null);
                 return;
               }
-              menuAnchorRef.current = event.currentTarget;
-              setMenuPosition(
-                placeMenu(
-                  event.currentTarget.getBoundingClientRect(),
-                  MENU_WIDTH,
-                ),
-              );
-              setOpenMenuId(rowKey);
+              const anchor = event.currentTarget;
+              setOpenMenu({
+                rowKey,
+                anchor,
+                position: placeMenu(anchor.getBoundingClientRect(), MENU_WIDTH),
+                modal: anchor.closest<HTMLElement>('[role="dialog"][aria-modal="true"]'),
+                viaKeyboard: event.detail === 0,
+              });
             }}
             className={`rounded p-1 hover:bg-[var(--muted)] ${
-              menuOpen
+              menu
                 ? "opacity-100"
                 : "opacity-0 group-hover/session:opacity-100 focus:opacity-100"
             }`}
             aria-label={t("Conversation actions")}
             aria-haspopup="menu"
-            aria-expanded={menuOpen}
+            aria-expanded={Boolean(menu)}
           >
             <MoreHorizontal size={13} />
           </button>
         </div>
 
-        {menuOpen && menuPosition && typeof document !== "undefined"
+        {menu && typeof document !== "undefined"
           ? createPortal(
               <div
                 ref={menuRootRef}
                 role="menu"
+                onBlur={menu.modal ? (event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setOpenMenu(null);
+                } : undefined}
                 style={{
-                  left: menuPosition.left,
-                  top: menuPosition.top,
-                  maxHeight: menuPosition.maxHeight,
-                  transform: menuPosition.openUpward
+                  left: menu.position.left,
+                  top: menu.position.top,
+                  maxHeight: menu.position.maxHeight,
+                  transform: menu.position.openUpward
                     ? "translateY(-100%)"
                     : undefined,
-                  transformOrigin: menuPosition.openUpward ? "bottom" : "top",
+                  transformOrigin: menu.position.openUpward ? "bottom" : "top",
                 }}
                 className="fixed z-[100] w-60 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--popover)] p-2 text-[12px] shadow-xl"
               >
@@ -502,8 +522,7 @@ export default function OrganizedSessionList({
                   onClick={() => {
                     setDraftTitle(session.title);
                     setEditingId(rowKey);
-                    setOpenMenuId(null);
-                    setMenuPosition(null);
+                    setOpenMenu(null);
                   }}
                 />
                 <MenuButton
@@ -511,8 +530,7 @@ export default function OrganizedSessionList({
                   label={pinned ? t("Unpin") : t("Pin")}
                   onClick={() => {
                     void onOrganize(session.session_id, { pinned: !pinned }, ...searchSource(session));
-                    setOpenMenuId(null);
-                    setMenuPosition(null);
+                    closeMenuAfterAction();
                   }}
                 />
                 <MenuButton
@@ -522,8 +540,7 @@ export default function OrganizedSessionList({
                     void onOrganize(session.session_id, {
                       archived: !archived,
                     }, ...searchSource(session));
-                    setOpenMenuId(null);
-                    setMenuPosition(null);
+                    closeMenuAfterAction();
                   }}
                 />
                 {taskLinks?.task_ids.length ? (
@@ -536,8 +553,7 @@ export default function OrganizedSessionList({
                         sessionWorkspaceId(session),
                         !taskLinks.status_link_enabled,
                       ).catch(() => notify(t("tasks.saveError"), { tone: "error" }));
-                      setOpenMenuId(null);
-                      setMenuPosition(null);
+                      closeMenuAfterAction();
                     }}
                   />
                 ) : null}
@@ -553,8 +569,7 @@ export default function OrganizedSessionList({
                       checked={!session.preferences?.course_id}
                       onClick={() => {
                         void onOrganize(session.session_id, { course_id: "" }, ...searchSource(session));
-                        setOpenMenuId(null);
-                        setMenuPosition(null);
+                        closeMenuAfterAction();
                       }}
                     />
                     <div>
@@ -568,8 +583,7 @@ export default function OrganizedSessionList({
                             void onOrganize(session.session_id, {
                               course_id: course.id,
                             }, ...searchSource(session));
-                            setOpenMenuId(null);
-                            setMenuPosition(null);
+                            closeMenuAfterAction();
                           }}
                         />
                       ))}
@@ -592,8 +606,7 @@ export default function OrganizedSessionList({
                       checked={!sessionWorkspaceId(session)}
                       onClick={() => {
                         void moveToWorkspace(session, null);
-                        setOpenMenuId(null);
-                        setMenuPosition(null);
+                        closeMenuAfterAction();
                       }}
                     />
                     <div>
@@ -616,8 +629,7 @@ export default function OrganizedSessionList({
                             }
                             onClick={() => {
                               void moveToWorkspace(session, workspace.workspace_id);
-                              setOpenMenuId(null);
-                              setMenuPosition(null);
+                              closeMenuAfterAction();
                             }}
                           />
                         ))}
@@ -631,8 +643,7 @@ export default function OrganizedSessionList({
                       icon={RotateCcw}
                       label={t("Reset chat order")}
                       onClick={() => {
-                        setOpenMenuId(null);
-                        setMenuPosition(null);
+                        closeMenuAfterAction();
                         onResetOrder();
                       }}
                     />
@@ -644,13 +655,12 @@ export default function OrganizedSessionList({
                   label={t("Delete chat")}
                   danger
                   onClick={() => {
-                    setOpenMenuId(null);
-                    setMenuPosition(null);
+                    closeMenuAfterAction();
                     void onDelete(session.session_id, ...searchSource(session));
                   }}
                 />
               </div>,
-              document.body,
+              menu.modal ?? document.body,
             )
           : null}
 

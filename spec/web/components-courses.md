@@ -48,6 +48,7 @@ callers keep the existing callback signatures, grouping and navigation.
 
 ## Invariants
 
+- Conversation action menus opened inside a modal render within that modal. Keyboard activation focuses the first action, and Escape closes the menu and restores focus to its trigger before the enclosing modal can dismiss.
 - `[web/components/courses/CourseScope.tsx:useCourseScope]` reads `?course=<id>`, returns null without it, resolves only the matching course and re-reads after successful attach. Resource creation is independent: failed courtesy attachment is swallowed; unresolved course labels still retain the id.
 
 

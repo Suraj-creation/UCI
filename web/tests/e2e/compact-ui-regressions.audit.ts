@@ -5,7 +5,7 @@ test.use({
   viewport: { width: 360, height: 780 },
   isMobile: true,
   hasTouch: true,
-  reducedMotion: "reduce",
+  contextOptions: { reducedMotion: "reduce" },
 });
 
 async function setLanguage(page: Page, language: "en" | "de") {
