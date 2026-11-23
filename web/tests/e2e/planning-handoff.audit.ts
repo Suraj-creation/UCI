@@ -113,6 +113,8 @@ test('planning handoff shows ownership, freshness and proposal through kill and 
     '/api/courses': { courses: [] },
     '/api/mastery-paths/topics/index': { topics: [] },
     '/api/reading/workspaces/index': { collections: [] },
+    // Sidebar study-review availability probe (SidebarNav): disabled shell, GET only.
+    '/api/study-reviews/availability': { enabled: false, can_prepare: false },
   }
   await context.route(url => url.origin === baseURL && Object.hasOwn(shellOnly, url.pathname), route => {
     if (route.request().method() !== 'GET') throw Error('Unexpected shell mutation')

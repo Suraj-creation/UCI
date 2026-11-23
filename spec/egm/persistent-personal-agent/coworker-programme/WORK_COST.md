@@ -186,7 +186,7 @@ Chromium 143 (build 1200). No source or test was changed for Linux.
 | `effects-process` | 17 passed with Linux native process groups. The runner printed NOT RUN for stronger Linux hostile-worker OS isolation and hardware power-loss/restore. |
 | `effects-browser --packaged-browser` | Both projects passed in each of two runs, in 139.49 and 141.52 seconds of Playwright time. |
 | `effects-browser` (development mode) | Both projects passed in each of two runs, in 184.11 and 165.75 seconds. |
-| `accounting-browser` | Both projects failed in each of two runs, at the same assertion. See below. |
+| `accounting-browser` | At the base commit, both projects failed in each of two runs at the same assertion. After the follow-up audit fix, both projects passed in each of two runs against Next development mode (the phase has no `--packaged-browser` option), in 110.86 and 110.05 seconds of Playwright time. See below. |
 
 All four `effects-browser` runs reported zero skips, unexpected results,
 flaky cases or retries, and confirmed the level 4 store. Desktop checked
@@ -233,11 +233,19 @@ The page made three `GET /api/study-reviews/availability` reads that the
 list does not name. Study review added that read on 2026-11-21, after the
 audit's last change on 2026-11-16. The audit was unchanged and the failure
 happened on the base commit, so it is not a Linux or H4 defect. It was left
-unfixed because widening the list would loosen the guard. No
-`accounting-browser` pass is recorded.
+unfixed in that change because widening the list would loosen the guard.
 
-**Pending** Qualification on the pinned Chromium 143 build, a passing
-`accounting-browser` run, Firefox/WebKit, physical phones, stronger Linux
+A follow-up change added exactly that path to the audit's disabled-shell
+GET fixtures, beside the other sidebar shell reads. The audit answers it
+with `{ enabled: false, can_prepare: false }` and the
+`x-evaluation-fixture: disabled-shell` header, matches the exact path and
+method, and leaves every other request and assertion unchanged. The
+`accounting-browser` phase then passed both projects in each of two runs
+on the same Linux host, with 2 expected and zero skipped, unexpected or
+flaky results in each run, and confirmed the level 3 accounting store.
+Chrome for Testing 153.0.8010.12 again stood in for the pinned Chromium 143.
+
+**Pending** Qualification on the pinned Chromium 143 build, Firefox/WebKit, physical phones, stronger Linux
 hostile-worker OS isolation, hardware power-loss/restore, live provider
 pricing revision, provider/model/plan, currency, tokens, real spend limits
 and recovery guarantees beyond the local receiver.
