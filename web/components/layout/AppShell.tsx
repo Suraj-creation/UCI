@@ -174,8 +174,10 @@ export default function AppShell({ sidebar, children, floating }: AppShellProps)
           aria-modal={isDrawerOpen || undefined}
           aria-label={isDrawerOpen ? t("Navigation") : undefined}
           tabIndex={isDrawerOpen ? -1 : undefined}
-          className={`max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:shadow-xl max-md:transition-[transform,visibility] max-md:duration-200 max-md:ease-out motion-reduce:transition-none ${
-            isDrawerOpen ? "max-md:visible max-md:transform-none" : "max-md:invisible max-md:-translate-x-full"
+          className={`max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:shadow-xl max-md:duration-200 max-md:ease-out max-md:motion-reduce:transition-none ${
+            isDrawerOpen
+              ? "max-md:visible max-md:transform-none max-md:transition-transform"
+              : "max-md:invisible max-md:-translate-x-full max-md:transition-[transform,visibility]"
           }`}
         >
           {isDrawerOpen && (
