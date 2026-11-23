@@ -1145,6 +1145,7 @@ class ResponsibilityOwner:
         action_id=None,
         approval_id=None,
         include_cost=False,
+        include_review_expiry=False,
     ):
         return await self._submit(
             "effect_detail",
@@ -1154,6 +1155,7 @@ class ResponsibilityOwner:
             action_id,
             approval_id,
             include_cost,
+            include_review_expiry,
             reviewed_context=reviewed_context,
         )
 

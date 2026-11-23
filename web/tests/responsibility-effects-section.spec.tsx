@@ -7,13 +7,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { EffectsSection } from '@/features/responsibilities/EffectsSection'
 import { ensureEffectsStrings } from '@/features/responsibilities/effectsStrings'
 import { effectDisposition } from '@/features/responsibilities/effectsApi'
+import type { ExactEffectReview } from '@/features/responsibilities/useEffects'
 import {
   effectDetail,
   effectsView,
   effectStamp,
+  expiredEffectDetail,
   messagePayload,
   intentId,
   actionId,
+  approvalId,
   attemptId,
   historyViews,
   testMessageCost,
@@ -35,6 +38,7 @@ let fetch: ReturnType<typeof vi.fn<(url: string, options?: RequestInit) => Promi
 let posts: Record<string, unknown>[]
 const P = 'responsibilitiesEffects.'
 const word = (key: string) => language.t(P + key)
+const exactPin = { intent: intentId, action: actionId, approval: approvalId, revision: 1 }
 const flush = (ms = 0) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms)
@@ -54,15 +58,16 @@ const result = (command: Record<string, unknown>, outcome = 'applied') => ({
   lookup_id: null,
   duplicate: false,
 })
-function mount(record = summary(1)) {
+function mount(record = summary(1), review?: ExactEffectReview) {
   const g = gate()
-  const tree = (r: typeof record) => (
+  const tree = (r: typeof record, pin = review, context = g) => (
     <I18nextProvider i18n={language}>
-      <EffectsSection gate={g} record={r} readCurrent />
+      <EffectsSection gate={context} record={r} readCurrent review={pin} />
     </I18nextProvider>
   )
   const out = render(tree(record))
-  return { ...out, update: (r: typeof record) => out.rerender(tree(r)) }
+  return { ...out, update: (r: typeof record, pin = review, context = g) =>
+    out.rerender(tree(r, pin, context)) }
 }
 beforeEach(async () => {
   language = createInstance()
@@ -147,6 +152,92 @@ it('explains a scheduled hold on the current review without offering a replaceme
   expect(screen.queryByRole('button', { name: word('renewReview') })).toBeNull()
   expect(screen.queryByText(word('staleReview'))).toBeNull()
   expect(fetch.mock.calls.some(([url]) => String(url).includes('include_decision=true'))).toBe(true)
+  expect(posts).toHaveLength(0)
+})
+
+it.each([false, true])('shows owner-confirmed expiry even with a lagging clock (pinned: %s)', async pinned => {
+  currentDetail = expiredEffectDetail()
+  mount(summary(1), pinned ? exactPin : undefined)
+  await flush()
+  const notice = screen.getByText('The decision window for this saved review has ended.')
+  expect(notice).toBeVisible()
+  expect(screen.getByTestId('effect-full-content')).toBeVisible()
+  expect(screen.queryByRole('button', { name: word('approveRun') })).toBeNull()
+  expect(screen.queryByRole('button', { name: word('rejectAction') })).toBeNull()
+  expect(screen.queryByText(word('approveNote'))).toBeNull()
+  expect(screen.queryByText(word('historicalNote'))).toBeNull()
+  const fresh = screen.queryByRole('button', { name: word('renewReview') })
+  if (pinned) {
+    expect(fresh).toBeNull()
+    expect(screen.getByRole('heading', { name: word('exactReview') })).toHaveFocus()
+  } else expect(fresh).toBeEnabled()
+  expect(fetch.mock.calls.some(([url]) => url.includes('include_review_expiry=true'))).toBe(true)
+  expect(posts).toHaveLength(0)
+})
+
+it.each(['account', 'workspace', 'epoch'])('withholds an expiry response with another %s', async field => {
+  const raw = expiredEffectDetail()
+  const payload = {
+    ...raw.action.payload,
+    ...(field === 'account' ? { account_id: 'other' } : {}),
+    ...(field === 'workspace' ? { workspace_id: 'ws_other' } : {}),
+    ...(field === 'epoch' ? { store_epoch: attemptId } : {}),
+  }
+  currentDetail = effectDetail({
+    ...raw,
+    action: { ...raw.action, payload },
+    approval: { ...raw.approval, intended_approver: payload.account_id },
+  })
+  mount(summary(1), exactPin)
+  await flush()
+  expect(screen.queryByTestId('effect-full-content')).toBeNull()
+  expect(screen.queryByText(word('expired'))).toBeNull()
+  expect(posts).toHaveLength(0)
+})
+
+it.each(['parent', 'pin', 'scope'])('discards a late expiry GET for a changed %s', async change => {
+  let deliver!: (response: Response) => void
+  const late = new Promise<Response>(resolve => { deliver = resolve })
+  let held = false
+  fetch.mockImplementation(async url => {
+    if (!url.includes('/effects/')) return Response.json(currentView)
+    if (held) return Response.json(expiredEffectDetail())
+    held = true
+    return late
+  })
+  const out = mount(summary(1), exactPin)
+  await flush()
+  expect(held).toBe(true)
+  if (change === 'parent') out.update(summary(2))
+  else if (change === 'pin') out.update(summary(1), { ...exactPin, revision: 2 })
+  else {
+    const workspace = 'ws_other'
+    out.update(summary(1), exactPin, {
+      ...gate(), availability: { ...availability, workspace_id: workspace },
+      owner: { ...owner, workspace },
+    })
+  }
+  deliver(Response.json(expiredEffectDetail()))
+  await flush(2000)
+  expect(screen.queryByText(word('expired'))).toBeNull()
+  expect(screen.queryByTestId('effect-full-content')).toBeNull()
+  expect(screen.queryByRole('button', { name: word('approveRun') })).toBeNull()
+  expect(posts).toHaveLength(0)
+})
+
+it('keeps forward browser skew and an old no-context wire response distinct from confirmed expiry', async () => {
+  vi.setSystemTime(new Date('2026-11-16T10:06:00Z'))
+  mount()
+  await flush()
+  const notice = 'The decision window for this saved review has ended.'
+  expect(screen.queryByText(notice)).toBeNull()
+  expect(screen.getByRole('button', { name: word('approveRun') })).toBeDisabled()
+  currentDetail = effectDetail({ approval: { ...currentDetail.approval, review_context: null },
+    decision_availability: 'unavailable' })
+  await flush(2000)
+  expect(screen.queryByText(notice)).toBeNull()
+  expect(screen.getByText(word('staleReview'))).toBeVisible()
+  expect(screen.getByRole('button', { name: word('rejectAction') })).toBeDisabled()
   expect(posts).toHaveLength(0)
 })
 
@@ -894,6 +985,17 @@ it('inspects complete old action and decision history without commands, then fre
     expect(screen.queryByRole('button', { name: word(key) })).toBeNull()
   expect(screen.getByRole('button', { name: word('newAction') })).toBeDisabled()
   expect(out.container.querySelector('img,iframe,video,audio,script')).toBeNull()
+  const elapsedApproval = { ...history.current.approval, review_context: null }
+  currentDetail = effectDetail({
+    ...history.current, approval: elapsedApproval, approval_history: [elapsedApproval],
+    decision_availability: 'unavailable',
+  })
+  await flush(2000)
+  expect(diff.getByText(word('reviewFresh'))).toBeVisible()
+  expect(diff.queryByText(word('expired'))).toBeNull()
+  currentDetail = effectDetail({ ...currentDetail, decision_availability: 'review_expired' })
+  await flush(2000)
+  expect(diff.getByText(word('expired'))).toBeVisible()
   currentDetail = effectDetail({
     ...history.current,
     action: null,

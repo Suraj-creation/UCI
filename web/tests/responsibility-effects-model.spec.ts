@@ -14,6 +14,7 @@ import {
   effectDetail,
   effectStamp,
   effectsView,
+  expiredEffectDetail,
   combinedView,
   messagePayload,
   parentCut,
@@ -23,6 +24,39 @@ import {
 import { owner, summary } from './fixtures/responsibilities'
 
 describe('exact scoped effect review', () => {
+  it('accepts only a coherent, undecided exact review in the expiry arms', () => {
+    const expired = expiredEffectDetail()
+    expect(parseEffectDetail(expired).decision_availability).toBe('review_expired')
+    const work_cost = { ...testMessageCost, deadline: expired.approval.expires_at }
+    expect(parseEffectDetail({ ...expired, work_cost }).work_cost).toEqual(work_cost)
+    expect(parseEffectDetail({ ...expired, decision_availability: 'unavailable' }).decision_availability)
+      .toBe('unavailable')
+    for (const change of [
+      { surplus: true },
+      { historical: true },
+      { action: null },
+      { approval: null },
+      { decision_availability: 'expired' },
+      { attempt: { attempt_id: attemptId } },
+      { intent: { ...expired.intent, status: 'approved' } },
+      { intent: { ...expired.intent, intent_id: attemptId } },
+      { approval: { ...expired.approval, action_id: attemptId } },
+      { approval: { ...expired.approval, approval_id: attemptId } },
+      { action: { ...expired.action, action_id: attemptId } },
+      { approval: { ...expired.approval, review_context: 'unexpected' } },
+      { approval: { ...expired.approval, status: 'invalidated' } },
+      { approval: { ...expired.approval, decision: 'rejected', decided_at: effectStamp } },
+      { approval: { ...expired.approval, expires_at: 'yesterday' } },
+      { approval: { ...expired.approval, record_version: 1 } },
+      { approval: { ...expired.approval, scope_version: 2 } },
+      { approval: { ...expired.approval, control_version: 2 } },
+      { parent: { ...expired.parent, state: 'paused' } },
+      { permission: { ...expired.permission, forward_active: false } },
+      { permission: { ...expired.permission, version: 2 } },
+      { action: { ...expired.action, payload: messagePayload({ scope_version: 2 }) } },
+      { work_cost: { ...work_cost, deadline: expired.permission.forward_expires_at } },
+    ]) expect(() => parseEffectDetail({ ...expired, ...change })).toThrow()
+  })
 
   it('accepts the opt-in test message meter and rejects incoherent or leaking quotes', () => {
     const detail = {

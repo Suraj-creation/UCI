@@ -136,6 +136,16 @@ fresh-review action while the hold applies. Once a refresh returns a current
 review context, the existing decision controls become available for the same
 review. Historical and mismatched detail keeps its inspection-only treatment.
 
+Direct Work and a matching saved Inbox review request the owner expiry reason
+and accept the strict older detail shapes. A current `review_expired` response
+keeps the exact action and saved deadline visible, explains that the decision
+window ended and removes both decision controls. The pinned review retains
+Back to Inbox and focuses the review heading on opening. Direct Work can
+offer the existing guarded fresh-review action. Browser time can disable a
+control. The expiry notice and the current-side comparison status require a
+qualified owner response for the same account, workspace, store and selection.
+Reading or reloading the review issues no effect commands.
+
 The request form explains a scoped `unsupported_target` receipt beside the
 destination selector. **View allowed destinations** focuses that selector.
 Selection is bound to the operation, target and audience. A disappeared choice

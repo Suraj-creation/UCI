@@ -7,7 +7,7 @@ import { EffectRequestForm } from './EffectRequestForm'
 import { EffectReview } from './EffectReview'
 import { EffectRevisionDiff } from './EffectRevisionDiff'
 import U2Section from './U2Section'
-import { isOutboundHold } from './effectsModel'
+import { isOutboundHold, parentMatches } from './effectsModel'
 import { useEffectsStrings } from './effectsStrings'
 import { isDraftRefusal, useEffects, type EffectFocus } from './useEffects'
 import type { Summary } from './model'
@@ -54,10 +54,15 @@ export function EffectsSection({
   const previousAction = !review && readCurrent && !controller.stale && !controller.parentAhead &&
     detail?.historical && !controller.selectedApproval && detail.action?.action_id === controller.selectedAction
     ? detail.action : null
-  const reviewMatches = !review || (controller.exact && !controller.stale && !controller.parentAhead && readCurrent)
-  const canInspectPinned = !!review && controller.matchesPinned && !controller.stale && !controller.parentAhead && readCurrent
+  const currentRead = readCurrent && !controller.stale && !controller.parentAhead
+  const reviewMatches = !review || (controller.exact && currentRead)
+  const canInspectPinned = !!review && controller.matchesPinned && currentRead
+  const reviewExpired = detail?.decision_availability === 'review_expired' &&
+    !pinnedRecovery && controller.matchesPinned && currentRead && gate.current() &&
+    !gate.availability.read_only && !!view && !view.read_only &&
+    parentMatches(detail.parent, record) && parentMatches(view.parent, record)
   const canShowCurrentRead = canInspectPinned && !pinnedRecovery && !detail?.historical &&
-    (detail?.decision_availability === 'waiting_for_window' ||
+    (reviewExpired || detail?.decision_availability === 'waiting_for_window' ||
       detail?.decision_availability === 'permission_refused' ||
       detail?.decision_availability === 'occurrence_policy_refused' ||
       isOutboundHold(detail?.decision_availability))
@@ -262,10 +267,11 @@ export function EffectsSection({
               gate={gate}
               record={record}
               now={now}
+              reviewExpired={reviewExpired}
               decisionOnly={!!review && !pinnedRecovery}
               recoveryOnly={pinnedRecovery}
-              focusHeading={!!initialIntent && detail.intent.intent_id === initialIntent &&
-                readCurrent && !controller.stale && !controller.parentAhead}
+              focusHeading={currentRead && (canInspectPinned && !pinnedRecovery ||
+                !!initialIntent && detail.intent.intent_id === initialIntent)}
               onRevise={() => openForm('revise')}
             />
           )}

@@ -4415,6 +4415,7 @@ class SQLiteLedger:
         include_cost=False,
         *,
         include_availability=False,
+        include_review_expiry=False,
     ):
         self._effect_check(actor=actor)
         with self._transaction(write=False):
@@ -4424,7 +4425,9 @@ class SQLiteLedger:
 
             availability = "unavailable"
             if include_availability and not self.read_only:
-                availability = self._effects.decision_availability(actor, detail)
+                availability = self._effects.decision_availability(
+                    actor, detail, include_review_expiry=include_review_expiry
+                )
             if self._effects.outbound_detail_refusal(detail):
                 detail = detail.model_copy(update={"action": None})
                 if not detail.historical and detail.attempt is None:

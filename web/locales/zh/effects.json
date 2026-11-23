@@ -83,7 +83,7 @@
   "responsibilitiesEffects.reviewRevision": "审核修订号",
   "responsibilitiesEffects.reviewDeadline": "确切审核到期时间",
   "responsibilitiesEffects.reviewCut": "已审核的职责版本",
-  "responsibilitiesEffects.expired": "此次确切审核已到期。请开始新的审核后再作决定。",
+  "responsibilitiesEffects.expired": "这项已保存审核的决定期限已结束。",
   "responsibilitiesEffects.staleReview": "决定需要当前账号、范围、权限、确切操作及未到期的审核。发生更改后请读取新的审核。",
   "responsibilitiesEffects.waitingForReviewWindow": "此审核在免打扰时段内暂停。免打扰时段结束后，请重新查看同一审核。",
   "responsibilitiesEffects.approveNote": "批准允许此确切测试操作通过受保护的测试接收器运行一次。仅批准并不能确认效果。",

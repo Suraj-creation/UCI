@@ -9,6 +9,7 @@ import {
   type EffectResult,
 } from './effectsModel'
 import type { PendingEffect } from './effectsPending'
+import type { Qualified } from './useAvailability'
 export const EFFECT_READ_INTERVAL_MS = 2000
 const path = (id: string) => '/responsibilities/' + encodeURIComponent(id)
 // Positive preapplication refusals, not the whole native error vocabulary. Inherently
@@ -47,13 +48,17 @@ export async function readEffects(owner: BrowserOwner, id: string, signal?: Abor
   }
 }
 export async function readEffectDetail(
-  owner: BrowserOwner,
+  { owner, availability }: Qualified,
   id: string,
   intent: string,
   signal?: AbortSignal,
   selection: EffectSelection = {}
 ) {
-  const query = new URLSearchParams({ include_decision: 'true', include_cost: 'true' })
+  const query = new URLSearchParams({
+    include_decision: 'true',
+    include_cost: 'true',
+    include_review_expiry: 'true',
+  })
   if (selection.actionId) query.set('action_id', selection.actionId)
   if (selection.approvalId) query.set('approval_id', selection.approvalId)
   const detail = await get(
@@ -73,6 +78,12 @@ export async function readEffectDetail(
     (!selection.actionId && !selection.approvalId && detail.historical)
   )
     throw new TypeError('invalid_responsibility_protocol')
+  if (detail.decision_availability === 'review_expired') {
+    const payload = detail.action?.payload
+    if (!payload || !owner.reviewedContext || owner.principal !== 'user:' + payload.account_id ||
+        payload.workspace_id !== owner.workspace || payload.store_epoch !== availability.store_epoch)
+      throw new TypeError('invalid_responsibility_protocol')
+  }
   return detail
 }
 export type EffectDisposition =

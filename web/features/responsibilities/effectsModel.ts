@@ -9,6 +9,7 @@ import type {
   SchemaEffectCommandResult,
   SchemaEffectDetail,
   SchemaEffectDetailWithDecision,
+  SchemaEffectDetailWithReviewExpiry,
   SchemaEffectMeterAmount,
   SchemaTestMessageCost,
   SchemaEffectsView,
@@ -54,7 +55,8 @@ export type EffectDetail = Omit<
   action_history: ActionHistory[]
   approval_history: Approval[]
   approval: Approval | null
-  decision_availability?: SchemaEffectDetailWithDecision['decision_availability']
+  decision_availability?: SchemaEffectDetailWithDecision['decision_availability'] |
+    SchemaEffectDetailWithReviewExpiry['decision_availability']
   work_cost?: SchemaTestMessageCost
 }
 export type EffectEnvelope = SchemaEffectCommandEnvelope
@@ -265,6 +267,15 @@ const detailWithCost = object<EffectDetail>({
   decision_availability: decisionAvailability,
   work_cost: workCost,
 })
+const detailWithReviewExpiry = object<LegacyDetail>({
+  ...detailFields,
+  decision_availability: one('review_expired'),
+})
+const detailWithReviewExpiryAndCost = object<EffectDetail>({
+  ...detailFields,
+  decision_availability: one('review_expired'),
+  work_cost: workCost,
+})
 const result = object<EffectResult>({
   protocol_version: one('1.0'),
   command_id: uuid,
@@ -301,7 +312,8 @@ export function isOutboundHold(availability: EffectDetail['decision_availability
 }
 
 export function parseEffectDetail(v: unknown): EffectDetail {
-  if (!detailWithCost(v) && !detailWithDecision(v) && !detail(v)) return fail()
+  if (!detailWithCost(v) && !detailWithDecision(v) && !detail(v) &&
+      !detailWithReviewExpiryAndCost(v) && !detailWithReviewExpiry(v)) return fail()
   const parsed: EffectDetail = v
   const { intent: i, action: a, permission: p, approval: r, attempt: t, decision_availability: availability } = parsed
   const cost = parsed.work_cost
@@ -322,6 +334,25 @@ export function parseEffectDetail(v: unknown): EffectDetail {
     )) fail()
   }
   if (availability !== undefined && (availability === 'review_required') !== !!r?.review_context) fail()
+  if (availability === 'review_expired') {
+    const cut = v.parent
+    const saved = v.approval_history[0]
+    const action = v.action_history[0]
+    if (
+      v.historical || !a || !r || t || i.status !== 'prepared' || r.status !== 'pending' ||
+      r.decision !== null || r.decided_at !== null || r.consumed_at !== null ||
+      cut.state !== 'waiting' || cut.blocker !== 'execution_unavailable' ||
+      r.record_version !== cut.record_version || r.scope_version !== cut.scope_version ||
+      r.control_version !== cut.control_version || !p.forward_active ||
+      a.payload.permission_version !== p.version || a.payload.scope_version !== cut.scope_version ||
+      a.payload.account_id !== r.intended_approver ||
+      action?.action_id !== a.action_id || action.digest !== a.digest ||
+      saved?.approval_id !== r.approval_id || saved.review_revision !== r.review_revision ||
+      saved.status !== 'pending' || saved.expires_at !== r.expires_at ||
+      Date.parse(r.expires_at) < Date.parse(r.created_at) ||
+      (cost && cost.deadline !== r.expires_at)
+    ) fail()
+  }
   if (availability === 'waiting_for_window' && (v.historical || !a || r?.status !== 'pending' || t)) fail()
   if ((availability === 'permission_refused' || availability === 'occurrence_policy_refused') &&
       (v.historical || !a || !r || t || r.status === 'rejected' || r.status === 'consumed')) fail()

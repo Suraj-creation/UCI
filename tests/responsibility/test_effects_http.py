@@ -1,10 +1,12 @@
 """Exact test actions over real native authentication and canonical storage."""
 
 import asyncio
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 import hashlib
 import json
+import sqlite3
 from threading import Event
 from uuid import uuid4
 
@@ -75,7 +77,15 @@ def paths(record, intent_id=None):
     return path + "/effects" + ("/" + intent_id if intent_id else ""), path + "/effect-commands"
 
 
-async def prepared(surface, *, operation="message.send", record=None, worker=None):
+async def prepared(
+    surface,
+    *,
+    operation="message.send",
+    record=None,
+    worker=None,
+    forward_expires_at=None,
+    recovery_expires_at=None,
+):
     c = surface.client
     if record is None:
         admitted = await c.post("commands", json=admit().model_dump(mode="json"))
@@ -108,8 +118,8 @@ async def prepared(surface, *, operation="message.send", record=None, worker=Non
             request_id=str(uuid4()),
             permission_name="One named test action",
             accept_preparation=True,
-            forward_expires_at=expiry,
-            recovery_expires_at=expiry,
+            forward_expires_at=forward_expires_at or expiry,
+            recovery_expires_at=recovery_expires_at or expiry,
             draft=draft,
             **cut(record),
         ),
@@ -162,6 +172,308 @@ async def eventually(c, path, predicate, *, headers=None):
             return response.json()
         await asyncio.sleep(0.025)
     pytest.fail("canonical effect state did not arrive")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operation", ["message.send", "document.update"])
+async def test_exact_native_review_expiry_is_opt_in_and_read_only(surface, monkeypatch, operation):
+    from deeptutor.services.responsibility.ledger import SQLiteLedger
+    from tests.responsibility.test_u2_http import read, reviewed
+
+    client = surface.client
+    headers = await reviewed(client)
+    record, saved, path, commands = await prepared(surface, operation=operation)
+    inbox = await read(client, "inbox?filter=decisions", headers)
+    [pin] = inbox["items"]
+    ids = {key: pin[key] for key in ("action_id", "approval_id")}
+    assert pin["intent_id"] == saved["intent"]["intent_id"]
+    assert pin["review_revision"] == saved["approval"]["review_revision"]
+    assert pin["expires_at"] == saved["approval"]["expires_at"]
+    deadline = datetime.fromisoformat(pin["expires_at"])
+    decision = "?include_decision=true"
+    opted = decision + "&include_review_expiry=true"
+    pinned = opted + "&" + "&".join(f"{key}={value}" for key, value in ids.items())
+
+    def receipt_count():
+        with closing(sqlite3.connect(surface.db.as_uri() + "?mode=ro", uri=True)) as db:
+            return db.execute("SELECT count(*) FROM effect_command_receipts").fetchone()[0]
+
+    before_count = receipt_count()
+    parent_path = "responsibilities/" + record["responsibility_id"]
+    accounting = await read(client, parent_path + "/accounting", headers)
+    accounting.pop("observed_at")
+    with monkeypatch.context() as time:
+        current = deadline - timedelta(microseconds=1)
+        time.setattr(SQLiteLedger, "_now", staticmethod(lambda: current.isoformat()))
+        live = await read(client, path + pinned, headers)
+        assert live == await read(client, path + opted, headers)
+        assert live == await read(client, path + decision + "&unknown_opt_in=true", headers)
+        assert live["decision_availability"] == "review_required"
+        assert live["approval"]["review_context"]
+        assert await read(client, "inbox?filter=decisions", headers) == inbox
+        envelope = approve(record, live)
+        with monkeypatch.context() as crossing:
+            crossing.setattr(surface.owner._effects_runtime, "_context", lambda *_: None)
+            missing = await read(client, path + pinned, headers)
+            assert missing["decision_availability"] == "unavailable"
+            assert missing["approval"]["review_context"] is None
+
+        for current in (deadline, deadline + timedelta(microseconds=1)):
+            legacy_wire = await client.get(path, headers=headers)
+            flag_alone = await client.get(
+                path + "?include_review_expiry=true&include_cost=true", headers=headers
+            )
+            assert legacy_wire.status_code == flag_alone.status_code == 200
+            assert legacy_wire.content == flag_alone.content
+            legacy = legacy_wire.json()
+            unavailable = {**legacy, "decision_availability": "unavailable"}
+            decision_wire = await client.get(path + decision, headers=headers)
+            flag_off = await client.get(
+                path + decision + "&include_review_expiry=false", headers=headers
+            )
+            assert decision_wire.status_code == flag_off.status_code == 200
+            assert decision_wire.content == flag_off.content
+            assert decision_wire.json() == unavailable
+            expired = await read(client, path + pinned, headers)
+            assert expired == await read(client, path + opted, headers)
+            assert expired == {**legacy, "decision_availability": "review_expired"}
+            assert expired == {
+                **live,
+                "decision_availability": "review_expired",
+                "approval": {**live["approval"], "review_context": None},
+            }
+            assert expired["approval"]["status"] == "pending"
+            assert expired["approval"]["decision"] is None and expired["attempt"] is None
+            assert (await read(client, "inbox?filter=decisions", headers))["items"] == []
+            cost = await read(client, path + pinned + "&include_cost=true", headers)
+            if operation == "message.send":
+                legacy_cost = await read(client, path + decision + "&include_cost=true", headers)
+                quote = legacy_cost["work_cost"]
+                assert quote["deadline"] == pin["expires_at"] and quote["attempt_id"] is None
+                for unit in ("accounted_bytes", "test_units"):
+                    assert [quote[unit][key] for key in ("counted", "reserved", "held")] == [
+                        "0"
+                    ] * 3
+                assert legacy_cost == {**unavailable, "work_cost": quote}
+                assert cost == {**expired, "work_cost": quote}
+            else:
+                assert cost == expired
+        assert receipt_count() == before_count
+        after_accounting = await read(client, parent_path + "/accounting", headers)
+        after_accounting.pop("observed_at")
+        assert after_accounting == accounting
+        assert not surface.owner._effects_runtime.receiver._operations
+
+        response = await client.post(commands, json=envelope, headers=headers)
+        assert response.status_code == 409, response.text
+        original = response.json()
+        assert original["outcome"] == "rejected" and original["reason"] == "review_context_required"
+        assert await read(client, commands + "/" + envelope["command_id"], headers) == original
+        duplicate = await client.post(commands, json=envelope, headers=headers)
+        assert duplicate.status_code == 409 and duplicate.json() == {**original, "duplicate": True}
+        assert duplicate.headers["x-responsibility-duplicate"] == "true"
+        assert receipt_count() == before_count + 1
+        assert (await read(client, path + pinned, headers))["attempt"] is None
+        assert not surface.owner._effects_runtime.receiver._operations
+
+    renewed = await client.post(
+        commands,
+        headers=headers,
+        json=command(
+            "renew_review", intent_id=pin["intent_id"], action_id=pin["action_id"], **cut(record)
+        ),
+    )
+    assert renewed.status_code == 200, renewed.text
+    fresh = await read(client, path + opted, headers)
+    assert fresh["decision_availability"] == "review_required"
+    assert fresh["approval"]["approval_id"] == renewed.json()["approval_id"] != pin["approval_id"]
+    response = await client.post(commands, json=approve(record, fresh), headers=headers)
+    assert response.status_code == 200, response.text
+    final = await eventually(
+        client,
+        path + opted,
+        lambda d: d["attempt"] and d["attempt"]["outcome"] == "succeeded",
+    )
+    assert (
+        final["approval"]["status"] == "consumed"
+        and final["decision_availability"] == "unavailable"
+    )
+    assert final["attempt"]["observed_invocations"] == final["attempt"]["committed_effects"] == 1
+    assert len(surface.owner._effects_runtime.receiver._operations) == 1
+
+
+@pytest.mark.asyncio
+async def test_expired_review_requires_current_exact_identity_and_authority(
+    surface, monkeypatch, tmp_path
+):
+    from jose import jwt
+
+    from deeptutor.multi_user import grants
+    from deeptutor.multi_user.paths import user_context
+    from deeptutor.services import auth
+    from deeptutor.services.responsibility.ledger import SQLiteLedger
+    from deeptutor.services.responsibility.owner import ResponsibilityOwner
+    from deeptutor.services.workspace import get_content_workspace_service
+    from tests.responsibility.test_u2_http import read, reviewed
+
+    client = surface.client
+    record, old, path, commands = await prepared(surface, operation="document.update")
+    reviewed_headers = await reviewed(client)
+    opted = path + "?include_decision=true&include_review_expiry=true"
+    action = old["action"]["action_id"]
+    pin = opted + "&action_id=" + action + "&approval_id=" + old["approval"]["approval_id"]
+    current = old["approval"]["expires_at"]
+    monkeypatch.setattr(SQLiteLedger, "_now", staticmethod(lambda: current))
+    assert (await read(client, pin, reviewed_headers))["decision_availability"] == "review_expired"
+
+    outsider = await reviewed(client, surface.headers[1])
+    assert error(await client.get(pin, headers=outsider), 404, "not_applied") == "not_found"
+    with user_context(surface.users[0]):
+        workspace = get_content_workspace_service().create_workspace("Other")["workspace_id"]
+    wrong_workspace = await reviewed(client, {"x-deeptutor-workspace": workspace})
+    assert error(await client.get(pin, headers=wrong_workspace), 404, "not_applied") == "not_found"
+    assert (
+        error(
+            await client.get(
+                pin,
+                headers={
+                    **wrong_workspace,
+                    "X-Responsibility-Context": reviewed_headers["X-Responsibility-Context"],
+                },
+            ),
+            403,
+            "not_applied",
+        )
+        == "scope_denied"
+    )
+
+    claims = jwt.get_unverified_claims(surface.headers[0]["Authorization"].split()[1])
+    claims["exp"] = int((datetime.now(UTC) - timedelta(minutes=1)).timestamp())
+    expired_token = jwt.encode(claims, auth.AUTH_SECRET, algorithm=auth._ALGORITHM)
+    denied = await client.get(pin, headers={"Authorization": "Bearer " + expired_token})
+    assert error(denied, 401, "not_applied") == "authentication_required"
+    uid = surface.users[0].id
+    grants.save_grant(uid, grants.learner_grant(uid))
+    try:
+        assert error(await client.get(pin), 403, "not_applied") == "access_denied"
+    finally:
+        grants.save_grant(uid, grants.empty_grant(uid))
+
+    await surface.owner.close()
+    container = surface.app.state.application_container
+    inspection_owner = ResponsibilityOwner(
+        tmp_path,
+        {"mode": "inspection", "profile": "evaluation-v1"},
+        workers=1,
+        reload=False,
+        native_enabled=container.responsibility_access.enabled,
+        access=container.responsibility_access,
+    )
+    container.responsibility_owner = inspection_owner
+    try:
+        await inspection_owner.start()
+        assert (await read(client, "availability", reviewed_headers))["read_only"]
+        inspection = await read(client, pin, reviewed_headers)
+        assert inspection["decision_availability"] == "unavailable"
+        assert inspection["approval"]["review_context"] is None
+    finally:
+        await inspection_owner.close()
+    await surface.restart()
+    assert (await read(client, pin, reviewed_headers))["decision_availability"] == "review_expired"
+
+    renewed = await client.post(
+        commands,
+        headers=reviewed_headers,
+        json=command(
+            "renew_review", intent_id=old["intent"]["intent_id"], action_id=action, **cut(record)
+        ),
+    )
+    assert renewed.status_code == 200, renewed.text
+    fresh = await read(client, opted, reviewed_headers)
+    assert (
+        fresh["decision_availability"] == "review_required" and fresh["approval"]["review_context"]
+    )
+    assert (
+        fresh["approval"]["approval_id"]
+        == renewed.json()["approval_id"]
+        != old["approval"]["approval_id"]
+    )
+    historical = await read(client, pin, reviewed_headers)
+    assert historical["historical"] and historical["decision_availability"] == "unavailable"
+    assert historical["approval"]["approval_id"] == old["approval"]["approval_id"]
+
+    current = fresh["approval"]["expires_at"]
+    for operation in ("pause", "resume"):
+        changed = await client.post(
+            "commands",
+            headers=reviewed_headers,
+            json=command(operation, responsibility_id=record["responsibility_id"], **cut(record)),
+        )
+        assert changed.status_code == 200, changed.text
+        record = changed.json()["record"]
+        legacy = await read(client, path + "?include_decision=true", reviewed_headers)
+        assert legacy == await read(client, opted, reviewed_headers)
+        assert legacy["approval"]["review_context"] is None
+
+    changed = await client.post(
+        "commands",
+        headers=reviewed_headers,
+        json=command(
+            "revise",
+            responsibility_id=record["responsibility_id"],
+            **cut(record),
+            scope={**admit().model_dump(mode="json")["command"]["scope"], "title": "New scope"},
+        ),
+    )
+    assert changed.status_code == 200, changed.text
+    legacy = await read(client, path + "?include_decision=true", reviewed_headers)
+    assert legacy == await read(client, opted, reviewed_headers)
+    assert legacy["decision_availability"] != "review_expired"
+    assert legacy["approval"]["review_context"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cap", ["grant", "profile", "revoked"])
+async def test_review_expiry_keeps_forward_authority_precedence(surface, monkeypatch, cap):
+    from deeptutor.services.responsibility.ledger import SQLiteLedger
+
+    deadline = (datetime.now(UTC) + timedelta(seconds=60)).isoformat()
+    if cap == "profile":
+        monkeypatch.setattr(surface.owner._ledger._effects, "profile_expiry", deadline)
+    record, detail, path, commands = await prepared(
+        surface,
+        forward_expires_at=deadline if cap in ("grant", "profile") else None,
+        recovery_expires_at=deadline if cap == "profile" else None,
+    )
+    client = surface.client
+    if cap == "revoked":
+        revoked = await client.post(
+            commands,
+            json=command(
+                "revoke_permission",
+                intent_id=detail["intent"]["intent_id"],
+                permission_id=detail["permission"]["permission_id"],
+                stop_recovery=False,
+                **cut(record),
+            ),
+        )
+        assert revoked.status_code == 200, revoked.text
+    else:
+        assert detail["approval"]["expires_at"] == deadline
+    query = path + "?include_decision=true&include_cost=true"
+    for now in (
+        datetime.fromisoformat(detail["approval"]["expires_at"]),
+        datetime.fromisoformat(detail["approval"]["expires_at"]) + timedelta(microseconds=1),
+    ):
+        monkeypatch.setattr(SQLiteLedger, "_now", staticmethod(lambda now=now: now.isoformat()))
+        legacy = (await client.get(query)).json()
+        assert legacy == (await client.get(query + "&include_review_expiry=true")).json()
+        assert legacy["decision_availability"] == (
+            "unavailable" if cap == "profile" else "permission_refused"
+        )
+        assert legacy["action"] == detail["action"]
+        assert legacy["approval"]["review_context"] is None and legacy["attempt"] is None
+    assert not surface.owner._effects_runtime.receiver._operations
 
 
 @pytest.mark.asyncio
@@ -304,7 +616,17 @@ async def test_inbox_indexes_distinct_exact_decisions_without_opening_or_consumi
             ledger.SQLiteLedger, "_now", staticmethod(lambda: second["approval"]["expires_at"])
         )
         assert (await read(client, "inbox", headers))["items"] == []
+        rejected_review = await read(
+            client, path + "?include_decision=true&include_review_expiry=true", headers
+        )
+        assert rejected_review["approval"]["status"] == "rejected"
+        assert rejected_review["approval"]["review_context"] is None
+        assert rejected_review["decision_availability"] == "unavailable"
         expired = await read(client, second_path, headers)
+        reason = await read(
+            client, second_path + "?include_decision=true&include_review_expiry=true", headers
+        )
+        assert reason == {**expired, "decision_availability": "review_expired"}
         assert second["approval"]["review_context"]
         assert expired["action"] == second["action"]
         assert expired["approval"] == {**second["approval"], "review_context": None}
@@ -732,7 +1054,11 @@ async def test_refused_message_request_does_not_become_new_authority(surface, mo
 
 
 @pytest.mark.asyncio
-async def test_lost_result_original_lookup_never_resends_and_permission_can_stop_checks(surface):
+async def test_lost_result_original_lookup_never_resends_and_permission_can_stop_checks(
+    surface, monkeypatch
+):
+    from deeptutor.services.responsibility.ledger import SQLiteLedger
+
     record, detail, path, command_path = await prepared(surface, operation="document.update")
     runtime = surface.owner._effects_runtime
     from tests.responsibility.test_u2_http import read, reviewed
@@ -760,6 +1086,14 @@ async def test_lost_result_original_lookup_never_resends_and_permission_can_stop
     assert original["approval_id"] == detail["approval"]["approval_id"]
     assert original["intent_id"] == detail["intent"]["intent_id"]
     assert original["operation"] == "document.update"
+    with monkeypatch.context() as time:
+        time.setattr(SQLiteLedger, "_now", staticmethod(lambda: detail["approval"]["expires_at"]))
+        query = path + "?include_decision=true"
+        previous = await read(surface.client, query, headers)
+        assert previous == await read(
+            surface.client, query + "&include_review_expiry=true", headers
+        )
+        assert previous["attempt"] == unknown["attempt"]
     outsider = await reviewed(surface.client, surface.headers[1])
     assert (await read(surface.client, inbox, outsider))["items"] == []
     assert (await read(surface.client, inbox, headers))["items"] == [original]
@@ -806,7 +1140,9 @@ async def test_lost_result_original_lookup_never_resends_and_permission_can_stop
 
 
 @pytest.mark.asyncio
-async def test_native_history_keeps_old_exact_payload_and_decisions_readonly(surface):
+async def test_native_history_keeps_old_exact_payload_and_decisions_readonly(surface, monkeypatch):
+    from deeptutor.services.responsibility.ledger import SQLiteLedger
+
     record, first, path, commands = await prepared(surface)
     c, owner = surface.client, surface.owner
     held = owner._effects_runtime.receiver.reserve()
@@ -889,6 +1225,16 @@ async def test_native_history_keeps_old_exact_payload_and_decisions_readonly(sur
         assert previous["action"]["payload"] == first["action"]["payload"]
         assert previous["permission"]["permission_id"] == first["permission"]["permission_id"]
         assert previous["approval"]["review_context"] is None
+        query = {"include_decision": "true", "include_review_expiry": "true"}
+        with monkeypatch.context() as time:
+            time.setattr(
+                SQLiteLedger, "_now", staticmethod(lambda: first["approval"]["expires_at"])
+            )
+            previous = (
+                await c.get(path, params={**query, "action_id": first["action"]["action_id"]})
+            ).json()
+            assert previous["historical"] and previous["decision_availability"] == "unavailable"
+            assert previous["approval"]["review_context"] is None
         stale = {**approved, "command_id": str(uuid4())}
         assert (await c.post(commands, json=stale)).status_code == 409
         for headers, params in (
@@ -901,7 +1247,9 @@ async def test_native_history_keeps_old_exact_payload_and_decisions_readonly(sur
                 },
             ),
         ):
-            assert (await c.get(path, params=params, headers=headers)).status_code == 404
+            assert (
+                await c.get(path, params={**params, **query}, headers=headers)
+            ).status_code == 404
         assert not owner._effects_runtime.receiver._operations
     finally:
         held.close()
@@ -1419,7 +1767,11 @@ async def test_message_cost_refuses_approval_after_observed_receiver_loss_but_al
 
 
 @pytest.mark.asyncio
-async def test_message_quote_reports_exhausted_parent_attempts_before_approval(surface):
+async def test_message_quote_reports_exhausted_parent_attempts_before_approval(
+    surface, monkeypatch
+):
+    from deeptutor.services.responsibility.ledger import SQLiteLedger
+
     worker = await hello(surface.owner)
     record, first, first_path, first_commands = await prepared(surface, worker=worker)
     await prepared(surface, record=record, worker=worker)
@@ -1440,3 +1792,14 @@ async def test_message_quote_reports_exhausted_parent_attempts_before_approval(s
     refused = await client.post(commands, json=approve(record, last))
     assert refused.status_code == 409, refused.text
     assert refused.json()["reason"] == "parent_attempts_exhausted"
+    with monkeypatch.context() as time:
+        time.setattr(SQLiteLedger, "_now", staticmethod(lambda: last["approval"]["expires_at"]))
+        expired = (
+            await client.get(
+                path + "?include_decision=true&include_cost=true&include_review_expiry=true"
+            )
+        ).json()
+        assert expired["decision_availability"] == "review_expired"
+        assert expired["work_cost"] == {**quote, "deadline": last["approval"]["expires_at"]}
+        assert expired["attempt"] is None and expired["approval"]["review_context"] is None
+        assert len(surface.owner._effects_runtime.receiver._operations) == 1

@@ -145,6 +145,13 @@ export const combinedUnit = (unit: string, over: Json = {}) => ({
   ...over,
 })
 
+export function expiredEffectDetail() {
+  return effectDetail({
+    approval: { ...effectDetail().approval, review_context: null },
+    decision_availability: 'review_expired',
+  })
+}
+
 export function historyViews() {
   const old = effectDetail()
   const currentActionId = '00000000-0000-4000-8000-000000000031'

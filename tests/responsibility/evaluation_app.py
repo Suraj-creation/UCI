@@ -351,7 +351,28 @@ def effects_faults(home, runtime, observations):
         return lambda: None
     accept, append, lookup = receiver._accept, receiver._append, receiver._lookup_locked
     tick = runtime.tick
+    effects = runtime.owner._ledger._effects
+    decision_availability = effects.decision_availability
+    owner_now = effects._now
     gates = []
+
+    def expiry_cut(actor, detail, *, include_review_expiry=False):
+        # The private marker arms one exact detail on the owner thread. It cannot
+        # change context issuance, other owner reads, commands or receiver time.
+        if include_review_expiry and detail.approval is not None:
+            try:
+                armed = (home / "effects-review-expiry-cut").read_text(encoding="ascii")
+            except FileNotFoundError:
+                armed = None
+            if armed == detail.approval.approval_id:
+                effects._now = lambda: detail.approval.expires_at
+                try:
+                    return decision_availability(actor, detail, include_review_expiry=True)
+                finally:
+                    effects._now = owner_now
+        return decision_availability(actor, detail, include_review_expiry=include_review_expiry)
+
+    effects.decision_availability = expiry_cut
 
     def snapshot():
         value = dict(
@@ -466,6 +487,7 @@ def effects_faults(home, runtime, observations):
         for _, event in gates:
             event.set()
         receiver._accept, receiver._append, receiver._lookup_locked = accept, append, lookup
+        effects.decision_availability = decision_availability
         runtime.tick = tick
         runtime.after_admission = None
 

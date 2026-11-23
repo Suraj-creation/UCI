@@ -239,6 +239,7 @@ async def test_pending_fake_notice_review_distinguishes_quiet_hours_and_policy_r
     monkeypatch,
 ):
     from deeptutor.services.responsibility import effects_store
+    from deeptutor.services.responsibility.ledger import SQLiteLedger
 
     surface = occurrence_surface
     client = surface.client
@@ -271,6 +272,7 @@ async def test_pending_fake_notice_review_distinguishes_quiet_hours_and_policy_r
     assert detail["approval"]["review_context"]
     assert "decision_availability" not in detail
     extended_path = effect_path + "?include_decision=true"
+    expiry_path = extended_path + "&include_review_expiry=true"
     ready = await read(client, extended_path, headers)
     assert ready.pop("decision_availability") == "review_required"
     assert ready == detail
@@ -281,12 +283,19 @@ async def test_pending_fake_notice_review_distinguishes_quiet_hours_and_policy_r
         policy_fixture.setattr(
             effects_store, "outbound_content_refusal", lambda _: "outbound_content_refused"
         )
-        hold = await read(client, extended_path, headers)
+        policy_fixture.setattr(
+            SQLiteLedger, "_now", staticmethod(lambda: detail["approval"]["expires_at"])
+        )
+        hold = await read(client, expiry_path, headers)
+        assert hold == await read(client, extended_path, headers)
         assert hold["decision_availability"] == "outbound_notice_content_refused"
         assert hold["action"] is None and hold["approval"]["review_context"] is None
         assert hold["action_history"] == detail["action_history"]
         assert hold["approval_history"] == detail["approval_history"]
         assert (await read(client, "inbox?filter=decisions", headers))["items"] == []
+        legacy_hold = await read(client, effect_path, headers)
+        assert legacy_hold["action"] is None and legacy_hold["approval"] is None
+        assert legacy_hold["approval_history"] == []
 
     surface.timeline.now += timedelta(minutes=61)
     assert (await read(client, "inbox?filter=decisions", headers))["items"] == []
@@ -294,10 +303,19 @@ async def test_pending_fake_notice_review_distinguishes_quiet_hours_and_policy_r
     assert quiet["action"] == detail["action"]
     assert quiet["approval"] == {**detail["approval"], "review_context": None}
     pending = await read(client, extended_path, headers)
+    assert pending == await read(client, expiry_path, headers)
     assert pending.pop("decision_availability") == "waiting_for_window"
     assert pending == quiet
 
-    surface.timeline.now += timedelta(hours=1)
+    with monkeypatch.context() as time:
+        time.setattr(SQLiteLedger, "_now", staticmethod(lambda: detail["approval"]["expires_at"]))
+        elapsed_in_quiet = await read(client, expiry_path, headers)
+        assert elapsed_in_quiet["decision_availability"] == "unavailable"
+        assert elapsed_in_quiet["approval"]["review_context"] is None
+        surface.timeline.now += timedelta(hours=1)
+        expired = await read(client, expiry_path, headers)
+        assert expired == {**elapsed_in_quiet, "decision_availability": "review_expired"}
+        assert (await read(client, "inbox?filter=decisions", headers))["items"] == []
     assert (await read(client, "inbox?filter=decisions", headers))["items"] == [decision]
     resumed = await read(client, extended_path, headers)
     assert resumed["decision_availability"] == "review_required"
@@ -306,7 +324,10 @@ async def test_pending_fake_notice_review_distinguishes_quiet_hours_and_policy_r
     assert resumed["approval"]["review_context"]
 
     await post(surface, path, headers, occurrence_command(record, "pause"))
-    refused = await read(client, extended_path, headers)
+    with monkeypatch.context() as time:
+        time.setattr(SQLiteLedger, "_now", staticmethod(lambda: detail["approval"]["expires_at"]))
+        refused = await read(client, expiry_path, headers)
+        assert refused == await read(client, extended_path, headers)
     assert refused["decision_availability"] == "occurrence_policy_refused"
     assert refused["approval"]["review_context"] is None
     assert refused["action"] == detail["action"]

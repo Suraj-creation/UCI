@@ -154,7 +154,7 @@ export function useEffects(gate: Qualified, record: Summary, readCurrent: boolea
           : pinned || initialIntent ? null : view.intents[0]?.intent_id
         if (id) {
           const candidate = await readEffectDetail(
-            gateRef.current.owner,
+            gateRef.current,
             record.responsibility_id,
             id,
             abort.signal,

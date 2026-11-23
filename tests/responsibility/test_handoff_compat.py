@@ -393,12 +393,12 @@ def test_openapi_existing_paths_and_components_unchanged():
         assert canonical_digest(document) == BASELINE_OPENAPI
 
 
-def test_effect_cost_is_opt_in_and_additive_to_existing_exact_review():
+def test_effect_cost_and_expiry_are_opt_in_and_additive_to_existing_exact_review():
     document = rendered_openapi()
     route = document["paths"]["/api/responsibilities/v1/responsibilities/{id}/effects/{intent_id}"]
     operation = route["get"]
     parameters = {p["name"]: p for p in operation["parameters"]}
-    for name in ("include_decision", "include_cost"):
+    for name in ("include_decision", "include_cost", "include_review_expiry"):
         assert parameters[name]["in"] == "query"
         assert parameters[name]["required"] is False
         assert parameters[name]["schema"]["default"] is False
@@ -406,6 +406,8 @@ def test_effect_cost_is_opt_in_and_additive_to_existing_exact_review():
     assert [arm["$ref"].rsplit("/", 1)[1] for arm in result["anyOf"]] == [
         "EffectDetailWithCost",
         "EffectDetailWithDecision",
+        "EffectDetailWithReviewExpiryAndCost",
+        "EffectDetailWithReviewExpiry",
         "EffectDetail",
     ]
 
@@ -415,6 +417,25 @@ def test_effect_cost_is_opt_in_and_additive_to_existing_exact_review():
     assert "work_cost" not in schemas["EffectDetail"]["properties"]
     assert {name: value for name, value in fields.items() if name != "work_cost"} == old_fields
     assert fields["work_cost"] == {"$ref": "#/components/schemas/TestMessageCost"}
+    assert "review_expired" not in old_fields["decision_availability"]["enum"]
+
+    base = schemas["EffectDetailWithDecision"]
+    for name, cost in (
+        ("EffectDetailWithReviewExpiry", False),
+        ("EffectDetailWithReviewExpiryAndCost", True),
+    ):
+        arm = schemas[name]
+        expected = {"decision_availability"}
+        if cost:
+            expected.add("work_cost")
+        assert arm["additionalProperties"] is False
+        assert set(arm["required"]) == set(base["required"]) | expected
+        assert {k: v for k, v in arm["properties"].items() if k not in expected} == {
+            k: v for k, v in old_fields.items() if k != "decision_availability"
+        }
+        assert arm["properties"]["decision_availability"]["const"] == "review_expired"
+        if cost:
+            assert arm["properties"]["work_cost"] == fields["work_cost"]
 
 
 def test_protocol_document_schema_unchanged():

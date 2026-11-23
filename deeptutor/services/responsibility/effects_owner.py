@@ -19,6 +19,8 @@ from .effects_models import (
     EffectCommandEnvelope,
     EffectDetailWithCost,
     EffectDetailWithDecision,
+    EffectDetailWithReviewExpiry,
+    EffectDetailWithReviewExpiryAndCost,
 )
 from .fake_effect_receiver import FakeEffectReceiver, ReceiverError
 from .leases import LeaseTable
@@ -194,7 +196,7 @@ class EffectsOwner:
         if job.action == "effect_result":
             return ledger.effect_result(actor, *job.args)
         if job.action == "effect_detail":
-            rid, intent, action_id, approval_id, include_cost = job.args
+            rid, intent, action_id, approval_id, include_cost, include_review_expiry = job.args
             result, availability, cost = ledger.effect_detail(
                 actor,
                 rid,
@@ -203,8 +205,13 @@ class EffectsOwner:
                 approval_id,
                 include_availability=True,
                 include_cost=include_cost,
+                include_review_expiry=include_review_expiry,
             )
-            if availability == "review_required":
+            if availability == "review_expired":
+                with self._session(job.proof, write=False) as session:
+                    if session.scope != actor.trusted_scope:
+                        raise AccessError("scope_denied")
+            elif availability == "review_required":
                 with self._session(job.proof, write=False) as session:
                     context = self._context(actor, result, session, self._outbound_revision(result))
                     if cost is not None:
@@ -233,9 +240,15 @@ class EffectsOwner:
                     and not self._receiver_available()
                 ):
                     cost = cost.model_copy(update={"refusal": "receiver_unavailable"})
+                if availability == "review_expired":
+                    return EffectDetailWithReviewExpiryAndCost(
+                        **values, decision_availability=availability, work_cost=cost
+                    )
                 return EffectDetailWithCost(
                     **values, decision_availability=availability, work_cost=cost
                 )
+            if availability == "review_expired":
+                return EffectDetailWithReviewExpiry(**values, decision_availability=availability)
             return EffectDetailWithDecision(**values, decision_availability=availability)
         if job.action != "effect_command":
             raise RuntimeError("unknown effect owner operation")

@@ -83,7 +83,7 @@
   "responsibilitiesEffects.reviewRevision": "Prüfungsrevision",
   "responsibilitiesEffects.reviewDeadline": "Exakte Prüfung endet",
   "responsibilitiesEffects.reviewCut": "Geprüfte Verantwortungsversionen",
-  "responsibilitiesEffects.expired": "Diese exakte Prüfung ist abgelaufen. Beginnen Sie vor der Entscheidung eine neue Prüfung.",
+  "responsibilitiesEffects.expired": "Die Entscheidungsfrist für diese gespeicherte Prüfung ist abgelaufen.",
   "responsibilitiesEffects.staleReview": "Entscheidungen erfordern das aktuelle Konto, den Umfang, die Erlaubnis, die exakte Aktion und eine gültige Prüfung. Lesen Sie nach Änderungen eine neue Prüfung.",
   "responsibilitiesEffects.waitingForReviewWindow": "Diese Prüfung pausiert während der Ruhezeit. Öffne sie erneut, wenn die Ruhezeit endet.",
   "responsibilitiesEffects.approveNote": "Die Genehmigung erlaubt diese exakte Testaktion einmal über den abgesicherten Testempfänger. Die Genehmigung allein bestätigt keine Wirkung.",

@@ -15215,6 +15215,105 @@ export interface components {
        */
       readonly synthetic_exercise: true;
     };
+    /** EffectDetailWithReviewExpiry */
+    readonly EffectDetailWithReviewExpiry: {
+      readonly action: components["schemas"]["ActionView"] | null;
+      /**
+       * Action History
+       * @default []
+       */
+      readonly action_history: readonly components["schemas"]["EffectActionHistory"][];
+      readonly approval: components["schemas"]["ApprovalView"] | null;
+      /**
+       * Approval History
+       * @default []
+       */
+      readonly approval_history: readonly components["schemas"]["ApprovalView"][];
+      readonly attempt: components["schemas"]["AttemptView"] | null;
+      /** Audit */
+      readonly audit: readonly components["schemas"]["EffectAuditEntry"][];
+      /**
+       * Decision Availability
+       * @constant
+       */
+      readonly decision_availability: "review_expired";
+      /**
+       * Historical
+       * @default false
+       */
+      readonly historical: boolean;
+      readonly intent: components["schemas"]["IntentSummary"];
+      /** Lookups */
+      readonly lookups: readonly components["schemas"]["LookupView"][];
+      readonly parent: components["schemas"]["HandoffParentCut"];
+      readonly permission: components["schemas"]["PermissionView"];
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /** Revision */
+      readonly revision: number;
+      /**
+       * Synthetic Exercise
+       * @default true
+       * @constant
+       */
+      readonly synthetic_exercise: true;
+    };
+    /** EffectDetailWithReviewExpiryAndCost */
+    readonly EffectDetailWithReviewExpiryAndCost: {
+      readonly action: components["schemas"]["ActionView"] | null;
+      /**
+       * Action History
+       * @default []
+       */
+      readonly action_history: readonly components["schemas"]["EffectActionHistory"][];
+      readonly approval: components["schemas"]["ApprovalView"] | null;
+      /**
+       * Approval History
+       * @default []
+       */
+      readonly approval_history: readonly components["schemas"]["ApprovalView"][];
+      readonly attempt: components["schemas"]["AttemptView"] | null;
+      /** Audit */
+      readonly audit: readonly components["schemas"]["EffectAuditEntry"][];
+      /**
+       * Decision Availability
+       * @constant
+       */
+      readonly decision_availability: "review_expired";
+      /**
+       * Historical
+       * @default false
+       */
+      readonly historical: boolean;
+      readonly intent: components["schemas"]["IntentSummary"];
+      /** Lookups */
+      readonly lookups: readonly components["schemas"]["LookupView"][];
+      readonly parent: components["schemas"]["HandoffParentCut"];
+      readonly permission: components["schemas"]["PermissionView"];
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /** Revision */
+      readonly revision: number;
+      /**
+       * Synthetic Exercise
+       * @default true
+       * @constant
+       */
+      readonly synthetic_exercise: true;
+      readonly work_cost: components["schemas"]["TestMessageCost"];
+    };
     /** EffectMeterAmount */
     readonly EffectMeterAmount: {
       /** Counted */
@@ -22243,6 +22342,10 @@ export type SchemaEffectDetailWithCost =
   components["schemas"]["EffectDetailWithCost"];
 export type SchemaEffectDetailWithDecision =
   components["schemas"]["EffectDetailWithDecision"];
+export type SchemaEffectDetailWithReviewExpiry =
+  components["schemas"]["EffectDetailWithReviewExpiry"];
+export type SchemaEffectDetailWithReviewExpiryAndCost =
+  components["schemas"]["EffectDetailWithReviewExpiryAndCost"];
 export type SchemaEffectMeterAmount =
   components["schemas"]["EffectMeterAmount"];
 export type SchemaEffectsProtocolDocument =
@@ -40396,6 +40499,7 @@ export interface operations {
         readonly dt_workspace?: string;
         readonly include_cost?: boolean;
         readonly include_decision?: boolean;
+        readonly include_review_expiry?: boolean;
       };
       readonly header?: {
         readonly Authorization?: string | null;
@@ -40422,6 +40526,8 @@ export interface operations {
           readonly "application/json":
             | components["schemas"]["EffectDetailWithCost"]
             | components["schemas"]["EffectDetailWithDecision"]
+            | components["schemas"]["EffectDetailWithReviewExpiryAndCost"]
+            | components["schemas"]["EffectDetailWithReviewExpiry"]
             | components["schemas"]["EffectDetail"];
         };
       };

@@ -145,6 +145,16 @@ detail and already invoked failures. The current review query, Inbox selection, 
 authorization still share the existing account, workspace, version and policy
 checks. The availability field grants no command authority.
 
+The detail GET also accepts `include_review_expiry=true` alongside
+`include_decision=true`. A current exact pending review for the sealed
+`message.send` or `document.update` can return `review_expired` at or after
+its saved deadline. The strict `EffectDetailWithReviewExpiry` keeps the saved
+payload and approval readable with a null context and no attempt.
+`EffectDetailWithReviewExpiryAndCost` includes the existing prospective quote
+when requested and available. The old decision arms still use `unavailable`
+for this cut. Sending the expiry flag alone keeps the default shape. The
+Inbox and command and receiver contracts keep their existing cutoffs.
+
 A request or revision outside the approved test destination catalogue can return
 a stored `unsupported_target` command receipt. That reason echoes neither the
 excluded draft nor the catalogue's private registration details. A scoped GET

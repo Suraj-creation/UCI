@@ -6,7 +6,7 @@ G4 extends the [opt-in detail contract](../../../backend/api-responsibilities.md
 
 ## User flow
 
-The owner opens one saved exact test action and sees its account, target, audience and content. When the routine's quiet window prevents a decision, the same review stays readable and explains when the owner can act. Approve and Reject stay disabled, and the screen leaves out the fresh-review action while the rule applies. When the next current read confirms the window is open, the same review can be approved or rejected with its existing version-bound context. History, expiry and provider restrictions retain their existing handling.
+The owner opens one saved exact test action and sees its account, target, audience and content. When the routine's quiet window prevents a decision, the same review stays readable and explains the hold. Approve and Reject stay disabled, and the screen leaves out the fresh-review action while the rule applies. When the next current read confirms the window is open and the review is still live, the same review can be approved or rejected with its existing version-bound context.
 
 ## Architecture
 
@@ -15,6 +15,21 @@ Today the ledger uses one pending-review query for Inbox and detail. A linked oc
 Return a typed decision availability on an opt-in detail read. The canonical query and linked policy still decide eligibility in the same transaction. Report `waiting_for_window` only when an otherwise current pending review is held by the linked policy's quiet window. Report `review_required` once the owner has minted the exact review context. Report `unavailable` for the remaining states. The context, account and version checks still govern every command. Other policy refusal details stay inside the owner boundary.
 
 Use an additive response type with `include_decision=true`. The default read retains its exact existing fields. The new client accepts both strict wire shapes. It rejects a typed state that conflicts with the presence of a context or presents a historical or settled review as waiting for a window.
+
+## Saved review expiry
+
+Direct Work and an exact Inbox pin keep the saved test action visible when the
+owner confirms its pending decision window ended. The optional
+`include_review_expiry=true` read uses the same exact pending predicates and
+the complementary deadline comparison. The old wire shapes keep their
+existing behavior. Current authority, linked policy, outbound withholding and
+original receiver history still govern what the owner can read. A current
+quiet hold keeps an elapsed review unavailable until the hold clears.
+
+The browser shows one expiry notice with the saved metadata and offers only
+read navigation on the pinned route. Direct Work can still offer a deliberate
+fresh review under the existing guards. The saved action has no decision
+context at expiry. Inspection creates no new review, attempt or receiver work.
 
 ## Acceptance
 

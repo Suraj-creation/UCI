@@ -144,6 +144,7 @@ export function EffectReview({
   decisionOnly = false,
   recoveryOnly = false,
   focusHeading = false,
+  reviewExpired = false,
 }: {
   detail: EffectDetail
   controller: EffectsController
@@ -154,6 +155,7 @@ export function EffectReview({
   decisionOnly?: boolean
   recoveryOnly?: boolean
   focusHeading?: boolean
+  reviewExpired?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -193,7 +195,7 @@ export function EffectReview({
   const approveBlocked = !!cost && (!!cost.refusal || now >= Date.parse(cost.deadline))
   const canApprove = decision && runnable && !approveBlocked
   const canReject = decision && (runnable || !!cost)
-  const expired = !!r && now >= Date.parse(r.expires_at)
+  const deadlinePassed = !!r && now >= Date.parse(r.expires_at)
   const forward = p.forward_active && now < Date.parse(p.forward_expires_at)
   const recovery = p.recovery_active && now < Date.parse(p.recovery_expires_at)
   const cut = commandCut(d.parent)
@@ -334,7 +336,7 @@ export function EffectReview({
         <div className="space-y-2">
           <StatusChip
             tone={
-              r.status === 'rejected' || r.status === 'invalidated' || expired
+              r.status === 'rejected' || r.status === 'invalidated' || reviewExpired
                 ? 'warning'
                 : 'info'
             }
@@ -366,29 +368,31 @@ export function EffectReview({
               })}
             </Fact>
           </dl>
-          {!d.historical && expired && (
+          {reviewExpired && (
             <InlineAlert tone="warning">{t(P + 'expired')}</InlineAlert>
           )}
           {waitingForWindow ? (
             <InlineAlert action={
               <Button variant="secondary" onClick={c.retry}>{t(P + 'refresh')}</Button>
             }>{t(P + 'waitingForReviewWindow')}</InlineAlert>
-          ) : !d.historical && !attempt && !canReject && !policyRefusal && !outboundRefused && (
+          ) : !d.historical && !attempt && !canReject && !policyRefusal && !outboundRefused && !reviewExpired && (
             <p className="text-xs text-muted-foreground">{t(P + 'staleReview')}</p>
           )}
         </div>
       )}
-      {!d.historical && !attempt && a && !policyRefusal && (
+      {!d.historical && !attempt && a && !policyRefusal && !(reviewExpired && decisionOnly) && (
         <div className="space-y-2">
-          {!waitingForWindow && !approveBlocked && <p className="text-sm">{t(P + 'approveNote')}</p>}
+          {!reviewExpired && !waitingForWindow && !approveBlocked && <p className="text-sm">{t(P + 'approveNote')}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!canApprove} loading={c.busy} onClick={() => act('approve')}>
-              {t(P + 'approveRun')}
-            </Button>
-            <Button variant="secondary" disabled={!canReject} onClick={() => act('reject')}>
-              {t(P + 'rejectAction')}
-            </Button>
-            {!waitingForWindow && !decisionOnly && !recoveryOnly && (!r || r.status !== 'pending' || expired || !r.review_context) && (
+            {!reviewExpired && <>
+              <Button disabled={!canApprove} loading={c.busy} onClick={() => act('approve')}>
+                {t(P + 'approveRun')}
+              </Button>
+              <Button variant="secondary" disabled={!canReject} onClick={() => act('reject')}>
+                {t(P + 'rejectAction')}
+              </Button>
+            </>}
+            {!waitingForWindow && !decisionOnly && !recoveryOnly && (!r || r.status !== 'pending' || deadlinePassed || !r.review_context) && (
               <Button
                 variant="secondary"
                 disabled={

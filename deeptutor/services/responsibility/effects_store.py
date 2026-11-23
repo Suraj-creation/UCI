@@ -337,15 +337,15 @@ class EffectStore:
             command.expected_control_version,
         )
 
-    def _forward_refusal(self, record, permission=None):
-        if _date(self._now()) >= _date(self.profile_expiry):
+    def _forward_refusal(self, record, permission=None, *, now=None):
+        if (now or _date(self._now())) >= _date(self.profile_expiry):
             return "evaluation_expired"
         if record.state.value != "waiting" or record.blocker != "execution_unavailable":
             return "parent_not_current"
         if permission and (
             not permission["forward_active"]
             or permission["scope_version"] != record.scope_version
-            or _date(self._now()) >= _date(permission["forward_expires_at"])
+            or (now or _date(self._now())) >= _date(permission["forward_expires_at"])
         ):
             return "permission_not_current"
         if permission:
@@ -1956,8 +1956,8 @@ class EffectStore:
         )
         return True
 
-    def _pending_review_query(self, actor):
-        now = _date(self._now())
+    def _pending_review_query(self, actor, *, now=None, expired=False):
+        now = now or _date(self._now())
         if now >= _date(self.profile_expiry) or getattr(actor.trusted_scope, "archived", False):
             return None
         linked = (
@@ -1965,6 +1965,7 @@ class EffectStore:
             if self._notice_refusal
             else "0"
         )
+        deadline_operator = "<=" if expired else ">"
         query = f"""SELECT i.responsibility_id,r.scope_version,i.intent_id,a.action_id,
                 p.approval_id,p.review_revision,p.created_at,p.expires_at,{linked},
                 g.operation,g.target,g.audience,a.canonical_json
@@ -1975,7 +1976,7 @@ class EffectStore:
                 AND (g.account_id,g.workspace_id,g.responsibility_id)=(i.account_id,i.workspace_id,i.responsibility_id)
             JOIN effect_approvals p ON p.action_id=a.action_id
             WHERE i.account_id=? AND i.workspace_id=? AND p.intended_approver=i.account_id
-                AND i.status='prepared' AND p.status='pending' AND p.expires_at>?
+                AND i.status='prepared' AND p.status='pending' AND p.expires_at{deadline_operator}?
                 AND r.state='waiting' AND r.blocker='execution_unavailable'
                 AND p.parent_record_version=r.record_version AND p.parent_scope_version=r.scope_version
                 AND p.parent_control_version=r.control_version AND p.permission_version=g.version
@@ -2045,7 +2046,7 @@ class EffectStore:
             refusal=refusal,
         )
 
-    def decision_availability(self, actor, detail):
+    def decision_availability(self, actor, detail, *, include_review_expiry=False):
         if detail.historical or detail.approval is None:
             return "unavailable"
         attempt = detail.attempt
@@ -2067,7 +2068,8 @@ class EffectStore:
             return "unavailable"
         key = (actor.principal_id, actor.workspace_id, detail.responsibility_id)
         permission = self.permission(self.intent(key, detail.intent.intent_id))
-        refusal = self._forward_refusal(self.parent(key), permission)
+        now = _date(self._now()) if include_review_expiry else None
+        refusal = self._forward_refusal(self.parent(key), permission, now=now)
         if refusal == "permission_not_current":
             return "permission_refused"
         if refusal in {
@@ -2081,15 +2083,19 @@ class EffectStore:
             return "occurrence_policy_refused"
         if detail.approval.status != "pending":
             return "unavailable"
-        pending = self._pending_review_query(actor)
+        pending = self._pending_review_query(actor, now=now)
         if pending is None:
             return "unavailable"
         query, params = pending
-        rows = self._run(
-            query + " AND i.responsibility_id=? AND p.approval_id=?",
-            (*params, detail.responsibility_id, detail.approval.approval_id),
-        )
+        exact = " AND i.responsibility_id=? AND p.approval_id=?"
+        ids = (detail.responsibility_id, detail.approval.approval_id)
+        rows = self._run(query + exact, (*params, *ids))
         if not rows:
+            if include_review_expiry and refusal is None:
+                # The live query already established an active profile and scope at this cut.
+                query, params = self._pending_review_query(actor, now=now, expired=True)
+                if self._run(query + exact, (*params, *ids)):
+                    return "review_expired"
             return "unavailable"
         if refusal == "policy_quiet":
             return "waiting_for_window"

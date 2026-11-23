@@ -83,7 +83,7 @@
   "responsibilitiesEffects.reviewRevision": "Rewizja przeglądu",
   "responsibilitiesEffects.reviewDeadline": "Wygaśnięcie dokładnego przeglądu",
   "responsibilitiesEffects.reviewCut": "Sprawdzone wersje odpowiedzialności",
-  "responsibilitiesEffects.expired": "Ten dokładny przegląd wygasł. Rozpocznij nowy przegląd przed decyzją.",
+  "responsibilitiesEffects.expired": "Termin na podjęcie decyzji w sprawie tego zapisanego przeglądu minął.",
   "responsibilitiesEffects.staleReview": "Decyzja wymaga aktualnego konta, zakresu, zgody, dokładnego działania i niewygasłego przeglądu. Po każdej zmianie odczytaj nowy przegląd.",
   "responsibilitiesEffects.waitingForReviewWindow": "Ta weryfikacja jest wstrzymana w godzinach ciszy. Sprawdź ponownie po ich zakończeniu.",
   "responsibilitiesEffects.approveNote": "Zatwierdzenie pozwala wykonać to dokładne działanie testowe raz przez chroniony odbiornik testowy. Samo zatwierdzenie nie potwierdza efektu.",

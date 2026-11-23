@@ -72,7 +72,7 @@ function Comparison({ prior, gate, record, now }: Omit<Props, 'prior'> & { prior
     }
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, onPrincipalChanged)
     const refresh = () => {
-      void readEffectDetail(binding.gate.owner, binding.record.responsibility_id, intentId, abort.signal)
+      void readEffectDetail(binding.gate, binding.record.responsibility_id, intentId, abort.signal)
         .then(current => {
 
           if (!live()) return
@@ -135,7 +135,8 @@ function DiffFields({ prior, current, gate, record, now }: {
     const review = detail.approval
     if (!review) return t(P + 'noDecision')
     if (review.status === 'pending') {
-      if (now >= Date.parse(review.expires_at)) return t(P + 'expired')
+      if (!detail.historical && !gate.availability.read_only &&
+          detail.decision_availability === 'review_expired') return t(P + 'expired')
       if (detail.historical || !reviewCurrent(detail, gate.owner, record, now))
         return t(P + 'reviewFresh')
     }

@@ -398,6 +398,10 @@ class EffectDetailWithDecision(EffectDetail):
     ]
 
 
+class EffectDetailWithReviewExpiry(EffectDetail):
+    decision_availability: Literal["review_expired"]
+
+
 MessageCostRefusal = Literal[
     "payer_unresolved",
     "payer_ambiguous",
@@ -435,6 +439,10 @@ class TestMessageCost(StrictModel):
 
 
 class EffectDetailWithCost(EffectDetailWithDecision):
+    work_cost: TestMessageCost
+
+
+class EffectDetailWithReviewExpiryAndCost(EffectDetailWithReviewExpiry):
     work_cost: TestMessageCost
 
 

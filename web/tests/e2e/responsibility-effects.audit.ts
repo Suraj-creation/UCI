@@ -6,7 +6,7 @@ import path from 'node:path'
 import type {
   SchemaCommandEnvelope, SchemaCommandResult, SchemaEffectCommandEnvelope,
   SchemaCombinedAccountingView, SchemaEffectCommandResult, SchemaEffectDetail,
-  SchemaEffectDetailWithCost, SchemaResponsibilityDetail,
+  SchemaEffectDetailWithCost, SchemaEffectDetailWithReviewExpiry, SchemaResponsibilityDetail,
 } from '../../contracts/generated/api'
 
 // One real-backend scenario per Desktop Chrome / Pixel 7 project. Preparation
@@ -99,7 +99,8 @@ test('exact test review survives lost completion and restart without resending',
   const observations: object[] = []
   const log = (label: string, data: object) => {
     observations.push({ label, ...data })
-    writeFileSync(info.outputPath('observations.json'), JSON.stringify(observations, null, 2))
+    writeFileSync(info.outputPath('observations.json'), JSON.stringify(observations,
+      (key, value) => key === 'review_context' ? value && '[redacted]' : value, 2))
   }
   const capture = async (name: string, focus: Locator = review.getByTestId('effect-full-content')) => {
     // The app scrolls its main pane, so fullPage alone can capture the wrong
@@ -399,6 +400,25 @@ test('exact test review survives lost completion and restart without resending',
     }
     await expect(action).toBeEnabled({ timeout })
   }
+  const retryParentDetail = page.getByRole('region', { name: 'Current scope', exact: true })
+    .getByRole('button', { name: 'Retry loading', exact: true })
+  async function restoreParentDetail(record: NonNullable<SchemaCommandResult['record']>, ready: Locator) {
+    await expect(ready.or(retryParentDetail).first()).toBeVisible()
+    if (!(await retryParentDetail.isVisible())) return
+    const before = { effects: effectPosts.length, parent: parentPosts.length }
+    const failedRead = parentDetailUnavailable.get(record.responsibility_id)
+    if (!failedRead) throw new Error('Missing native transient detail response for the accepted parent')
+    const proof = await failedRead.json()
+    expect(proof.protocol_version).toBe('1.0')
+    expect(transientReads).toContain(proof.error.code)
+    expect(['unknown', 'not_applied']).toContain(proof.error.outcome)
+    expect((await parentDetail(record.responsibility_id)).record).toMatchObject(record)
+    await retryParentDetail.click()
+    await expect(ready).toBeVisible()
+    expect(effectPosts).toHaveLength(before.effects)
+    expect(parentPosts).toHaveLength(before.parent)
+    log('read-only accepted-parent detail recovery', { code: proof.error.code })
+  }
   async function admit(label: string) {
     await awaitActionAfterAccess(button('Accept a responsibility'), 150_000)
     await button('Accept a responsibility').click()
@@ -412,33 +432,15 @@ test('exact test review survives lost completion and restart without resending',
     const heading = page.getByRole('heading', { name: label, exact: true })
     const entry = page.getByRole('link', { name: 'View ' + label, exact: true })
     const selected = () => new URL(page.url()).searchParams.get('responsibility') === result.record!.responsibility_id
-    const retryLoad = page.getByRole('region', { name: 'Current scope', exact: true })
-      .getByRole('button', { name: 'Retry loading', exact: true })
-    await expect(heading.or(entry).or(retryLoad).first()).toBeVisible()
-    if (!(await heading.isVisible()) && !selected() && !(await retryLoad.isVisible())) {
+    await expect(heading.or(entry).or(retryParentDetail).first()).toBeVisible()
+    if (!(await heading.isVisible()) && !selected() && !(await retryParentDetail.isVisible())) {
       // The matching receipt can navigate while the old list is still visible.
       // On narrow screens the detail then replaces the list entry.
       await entry.click({ timeout: 5_000 }).catch((error: Error) => {
         if (error.name !== 'TimeoutError' || !selected()) throw error
       })
     }
-    await expect(heading.or(retryLoad).first()).toBeVisible()
-    if (await retryLoad.isVisible()) {
-      const before = { effects: effectPosts.length, parent: parentPosts.length }
-      const id = result.record!.responsibility_id
-      const failedRead = parentDetailUnavailable.get(id)
-      if (!failedRead) throw new Error('Missing native transient detail response for the accepted parent')
-      const proof = await failedRead.json()
-      expect(proof.protocol_version).toBe('1.0')
-      expect(transientReads).toContain(proof.error.code)
-      expect(['unknown', 'not_applied']).toContain(proof.error.outcome)
-      expect((await parentDetail(id)).record).toMatchObject(result.record!)
-      await retryLoad.click()
-      await expect(heading).toBeVisible()
-      expect(effectPosts).toHaveLength(before.effects)
-      expect(parentPosts).toHaveLength(before.parent)
-      log('read-only accepted-parent detail recovery', { code: proof.error.code })
-    }
+    await restoreParentDetail(result.record!, heading)
     await expect(heading).toBeVisible()
     await expect(effects.getByRole('button', { name: 'Prepare a test action', exact: true })).toBeEnabled()
     return result.record!.responsibility_id
@@ -517,13 +519,14 @@ test('exact test review survives lost completion and restart without resending',
     await expect(action).toBeEnabled()
     await action.click()
   }
-  async function control(label: string) {
+  async function control(label: 'Pause tracking' | 'Resume tracking') {
     await expect(button(label)).toBeEnabled()
     await button(label).click()
     const response = page.waitForResponse(reply => new URL(reply.url()).pathname === prefix + '/commands' && reply.request().method() === 'POST')
     await page.getByRole('dialog').getByRole('button', { name: label, exact: true }).click()
-    await settleParent(await response, parentPosts.at(-1)!, page.getByRole('dialog'))
+    const result = await settleParent(await response, parentPosts.at(-1)!, page.getByRole('dialog'))
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    await restoreParentDetail(result.record!, button(label === 'Pause tracking' ? 'Resume tracking' : 'Pause tracking'))
   }
   async function historicalReadOnly() {
     await expect(effects.getByText('Historical action and review — inspection only. Commands are unavailable here.', { exact: true })).toBeVisible()
@@ -722,32 +725,106 @@ test('exact test review survives lost completion and restart without resending',
     log('H4 pre-approval quote and parent accounting', { quote, inspection })
     await page.setViewportSize(messageViewport)
     log('N4-APR01/UI01 exact full review', { account: account.uid, workspace: ws, action: message.action, approval: message.approval })
-    await test.step('Inbox opens the exact current review in the authorized workspace without deciding', async () => {
+    async function inspectReviewExpiry(saved: SchemaEffectDetail, body: string) {
+      const parent = saved.responsibility_id
+      const intent = saved.intent.intent_id
+      const operation = saved.intent.operation
+      const heading = review.getByRole('heading', { name: 'Exact action review', exact: true })
+      const reason = review.getByText('The decision window for this saved review has ended.', { exact: true })
+      const approve = effects.getByRole('button', { name: 'Approve and run test action', exact: true })
+      const reject = effects.getByRole('button', { name: 'Reject exact action', exact: true })
+      const renew = effects.getByRole('button', { name: 'Start a fresh review', exact: true })
       const original = page.url()
+      const viewport = page.viewportSize()!
+      const widths = mobile ? [viewport.width] : [1440, 820, 360]
       const before = { effect: effectPosts.length, parent: parentPosts.length }
+      const receiverBefore = (await receiver()).operations.filter(item => item.account_id === account.uid)
       await page.getByRole('link', { name: 'Inbox', exact: true }).click()
       const inbox = page.getByRole('region', { name: 'Inbox', exact: true })
       const link = inbox.getByRole('link', { name: 'Review action', exact: true })
       await expect(link).toHaveCount(1)
       const destination = new URL((await link.getAttribute('href'))!, owned.origin)
       expect(Object.fromEntries(destination.searchParams)).toMatchObject({
-        responsibility: messageParent, view: 'review', intent: messageIntent, action: message.action!.action_id,
-        approval: message.approval!.approval_id, revision: String(message.approval!.review_revision), dt_workspace: ws,
+        responsibility: parent, view: 'review', intent, action: saved.action!.action_id,
+        approval: saved.approval!.approval_id, revision: String(saved.approval!.review_revision), dt_workspace: ws,
       })
-      await link.click()
+      await link.focus()
+      await expect(link).toBeFocused()
+      await link.press('Enter')
       await expect(page).toHaveURL(destination.href)
-      await expect(review.getByTestId('effect-full-content')).toHaveText(body, { useInnerText: false })
-      await expect(effects.getByRole('button', { name: 'Approve and run test action', exact: true })).toBeEnabled()
-      await capture('inbox-exact-review', review)
-      await page.goBack()
-      await expect(inbox).toBeVisible()
-      await page.goBack()
-      await expect(page).toHaveURL(original)
-      await expect(effects.getByRole('button', { name: 'Approve and run test action', exact: true })).toBeEnabled()
+      await expect.poll(() => review.getByTestId('effect-full-content').textContent()).toBe(body)
+      await expect(approve).toBeEnabled()
+      await expect(heading).toBeFocused()
+      await expect(reason).toHaveCount(0)
+      const savedDeadline = await fact('Exact review expires').textContent()
+      expect(savedDeadline).toBeTruthy()
+      await capture('inbox-live-' + operation, review)
+
+      const marker = 'effects-review-expiry-cut'
+      arm(marker, saved.approval!.approval_id)
+      try {
+        await expect(reason).toBeVisible()
+        const wire = await read<SchemaEffectDetailWithReviewExpiry>(api,
+          scoped(`responsibilities/${parent}/effects/${intent}`)
+          + '&include_decision=true&include_review_expiry=true'
+          + '&action_id=' + saved.action!.action_id + '&approval_id=' + saved.approval!.approval_id)
+        expect(wire.decision_availability).toBe('review_expired')
+        expect(wire.action).toEqual(saved.action)
+        expect(wire.approval).toEqual({ ...saved.approval, review_context: null })
+        expect(wire.attempt).toBeNull()
+        await page.reload()
+        await expect(page).toHaveURL(destination.href)
+        await expect(reason).toBeVisible()
+        await expect(heading).toBeFocused()
+
+        async function checkInspection(surface: 'pin' | 'work') {
+          for (const width of widths) {
+            await page.setViewportSize({ width, height: viewport.height })
+            await expect(reason).toHaveCount(1)
+            await expect(reason).toBeVisible()
+            await expect.poll(() => review.getByTestId('effect-full-content').textContent()).toBe(body)
+            await expect(fact('Exact action digest')).toHaveText(saved.action!.digest)
+            await expect(fact('Review ID')).toHaveText(saved.approval!.approval_id)
+            await expect(fact('Exact review expires')).toHaveText(savedDeadline!)
+            await expect(approve).toHaveCount(0)
+            await expect(reject).toHaveCount(0)
+            await expect(review.getByText('Approval permits this exact test action to run once through the guarded test receiver.', { exact: false })).toHaveCount(0)
+            const keyboardTarget = surface === 'pin'
+              ? page.getByRole('link', { name: 'Back to Inbox', exact: true }) : renew
+            if (surface === 'pin') await expect(renew).toHaveCount(0)
+            else await expect(renew).toBeEnabled()
+            await keyboardTarget.focus()
+            await expect(keyboardTarget).toBeFocused()
+            expect(await page.evaluate(() => ({
+              width: window.innerWidth,
+              overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+            }))).toEqual({ width, overflow: false })
+            expect(await review.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+            await capture(`g1-${operation}-${surface}-${width}`, reason)
+          }
+        }
+        await checkInspection('pin')
+        const back = page.getByRole('link', { name: 'Back to Inbox', exact: true })
+        await back.focus()
+        await expect(back).toBeFocused()
+        await back.press('Enter')
+        await expect(inbox).toBeVisible()
+        await page.goto(original)
+        await checkInspection('work')
+        expect((await receiver()).operations.filter(item => item.account_id === account.uid)).toEqual(receiverBefore)
+      } finally {
+        unlinkSync(flag(marker))
+        await page.setViewportSize(viewport)
+      }
+      await expect(approve).toBeEnabled()
       expect(effectPosts).toHaveLength(before.effect)
       expect(parentPosts).toHaveLength(before.parent)
-      log('exact Inbox linkage without a decision', { ...binding(message), approval: message.approval!.approval_id })
-    })
+      log('G1 native review expiry inspection', { operation, widths, savedDeadline,
+        ...binding(saved), approval: saved.approval!.approval_id, setupPosts: before,
+        inspectionEffectPosts: effectPosts.length - before.effect,
+        inspectionParentPosts: parentPosts.length - before.parent })
+    }
+    await test.step('G1 pinned and direct saved message expiry', () => inspectReviewExpiry(message, body))
     arm('effects-scenario', 'lost_result')
     const approved = await effectClick('Approve and run test action')
     await expect(effects.getByText('The original test effect is unknown. No confirmation of success or failure is available.', { exact: true })).toBeVisible()
@@ -854,6 +931,7 @@ test('exact test review survives lost completion and restart without resending',
     expect(revised.intent.generation).toBe(2)
     expect(revised.action!.digest).not.toBe(old.action!.digest)
     await currentText(fact('Expected document version'), '98', binding(revised))
+    await test.step('G1 pinned and direct saved document expiry', () => inspectReviewExpiry(revised, revisedBody))
     const stale = await api.post(scoped(`responsibilities/${documentParent}/effect-commands`), { data: {
       protocol_version: '1.0', command_id: randomUUID(), command: {
         operation: 'approve', intent_id: docIntent, action_id: old.action!.action_id, digest: old.action!.digest,
@@ -945,6 +1023,7 @@ test('exact test review survives lost completion and restart without resending',
     readObservers.delete(api)
     writeFileSync(info.outputPath('read-network.json'), JSON.stringify(readNetwork, null, 2))
     if (existsSync(flag('effects-scenario'))) unlinkSync(flag('effects-scenario'))
+    if (existsSync(flag('effects-review-expiry-cut'))) unlinkSync(flag('effects-review-expiry-cut'))
     await network.detach()
   }
 })
