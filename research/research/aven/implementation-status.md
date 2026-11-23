@@ -103,3 +103,11 @@ Update the relevant row and add a brief dated receipt after an independently ver
   - Recorded by the implementer: `effects-process` 17, `accounting` 45, `n6-browser` 2/2 twice, and the G1 quiet-hours audit 3/3 against Next dev.
   - `accounting-browser` fails at base, because its request allowlist predates the study-review availability read added in 4ce974e. This is queued as the next fix.
   - Pending: the pinned build, a packaged G1 audit, OS isolation, power loss, Firefox/WebKit, devices, live providers, and the Slice 1 Linux phases.
+- **2026-11-23 · Browser audit request guards restored (H4 accounting, planning handoff, lifecycle).**
+  - Base `5fa704e25`, reviewed candidate `6e4b3ec1440c6e922fecd8cd5428e0dc8ca1816d` (independent review: Approved).
+  - Change: the shared sidebar's first-party `GET /api/study-reviews/availability` is added as an exact-path GET shell stub (disabled state). The guards are otherwise unchanged.
+  - Results on Linux with Chrome for Testing 153, reproduced by review:
+    - `accounting-browser`: 2/2, Next dev mode.
+    - `browser` (lifecycle): 2/2.
+    - `handoff-desktop`: passes.
+  - Still failing: `handoff-mobile` times out before its guard. The `View Plan a study week · mobile` link is not found at 412 px. The implementer reports this also failed at base; it is tracked separately.
