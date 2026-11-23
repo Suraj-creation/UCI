@@ -369,7 +369,7 @@ export function EffectReview({
             </Fact>
           </dl>
           {reviewExpired && (
-            <InlineAlert tone="warning">{t(P + 'expired')}</InlineAlert>
+            <InlineAlert tone="warning">{t(P + 'savedReviewExpired')}</InlineAlert>
           )}
           {waitingForWindow ? (
             <InlineAlert action={

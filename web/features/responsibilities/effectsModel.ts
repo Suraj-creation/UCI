@@ -311,6 +311,12 @@ export function isOutboundHold(availability: EffectDetail['decision_availability
   return availability === 'outbound_content_refused' || availability === 'outbound_notice_content_refused'
 }
 
+function utcOrderKey(stamp: string): string {
+  // Validated UTC timestamps sort by seconds and then by their exact fraction.
+  const [seconds, fraction = ''] = stamp.replace(/(?:Z|\+00:00)$/, '').split('.')
+  return seconds + '.' + fraction.replace(/0+$/, '')
+}
+
 export function parseEffectDetail(v: unknown): EffectDetail {
   if (!detailWithCost(v) && !detailWithDecision(v) && !detail(v) &&
       !detailWithReviewExpiryAndCost(v) && !detailWithReviewExpiry(v)) return fail()
@@ -335,11 +341,13 @@ export function parseEffectDetail(v: unknown): EffectDetail {
   }
   if (availability !== undefined && (availability === 'review_required') !== !!r?.review_context) fail()
   if (availability === 'review_expired') {
+    if (!r) return fail()
     const cut = v.parent
     const saved = v.approval_history[0]
     const action = v.action_history[0]
+    const deadline = utcOrderKey(r.expires_at)
     if (
-      v.historical || !a || !r || t || i.status !== 'prepared' || r.status !== 'pending' ||
+      v.historical || !a || t || i.status !== 'prepared' || r.status !== 'pending' ||
       r.decision !== null || r.decided_at !== null || r.consumed_at !== null ||
       cut.state !== 'waiting' || cut.blocker !== 'execution_unavailable' ||
       r.record_version !== cut.record_version || r.scope_version !== cut.scope_version ||
@@ -348,9 +356,11 @@ export function parseEffectDetail(v: unknown): EffectDetail {
       a.payload.account_id !== r.intended_approver ||
       action?.action_id !== a.action_id || action.digest !== a.digest ||
       saved?.approval_id !== r.approval_id || saved.review_revision !== r.review_revision ||
-      saved.status !== 'pending' || saved.expires_at !== r.expires_at ||
-      Date.parse(r.expires_at) < Date.parse(r.created_at) ||
-      (cost && cost.deadline !== r.expires_at)
+      saved.status !== 'pending' || saved.record_version !== r.record_version ||
+      saved.scope_version !== r.scope_version || saved.control_version !== r.control_version ||
+      utcOrderKey(saved.expires_at) !== deadline || deadline < utcOrderKey(r.created_at) ||
+      deadline >= utcOrderKey(p.forward_expires_at) ||
+      (cost && utcOrderKey(cost.deadline) !== deadline)
     ) fail()
   }
   if (availability === 'waiting_for_window' && (v.historical || !a || r?.status !== 'pending' || t)) fail()

@@ -58,6 +58,52 @@ describe('exact scoped effect review', () => {
     ]) expect(() => parseEffectDetail({ ...expired, ...change })).toThrow()
   })
 
+  it.each([
+    '2026-11-16T10:05:00Z',
+    '2026-11-16T10:05:00.000000+00:00',
+    '2026-11-16T10:04:59.999999Z',
+  ])('rejects a forward grant deadline at or before the saved review deadline (%s)', deadline => {
+    const expired = expiredEffectDetail()
+    const reply = { ...expired, permission: { ...expired.permission, forward_expires_at: deadline } }
+    expect(() => parseEffectDetail(reply)).toThrow('invalid_responsibility_protocol')
+    expect(parseEffectDetail({ ...reply, decision_availability: 'permission_refused' })
+      .decision_availability).toBe('permission_refused')
+  })
+
+  it.each(['record_version', 'scope_version', 'control_version'] as const)(
+    'rejects a conflicting %s in the same approval snapshot', field => {
+      const expired = expiredEffectDetail()
+      const reply = { ...expired, approval_history: [
+        { ...expired.approval_history[0], [field]: expired.approval[field] + 1 },
+      ] }
+      expect(() => parseEffectDetail(reply)).toThrow('invalid_responsibility_protocol')
+      expect(parseEffectDetail({ ...reply, decision_availability: 'unavailable' })
+        .decision_availability).toBe('unavailable')
+    }
+  )
+
+  it('keeps fractional ordering and accepts equivalent UTC spellings in the expiry arms', () => {
+    const expired = expiredEffectDetail()
+    const reply = {
+      ...expired,
+      permission: { ...expired.permission, forward_expires_at: '2026-11-16T10:05:00.000002Z' },
+      approval: { ...expired.approval, expires_at: '2026-11-16T10:05:00.000001+00:00' },
+      approval_history: [
+        { ...expired.approval_history[0], expires_at: '2026-11-16T10:05:00.0000010Z' },
+      ],
+      work_cost: { ...testMessageCost, deadline: '2026-11-16T10:05:00.000001Z' },
+    }
+    expect(parseEffectDetail(reply).decision_availability).toBe('review_expired')
+    expect(() => parseEffectDetail({
+      ...reply,
+      work_cost: { ...reply.work_cost, deadline: '2026-11-16T10:05:00Z' },
+    })).toThrow('invalid_responsibility_protocol')
+    expect(() => parseEffectDetail({
+      ...reply,
+      approval: { ...reply.approval, created_at: '2026-11-16T10:05:00.000002Z' },
+    })).toThrow('invalid_responsibility_protocol')
+  })
+
   it('accepts the opt-in test message meter and rejects incoherent or leaking quotes', () => {
     const detail = {
       ...effectDetail(),

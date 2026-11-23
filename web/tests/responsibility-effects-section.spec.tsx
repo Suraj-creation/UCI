@@ -175,6 +175,41 @@ it.each([false, true])('shows owner-confirmed expiry even with a lagging clock (
   expect(posts).toHaveLength(0)
 })
 
+it.each(['forward grant deadline', 'approval snapshot'])(
+  'withholds a contradictory expiry reply on the same pin (%s)', async contradiction => {
+    const expired = expiredEffectDetail()
+    currentDetail = {
+      ...expired,
+      ...(contradiction === 'forward grant deadline'
+        ? { permission: { ...expired.permission, forward_expires_at: expired.approval.expires_at } }
+        : { approval_history: [
+          { ...expired.approval_history[0], control_version: expired.approval.control_version + 1 },
+        ] }),
+    }
+    mount(summary(1), exactPin)
+    await flush()
+    expect(screen.queryByText('The decision window for this saved review has ended.')).toBeNull()
+    expect(screen.queryByTestId('effect-full-content')).toBeNull()
+    expect(screen.getByText('This review changed or is unavailable. Return to the inbox to check what needs attention.'))
+      .toBeVisible()
+    expect(posts).toHaveLength(0)
+  }
+)
+
+it('keeps the existing expired preparation copy in the request form', async () => {
+  const out = mount()
+  out.update(summary(1), undefined, {
+    ...gate(), availability: { ...availability, evaluation_expires_at: effectStamp },
+  })
+  await flush()
+  fireEvent.click(screen.getByRole('button', { name: word('newAction') }))
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByText(/This exact review has expired\. Start a fresh review before deciding\./))
+    .toBeVisible()
+  expect(dialog.queryByText(/The decision window for this saved review has ended\./)).toBeNull()
+  expect(posts).toHaveLength(0)
+})
+
 it.each(['account', 'workspace', 'epoch'])('withholds an expiry response with another %s', async field => {
   const raw = expiredEffectDetail()
   const payload = {
@@ -191,7 +226,7 @@ it.each(['account', 'workspace', 'epoch'])('withholds an expiry response with an
   mount(summary(1), exactPin)
   await flush()
   expect(screen.queryByTestId('effect-full-content')).toBeNull()
-  expect(screen.queryByText(word('expired'))).toBeNull()
+  expect(screen.queryByText(word('savedReviewExpired'))).toBeNull()
   expect(posts).toHaveLength(0)
 })
 
@@ -219,7 +254,7 @@ it.each(['parent', 'pin', 'scope'])('discards a late expiry GET for a changed %s
   }
   deliver(Response.json(expiredEffectDetail()))
   await flush(2000)
-  expect(screen.queryByText(word('expired'))).toBeNull()
+  expect(screen.queryByText(word('savedReviewExpired'))).toBeNull()
   expect(screen.queryByTestId('effect-full-content')).toBeNull()
   expect(screen.queryByRole('button', { name: word('approveRun') })).toBeNull()
   expect(posts).toHaveLength(0)
@@ -992,10 +1027,10 @@ it('inspects complete old action and decision history without commands, then fre
   })
   await flush(2000)
   expect(diff.getByText(word('reviewFresh'))).toBeVisible()
-  expect(diff.queryByText(word('expired'))).toBeNull()
+  expect(diff.queryByText(word('savedReviewExpired'))).toBeNull()
   currentDetail = effectDetail({ ...currentDetail, decision_availability: 'review_expired' })
   await flush(2000)
-  expect(diff.getByText(word('expired'))).toBeVisible()
+  expect(diff.getByText(word('savedReviewExpired'))).toBeVisible()
   currentDetail = effectDetail({
     ...history.current,
     action: null,

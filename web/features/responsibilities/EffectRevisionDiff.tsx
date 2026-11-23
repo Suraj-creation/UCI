@@ -136,7 +136,7 @@ function DiffFields({ prior, current, gate, record, now }: {
     if (!review) return t(P + 'noDecision')
     if (review.status === 'pending') {
       if (!detail.historical && !gate.availability.read_only &&
-          detail.decision_availability === 'review_expired') return t(P + 'expired')
+          detail.decision_availability === 'review_expired') return t(P + 'savedReviewExpired')
       if (detail.historical || !reviewCurrent(detail, gate.owner, record, now))
         return t(P + 'reviewFresh')
     }
