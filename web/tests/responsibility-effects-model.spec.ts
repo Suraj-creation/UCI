@@ -82,12 +82,50 @@ describe('exact scoped effect review', () => {
     }
   )
 
+  it('requires one consistent, undecided snapshot for a saved expired approval', () => {
+    const expired = expiredEffectDetail()
+    const selected = { ...expired.approval, review_revision: 2 }
+    const old = {
+      ...expired.approval_history[0],
+      approval_id: attemptId,
+      status: 'rejected',
+      decision: 'rejected',
+      decided_at: effectStamp,
+    }
+    const current = { ...expired, approval: selected, approval_history: [selected, old] }
+    expect(parseEffectDetail(current).decision_availability).toBe('review_expired')
+    const rejectedSnapshot = { ...selected, decision: 'rejected', decided_at: effectStamp }
+    expect(parseEffectDetail({
+      ...current, approval_history: [rejectedSnapshot, old], decision_availability: 'unavailable',
+    }).decision_availability).toBe('unavailable')
+    for (const mismatch of [
+      { decision: 'rejected', decided_at: effectStamp },
+      { decision: 'approved', decided_at: effectStamp, consumed_at: effectStamp },
+      { decided_at: effectStamp },
+      { consumed_at: effectStamp },
+      { intended_approver: 'different-approver' },
+      { action_id: attemptId },
+      { status: 'rejected' },
+      { review_context: 'different-context' },
+      { created_at: '2026-11-16T10:00:00.000001Z' },
+      { expires_at: '2026-11-16T10:05:00.000001+00:00' },
+    ]) {
+      expect(() => parseEffectDetail({
+        ...current, approval_history: [{ ...selected, ...mismatch }, old],
+      })).toThrow('invalid_responsibility_protocol')
+    }
+  })
+
   it('keeps fractional ordering and accepts equivalent UTC spellings in the expiry arms', () => {
     const expired = expiredEffectDetail()
     const reply = {
       ...expired,
       permission: { ...expired.permission, forward_expires_at: '2026-11-16T10:05:00.000002Z' },
-      approval: { ...expired.approval, expires_at: '2026-11-16T10:05:00.000001+00:00' },
+      approval: {
+        ...expired.approval,
+        created_at: '2026-11-16T10:00:00.000000+00:00',
+        expires_at: '2026-11-16T10:05:00.000001+00:00',
+      },
       approval_history: [
         { ...expired.approval_history[0], expires_at: '2026-11-16T10:05:00.0000010Z' },
       ],

@@ -175,16 +175,20 @@ it.each([false, true])('shows owner-confirmed expiry even with a lagging clock (
   expect(posts).toHaveLength(0)
 })
 
-it.each(['forward grant deadline', 'approval snapshot'])(
+it.each(['forward grant deadline', 'approval version', 'recorded decision'])(
   'withholds a contradictory expiry reply on the same pin (%s)', async contradiction => {
     const expired = expiredEffectDetail()
+    const saved: (typeof expired.approval_history)[number] = {
+      ...expired.approval_history[0],
+      ...(contradiction === 'approval version'
+        ? { control_version: expired.approval.control_version + 1 }
+        : { decision: 'rejected', decided_at: effectStamp }),
+    }
     currentDetail = {
       ...expired,
       ...(contradiction === 'forward grant deadline'
         ? { permission: { ...expired.permission, forward_expires_at: expired.approval.expires_at } }
-        : { approval_history: [
-          { ...expired.approval_history[0], control_version: expired.approval.control_version + 1 },
-        ] }),
+        : { approval_history: [saved] }),
     }
     mount(summary(1), exactPin)
     await flush()

@@ -317,6 +317,16 @@ function utcOrderKey(stamp: string): string {
   return seconds + '.' + fraction.replace(/0+$/, '')
 }
 
+function matchesPendingApprovalSnapshot(selected: Approval, saved: Approval): boolean {
+  // The two strict views describe the same ledger row. Its decision timestamps are null.
+  const { created_at, expires_at, ...facts } = selected
+  return (
+    utcOrderKey(created_at) === utcOrderKey(saved.created_at) &&
+    utcOrderKey(expires_at) === utcOrderKey(saved.expires_at) &&
+    (Object.keys(facts) as (keyof typeof facts)[]).every(field => facts[field] === saved[field])
+  )
+}
+
 export function parseEffectDetail(v: unknown): EffectDetail {
   if (!detailWithCost(v) && !detailWithDecision(v) && !detail(v) &&
       !detailWithReviewExpiryAndCost(v) && !detailWithReviewExpiry(v)) return fail()
@@ -355,10 +365,8 @@ export function parseEffectDetail(v: unknown): EffectDetail {
       a.payload.permission_version !== p.version || a.payload.scope_version !== cut.scope_version ||
       a.payload.account_id !== r.intended_approver ||
       action?.action_id !== a.action_id || action.digest !== a.digest ||
-      saved?.approval_id !== r.approval_id || saved.review_revision !== r.review_revision ||
-      saved.status !== 'pending' || saved.record_version !== r.record_version ||
-      saved.scope_version !== r.scope_version || saved.control_version !== r.control_version ||
-      utcOrderKey(saved.expires_at) !== deadline || deadline < utcOrderKey(r.created_at) ||
+      !saved || !matchesPendingApprovalSnapshot(r, saved) ||
+      deadline < utcOrderKey(r.created_at) ||
       deadline >= utcOrderKey(p.forward_expires_at) ||
       (cost && utcOrderKey(cost.deadline) !== deadline)
     ) fail()
