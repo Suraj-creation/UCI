@@ -1607,23 +1607,25 @@ def browser(
         report = json.loads(result.read_text(encoding="utf-8"))
         stats = report["stats"]
         print("Playwright", stats, "ready marker SHA256", ready, flush=True)
+
+        def audit_lines(suite, prefix):
+            # Per-project JSON lines the audit prints to stdout after the given prefix.
+            for spec in suite.get("specs", []):
+                for case in spec["tests"]:
+                    for outcome in case["results"]:
+                        for line in outcome.get("stdout", []):
+                            if line.get("text", "").startswith(prefix):
+                                yield (
+                                    case["projectName"],
+                                    json.loads(line["text"][len(prefix) :]),
+                                )
+            for child in suite.get("suites", []):
+                yield from audit_lines(child, prefix)
+
         if companion and not study_review and not offer_review:
             # Per-project counters the audit prints (never hidden): reloads, projection 503s, console errors.
-            def counters(suite):
-                for spec in suite.get("specs", []):
-                    for case in spec["tests"]:
-                        for outcome in case["results"]:
-                            for line in outcome.get("stdout", []):
-                                if line.get("text", "").startswith("COMPANION_COUNTS "):
-                                    yield (
-                                        case["projectName"],
-                                        json.loads(line["text"][len("COMPANION_COUNTS ") :]),
-                                    )
-                for child in suite.get("suites", []):
-                    yield from counters(child)
-
             for top in report["suites"]:
-                for name, values in counters(top):
+                for name, values in audit_lines(top, "COMPANION_COUNTS "):
                     print("Companion counters", name, json.dumps(values), flush=True)
         required_journeys = (
             1 if continuity or study_review or learning_offers or offer_review else 2
@@ -1634,6 +1636,19 @@ def browser(
             or any(stats[k] for k in ("flaky", "skipped", "unexpected"))
         ):
             raise RuntimeError(f"Browser acceptance failed. Inspect {result}")
+        if history_search:
+            # Each project restores its own archived same-ID twin through the
+            # Archived filter and proves the other twin stayed archived.
+            summaries = {
+                name: values
+                for top in report["suites"]
+                for name, values in audit_lines(top, "HISTORY_SEARCH ")
+            }
+            print("History search summaries", json.dumps(summaries), flush=True)
+            if sorted(summaries) != sorted(projects) or any(
+                values.get("restored") != "exact-same-id-row" for values in summaries.values()
+            ):
+                raise RuntimeError(f"History search audit summary rejected. Inspect {result}")
         if controls:
             controls.verify()
         if occurrence_preparer:

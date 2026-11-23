@@ -16,6 +16,9 @@ FILLER = (
     "then sketch the ellipse with both foci labelled and the semi-major axis marked."
 )
 DEVICES = ("desktop", "mobile")
+# Each browser project restores its own archived same-ID pair, found by its own
+# term so neither the shared search nor the other project ever lists it.
+TWIN_TERM = "lanternmoss{device}"
 
 
 async def _conversation(store, session_id, title, before, match_role, match_text, after):
@@ -27,6 +30,21 @@ async def _conversation(store, session_id, title, before, match_role, match_text
         role = "assistant" if n % 2 else "user"
         await store.add_message(session["id"], role, FILLER.format(n=before + n))
     return dict(session_id=session["id"], title=title, message_id=matched)
+
+
+async def _twin(store, device, label):
+    """One archived conversation of a same-ID pair; the label names its workspace."""
+    row = await _conversation(
+        store,
+        "restore-twin-" + device,
+        label + " archived twin " + device,
+        0,
+        "user",
+        f"Archived {TWIN_TERM.format(device=device)} notes kept in the {label} workspace.",
+        0,
+    )
+    await store.update_session_preferences(row["session_id"], {"archived": True})
+    return row
 
 
 async def seed_history_search(workspaces):
@@ -49,6 +67,7 @@ async def seed_history_search(workspaces):
             1,
         )
         await store.update_session_preferences(archived["session_id"], {"archived": True})
+        twins = {device: [await _twin(store, device, "Tracking")] for device in DEVICES}
     with workspace_context(second):
         store = get_sqlite_session_store()
         revision = await _conversation(
@@ -73,6 +92,8 @@ async def seed_history_search(workspaces):
             )
             for device in DEVICES
         }
+        for device in DEVICES:
+            twins[device].append(await _twin(store, device, "Separate"))
     return dict(
         term=TERM,
         markup=MARKUP_MESSAGE,
@@ -83,4 +104,11 @@ async def seed_history_search(workspaces):
         ],
         archived=dict(archived, workspace=first),
         deletable={device: dict(row, workspace=second) for device, row in deletable.items()},
+        archived_twins={
+            device: dict(
+                term=TWIN_TERM.format(device=device),
+                rows=[dict(first_row, workspace=first), dict(second_row, workspace=second)],
+            )
+            for device, (first_row, second_row) in twins.items()
+        },
     )

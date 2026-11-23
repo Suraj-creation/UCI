@@ -16,6 +16,7 @@ type Fixture = {
     matches: [Seeded & { role: 'assistant' }, Seeded & { role: 'user' }]
     archived: Seeded
     deletable: Record<'desktop' | 'mobile', Seeded>
+    archived_twins: Record<'desktop' | 'mobile', { term: string; rows: [Seeded, Seeded] }>
   }
 }
 type SearchRow = {
@@ -142,6 +143,7 @@ test('a signed-in learner finds, reads and reopens earlier conversations across 
   const [orbit, revision] = seeded.matches
   const device = info.project.name.endsWith('mobile') ? 'mobile' : 'desktop'
   const disposable = seeded.deletable[device]
+  const twins = seeded.archived_twins[device]
   const origin = endpoint.origin
   const outside: string[] = []
   const capture = async (target: Page, name: string) =>
@@ -227,6 +229,64 @@ test('a signed-in learner finds, reads and reopens earlier conversations across 
       await noHorizontalOverflow(page, 'Archived search results')
       await page.getByLabel('Filter by archive status').selectOption('active')
       await expect(result(page, orbit.title)).toBeVisible()
+    })
+
+    await test.step('Unarchive restores exactly the clicked same-ID conversation in its workspace', async () => {
+      const filter = page.getByLabel('Filter by archive status')
+      await filter.selectOption('archived')
+      await runSearch(page, twins.term)
+      const rows = twins.rows.map(row => result(page, row.title))
+      for (const row of rows) await expect(row).toHaveCount(1)
+      await expect(history(page).getByRole('button', { name: 'Unarchive' })).toHaveCount(2)
+      // Restore whichever twin is listed second: a lookup by session ID alone
+      // finds the first one, so this is the row that ID-only identity gets wrong.
+      const listed = await history(page).getByRole('button', { name: /archived twin/ }).allTextContents()
+      const target = twins.rows.find(row => listed[1]?.startsWith(row.title))!
+      const twin = twins.rows.find(row => row !== target)!
+      expect(target, JSON.stringify(listed)).toBeTruthy()
+      const restoreOf = (row: Seeded) =>
+        result(page, row.title).locator('xpath=..').getByRole('button', { name: 'Unarchive' })
+      // Hold the request so the in-flight state can be read on both rows.
+      let release = () => {}
+      const held = new Promise<void>(resolve => { release = resolve })
+      const patches: string[] = []
+      const organization = (url: URL) => url.pathname === '/api/sessions/' + target.session_id + '/organization'
+      await page.route(organization, async route => {
+        patches.push(new URL(route.request().url()).searchParams.get('dt_workspace') ?? '')
+        await held
+        await route.continue()
+      })
+      const restored = page.waitForResponse(response =>
+        organization(new URL(response.url())) && response.request().method() === 'PATCH')
+      await restoreOf(target).click()
+      await expect.poll(() => patches.length).toBe(1)
+      expect(patches).toEqual([target.workspace])
+      await expect(restoreOf(target)).toBeDisabled()
+      await expect(restoreOf(twin)).toBeEnabled()
+      release()
+      expect((await restored).status()).toBeLessThan(300)
+      await page.unroute(organization)
+      await expect(result(page, target.title)).toHaveCount(0)
+      await expect(result(page, twin.title)).toHaveCount(1)
+      await expect(restoreOf(twin)).toBeEnabled()
+      expect(patches).toHaveLength(1)
+      await noHorizontalOverflow(page, 'Archive after restoring one twin')
+      await capture(page, device + '-restored-twin')
+      // The server agrees: one twin is active in its workspace, the other stays archived in its own.
+      for (const [row, archived] of [[target, false], [twin, true]] as const) {
+        const direct = await context.request.get(
+          '/api/sessions/' + row.session_id + '?dt_workspace=' + encodeURIComponent(row.workspace))
+        expect(direct.status()).toBe(200)
+        expect(Boolean((await direct.json()).preferences?.archived), row.workspace).toBe(archived)
+      }
+      const after = (await search(context.request, twins.term)).sessions
+        .filter(row => row.session_id === target.session_id)
+      expect(after.map(row => [row.content_workspace_id, Boolean(row.preferences?.archived)]).sort())
+        .toEqual([[target.workspace, false], [twin.workspace, true]].sort())
+      await filter.selectOption('active')
+      await expect(result(page, target.title)).toHaveCount(1)
+      await expect(result(page, twin.title)).toHaveCount(0)
+      await runSearch(page, seeded.term)
     })
 
     await test.step('a deleted conversation no longer appears', async () => {
@@ -316,7 +376,7 @@ test('a signed-in learner finds, reads and reopens earlier conversations across 
 
     expect(outside).toEqual([])
     console.log('HISTORY_SEARCH ' + JSON.stringify({
-      device, sameIdResults: 2, keyboardOpen: true, archived: 'archived-filter', deleted: 'absent',
+      device, sameIdResults: 2, keyboardOpen: true, archived: 'archived-filter', restored: 'exact-same-id-row', deleted: 'absent',
       partialRetry: 'fixture-injected', outsider: 'none', offOrigin: outside.length,
     }))
   } finally {
