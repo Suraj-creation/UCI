@@ -98,3 +98,8 @@ Update the relevant row and add a brief dated receipt after an independently ver
   - Backend: 33 study-review cases and 41 U2/N7 cases. One historical OpenAPI count comparator was deselected; it fails identically at base, as on Windows.
   - The export renderer check was a one-time manual run and cannot be reproduced from the repository.
   - The only non-doc change: `ui-audit` honours `PW_CHROMIUM_PATH`.
+- **2026-11-23 · Linux qualification of sealed native test-action effects (G1, G4, G5, G3, H4).** Base `61bfc387f`. Reviewed candidate `a21ed93ba970a00eb03267c2d4dc9475cdac21a3`. The first review returned Changes Required on unreconciled counts and unsourced settlement figures; the re-review Approved it. The candidate changes docs only. Host: Ubuntu 24.04.5, Chrome for Testing 153 standing in for the pinned Chromium 143.
+  - Reproduced by review: `effects` 154 passed, `effects-browser --packaged-browser` 2/2 (1440, 820 and 360 px, plus Pixel 7), and the settlement tests 10/10.
+  - Recorded by the implementer: `effects-process` 17, `accounting` 45, `n6-browser` 2/2 twice, and the G1 quiet-hours audit 3/3 against Next dev.
+  - `accounting-browser` fails at base, because its request allowlist predates the study-review availability read added in 4ce974e. This is queued as the next fix.
+  - Pending: the pinned build, a packaged G1 audit, OS isolation, power loss, Firefox/WebKit, devices, live providers, and the Slice 1 Linux phases.
