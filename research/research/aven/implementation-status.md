@@ -31,7 +31,7 @@ Each row describes the remaining work for that capability. The [implementation p
 | A5 | Reviewed skills | Pending | Promote a proven workflow to a versioned skill with preview, approval, replay, retirement, and rollback. |
 | A6 | Governed memory | Pending | Cross-store correction, withdrawal, deletion, copies, backups, and restore. |
 | A7 | Standing requests | Pending | Inspectable versioned instructions, bounded grant and budget, local cadence, trial run, and removal of consent. |
-| B1 | Study Suggestions | Pending | Consented shadow and holdout measurement, usefulness and unaided recall, newer Offer History Linux replay, and more qualified signals. |
+| B1 | Study Suggestions | Pending | Consented shadow and holdout measurement, usefulness and unaided recall, and more qualified signals. The newer Offer History Linux replay is recorded (2026-11-23), with pinned-build Chromium 143 pending. |
 | B2 | Live change monitoring | Pending | One authorized external source with a saved cursor, deduplication, bounded catch-up, and revocation. |
 | B3 | Schedule and wake | Pending | Real-clock occurrence through timezone, quiet hours, grace, restart, host replacement, and explained skips. |
 | B4 | General responsibility execution | Pending | Additional owner-authorized work types with versioned execution scope, status, controls, and receipts. |
@@ -120,3 +120,14 @@ Update the relevant row and add a brief dated receipt after an independently ver
     - `responsibilities-page` specs: 39/39.
     - Typecheck and ESLint clean.
     - Chrome for Testing 153 stood in for the pinned Chromium 143.
+- **2026-11-23 · B1 Offer History Linux replay, Slice 1 Linux runner phases, and the effect-detail correction.**
+  - Base `261a6575`. Reviewed candidate `a8da56ee591932520a96b54ebf3e9214d2e07f3e`. The independent review approved the code and found the docs accurate. It first returned Clarification Required until its own reruns finished.
+  - Fixed a cross-platform defect from `7afb9c4`. Exact effect-detail reads that sent `include_review_expiry` to a tracking-only store returned 503 instead of 404 `effects_unsupported`. `SQLiteLedger.effect_detail` now accepts that flag positionally, with regression coverage. The base failure was reproduced by review.
+  - Linux, reproduced by review:
+    - `http`: 43
+    - `effects`: 154
+    - `storage`: 172
+    - `contracts`: passed
+    - `learning-offers-browser`: 1/1 with the 9 s delayed phone read, correction and Undo
+  - Reported by the implementer: `model` 125, and two further browser runs.
+  - Chrome for Testing 153 stood in for the pinned Chromium 143. Cohort evidence for B1 remains blocked on consent.
