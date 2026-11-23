@@ -1,0 +1,86 @@
+# AVEN Coworker and Personal Agent implementation status
+
+Implementation baseline `09436286f1771bd68e543ee370abc93a68ea9117` on `work`, checked November 23, 2026. This is the delivery status index. The linked designs and acceptance cases define the intended behavior. Pending includes remaining implementation, qualification, and owner decisions.
+
+## Verified delivery
+
+| Scope | Evidence |
+| --- | --- |
+| Native Coworker chat, voice input and playback, and responsibility drafts | [Coworker walkthrough](../aven-coworker-implemented-capabilities.md) |
+| Scoped Work controls, Inbox items and original receipts, planner handoff, accounting, sealed effects, U2, routines, reviewed memory, and computer takeover | [Personal Agent programme ledger](../../../spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md) |
+| Native Chat History search and account/workspace isolation | [A4 programme progress](../../../spec/egm/persistent-personal-agent/coworker-programme/IMPLEMENTATION_PLAN.md#progress-on-this-branch) |
+| Continue for browser chat and private review. The private study-review return has a separate Android check. | [Continue and study-review evidence](coworker-implementation-plan.md) |
+| The adult two-signal Study Suggestions pilot, prepare-for-later, and exact guided practice with a later private check | [Study Suggestions and guided-review evidence](coworker-implementation-plan.md#step-2c--guided-review-and-later-check) |
+| G1 quiet-hours and saved exact review expiry, G3 single dispatch owner, G4 hard refusals, G5 outbound text review, and H4 work-cost preview for the sealed test scope | [Action decisions](../../../spec/egm/persistent-personal-agent/coworker-programme/ACTION_DECISION_AVAILABILITY.md) · [Dispatch](../../../spec/egm/persistent-personal-agent/coworker-programme/SINGLE_DISPATCH_OWNER.md) · [Outbound review](../../../spec/egm/persistent-personal-agent/coworker-programme/OUTBOUND_DATA_REVIEW.md) · [Work cost](../../../spec/egm/persistent-personal-agent/coworker-programme/WORK_COST.md) |
+| G9 private study-review custody and response-time access checks, including guided review on the publication merge | [Native study-review contract](../../../spec/backend/api-responsibilities.md#private-study-review-pilot) · [Publication merge](https://github.com/Suraj-creation/UCI/commit/09436286f1771bd68e543ee370abc93a68ea9117) |
+| G11 literal private-review citations and Markdown, plus retained U2 source preview on the selected Work output | [U2 source evidence](../../../spec/egm/persistent-personal-agent/coworker-programme/U2_SOURCE_EVIDENCE.md) |
+| Shared-server My Agents safeguards and bounded local stop in the permitted configuration | [My Agents evidence](coworker-implementation-plan.md#1-shared-server-my-agents-safety) |
+
+## Pending capability scope
+
+Each row describes the remaining work for that capability. The [implementation programme](../../../spec/egm/persistent-personal-agent/coworker-programme/IMPLEMENTATION_PLAN.md#continuing-slices) supplies delivery order and dependencies. See also the [capability inventory](existing-capability-inventory.md) and [gap register](agent-capability-gap-analysis.md#46-build-status-by-gap).
+
+| ID | Capability | State | What remains |
+| --- | --- | --- | --- |
+| A1 | Shared Coworker identity | Pending | One durable identity across web, messaging, and paired devices, with independent unlinking. |
+| A2 | Exact return across surfaces | Pending | Physical handset Continue, additional work types, and a linked client with revocable access and original receipts. |
+| A3 | Personal profile recall | Pending | Verify scoped preferences and fact recall, provenance, limits, and erasure across linked surfaces. |
+| A4 | Earlier conversations | Pending | Ranking evaluation, signed-in browser pilot, and scoped linked-surface search with exact links and revocation. |
+| A5 | Reviewed skills | Pending | Promote a proven workflow to a versioned skill with preview, approval, replay, retirement, and rollback. |
+| A6 | Governed memory | Pending | Cross-store correction, withdrawal, deletion, copies, backups, and restore. |
+| A7 | Standing requests | Pending | Inspectable versioned instructions, bounded grant and budget, local cadence, trial run, and removal of consent. |
+| B1 | Study Suggestions | Pending | Consented shadow and holdout measurement, usefulness and unaided recall, newer Offer History Linux replay, and more qualified signals. |
+| B2 | Live change monitoring | Pending | One authorized external source with a saved cursor, deduplication, bounded catch-up, and revocation. |
+| B3 | Schedule and wake | Pending | Real-clock occurrence through timezone, quiet hours, grace, restart, host replacement, and explained skips. |
+| B4 | General responsibility execution | Pending | Additional owner-authorized work types with versioned execution scope, status, controls, and receipts. |
+| B5 | Background and contextual research | Pending | An accepted brief on authorized sources, block checkpoints, conflicting or missing evidence, work questions, recovery, and verified stop. |
+| B6 | Durable plans | Pending | Accepted ordered assignments, dependency and cycle handling, scoped retry, revision, and partial outcomes. |
+| B7 | Verified closure | Pending | Owner acceptance and criteria across broader work, with evidence retained through revision and reopening. |
+| B8 | Adaptive follow-up | Pending | Bounded waiting, backoff, quiet timing, and independent decision notices and acknowledgments. |
+| C1 | Bounded delegation | Pending | A real child receives scoped sources and actions, a budget, checked evidence, and independent stop. |
+| C2 | Specialist coordination | Pending | Multi-child dependencies, conflicts, independent cancellation, stale-result fencing, and aggregate accounting. |
+| C3 | Specialist identity | Pending | Tenant-scoped identities and credentials, rotation, and verified offboarding. |
+| D1 | Hosted browser | Pending | Qualified live navigation, persistent authorized profile, exact resume, takeover, and handback. |
+| D2 | Human takeover | Pending | General display, return of control, verified stop, and host-loss evidence. |
+| D3 | Isolated execution | Pending | Dedicated host and pinned image with isolated display and terminal, quotas, egress, and whole-process cleanup. |
+| D4 | Paired device and CLI | Pending | One qualified per-user host and adapter with identity-bound resume, artifact handoff, offline behavior, revocation, and stop. |
+| D5 | Private sign-in | Pending | Model-blind sign-in and separate grant, credential, cookie, and remote session revocation. |
+| D6 | Sandbox qualification | Pending | Runtime-specific isolation, file scope, artifact capture, limits, and cleanup proof. |
+| E1 | Mailbox | Pending | Approved provider read and draft, verified-sender intake, exact recipient and payload approval, sandbox send, and original receipt recovery. |
+| E2 | Calendar | Pending | Scoped reads and versioned updates with timezone, collision, invite, revocation, and receipt evidence. |
+| E3 | Linked channels and delivery | Pending | Scoped channel read/control, opted-in self-delivery, delivery receipts, and exact reviewed human-help packets. |
+| E4 | Connector grants | Pending | Responsibility-bound subject, allowed actions, audience, expiry, revocation, and receipt. |
+| E5 | Verified event intake | Pending | Signed subscriptions with source epochs, replay, expiry, revocation, and event-to-work receipts. |
+| E6 | Live voice | Pending | Call interruption, microphone permissions, audio stop, transcript custody, and continuation of the same work. |
+| E7 | Multimodal work | Pending | Qualified providers, models, and file types for an end-to-end responsibility. |
+| F1 | Canonical results and formats | Pending | Typed claims and values, matching PDF and DOCX, reviewed PPTX editions, independent render retry, anchored questions, and source-change impact. |
+| F2 | Workspace and artifact custody | Pending | Coordinated recovery and retention across files, notebooks, knowledge bases, and responsibility outputs. |
+| F3 | Shared co-writing | Pending | Attribution, conditional revisions, visible conflicts, revision restore, and revocation. |
+| F4 | External knowledge sources | Pending | Source access and revision changes propagate to derived knowledge and artifacts. |
+| G1 | Typed action decisions | Pending | Additional reasons and real registered operations beyond the shipped quiet-hours and expiry cases. |
+| G2 | Exact approval across surfaces | Pending | A real provider and linked surface enforce exact payload, account, recipient, and revision. |
+| G3 | Single dispatch owner | Pending | One live operation across all eligible entry points with provider idempotency and original-only uncertainty recovery. |
+| G4 | Hard refusals | Pending | Consistent refusal and versioned source, tool, action, audience, and limit checks across real adapters. |
+| G5 | Outbound data review | Pending | Inspectable attachments, broader classification and redaction, and a real provider policy. |
+| G6 | Network limits | Pending | Independently enforced allowed destinations and redirects for hosted and paired runtimes. |
+| G7 | Accountability | Pending | Event, actor, grant, approval, dispatch, and receipt correlation, plus tenant audit export. |
+| G8 | Stop across boundaries | Pending | Scoped stop for children, schedules, linked channels, and real external effects while preserving uncertain outcomes. |
+| G9 | Retention, deletion, and restore | Pending | Other result and memory custody, production lifetimes, export/reset, cross-store deletion, and writable coordinated restore. |
+| G10 | Learner and tenant governance | Pending | Learner, guardian, educator, and institution authority, templates, cohort policy, offboarding, audit, and revocation. |
+| G11 | Source evidence and withdrawal | Pending | Live and broader research source qualification plus withdrawal across search, caches, renderers, and outputs. |
+| H1 | Recovery | Pending | General worker takeover, host loss, uncertain real effects, and coordinated writable restore fencing stale workers. |
+| H2 | Operations | Pending | Provider-receipt correlation, progress monitoring, alerts, incident drills, supported rollout, and rollback. |
+| H3 | Evaluation | Pending | Labelled interruption and long-chain checks, real provider and host-loss replays, and reproducible workload comparisons. |
+| H4 | Real cost and limits | Pending | Real tokens, time, compute, pricing, and spend at run, parent, and payer scope, including uncertain usage settlement. |
+
+## Additional drafted work and release gates
+
+- **Learning experiences.** Expand to recurring mistakes, interrupted sessions, revised reading, explanation formats, and exam or study plans. Add goal and preference confirmation, a daily brief, planning for available time, and objective-based teach-back with later unaided evidence. [Learning roadmap](recommended-capability-roadmap.md#milestone-2--proactive-adaptive-learning-help)
+- **Adult study-review pilot.** Complete packaged lost-response versus never-sent recovery, packaged stop confirmation and held usage, and actual cohort latency and cost measurements. [Pilot exit checks](coworker-product-and-ux-spec.md#13-first-implementation-slice)
+- **Owner decisions.** Retain open choices on migration and restore, unsent draft sync, signal overlap and pilot targets, class and exam dates, cohort authority, institution download and membership policies, self-delivery, execution host and adapter scope, and multi-source run scope. [UX decisions](coworker-product-and-ux-spec.md#12-decisions-that-need-more-evidence)
+- **Production acceptance.** The whole Personal Agent A–G scenarios remain open even where individual tests have passed. Also track coordinated backup, writable restore, release monitoring and rollback, physical devices, and runtime isolation qualification. [Acceptance plan](../../../spec/egm/persistent-personal-agent/acceptance_plan.md) · [Production gap audit](../../../spec/egm/persistent-personal-agent/implementation/production_gap_audit_2026-11-20.md)
+- **Design backlog.** Eight deferred Paper artboards are recorded in the [Coworker implementation plan](coworker-implementation-plan.md#deferred-paper-artboards).
+
+## Updating delivery status
+
+Update the relevant row and add a brief dated receipt after an independently verified delivery. Record the exact scope, reviewed commit, checks, platforms, and remaining qualification. Use `Done` only when the scope named in that row is implemented, reviewed, and published. An implemented sub-slice can have a delivery receipt while its wider capability remains Pending.
