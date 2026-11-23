@@ -110,4 +110,13 @@ Update the relevant row and add a brief dated receipt after an independently ver
     - `accounting-browser`: 2/2, Next dev mode.
     - `browser` (lifecycle): 2/2.
     - `handoff-desktop`: passes.
-  - Still failing: `handoff-mobile` times out before its guard. The `View Plan a study week · mobile` link is not found at 412 px. The implementer reports this also failed at base; it is tracked separately.
+  - Still failing: `handoff-mobile` times out before its guard. The `View Plan a study week · mobile` link is not found at 412 px. The implementer reports this also failed at base; resolved in the next receipt.
+- **2026-11-23 · Planning handoff phone journey restored.**
+  - Base `4902412a9`, reviewed candidate `6f96f0bc27d100ce5b4a146251a9ff596c0a60bd` (independent review: Approved).
+  - Cause: a stale audit locator, not a product defect. Commit `1699e29` deliberately hides the responsibilities list below 1024 px while a record is open and adds the "All responsibilities" return.
+  - Change: on narrow screens the audit now takes that return and checks the exact row, ID, waiting state, workspace and version at all five checkpoints. Desktop keeps the in-place check, which is now exact-name and ID-bound. No product code changed.
+  - Checks:
+    - `handoff-browser`: both projects passed (two implementer runs, one reproduced by review).
+    - `responsibilities-page` specs: 39/39.
+    - Typecheck and ESLint clean.
+    - Chrome for Testing 153 stood in for the pinned Chromium 143.
