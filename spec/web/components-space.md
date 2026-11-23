@@ -128,6 +128,26 @@ existing exact-message restore path. Reader and other learning conversations
 retain their own routes. A failed workspace leaves independent results visible
 and exposes Retry. Result scope includes workspace plus session.
 
+`web/tests/e2e/history-search.audit.ts` checks this section in a real browser
+against the real local backend and packaged Next app, with synthetic accounts
+and conversations. The runner's `history-search-browser` phase runs it on a
+1280 px desktop project and a 360 px phone project. Alice's two workspaces
+hold conversations that share one session ID. Each appears as its own
+result, with a literal excerpt that keeps `<b>` and `[link](x)` as text, plus
+its speaker and workspace. A click and a keyboard Enter each open native Chat
+in the row's workspace with its stored message ID, and the message is
+focused and visible. An archived match is absent from Active and listed with
+Unarchive under Archived. A conversation deleted from the result menu
+disappears and its detail read returns `404`. For the partial-workspace case, the audit intercepts one
+search reply and marks the second workspace unavailable; this is fixture
+injection. The audit then requires the warning, the remaining result and
+recovery through Retry against the unmodified server. Bob, signed in to a
+separate context, gets no results in the UI or API. His reads of Alice's
+workspace session or scoped search return `404`, and the exact Chat URL does
+not render her message. An unauthenticated search returns `401`. Pages must
+have no horizontal overflow, and off-origin requests are blocked and must
+total zero. Ranking quality and linked-surface search are not covered.
+
 ## Invariants
 
 A Mastery topic link can name an `objective` in its query. The topic page validates the ID in the current scoped map, expands the existing objective report, and focuses the selected outline row. An unavailable objective shows the evidence recovery notice. Activity refreshes preserve a learner's manual collapse.

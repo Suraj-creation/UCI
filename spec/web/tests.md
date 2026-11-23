@@ -507,6 +507,7 @@ The BFS test-layout listing contains 397 files:
 
 - `web/tests/e2e/book-reader-sequential.audit.ts`.
 - `web/tests/e2e/compliance-and-ux.audit.ts`.
+- `web/tests/e2e/history-search.audit.ts`.
 - `web/tests/e2e/learning-progress.audit.ts`.
 - `web/tests/e2e/multi-worker-turns.audit.ts`.
 - `web/tests/e2e/pdf-reading-resize.audit.ts`.
@@ -565,7 +566,7 @@ The BFS test-layout listing contains 397 files:
 
 - `[web/scripts/run-node-tests.mjs:collectTests]` recursively collects sorted compiled `.test.js` names; `[web/scripts/run-node-tests.mjs:run]` exits on failed child process. The script first clears `dist/node-tests`, compiles tsconfig.node-tests and invokes Node test runner with the alias register.
 - `[web/vitest.config.mts:webRoot]` anchors the `@` alias. The default config uses jsdom at http://localhost/, setup file `tests/setup/rendered.ts`, `tests/**/*.spec.ts`/tsx include and clear/restore mocks.
-- `[web/playwright.config.ts:SERIAL_MODE]` maps PW_SERIAL=1 to one worker/nonparallel mode. Config forbids only in CI, retries twice in CI, HTML/list reporting, first-retry traces and environment-derived base URL. Projects: ui-audit; critical-turns; multi-worker-turns-desktop/mobile; epub-reader-chromium/webkit. Project `lesson-journeys` (`tests/e2e/lesson-journeys.audit.ts`) runs on the deterministic model fixture: `node scripts/e2e-fixture-stack.mjs` creates a temporary `DEEPTUTOR_HOME`, starts the backend on loopback with `DEEPTUTOR_TURN_E2E_FIXTURE=1` and the Next dev server, runs the project, then tears everything down. The spec is skipped unless the variable is `1`, and `ui-audit` ignores it.
+- `[web/playwright.config.ts:SERIAL_MODE]` maps PW_SERIAL=1 to one worker/nonparallel mode. Config forbids only in CI, retries twice in CI, HTML/list reporting, first-retry traces and environment-derived base URL. Projects: ui-audit; critical-turns; history-search-desktop (Desktop Chrome, 1280 px) and history-search-mobile (Pixel 7 at 360 px), which select only `tests/e2e/history-search.audit.ts`, ignored by ui-audit and run by the runner's `history-search-browser` phase; multi-worker-turns-desktop/mobile; epub-reader-chromium/webkit. Project `lesson-journeys` (`tests/e2e/lesson-journeys.audit.ts`) runs on the deterministic model fixture: `node scripts/e2e-fixture-stack.mjs` creates a temporary `DEEPTUTOR_HOME`, starts the backend on loopback with `DEEPTUTOR_TURN_E2E_FIXTURE=1` and the Next dev server, runs the project, then tears everything down. The spec is skipped unless the variable is `1`, and `ui-audit` ignores it.
 
 ### Lesson experience tests (PR1)
 

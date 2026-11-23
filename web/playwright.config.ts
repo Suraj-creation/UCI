@@ -45,6 +45,7 @@ export default defineConfig({
         "**/e2e/lesson-journeys.audit.ts",
         "**/e2e/explainer-journeys.audit.ts",
         "**/e2e/figure-journeys.audit.ts",
+        "**/e2e/history-search.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -184,6 +185,27 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1280, height: 800 },
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
+    },
+    {
+      // Run by `verify_responsibility_slice.py --phase history-search-browser`.
+      name: "history-search-desktop",
+      testMatch: "**/e2e/history-search.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
+    },
+    {
+      name: "history-search-mobile",
+      testMatch: "**/e2e/history-search.audit.ts",
+      use: {
+        ...devices["Pixel 7"],
+        viewport: { width: 360, height: 780 },
         contextOptions: { reducedMotion: "reduce" },
         ...browserLaunch,
       },

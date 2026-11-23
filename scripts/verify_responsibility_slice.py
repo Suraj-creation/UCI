@@ -92,6 +92,7 @@ BROWSER_KEYS = [
     "DEEPTUTOR_EVAL_STUDY_REVIEW_BROWSER_TIMEOUT_SECONDS",
     "DEEPTUTOR_EVAL_LEARNING_OFFERS_BROWSER_TIMEOUT_SECONDS",
     "DEEPTUTOR_EVAL_OFFER_REVIEW_BROWSER_TIMEOUT_SECONDS",
+    "DEEPTUTOR_EVAL_HISTORY_SEARCH_BROWSER_TIMEOUT_SECONDS",
 ]
 # Turn protocol from origin/work f23fa3e7e before this AVEN integration.
 TURN_HASHES = {
@@ -1250,6 +1251,7 @@ def browser(
     study_review=False,
     learning_offers=False,
     offer_review=False,
+    history_search=False,
     companion_dev=False,
     packaged_browser=False,
 ):
@@ -1293,8 +1295,12 @@ def browser(
         fixture_args.append("--learning-offers")
     if offer_review:
         fixture_args.append("--offer-review")
+    if history_search:
+        fixture_args.append("--history-search")
     projects = (
-        ("offer-review-browser",)
+        ("history-search-desktop", "history-search-mobile")
+        if history_search
+        else ("offer-review-browser",)
         if offer_review
         else ("learning-offers-browser",)
         if learning_offers
@@ -1712,7 +1718,8 @@ def browser(
         )
         print("Companion fixture summary", summary, flush=True)
         expected_turns = 2 if study_review else COMPANION_TURNS_PER_PROJECT * len(projects)
-        if learning_offers or offer_review:
+        if learning_offers or offer_review or history_search:
+            # These audits read stored records only: no model turn may start.
             expected_turns = 0
         if offer_review:
             review_stages = [
@@ -1949,6 +1956,7 @@ def main():
             "study-review-browser",
             "learning-offers-browser",
             "offer-review-browser",
+            "history-search-browser",
             "handoff-browser",
             "accounting-browser",
             *HANDOFF_PHASES,
@@ -2014,6 +2022,7 @@ def main():
             "study-review-browser",
             "learning-offers-browser",
             "offer-review-browser",
+            "history-search-browser",
             "handoff-browser",
             "accounting-browser",
             "effects-browser",
@@ -2111,6 +2120,8 @@ def main():
             browser(python, env, home, companion=True, learning_offers=True)
         elif a.phase == "offer-review-browser":
             browser(python, env, home, companion=True, offer_review=True)
+        elif a.phase == "history-search-browser":
+            browser(python, env, home, companion=True, history_search=True)
         else:
             browser(
                 python, env, home, a.phase == "companion-browser", companion_dev=a.companion_dev

@@ -60,6 +60,7 @@ def bootstrap(
     study_review=False,
     learning_offers=False,
     offer_review=False,
+    history_search=False,
 ):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
@@ -161,6 +162,11 @@ def bootstrap(
             fixture["learning_offers"] = asyncio.run(seed_learning_records(workspace_id))
     if offer_review:
         fixture["offer_review"] = True
+    if history_search:
+        from tests.responsibility.history_search_fixture import seed_history_search
+
+        with user_context(alice_user):
+            fixture["history_search"] = asyncio.run(seed_history_search(workspaces))
     with (home / "browser-fixture.json").open("x", encoding="utf-8") as output:
         json.dump(fixture, output)
     print("Synthetic native accounts and workspaces", marker["synthetic_uids"], workspaces)
@@ -1825,6 +1831,8 @@ if __name__ == "__main__":
     parser.add_argument("--study-review", action="store_true")
     parser.add_argument("--learning-offers", action="store_true")
     parser.add_argument("--offer-review", action="store_true")
+    # Seeded conversations only; the served routers are the ordinary companion set.
+    parser.add_argument("--history-search", action="store_true")
     # Slice 2: a version 2 store (registration before the first start) and its listener.
     parser.add_argument("--handoff", action="store_true")
     parser.add_argument("--listener-port", type=int)
@@ -1847,6 +1855,10 @@ if __name__ == "__main__":
         args.mode != "companion" or args.study_review or args.learning_offers
     ):
         parser.error("--offer-review is the combined pilot fixture in companion mode")
+    if args.history_search and (
+        args.mode != "companion" or args.study_review or args.learning_offers or args.offer_review
+    ):
+        parser.error("--history-search applies to the companion mode and runs on its own")
     if args.n8:
         args.n7 = True
     if args.n7:
@@ -1892,6 +1904,7 @@ if __name__ == "__main__":
                 study_review=args.study_review,
                 learning_offers=args.learning_offers,
                 offer_review=args.offer_review,
+                history_search=args.history_search,
             )
     elif args.handoff:
         asyncio.run(
