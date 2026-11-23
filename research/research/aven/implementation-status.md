@@ -14,6 +14,7 @@ Implementation baseline `09436286f1771bd68e543ee370abc93a68ea9117` on `work`, ch
 | G1 quiet-hours and saved exact review expiry, G3 single dispatch owner, G4 hard refusals, G5 outbound text review, and H4 work-cost preview for the sealed test scope | [Action decisions](../../../spec/egm/persistent-personal-agent/coworker-programme/ACTION_DECISION_AVAILABILITY.md) · [Dispatch](../../../spec/egm/persistent-personal-agent/coworker-programme/SINGLE_DISPATCH_OWNER.md) · [Outbound review](../../../spec/egm/persistent-personal-agent/coworker-programme/OUTBOUND_DATA_REVIEW.md) · [Work cost](../../../spec/egm/persistent-personal-agent/coworker-programme/WORK_COST.md) |
 | G9 private study-review custody and response-time access checks, including guided review on the publication merge | [Native study-review contract](../../../spec/backend/api-responsibilities.md#private-study-review-pilot) · [Publication merge](https://github.com/Suraj-creation/UCI/commit/09436286f1771bd68e543ee370abc93a68ea9117) |
 | G11 literal private-review citations and Markdown, plus retained U2 source preview on the selected Work output | [U2 source evidence](../../../spec/egm/persistent-personal-agent/coworker-programme/U2_SOURCE_EVIDENCE.md) |
+| A4 signed-in Chat History search on the real local server: two accounts, same-ID workspaces, literal excerpts, exact message open by click and keyboard, outsider and signed-out denial, archived and deleted outcomes, and injected partial-workspace Retry at 1280 and 360 px. Reviewed `d2387991a`, November 23, 2026. | [History search contract](../../../spec/web/components-space.md#chat-history-search) · [Audit](../../../web/tests/e2e/history-search.audit.ts) |
 | Shared-server My Agents safeguards and bounded local stop in the permitted configuration | [My Agents evidence](coworker-implementation-plan.md#1-shared-server-my-agents-safety) |
 
 ## Pending capability scope
@@ -25,7 +26,7 @@ Each row describes the remaining work for that capability. The [implementation p
 | A1 | Shared Coworker identity | Pending | One durable identity across web, messaging, and paired devices, with independent unlinking. |
 | A2 | Exact return across surfaces | Pending | Physical handset Continue, additional work types, and a linked client with revocable access and original receipts. |
 | A3 | Personal profile recall | Pending | Verify scoped preferences and fact recall, provenance, limits, and erasure across linked surfaces. |
-| A4 | Earlier conversations | Pending | Ranking evaluation, signed-in browser pilot, and scoped linked-surface search with exact links and revocation. |
+| A4 | Earlier conversations | Pending | Ranking evaluation, scoped linked-surface search with exact links and revocation, archive restore of same-ID matches, a real (non-injected) workspace failure in the browser, and physical-device and Firefox/WebKit coverage. |
 | A5 | Reviewed skills | Pending | Promote a proven workflow to a versioned skill with preview, approval, replay, retirement, and rollback. |
 | A6 | Governed memory | Pending | Cross-store correction, withdrawal, deletion, copies, backups, and restore. |
 | A7 | Standing requests | Pending | Inspectable versioned instructions, bounded grant and budget, local cadence, trial run, and removal of consent. |
@@ -84,3 +85,7 @@ Each row describes the remaining work for that capability. The [implementation p
 ## Updating delivery status
 
 Update the relevant row and add a brief dated receipt after an independently verified delivery. Record the exact scope, reviewed commit, checks, platforms, and remaining qualification. Use `Done` only when the scope named in that row is implemented, reviewed, and published. An implemented sub-slice can have a delivery receipt while its wider capability remains Pending.
+
+### Delivery receipts
+
+- **2026-11-23 · A4 signed-in browser proof.** Base `8ec19657e`, reviewed candidate `d2387991a20f8e7a5eeea72054c9588c93653602` (independent review: Approved). Linux cloud host, Chromium build 1243 via `/opt/pw-browsers/chromium`. The `history-search-browser` phase passed on `history-search-desktop` (1280 px) and `history-search-mobile` (Pixel 7 at 360 px) in three runs, with zero flaky, zero outbound attempts and zero model turns. Also passed: 14 session and workspace pytest cases, the architecture check, typecheck, `contracts:check`, ESLint and the History vitest specs. The partial-workspace warning was fixture-injected. The audit shows the Unarchive control but does not exercise restore. No product code changed.
