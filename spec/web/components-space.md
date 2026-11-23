@@ -150,10 +150,17 @@ while it is in flight. Afterwards it leaves Archived and shows under Active,
 while its twin stays archived. The session detail read and the search API
 confirm the same state in each workspace. The runner requires each project's
 `HISTORY_SEARCH` line to report `restored: exact-same-id-row`. A conversation deleted from the result menu
-disappears and its detail read returns `404`. For the partial-workspace case, the audit intercepts one
-search reply and marks the second workspace unavailable; this is fixture
-injection. The audit then requires the warning, the remaining result and
-recovery through Retry against the unmodified server. Bob, signed in to a
+disappears and its detail read returns `404`. For the partial-workspace case, the audit takes the
+second workspace's `chat_history.db` in the owned evaluation home offline
+(renamed aside, with an empty directory at its path), so the server's own
+SQLite open fails; no reply is intercepted. While it is offline, the UI reply
+and a direct API search must report exactly that workspace in
+`unavailable_workspaces`, the warning must show, and the first workspace's row
+must keep its title, session, workspace ID and name, matched message and
+excerpt and open the exact message in its `dt_workspace`. After the store is
+restored, Retry must clear the warning and return both rows, and the API must
+report no unavailable workspace. The runner requires `partialRetry:
+real-store-failure`, the backend `OperationalError`, and the restored store. Bob, signed in to a
 separate context, gets no results in the UI or API. His reads of Alice's
 workspace session or scoped search return `404`, and the exact Chat URL does
 not render her message. An unauthenticated search returns `401`. Pages must
