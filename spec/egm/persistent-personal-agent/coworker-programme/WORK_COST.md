@@ -169,3 +169,57 @@ The native effect tests also cover exhaustion and refusal receipts at the
 parent-attempt and shared-slot bounds. The H4 exact-review browser did not
 independently hit the parent byte or test-unit exhaustion branches. Underlying
 accounting coverage names both bounds.
+
+### Linux, 2026-11-23
+
+The closed fixture ran on Ubuntu 24.04.5 LTS, kernel 6.18.44 x86_64, CPython
+3.13.18, SQLite 3.53.1, Node 22.23.5 and npm 10.9.9. Each runner phase used
+its own fresh synthetic home. Chrome for Testing 153.0.8010.12 at
+`/opt/pw-browsers/chromium` stood in for Playwright 1.57.0's pinned
+Chromium 143 (build 1200). No source or test was changed for Linux.
+
+| Check | Result |
+| --- | --- |
+| `accounting` | 45 passed. |
+| `accounting-process` | 5 passed in the Linux accounting process file, then 17 passed in the unchanged `handoff-process` group on a level 2 store. |
+| `effects` | 154 passed, zero skips. |
+| `effects-process` | 17 passed with Linux native process groups. The runner printed NOT RUN for stronger Linux hostile-worker OS isolation and hardware power-loss/restore. |
+| `effects-browser --packaged-browser` | Both projects passed in each of two runs, in 139.49 and 141.52 seconds of Playwright time. |
+| `effects-browser` (development mode) | Both projects passed in each of two runs, in 184.11 and 165.75 seconds. |
+| `accounting-browser` | Both projects failed in each of two runs, at the same assertion. See below. |
+
+All four `effects-browser` runs reported zero skips, unexpected results,
+flaky cases or retries, and confirmed the level 4 store. Desktop checked
+1440, 820 and 360 CSS px. Pixel 7 emulation checked 412 CSS px. The native
+backend restarted twice in each run. The browser supplied synthetic
+accounts and draft text, injected the excluded audience and attachment
+fields into real requests, and substituted responses for disabled shell
+GETs. File-armed flags withheld one completion, restarted the owner and,
+while armed for one saved review, set the owner clock to its deadline for
+that review's opted-in expiry reads.
+
+A local read-only query of each run's retained SQLite snapshot joined the
+four test attempts to their charges. The query is not committed. Every
+attempt had exactly one reservation event and one receiver
+`original_evidence` settlement event, with zero bytes or test units still
+reserved or unknown. Each test message settled one test unit, with 4,143
+accounted bytes on desktop and 4,073 on Pixel 7. Each document action
+settled one test unit, with 3,933 and 3,863 bytes. The audit's retained
+observations show seven protected recovery units left after each original
+lookup.
+
+`accounting-browser` stopped both projects at the final request allowlist
+check, line 564 of the
+[accounting audit](../../../../web/tests/e2e/responsibility-accounting.audit.ts).
+The page made three `GET /api/study-reviews/availability` reads that the
+list does not name. Study review added that read on 2026-11-21, after the
+audit's last change on 2026-11-16. The audit was unchanged and the failure
+happened on the base commit, so it is not a Linux or H4 defect. It was left
+unfixed because widening the list would loosen the guard. No
+`accounting-browser` pass is recorded.
+
+**Pending** Qualification on the pinned Chromium 143 build, a passing
+`accounting-browser` run, Firefox/WebKit, physical phones, stronger Linux
+hostile-worker OS isolation, hardware power-loss/restore, live provider
+pricing revision, provider/model/plan, currency, tokens, real spend limits
+and recovery guarantees beyond the local receiver.

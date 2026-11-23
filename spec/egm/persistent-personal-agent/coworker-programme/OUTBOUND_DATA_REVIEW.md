@@ -76,8 +76,43 @@ crashes and original-only recovery. Earlier process runs hit owner hello,
 startup or parent-admission failures and are excluded from the passing
 evidence.
 
+### Linux, 2026-11-23
+
+The host ran Ubuntu 24.04.5 LTS on kernel 6.18.44 x86_64, with CPython
+3.13.18, SQLite 3.53.1, Node 22.23.5 and npm 10.9.9. Each runner phase used
+its own fresh synthetic home. `effects` passed 154 cases with zero skips.
+`effects-process` passed all 17 cases using Linux native process groups.
+The runner printed NOT RUN for stronger Linux hostile-worker OS isolation and
+hardware power-loss/restore. No source or test was changed for Linux.
+
+`effects-browser --packaged-browser` passed both projects in each of two
+runs, in 139.49 and 141.52 seconds of Playwright time. The default
+development-mode `effects-browser` also passed both projects in each of two
+runs, in 184.11 and 165.75 seconds. All four runs reported zero skips,
+unexpected results, flaky cases or retries, and the runner confirmed the
+level 4 store. Chrome for Testing 153.0.8010.12 at `/opt/pw-browsers/chromium`
+stood in for Playwright 1.57.0's pinned Chromium 143 (build 1200). Desktop
+checked 1440, 820 and 360 CSS px. Pixel 7 emulation checked 412 CSS px.
+
+The audit's retained observations, which the runner does not print, show
+the same result in every project and run. The content hold returned 409, the
+injected attachment returned 422, and both recorded zero calls and zero
+effects. The excluded audience returned 409 `unsupported_target` with zero
+invocations. The receiver recorded, per account, one call and one committed
+effect for the approved revised message, and one call and zero effects for
+the separate document action. The local network guard recorded zero
+outside connections. The browser supplied synthetic accounts and draft
+text, injected the excluded audience and the attachment field into real
+requests, and substituted responses for disabled shell GETs. File-armed
+flags withheld one completion, restarted the owner twice per run and, while
+armed for one saved review, set the owner clock to its deadline for that
+review's opted-in expiry reads.
+The policy-change and payload-change cuts ran only in the native tests.
+
 **Pending** Inspectable attachment delivery, use of real data, generalized
 classification, approval and qualification for a live adapter, physical
-devices, Firefox/WebKit, Linux and stronger platform isolation. The [G3
+devices, Firefox/WebKit, qualification on the pinned Chromium 143 build,
+stronger Linux hostile-worker OS isolation, stronger platform isolation on
+other hosts and hardware power-loss/restore. The [G3
 test-message owner increment](SINGLE_DISPATCH_OWNER.md) follows this slice.
 E1 mailbox adoption remains queued.
