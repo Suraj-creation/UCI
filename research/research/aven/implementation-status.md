@@ -131,3 +131,14 @@ Update the relevant row and add a brief dated receipt after an independently ver
     - `learning-offers-browser`: 1/1 with the 9 s delayed phone read, correction and Undo
   - Reported by the implementer: `model` 125, and two further browser runs.
   - Chrome for Testing 153 stood in for the pinned Chromium 143. Cohort evidence for B1 remains blocked on consent.
+- **2026-11-23 · Linux replay of the remaining browser journeys and Coworker phone layout fix.** Base `fc1445863`, reviewed candidate `235420244de22bb4b93dad5c1bc73a2eb82132de` (independent review: Approved).
+  - Linux results from the implementer:
+    - `continuity-browser`: 1/1 twice. This ran in development mode only; the runner has no packaged mode for it.
+    - `study-review-browser`: packaged, 1/1 in three runs.
+    - `offer-review-browser`: packaged, 1/1 twice.
+    - `companion-browser`: packaged, 2/2 twice after the fixes below. Review reproduced one pass; one earlier review run under concurrent load failed on two shell-read 401s, which is unexplained and may be a timing flake.
+  - Fixes:
+    - A product defect: German draft buttons overflowed the Coworker dialog at 206 px. They now wrap, with a vitest regression that fails at base.
+    - The companion audit was updated after the 43c5ead "Keep my place" status and the newer shell reads, which now answer an explicit 404. No assertion was weakened.
+  - Blocked: computer takeover (n8) on Linux. It needs the KVM guest qualification on an approved host. The runner now reports NOT RUN, exit 2.
+  - Chrome for Testing 153 stood in for the pinned Chromium 143.
