@@ -35,11 +35,13 @@ const EXPECTED_MUTATIONS = new Set([
 ])
 // Paths served by routers the fixture really mounts. Anything else under /api is a legacy shell
 // read the fixture does not serve: FastAPI answers it with exactly {"detail":"Not Found"}.
+const UPDATE_STATUS_PATH = '/api/system/update'
 const MOUNTED = /^\/api\/(auth|settings|sessions|voice|responsibilities|task-board|evaluation-)/
 type Failure = { phase: string; method: string; path: string; status: number; detail: string; auditedCapability?: true; auditedLogoutDenial?: true }
 const key = (f: Failure) => `${f.phase}: ${f.method} ${f.path} ${f.status}${f.detail ? ' ' + f.detail : ''}`
 // Candidate only: it is proven unrouted below by probing the path (FastAPI's exact unrouted body).
-const isLegacyUnrouted = (f: Failure) => f.method === 'GET' && !MOUNTED.test(f.path) && f.status === 404
+const isLegacyUnrouted = (f: Failure) => f.method === 'GET' && !MOUNTED.test(f.path) &&
+  f.path !== UPDATE_STATUS_PATH && f.status === 404
 const isProjection503 = (f: Failure) => f.method === 'GET' && f.path === '/api/settings/llm-options' && f.status === 503
 const isResources400 = (f: Failure) => f.method === 'GET' && f.path === '/api/settings/workspace/resources' && f.status === 400
 // Denials the scenario itself provokes (account switch step), by exact path and status only.
@@ -47,12 +49,12 @@ const isResources400 = (f: Failure) => f.method === 'GET' && f.path === '/api/se
 // the 404 additionally carries the native reason.
 const EXPECTED_DENIALS = new Set<string>(['bob: GET /api/sessions 404'])
 const MAX_RESOURCES_400 = 4
-// Expected unrouted shell reads (the 13 legacy paths observed in every run, plus three pilot reads).
+// Expected unrouted shell reads, including the three pilot reads below.
 // A new unmounted call fails.
 const EXPECTED_LEGACY = new Set([
   '/api/capabilities/registered', '/api/courses', '/api/dashboard/suggestions', '/api/knowledge-bases/list',
   '/api/mastery-paths/topics/index', '/api/partner-groups', '/api/partners', '/api/reading/workspaces/index',
-  '/api/subagents/connections', '/api/subagents/settings', '/api/system/status', '/api/system/update', '/api/tools',
+  '/api/subagents/connections', '/api/subagents/settings', '/api/system/status', '/api/tools',
   // Pilot reads the companion fixture leaves unmounted: the Inbox study suggestions (d372af2), Chat home
   // Continue (43c5ead) and the sidebar study-review availability (4ce974e). Each is still probed below.
   '/api/learning-offers', '/api/continue', '/api/study-reviews/availability',
@@ -1273,7 +1275,14 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(bobAvailabilityDetail).toBe('access_denied')
       // The audit itself now navigates Bob to Alice's conversation URL; that page requests that session.
       bobNavigated = true
+      const statusResponse = page.waitForResponse(response => {
+        const url = new URL(response.url())
+        return url.origin === owned.origin && url.pathname === UPDATE_STATUS_PATH && response.request().method() === 'GET'
+      })
       await page.goto(chatUrl(sessionId), { waitUntil: 'domcontentloaded' })
+      const installationStatus = await statusResponse
+      expect(installationStatus.status()).toBe(200)
+      expect(new URL(installationStatus.url()).searchParams.get('dt_workspace')).toBe('')
       await expect(page.getByText("Your account doesn't have an LLM model assigned yet.")).toBeVisible({ timeout: 90_000 })
       await expect(launcher()).toHaveCount(0)
       expect(await page.locator('body').innerText()).not.toContain(text + edit)
@@ -1306,7 +1315,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(pageErrors).toEqual([])
       expect([...new Set(mutations)].filter(m => !EXPECTED_MUTATIONS.has(m))).toEqual([])
       // Every non-2xx answer is itemised by phase, method, path, status and detail. Allowed: (a) GETs of
-      // the 16 pinned unrouted paths no mounted router serves (each probed to answer exactly the unrouted
+      // the pinned unrouted paths no mounted router serves (each probed to answer exactly the unrouted
       // body); (b) the projection 503, retried by the page and gated by its longest streak (below 3); (c) a capped legacy 400;
       // (d) Bob's denials when the audit navigates him to Alice's conversation: GET /api/sessions 404,
       // GET /api/sessions/<alice's id> 404 (both with the verbatim native reason) and the availability

@@ -117,6 +117,7 @@ Observed direct importers: `web/app/(workspace)/co-writer/page.tsx`, `web/app/(w
 - `[web/lib/model-settings.ts:reconcileProviderSave]` and normalization/update branches of `[web/lib/provider-registry.ts:reconcileRegistrySave]` adopt server values only where the current draft still matches submitted entities/fields, preserving newer edits on those guarded branches. Explicit provider deletion is different: when the server removed the provider and edit.delete is true, reconcileRegistrySave removes the current connection/profile without a current-versus-submitted equality guard. Active selection reconciliation has its own submitted-pointer comparison; preservation is not universal across deletion.
 - `[web/lib/provider-registry.ts:providerServiceSupport]` prioritizes manual overrides then metadata/builtin evidence and does not infer generic search compatibility. Updating request-affecting provider fields clears stale discovery metadata.
 
+- `[web/lib/app-update.ts:fetchAppUpdateStatus]` reads authenticated installation status with an empty workspace scope so the sidebar remains usable on an inaccessible workspace route.
 - `[web/lib/app-update.ts:readStatus]` has an explicit failure branch: `throw error;`.
 - `[web/lib/app-update.ts:readStatus]` has an explicit failure branch: `throw error;`.
 - `[web/lib/app-update.ts:requestAppUpdate]` has an explicit failure branch: `throw await responseError(response);`.
