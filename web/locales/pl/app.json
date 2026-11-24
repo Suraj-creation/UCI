@@ -5874,7 +5874,7 @@
   "responsibilities.receiptPending": "Wynik nie został jeszcze potwierdzony. Zachowaj tę operację do czasu, gdy będzie można ją sprawdzić.",
   "responsibilities.storageUnavailable": "Nie można zapisać danych odzyskiwania żądania w tej przeglądarce. Żądanie nie zostało wysłane.",
   "responsibilities.reconciling": "Sprawdzanie najnowszych zapisanych zmian…",
-  "responsibilities.connectionLost": "Aktualizacje na żywo są rozłączone. Zapisane zobowiązanie nie zostało anulowane.",
+  "responsibilities.connectionLost": "Aktualizacje na żywo są rozłączone. Zapisane informacje są nadal dostępne.",
   "responsibilities.stale": "Ten widok może być nieaktualny. Odśwież go przed wprowadzeniem zmiany.",
   "responsibilities.notFound": "Nie znaleziono zobowiązania.",
   "responsibilities.commandRefused": "Serwer nie zezwolił na tę zmianę. Wczytaj bieżący rekord, aby sprawdzić dostępne działania.",

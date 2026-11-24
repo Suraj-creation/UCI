@@ -28,7 +28,9 @@ test('retains native scoped tracking, receipts and feed across process restart',
   const home = process.env.DEEPTUTOR_HOME!
   const fixture: Fixture = JSON.parse(readFileSync(path.join(home, 'browser-fixture.json'), 'utf8'))
   const project = info.project.name
-  const ws = fixture.workspaces[project === 'responsibilities-desktop' ? 0 : 1]
+  const desktop = project === 'responsibilities-desktop'
+  const ws = fixture.workspaces[desktop ? 0 : 1]
+  const workspaceName = desktop ? 'Tracking' : 'Separate workspace'
   const separate = fixture.workspaces.find(id => id !== ws)!
   const flag = (name: string) => path.join(home, name)
   const arm = (name: string) => writeFileSync(flag(name), '', { flag: 'wx' })
@@ -293,6 +295,10 @@ test('retains native scoped tracking, receipts and feed across process restart',
     const initial = await snap()
     storeEpoch = initial.store_epoch
     expect(initial.records).toEqual([])
+    await expect.poll(() => [...openFeeds.values()].includes(initial.cursor), {
+      timeout: 8_000,
+      message: 'The idle event stream opens before its first periodic heartbeat',
+    }).toBe(true)
     const a = await read<{ principal_id: string; execution_supported: boolean }>(api, scoped('availability', ws))
     expect(a).toMatchObject({ principal_id: fixture.alice.uid, execution_supported: false, workspace_id: ws })
     const board = await api.post('/api/task-board/cards', { maxRedirects: 0, data: { title: 'Manual card · ' + project } })
@@ -301,6 +307,7 @@ test('retains native scoped tracking, receipts and feed across process restart',
     expect(await snap()).toEqual(initial)
 
     await choose('Accept a responsibility')
+    await expect(page.getByRole('dialog').getByText('Workspace ' + workspaceName, { exact: true })).toBeVisible()
     await page.getByLabel('Title', { exact: true }).fill(title)
     await page.getByLabel('Outcome', { exact: true }).fill('Explain the chapter in my own words.')
     const criteria = ['Write a summary\nList two questions', 'Explain 🪴']

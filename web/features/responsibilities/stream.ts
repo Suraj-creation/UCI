@@ -184,7 +184,9 @@ export function watchFeed(options: FeedOptions) {
     retry() {
       if (stopped) return
       attempts = 0
-      status('repairing')
+      // Commands also request a fresh cut. A deliberate refresh is not a
+      // transport failure, even while the replacement feed is opening.
+      status('loading')
       void connect(true)
     },
     close() {

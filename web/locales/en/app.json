@@ -5858,7 +5858,7 @@
   "responsibilities.receiptPending": "The result is not confirmed yet. Keep this operation until it can be checked.",
   "responsibilities.storageUnavailable": "Request recovery cannot be saved in this browser. No request was submitted.",
   "responsibilities.reconciling": "Checking for the latest saved changes…",
-  "responsibilities.connectionLost": "Live updates are disconnected. The saved responsibility has not been cancelled.",
+  "responsibilities.connectionLost": "Live updates are disconnected. Saved information is still available.",
   "responsibilities.stale": "This view may be out of date. Refresh before making a change.",
   "responsibilities.notFound": "Responsibility not found.",
   "responsibilities.commandRefused": "The server did not allow this change. Load the current record to review available actions.",

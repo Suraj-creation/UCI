@@ -144,6 +144,19 @@ it('three controlled read repairs back off 1/2/4 s, and manual retry rechecks th
   expect(Source.all).toHaveLength(2)
   h.feed.close()
 })
+
+it('does not report a disconnected feed during a requested refresh', async () => {
+  const h = setup()
+  await flush()
+  Source.all[0].dispatchEvent(new Event('open'))
+  h.feed.retry()
+  await flush()
+  expect(h.status).not.toHaveBeenCalledWith('repairing')
+  expect(Source.all[1].closed).toBe(false)
+  Source.all[1].dispatchEvent(new Event('error'))
+  expect(h.status).toHaveBeenLastCalledWith('repairing')
+  h.feed.close()
+})
 it('retries a busy availability probe without reopening the stream or reading a stale cut', async () => {
   const h = setup()
   await flush()

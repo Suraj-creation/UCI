@@ -5858,7 +5858,7 @@
   "responsibilities.receiptPending": "Das Ergebnis ist noch nicht bestätigt. Behalte diesen Vorgang bei, bis er geprüft werden kann.",
   "responsibilities.storageUnavailable": "Die Wiederherstellungsdaten der Anfrage können in diesem Browser nicht gespeichert werden. Es wurde keine Anfrage gesendet.",
   "responsibilities.reconciling": "Neueste gespeicherte Änderungen werden geprüft…",
-  "responsibilities.connectionLost": "Die Verbindung für Live-Aktualisierungen ist unterbrochen. Die gespeicherte Verantwortlichkeit wurde nicht abgebrochen.",
+  "responsibilities.connectionLost": "Die Verbindung für Live-Aktualisierungen ist unterbrochen. Gespeicherte Informationen bleiben verfügbar.",
   "responsibilities.stale": "Diese Ansicht ist möglicherweise veraltet. Aktualisiere sie, bevor du eine Änderung vornimmst.",
   "responsibilities.notFound": "Verantwortlichkeit nicht gefunden.",
   "responsibilities.commandRefused": "Der Server hat diese Änderung nicht zugelassen. Lade den aktuellen Datensatz, um die verfügbaren Aktionen zu prüfen.",

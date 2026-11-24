@@ -298,8 +298,16 @@ it.each(Object.keys(dictionaries))(
       expect(entries[key].match(/{{\w+}}/g) ?? []).toEqual(
         contract.en[key as keyof typeof contract.en].match(/{{\w+}}/g) ?? []
       )
-      if (locale === 'en' || locale === 'zh')
-        expect(entries[key]).toBe(contract[locale][key as keyof typeof contract.en])
+      if (locale === 'en' || locale === 'zh') {
+        // Preserve the archived Slice 1 contract and verify the revised warning separately.
+        const copy = key === 'responsibilities.connectionLost'
+          ? {
+              en: 'Live updates are disconnected. Saved information is still available.',
+              zh: '实时更新已断开。仍可查看已保存的信息。',
+            }[locale]
+          : contract[locale][key as keyof typeof contract.en]
+        expect(entries[key]).toBe(copy)
+      }
     }
     for (const key of additions) {
       expect(entries[key].trim()).not.toBe('')

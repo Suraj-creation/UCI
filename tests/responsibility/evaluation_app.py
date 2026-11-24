@@ -1293,7 +1293,15 @@ def make_app(
 
     from fastapi import Depends, FastAPI
 
-    from deeptutor.api.routers import auth, responsibilities, task_board
+    from deeptutor.api.routers import (
+        auth,
+        responsibilities,
+        sessions,
+        settings,
+        task_board,
+        workspace,
+    )
+    from deeptutor.api.routers import system as system_routes
     from deeptutor.app.container import NativeResponsibilityAccess
     from deeptutor.services.config import load_system_settings
     from deeptutor.services.responsibility.ledger import SQLiteLedger
@@ -1593,8 +1601,13 @@ def make_app(
     app.state.application_container = container
     app.state.responsibility_streams = streams
     app.add_middleware(WorkspaceActivityMiddleware)
+    guarded = [Depends(auth.require_learning_surface)]
     app.include_router(auth.router, prefix="/api/auth")
     app.include_router(responsibilities.router)
+    app.include_router(settings.public_router, prefix="/api/settings")
+    app.add_api_route(
+        "/api/system/update", system_routes.get_update_status, methods=["GET"], dependencies=guarded
+    )
     if effects:
         from deeptutor.api.routers import responsibility_effects, responsibility_u2
 
@@ -1615,15 +1628,13 @@ def make_app(
     app.include_router(
         task_board.router,
         prefix="/api/task-board",
-        dependencies=[Depends(auth.require_learning_surface)],
+        dependencies=guarded,
     )
 
     if mode == "companion":
-        from deeptutor.api.routers import sessions, settings, unified_ws, voice, workspace
+        from deeptutor.api.routers import unified_ws, voice
 
         # The real routers on their native prefixes and learning-surface dependency.
-        guarded = [Depends(auth.require_learning_surface)]
-        app.include_router(settings.public_router, prefix="/api/settings")
         app.include_router(settings.router, prefix="/api/settings", dependencies=guarded)
         app.include_router(
             workspace.settings_router, prefix="/api/settings/workspace", dependencies=guarded
@@ -1671,6 +1682,18 @@ def make_app(
                         )
                 snapshot["ready_reviews"] = sum(row["status"] == "ready" for row in rows)
             return snapshot
+    else:
+        # The tracking preview needs the same reads as the real workspace
+        # shell. Mount those reads without adding settings or chat writes.
+        app.add_api_route(
+            "/api/settings/workspace/registrations",
+            workspace.list_workspaces,
+            methods=["GET"],
+            dependencies=guarded,
+        )
+        app.add_api_route(
+            "/api/sessions", sessions.list_sessions, methods=["GET"], dependencies=guarded
+        )
 
     @app.get("/api/evaluation-instance")
     def instance():

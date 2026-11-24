@@ -5858,7 +5858,7 @@
   "responsibilities.receiptPending": "结果尚未确认。请保留此操作，待之后检查。",
   "responsibilities.storageUnavailable": "此浏览器无法保存请求恢复信息。请求尚未提交。",
   "responsibilities.reconciling": "正在检查最新保存的更改…",
-  "responsibilities.connectionLost": "实时更新已断开。已保存的责任事项未被取消。",
+  "responsibilities.connectionLost": "实时更新已断开。仍可查看已保存的信息。",
   "responsibilities.stale": "此视图可能已过时。更改前请刷新。",
   "responsibilities.notFound": "未找到责任事项。",
   "responsibilities.commandRefused": "服务器不允许此更改。请加载当前记录以查看可用操作。",
