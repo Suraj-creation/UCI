@@ -22,6 +22,24 @@ describe("strict narration audio", () => {
     expect(await value.blob.text()).toBe("complete audio");
     expect(value.receipt.audio_sha256).toBe(hash("complete audio"));
   });
+  it("accepts a lesson-sized WAV payload without exhausting the regex stack", async () => {
+    const bytes = Buffer.alloc(4 * 1024 * 1024, 0x5a);
+    const value = envelope();
+    value.audio_base64 = bytes.toString("base64");
+    value.media_type = value.receipt.media_type = "audio/wav";
+    value.receipt.audio_sha256 = createHash("sha256").update(bytes).digest("hex");
+
+    const { blob } = await verifyNarrationAudio(value, narration);
+    expect(blob.size).toBe(bytes.length);
+    expect(blob.type).toBe("audio/wav");
+  });
+  it.each(["missing padding", "internal padding", "trailing newline"])("rejects base64 with %s", async issue => {
+    const value = envelope();
+    if (issue === "missing padding") value.audio_base64 = value.audio_base64.slice(0, -1);
+    if (issue === "internal padding") value.audio_base64 = `=${value.audio_base64.slice(1)}`;
+    if (issue === "trailing newline") value.audio_base64 += "\n";
+    await expect(verifyNarrationAudio(value, narration)).rejects.toThrow("Invalid narration speech receipt");
+  });
   it.each(["audio", "target", "script", "prepared", "truncated", "coverage", "budget", "empty", "media", "base64"])("rejects %s mismatch before playback", async field => {
     const value = envelope();
     if (field === "audio") value.receipt.audio_sha256 = "b".repeat(64);
