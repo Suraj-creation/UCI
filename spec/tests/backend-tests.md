@@ -113,6 +113,10 @@ Observed: the default fixture's HTTP/SSE/integration group passes 38 tests and t
 
 Corrects nothing above; adds one guarantee. In `companion` mode the fixture's lifespan teardown restores the scoped patches, writes `companion-fixture-summary.json` and clears the process container in a nested `finally`, so they happen even when closing the registry or its coordinator raises; `CompanionPatches.__exit__` is safe when it was never entered. The default mode's teardown order and its `make_app(home)` call are unchanged (storage 171 and HTTP 38 passed again after the change).
 
+### Companion browser sign-out evidence — 2026-11-24
+
+The companion fixture marks native 401 responses to anonymous GETs of workspace resources and session capabilities with `X-Aven-Evaluation-Anonymous: 1`. The browser audit uses this header with the native Bearer challenge during confirmed sign-out. This preserves server-side credential evidence when navigation discards the response body. The fixture records no credential values.
+
 
 ## Slice 2 implementation delta — 2026-11-15
 

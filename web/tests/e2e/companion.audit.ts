@@ -69,6 +69,7 @@ const SESSION_CAPABILITIES_PATH = '/api/sessions/capabilities'
 const WORKSPACE_RESOURCES_PATH = '/api/settings/workspace/resources'
 const LOGOUT_DENIAL_PATHS = new Set([WORKSPACE_RESOURCES_PATH, SESSION_CAPABILITIES_PATH])
 const LOGGED_OUT_REASON = 'Not authenticated'
+const ANONYMOUS_DENIAL_HEADER = 'x-aven-evaluation-anonymous'
 
 async function read<T = Json>(api: APIRequestContext, url: string): Promise<T> {
   const response = await api.get(url, { maxRedirects: 0 })
@@ -160,7 +161,9 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const url = new URL(req.url())
       if (['http:', 'https:'].includes(url.protocol) && url.origin !== owned.origin) denied(url.href)
       if (!url.pathname.startsWith('/api/')) return
-      if (target === page && url.origin === owned.origin && signedOutByAudit &&
+      // Chromium can dispatch the first credential-free read before Playwright observes the
+      // logout response. signOut still requires the native logout to succeed.
+      if (target === page && url.origin === owned.origin && (awaitingLogout || signedOutByAudit) &&
         req.method() === 'GET' && LOGOUT_DENIAL_PATHS.has(url.pathname)) loggedOutReads.add(req)
       if (target === page && phase === 'bob' && bobNavigated && scopedCapabilityRead(req.method(), url) &&
         !req.isNavigationRequest() && req.frame().url() === new URL(chatUrl(sessionId), owned).href)
@@ -182,23 +185,23 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       if (url.pathname === '/api/settings/llm-options' && url.searchParams.has('companion_workspace'))
         projectionAnswers.push(response.status())
       if (!url.pathname.startsWith('/api/') || response.status() < 400) return
+      const responsePhase = phase
+      const auditedCapability = auditedCapabilities.has(request)
+      // The fixture reports what the backend received even if navigation discards the body.
+      const logoutRead = loggedOutReads.has(request) && response.status() === 401
+      const logoutEvidence = logoutRead ? Promise.all([
+        response.headerValue(ANONYMOUS_DENIAL_HEADER).catch(() => null),
+        response.headerValue('www-authenticate').catch(() => null),
+      ]) : null
       let detail = ''
       try {
         const body = await response.json()
         detail = String(body?.detail ?? body?.error?.code ?? '').slice(0, 80)
       } catch { /* not JSON */ }
-      const auditedCapability = auditedCapabilities.has(request)
-      // A navigation can discard the response body. The auth challenge and
-      // the original request's absence of credentials still have to match.
-      let auditedLogoutDenial = false
-      if (loggedOutReads.has(request) && response.status() === 401 &&
-        response.headers()['www-authenticate'] === 'Bearer' && (!detail || detail === LOGGED_OUT_REASON)) {
-        const headers = await request.allHeaders().catch(() => null)
-        auditedLogoutDenial = headers !== null && !headers.authorization &&
-          !/(?:^|;\s*)dt_token=/.test(headers.cookie ?? '')
-      }
+      const [anonymous, challenge] = (await logoutEvidence) ?? [null, null]
+      const auditedLogoutDenial = anonymous === '1' && challenge === 'Bearer' && (!detail || detail === LOGGED_OUT_REASON)
       failures.push({
-        phase: auditedCapability ? 'bob' : phase,
+        phase: auditedCapability ? 'bob' : responsePhase,
         method: request.method(), path: url.pathname, status: response.status(), detail,
         ...(auditedCapability ? { auditedCapability: true } : {}),
         ...(auditedLogoutDenial ? { auditedLogoutDenial: true } : {}),
@@ -331,11 +334,12 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       for (const path of LOGOUT_DENIAL_PATHS) {
         const params = new URLSearchParams({ dt_workspace: ws })
         if (path === WORKSPACE_RESOURCES_PATH) params.set('workspace_id', ws)
-        const denied = await page.evaluate(async url => {
+        const denied = await page.evaluate(async ({ url, anonymousHeader }) => {
           const response = await fetch(url, { cache: 'no-store' })
-          return { status: response.status, challenge: response.headers.get('www-authenticate'), body: await response.json() }
-        }, path + '?' + params.toString())
-        expect(denied).toEqual({ status: 401, challenge: 'Bearer', body: { detail: LOGGED_OUT_REASON } })
+          return { status: response.status, challenge: response.headers.get('www-authenticate'),
+            anonymous: response.headers.get(anonymousHeader), body: await response.json() }
+        }, { url: path + '?' + params.toString(), anonymousHeader: ANONYMOUS_DENIAL_HEADER })
+        expect(denied).toEqual({ status: 401, challenge: 'Bearer', anonymous: '1', body: { detail: LOGGED_OUT_REASON } })
       }
       logoutOracleChecked = true
     }

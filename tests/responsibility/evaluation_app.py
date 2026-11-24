@@ -21,6 +21,9 @@ COMPANION_PAIR = dict(profile_id="companion-eval", model_id="deterministic-v1")
 COMPANION_REPLY = (
     "Deterministic evaluation reply. A test-only engine produced this text, not a model."
 )
+COMPANION_LOGOUT_READS = frozenset(
+    {"/api/settings/workspace/resources", "/api/sessions/capabilities"}
+)
 STUDY_REVIEW_PROMPT = "What are the inputs and outputs of photosynthesis?"
 STUDY_REVIEW_REPLY = (
     "Photosynthesis uses light energy to turn carbon dioxide and water into glucose and oxygen."
@@ -1292,6 +1295,7 @@ def make_app(
     import sqlite3
 
     from fastapi import Depends, FastAPI
+    from starlette.requests import Request
 
     from deeptutor.api.routers import (
         auth,
@@ -1700,9 +1704,30 @@ def make_app(
         return {"instance": marker["instance_id"], "pid": os.getpid()}
 
     async def observed(scope, receive, send):
-        # Pass every ASGI message through unchanged. Keep only bounded public
-        # error metadata; never capture request bodies, cookies or credentials.
-        if scope["type"] != "http" or not scope["path"].startswith("/api/responsibilities/v1/"):
+        if scope["type"] != "http":
+            return await app(scope, receive, send)
+        if (
+            mode == "companion"
+            and scope["method"] == "GET"
+            and scope["path"] in COMPANION_LOGOUT_READS
+        ):
+            request = Request(scope)
+            if not request.headers.get("authorization") and not request.cookies.get(
+                auth.AUTH_COOKIE_NAME
+            ):
+                # The browser may discard the body during sign-out. Report only that the
+                # native backend received no credentials, without changing the denial.
+                async def flag_anonymous_denial(message):
+                    if message["type"] == "http.response.start" and message["status"] == 401:
+                        message["headers"] = [
+                            *message.get("headers", ()),
+                            (b"x-aven-evaluation-anonymous", b"1"),
+                        ]
+                    await send(message)
+
+                return await app(scope, receive, flag_anonymous_denial)
+        # Keep only bounded public error metadata from the canonical routes.
+        if not scope["path"].startswith("/api/responsibilities/v1/"):
             return await app(scope, receive, send)
         status = 0
         body = bytearray()
