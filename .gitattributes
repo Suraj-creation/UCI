@@ -16,3 +16,14 @@ docker-compose.*.yml text eol=lf
 *.toml text eol=lf
 *.cfg text eol=lf
 *.ini text eol=lf
+
+# Preserve exact approved and handoff snapshot bytes across Git checkouts.
+spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md text eol=crlf
+spec/egm/persistent-personal-agent/implementation/companion_interaction_design_2026-11-12.md -text
+spec/egm/persistent-personal-agent/implementation/companion_interaction_plan_2026-11-12.md -text
+spec/egm/persistent-personal-agent/implementation/companion_interaction_file_inventory_2026-11-12.json -text
+web/contracts/schema/turn-protocol.json -text
+web/contracts/generated/turn-protocol.ts -text
+spec/egm/persistent-personal-agent/implementation/SESSION_HANDOFF_2026-11-13.md -text
+spec/egm/persistent-personal-agent/implementation/SESSION_HANDOFF_REFERENCE_INDEX_2026-11-13.json -text
+spec/egm/persistent-personal-agent/implementation/RESUME_PROMPT_2026-11-13.md -text

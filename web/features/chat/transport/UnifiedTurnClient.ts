@@ -14,6 +14,14 @@ import {
   type TurnRuntimeClientOptions,
 } from "./TurnRuntimeClient";
 
+type UnifiedTurnOptions = Pick<TurnRuntimeClientOptions,
+  "expectedSubmissionId" | "expectedSessionId" | "expectedTurnId" |
+  "expectedExecutionKind" | "isCurrentScope" | "url"> & {
+  scope?: { principal: string; rawWorkspace: string; workspace: string };
+  acceptsStream?: (event: StreamEvent | { type: "active_turn_info"; turn_id?: string }) => boolean;
+  onGenerationLost?: () => void;
+};
+
 const STREAM_TYPES = new Set<StreamEventType>([
   "stage_start",
   "stage_end",
@@ -98,16 +106,30 @@ export class UnifiedTurnClient {
   private connectionState: RuntimeConnectionState = "idle";
   private closeNotified = false;
 
-  constructor(onEvent: (event: StreamEvent) => void, onClose?: () => void,
-    expected: Pick<TurnRuntimeClientOptions, "expectedSubmissionId" | "expectedSessionId" | "expectedTurnId" | "expectedExecutionKind" | "isCurrentScope" | "url"> = {}) {
+  constructor(onEvent: (event: StreamEvent) => void, onClose?: () => void, options: UnifiedTurnOptions = {}) {
+    const { scope, acceptsStream, onGenerationLost, ...expected } = options;
     this.runtime = new TurnRuntimeClient({
       ...expected,
+      ...(scope ? { url: "/ws?" + new URLSearchParams({
+        dt_workspace: scope.rawWorkspace,
+        expected_principal: scope.principal,
+        expected_workspace: scope.workspace,
+      }).toString() } : {}),
+      ...(acceptsStream ? { acceptsStream(event: ServerEvent) {
+        if (event.type === "active_turn_info") return acceptsStream({ type: event.type, turn_id: event.turn_id });
+        const stream = toStreamEvent(event);
+        return !!stream && acceptsStream(stream);
+      } } : {}),
       onEvent(event) {
         const streamEvent = toStreamEvent(event);
         if (streamEvent) onEvent(streamEvent);
       },
       onStateChange: (state) => {
+        const previous = this.connectionState;
         this.connectionState = state;
+        if (previous === "connected" && (state === "connecting" || state === "recovering")) {
+          onGenerationLost?.();
+        }
         if (state === "idle" && !this.closeNotified) {
           this.closeNotified = true;
           onClose?.();
@@ -119,6 +141,14 @@ export class UnifiedTurnClient {
 
   get connected(): boolean {
     return this.connectionState === "connected";
+  }
+
+  get openGeneration(): number | null {
+    return this.runtime.openGeneration;
+  }
+
+  get hasPendingCommands(): boolean {
+    return this.runtime.hasPendingCommands;
   }
 
   setResumeState(turnId: string | null, seq: number): void {
@@ -133,9 +163,13 @@ export class UnifiedTurnClient {
     this.runtime.send(command(message));
   }
 
+  sendIfOpen(message: OutboundTurnCommand, current: () => boolean): boolean {
+    return this.runtime.sendIfOpen(command(message), current);
+  }
+
   /** Send, and resolve with whether the server accepted the command. */
-  sendAwaitingAck(message: OutboundTurnCommand): Promise<boolean> {
-    return this.runtime.sendAwaitingAck(command(message));
+  sendAwaitingAck(message: OutboundTurnCommand, current?: () => boolean): Promise<boolean> {
+    return this.runtime.sendAwaitingAck(command(message), current);
   }
 
   disconnect(): void {

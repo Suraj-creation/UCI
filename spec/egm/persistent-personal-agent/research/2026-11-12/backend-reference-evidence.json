@@ -1,0 +1,3483 @@
+{
+  "schema_version": 1,
+  "generated_utc": "2026-11-12T13:32:16.352563+00:00",
+  "report": "backend-reference-delta.md",
+  "scope": "read-only static backend reference delta and bounded current DeepTutor seam mapping",
+  "workspace": {
+    "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+    "branch": "work",
+    "head": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+    "note": "Concurrent implementer work exists; no assertion that entire workspace is clean. This workstream writes only the two named new research outputs."
+  },
+  "skills": [
+    {
+      "path": "C:\\Users\\Govin\\.codex\\skills\\leanrea\\SKILL.md",
+      "sha256": "53581bd7fb1fae4352ab43252e67b84667b68895a68e372b99d302b58d9c782d",
+      "applied": "source-repository inventory/copy/static evidence route; no REA engines, setup, installs or target execution"
+    },
+    {
+      "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\.superpowers\\sdd\\slice_01_lifecycle_plan\\rea-skill-source-2026-11-12.md",
+      "sha256": "8af2dde8ee6d12e15015db421f8a3b301e902bbbd35f185b0e2c568007db3fb9",
+      "applied": "source-repository inventory/copy/static evidence route; no REA engines, setup, installs or target execution"
+    }
+  ],
+  "primary_metadata": {
+    "observedAt": "2026-11-12",
+    "method": "GitHub connector fetch repository and commits/main; compare old...pinned head; public pinned codeload ZIP for local static inspection",
+    "targets": {
+      "OpenDots": {
+        "pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+        "tree": "b7eed81850f8ed0d7e963f8d9f5f9f389385f3e3",
+        "commitDate": "2026-11-10T08:10:14Z",
+        "commitUrl": "https://github.com/CopilotKit/OpenDots/commit/46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+        "headLookup": "https://github.com/CopilotKit/OpenDots/commits/main",
+        "comparison": {
+          "url": "https://github.com/CopilotKit/OpenDots/compare/3e10a7b5fb546aa760111fffba492c0fec1628a7...46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+          "base": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+          "status": "ahead",
+          "aheadBy": 5,
+          "totalCommits": 5,
+          "files": [
+            {
+              "path": "README.md",
+              "status": "modified",
+              "git_blob_sha1": "7da2306d3cb86bcbc38293f0b6f3f2fc4d153719",
+              "changes": 20
+            },
+            {
+              "path": "docs/images/openbot-opendots-skin.png",
+              "status": "added",
+              "git_blob_sha1": "7fdd5d8afba8e32c5a95bcb68d411bec789c0faa",
+              "changes": 0
+            },
+            {
+              "path": "package-lock.json",
+              "status": "modified",
+              "git_blob_sha1": "89eb2552d38f0a731fafe7915156bfc4514e0cc0",
+              "changes": 332
+            }
+          ],
+          "commits": [
+            {
+              "sha": "b0e092c19c7c4ae4f9739207ee5708b26e32f22a",
+              "subject": "chore(deps): update dependency @hono/node-server to v2.1.6 (#128)"
+            },
+            {
+              "sha": "e22efd7adb70837f1a6f9c39b214cbbadeb9a6a1",
+              "subject": "chore(deps): update dependency vite to v8.3.5 (#144)"
+            },
+            {
+              "sha": "97a76abfee9c3406d3fa84be46b817395dd26b70",
+              "subject": "chore(deps): update dependency @vitejs/plugin-react to v6.2.1 (#110)"
+            },
+            {
+              "sha": "d4214aff10f066911f3253cb3cb870764cd51a9f",
+              "subject": "chore(deps): update dependency typescript-eslint to v8.72.1 (#143)"
+            },
+            {
+              "sha": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+              "subject": "Lead with OpenDots as a skin in OpenBot, and show it (#186)"
+            }
+          ]
+        }
+      },
+      "OpenDuet": {
+        "pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+        "tree": "ac8a4944ee080776bb23e5fab8c320caeaf24123",
+        "commitDate": "2026-11-10T17:02:16Z",
+        "commitUrl": "https://github.com/CopilotKit/OpenDuet/commit/edb912666beb113ebeba65b2884faa4af26da8c6",
+        "headLookup": "https://github.com/CopilotKit/OpenDuet/commits/main",
+        "comparison": {
+          "url": "https://github.com/CopilotKit/OpenDuet/compare/f52288fff5ccdbd3de428d573d9f026fce5ff480...edb912666beb113ebeba65b2884faa4af26da8c6",
+          "base": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+          "status": "ahead",
+          "aheadBy": 8,
+          "totalCommits": 8,
+          "files": [
+            {
+              "path": "README.md",
+              "status": "modified",
+              "git_blob_sha1": "3a36989ab1fee4edecf67d6ff5fb7870f50dc097",
+              "changes": 23
+            },
+            {
+              "path": "docs/images/openbot-openduet-skin.png",
+              "status": "added",
+              "git_blob_sha1": "71ba807f60f89b428956137548dbfc65f8a49cd0",
+              "changes": 0
+            },
+            {
+              "path": "openbot/agent-ag2/tests/test_main.py",
+              "status": "modified",
+              "git_blob_sha1": "992cbc6fb0b684f356e84e90f05ac40eb99a5b8e",
+              "changes": 10
+            },
+            {
+              "path": "openbot/agent-langgraph-agui/tests/test_provider_boundaries.py",
+              "status": "modified",
+              "git_blob_sha1": "f0c27b0443e3760f3c01e8103469813c71a8515b",
+              "changes": 29
+            },
+            {
+              "path": "openbot/agent-microsoft/tests/test_main.py",
+              "status": "modified",
+              "git_blob_sha1": "0bb769b0d6b4d68bad1261218836c953e151ea96",
+              "changes": 10
+            },
+            {
+              "path": "openbot/app/tests/self-host-banner.test.tsx",
+              "status": "modified",
+              "git_blob_sha1": "b32e32d8049226374ee5384c53df5b6ce9595476",
+              "changes": 6
+            },
+            {
+              "path": "openbot/server/tests/channel-routes.test.ts",
+              "status": "modified",
+              "git_blob_sha1": "e3c12515f4976da409416250e8fb10fad9be2fa8",
+              "changes": 9
+            }
+          ],
+          "commits": [
+            {
+              "sha": "24800127c7d52b405954c66501cd4132c976b0a5",
+              "subject": "docs: point readers to OpenBot without replacing the OpenDuet header"
+            },
+            {
+              "sha": "093e3b02a98e5ad306cfee55ab1f9983313aad12",
+              "subject": "docs: lead with OpenDuet as a skin in OpenBot, with a screenshot of it"
+            },
+            {
+              "sha": "cf5385413afd253442a5681e903b54e56a2369cd",
+              "subject": "Make main's tests pass again on today's date and current SDKs"
+            },
+            {
+              "sha": "02aa5ef061420c937855033c30e71780a2449951",
+              "subject": "Settle React's pending work before the banner test takes the document away"
+            },
+            {
+              "sha": "c1e5183455ef7ed32955eefdb8128c4e5e806eaa",
+              "subject": "Read the Anthropic key from either header in the AG2 and Microsoft tests"
+            },
+            {
+              "sha": "dc89be59489eb509e3020daba41260d3355ccee0",
+              "subject": "Merge pull request #100 from CopilotKit/jerel/fix-main-ci-clock-and-sdks"
+            },
+            {
+              "sha": "ffc23758870f45a8d71a4d0c37664562d1ca5d09",
+              "subject": "Merge branch 'main' into jerel/readme-point-to-openbot"
+            },
+            {
+              "sha": "edb912666beb113ebeba65b2884faa4af26da8c6",
+              "subject": "Merge pull request #98 from CopilotKit/jerel/readme-point-to-openbot"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "acquisition": {
+    "OpenDots": {
+      "sha": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "url": "https://codeload.github.com/CopilotKit/OpenDots/zip/46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "archive_sha256": "fe414dff8a00469d88ee2b09dbd2af4e4944ac4176a09746c22e12f8c7bd4328",
+      "magic_hex": "504b03040a000000",
+      "files": 208,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\aven-backend-refs-20261112-57iveopf\\OpenDots"
+    },
+    "OpenDuet": {
+      "sha": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "url": "https://codeload.github.com/CopilotKit/OpenDuet/zip/edb912666beb113ebeba65b2884faa4af26da8c6",
+      "archive_sha256": "07ea927d12ec5fa4f84da0aef2245087606cae21b50dfdfba730c2b440c8ba9f",
+      "magic_hex": "504b03040a000000",
+      "files": 2365,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\aven-backend-refs-20261112-57iveopf\\OpenDuet"
+    }
+  },
+  "recursive_tree_inventory": {
+    "OpenDots": {
+      "url": "https://api.github.com/repos/CopilotKit/OpenDots/git/trees/b7eed81850f8ed0d7e963f8d9f5f9f389385f3e3?recursive=1",
+      "tree": "b7eed81850f8ed0d7e963f8d9f5f9f389385f3e3",
+      "truncated": false,
+      "blobs": 208,
+      "nonregular_blob_entries": [],
+      "gitlinks": [],
+      "openbot_subtree": null
+    },
+    "OpenDuet": {
+      "url": "https://api.github.com/repos/CopilotKit/OpenDuet/git/trees/ac8a4944ee080776bb23e5fab8c320caeaf24123?recursive=1",
+      "tree": "ac8a4944ee080776bb23e5fab8c320caeaf24123",
+      "truncated": false,
+      "blobs": 2366,
+      "nonregular_blob_entries": [
+        {
+          "path": ".env.example",
+          "mode": "120000",
+          "type": "blob",
+          "sha": "7e25ecec719b410e19f0d3cba1d11fc9d19d296e",
+          "size": 20,
+          "url": "https://api.github.com/repos/CopilotKit/OpenDuet/git/blobs/7e25ecec719b410e19f0d3cba1d11fc9d19d296e"
+        }
+      ],
+      "gitlinks": [],
+      "openbot_subtree": {
+        "path": "openbot",
+        "mode": "040000",
+        "type": "tree",
+        "sha": "fb0234ed44ddbf622e3fe8284e0857c799c46b87",
+        "url": "https://api.github.com/repos/CopilotKit/OpenDuet/git/trees/fb0234ed44ddbf622e3fe8284e0857c799c46b87"
+      }
+    }
+  },
+  "source_boundary": "Complete-source ZIP copies; archive magic/inventory and rg -uu before bounded reads; traversal rejected, links skipped; no target execution or dependency install. OpenDuet .env.example symlink was not extracted/read. No real .env, secrets or runtime data read.",
+  "hash_reuse": {
+    "OpenDots_previously_read_files": [
+      {
+        "path": "package.json",
+        "match": true
+      },
+      {
+        "path": "LICENSE",
+        "match": true
+      },
+      {
+        "path": "deployment/computers/LICENSE.openbot",
+        "match": true
+      },
+      {
+        "path": "compose.yml",
+        "match": true
+      },
+      {
+        "path": "compose.computers.yml",
+        "match": true
+      },
+      {
+        "path": "compose.computers-app.yml",
+        "match": true
+      },
+      {
+        "path": "deployment/computers/supervisor.Dockerfile",
+        "match": true
+      },
+      {
+        "path": "deployment/computers/harden-supervisor.mjs",
+        "match": true
+      },
+      {
+        "path": "Dockerfile",
+        "match": true
+      },
+      {
+        "path": ".github/workflows/ci.yml",
+        "match": true
+      },
+      {
+        "path": "src/server/index.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/platform.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/platform-config.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/store.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/workspace.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/dot-agent.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/runner.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/headless.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/runtime-scope.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/app.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/computer-service.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/computer-store.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/computer-tools.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/computer-routes.ts",
+        "match": true
+      },
+      {
+        "path": "src/shared/computer-types.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/connections.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/connection-store.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/connection-tools.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/connection-routes.ts",
+        "match": true
+      },
+      {
+        "path": "src/shared/connection-types.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/composio.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/composio-tools.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/pages.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/page-tools.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/page-service.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/page-routes.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/voice.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/slack-channel.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/learning.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/tanstack-tools.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/shutdown.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/parallel.ts",
+        "match": true
+      },
+      {
+        "path": "src/server/setup-telemetry.ts",
+        "match": true
+      },
+      {
+        "path": "src/browser/security.ts",
+        "match": true
+      },
+      {
+        "path": "src/browser/transport.ts",
+        "match": true
+      },
+      {
+        "path": "src/browser/index.ts",
+        "match": true
+      },
+      {
+        "path": "src/client/api.ts",
+        "match": true
+      },
+      {
+        "path": "src/client/main.tsx",
+        "match": true
+      },
+      {
+        "path": "src/client/App.tsx",
+        "match": true
+      },
+      {
+        "path": "src/client/Chat.tsx",
+        "match": true
+      },
+      {
+        "path": "src/client/ConnectionActionCard.tsx",
+        "match": true
+      },
+      {
+        "path": "src/client/ComputerPanel.tsx",
+        "match": true
+      },
+      {
+        "path": "src/client/useVoice.ts",
+        "match": true
+      },
+      {
+        "path": "SECURITY.md",
+        "match": true
+      },
+      {
+        "path": "tests/store.test.ts",
+        "match": true
+      },
+      {
+        "path": "tests/computer.test.ts",
+        "match": true
+      },
+      {
+        "path": "tests/connections.test.ts",
+        "match": true
+      },
+      {
+        "path": "tests/computer-deployment.test.js",
+        "match": true
+      },
+      {
+        "path": "package-lock.json",
+        "match": false
+      }
+    ],
+    "OpenDuet_bundled_previous_files": 2336,
+    "OpenDuet_same": 2331,
+    "OpenDuet_changed_or_missing": [
+      "agent-ag2/tests/test_main.py",
+      "agent-langgraph-agui/tests/test_provider_boundaries.py",
+      "agent-microsoft/tests/test_main.py",
+      "app/tests/self-host-banner.test.tsx",
+      "server/tests/channel-routes.test.ts"
+    ]
+  },
+  "historical_artifacts": [
+    {
+      "path": "../2026-11-07/opendots/dossier.md",
+      "sha256": "285d3c90fa4d35cca9ff0e79eb266b68195f81f6bdcec88ac13a73983967e9f1",
+      "use": "historical research or source hash reuse; not new runtime evidence"
+    },
+    {
+      "path": "../2026-11-07/opendots/evidence.json",
+      "sha256": "b39e085a8f1cb1654e08b2df937f11ccaf652ab9643437617ab1e7661e3c97ae",
+      "use": "historical research or source hash reuse; not new runtime evidence"
+    },
+    {
+      "path": "../2026-11-07/opendots/provenance.json",
+      "sha256": "f05ea2f12612aa7af2c9d39bb2ea0ce357597a3f9f73a46d62ff1fc42a36237c",
+      "use": "historical research or source hash reuse; not new runtime evidence"
+    },
+    {
+      "path": "../2026-11-07/openduet-openbot/openduet.md",
+      "sha256": "bd1e0fc0de71931629dc17f5d60a4204d603747210ed78f02f4b5abea12f8504",
+      "use": "historical research or source hash reuse; not new runtime evidence"
+    },
+    {
+      "path": "../2026-11-07/openduet-openbot/openbot.md",
+      "sha256": "929cf0694c87eff43d0f7d13c3a1b4c9c01988c7ffdc70cd0b63fbabf126322d",
+      "use": "historical research or source hash reuse; not new runtime evidence"
+    },
+    {
+      "path": "../2026-11-07/openduet-openbot/evidence.json",
+      "sha256": "8551794897289a9bcfb0071171ad035c9df196d54cb9f45cfdae8b07c047d1bd",
+      "use": "historical research or source hash reuse; not new runtime evidence"
+    },
+    {
+      "path": "../2026-11-07/openduet-openbot/source-hashes-tar.json",
+      "sha256": "f96a159609656fe4a9cb6b7193604c22124fa81aff0e3ef2a54a8bcd4bfefe90",
+      "use": "historical research or source hash reuse; not new runtime evidence"
+    },
+    {
+      "path": "../2026-11-07/reconciliation.md",
+      "sha256": "69147b04200dea2e7f91d0b230944508d10d5058e79ab9409b1b7c145c3c10f1",
+      "use": "historical research or source hash reuse; not new runtime evidence"
+    },
+    {
+      "path": "../2026-11-07/provenance.md",
+      "sha256": "944345ecfbf9cd4f2ba2312d757b50a0282c1304d7f0a373d5c5010c9230668c",
+      "use": "historical research or source hash reuse; not new runtime evidence"
+    },
+    {
+      "path": "../2026-11-07/uci_dossier.md",
+      "sha256": "d9cffe2bc9d7b49bc16a794ebbb6930fff981b00dc5574869274a5dce8f39267",
+      "use": "historical research or source hash reuse; not new runtime evidence"
+    }
+  ],
+  "new_source_reads": [
+    {
+      "repository": "OpenDots",
+      "path": "src/server/voice.ts",
+      "sha256": "283a399b4d2109a935d5a1ff8e1d1f1619ce856f43d77b4b0faa97852a7d1588",
+      "git_blob_sha1": "66cfce93c306324a1eb3fd38a4d8a802feed8414",
+      "line_count": 301,
+      "read_ranges": [
+        [
+          1,
+          125
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_tree_blob_sha1": "66cfce93c306324a1eb3fd38a4d8a802feed8414",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/voice.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/slack-channel.ts",
+      "sha256": "326a8b9c0226c8273fb13d33e2f115d88b25439fe7f7e6d78acd2b48ba8fce1b",
+      "git_blob_sha1": "d94bdff736a45b3beccc772c3a6d98e6f512954d",
+      "line_count": 161,
+      "read_ranges": [
+        [
+          1,
+          120
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_tree_blob_sha1": "d94bdff736a45b3beccc772c3a6d98e6f512954d",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/slack-channel.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/worker/src/index.ts",
+      "sha256": "7cd9148e5b6b4317cf74459b95e16d55908b6c1c123dc9e81a6717a69d75088f",
+      "git_blob_sha1": "79b9325adac3a344cde56071dc7f496d4f7960ad",
+      "line_count": 172,
+      "read_ranges": [
+        [
+          20,
+          89
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "79b9325adac3a344cde56071dc7f496d4f7960ad",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/worker/src/index.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/types.ts",
+      "sha256": "f579adf96dcff0c18d03681da68e53e755d11e6f5cb514b0b0d69731f3c1fed3",
+      "git_blob_sha1": "481fda82708e75b7c8a8245851ace4cd91510412",
+      "line_count": 137,
+      "read_ranges": [
+        [
+          1,
+          55
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "481fda82708e75b7c8a8245851ace4cd91510412",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/types.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/supervisor/src/docker.ts",
+      "sha256": "e04888e77e3b88b1acc0188bdd79cf153e3021536a1735954f0c9cb427f1f9bf",
+      "git_blob_sha1": "d339054b37e2f7569773246ed6a12a00806d65b3",
+      "line_count": 651,
+      "read_ranges": [
+        [
+          407,
+          462
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "d339054b37e2f7569773246ed6a12a00806d65b3",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/supervisor/src/docker.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/supervisor/src/docker.ts",
+      "sha256": "e04888e77e3b88b1acc0188bdd79cf153e3021536a1735954f0c9cb427f1f9bf",
+      "git_blob_sha1": "d339054b37e2f7569773246ed6a12a00806d65b3",
+      "line_count": 651,
+      "read_ranges": [
+        [
+          468,
+          535
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "d339054b37e2f7569773246ed6a12a00806d65b3",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/supervisor/src/docker.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/supervisor/src/docker.ts",
+      "sha256": "e04888e77e3b88b1acc0188bdd79cf153e3021536a1735954f0c9cb427f1f9bf",
+      "git_blob_sha1": "d339054b37e2f7569773246ed6a12a00806d65b3",
+      "line_count": 651,
+      "read_ranges": [
+        [
+          601,
+          651
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "d339054b37e2f7569773246ed6a12a00806d65b3",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/supervisor/src/docker.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/worker/src/index.ts",
+      "sha256": "7cd9148e5b6b4317cf74459b95e16d55908b6c1c123dc9e81a6717a69d75088f",
+      "git_blob_sha1": "79b9325adac3a344cde56071dc7f496d4f7960ad",
+      "line_count": 172,
+      "read_ranges": [
+        [
+          89,
+          172
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "79b9325adac3a344cde56071dc7f496d4f7960ad",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/worker/src/index.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/responsibilities/store.ts",
+      "sha256": "3c7c2cd117826aa56cef19cbe67d0528b85b06e26e309b099e84f98a7fb83aa1",
+      "git_blob_sha1": "4e29e0d4774be1bc29c56f02c1803457560ab199",
+      "line_count": 478,
+      "read_ranges": [
+        [
+          167,
+          245
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "4e29e0d4774be1bc29c56f02c1803457560ab199",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/responsibilities/store.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/responsibilities/trigger-routes.ts",
+      "sha256": "0217a869e6b3eb413f0d517641a320e8e67b364442a7a26894250baccd216f1a",
+      "git_blob_sha1": "8b556ac23d3ac6d262f39a65b25482db41905f57",
+      "line_count": 391,
+      "read_ranges": [
+        [
+          128,
+          150
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "8b556ac23d3ac6d262f39a65b25482db41905f57",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/responsibilities/trigger-routes.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/responsibilities/trigger-routes.ts",
+      "sha256": "0217a869e6b3eb413f0d517641a320e8e67b364442a7a26894250baccd216f1a",
+      "git_blob_sha1": "8b556ac23d3ac6d262f39a65b25482db41905f57",
+      "line_count": 391,
+      "read_ranges": [
+        [
+          225,
+          252
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "8b556ac23d3ac6d262f39a65b25482db41905f57",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/responsibilities/trigger-routes.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/responsibilities/store.ts",
+      "sha256": "3c7c2cd117826aa56cef19cbe67d0528b85b06e26e309b099e84f98a7fb83aa1",
+      "git_blob_sha1": "4e29e0d4774be1bc29c56f02c1803457560ab199",
+      "line_count": 478,
+      "read_ranges": [
+        [
+          245,
+          298
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "4e29e0d4774be1bc29c56f02c1803457560ab199",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/responsibilities/store.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/supervisor/src/docker.ts",
+      "sha256": "e04888e77e3b88b1acc0188bdd79cf153e3021536a1735954f0c9cb427f1f9bf",
+      "git_blob_sha1": "d339054b37e2f7569773246ed6a12a00806d65b3",
+      "line_count": 651,
+      "read_ranges": [
+        [
+          178,
+          247
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "d339054b37e2f7569773246ed6a12a00806d65b3",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/supervisor/src/docker.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/supervisor/src/docker.ts",
+      "sha256": "e04888e77e3b88b1acc0188bdd79cf153e3021536a1735954f0c9cb427f1f9bf",
+      "git_blob_sha1": "d339054b37e2f7569773246ed6a12a00806d65b3",
+      "line_count": 651,
+      "read_ranges": [
+        [
+          346,
+          395
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "d339054b37e2f7569773246ed6a12a00806d65b3",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/supervisor/src/docker.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "compose.computers.yml",
+      "sha256": "f8539cbdedc5d5a21079fddbdfb3e4914a06a8e68cc5c9f90da1ce58163b8837",
+      "git_blob_sha1": "b10752363aba98d76211bd0aa19a9ad5351831ce",
+      "line_count": 54,
+      "read_ranges": [
+        [
+          1,
+          32
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_tree_blob_sha1": "b10752363aba98d76211bd0aa19a9ad5351831ce",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/compose.computers.yml"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "deployment/computers/harden-supervisor.mjs",
+      "sha256": "37cf72553d384072ba73c34990d3364ccf7c7510b3ad47afdcab9160ddc5517c",
+      "git_blob_sha1": "82a2b70703770d4b28e8cdf7fd7eaed322872950",
+      "line_count": 30,
+      "read_ranges": [
+        [
+          1,
+          24
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_tree_blob_sha1": "82a2b70703770d4b28e8cdf7fd7eaed322872950",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/deployment/computers/harden-supervisor.mjs"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "LICENSE",
+      "sha256": "15a0e5343aea872c0573ad72feb6044b336f162d724cc1673c608e6b37ea071b",
+      "git_blob_sha1": "b3bf13ded443fa46a3fbbf69c42d2150c21f4cda",
+      "line_count": 21,
+      "read_ranges": [
+        [
+          1,
+          21
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_tree_blob_sha1": "b3bf13ded443fa46a3fbbf69c42d2150c21f4cda",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/LICENSE"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "LICENSE",
+      "sha256": "6d35a6bb107ae508da34636387f6208e75a6938e797bc0d5bfa9489d2ca95bad",
+      "git_blob_sha1": "3b2206e4a39953e65bfde70f550573d343f5b510",
+      "line_count": 21,
+      "read_ranges": [
+        [
+          1,
+          21
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "3b2206e4a39953e65bfde70f550573d343f5b510",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/LICENSE"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "README.md",
+      "sha256": "0e28d566a9662e7d2e9b4abea1b93949276824c7b71b92d3bb7c3b9a7da1f77c",
+      "git_blob_sha1": "7da2306d3cb86bcbc38293f0b6f3f2fc4d153719",
+      "line_count": 275,
+      "read_ranges": [
+        [
+          15,
+          47
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_tree_blob_sha1": "7da2306d3cb86bcbc38293f0b6f3f2fc4d153719",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/README.md"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "README.md",
+      "sha256": "64aab4e2a1f7f30ca306b0f1f612788785e26c3ae6bc82c3ba4e641d7e289de3",
+      "git_blob_sha1": "3a36989ab1fee4edecf67d6ff5fb7870f50dc097",
+      "line_count": 292,
+      "read_ranges": [
+        [
+          110,
+          175
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "3a36989ab1fee4edecf67d6ff5fb7870f50dc097",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/README.md"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/routines/sweep.ts",
+      "sha256": "a7c6392a4e6390347fe7592e3b900f0bdf4fb31439992029f491216826093ea4",
+      "git_blob_sha1": "01860d06a22174f3e54b3a91c3b9cc31d864c8bb",
+      "line_count": 554,
+      "read_ranges": [
+        [
+          145,
+          193
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "01860d06a22174f3e54b3a91c3b9cc31d864c8bb",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/routines/sweep.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/engine.ts",
+      "sha256": "93a56b510730d60a3671b3ff621dcdb8c6ed2d43ee9ccbad1d22ac36ae674244",
+      "git_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "line_count": 1374,
+      "read_ranges": [
+        [
+          90,
+          110
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/engine.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/engine.ts",
+      "sha256": "93a56b510730d60a3671b3ff621dcdb8c6ed2d43ee9ccbad1d22ac36ae674244",
+      "git_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "line_count": 1374,
+      "read_ranges": [
+        [
+          246,
+          270
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/engine.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/worker/src/index.ts",
+      "sha256": "7cd9148e5b6b4317cf74459b95e16d55908b6c1c123dc9e81a6717a69d75088f",
+      "git_blob_sha1": "79b9325adac3a344cde56071dc7f496d4f7960ad",
+      "line_count": 172,
+      "read_ranges": [
+        [
+          1,
+          19
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "79b9325adac3a344cde56071dc7f496d4f7960ad",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/worker/src/index.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/routines/sweep.ts",
+      "sha256": "a7c6392a4e6390347fe7592e3b900f0bdf4fb31439992029f491216826093ea4",
+      "git_blob_sha1": "01860d06a22174f3e54b3a91c3b9cc31d864c8bb",
+      "line_count": 554,
+      "read_ranges": [
+        [
+          194,
+          218
+        ]
+      ],
+      "inspection": "new bounded source read; no execution",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_tree_blob_sha1": "01860d06a22174f3e54b3a91c3b9cc31d864c8bb",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/routines/sweep.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "package-lock.json",
+      "inspection_fields": {
+        "packages.node_modules/@hono/node-server.version": "2.1.6",
+        "packages.node_modules/vite.version": "8.3.5",
+        "packages.node_modules/@vitejs/plugin-react.version": "6.2.1",
+        "packages.node_modules/typescript-eslint.version": "8.72.1",
+        "packages.node_modules/@copilotkit/core.version": "1.75.0",
+        "packages.node_modules/@copilotkit/runtime.version": "1.75.0",
+        "packages.node_modules/@copilotkit/channels.version": "0.11.0",
+        "packages.node_modules/@composio/core.version": "0.22.0",
+        "packages.node_modules/@modelcontextprotocol/sdk.version": "1.31.0"
+      },
+      "inspection": "JSON field extraction only; complete lockfile not semantically reread",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "sha256": "68d46bd8d6d4e55fd2cc1df3724eb090efaab324d98296f6ec40429d14ce85f4",
+      "git_blob_sha1": "89eb2552d38f0a731fafe7915156bfc4514e0cc0",
+      "git_tree_blob_sha1": "89eb2552d38f0a731fafe7915156bfc4514e0cc0",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/package-lock.json"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "package.json",
+      "inspection_fields": {
+        "name": "opendots",
+        "engines": {
+          "node": ">=24.0.0"
+        }
+      },
+      "inspection": "JSON field extraction plus historical unchanged source read",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "sha256": "7c4ea4580ea10564bcfce1737f5635f041ab1955278239e07bcd8d765ed88d45",
+      "git_blob_sha1": "88b4d05cd1e6388943c3c9d2b6edb3c8819637f2",
+      "git_tree_blob_sha1": "88b4d05cd1e6388943c3c9d2b6edb3c8819637f2",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/package.json"
+    }
+  ],
+  "reused_source_receipts": [
+    {
+      "repository": "OpenDots",
+      "path": "package.json",
+      "sha256": "7c4ea4580ea10564bcfce1737f5635f041ab1955278239e07bcd8d765ed88d45",
+      "line_count": 91,
+      "read_ranges": [
+        [
+          1,
+          91
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "88b4d05cd1e6388943c3c9d2b6edb3c8819637f2",
+      "git_tree_blob_sha1": "88b4d05cd1e6388943c3c9d2b6edb3c8819637f2",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/package.json"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "LICENSE",
+      "sha256": "15a0e5343aea872c0573ad72feb6044b336f162d724cc1673c608e6b37ea071b",
+      "line_count": 21,
+      "read_ranges": [
+        [
+          1,
+          21
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "b3bf13ded443fa46a3fbbf69c42d2150c21f4cda",
+      "git_tree_blob_sha1": "b3bf13ded443fa46a3fbbf69c42d2150c21f4cda",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/LICENSE"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "deployment/computers/LICENSE.openbot",
+      "sha256": "6d35a6bb107ae508da34636387f6208e75a6938e797bc0d5bfa9489d2ca95bad",
+      "line_count": 21,
+      "read_ranges": [
+        [
+          1,
+          21
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "3b2206e4a39953e65bfde70f550573d343f5b510",
+      "git_tree_blob_sha1": "3b2206e4a39953e65bfde70f550573d343f5b510",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/deployment/computers/LICENSE.openbot"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "compose.yml",
+      "sha256": "0d03626f1143f79062c43344f3a90c64ba210ce90c40e964a262d14e1c512d2f",
+      "line_count": 74,
+      "read_ranges": [
+        [
+          1,
+          74
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "93d96246264f53fe3552c90251ffc1158a7ed0f1",
+      "git_tree_blob_sha1": "93d96246264f53fe3552c90251ffc1158a7ed0f1",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/compose.yml"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "compose.computers.yml",
+      "sha256": "f8539cbdedc5d5a21079fddbdfb3e4914a06a8e68cc5c9f90da1ce58163b8837",
+      "line_count": 54,
+      "read_ranges": [
+        [
+          1,
+          54
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "b10752363aba98d76211bd0aa19a9ad5351831ce",
+      "git_tree_blob_sha1": "b10752363aba98d76211bd0aa19a9ad5351831ce",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/compose.computers.yml"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "compose.computers-app.yml",
+      "sha256": "3e3ca0071860ec6dbccaf5983633b1df69ef1d41f40ef31a309dcff9a737219e",
+      "line_count": 22,
+      "read_ranges": [
+        [
+          1,
+          22
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "b2e27a62ceec0d2580dcab58cfae397f0764cadd",
+      "git_tree_blob_sha1": "b2e27a62ceec0d2580dcab58cfae397f0764cadd",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/compose.computers-app.yml"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "deployment/computers/supervisor.Dockerfile",
+      "sha256": "90b761bf9d85d0af6904e0fd3705b4716560a5566578fd4d61de630a33f0a20e",
+      "line_count": 11,
+      "read_ranges": [
+        [
+          1,
+          11
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "83ef40333ecdd234259b7305b46aa73712cefd81",
+      "git_tree_blob_sha1": "83ef40333ecdd234259b7305b46aa73712cefd81",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/deployment/computers/supervisor.Dockerfile"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "deployment/computers/harden-supervisor.mjs",
+      "sha256": "37cf72553d384072ba73c34990d3364ccf7c7510b3ad47afdcab9160ddc5517c",
+      "line_count": 30,
+      "read_ranges": [
+        [
+          1,
+          30
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "82a2b70703770d4b28e8cdf7fd7eaed322872950",
+      "git_tree_blob_sha1": "82a2b70703770d4b28e8cdf7fd7eaed322872950",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/deployment/computers/harden-supervisor.mjs"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "Dockerfile",
+      "sha256": "ee83a428554d45cd8680baef66042337d398f64eec1f9217ac0e5d0f0461ec1c",
+      "line_count": 26,
+      "read_ranges": [
+        [
+          1,
+          26
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "6f58f8e580645ed687537c4b6a11ffd59d0dd3aa",
+      "git_tree_blob_sha1": "6f58f8e580645ed687537c4b6a11ffd59d0dd3aa",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/Dockerfile"
+    },
+    {
+      "repository": "OpenDots",
+      "path": ".github/workflows/ci.yml",
+      "sha256": "fc4d6c421aa6b1368de5d84e81ab414f2bfc637558b5d51832e816d9ae350dd4",
+      "line_count": 26,
+      "read_ranges": [
+        [
+          1,
+          26
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "c9caa0b64038de4f0134eeecaa6104bc4f7a70f3",
+      "git_tree_blob_sha1": "c9caa0b64038de4f0134eeecaa6104bc4f7a70f3",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/.github/workflows/ci.yml"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/index.ts",
+      "sha256": "295cf8b703f35f330e7dd289b38b577977d0f3def7c8a0340321c896356b6799",
+      "line_count": 139,
+      "read_ranges": [
+        [
+          1,
+          139
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "f9b4f2344fd2b89e8a26d9f93ad1b55c09145e9f",
+      "git_tree_blob_sha1": "f9b4f2344fd2b89e8a26d9f93ad1b55c09145e9f",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/index.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/platform.ts",
+      "sha256": "dd80c4e992dddef075f60e3403592e1de8ae8fb5546876cde6287e4f700e3f6a",
+      "line_count": 232,
+      "read_ranges": [
+        [
+          1,
+          232
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "9e3478eb25fe3da424ea2d579635cb29b981f473",
+      "git_tree_blob_sha1": "9e3478eb25fe3da424ea2d579635cb29b981f473",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/platform.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/platform-config.ts",
+      "sha256": "0e27d75f0b3f7b73046566e0bb3e43e8088b36321a4708b91e9e7e06a034ba6c",
+      "line_count": 108,
+      "read_ranges": [
+        [
+          1,
+          108
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "f065582f71f1dbd1d8d3a3d616aced65d06d1687",
+      "git_tree_blob_sha1": "f065582f71f1dbd1d8d3a3d616aced65d06d1687",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/platform-config.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/store.ts",
+      "sha256": "7ab6fadc9e972d6e3d7beec2d785226e890e62d0e669a0b11ba48b6ccc7d6465",
+      "line_count": 319,
+      "read_ranges": [
+        [
+          1,
+          319
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "05d7d86adba360270beee57d22ad1e6bbcb232e4",
+      "git_tree_blob_sha1": "05d7d86adba360270beee57d22ad1e6bbcb232e4",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/store.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/workspace.ts",
+      "sha256": "c3ce99db0136c615b9fb33754d6e375e34adf728c05e034d65f836b160bf54d6",
+      "line_count": 400,
+      "read_ranges": [
+        [
+          1,
+          400
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "e98061c3dea8f2f7875028bfbe722a8aa0377d3f",
+      "git_tree_blob_sha1": "e98061c3dea8f2f7875028bfbe722a8aa0377d3f",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/workspace.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/dot-agent.ts",
+      "sha256": "8ee22d9d3ae7bd45c4d621c195df7f7d2b9a3b7cb4f2f80560afd3bf5208f3cd",
+      "line_count": 471,
+      "read_ranges": [
+        [
+          1,
+          471
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "57fd29488f1e10071ea59330a943bcb9d0663ba9",
+      "git_tree_blob_sha1": "57fd29488f1e10071ea59330a943bcb9d0663ba9",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/dot-agent.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/runner.ts",
+      "sha256": "f2ca4672b903e1caf955f50af750babd1c94484e1c11d158e9e9a405bffe8004",
+      "line_count": 114,
+      "read_ranges": [
+        [
+          1,
+          114
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "c9de2d66847f561d8c752c2ccb9d4f160bfca7c9",
+      "git_tree_blob_sha1": "c9de2d66847f561d8c752c2ccb9d4f160bfca7c9",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/runner.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/headless.ts",
+      "sha256": "bb9586ed5d084169ad6a6a688fca2371ac37a79f10170c02019bf696655dbb41",
+      "line_count": 84,
+      "read_ranges": [
+        [
+          1,
+          84
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "76c3ccdc60ad5df5fdc656fd9e71a7ec75ce3f6b",
+      "git_tree_blob_sha1": "76c3ccdc60ad5df5fdc656fd9e71a7ec75ce3f6b",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/headless.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/runtime-scope.ts",
+      "sha256": "a1864c512c33b49f39d7aab3ec731642e1eace58b2ca0a9904568d316675a362",
+      "line_count": 81,
+      "read_ranges": [
+        [
+          1,
+          81
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "a4e901fa45e4389288dcb0d207c02b8d6b196b0e",
+      "git_tree_blob_sha1": "a4e901fa45e4389288dcb0d207c02b8d6b196b0e",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/runtime-scope.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/app.ts",
+      "sha256": "b8ce6ce14c2925915709ee527b089ad7c5e9de5becbac09e667c9ff87c54f8f0",
+      "line_count": 253,
+      "read_ranges": [
+        [
+          1,
+          253
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "fe34b0c8a7fac91cfb7eb818d32e9cbf93b0ded6",
+      "git_tree_blob_sha1": "fe34b0c8a7fac91cfb7eb818d32e9cbf93b0ded6",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/app.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/computer-service.ts",
+      "sha256": "9780abad5920a11f5f094acaa5b6f4d62c0b1ce8feb1fa2b847b1bcdee17b3ef",
+      "line_count": 397,
+      "read_ranges": [
+        [
+          1,
+          397
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "43222bde4c39b6ec3e514378d2301aa504ac9445",
+      "git_tree_blob_sha1": "43222bde4c39b6ec3e514378d2301aa504ac9445",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/computer-service.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/computer-store.ts",
+      "sha256": "47699cd9a16e151aaac61c8eabca63a6630e537b2b02018f8f89e91059a997b6",
+      "line_count": 51,
+      "read_ranges": [
+        [
+          1,
+          51
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "686d8ebaac386964bf9b54eefcc4d77eff0cc55c",
+      "git_tree_blob_sha1": "686d8ebaac386964bf9b54eefcc4d77eff0cc55c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/computer-store.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/computer-tools.ts",
+      "sha256": "81566e690d2a75667d20e68e3bc5a87e9d607cc01d4775cd723050df5c13dc67",
+      "line_count": 29,
+      "read_ranges": [
+        [
+          1,
+          29
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "602e5c711b397706032826d424053ba18b5c3b18",
+      "git_tree_blob_sha1": "602e5c711b397706032826d424053ba18b5c3b18",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/computer-tools.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/computer-routes.ts",
+      "sha256": "4e1022156aa12eb29af9ff03ea68e382f759cce21a12103e6957f977e28fcb9c",
+      "line_count": 62,
+      "read_ranges": [
+        [
+          1,
+          62
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "aa94bd4c62888a72a097bb60386841e97fb23b08",
+      "git_tree_blob_sha1": "aa94bd4c62888a72a097bb60386841e97fb23b08",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/computer-routes.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/shared/computer-types.ts",
+      "sha256": "e1bb7576438d7d7bdeb8c168b038f0f69c6e6a491a3aec1a2d8c3d073f657d98",
+      "line_count": 106,
+      "read_ranges": [
+        [
+          1,
+          106
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "d0c1ef8f21d372314c4fd9e61503ac83ac82c082",
+      "git_tree_blob_sha1": "d0c1ef8f21d372314c4fd9e61503ac83ac82c082",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/shared/computer-types.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/connections.ts",
+      "sha256": "5185f6faa0ccef8d51054942e4fa86ef54301327ca308c9f08514bd4f672ab69",
+      "line_count": 303,
+      "read_ranges": [
+        [
+          1,
+          303
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "182b0368cdc4290c85230052923e357442249efd",
+      "git_tree_blob_sha1": "182b0368cdc4290c85230052923e357442249efd",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/connections.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/connection-store.ts",
+      "sha256": "fd7ce21c9f049be1005ca43bb442962cf60b7e2618d212f5f9660d8e4c9f0a1d",
+      "line_count": 234,
+      "read_ranges": [
+        [
+          1,
+          234
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "9ce7c8f132286c8f10dc838f7565ab708628aa6a",
+      "git_tree_blob_sha1": "9ce7c8f132286c8f10dc838f7565ab708628aa6a",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/connection-store.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/connection-tools.ts",
+      "sha256": "1f65461346d3fcc5f23c8bae866b2ea7cd8d6c4745cc51256a5e7e2c0a5d365b",
+      "line_count": 52,
+      "read_ranges": [
+        [
+          1,
+          52
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "86b7da0630100b8c7f0065856c62e685e0e99b17",
+      "git_tree_blob_sha1": "86b7da0630100b8c7f0065856c62e685e0e99b17",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/connection-tools.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/connection-routes.ts",
+      "sha256": "9d59d04c5790cdde6f1f80f779f6fb3be1ccac0f59fb813d883a70fbfe543439",
+      "line_count": 179,
+      "read_ranges": [
+        [
+          1,
+          179
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "995c8c88f778852bbb33f8428eaedc71dfbd717f",
+      "git_tree_blob_sha1": "995c8c88f778852bbb33f8428eaedc71dfbd717f",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/connection-routes.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/shared/connection-types.ts",
+      "sha256": "6b60806e5d0e068808549c280aac2ea6c66324ffdb835c8ab786226a7d46dd97",
+      "line_count": 49,
+      "read_ranges": [
+        [
+          1,
+          49
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "2a01ecc58259d6be3f6f478b06777052caa62f32",
+      "git_tree_blob_sha1": "2a01ecc58259d6be3f6f478b06777052caa62f32",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/shared/connection-types.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/composio.ts",
+      "sha256": "f176f59a0228666e39817f0d32476d09f792db7859237adcbfb743939cde0575",
+      "line_count": 45,
+      "read_ranges": [
+        [
+          1,
+          45
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "d7b4891536080eaee2dc5f1ebe83d1625ec66fe6",
+      "git_tree_blob_sha1": "d7b4891536080eaee2dc5f1ebe83d1625ec66fe6",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/composio.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/composio-tools.ts",
+      "sha256": "8127b806a3aeed6bae106a237804caf076dd5e60f26caf35b025e2bfce9d33d4",
+      "line_count": 55,
+      "read_ranges": [
+        [
+          1,
+          55
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "0c84d353b6f88f5dbf1aeaa32fd141d3c97e4638",
+      "git_tree_blob_sha1": "0c84d353b6f88f5dbf1aeaa32fd141d3c97e4638",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/composio-tools.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/pages.ts",
+      "sha256": "0b390a9e04cd5754995eba40dd56968acd6c4b22bc0025064e617af9ad11911c",
+      "line_count": 314,
+      "read_ranges": [
+        [
+          1,
+          314
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "5214e2c2b2bc15ad5bf255b590b0e7903dbe2ed3",
+      "git_tree_blob_sha1": "5214e2c2b2bc15ad5bf255b590b0e7903dbe2ed3",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/pages.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/page-tools.ts",
+      "sha256": "5069e31e77dff9cd8ccc9139d3514501a20113533d40d0215e351175cfd1a0fe",
+      "line_count": 93,
+      "read_ranges": [
+        [
+          1,
+          93
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "6336a73339e2d78779d0f0c1fa7a176b093b86cb",
+      "git_tree_blob_sha1": "6336a73339e2d78779d0f0c1fa7a176b093b86cb",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/page-tools.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/page-service.ts",
+      "sha256": "33f75c9a04597356251a20487a00766316fdfeb7e26da53342ca9fb1f5111ab5",
+      "line_count": 150,
+      "read_ranges": [
+        [
+          1,
+          150
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "b103ad8afb8a443b9616fc27d95a7d501eaf353f",
+      "git_tree_blob_sha1": "b103ad8afb8a443b9616fc27d95a7d501eaf353f",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/page-service.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/page-routes.ts",
+      "sha256": "c6de47eac3c33d7b144ae3dcbcfedf1bca2fbeeafb75898514016531d0cd2a95",
+      "line_count": 156,
+      "read_ranges": [
+        [
+          1,
+          156
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "ef24a1a0980000d10c5120d8039bfce88c323821",
+      "git_tree_blob_sha1": "ef24a1a0980000d10c5120d8039bfce88c323821",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/page-routes.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/voice.ts",
+      "sha256": "283a399b4d2109a935d5a1ff8e1d1f1619ce856f43d77b4b0faa97852a7d1588",
+      "line_count": 301,
+      "read_ranges": [
+        [
+          1,
+          301
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "66cfce93c306324a1eb3fd38a4d8a802feed8414",
+      "git_tree_blob_sha1": "66cfce93c306324a1eb3fd38a4d8a802feed8414",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/voice.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/slack-channel.ts",
+      "sha256": "326a8b9c0226c8273fb13d33e2f115d88b25439fe7f7e6d78acd2b48ba8fce1b",
+      "line_count": 161,
+      "read_ranges": [
+        [
+          1,
+          161
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "d94bdff736a45b3beccc772c3a6d98e6f512954d",
+      "git_tree_blob_sha1": "d94bdff736a45b3beccc772c3a6d98e6f512954d",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/slack-channel.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/learning.ts",
+      "sha256": "367604eeb2a9095598ee0aee65e7a447e6d93f2f6e15cbb81c46f90cd6adc6e4",
+      "line_count": 35,
+      "read_ranges": [
+        [
+          1,
+          35
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "c3eeb154959b2a1731b4078164ac122d72f659df",
+      "git_tree_blob_sha1": "c3eeb154959b2a1731b4078164ac122d72f659df",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/learning.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/tanstack-tools.ts",
+      "sha256": "71a2ffe83d9bfd034d20083319c39eb3e1f5861d94fb901a03fbff4edc43ee83",
+      "line_count": 49,
+      "read_ranges": [
+        [
+          1,
+          49
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "6aa4a04ff1402e000e46269a8298e25103018e14",
+      "git_tree_blob_sha1": "6aa4a04ff1402e000e46269a8298e25103018e14",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/tanstack-tools.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/shutdown.ts",
+      "sha256": "9f70213ef5bb8a662e1f850df3d89f033eedabd7df482adaa972766bb132c61c",
+      "line_count": 46,
+      "read_ranges": [
+        [
+          1,
+          46
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "4f675f5a40aa8bccdc201f7431c813f706b84979",
+      "git_tree_blob_sha1": "4f675f5a40aa8bccdc201f7431c813f706b84979",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/shutdown.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/parallel.ts",
+      "sha256": "166363a992615d25f850e0f0f4c3a3b20c352df426e268ac45fe398dd3df28ab",
+      "line_count": 238,
+      "read_ranges": [
+        [
+          1,
+          238
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "488a93202e0967a3bb7561a11ce66cbca3b5f4cf",
+      "git_tree_blob_sha1": "488a93202e0967a3bb7561a11ce66cbca3b5f4cf",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/parallel.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/server/setup-telemetry.ts",
+      "sha256": "a5e0ad6ec3864fd367f12fd6bd871357ab708f553c62b31682625585d1081bb1",
+      "line_count": 289,
+      "read_ranges": [
+        [
+          1,
+          200
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "547b965ea6eb741bbc156b06c544e3d8a7f5735c",
+      "git_tree_blob_sha1": "547b965ea6eb741bbc156b06c544e3d8a7f5735c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/server/setup-telemetry.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/browser/security.ts",
+      "sha256": "4cef15437a4ff2834b5cb70c27ede84ce73cf66a6987a6d63204e96cb0ceee3b",
+      "line_count": 60,
+      "read_ranges": [
+        [
+          1,
+          60
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "588a23d87f7797dd7400a914060d674244ec9a2b",
+      "git_tree_blob_sha1": "588a23d87f7797dd7400a914060d674244ec9a2b",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/browser/security.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/browser/transport.ts",
+      "sha256": "da13263607e3614c4d33abd4f884dd4c9b338c883fcfde5b3ed0a09fca81d9db",
+      "line_count": 80,
+      "read_ranges": [
+        [
+          1,
+          80
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "5f20caef9875baa0bd25903afbea728602f877dc",
+      "git_tree_blob_sha1": "5f20caef9875baa0bd25903afbea728602f877dc",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/browser/transport.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/browser/index.ts",
+      "sha256": "4e9a31bc971d16cbffacab6da176fbe9c6c7ab1542cd2522d6eff0f7fed2ac9b",
+      "line_count": 135,
+      "read_ranges": [
+        [
+          1,
+          135
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "02b7cf0becfd15a8f1245e6de183acbcf3b9d9d6",
+      "git_tree_blob_sha1": "02b7cf0becfd15a8f1245e6de183acbcf3b9d9d6",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/browser/index.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/client/api.ts",
+      "sha256": "ba9f2a9e8fd06b8b2a86d5db0ed215691f41f47546c143b20fdc129c518d925a",
+      "line_count": 46,
+      "read_ranges": [
+        [
+          1,
+          46
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "db9fb2a2f96e8a14e67bc95842c34bbd9763a77a",
+      "git_tree_blob_sha1": "db9fb2a2f96e8a14e67bc95842c34bbd9763a77a",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/client/api.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/client/main.tsx",
+      "sha256": "6a4ed25d6512ab1be15ce44ff5e841a37d10dd6172c0c61571dc43e43b52eb2a",
+      "line_count": 12,
+      "read_ranges": [
+        [
+          1,
+          12
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "84ecd82223dc3a14e7652bd4f0dd220971959197",
+      "git_tree_blob_sha1": "84ecd82223dc3a14e7652bd4f0dd220971959197",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/client/main.tsx"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/client/App.tsx",
+      "sha256": "99e8989f545f68c7b745cc97e81b28660b3ce3ecf56524a7bf8809ef24cd1166",
+      "line_count": 965,
+      "read_ranges": [
+        [
+          1,
+          140
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "e5cc646699e748a52e29c4698c13c32a6800ff0a",
+      "git_tree_blob_sha1": "e5cc646699e748a52e29c4698c13c32a6800ff0a",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/client/App.tsx"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/client/Chat.tsx",
+      "sha256": "5641169e42878c047bf6f672909e232241f99104baad1a55e4b6a2e2f7c80451",
+      "line_count": 489,
+      "read_ranges": [
+        [
+          125,
+          180
+        ],
+        [
+          193,
+          212
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "54f6bf203249c23999eae517c17ccf9ad3bbc56c",
+      "git_tree_blob_sha1": "54f6bf203249c23999eae517c17ccf9ad3bbc56c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/client/Chat.tsx"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/client/ConnectionActionCard.tsx",
+      "sha256": "91b0aa5dc9f967409172b68ca13620bee5b91e5994d3deceb8c263498c6686ed",
+      "line_count": 252,
+      "read_ranges": [
+        [
+          96,
+          133
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "bbf3c275da111ab18730fec2608fd08e6f4c30d4",
+      "git_tree_blob_sha1": "bbf3c275da111ab18730fec2608fd08e6f4c30d4",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/client/ConnectionActionCard.tsx"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/client/ComputerPanel.tsx",
+      "sha256": "1af307d898760c9442033aff873efe57b3a858a81401c4f8736edaa8f98a9bc8",
+      "line_count": 694,
+      "read_ranges": [
+        [
+          30,
+          125
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "ff769e85bdf486e4955dc7f85b29b944941b16c4",
+      "git_tree_blob_sha1": "ff769e85bdf486e4955dc7f85b29b944941b16c4",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/client/ComputerPanel.tsx"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "src/client/useVoice.ts",
+      "sha256": "a45588169ce8dae8aa6ac57ac17fc3f29434a13acf4c9f6a60300de71f7354b3",
+      "line_count": 365,
+      "read_ranges": [
+        [
+          130,
+          250
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "875a10064fc135499799d49f2d5a6fffcc2355b9",
+      "git_tree_blob_sha1": "875a10064fc135499799d49f2d5a6fffcc2355b9",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/src/client/useVoice.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "SECURITY.md",
+      "sha256": "d833eac240b8cb99b243857dea2db3ccf917794cce20200505b3bcd8e0cc21ea",
+      "line_count": 22,
+      "read_ranges": [
+        [
+          1,
+          22
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "856e5e64ca00b0018fceba393788b6f39af29e04",
+      "git_tree_blob_sha1": "856e5e64ca00b0018fceba393788b6f39af29e04",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/SECURITY.md"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "tests/store.test.ts",
+      "sha256": "df04f21ca20d07cd17f4a7bf7b6a04a255451a28aba5fa80e56011cdf44dd1e2",
+      "line_count": 159,
+      "read_ranges": [
+        [
+          23,
+          155
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "edb4fa0048378785b758b71ea202b49b0d942cc8",
+      "git_tree_blob_sha1": "edb4fa0048378785b758b71ea202b49b0d942cc8",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/tests/store.test.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "tests/computer.test.ts",
+      "sha256": "0966609bb23080a7764c55b9616df7ac219cce8faa579c9c7d0024c9c44d427b",
+      "line_count": 328,
+      "read_ranges": [
+        [
+          94,
+          217
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "4b95bac3f05ae823995875adbaefc744aa7c5020",
+      "git_tree_blob_sha1": "4b95bac3f05ae823995875adbaefc744aa7c5020",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/tests/computer.test.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "tests/connections.test.ts",
+      "sha256": "949d6e2db76f89221b2431de0b752b9b57042d506bda2faede91f22b8007a460",
+      "line_count": 653,
+      "read_ranges": [
+        [
+          495,
+          597
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "502665042b7920b88d61ced6efbfc09c64963e30",
+      "git_tree_blob_sha1": "502665042b7920b88d61ced6efbfc09c64963e30",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/tests/connections.test.ts"
+    },
+    {
+      "repository": "OpenDots",
+      "path": "tests/computer-deployment.test.js",
+      "sha256": "51ff1b0628c49934f2c30cee996f5eba8783b146fb676d79a2bb9f112ffef8c1",
+      "line_count": 32,
+      "read_ranges": [
+        [
+          1,
+          32
+        ]
+      ],
+      "original_pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "historical_receipt": "../2026-11-07/opendots/evidence.json",
+      "inspection": "prior bounded source read reused after current byte-match; not reread or executed",
+      "current_pin": "46eaf96c9e3802adc972ceafd8f20f99bda34e70",
+      "git_blob_sha1": "84f064f85c88fdbf5e94aae5c1b5e66814af8116",
+      "git_tree_blob_sha1": "84f064f85c88fdbf5e94aae5c1b5e66814af8116",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/46eaf96c9e3802adc972ceafd8f20f99bda34e70/tests/computer-deployment.test.js"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/examples/openduet/agents.yaml",
+      "sha256": "1d411f9e1913ac00c8d579082fb76109cdb72353fada88ea70408dcf50ed1cd1",
+      "cited_range": [
+        1,
+        42
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "010598f9b02a1a4b01b60dbc9a9d16bbf09d1be9",
+      "git_tree_blob_sha1": "010598f9b02a1a4b01b60dbc9a9d16bbf09d1be9",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/examples/openduet/agents.yaml"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/openduet/wiring.ts",
+      "sha256": "d6b8f51f4959ebe1d671e488593f60afb747ce7c9d2b9f65fe262700960aa3b7",
+      "cited_range": [
+        1,
+        43
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "303ac6f7d281ee3b8c68d8a3c58e1fc46ea809e5",
+      "git_tree_blob_sha1": "303ac6f7d281ee3b8c68d8a3c58e1fc46ea809e5",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/openduet/wiring.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/worker/src/index.ts",
+      "sha256": "7cd9148e5b6b4317cf74459b95e16d55908b6c1c123dc9e81a6717a69d75088f",
+      "cited_range": [
+        20,
+        89
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "79b9325adac3a344cde56071dc7f496d4f7960ad",
+      "git_tree_blob_sha1": "79b9325adac3a344cde56071dc7f496d4f7960ad",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/worker/src/index.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "LICENSE",
+      "sha256": "6d35a6bb107ae508da34636387f6208e75a6938e797bc0d5bfa9489d2ca95bad",
+      "cited_range": [
+        1,
+        21
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "3b2206e4a39953e65bfde70f550573d343f5b510",
+      "git_tree_blob_sha1": "3b2206e4a39953e65bfde70f550573d343f5b510",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/LICENSE"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/openduet/brief.ts",
+      "sha256": "3eba8347181c951a8a29295e0591d74e5a17755602394e9ef49f563a2a76c60f",
+      "cited_range": [
+        12,
+        23
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "5c181283727c18ef52ad706db4d6e12901bdc4f4",
+      "git_tree_blob_sha1": "5c181283727c18ef52ad706db4d6e12901bdc4f4",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/openduet/brief.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/openduet/brief.ts",
+      "sha256": "3eba8347181c951a8a29295e0591d74e5a17755602394e9ef49f563a2a76c60f",
+      "cited_range": [
+        173,
+        241
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "5c181283727c18ef52ad706db4d6e12901bdc4f4",
+      "git_tree_blob_sha1": "5c181283727c18ef52ad706db4d6e12901bdc4f4",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/openduet/brief.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/openduet/triage.ts",
+      "sha256": "b360610611572581d04d4c0d70482f950d4115e66a6e87b98f19e3d8a9a5afd0",
+      "cited_range": [
+        75,
+        125
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "b6e9343ebb34cbe30b69de63d4365f38f4fc4de4",
+      "git_tree_blob_sha1": "b6e9343ebb34cbe30b69de63d4365f38f4fc4de4",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/openduet/triage.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/openduet/triage.ts",
+      "sha256": "b360610611572581d04d4c0d70482f950d4115e66a6e87b98f19e3d8a9a5afd0",
+      "cited_range": [
+        232,
+        254
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "b6e9343ebb34cbe30b69de63d4365f38f4fc4de4",
+      "git_tree_blob_sha1": "b6e9343ebb34cbe30b69de63d4365f38f4fc4de4",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/openduet/triage.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/channels/routes.ts",
+      "sha256": "f86397e787bdc53c65555603a5718bb12e4c643913237036f422513eb054cb0e",
+      "cited_range": [
+        609,
+        678
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "97e71dba0de0f4316ddf5e7a44a4d03e32e4c4b6",
+      "git_tree_blob_sha1": "97e71dba0de0f4316ddf5e7a44a4d03e32e4c4b6",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/channels/routes.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/channels/morning-brief.ts",
+      "sha256": "68563330bf2c0856315bb0b172745bedd1be86b524e965d3cb89a39e47d5aaa2",
+      "cited_range": [
+        11,
+        25
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "ddec1bb093261afcf2abf5a330bf42afaa6741bc",
+      "git_tree_blob_sha1": "ddec1bb093261afcf2abf5a330bf42afaa6741bc",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/channels/morning-brief.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/engine.ts",
+      "sha256": "93a56b510730d60a3671b3ff621dcdb8c6ed2d43ee9ccbad1d22ac36ae674244",
+      "cited_range": [
+        1,
+        22
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/engine.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/restriction.ts",
+      "sha256": "3753b497ca5b9aef2c120b565ec262b322b8b208ee92a35eaef2701ce30a1605",
+      "cited_range": [
+        1,
+        17
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "1eb2159728a723c4cccd89a4042db73d79778cb6",
+      "git_tree_blob_sha1": "1eb2159728a723c4cccd89a4042db73d79778cb6",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/restriction.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/restriction.ts",
+      "sha256": "3753b497ca5b9aef2c120b565ec262b322b8b208ee92a35eaef2701ce30a1605",
+      "cited_range": [
+        97,
+        155
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "1eb2159728a723c4cccd89a4042db73d79778cb6",
+      "git_tree_blob_sha1": "1eb2159728a723c4cccd89a4042db73d79778cb6",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/restriction.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/types.ts",
+      "sha256": "f579adf96dcff0c18d03681da68e53e755d11e6f5cb514b0b0d69731f3c1fed3",
+      "cited_range": [
+        6,
+        29
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "481fda82708e75b7c8a8245851ace4cd91510412",
+      "git_tree_blob_sha1": "481fda82708e75b7c8a8245851ace4cd91510412",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/types.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/engine.ts",
+      "sha256": "93a56b510730d60a3671b3ff621dcdb8c6ed2d43ee9ccbad1d22ac36ae674244",
+      "cited_range": [
+        99,
+        107
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/engine.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/engine.ts",
+      "sha256": "93a56b510730d60a3671b3ff621dcdb8c6ed2d43ee9ccbad1d22ac36ae674244",
+      "cited_range": [
+        255,
+        265
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/engine.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/openduet/wiring.ts",
+      "sha256": "d6b8f51f4959ebe1d671e488593f60afb747ce7c9d2b9f65fe262700960aa3b7",
+      "cited_range": [
+        36,
+        74
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "303ac6f7d281ee3b8c68d8a3c58e1fc46ea809e5",
+      "git_tree_blob_sha1": "303ac6f7d281ee3b8c68d8a3c58e1fc46ea809e5",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/openduet/wiring.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/engine.ts",
+      "sha256": "93a56b510730d60a3671b3ff621dcdb8c6ed2d43ee9ccbad1d22ac36ae674244",
+      "cited_range": [
+        18,
+        21
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/engine.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/openduet/task-store.ts",
+      "sha256": "bfeeb40b2b69630376b6290f29bfc3ae63de6acf1e5ec0956b4dbd057e8b639a",
+      "cited_range": [
+        43,
+        71
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "9fb01a34e3b41f98cc986c5436fb3bae5e8b4d7c",
+      "git_tree_blob_sha1": "9fb01a34e3b41f98cc986c5436fb3bae5e8b4d7c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/openduet/task-store.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/app/src/lib/tasks/groups.ts",
+      "sha256": "404014c32d212af607d7112b931241873046a79e3ce3245ff7bbd5f8ec63f599",
+      "cited_range": [
+        16,
+        36
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "a4ac57a64fb190ce84a90909e9622a8488a3fee7",
+      "git_tree_blob_sha1": "a4ac57a64fb190ce84a90909e9622a8488a3fee7",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/app/src/lib/tasks/groups.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/app/src/components/bot-profile/attention.tsx",
+      "sha256": "20b6b78b206a30322c5782b513cfa6323d52f818785da71705dcf3d08b5dbf7a",
+      "cited_range": [
+        8,
+        62
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "76751eeccc5a39e1f07d13aaafd9b1d65b4f9524",
+      "git_tree_blob_sha1": "76751eeccc5a39e1f07d13aaafd9b1d65b4f9524",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/app/src/components/bot-profile/attention.tsx"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/engine.ts",
+      "sha256": "93a56b510730d60a3671b3ff621dcdb8c6ed2d43ee9ccbad1d22ac36ae674244",
+      "cited_range": [
+        64,
+        100
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/engine.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/engine.ts",
+      "sha256": "93a56b510730d60a3671b3ff621dcdb8c6ed2d43ee9ccbad1d22ac36ae674244",
+      "cited_range": [
+        630,
+        697
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/engine.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/engine.ts",
+      "sha256": "93a56b510730d60a3671b3ff621dcdb8c6ed2d43ee9ccbad1d22ac36ae674244",
+      "cited_range": [
+        748,
+        839
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_blob_sha1": "1e52a440241aa2ba029d94d7d6a7a1cfcf7d4c4c",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/engine.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/routines/runner.ts",
+      "sha256": "cb26468adcec2b0283796e97c50d65601ba1f3560eac60e8327a773b69070d8a",
+      "cited_range": [
+        1,
+        22
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "9c8fd627c5e19372fc9f075d50e3b4a60126eb58",
+      "git_tree_blob_sha1": "9c8fd627c5e19372fc9f075d50e3b4a60126eb58",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/routines/runner.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/routines/runner.ts",
+      "sha256": "cb26468adcec2b0283796e97c50d65601ba1f3560eac60e8327a773b69070d8a",
+      "cited_range": [
+        44,
+        91
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "9c8fd627c5e19372fc9f075d50e3b4a60126eb58",
+      "git_tree_blob_sha1": "9c8fd627c5e19372fc9f075d50e3b4a60126eb58",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/routines/runner.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/responsibilities/triggers.ts",
+      "sha256": "8e0fc7c2589cb2ba1ed85157086c5bad6f726b2f7e1a4c4a9a6018fd37d23fe2",
+      "cited_range": [
+        1,
+        57
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "43adc03d5fe6344bc4a7a025c67fa68afef83f88",
+      "git_tree_blob_sha1": "43adc03d5fe6344bc4a7a025c67fa68afef83f88",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/responsibilities/triggers.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/mobile/package.json",
+      "sha256": "87e644a1ba8de09ea0514e9c3842522d41fa9c434a95f25697cb456f75308100",
+      "cited_range": [
+        1,
+        33
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "5e323abb50eaf5fc7227367015bde6220ab669cf",
+      "git_tree_blob_sha1": "5e323abb50eaf5fc7227367015bde6220ab669cf",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/mobile/package.json"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/mobile/app/approvals.tsx",
+      "sha256": "cf5a9dd4b2e5f9fcb175abb5db45bda6cc2d7329fbd7b0a2941c3a111ca53d82",
+      "cited_range": [
+        14,
+        53
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "77e8801f7e4e382133aa4998a11bfed37465d871",
+      "git_tree_blob_sha1": "77e8801f7e4e382133aa4998a11bfed37465d871",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/mobile/app/approvals.tsx"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/approvals/types.ts",
+      "sha256": "af15186508adf171fa71e44db080279041392d3af94a9dfb1ab28d52fc3cfca2",
+      "cited_range": [
+        299,
+        395
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "b9d05a83529e1beb468b729899f215274430c3df",
+      "git_tree_blob_sha1": "b9d05a83529e1beb468b729899f215274430c3df",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/approvals/types.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/approvals/service.ts",
+      "sha256": "7311cae60355efbc38f6ad2be6f7102b5049ec1020db9e176a274928b474094f",
+      "cited_range": [
+        414,
+        523
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "807e619a30395c7cffbeef3a605c584ab8fc0318",
+      "git_tree_blob_sha1": "807e619a30395c7cffbeef3a605c584ab8fc0318",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/approvals/service.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/approvals/store.ts",
+      "sha256": "a75da18d775aeb28433a58a71364926025f857efec9d2893846269777d24e618",
+      "cited_range": [
+        210,
+        246
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "afd762b4d0df94513203b0b8c8a5a307c7c8fa89",
+      "git_tree_blob_sha1": "afd762b4d0df94513203b0b8c8a5a307c7c8fa89",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/approvals/store.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/approvals/service.ts",
+      "sha256": "7311cae60355efbc38f6ad2be6f7102b5049ec1020db9e176a274928b474094f",
+      "cited_range": [
+        395,
+        430
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "807e619a30395c7cffbeef3a605c584ab8fc0318",
+      "git_tree_blob_sha1": "807e619a30395c7cffbeef3a605c584ab8fc0318",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/approvals/service.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/approvals/service.ts",
+      "sha256": "7311cae60355efbc38f6ad2be6f7102b5049ec1020db9e176a274928b474094f",
+      "cited_range": [
+        719,
+        787
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "807e619a30395c7cffbeef3a605c584ab8fc0318",
+      "git_tree_blob_sha1": "807e619a30395c7cffbeef3a605c584ab8fc0318",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/approvals/service.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/approvals/execute.ts",
+      "sha256": "2d395a22eb0f31f132889cd3ce60fbe2d43cd3c66737319bdad1526ed5d33576",
+      "cited_range": [
+        75,
+        131
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "d1da804df4bec035f167ef5c56fda6b71fe3dc63",
+      "git_tree_blob_sha1": "d1da804df4bec035f167ef5c56fda6b71fe3dc63",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/approvals/execute.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/approvals/execute.ts",
+      "sha256": "2d395a22eb0f31f132889cd3ce60fbe2d43cd3c66737319bdad1526ed5d33576",
+      "cited_range": [
+        180,
+        207
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "d1da804df4bec035f167ef5c56fda6b71fe3dc63",
+      "git_tree_blob_sha1": "d1da804df4bec035f167ef5c56fda6b71fe3dc63",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/approvals/execute.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/plugins/plugin-store/calls.ts",
+      "sha256": "bf2ba8db3b587d3399e30cf1b5ed7761ba079456aa3ee504d5d57d010ef9e38b",
+      "cited_range": [
+        353,
+        510
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "74f31273c536b877e7f586042b986d94a966b68a",
+      "git_tree_blob_sha1": "74f31273c536b877e7f586042b986d94a966b68a",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/plugins/plugin-store/calls.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/proactive/private-share.ts",
+      "sha256": "e8efbe1a40c74f4bd1c1d4b6a8e142d26e13523ba73b9552f3e5a9a176c102d6",
+      "cited_range": [
+        184,
+        281
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "e9629fc6fd9f624b4a632e6400e7447a07e175ec",
+      "git_tree_blob_sha1": "e9629fc6fd9f624b4a632e6400e7447a07e175ec",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/proactive/private-share.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/approvals/service.ts",
+      "sha256": "7311cae60355efbc38f6ad2be6f7102b5049ec1020db9e176a274928b474094f",
+      "cited_range": [
+        664,
+        713
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "807e619a30395c7cffbeef3a605c584ab8fc0318",
+      "git_tree_blob_sha1": "807e619a30395c7cffbeef3a605c584ab8fc0318",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/approvals/service.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/approvals/store.ts",
+      "sha256": "a75da18d775aeb28433a58a71364926025f857efec9d2893846269777d24e618",
+      "cited_range": [
+        239,
+        254
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "afd762b4d0df94513203b0b8c8a5a307c7c8fa89",
+      "git_tree_blob_sha1": "afd762b4d0df94513203b0b8c8a5a307c7c8fa89",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/approvals/store.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/agent-computer/src/egress.ts",
+      "sha256": "f15507f282d5d6aafa7d21ef7aa0b404b3872809b9dfc8837b7ca82e0cd3d031",
+      "cited_range": [
+        164,
+        199
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "bd651d3fb4e1e80aac50b19849a75dedad4b42ed",
+      "git_tree_blob_sha1": "bd651d3fb4e1e80aac50b19849a75dedad4b42ed",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/agent-computer/src/egress.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/computer/policy-network.ts",
+      "sha256": "c14db035985b03681f6b848c57806905a25d0f1906a29bea31d23b5d3b381094",
+      "cited_range": [
+        1,
+        61
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "b243f487baa3e48e0bf7bdbfaf5e378c5e9af835",
+      "git_tree_blob_sha1": "b243f487baa3e48e0bf7bdbfaf5e378c5e9af835",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/computer/policy-network.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "evals/triage/README.md",
+      "sha256": "abc699850b636cc7eea628638fa025f0413cede7d3aee5e3a780deef1a92c464",
+      "cited_range": [
+        3,
+        42
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "9ee25c79ef67cc1b973265fd68eec587f7d8df69",
+      "git_tree_blob_sha1": "9ee25c79ef67cc1b973265fd68eec587f7d8df69",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/evals/triage/README.md"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "evals/triage/results-gpt-5.6-terra.md",
+      "sha256": "64af55888759ecc689ac16f44f59acb6d8432931883c46cb5aa5962ad484fca5",
+      "cited_range": [
+        3,
+        14
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "ff3e108ed45151684215cfe22af707ff0c945673",
+      "git_tree_blob_sha1": "ff3e108ed45151684215cfe22af707ff0c945673",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/evals/triage/results-gpt-5.6-terra.md"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/tests/approval-send-once.integration.test.ts",
+      "sha256": "af17af65eb3442ee8f95e8830193c7e85df21f7cd38b8d26e5047ecbb5307cc6",
+      "cited_range": [
+        528,
+        625
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "43275ca3ea2fc3572be2109d8df985797347b9d8",
+      "git_tree_blob_sha1": "43275ca3ea2fc3572be2109d8df985797347b9d8",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/tests/approval-send-once.integration.test.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/tests/approval-resume-suspension.test.ts",
+      "sha256": "5887f7bad4d9b24a59d888d14109e3a877f5cf78926f1500ae624f6e4fd5fc51",
+      "cited_range": [
+        7,
+        13
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "343950c7ca08fd5105785c56e65cee514f5a9a68",
+      "git_tree_blob_sha1": "343950c7ca08fd5105785c56e65cee514f5a9a68",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/tests/approval-resume-suspension.test.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/work/queue.ts",
+      "sha256": "6754decb1710060ea65003686d3f2bac56694c799d838c2f8c1b8cf089dac50a",
+      "cited_range": [
+        316,
+        392
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "e6325b521be0b457ae1784c639ccae099857da0e",
+      "git_tree_blob_sha1": "e6325b521be0b457ae1784c639ccae099857da0e",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/work/queue.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/toolkit/src/run-turn.ts",
+      "sha256": "2bafb50fadb06509e2757a288220f04aa66161708487f2e3c22e284e123f8d19",
+      "cited_range": [
+        1,
+        49
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "4eb8c166cf61be3e5fd8086e4e6d79500b0284c4",
+      "git_tree_blob_sha1": "4eb8c166cf61be3e5fd8086e4e6d79500b0284c4",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/toolkit/src/run-turn.ts"
+    },
+    {
+      "repository": "OpenDuet",
+      "path": "openbot/server/src/approvals/store.ts",
+      "sha256": "a75da18d775aeb28433a58a71364926025f857efec9d2893846269777d24e618",
+      "cited_range": [
+        210,
+        237
+      ],
+      "original_pin": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "historical_receipt": "../2026-11-07/openduet-openbot/evidence.json",
+      "inspection": "historical source citation reused after current byte-match; original read receipt retained; not reread or executed",
+      "current_pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+      "git_blob_sha1": "afd762b4d0df94513203b0b8c8a5a307c7c8fa89",
+      "git_tree_blob_sha1": "afd762b4d0df94513203b0b8c8a5a307c7c8fa89",
+      "git_tree_match": true,
+      "source_url": "https://github.com/CopilotKit/OpenDuet/blob/edb912666beb113ebeba65b2884faa4af26da8c6/openbot/server/src/approvals/store.ts"
+    }
+  ],
+  "local_seam_reads": [
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/responsibility/owner.py",
+      "sha256": "c2af109c9de4055ec3ead8fee79b5e75eab374af272a97040c0de3c35eab4d18",
+      "git_blob_sha1": "e9f1c697ab0666e2213226f513b6db0667b6bd37",
+      "line_count": 401,
+      "read_ranges": [
+        [
+          251,
+          335
+        ]
+      ],
+      "inspection": "working source text only; not imported or executed"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/responsibility/lifecycle.py",
+      "sha256": "8a75f992d7c3f312ce824974ef1dfb85f90293f3ae9f3b7e4d8f4e9d22233f52",
+      "git_blob_sha1": "578822dcd648233764fbdbea4356bd15358092df",
+      "line_count": 198,
+      "read_ranges": [
+        [
+          98,
+          124
+        ]
+      ],
+      "inspection": "working source text only; not imported or executed"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/responsibility/ledger.py",
+      "sha256": "9b9b857d4601a0532a9af710d4deb620caa9a4ed92c444c599989e6f319f6352",
+      "git_blob_sha1": "7c7637da6a023b5764417754fe67582bea8e1481",
+      "line_count": 1069,
+      "read_ranges": [
+        [
+          339,
+          392
+        ]
+      ],
+      "inspection": "working source text only; not imported or executed"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/cron/executor.py",
+      "sha256": "b7a293938abe3982ee7e922356f03eec2aecf48cf95880560b02d963ee8ff91a",
+      "git_blob_sha1": "13fd9bd9b5fb667b2e5342bc80f7716b0d94ce22",
+      "line_count": 198,
+      "read_ranges": [
+        [
+          123,
+          158
+        ]
+      ],
+      "inspection": "working source text only; not imported or executed"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/partners/runtime.py",
+      "sha256": "ec22fe75cd76c5d387262d38c77bc842d139e6a9458f3e4aaf9cc4e9174e9a9a",
+      "git_blob_sha1": "6476497d5d114d1367ef06b425c689067b4c9c42",
+      "line_count": 1178,
+      "read_ranges": [
+        [
+          378,
+          419
+        ]
+      ],
+      "inspection": "working source text only; not imported or executed"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/sandbox/service.py",
+      "sha256": "a162614bb0228c34857977b34a86addec760ccd78bb12c929174ca4b9b120c34",
+      "git_blob_sha1": "946499839999a3ff6d422d0718ea31821259bdd0",
+      "line_count": 166,
+      "read_ranges": [
+        [
+          108,
+          139
+        ]
+      ],
+      "inspection": "working source text only; not imported or executed"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/partners/channels/slack.py",
+      "sha256": "8149049f8524b32728060a38bce5b4d5f2a0a874346bf7161761732899f75697",
+      "git_blob_sha1": "f380968d810c6afc372721c254d4d135851a9929",
+      "line_count": 333,
+      "read_ranges": [
+        [
+          185,
+          242
+        ]
+      ],
+      "inspection": "working source text only; not imported or executed"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/responsibility/owner.py",
+      "sha256": "c2af109c9de4055ec3ead8fee79b5e75eab374af272a97040c0de3c35eab4d18",
+      "git_blob_sha1": "e9f1c697ab0666e2213226f513b6db0667b6bd37",
+      "line_count": 401,
+      "read_ranges": [
+        [
+          1,
+          120
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/responsibility/models.py",
+      "sha256": "37e999103f6e5f8a835f4ed7a04209adfd6e1f6d326a97c5cb1f6602a8465267",
+      "git_blob_sha1": "f5ae1cdd63b125d40dc097684f280b6811632b03",
+      "line_count": 321,
+      "read_ranges": [
+        [
+          1,
+          140
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/responsibility/arbitration.py",
+      "sha256": "b4c6b7dad18da010fed4ebc0c69a75193bdc125f44e7261a659b43e66e662a46",
+      "git_blob_sha1": "ff95f6fb16222275d9aae7cdee94c65796b450e8",
+      "line_count": 44,
+      "read_ranges": [
+        [
+          1,
+          44
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/subagent/base.py",
+      "sha256": "68f994a084a9ed198a7cb086f83db62eddae0e4db5c2ca1ce196df7adf918445",
+      "git_blob_sha1": "5d27dc5aa51279278adabac551aab6ec89f57071",
+      "line_count": 63,
+      "read_ranges": [
+        [
+          1,
+          63
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "deeptutor/services/voice/base.py",
+      "sha256": "d665d944dada49bb34a558be335859e4194b9474f200d971c0106116ea1171cb",
+      "git_blob_sha1": "a21e7fd96c29a539aec2d9496042af6ab3cc3fd2",
+      "line_count": 273,
+      "read_ranges": [
+        [
+          1,
+          100
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "spec/backend/services/cron.md",
+      "sha256": "af1bb09e3db771451afb3aa3de900fe01f4ada3daedccf3084b5fe6122ea5137",
+      "git_blob_sha1": "09d77d8db737ba09467f7c8790e9d223c9be8ddf",
+      "line_count": 91,
+      "read_ranges": [
+        [
+          1,
+          91
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "spec/backend/services/partners.md",
+      "sha256": "8251628ae5c57174e3466441b52680d7aa5284f3b473816b90ffaa3b43ce8457",
+      "git_blob_sha1": "acc4db3c429dca38168952b49b040947ba702788",
+      "line_count": 192,
+      "read_ranges": [
+        [
+          1,
+          35
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "spec/backend/services/subagent.md",
+      "sha256": "9ae043d87fb382aa091046e2d241e8fdd9c1eab7c2d4a30a23c11156f6d8d16e",
+      "git_blob_sha1": "a9abeb5d56c58490b57f5933f0f81967ce00c7e8",
+      "line_count": 196,
+      "read_ranges": [
+        [
+          1,
+          22
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "spec/backend/services/sandbox.md",
+      "sha256": "2d837f01b899008eee2f83032d8e8d6cd53eba8a1cf80cb758e8d40ea5f33e02",
+      "git_blob_sha1": "7e9bc67ad253e5b91055bf879640255561c45857",
+      "line_count": 104,
+      "read_ranges": [
+        [
+          1,
+          28
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "spec/backend/services/voice.md",
+      "sha256": "dee1d58154cabc441390131a0ee4d3d752969cc90e95b9a50796c89c2545a767",
+      "git_blob_sha1": "a2cfe12ed03668c4b2a5364ae625a67a349c719f",
+      "line_count": 146,
+      "read_ranges": [
+        [
+          1,
+          15
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "spec/backend/runtime.md",
+      "sha256": "89573220153c5ff1a89f1c2f83e28629e4a9365fdb87a7eb9f9509efccd5ca91",
+      "git_blob_sha1": "a5c95ea8662dff7294d235b4a9b334c653991aa8",
+      "line_count": 172,
+      "read_ranges": [
+        [
+          1,
+          16
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "spec/backend/runtime-coordination.md",
+      "sha256": "03fc56657735befbd8dceb9be31ee58a445eff103c3f47b799b30fb4a4bbbcef",
+      "git_blob_sha1": "71b8053acb290dbfd1dd36a24d40d5d51f8c77aa",
+      "line_count": 79,
+      "read_ranges": [
+        [
+          1,
+          16
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    },
+    {
+      "repository": "DeepTutor-work",
+      "commit": "2328e546b7e42ac6e1bfe0099a0272c43da0688f",
+      "path": "spec/backend/api-contracts.md",
+      "sha256": "30186d5c0be69c264681a5a807cf0d8acca71a63bda375c9382ffb704bbe7e22",
+      "git_blob_sha1": "e69535c8c0039310f9d649d6a740da93491c6370",
+      "line_count": 68,
+      "read_ranges": [
+        [
+          1,
+          16
+        ]
+      ],
+      "inspection": "bounded current source or contract text only; no imports/tests"
+    }
+  ],
+  "dependency_fields": {
+    "@hono/node-server": "2.1.6",
+    "vite": "8.3.5",
+    "@vitejs/plugin-react": "6.2.1",
+    "typescript-eslint": "8.72.1",
+    "@copilotkit/core": "1.75.0",
+    "@copilotkit/runtime": "1.75.0",
+    "@copilotkit/channels": "0.11.0",
+    "@composio/core": "0.22.0",
+    "@modelcontextprotocol/sdk": "1.31.0"
+  },
+  "facts": [
+    {
+      "id": "B01",
+      "seen": "Durable tasks/runs/leases and PostgreSQL event/run/work identities; Dots in-process worker and Duet direct-storage worker differ from AVEN owner-mediated workers.",
+      "inferred": "Reference lease/dedup cannot establish complete canonical parent/accounting or stop-confirmed old effects.",
+      "sources": [
+        "OpenDots/src/server/store.ts:210-297",
+        "OpenDots/src/server/runner.ts:20-112",
+        "OpenDuet/openbot/worker/src/index.ts:20-89",
+        "OpenDuet/openbot/server/src/proactive/engine.ts:748-839"
+      ]
+    },
+    {
+      "id": "B02",
+      "seen": "Local routine worker catches sweep/purge failures and loops; its header states no local restart policy. Computers independently use unless-stopped.",
+      "inferred": "Always-on requires available host/service; container restart is not worker/API supervision.",
+      "sources": [
+        "OpenDuet/openbot/worker/src/index.ts:1-19",
+        "OpenDuet/openbot/worker/src/index.ts:110-172",
+        "OpenDuet/openbot/supervisor/src/docker.ts:418-458"
+      ]
+    },
+    {
+      "id": "B03",
+      "seen": "Namespace/Bot ownership labels, retained profile/workspace, image/token replacement, health/running readiness branch, stop retaining volumes; reset retains workspace and tolerates profile-volume in-use.",
+      "unknown": "Actual host confinement, data deletion, backup cut, isolated C and stop-confirmed recovery.",
+      "sources": [
+        "OpenDuet/openbot/supervisor/src/docker.ts:178-247",
+        "OpenDuet/openbot/supervisor/src/docker.ts:346-392",
+        "OpenDuet/openbot/supervisor/src/docker.ts:468-535",
+        "OpenDuet/openbot/supervisor/src/docker.ts:607-650"
+      ]
+    },
+    {
+      "id": "B04",
+      "seen": "Occurrence identity before advancing schedule, stale catch-up skip, event unique identity and transactional enqueue, bounded suggestions/fatigue.",
+      "inferred": "Unsigned no-key webhooks create fresh identities; identical signed bodies may collapse intended distinct opportunities.",
+      "unknown": "Global quiet hours, semantic equivalence, daily attention and whole-parent money bounds.",
+      "sources": [
+        "OpenDuet/openbot/server/src/routines/sweep.ts:152-218",
+        "OpenDuet/openbot/server/src/responsibilities/store.ts:189-290",
+        "OpenDuet/openbot/server/src/responsibilities/trigger-routes.ts:134-140",
+        "OpenDuet/openbot/server/src/responsibilities/trigger-routes.ts:232-243",
+        "OpenDuet/openbot/server/src/proactive/types.ts:6-29"
+      ]
+    },
+    {
+      "id": "B05",
+      "seen": "Full-payload approval digest/re-entry/consume and consumed-without-result unknown; Dots MCP pre-connect check and age-only claim reclaim remain unchanged.",
+      "inferred": "Separate asynchronous credential/send cuts do not prove current authority at actual send or external exactly-once.",
+      "sources": [
+        "OpenDuet/openbot/server/src/approvals/types.ts:299-395",
+        "OpenDuet/openbot/server/src/approvals/service.ts:664-787",
+        "OpenDuet/openbot/server/src/approvals/store.ts:210-254",
+        "OpenDots/src/server/connections.ts:281-300",
+        "OpenDots/src/server/connection-store.ts:147-232"
+      ]
+    },
+    {
+      "id": "B06",
+      "seen": "Owned voice thread and history, same-thread ask_compute, durable call/transcript but in-memory provider/controller/dedup; scoped Slack owner binding.",
+      "unknown": "Restart-safe remote voice cleanup, every adapter, cross-channel same-parent/delivery and exact decision authority.",
+      "sources": [
+        "OpenDots/src/server/voice.ts:26-299",
+        "OpenDots/src/server/slack-channel.ts:31-160",
+        "OpenDots/src/server/dot-agent.ts:301-320"
+      ]
+    }
+  ],
+  "coverage": {
+    "answered_static": [
+      "target current pins/tree/version deltas",
+      "durable task/lease/attempt patterns",
+      "local routine and computer process supervision boundary",
+      "computer provisioning/retention/reset",
+      "routine/event identity and catch-up/limits",
+      "approval re-entry and unknown effect boundaries",
+      "voice/text/Slack owned-thread binding",
+      "manifest/license and documented hosted-service dependency"
+    ],
+    "partially_answered": [
+      "all adapter revocation/send paths",
+      "quiet-period and interruption semantics",
+      "whole-parent resource/money accounting",
+      "DeepTutor next-slice integration readiness"
+    ],
+    "unknown": [
+      "live installed dependency/runtime behavior",
+      "current independent OpenBot main behavior",
+      "exact upstream ancestry equal to vendored OpenBot tree",
+      "host/container security and actual isolated computer C",
+      "provider idempotency/outcome/stop evidence",
+      "Intelligence private retention/encryption/backup/deletion internals",
+      "full dependency/assets license and hosted-service terms",
+      "all channel continuity/delivery adapters",
+      "production host failover/restore/corruption qualification"
+    ]
+  },
+  "bounded_negative_searches": [
+    {
+      "paths": [
+        "OpenDots/src/server",
+        "OpenDuet/openbot/server/src/proactive",
+        "OpenDuet/openbot/server/src/routines",
+        "OpenDuet/openbot/server/src/responsibilities"
+      ],
+      "mode": "rg -uu source-only static search",
+      "patterns": [
+        "quiet",
+        "quietHours",
+        "quiet_hours",
+        "cooldown",
+        "doNotDisturb",
+        "do_not_disturb"
+      ],
+      "result": "Incidental prose hits; no global quiet-period policy established. Not a repository-wide absence proof."
+    }
+  ],
+  "errors_and_limits": [
+    "Initial guessed computer-supervisor path did not exist; inventory resolved actual supervisor/src path. No capability conclusion based on failed path.",
+    "One README output hit Windows cp1252 encoding; bounded read repeated with explicit UTF-8 and successful receipt recorded.",
+    "Some initial combined previews were truncated; only complete bounded slices/new read receipts or original retained historical receipts are relied on.",
+    "No application tests/builds/imports, databases, scripts, provider/account/container operations or benchmarks executed.",
+    "Reference tests were inspected historically; changed test files inventoried, not run or claimed passing."
+  ],
+  "preserved_constraints": [
+    "AVEN single canonical SQLite owner/WAL-FULL and global G",
+    "authenticated account/workspace scope and separate HTTP+SSE",
+    "independently operated workers cannot access canonical storage",
+    "exact external-action authority and actual send qualification remain closed",
+    "production activation and all remaining D01-D14, CAP, U2, A-G, GF gates remain required",
+    "No approved plan/design/receipts/implementation results edited"
+  ],
+  "candidate_next_slice": {
+    "status": "research suggestion only; needs existing verification/review and actual design/plan authorization",
+    "scope": "synthetic planner worker owner-mediated claim/checkpoint/recovery; no provider/computer/action/proactive activation",
+    "key_tests": [
+      "duplicate/lost claim original-attempt recovery",
+      "concurrent claim single owner",
+      "stale attempt/scope/control/incarnation denial",
+      "pause/cancel/revocation during handoff",
+      "killed worker checkpoint and unknown/interrupted disposition",
+      "confirmed-stop recovery rather than lease-age-only reclaim",
+      "worker cannot open canonical storage",
+      "zero provider/computer/action emissions"
+    ]
+  }
+}

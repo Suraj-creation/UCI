@@ -221,3 +221,22 @@ Identity/grant/guardian/device/audit stores create/read/atomically write deploym
 ## Verification
 
 All 20 source files have explicit ownership here; every public definition/signature was parsed without imports, and the core identity/scope/grant/learning/resource/handoff/device branches were checked against source. Enum values and declared limits above are source-derived. Suggested test suite (not run): `python -m pytest tests/multi_user tests/api` from repository root. No auth secret, grant database, credential, user workspace or environment file was read.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Participating `deeptutor/multi_user/identity.py` and `grants.py` writers and normalization-required policy repairs serialize with canonical lifecycle operations through G before native locks. Canonical account reads bypass G even if a partially migrated tree has leftovers. Identity repairs re-read and publish under G and the users lock. Contention during a required repair raises IdentityMigrationBusy before issuing an identity. If an existing system directory strands the only account file at the old `multi-user/_system/auth/users.json`, bootstrap and account writes require administrator reconciliation. A verified empty legacy account object permits bootstrap. NativeResponsibilityAccess captures the original token/scope privately and revalidates current native auth, UID, workspace, learning policy and profile membership for each owner operation. Synthetic ordinary-user cross-user/workspace denial and real native login are qualified on one Windows host; no external identity/grant system or distributed writer coherence is claimed. [Service](services/responsibility.md), [evaluation](../../docs-for-user/responsibility-lifecycle-evaluation.md).
+
+## Companion model options
+
+`allowed_llm_options(*, catalog=None)` and `redacted_model_access(user_id=None, *, catalog=None)` accept a detached shared catalog for scoped reads. An explicitly empty snapshot represents an unavailable catalog. The ordinary-user projection uses current grants, excludes shared owner-bound models and includes eligible personal models only for the current caller. In this mode, `personal_llm_rows(read_only=True)` inspects the existing owner catalog and applies the managed Codex binding check without normalizing catalogs or initializing OAuth storage.
+
+`inspect_owner_paths() -> OwnerInspectionPaths` obtains the owner ID and account path service from one native resolution without ensuring workspace directories. It also carries the lexical user root and protected secrets root so the read-only inspector can check for redirects before opening a store. The owner identity comes from the native account context, including the existing synthetic Partner mapping. Existing callers that omit the snapshot retain their usual option and runtime resolution behavior.
+
+### Current grant and policy inspection — 2026-11-12
+
+`inspect_learning_access(user)` samples an ordinary principal's native account and grant under one nonblocking acquisition of the native control arbiter. A current, enabled record must match the installed username, UID and role. `inspect_grant(user_id)` checks the lexical grant location and uses the native parser and validation rules without creating directories, repairing files or taking a writable grant lock. An absent grant supplies an empty shared assignment. A learner preset supplies its native fallback policy when the sampled grant lacks an explicit policy.
+
+The scope check releases the arbiter before reading model rows or voice credentials. Both `allowed_llm_options` and `redacted_model_access` receive the sampled `grant=` with the detached catalog. Contention or unverifiable state withholds access. Personal rows additionally require a plain catalog file under the owner's lexical root that agrees with the cached account service and the catalog instance actually opened. The sampling guarantee covers participating native writers in the same process.

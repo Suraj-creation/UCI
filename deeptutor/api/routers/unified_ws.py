@@ -44,12 +44,47 @@ def _clean_answers(value: Any) -> list[dict[str, Any]] | None:
 @router.websocket("/ws")
 async def unified_websocket(ws: WebSocket) -> None:
     from deeptutor.api.routers.auth import ws_auth_failed, ws_require_auth
-    from deeptutor.app.container import get_application_container
     from deeptutor.multi_user.context import reset_current_user
 
     user_token = await ws_require_auth(ws)
     if user_token is ws_auth_failed:
         return
+
+    try:
+        query = getattr(ws, "query_params", {})
+        guarded = "expected_principal" in query or "expected_workspace" in query
+        expected_workspace = None
+        if guarded:
+            from deeptutor.api.routers import auth
+            from deeptutor.multi_user.context import get_current_user_or_none
+            from deeptutor.services.workspace.context import get_workspace_scope
+
+            user = get_current_user_or_none()
+            scope = get_workspace_scope()
+            actual_principal = (
+                ("user:" + user.id if auth.AUTH_ENABLED else "single-user") if user else None
+            )
+            fields = ("dt_workspace", "expected_principal", "expected_workspace")
+            if (
+                any(len(query.getlist(name)) != 1 or len(query[name]) > 256 for name in fields)
+                or not query["expected_principal"]
+                or query["expected_principal"] != actual_principal
+                or query["dt_workspace"] != query["dt_workspace"].strip()
+                or scope is None
+                or scope.archived
+                or query["expected_workspace"] != scope.workspace_id
+            ):
+                await ws.close(code=1008)
+                return
+            expected_workspace = scope.workspace_id
+        await _serve_connection(ws, expected_workspace)
+    finally:
+        if user_token is not None:
+            reset_current_user(user_token)
+
+
+async def _serve_connection(ws: WebSocket, expected_workspace: str | None) -> None:
+    from deeptutor.app.container import get_application_container
 
     await ws.accept()
     closed = False
@@ -238,6 +273,18 @@ async def unified_websocket(ws: WebSocket) -> None:
             msg_type = msg.get("type")
 
             if msg_type in {"message", "start_turn"}:
+                if (
+                    expected_workspace is not None
+                    and "workspace_id" in msg
+                    and (msg["workspace_id"] or "") != expected_workspace
+                ):
+                    await send_error(
+                        "Conversation workspace changed.",
+                        error_code="start_turn_rejected",
+                        session_id=str(msg.get("session_id") or ""),
+                        terminal=True,
+                    )
+                    continue
                 try:
                     _, turn = await turns.start_turn(
                         {
@@ -442,5 +489,3 @@ async def unified_websocket(ws: WebSocket) -> None:
         closed = True
         for key in list(subscription_tasks):
             await stop_subscription(key)
-        if user_token is not None:
-            reset_current_user(user_token)

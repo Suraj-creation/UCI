@@ -8,6 +8,7 @@ import { Cpu, Loader2, Plug, Plus, Trash2, X } from "lucide-react";
 
 import { agentGlyph } from "@/components/agents/agent-icons";
 import SpaceSectionHeader from "@/components/space/SpaceSectionHeader";
+import { InlineAlert } from "@/shared/ui";
 import {
   connectSubagent,
   detectSubagents,
@@ -72,6 +73,9 @@ export default function ConnectedAgents() {
     [backends],
   );
   const canConnect = available.length > 0;
+  const sharedServer = backends.some(
+    (backend) => backend.blocked_reason === "shared_server",
+  );
 
   const handleDisconnect = useCallback(
     async (name: string) => {
@@ -99,7 +103,10 @@ export default function ConnectedAgents() {
     <section className="space-y-4">
       <SpaceSectionHeader
         title={tr({ zh: "连接的智能体", en: "Connected agents" })}
-        description={tr({
+        description={sharedServer ? tr({
+          zh: "连接已配置的远程 Hermes 网关，即可在对话中向它提问并查看运行过程。",
+          en: "Connect a configured remote Hermes gateway to consult it in chat and see its run live.",
+        }) : tr({
           zh: "把本机智能体或已配置的远程 Hermes 网关接进来，在对话中选中后直接向它提问——运行过程会实时展示。",
           en: "Bring in a supported local agent or a configured remote Hermes gateway. Select it in chat to consult it directly and see its run live.",
         })}
@@ -117,29 +124,50 @@ export default function ConnectedAgents() {
         }
       />
 
-      {loading ? (
+      {!loading && sharedServer && (
+        <InlineAlert title={tr({
+          zh: "共享服务器上无法使用本机智能体。",
+          en: "Not available on a shared server.",
+        })}>
+          {tr({
+            zh: "仍然可以查看和断开现有的本机连接。",
+            en: "You can still view and disconnect existing local connections.",
+          })}
+        </InlineAlert>
+      )}
+
+      {loading && (
         <div className="flex items-center gap-2 px-1 text-[12px] text-[var(--muted-foreground)]">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           {tr({ zh: "检测可用智能体…", en: "Detecting available agents…" })}
         </div>
-      ) : !canConnect ? (
+      )}
+      {!loading && connections.length === 0 && !canConnect && !sharedServer && (
         <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--card)]/40 px-4 py-5 text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
           {tr({
             zh: "未检测到可用的本机智能体或已配置的远程 Hermes 网关。安装并登录受支持的 CLI 或配置远程网关，即可连接。",
             en: "No supported local agent or configured remote Hermes gateway is available. Set up a local CLI or configure the gateway to connect one.",
           })}
         </div>
-      ) : connections.length === 0 ? (
+      )}
+      {!loading && connections.length === 0 && canConnect && (
         <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--card)]/40 px-4 py-5 text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
-          {tr({
+          {sharedServer ? tr({
+            zh: "尚未连接远程智能体。点击「连接智能体」接入远程网关。",
+            en: "No remote agents connected yet. Choose “Connect agent” to add a gateway.",
+          }) : tr({
             zh: "尚未连接任何智能体。点击「连接智能体」接入本机智能体或远程 Hermes 网关。",
             en: "No agents connected yet. Click “Connect agent” to add a local agent or remote Hermes gateway.",
           })}
         </div>
-      ) : (
+      )}
+      {!loading && connections.length > 0 && (
         <div className={pageGridClass(2)}>
           {connections.map((conn) => {
             const Glyph = agentGlyph(conn.agent_kind);
+            const blocked = backends.some(
+              (backend) => backend.kind === conn.agent_kind && backend.blocked_reason === "shared_server",
+            );
             return (
               <div
                 key={conn.name}
@@ -160,6 +188,11 @@ export default function ConnectedAgents() {
                     {backendLabel(conn.agent_kind)}
                     {conn.cwd ? ` · ${conn.cwd}` : ""}
                   </div>
+                  {blocked && (
+                    <p className="text-[11.5px] text-muted-foreground">
+                      {tr({ zh: "本机运行已停用", en: "Local execution unavailable" })}
+                    </p>
+                  )}
                 </div>
                 <Tooltip label={tr({ zh: "断开", en: "Disconnect" })} side="top">
                   <button

@@ -50,19 +50,17 @@ import {
   mergeGeneratedFiles,
 } from "@/components/common/InlineFileCard";
 import Tooltip from "@/shared/ui/Tooltip";
-import type {
-  MessageAttachment,
-  MessageRequestSnapshot,
+import {
+  buildChatVisiblePath,
+  type MessageAttachment,
+  type MessageRequestSnapshot,
 } from "@/features/chat/ChatStateAdapter";
-import { apiFetch, apiUrl } from "@/lib/api";
+import { useSpeechPlayback } from "@/hooks/useSpeechPlayback";
+import { apiUrl } from "@/lib/api";
 import { notify } from "@/lib/notifications";
 import { docIconFor } from "@/lib/doc-attachments";
 import { useVoiceAutoplay } from "@/hooks/useVoiceAutoplay";
-import { speechPlayback, type SpeechLease } from "@/lib/speech-playback";
-import {
-  SPEECH_PLAYBACK_FAILURE_MESSAGE,
-  SPEECH_TIMEOUT_MESSAGE,
-} from "@/lib/voice-settings";
+import { speechPlayback } from "@/lib/speech-playback";
 import { extractMathAnimatorResult } from "@/lib/math-animator-types";
 import {
   extractQuizQuestions,
@@ -73,8 +71,8 @@ import { extractVisualizeResult } from "@/lib/visualize-types";
 import type { StreamEvent } from "@/features/chat/model/protocol";
 import { hasVisibleMarkdownContent } from "@/lib/markdown-display";
 import type { SelectedBookReference } from "@/lib/book-references";
-import { buildVisiblePath, type SiblingInfo } from "@/lib/message-branches";
-import { turnAnchorKey } from "@/lib/chat-outline";
+import type { SiblingInfo } from "@/lib/message-branches";
+import { getModeBadgeLabel, turnAnchorKey } from "@/lib/chat-outline";
 import { readingPassageHref } from "@/lib/reading-citations";
 import { shouldSubmitOnEnter } from "@/lib/composer-keyboard";
 import { useImeComposing } from "@/lib/use-ime-composing";
@@ -176,6 +174,8 @@ const VisualizationViewer = dynamic(
 
 
 interface ChatMessageItem {
+  suppressAutoplay?: true;
+  recoveryDisplayAfter?: number | null;
   id?: number;
   role: "user" | "assistant" | "system";
   content: string;
@@ -203,26 +203,6 @@ interface NotebookReferenceGroup {
   count: number;
 }
 
-const MODE_BADGE_LABELS: Record<string, string> = {
-  chat: "Chat",
-  ask_questions: "Ask Questions",
-  deep_solve: "Deep Solve",
-  deep_question: "Quiz Generation",
-  deep_research: "Deep Research",
-  math_animator: "Math Animator",
-  visualize: "Visualize",
-  mastery_path: "Mastery Path",
-  immersive_reading: "Immersive Reading",
-};
-
-// Returns the i18n key (and a sensible fallback) for the capability badge
-// shown above the user's message. Callers must run `t(...)` on the result.
-// Exported so the turn navigator's hover card labels a turn with exactly
-// the same wording the bubble carries.
-//
-// A capability with no entry is title-cased rather than printed raw: an
-// unlisted mode used to surface its internal id ("immersive_reading") in the
-// conversation, which reads as a bug to everyone who sees it.
 /**
  * What a run of working-out actually contains, for the memo below.
  *
@@ -500,16 +480,7 @@ function countProcessToolCalls(segments: MessageSegment[]): number {
   return toolCalls;
 }
 
-export function getModeBadgeLabel(capability?: string | null): string {
-  if (!capability) return MODE_BADGE_LABELS.chat;
-  const known = MODE_BADGE_LABELS[capability];
-  if (known) return known;
-  return capability
-    .split("_")
-    .filter(Boolean)
-    .map((word) => word[0].toUpperCase() + word.slice(1))
-    .join(" ");
-}
+export { getModeBadgeLabel };
 
 function imageSrcForAttachment(attachment: MessageAttachment): string | null {
   if (attachment.url) {
@@ -1416,21 +1387,6 @@ export function CopyActionButton({
 
 // Speaker button: synthesizes this one reply and plays it. Auto-play of later
 // replies is a Settings preference (`autoPlayFresh`), not a first-click prompt.
-
-async function ttsErrorMessage(resp: Response): Promise<string> {
-  try {
-    const body = (await resp.json()) as { detail?: unknown };
-    if (typeof body.detail === "string" && body.detail.trim()) return body.detail;
-    if (Array.isArray(body.detail)) {
-      const first = body.detail[0] as { msg?: string } | undefined;
-      if (typeof first?.msg === "string" && first.msg.trim()) return first.msg;
-    }
-  } catch {
-    /* non-JSON error body */
-  }
-  return "";
-}
-
 export function PlayAudioButton({
   content,
   conversationKey,
@@ -1442,67 +1398,16 @@ export function PlayAudioButton({
 }) {
   const { t } = useTranslation();
   const { autoplayEnabled } = useVoiceAutoplay(conversationKey);
-  const [state, setState] = useState<"idle" | "loading" | "playing">("idle");
-  const leaseRef = useRef<SpeechLease | null>(null);
-  const genRef = useRef(0);
+  const reportPlaybackError = useCallback(
+    (message: string) => notify(t(message), { tone: "error" }),
+    [t],
+  );
+  const { state, play, stop } = useSpeechPlayback({
+    content,
+    onError: reportPlaybackError,
+  });
   const autoPlayedRef = useRef(false);
-  const playbackOwnerRef = useRef<object>({});
   const teaching = useSyncExternalStore(speechPlayback.subscribe, speechPlayback.isTeaching, () => false);
-
-  const cleanup = useCallback(() => {
-    const current = leaseRef.current;
-    leaseRef.current = null;
-    current?.stop();
-  }, []);
-
-  const stop = useCallback(() => {
-    genRef.current += 1;
-    cleanup();
-    setState("idle");
-  }, [cleanup]);
-
-  const play = useCallback(async () => {
-    const gen = ++genRef.current;
-    const lease = speechPlayback.claim(playbackOwnerRef.current, "ordinary", {
-      onStarted: () => { if (gen === genRef.current) setState("playing"); },
-      onEnded: () => { if (gen === genRef.current) { leaseRef.current = null; setState("idle"); } },
-      onStopped: () => { if (gen === genRef.current) { genRef.current++; leaseRef.current = null; setState("idle"); } },
-      onError: () => { if (gen === genRef.current) { notify(t(SPEECH_PLAYBACK_FAILURE_MESSAGE), { tone: "error" }); stop(); } },
-    });
-    if (!lease) return;
-    leaseRef.current = lease;
-    setState("loading");
-    try {
-      const resp = await apiFetch(apiUrl("/api/voice/tts"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: content }),
-        signal: lease.signal,
-      });
-      if (gen !== genRef.current || lease.signal.aborted) return;
-      if (!resp.ok) {
-        const detail = await ttsErrorMessage(resp);
-        if (gen !== genRef.current) return;
-        notify(
-          t(detail || (resp.status === 504 ? SPEECH_TIMEOUT_MESSAGE : SPEECH_PLAYBACK_FAILURE_MESSAGE)),
-          { tone: "error" },
-        );
-        stop();
-        return;
-      }
-      const blob = await resp.blob();
-      if (gen !== genRef.current || lease.signal.aborted) return;
-      await lease.play(blob);
-    } catch (err) {
-      if (gen !== genRef.current) return;
-      if (err instanceof Error && err.name === "AbortError") return;
-      notify(t(SPEECH_PLAYBACK_FAILURE_MESSAGE), {
-        tone: "error",
-      });
-      stop();
-    }
-  }, [content, stop, t]);
-
   const handleClick = useCallback(() => {
     if (state === "playing" || state === "loading") {
       stop();
@@ -1521,11 +1426,6 @@ export function PlayAudioButton({
     const id = window.setTimeout(() => void play(), 0);
     return () => window.clearTimeout(id);
   }, [autoPlayFresh, autoplayEnabled, content, play, teaching]);
-
-  useEffect(() => () => {
-    genRef.current += 1;
-    cleanup();
-  }, [cleanup]);
 
   return (
     <div className="relative inline-flex">
@@ -2059,6 +1959,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   language,
   onCopyAssistantMessage,
   onRegenerateMessage,
+  onPrepareReview,
   canResendLastTurn = false,
   onResendLastTurn,
   onConfirmOutline,
@@ -2094,6 +1995,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   language?: string;
   onCopyAssistantMessage: CopyHandler;
   onRegenerateMessage: () => void;
+  onPrepareReview?: (messageId: number) => void;
   allowSourceChanges?: boolean;
   /** True when the last turn failed (not cancelled) and streaming has
    *  stopped. Drives the Resend affordance on the trailing assistant. */
@@ -2174,7 +2076,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   // UI shows exactly one continuous thread, with arrow nav exposed on the
   // user message where branching diverges.
   const { messages: visibleMessages, siblingsByMessageId } = useMemo(
-    () => buildVisiblePath(messages, selectedBranches),
+    () => buildChatVisiblePath(messages, selectedBranches),
     [messages, selectedBranches],
   );
 
@@ -2325,7 +2227,7 @@ export const ChatMessageList = memo(function ChatMessageList({
             pairedUserMessage: null as ChatMessageItem | null,
           };
         }
-        const pairedUserMessage =
+        const pairedUserMessage = effectiveMsg.recoveryDisplayAfter !== undefined ? null :
           [...visibleMessages.slice(0, originalIndex)]
             .reverse()
             .find((previous) => previous.role === "user") ?? null;
@@ -2603,7 +2505,7 @@ export const ChatMessageList = memo(function ChatMessageList({
                         content={msg.content}
                         conversationKey={sessionId ?? undefined}
                         autoPlayFresh={
-                          isLastAssistant && freshlyCompletedIndex === i
+                          !msg.suppressAutoplay && isLastAssistant && freshlyCompletedIndex === i
                         }
                       />
                     )}
@@ -2613,6 +2515,13 @@ export const ChatMessageList = memo(function ChatMessageList({
                         label={t("Regenerate")}
                         onClick={() => onRegenerateMessage()}
                       />
+                    )}
+                    {onPrepareReview && showActions && !terminalError && !stopped && typeof msg.id === "number" &&
+                      Number.isSafeInteger(msg.id) && msg.id > 0 && (
+                        <button type="button" onClick={() => onPrepareReview(msg.id!)}
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          {t("studyReview.replyPicker")}
+                        </button>
                     )}
                     {showResend && (
                       <RoughActionButton

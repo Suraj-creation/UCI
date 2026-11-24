@@ -15,7 +15,7 @@
 import type { MasteryTopicLabel } from "@/lib/learning-api";
 import { masteryPathIdOf, readingWorkspaceIdOf } from "@/lib/mastery-session";
 import type { ReadingCollectionLabel } from "@/lib/reading-workspace-api";
-import type { SessionSummary } from "@/lib/session-api";
+import { sessionWorkspaceId, type SessionSummary } from "@/lib/session-api";
 
 /** Which surface an archived conversation was held in. */
 export type ArchiveKind = "chat" | "mastery" | "reading";
@@ -41,6 +41,16 @@ export interface ArchiveInput {
   sessions: readonly SessionSummary[];
   masteryTopics?: readonly MasteryTopicLabel[];
   readingCollections?: readonly ReadingCollectionLabel[];
+}
+
+/**
+ * One archived row. A session ID is unique only inside its workspace, so two
+ * archived conversations can share one; the workspace keeps them apart.
+ */
+export function archivedRowKey(
+  session: Pick<SessionSummary, "session_id" | "content_workspace_id" | "preferences">,
+): string {
+  return JSON.stringify([sessionWorkspaceId(session), session.session_id]);
 }
 
 /** Newest first, the same order every other conversation list uses. */
@@ -69,17 +79,24 @@ export function collectArchivedConversations({
       collection,
     ]),
   );
-  const archivedIds = new Set(
+  const archivedRows = new Set(
     sessions
       .filter((session) => session.preferences?.archived)
-      .map((session) => session.session_id),
+      .map(archivedRowKey),
   );
 
   const buckets: ArchiveBuckets = { chat: [], mastery: [], reading: [] };
   for (const session of sessions) {
     if (!session.preferences?.archived) continue;
     const parentId = String(session.preferences?.parent_session_id || "");
-    if (parentId && archivedIds.has(parentId)) continue;
+    // A thread and its parent live in the same workspace.
+    if (
+      parentId &&
+      archivedRows.has(
+        archivedRowKey({ ...session, session_id: parentId }),
+      )
+    )
+      continue;
 
     const topicId = masteryPathIdOf(session);
     if (topicId) {

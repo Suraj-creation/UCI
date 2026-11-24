@@ -198,20 +198,39 @@ class CodexCredentialStore:
             rejected = state.get("rejected_generation")
             return type(rejected) is int and rejected == generation == state["generation"]
 
+    def _read_credentials_unlocked(self, generation: int) -> CodexCredentials | None:
+        payload = self._read_json(
+            self.credentials_path,
+            code="credential_corrupt",
+            message="Stored Codex credentials are invalid.",
+        )
+        if payload is None:
+            return None
+        credentials = CodexCredentials.from_dict(payload)
+        return credentials if credentials.generation == generation else None
+
     def load_credentials(self) -> CodexCredentials | None:
         with self._locked():
-            state_generation = int(self._read_state_unlocked()["generation"])
-            payload = self._read_json(
-                self.credentials_path,
-                code="credential_corrupt",
-                message="Stored Codex credentials are invalid.",
-            )
-            if payload is None:
-                return None
-            credentials = CodexCredentials.from_dict(payload)
-            if credentials.generation != state_generation:
-                return None
-            return credentials
+            return self._read_credentials_unlocked(int(self._read_state_unlocked()["generation"]))
+
+    def inspect_store_exists(self) -> bool:
+        """Reject redirected ancestry even when the leaf (or its link target) is absent."""
+        for parent in reversed(self.root.parents):
+            _assert_safe_directory(parent)
+        _assert_safe_directory(self.root)
+        return self.root.is_dir()
+
+    def inspect_current_account_id(self) -> str | None:
+        """Sample the account binding without taking the creating credential lock."""
+        if not self.inspect_store_exists():
+            return None
+        generation = int(self._read_state_unlocked()["generation"])
+        credentials = self._read_credentials_unlocked(generation)
+        # Writers replace state before credentials on rotation and before removal
+        # on logout. A revocation observed across the read invalidates the sample.
+        if credentials is None or self._read_state_unlocked()["generation"] != generation:
+            return None
+        return credentials.account_id
 
     def commit_credentials(
         self,

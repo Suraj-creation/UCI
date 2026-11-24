@@ -1,0 +1,655 @@
+{
+  "date": "2026-11-04T02:34:06.667701+05:30",
+  "kind": "local documentation validation and focused author self-review only",
+  "command": [
+    "python",
+    "-X",
+    "utf8",
+    "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-step3-corrective-x1ysvtd6\\validate_documents.py"
+  ],
+  "checker_sha256": "998843e8206a54d1b249dcd3c0e44f28eeae0a6590262c1cd8e05be539df3f32",
+  "baseline_capture": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-step3-corrective-x1ysvtd6\\baseline.json",
+  "results": [
+    {
+      "check": "same work branch and HEAD; no commit/history rewrite",
+      "result": "pass",
+      "detail": {
+        "head": "410c82902c9a7fd5cb5b8da32de0bae2af4b6d51",
+        "branch": "work"
+      }
+    },
+    {
+      "check": "staged work unchanged",
+      "result": "pass",
+      "detail": "No staged changes before or after; nothing staged by this pass."
+    },
+    {
+      "check": "only seven authorized existing documentation files changed",
+      "result": "pass",
+      "detail": [
+        "spec/egm/persistent-personal-agent/README.md",
+        "spec/egm/persistent-personal-agent/acceptance_plan.md",
+        "spec/egm/persistent-personal-agent/concepts_brief.md",
+        "spec/egm/persistent-personal-agent/execution_and_security.md",
+        "spec/egm/persistent-personal-agent/requirements_traceability.md",
+        "spec/egm/persistent-personal-agent/workflow_state.md",
+        "spec/egm/persistent-personal-agent/working_hypothesis.md"
+      ]
+    },
+    {
+      "check": "tracked whitespace",
+      "result": "pass",
+      "detail": ""
+    },
+    {
+      "check": "local branch heads preserved",
+      "result": "pass",
+      "detail": "refs/heads/Excalidraw 7b413ca82359a2b27500af8f63036f08ee030f47\nrefs/heads/explainer d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/feat/explorable-lessons-pr0-pr1 bcb8d7236da64d21aa65c1e60f6b303a1ec68913\nrefs/heads/main d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/openui 7b413ca82359a2b27500af8f63036f08ee030f47\nrefs/heads/teaching-environment d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/work 410c82902c9a7fd5cb5b8da32de0bae2af4b6d51"
+    },
+    {
+      "check": "worktree inventory preserved",
+      "result": "pass",
+      "detail": "worktree C:/Users/Govin/Desktop/deeptutor/DeepTutor\nHEAD d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nbranch refs/heads/teaching-environment\n\nworktree C:/Users/Govin/Desktop/deeptutor/DeepTutor-work\nHEAD 410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\nbranch refs/heads/work"
+    },
+    {
+      "check": "untracked scope preserved",
+      "result": "pass",
+      "detail": [
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md",
+        "spec/egm/recovery/local_continuation_2026-11-03.md",
+        "spec/egm/recovery/local_continuation_2026-11-03_validation.json",
+        "spec/egm/recovery/recovery_attempt_2_2026-11-03.md",
+        "spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json"
+      ]
+    },
+    {
+      "check": "all protected existing spec files byte-identical",
+      "result": "pass",
+      "detail": {
+        "files": 265,
+        "changed_or_missing": []
+      }
+    },
+    {
+      "check": "direct repository-byte comparison: u2_workload_decision.md",
+      "result": "pass",
+      "detail": {
+        "bytes": 9604,
+        "sha256": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d"
+      }
+    },
+    {
+      "check": "direct repository-byte comparison: source_study.md",
+      "result": "pass",
+      "detail": {
+        "bytes": 11014,
+        "sha256": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d"
+      }
+    },
+    {
+      "check": "original frozen input preserved: review_requirements.md",
+      "result": "pass",
+      "detail": "3c01f1243e2d659df24e0647b66a3bc0590bc5f9439ae55261a454ab24ac7e09"
+    },
+    {
+      "check": "original frozen input preserved: input_manifest.json",
+      "result": "pass",
+      "detail": "b4d3609f45e710c867f9a82ca925238e373892c8e8caa461b6f4db9663ac6388"
+    },
+    {
+      "check": "original frozen input preserved: acceptance_plan.md",
+      "result": "pass",
+      "detail": "72f26c85c86288a3e9e5903ded0c696dbb4ffa16288bb81e061588a3d983594f"
+    },
+    {
+      "check": "original frozen input preserved: concepts_brief.md",
+      "result": "pass",
+      "detail": "5e7fa0408236229fca7e22f7dad5db7a11fa3e16d9e2fcd63fad487abc990efa"
+    },
+    {
+      "check": "original frozen input preserved: execution_and_security.md",
+      "result": "pass",
+      "detail": "4ccff1b8fe735c243adfacacf23e56fe515304d73d7cab7af9dde3239b7dffb5"
+    },
+    {
+      "check": "original frozen input preserved: README.md",
+      "result": "pass",
+      "detail": "2151879c9036c9b4f9dd9dffece6dd107a66d3212956a45ec2431b8fb9cabc39"
+    },
+    {
+      "check": "original frozen input preserved: requirements_traceability.md",
+      "result": "pass",
+      "detail": "665b5b9ac7859dd6be61fe678a18fd41bc538778aa12a81087b77c3dbc8659f4"
+    },
+    {
+      "check": "original frozen input preserved: source_study.md",
+      "result": "pass",
+      "detail": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d"
+    },
+    {
+      "check": "original frozen input preserved: u2_workload_decision.md",
+      "result": "pass",
+      "detail": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d"
+    },
+    {
+      "check": "original frozen input preserved: workflow_state.md",
+      "result": "pass",
+      "detail": "98a2c46f0f2dec0c2b833c2809a871936b8f0c8e6f8038b82207f2575bb22254"
+    },
+    {
+      "check": "original frozen input preserved: working_hypothesis.md",
+      "result": "pass",
+      "detail": "b7bd302a445f76428bccce8930fa4bccb421092f233db1dea80be32c07706d91"
+    },
+    {
+      "check": "exact original frozen/archive bytes",
+      "result": "pass",
+      "detail": "13 members: original manifest, criteria, nine candidates and two outputs; no reconstructed records."
+    },
+    {
+      "check": "prior owner-approved brief still retained in Git",
+      "result": "pass",
+      "detail": "44ade9029745456288caf520554370363ed189086795a773eb6867589cf303db"
+    },
+    {
+      "check": "unaffected approved sections exact bytes",
+      "result": "pass",
+      "detail": [
+        {
+          "file": "concepts_brief.md",
+          "heading": "## Overview",
+          "before_sha256": "6c675c83ae94c449b9c4403a4a40f0dacff7f3c02ed2c5b59462246d8fa4ae3e",
+          "after_sha256": "6c675c83ae94c449b9c4403a4a40f0dacff7f3c02ed2c5b59462246d8fa4ae3e",
+          "byte_identical": true
+        },
+        {
+          "file": "concepts_brief.md",
+          "heading": "### What the existing product supplies",
+          "before_sha256": "8ba28219319d9d80749c70ccf7af3f26acd0be77a9121f5161c7c9a2774071a6",
+          "after_sha256": "8ba28219319d9d80749c70ccf7af3f26acd0be77a9121f5161c7c9a2774071a6",
+          "byte_identical": true
+        },
+        {
+          "file": "concepts_brief.md",
+          "heading": "### The user journey",
+          "before_sha256": "fc0c0ded12570b42c826ccb352abd5e01b6caae6742a6a5a2326d0cab3c2ec96",
+          "after_sha256": "fc0c0ded12570b42c826ccb352abd5e01b6caae6742a6a5a2326d0cab3c2ec96",
+          "byte_identical": true
+        },
+        {
+          "file": "concepts_brief.md",
+          "heading": "### Concepts with separate lifetimes",
+          "before_sha256": "163bc0b3a78069ee2804fcc809244fb8fdf115ce81929993aae93c12a529afa8",
+          "after_sha256": "163bc0b3a78069ee2804fcc809244fb8fdf115ce81929993aae93c12a529afa8",
+          "byte_identical": true
+        },
+        {
+          "file": "concepts_brief.md",
+          "heading": "### Persistence, recovery and availability",
+          "before_sha256": "056cf9cde240c0dee3bf87b318b773aba8614432a486adc4f77c79c57d9103d9",
+          "after_sha256": "056cf9cde240c0dee3bf87b318b773aba8614432a486adc4f77c79c57d9103d9",
+          "byte_identical": true
+        },
+        {
+          "file": "concepts_brief.md",
+          "heading": "### Capability-based execution and specialist autonomy",
+          "before_sha256": "a13a07fdd9345c6efe6f005401564b3831d3c011d0d5a48a90d60fcc3a51e1d4",
+          "after_sha256": "a13a07fdd9345c6efe6f005401564b3831d3c011d0d5a48a90d60fcc3a51e1d4",
+          "byte_identical": true
+        },
+        {
+          "file": "concepts_brief.md",
+          "heading": "### Governed proactive intelligence",
+          "before_sha256": "2f2256f4824513333bb8f0c48e7fe01efe30c55b2045ea134121b731c24a3335",
+          "after_sha256": "2f2256f4824513333bb8f0c48e7fe01efe30c55b2045ea134121b731c24a3335",
+          "byte_identical": true
+        },
+        {
+          "file": "concepts_brief.md",
+          "heading": "## Goals vs. Non-Goals",
+          "before_sha256": "90cb5b7d6bba71d8e448a9421078d725ec7eda8f1847cb0efe2233493d5a2aa2",
+          "after_sha256": "90cb5b7d6bba71d8e448a9421078d725ec7eda8f1847cb0efe2233493d5a2aa2",
+          "byte_identical": true
+        },
+        {
+          "file": "execution_and_security.md",
+          "heading": "## Effects and exact-action approval",
+          "before_sha256": "925551762bbdc87ab1c1b0463d66b2fdf42cfb50c05ade633e9420b654b16e7d",
+          "after_sha256": "925551762bbdc87ab1c1b0463d66b2fdf42cfb50c05ade633e9420b654b16e7d",
+          "byte_identical": true
+        },
+        {
+          "file": "execution_and_security.md",
+          "heading": "## Budget and bounded delegation",
+          "before_sha256": "31e16422d87f3d15f7e8d064fd091d8a200610e6b443597a5e5684403e0ab9c6",
+          "after_sha256": "31e16422d87f3d15f7e8d064fd091d8a200610e6b443597a5e5684403e0ab9c6",
+          "byte_identical": true
+        },
+        {
+          "file": "execution_and_security.md",
+          "heading": "## Capability-based execution selection",
+          "before_sha256": "72477efff7434d34139251b2c77f7b9a42110f59872a82f497a4e2df9728d215",
+          "after_sha256": "72477efff7434d34139251b2c77f7b9a42110f59872a82f497a4e2df9728d215",
+          "byte_identical": true
+        },
+        {
+          "file": "execution_and_security.md",
+          "heading": "## Evidence, artifacts and delivery",
+          "before_sha256": "3a65784b0bf2d339797c6a4ba2cea0108b2f5abb0fc03ad3b39d45f24c0265f1",
+          "after_sha256": "3a65784b0bf2d339797c6a4ba2cea0108b2f5abb0fc03ad3b39d45f24c0265f1",
+          "byte_identical": true
+        },
+        {
+          "file": "execution_and_security.md",
+          "heading": "## Identity, computer and memory boundaries",
+          "before_sha256": "f964228798108f786070c0846636168ed5365afd6285a1c32d002c964cff4837",
+          "after_sha256": "f964228798108f786070c0846636168ed5365afd6285a1c32d002c964cff4837",
+          "byte_identical": true
+        },
+        {
+          "file": "execution_and_security.md",
+          "heading": "## Proactive admission, occurrences and attention",
+          "before_sha256": "1118c97ee5444889bf0605aeda79ca417aee82f0c688734cc0e8c010e87cc43d",
+          "after_sha256": "1118c97ee5444889bf0605aeda79ca417aee82f0c688734cc0e8c010e87cc43d",
+          "byte_identical": true
+        },
+        {
+          "file": "execution_and_security.md",
+          "heading": "## Persistence, recovery and execution-host availability",
+          "before_sha256": "e607a5a6d7b55bd6e6220a519b4a45e18c8f888a40dee37807fee88d27cc850d",
+          "after_sha256": "e607a5a6d7b55bd6e6220a519b4a45e18c8f888a40dee37807fee88d27cc850d",
+          "byte_identical": true
+        },
+        {
+          "file": "execution_and_security.md",
+          "heading": "## Regression and rollout requirements",
+          "before_sha256": "4ff9c5d98af4d3c07334a4c5f6a300240adfd3c22d12cffd218740fcd96b0017",
+          "after_sha256": "4ff9c5d98af4d3c07334a4c5f6a300240adfd3c22d12cffd218740fcd96b0017",
+          "byte_identical": true
+        },
+        {
+          "file": "acceptance_plan.md",
+          "heading": "## A: research and verified delivery",
+          "before_sha256": "89ae023b7a85d131dec86cba6d4544bb189b185019d66be8eccd7e9d51ec8618",
+          "after_sha256": "89ae023b7a85d131dec86cba6d4544bb189b185019d66be8eccd7e9d51ec8618",
+          "byte_identical": true
+        },
+        {
+          "file": "acceptance_plan.md",
+          "heading": "## C: actual isolated computer and human control",
+          "before_sha256": "313050aa0bbfd31691c9890ec6a4a3d915b6681ea481a34371c932ab8d4e994a",
+          "after_sha256": "313050aa0bbfd31691c9890ec6a4a3d915b6681ea481a34371c932ab8d4e994a",
+          "byte_identical": true
+        },
+        {
+          "file": "acceptance_plan.md",
+          "heading": "## D: exact-action approval",
+          "before_sha256": "2f480cffe43c6dfb6549dd2aad6d2c1c960694cfbdbab9ac34a5385aed759a63",
+          "after_sha256": "2f480cffe43c6dfb6549dd2aad6d2c1c960694cfbdbab9ac34a5385aed759a63",
+          "byte_identical": true
+        },
+        {
+          "file": "acceptance_plan.md",
+          "heading": "## E: proactive work and notification policy",
+          "before_sha256": "2b485aaa956a2babd898d47f8df5208d34b418abd1b2a6a3b021d951436d3cab",
+          "after_sha256": "2b485aaa956a2babd898d47f8df5208d34b418abd1b2a6a3b021d951436d3cab",
+          "byte_identical": true
+        },
+        {
+          "file": "acceptance_plan.md",
+          "heading": "## F: non-admin cross-user denial",
+          "before_sha256": "bba5780663ab77cdb6e670c0c21e6ef8aea523b841d9bad6a301696b3f55c841",
+          "after_sha256": "bba5780663ab77cdb6e670c0c21e6ef8aea523b841d9bad6a301696b3f55c841",
+          "byte_identical": true
+        },
+        {
+          "file": "acceptance_plan.md",
+          "heading": "## G: authenticated continuity across interfaces",
+          "before_sha256": "d6dfe3fcc3afbadc088609b74ea8d0b51e1f510a878424d2c557bb448c70e1ac",
+          "after_sha256": "d6dfe3fcc3afbadc088609b74ea8d0b51e1f510a878424d2c557bb448c70e1ac",
+          "byte_identical": true
+        },
+        {
+          "file": "acceptance_plan.md",
+          "heading": "## Classification of results",
+          "before_sha256": "16a5de2a50a8bc77c2381cbb276368ddb7e0da48953acc90dc1fe5e737d1172c",
+          "after_sha256": "16a5de2a50a8bc77c2381cbb276368ddb7e0da48953acc90dc1fe5e737d1172c",
+          "byte_identical": true
+        },
+        {
+          "file": "working_hypothesis.md",
+          "heading": "## Counterarguments to test",
+          "before_sha256": "ab2c0b8225fe6c9e56827eca30a0fcc873c8cd24ae2f67d3321811627a0094f0",
+          "after_sha256": "ab2c0b8225fe6c9e56827eca30a0fcc873c8cd24ae2f67d3321811627a0094f0",
+          "byte_identical": true
+        }
+      ]
+    },
+    {
+      "check": "historical workflow narrative retained verbatim",
+      "result": "pass",
+      "detail": "Current corrective notice added before original narrative."
+    },
+    {
+      "check": "original traceability and GF dispositions retained verbatim",
+      "result": "pass",
+      "detail": "Only current LR mapping appended; original capability/REF/pillar/GF rows unchanged."
+    },
+    {
+      "check": "existing LF line endings preserved",
+      "result": "pass",
+      "detail": "No line-ending normalization of protected files or unchanged sections."
+    },
+    {
+      "check": "ten parent states unchanged",
+      "result": "pass",
+      "detail": [
+        "proposed",
+        "accepted",
+        "planning",
+        "running",
+        "waiting",
+        "paused",
+        "completed",
+        "partially_completed",
+        "failed",
+        "cancelled"
+      ]
+    },
+    {
+      "check": "stable running meaning in lifecycle/assurance/details",
+      "result": "pass",
+      "detail": "Text consistency check; not a runtime state-machine proof."
+    },
+    {
+      "check": "CAP obligations retained",
+      "result": "pass",
+      "detail": [
+        "CAP-01",
+        "CAP-02",
+        "CAP-03",
+        "CAP-04",
+        "CAP-05",
+        "CAP-06",
+        "CAP-07",
+        "CAP-08",
+        "CAP-09",
+        "CAP-10"
+      ]
+    },
+    {
+      "check": "GF obligations retained",
+      "result": "pass",
+      "detail": [
+        "GF-01",
+        "GF-02",
+        "GF-03",
+        "GF-04",
+        "GF-05",
+        "GF-06",
+        "GF-07",
+        "GF-08",
+        "GF-09",
+        "GF-10",
+        "GF-11",
+        "GF-12"
+      ]
+    },
+    {
+      "check": "all twenty LOCAL-W obligations retained",
+      "result": "pass",
+      "detail": "U2 exact bytes separately verified; no check status promoted."
+    },
+    {
+      "check": "all A-G and four B-LR subcases specified",
+      "result": "pass",
+      "detail": "All scenarios remain specified, not executed."
+    },
+    {
+      "check": "focused author contract checklist represented",
+      "result": "pass",
+      "detail": "Presence check plus recorded author self-review; does not establish enforcement feasibility."
+    },
+    {
+      "check": "local links and anchors in all changed/current report Markdown",
+      "result": "pass",
+      "detail": {
+        "documents": 10,
+        "local_links_checked": 124,
+        "errors": [],
+        "external_urls_not_fetched": 2
+      }
+    },
+    {
+      "check": "Markdown formatting",
+      "result": "pass",
+      "detail": {
+        "documents": 10,
+        "errors": []
+      }
+    },
+    {
+      "check": "separate checkout unchanged during validation window",
+      "result": "pass",
+      "detail": {
+        "before": {
+          "captured": "after active-document edits; before validation; read-only observation, not task-start evidence",
+          "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+          "head": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+          "branch": "teaching-environment",
+          "index_sha256": "fb75f6ce0c84d1775b4c78fa28f180eb8407fb5a93c61ba5a71fdc09633d6e0a",
+          "status_sha256": "2554f7819810207a2dbf425b6b1be2844ed3dbeeecfd75026d480c11255aca7a"
+        },
+        "after": {
+          "head": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+          "branch": "teaching-environment",
+          "index_sha256": "fb75f6ce0c84d1775b4c78fa28f180eb8407fb5a93c61ba5a71fdc09633d6e0a",
+          "status_sha256": "2554f7819810207a2dbf425b6b1be2844ed3dbeeecfd75026d480c11255aca7a"
+        },
+        "limitation": "Index/status baseline captured after active-document edits; no claim of full task-start byte snapshot. No write command targets this checkout."
+      }
+    }
+  ],
+  "actual_git_commands": [
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "branch",
+        "--show-current"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "work\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--cached",
+        "--name-only"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--name-only"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "spec/egm/persistent-personal-agent/README.md\nspec/egm/persistent-personal-agent/acceptance_plan.md\nspec/egm/persistent-personal-agent/concepts_brief.md\nspec/egm/persistent-personal-agent/execution_and_security.md\nspec/egm/persistent-personal-agent/requirements_traceability.md\nspec/egm/persistent-personal-agent/workflow_state.md\nspec/egm/persistent-personal-agent/working_hypothesis.md\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "for-each-ref",
+        "--format=%(refname) %(objectname)",
+        "refs/heads/"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "refs/heads/Excalidraw 7b413ca82359a2b27500af8f63036f08ee030f47\nrefs/heads/explainer d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/feat/explorable-lessons-pr0-pr1 bcb8d7236da64d21aa65c1e60f6b303a1ec68913\nrefs/heads/main d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/openui 7b413ca82359a2b27500af8f63036f08ee030f47\nrefs/heads/teaching-environment d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/work 410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "worktree",
+        "list",
+        "--porcelain"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "worktree C:/Users/Govin/Desktop/deeptutor/DeepTutor\nHEAD d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nbranch refs/heads/teaching-environment\n\nworktree C:/Users/Govin/Desktop/deeptutor/DeepTutor-work\nHEAD 410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\nbranch refs/heads/work\n\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "status",
+        "--short",
+        "--branch"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "## work...uci/work [ahead 12]\n M spec/egm/persistent-personal-agent/README.md\n M spec/egm/persistent-personal-agent/acceptance_plan.md\n M spec/egm/persistent-personal-agent/concepts_brief.md\n M spec/egm/persistent-personal-agent/execution_and_security.md\n M spec/egm/persistent-personal-agent/requirements_traceability.md\n M spec/egm/persistent-personal-agent/workflow_state.md\n M spec/egm/persistent-personal-agent/working_hypothesis.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "ls-files",
+        "--others",
+        "--exclude-standard"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md\nspec/egm/recovery/local_continuation_2026-11-03.md\nspec/egm/recovery/local_continuation_2026-11-03_validation.json\nspec/egm/recovery/recovery_attempt_2_2026-11-03.md\nspec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "show",
+        "5f8616af0faa0cd411be270742f2790b50ab01e6:spec/egm/persistent-personal-agent/concepts_brief.md"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "# One accountable personal agent inside UCI\n\n* **Author:** Codex\n* **Date:** 2026-11-03\n* **State:** Focused refinement of the direction accepted in principle; EGM brainstorm Step 3; final owner alignment pending\n\n## Overview\n\nUCI should accept an outcome, retain responsibility within its declared persistence boundary, progress the work while qualified execution infrastructure is available, use bounded specialists, and return evidence and useful artifacts when the user returns. A conversation is where the user asks and follows up. Responsibility is the durable record of what the product has agreed to do, across conversations, attempts and supported interfaces.\n\nThe user can see what was accepted, what has happened, the remaining limits, what needs a decision, and why a result is complete or incomplete. Browser disconnection does not cancel the responsibility. A sleeping execution host does stop progress; the product must say so. A failed worker may require safe replacement work, provider reconciliation, or a user decision.\n\nBring together the capabilities requested from OpenDots (specialist coworkers and inspectable work), OpenMuse (outcome ownership and return to results), and OpenDuet (proactive routines, attention and governed computer work). Preserve UCI's learning tools, scoped identity, memory, artifacts and conversations. OpenBot is a possible dependency and execution platform to compare, not a substitute for the three requested sources.\n\nThe selected first evaluation remains: **compare three Python API learning resources and deliver an evidence-backed recommendation and actionable study plan**. This evaluates part of a broader personal agent. It does not make learning-resource comparison the product's only purpose.\n\nThis document is newly written under the owner's instruction to proceed locally without the missing cloud commit. [Workflow state](workflow_state.md) records that decision. Historical evidence remains in the [handoff](../handoff/HANDOFF.md).\n\n### The personal experience and five pillars\n\nAVEN is the user's AI coworker: it should understand an outcome, carry bounded responsibility, and let the user return with \"Where did we get to?\" without reconstructing the work. UCI remains the single responsibility authority. Planning, specialists and execution environments serve that experience; they are not the product's end goal.\n\nThe five guiding pillars are **persistent identity and memory**, **outcome ownership**, **specialist intelligence**, **autonomous execution**, and **trust and human control**. The responsibility record connects relevant user context, agreed work, bounded contributions, actions, evidence and decisions. Memory use remains scoped, correctable and subject to retention/deletion rules; it is not unrestricted monitoring or the task ledger. Future architectural choices must improve these pillars without introducing services merely to mirror the concepts.\n\n## Analysis\n\n### What the existing product supplies\n\nThe [source study](source_study.md) confirms interactive turn admission, scoped conversation stores, event replay, subagent drivers, tools, sandbox choices, task cards, scheduled work and channel adapters. These are reusable seams. Their lifetimes and authority differ: interactive turns use the application service, while Partners and cron have separate execution paths. A task card's `done` value cannot certify an external result.\n\nThe missing product contract is acceptance and ownership of an outcome across those seams. Turn replay does not decide which work remains, reconcile an external write, preserve a whole assignment's attempt history, or verify that a delivered report supports its recommendation. Adding a background loop without those contracts would hide the failure modes behind a progress label.\n\n### The user journey\n\n1. The user requests an outcome in an authenticated surface. The product proposes its deliverables, scope, permitted sources/actions, limits and execution placement. Ambiguous requests remain proposals; ordinary chat and old task cards do not automatically activate work.\n2. Acceptance creates a receipt with one responsibility identity and the agreed version of scope and criteria. Repeated submission with the same request identity returns the same receipt; changed payloads under that identity are rejected. Later scope changes are explicit revisions.\n3. A planner creates only the assignments needed. For U2, one track investigates curriculum and exercises, and another investigates access, cost, accessibility and maintenance. Synthesis compares all three resources, and a separate challenge pass checks decisive claims against the sources.\n4. Each specialist receives a versioned authority envelope from its assignment: permitted capabilities/tools and sources, account/workspace boundaries, time/resource reservations, output contract and delegation restrictions. A specialist definition can be reused; each execution has a distinct attempt. It may act autonomously inside that envelope, but requests additional authority from the parent rather than expanding it. The parent verifies its result before counting it toward the outcome.\n5. Progress names meaningful completed work, the active attempt, remaining work, uncertainty, host availability and the next expected step. A heartbeat alone is never evidence of useful progress. The user can pause, cancel, revise scope, or inspect the evidence.\n6. When an action needs approval, the user sees its exact meaningful payload, target, account, consequence and expiry. Approval is bound to that action version and is checked again against current access. A conversation reply saying \"yes\" without this binding is insufficient.\n7. Restart first reconstructs durable state and reconciles outstanding effects. Completed evidence stays intact. Failed attempts remain visible. Safe replacement uses a new attempt and the same responsibility. Unknown effects block automatic repetition.\n8. Delivery links owner-readable, versioned artifacts and distinguishes produced, mechanically checked, substantively reviewed, and human accepted. A partial safe result is identified as partial; it does not satisfy a missing decisive requirement.\n\n### Concepts with separate lifetimes\n\n| Concept | Why it must exist | What it does not require |\n| --- | --- | --- |\n| Responsibility | Agreed outcome, owner, scope revision, limits and completion criteria outlive a turn | A new microservice |\n| Assignment | Bounded piece of work and expected output | A permanent coworker or computer for every task |\n| Attempt | One concrete execution, with backend/session/turn identity, lease, usage and outcome | A new top-level user task |\n| Effect intent | Exact proposed external action, its approval and reconciliation identity | Treating every thought or progress event as an effect |\n| Artifact and delivery | Immutable result version, verification and audience-specific receipt | Replacing existing storage or conversation systems |\n\nThese are logical records. A compact service and qualified transactional store may own them. Component count follows operational need, rather than the number of nouns.\n\n### Parent responsibility lifecycle\n\nThe following states are conceptual contracts, not a claim about existing UCI code. UCI's responsibility controller is the sole writer of canonical transitions: it enforces authenticated owner decisions or explicitly granted policy, current scope/record versions, worker fencing and the guards below. Specialists report observations and results; they cannot move the parent to completion. Except for explicit scope-revision admission described below, any transition not listed is refused. Budget, permission or safety constraints may narrow execution without asking for broader authority.\n\n| State | Meaning | Permitted next states and authority |\n| --- | --- | --- |\n| `proposed` | Interpreted outcome, not accepted; no execution authority | `accepted` after owner approval or a matching standing admission policy; `cancelled` on authorized withdrawal |\n| `accepted` | Scope, criteria, envelope and durable dispatch eligibility committed; receipt issued | `planning` by the controller; `waiting` if blocked; `paused`/`cancelled` on authorized control |\n| `planning` | Parent prepares or revises bounded assignments inside the accepted scope | `running` when eligible work is claimed; `waiting` if blocked; `paused`/`cancelled`; terminal classification after verification |\n| `running` | At least one assignment has a current authorized execution attempt; useful progress is reported separately | `planning` for bounded replanning; `waiting` when remaining progress is blocked; `paused`/`cancelled`; terminal classification after verification |\n| `waiting` | No eligible forward work can progress; reason and next required event are recorded | `planning`/`running` after the controller validates resolution; `paused`/`cancelled`; terminal classification when the result can be established |\n| `paused` | Deliberate suspension; no new forward dispatch | `planning`/`running`/`waiting` only on authorized resume after revalidation; `cancelled`; no automatic resume merely because a worker restarts |\n| `completed` | All agreed completion predicates for this scope version are satisfied | `accepted` only through explicit owner-approved scope revision; otherwise terminal for this revision |\n| `partially_completed` | A useful verified subset is retained, but decisive requirements remain unmet and current work has ended | Same revision rule; never an alias for successful completion |\n| `failed` | No qualifying useful subset and no permitted path remains to satisfy the outcome under current conditions | Same revision rule; a failed child attempt alone is insufficient |\n| `cancelled` | Authorized owner/controller ended forward work and withdrew unsent delivery | Same revision rule; outstanding operations/receipts remain reconcilable, without silently resuming work |\n\n\"Terminal classification\" means the controller may choose `completed`, `partially_completed` or `failed` only using the completion/closure guards in [the lifecycle contract](execution_and_security.md#parent-lifecycle-and-transition-authority). A still-possible retry or pending decision normally leaves the parent running or waiting; a useful subset with active remaining work is not yet terminal partial completion. Queued dispatch and cancellation acknowledgements belong to assignment/attempt/control records, rather than adding parent services or states.\n\nAcceptance is idempotent by authenticated owner/workspace/request ID and payload. Scope revisions append an immutable `scope_version` with approval, criteria and envelope; an independent `record_version` guards concurrent commands. An owner-approved material change moves an accepted or terminal revision to `accepted`, fences incompatible work and invalidates mismatching approvals. For a paused/cancelled revision, scope approval must also explicitly authorize resume/reopening; otherwise retain it as a proposal without changing the accepted scope or stop state. A worker restart or routine trigger cannot supply that control decision. Revision never rewrites earlier acceptance, result, consumption or uncertain effects. Bounded replanning inside the agreed envelope does not require a new scope revision. Widening scope, budget, sources, accounts or permissions requires the relevant owner authority and grants.\n\nAn assignment has its own queued/active/result-validation/closed status; an attempt records one execution and its succeeded, failed, interrupted, cancelled or unknown outcome. Neither automatically determines the parent state. Before parent completion, UCI verifies the current scope's required artifacts and substantive predicates, validates specialist evidence, resolves forward-execution effects, ensures no outstanding attempt can issue further forward effects, and checks the agreed delivery condition. Optional notifications may remain separate pending/unknown delivery records only when they are not a completion predicate. Partial/failed closure may retain an explicitly unresolved effect under limited reconciliation authority, never permission to restart the goal. Human acceptance is required only if it was an agreed predicate; otherwise it remains a separate, unset decision. Pause/cancel races, late results and recovery retain their history.\n\n### Persistence, recovery and availability\n\n**A. Persistent responsibility/history** preserves accepted scope, plans, attempts, decisions, evidence, artifacts and delivery records across browser closure and qualified storage restarts. **B. Recoverable execution** adds durable dispatch, atomic leases, changing fencing tokens, checkpoints and effect reconciliation so eligible work can resume when infrastructure returns. **C. Continuous execution availability** requires separately provisioned, qualified infrastructure and dependencies. A does not prove B; neither proves C.\n\nBrowser closure ends a view, not accepted work. Application/worker restart reconstructs committed records and reconciles outstanding intents before claiming eligible work; incomplete non-durable computation may be repeated only safely and within budget. Host unavailability prevents progress even when records survive. Host/storage loss beyond qualified persistence requires backup/restore, not an automatic survival promise. An unreachable host cannot reliably write its own outage status: other interfaces show last observed state, last meaningful checkpoint, last contact, freshness and `available`/`unavailable`/`unknown` execution availability, with an explicit impediment to progress. They must not present a stale \"running\" snapshot as confirmed activity.\n\n### Capability-based execution and specialist autonomy\n\nThe planner requests the least powerful qualified capability combination that meets an assignment, within its inherited envelope. API retrieval, connected-service operations, browser interaction, isolated computer sessions, terminal execution and file access are distinct grants; a computer session does not imply all of them. An in-process execution router can perform this selection; it is a logical boundary, not a required new service. Every autonomous mutating dispatch needs an enforced, non-bypassable current-authority check; idempotency, cancellation or documenting weaker guarantees cannot replace it. An adapter that cannot enforce this is not qualified for autonomous mutation. [Capability contracts](execution_and_security.md#capability-based-execution-selection) define isolation, credential/network access, workspace ownership, session expiry, takeover, revocation, recovery and cleanup.\n\nResearch may use read-only APIs/document access; an interactive site may need a browser; a code analysis may need scoped repository files and an isolated terminal. Sending a message needs the named connected account and exact-action approval where policy requires it. If a narrow path fails, the specialist returns evidence and a request to the parent; it cannot silently switch to a more privileged account, browser, shell or platform. Parent approval alone cannot grant an account or permission the owner has not delegated. Results remain untrusted contributions until the parent checks the output contract, evidence and unresolved effects.\n\n### Governed proactive intelligence\n\nScheduled intelligence acts at an authorized time; event-driven intelligence responds to an authenticated, permitted source event; contextual intelligence identifies a bounded next action within an existing authorized responsibility. Each needs a versioned admission policy stating purpose, trigger/source, allowed work, owner/workspace, envelope, limits, expiry, audience and attention rules. Monitoring itself requires authorized sources and budget. A contextual opportunity outside the current outcome becomes a proposal for the user, not an automatically accepted obligation.\n\nA routine occurrence or trigger opportunity is distinct from its execution attempts and from notification delivery. Its stable identity survives redelivery, restart and retries; policy prevents overlap, feedback loops and repeated equivalent contextual work. An occurrence may attach work to an existing responsibility, or admit one under an explicit standing policy; it cannot freely invent a new goal. Failure to deliver a notification retries only delivery, subject to uncertain-effect reconciliation; it does not regenerate completed work. Quiet periods defer ordinary notices, with only expressly authorized urgent exceptions. The owner can inspect why work was triggered, change or revoke policy, pause it, and make consequential decisions. [Proactive contracts](execution_and_security.md#proactive-admission-occurrences-and-attention) set these boundaries.\n\n### Assurance and user control\n\nExecution state, artifact assurance, delivery and human acceptance are separate dimensions. \"Running\" means at least one assignment has a current authorized execution attempt; useful progress and observation freshness are reported separately. If the host cannot be reached, a last-known running state is labelled stale/unknown. \"Waiting\" identifies a decision, dependency or uncertain effect. \"Paused\" prevents new dispatch, but an already issued remote operation may still finish. \"Cancelled\" ends new work and marks unsent delivery withdrawn; it does not undo a completed remote action. Pending results from in-flight actions are recorded and reconciled after cancellation.\n\nFor an artifact, produced means bytes exist; mechanical checks cover integrity, format, access and references; substantive review covers whether the evidence supports the conclusions; human accepted means an explicit owner decision on that version. The product may finish an agreed machine-verifiable outcome without silently claiming human acceptance. A later revision creates a new version and preserves the earlier decision.\n\nSupported authenticated interfaces are views and controls over the same responsibility. A user moving from desktop web to phone web should see the same scope/version, plan, progress, completed assignments, artifacts and pending decisions; inspect, approve where supported, pause/cancel and continue the conversation without starting over. Commands are checked centrally against current authority and version. Offline or stale views disclose freshness; reconnect/replay reconciles commands without applying an obsolete decision to a changed action. Native mobile and any IM/CLI approval surface still require explicit qualification under G.\n\nThe [execution and security requirements](execution_and_security.md) specify stale-worker fencing, dispatch uncertainty, approval binding, budget reservations and scoped access. [The acceptance plan](acceptance_plan.md) defines observable checks for each capability. These are proposed contracts, not implemented guarantees.\n\n## Goals vs. Non-Goals\n\nIn scope are explicit outcome admission; bounded specialist delegation; persistent attempts and evidence; recovery with effect reconciliation; owner-scoped artifacts; exact-action review; authenticated continuity; proactive routines with deduplication and notification policy; and a real, isolated computer capability when required.\n\nPreserve existing chat, manual task planning, learning features, identity, file library and memory. Existing clients continue working without opting into outcome execution. Persistent personal-agent operations may be initially unavailable on unqualified hosts or stores, with an explicit reason instead of a weaker silent fallback.\n\nThis concept does not authorize replacing UCI with three merged apps, adding three competing product authorities, giving every specialist an always-on desktop, claiming AG-UI parity without a mapping, or transplanting a native mobile app into the responsive web shell. It does not promise progress while the host sleeps, universal exactly-once external actions, production multi-user isolation from a local shell flag, or autonomous purchases/account connection as part of U2.\n\n## Alternatives Weighed\n\n### 1. UCI-native bounded execution: provisional comparison baseline\n\nReuse UCI's scoped application and tool seams, and add responsibility ownership, bounded dispatch, evidence and delivery above them. Start with a qualified single-host evaluation store and one execution authority. An in-process worker can be the first design candidate if crash/restart tests establish the required durability; a separate worker process is justified by availability and resource needs, not assumed upfront.\n\nThis minimizes migration and preserves product behavior. Its strongest objection is substantial custom engineering: turn recovery, MCP semantics, Partner fallback, cross-process memory, leases and aggregate quotas need work. Reuse of existing code is not evidence that this option is cheaper overall. Reject it if the common acceptance exercise requires disproportionately rebuilding platform capabilities or cannot meet isolation and operations needs.\n\n### 2. UCI with a narrow persistent computer adapter\n\nKeep UCI as responsibility authority and call a separately qualified computer service for browser, shell and file operations. Map owner/workspace and computer/session identities explicitly. Retain action intent, current grants, takeover state and receipts in the UCI account of the work.\n\nThis can reuse hard computer infrastructure while keeping the product coherent. Its strongest objection is split failure and state: computer persistence does not reconcile actions, secure credentials or confer approval correctness. [OpenDots' pinned service](https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/computer-service.ts) illustrates permission and endpoint checks; UCI still needs its own scoped integration. Reject any adapter that cannot expose action identity, isolation, revocation and interrupted-effect evidence. The public U2 workload alone may not need a persistent browser; scenario C supplies a separate real computer exercise.\n\n### 3. UCI with a bounded external execution platform\n\nDelegate bounded assignments to a platform such as the bundled OpenBot runtime. UCI remains responsible for admission, authority, parent state and final assurance. Translate remote jobs, grants, approvals, budgets, artifacts and cancellation through a versioned adapter. Unknown remote completion remains unknown locally until reconciled.\n\nThis may reduce runtime construction while adding identity, data, deployment, service, protocol and recovery costs. [The bundled approval executor](https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/openbot/server/src/approvals/execute.ts) demonstrates re-entry checks; it does not establish compatibility with UCI accounts. Reject dual independent authorities that can both declare the same outcome complete. Transferring responsibility authority away from UCI would be a new owner-directed product decision outside these three alternatives; it is not implied by using OpenBot.\n\n### Selection rule\n\nCompare all three on the same U2 inputs, permission policy, whole-responsibility budget, output checks and interruption fixture, plus A-G. Measure construction and operational burden, verified usefulness, recovery behavior, isolation, data dependencies and user control. Use the least costly option that meets the required capabilities; do not mark an untested option the winner. A study-only tool path may pass U2 and still fail computer, proactive or interface requirements. No architecture has been selected by this concept.\n\n## Key Decisions & Staging for Next Steps\n\nOwner decisions already made: the unified personal coworker direction is accepted in principle; UCI is the single responsibility authority; retain the five pillars, UCI foundations and the three named capability references; retain U2 and its criteria; work on `work` without waiting for cloud provenance. This focused refinement still needs final owner alignment. The remaining learner profile, numeric limits, resource shortlist and deployment are not personal requirements already supplied by the owner.\n\nProposed defaults for a later evaluation are synthetic non-admin users, public read-only resources, no paid enrollment, deterministic fixture effects, and explicit finite limits recorded before execution. These reduce dependence on private accounts while leaving security and computer tests meaningful. They do not authorize a live run or determine production policy.\n\nStaging keeps the whole product goal visible:\n\n1. Establish responsibility admission, persistence, attempts and bounded dispatch, with failure, scope and stale-worker checks. Exit evidence: A/B/F on a controlled local fixture; no external-write claim.\n2. Exercise U2 acquisition, synthesis, independent challenge and owner-readable delivery using the recorded evaluation configuration. Exit evidence: LOCAL-W01 through LOCAL-W20 and explicit machine/substantive assurance. Useful output and safe failure are separate findings.\n3. Qualify exact-action approval, a real isolated computer and human takeover; separately qualify routine admission and delivery deduplication. Exit evidence: C/D/E, including unknown effects and permission revocation.\n4. Add supported authenticated interfaces to the same responsibility authority. Exit evidence: G, replay, account linking and revocation, plus regression coverage of existing learning/chat/manual tasks.\n\nThese are concept milestones, not an implementation plan or a declaration of A-G success. Formal design must choose storage and deployment support, transaction boundaries, adapter protocols, error semantics, retention/deletion, migration and tests before coding.\n\nOpen product decisions U1-U7 remain in [workflow state](workflow_state.md). Formal design must choose the canonical responsibility store and atomic dispatch/claim boundaries, the capability/credential/session adapter contracts, proactive event identity and attention policy, cross-interface synchronization, provisioned availability, and retention/restore semantics. All three execution alternatives remain hypotheses to compare; none has comparative runtime evidence here. U2 success will demonstrate one workload, not the complete AVEN platform.\n\nThe handoff's historical six-reviewer result had four ready for alignment and two requesting revision, with 37 reported Major findings. Those raw reports are unavailable. [Traceability](requirements_traceability.md) retains all twelve summarized GF obligations, with no finding independently closed. New focused independent reviews of this refinement are recorded separately in [the refinement review](refinement_review.md); they are not a rerun or replacement of that historical six-lens Goldfish review.\n\nThe main unresolved objections are external-effect ambiguity across unqualified backends; responsibility-store consistency across existing conversation stores; and an unproven cost/availability/isolation choice among the alternatives. A concept can state these contracts, but only implementation and controlled execution can establish them. The next decision is owner alignment on this concrete brief; the subsequent EGM handoff choice remains separate.\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "branch",
+        "--show-current"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": "teaching-environment\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "--git-path",
+        "index"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": ".git/index\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "status",
+        "--porcelain=v1",
+        "-uall"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": "?? azure-openai-setup.json\n?? docs-for-user/FREE_TIER_DEPLOYMENT.md\n?? spec/egm/concepts_brief_teaching_environment.md\n?? spec/egm/research/teaching-environment/excalidraw_and_alternatives.md\n?? spec/egm/research/teaching-environment/pedagogy_and_patterns.md\n?? spec/egm/research/teaching-environment/repo_evidence.md\n?? the-inevitable-vision-capabilities/REFERENCE_REPOSITORY_ADAPTATION_PLAN.md\n?? the-inevitable-vision-capabilities/archaeology/Deepseek-Harness.md\n?? the-inevitable-vision-capabilities/archaeology/Eve.md\n?? the-inevitable-vision-capabilities/archaeology/Hermes-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/OpenHands.md\n?? the-inevitable-vision-capabilities/archaeology/Opencode.md\n?? the-inevitable-vision-capabilities/archaeology/Prime-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SWE-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SYNTHESIS.md\n",
+      "stderr": ""
+    }
+  ],
+  "errors": [],
+  "result": "pass",
+  "prior_validation_attempts": [
+    {
+      "command": [
+        "python",
+        "-X",
+        "utf8",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-step3-corrective-x1ysvtd6\\validate_documents.py"
+      ],
+      "result": "FAIL",
+      "failed_checks": [
+        {
+          "check": "focused author contract checklist represented",
+          "result": "FAIL",
+          "detail": "Presence check plus recorded author self-review; does not establish enforcement feasibility."
+        }
+      ],
+      "cause": "Checker required literal keeps the parent paused, but documents say keeping the parent paused and parent remains paused. All other checks passed. Correct the checker phrase; no concept change required."
+    }
+  ],
+  "exceptions": [
+    "An initial PowerShell rg wildcard path decisions/*.md failed with OS error 123; retried using pathlib and actual file reads. No evidence conclusion relied on the failed call.",
+    "Some combined read/search displays were truncated. Relevant current/frozen inputs and owner contract portions were read in bounded follow-ups; hashes were computed directly from bytes. Broad search also included historical records; their old statements are not treated as active contracts.",
+    "No independent reviewer was used under the explicit no-subagent boundary; author self-review is not independent or Goldfish review.",
+    "No network research, external-link fetching, application imports/tests/builds, runtime experiments, deployment or provider effects were performed.",
+    "The approved formal design and historical record bodies remain unchanged; later authorized formal work must reconcile corrected paused-revision wording after owner alignment.",
+    "Application preservation uses unchanged HEAD/index and the exact tracked-diff scope, not execution of application tests or a fresh runtime qualification.",
+    "No commit or staging was performed. The candidate and new evidence remain local worktree changes awaiting owner alignment."
+  ],
+  "acceptance_status": "A-G, LOCAL-W01 through LOCAL-W20 and historical GF-01 through GF-12 not passed or closed by this task; existing statuses retained.",
+  "next_gate": "Explicit owner alignment on corrected concepts_brief.md; stop before Step 4 or any later stage."
+}

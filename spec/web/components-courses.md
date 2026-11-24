@@ -38,8 +38,17 @@ External imports: `lucide-react`, `next/link`, `next/navigation`, `react`, `reac
 Cross-contract implementation dependencies: `web/components/common/Modal.tsx`, `web/components/layout/FeaturePage.tsx`, `web/components/sidebar/SessionAvatar.tsx`, `web/hooks/useDragSort.ts`, `web/lib/courses-api.ts`, `web/lib/floating-menu.ts`, `web/lib/learning-api.ts`, `web/lib/learning-routes.ts`, `web/lib/notifications.ts`, `web/lib/pending-prompt.ts`, `web/lib/reading-workspace-api.ts`, `web/lib/relative-time.ts`, `web/lib/session-api.ts`, `web/lib/session-organization.ts`, `web/lib/session-title.ts`, `web/lib/session-unread.ts`, `web/lib/sidebar-entries.ts`, `web/lib/sidebar-layout.ts`, `web/lib/task-board-api.ts`, `web/lib/task-board-store.ts`, `web/lib/workspaces-api.ts`, `web/shared/ui/Tooltip.tsx`.
 Observed direct importers: `web/app/(utility)/courses/[courseId]/page.tsx`, `web/app/(utility)/courses/page.tsx`, `web/app/(workspace)/learning/mastery/page.tsx`, `web/components/reading/library/ReadingLibrary.tsx`, `web/components/space/ChatHistorySection.tsx`, `web/components/workspaces/WorkspaceChatGroups.tsx`.
 
+## Search result rows
+
+OrganizedSessionList's optional search mode uses the supplied ordering and flat
+matching rows. The primary button exposes plain text evidence and source
+context. Management callbacks in this mode carry the selected workspace's row
+when identical IDs exist in separate workspaces. Ordinary list and sidebar
+callers keep the existing callback signatures, grouping and navigation.
+
 ## Invariants
 
+- Conversation action menus opened inside a modal render within that modal. Keyboard activation focuses the first action, and Escape closes the menu and restores focus to its trigger before the enclosing modal can dismiss.
 - `[web/components/courses/CourseScope.tsx:useCourseScope]` reads `?course=<id>`, returns null without it, resolves only the matching course and re-reads after successful attach. Resource creation is independent: failed courtesy attachment is swallowed; unresolved course labels still retain the id.
 
 

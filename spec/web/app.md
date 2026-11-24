@@ -135,7 +135,7 @@ The static inventory contains **62 page files** and **2 route-handler files (3 m
 | `/avatar-preview` | `[web/app/(utility)/avatar-preview/page.tsx:AvatarPreview]` | Avatar preview gallery. |
 | `/chat` | `[web/app/(workspace)/chat/page.tsx:ChatPage]` | New chat workspace. |
 | `/chat/[sessionId]` | `[web/app/(workspace)/chat/[sessionId]/page.tsx:ChatSessionPage]` | Same chat workspace with route-selected session. |
-| `/co-writer` | `[web/app/(workspace)/co-writer/page.tsx:CoWriterHomePage]` | Document shelf and creation/import. |
+| `/co-writer` | `[web/app/(workspace)/co-writer/page.tsx:CoWriterHomePage]` | Document shelf and creation/import. The sample template loads when selected. |
 | `/co-writer/[docId]` | `[web/app/(workspace)/co-writer/[docId]/page.tsx:CoWriterPage]` | Client CoWriterWorkspace using useParams; array docId takes the first value and absent docId becomes empty. |
 | `/courses` | `[web/app/(utility)/courses/page.tsx:CoursesPage]` | Course shelf. |
 | `/courses/[courseId]` | `[web/app/(utility)/courses/[courseId]/page.tsx:CourseDetailPage]` | Course detail/resources/syllabus and course-scoped navigation. |
@@ -201,6 +201,7 @@ The static inventory contains **62 page files** and **2 route-handler files (3 m
 ### Layout, compatibility and proxy boundaries
 
 - `(workspace)` mounts task sync, capability access, Suspense, keyed workspace runtime, chat runtime, reading provider and workspace sidebar/AppShell. `(utility)` mounts capability access and UtilitySidebar/AppShell. `(settings)` has capability gating and an independent settings provider/navigation subtree. `(auth)` centers its children; `(admin)` supplies only the visual shell. These layout names do not imply backend authorization.
+- Workspace switches wait for draft persistence and any composer transfer. A scope change within the fresh `/chat` page adds the destination URL to browser history and lets `WorkspaceRuntimeBoundary` recreate the scoped clients from the new query. Switches to a different page use the App Router.
 - `[web/next.config.js:nextConfig]` declares `/` → `/chat` temporary redirect; `/mastery/:pathId/study` and `/mastery/:pathId/study/:sessionId` → learning mastery sessions with 301; each legacy `/books/:path*`, `/mastery/:path*`, `/reading/:path*`, `/watching/:path*` maps to `/learning/<surface>/:path*` with 301. The root page retains a fallback redirect.
 - `[web/lib/proxy-policy.ts:isRetiredPagePath]` returns true for exact `/partners/groups`, which Proxy answers 404 before `[partnerId]` can consume `groups`. `/auth/callback` rewrites to `/api/auth/openai-codex/callback` preserving search.
 - `[web/proxy.ts:proxy]` rewrites backend paths before checking page cookies. Invalid cookie redirects preserve pathname/query as `next` and delete a present invalid cookie; fragments are restored by the client safe-return helpers because the server cannot read them.
@@ -324,6 +325,8 @@ Observed direct importers: `web/features/co-writer/components/CoWriterWorkspace.
 
 ## Invariants
 
+- `/login` and `/register` keep an alert region within each form. A failed submission updates the alert with the same error shown inline.
+
 - `[web/app/layout.tsx:RootLayout]` installs app-shell state, workspace navigation, motion/i18n bridges and toast viewport around children.
 - `[web/proxy.ts:proxy]` handles Codex callback rewrite, retired-page 404 and backend forwarding before page auth. Backend requests rely on backend authentication.
 - `[web/proxy.ts:config]` excludes knowledge-base create/upload paths from Proxy so dedicated Node route handlers can stream bodies.
@@ -374,3 +377,50 @@ Observed direct importers: `web/features/co-writer/components/CoWriterWorkspace.
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Add `web/app/(workspace)/responsibilities/page.tsx` → ResponsibilitiesPage. `/responsibilities?dt_workspace=<workspace>&responsibility=<optional UUID>` retains authorized workspace and selected parent through list/detail navigation. Feature availability is resolved before lifecycle data/feed; direct unavailable routes display honest state and no command/data leakage. It uses the existing workspace shell; [feature contract](features-responsibilities.md).
+
+
+## Companion hosts and workspace panel — 2026-11-13 (C5)
+
+The preceding snapshot is unchanged. This dated addition describes the companion continuation's route ownership; controlled browser qualification belongs to C6.
+
+`web/app/(workspace)/layout.tsx` passes `CompanionConversation` as the only child of `CompanionHost mode="workspace"` in the AppShell floating slot, inside the existing `ChatRuntimeProvider`, `WorkspaceRuntimeBoundary` and `ReadingProvider`. The utility and settings layouts keep the same host in handoff mode with no adapter or runtime. Root, authentication, admin and public handoff trees mount no host. There is one launcher and one dialog per eligible shell.
+
+| Surface | Behavior |
+| --- | --- |
+| `/chat` and `/chat/<id>` | The panel shows the editor only for the session the chat page itself published as route-ready, with matching pathname, raw workspace and selected key. Before that it offers an "Open conversation" link and no private text. |
+| Other workspace pages | The already selected ordinary conversation may be used under its displayed title. The current page's content is never attached, and Send does not navigate. |
+| Reading, mastery, a non-chat capability, a failed or unknown submission | The panel names the destination and links to the native conversation. It takes over no native control and does not start a second turn. |
+| Utility and Settings | Handoff dialog only. "Open conversation" navigates to `scopedUrl("/chat?companion=open", rawWorkspace)`. |
+
+The `companion=open` hint carries no session, draft, model or voice data. The workspace child consumes it once, only on `/chat` and only after the page's own route-ready publication, by replacing the URL without that parameter and asking the host to verify access and open. A foreign modal or failed verification spends the hint without opening.
+
+The editor is in memory only, one per principal, raw and normalized workspace and selected conversation. Minimize keeps a typed draft in the same host and scope, and unmounts the recorder, speaker and availability subviews. Send dispatches only what is displayed: the draft revision and model shown at the click must be unchanged after access verification, or nothing is sent. At dispatch the sent revision leaves the editor; a refusal before the write gives the text back ahead of anything typed meanwhile. A Send that was dispatched continues through minimize; it stops on a changed account, workspace or conversation, or a retired host. A changed account, workspace, pathname or selected conversation drops the draft, model choice, errors and tracked reply. Nothing is written to browser storage.
+
+Own-BIND promotion is the single exception to retirement on a path change. When the panel is open on `/chat` and the adapter binds this editor's own submission (same original local key and submission ID) to a server session, the child stages one transient record in the host instance: owner tuple, destination `/chat/<id>`, original key, submission ID and the current draft. The first host mounted afterwards adopts it only at that exact destination with the same owner tuple, after the page publishes readiness, the adapter still shows the same bound submission, and a fresh access verification succeeds. Explicit close, a foreign modal, an account boundary, window refocus or tab return, a changed owner tuple (principal, raw or normalized workspace, learning restriction) and a move to any path other than the destination retire the record, including a path where access is denied and no host mounts. A later host cannot adopt it and a late BIND cannot recreate it. Not separately detected: a capability or settings-visibility flip that ends in a fresh positive proof for the same owner at the destination; the fresh verification and the adapter's bound-submission check still apply.
+
+"View tracked responsibilities" appears only inside the open workspace panel for a native account without a learning policy while the existing availability owner reports the same principal and workspace as qualified. It opens no stream, sends no command and shows no count.
+
+## Companion loads after hydration — 2026-11-14 (final fixes, amendment A12)
+
+The preceding snapshot is unchanged. The three layouts that mount a companion host (`(workspace)/layout.tsx`, `(utility)/layout.tsx`, `(settings)/settings/layout.tsx`) now import `CompanionHost` and `CompanionConversation` from `web/features/companion/lazy.tsx`, a client-only `next/dynamic` module with server rendering off. The element tree, the modes and the single-host rule are as described above; only the loading changes.
+
+Reason and effect: the companion draws nothing until its client-side access proof succeeds, so none of its code is needed for the first paint. Imported statically it added about 115 KB of script to every workspace page and failed the route budgets. Loaded this way it is absent from each page's initial scripts and is fetched once after hydration; later navigations reuse the loaded module. Route budgets in `web/scripts/route_budgets.mjs` are unchanged.
+
+Measured on a Linux production build with offline fonts (not the Windows qualification): `/chat` 1000 KB (budget 1020), `/co-writer` 317 KB (320), `/co-writer/[docId]` 420 KB (515), mastery session 970 KB (980). The reading session route measures 1199 KB against 1160 KB; it measured 1172 KB at the commit before the companion and is not brought under budget by this change.
+
+## Companion load failure — 2026-11-14 (whole-review fix)
+
+`web/features/companion/lazy.tsx` resolves a failed import of the host or the conversation to a component that renders nothing (`orAbsent`). A chunk that cannot be fetched after hydration therefore leaves the page without a companion and never reaches the page's error boundary. A click on the launcher during the short interval before the conversation module has arrived shows the panel when it arrives.
+
+## Conversation panel load failure offers the conversation — 2026-11-15
+
+If the conversation module cannot be fetched, `lazy.tsx` falls back to `ConversationUnavailable` from the already loaded host module instead of to nothing. When the launcher is pressed it shows the host's small dialog with the handoff description and an "Open conversation" button that navigates to `scopedUrl("/chat", activeWorkspaceId())`, carrying no draft, session or page content. If the host module itself cannot be fetched, the page still simply has no companion.
+
+Addition (same day): on `/chat` or `/chat/<id>` the fallback's "Open conversation" stays on the current conversation path (scoped); elsewhere it goes to `/chat`.

@@ -37,8 +37,9 @@ Transport boundary: 3 explicit mounted method/path registrations. The table belo
 
 - `[deeptutor/api/routers/voice.py:narration_to_speech]`: request `NarrationSpeechRequest` contains only `narration_turn_id`, `expected_target_revision` and SHA-256 `expected_script_revision`; extra fields, browser scripts and provider overrides are forbidden. The application service loads its completed immutable derived result, checks current policy/source/model authorization, and repeats those checks after synthesis and media validation. Unknown completion finish is rejected before synthesis. Returns `NarrationAudioEnvelope` with base64 audio, media type and a `NarrationSpeechReceipt`, with `Cache-Control: no-store`. Permission revocation returns 403, missing result 404, stale source/revision or unknown finish 409, invalid preparation 422 (invalid configured budget 400), provider error 502 and timeout 504. No failed request returns a whole receipt.
 
-- `[deeptutor/api/routers/voice.py:text_to_speech]`: `async text_to_speech(payload: TTSRequest) -> Response`. Synthesize ``text`` to audio using the active TTS provider. Imported AVEN calls: `_parse_pcm_content_type`, `_pcm16_to_wav`, `synthesize_speech`.
-- `[deeptutor/api/routers/voice.py:speech_to_text]`: `async speech_to_text(file: UploadFile=File(...), language: str \| None=Form(default=None)) -> dict[str, str]`. Transcribe an uploaded audio clip using the active STT provider. Imported AVEN calls: `transcribe_audio`.
+- `text_to_speech` accepts the existing JSON body and returns audio bytes. PCM is returned in a WAV container. `speech_to_text` accepts the existing file/language multipart body and returns the transcript in `text`.
+- Both endpoints accept an optional `X-DeepTutor-Voice-Selection` header from the scoped model-options read. On receipt, the router checks the installed workspace, current principal, grants, policy and explicit service selection. An empty, stale, mismatched or unavailable selection returns 409 before a provider call. Native authentication, learning-surface, workspace and upload checks retain their own denial statuses.
+- A successful guard passes the same checked catalog object into the existing speech facade. Guarded provider errors expose stable error categories. Omitting the header preserves the existing shared voice flow and provider error handling.
 
 ### Local schema / class surface
 
@@ -65,3 +66,18 @@ Transport boundary: 3 explicit mounted method/path registrations. The table belo
 
 - Static verification: route decorators, router constructors, application mounts, dependency expressions, full function ASTs, models, raises/assertions and I/O call sites were inspected without importing or executing the application. Compare every table row with its cited handler and the mount in `deeptutor/api/main.py`.
 - Suggested runtime verification (not executed in this documentation pass): `python -m pytest tests/api` from repository root. Test presence is not proof of route behavior.
+
+## 2026-11-13 companion C4: guarded complete-text synthesis
+
+After the existing nonempty/current selection guard succeeds, TTS alone passes
+`allow_truncation=False` alongside the exact checked catalog snapshot. Only the
+facade's narrow `SpeechInputLimitError` maps to HTTP 400 with the existing body
+shape `{"detail":"voice_input_too_long"}`. Other configuration, timeout and
+provider categories retain their native guarded/unguarded branches. Unguarded
+TTS omits this option; STT never receives it. Request fields, selection header,
+success audio/content type, PCM wrapping, Cache-Control and OpenAPI request and
+success schemas are unchanged. No provider/account/selection mutation occurs.
+
+## Guarded voice: unreadable policy is 503 — 2026-11-15
+
+For a guarded call (one that sends `X-DeepTutor-Voice-Selection`), when the caller's account policy cannot be read — its non-blocking lock is momentarily held, or the native record cannot be sampled — the route answers `503` with detail `voice_access_unavailable` before any provider call, as the companion projection does. `409 voice_selection_changed` is now reserved for a selection that is actually absent, archived or different. The guarded client hooks already show their generic failure copy for a 503, so the companion no longer tells the user the voice configuration changed when it did not. The OpenAPI response map is unchanged (the 503 is undeclared, like other server-side unavailability).

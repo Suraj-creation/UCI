@@ -86,3 +86,38 @@ def test_http_lists_direct_access_and_uploads_are_isolated(account, scoped_clien
 def test_recovery_settings_remain_available_with_invalid_active_workspace(account, scoped_client):
     response = scoped_client.get("/api/settings/workspace/data/operations?dt_workspace=ws_missing")
     assert response.status_code == 200, response.text
+
+
+def test_conversation_activity_reports_active_and_settled_work_without_content(
+    account, scoped_client
+):
+    workspace = account.create_workspace("Private Biology")["workspace_id"]
+    headers = {"X-DeepTutor-Workspace": workspace}
+    with workspace_context(workspace):
+        store = get_sqlite_session_store()
+        session = asyncio.run(store.create_session("Private conversation title"))
+        session_id = session["id"]
+    url = f"/api/sessions/{session_id}/activity"
+
+    idle = scoped_client.get(url, headers=headers)
+    assert idle.status_code == 200
+    assert idle.headers["Cache-Control"] == "no-store"
+    assert idle.json() == {"updated_at": session["updated_at"], "active_turn_id": None}
+    assert scoped_client.get(url).status_code == 404
+
+    turn = asyncio.run(store.begin_turn(session_id, capability="chat"))
+    asyncio.run(store.transition_turn(turn["id"], "waiting_input"))
+    waiting = scoped_client.get(url, headers=headers)
+    assert waiting.json() == {"updated_at": session["updated_at"], "active_turn_id": turn["id"]}
+
+    asyncio.run(store.add_message(session_id, "assistant", "Private answer"))
+    asyncio.run(store.transition_turn(turn["id"], "completed"))
+    complete = scoped_client.get(url, headers=headers)
+    assert complete.json() == {
+        "updated_at": asyncio.run(store.get_session(session_id))["updated_at"],
+        "active_turn_id": None,
+    }
+    assert complete.json()["updated_at"] > idle.json()["updated_at"]
+
+    asyncio.run(store.soft_delete_session(session_id))
+    assert scoped_client.get(url, headers=headers).status_code == 404

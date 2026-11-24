@@ -80,15 +80,19 @@ class DetectResult:
     available: bool
     version: str = ""
     detail: str = ""
+    blocked_reason: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "kind": self.kind,
             "display_name": self.display_name,
             "available": self.available,
             "version": self.version,
             "detail": self.detail,
         }
+        if self.blocked_reason:
+            payload["blocked_reason"] = self.blocked_reason
+        return payload
 
 
 __all__ = [

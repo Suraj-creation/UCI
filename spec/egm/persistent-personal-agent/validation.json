@@ -1,0 +1,78 @@
+{
+  "checked_at": "2026-11-03T17:24:51.880136+00:00",
+  "result": "PASS: owner-alignment recording checks",
+  "scope": "Approval metadata and workflow only; no new source research, semantic review, runtime tests or acceptance execution.",
+  "checks": {
+    "approved_brief_bytes_match_owner_reviewed_commit_and_hash": true,
+    "owner_message_recorded_exactly": true,
+    "all_247_other_protected_documents_unchanged": true,
+    "only_four_metadata_workflow_files_modified": true,
+    "only_one_approval_receipt_added": true,
+    "work_head_branch_index_preserved_before_checkpoint": true,
+    "no_staged_changes_before_checkpoint": true,
+    "original_checkout_head_branch_index_unchanged_during_verification": true,
+    "updated_document_links_and_anchors_resolve": true,
+    "updated_document_whitespace": true,
+    "prior_refinement_validation_had_passed_scoped_checks": true,
+    "current_manifest_document_hashes_match": true,
+    "prior_manifest_and_validation_blobs_preserved_in_git": true,
+    "git_diff_whitespace": true
+  },
+  "protected_documents": 247,
+  "updated_document_links": 33,
+  "errors": {
+    "protected": [],
+    "links": [],
+    "format": []
+  },
+  "approved_artifact": {
+    "receipt_path": "spec/egm/persistent-personal-agent/owner_alignment.md",
+    "approved_commit": "5f8616af0faa0cd411be270742f2790b50ab01e6",
+    "approved_path": "spec/egm/persistent-personal-agent/concepts_brief.md",
+    "approved_sha256": "44ade9029745456288caf520554370363ed189086795a773eb6867589cf303db",
+    "approved_git_blob": "d9a4975934df18742e470bf2f03dc66c0b629c86",
+    "step3_complete": true,
+    "artifact_alignment_received": true,
+    "handoff_choice": null
+  },
+  "prior_refinement_reports": {
+    "commit": "5f8616af0faa0cd411be270742f2790b50ab01e6",
+    "evidence_manifest": {
+      "sha256": "ca1ac957a3a766dea5c2268ffc95f42145b8c099b017fe98cdcab1f2ab600fa6",
+      "git_blob": "fe207ae949ac7a516b4cf21a0067320850037f20"
+    },
+    "validation": {
+      "sha256": "2520a22d422ad688f08f10934db9ad28f782ab29f2e58625f9af5ff9a5068613",
+      "git_blob": "0da32516b932adcb5903e80af065555c446f92f7"
+    }
+  },
+  "manifest_sha256": "52ae2d1ae20ae79732db4fd03600a0542697eb30d5213f0d245da98d46f614c7",
+  "changed_paths": [
+    "spec/egm/persistent-personal-agent/README.md",
+    "spec/egm/persistent-personal-agent/evidence_manifest.json",
+    "spec/egm/persistent-personal-agent/owner_alignment.md",
+    "spec/egm/persistent-personal-agent/validation.json",
+    "spec/egm/persistent-personal-agent/workflow_state.md"
+  ],
+  "original_checkout_observed": {
+    "head": "7addfd359c540fe82609612c9ca025414ced974a",
+    "branch": "openui",
+    "index_sha256": "a4df8270682ada63eb4f35a0df50fe6ba442bb31056e9b6f98892d06b7f0e58a"
+  },
+  "original_concurrent_edits": "Previous refinement recorded concurrent generative-UI differences; this approval step does not write to or reclassify that checkout.",
+  "owner_alignment": "final_received",
+  "brainstorm_step3": "complete",
+  "step4_handoff_choice": "pending",
+  "acceptance_scenarios_run": false,
+  "historical_findings_closed": false,
+  "new_independent_review": false,
+  "formal_design_started": false,
+  "application_changes": false,
+  "deployment": false,
+  "remote_push": false,
+  "checkpoint_scope": "Pre-staging/pre-commit; a normal documentation checkpoint is verified separately.",
+  "verification_script": {
+    "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-owner-alignment-lfn0vrno\\record_and_verify.py",
+    "sha256": "a9029b4b4c7485f1bf3e48c283dc8cbc9334859826a88d16df15bbf1a54c7b25"
+  }
+}

@@ -455,6 +455,11 @@ unfixable = []
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 [tool.ruff.format]
+# These archived documents have recorded SHA-256 checksums.
+exclude = [
+    "spec/egm/persistent-personal-agent/implementation/companion_interaction_plan_2026-11-12.md",
+    "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md",
+]
 # Use double quotes for strings
 quote-style = "double"
 # Indent with spaces

@@ -25,6 +25,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/voice/discovery.py` | Live voice discovery. No bundled voice IDs, guessed endpoints or static fallback. |
 | `deeptutor/services/voice/options.py` | Speech parameter hints, shared by settings and runtime defaults. |
 | `deeptutor/services/voice/preview.py` | A transient TTS audition: explicit draft selection and no runtime writes. |
+| `deeptutor/services/voice/selection.py` | Read-only inspection of explicit companion speech selections and current chat eligibility. |
 | `deeptutor/services/voice/preparation.py` | Strict spoken-prose preparation, immutable coverage receipt, bounded audio validation for derived narration. |
 | `deeptutor/services/voice/speech_text.py` | LaTeX/math verbalizer for the TTS pre-layer. |
 | `deeptutor/services/voice/adapters/__init__.py` | Voice adapter registry. |
@@ -37,6 +38,14 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/voice/adapters/volcengine.py` | Doubao Speech HTTP v3, separate from Volcengine Ark. |
 
 ## Interface
+
+`configured_voice_selection(catalog, kind, principal, workspace)` reads a detached catalog with linked connections resolved in memory. It requires exactly one explicit active profile and model in that service, a selectable profile, a recognized binding/adapter, and an HTTP(S) endpoint. Hosted configurations require a configured credential. Recognized local or custom keyless targets require an explicit loopback endpoint. Unresolved or ambiguous targets, unregistered adapters and endpoints carrying userinfo, query or fragment yield a null selection.
+
+The SHA-256 validator binds the version, principal, normalized workspace, service, profile/model IDs, resolved provider, model name, provider source identity and endpoint origin/path. Keys and extra headers are excluded. Inspection reads configuration locally and produces no provider, billing or connectivity observation. Guarded calls share this inspected catalog with the native facade.
+
+The native OpenRouter TTS adapter can automatically issue a second provider POST after an unsuccessful speech request. Companion TTS therefore yields null for that adapter. OpenRouter STT is evaluated independently, and ordinary voice requests retain their existing adapter behavior.
+
+For keyless local and custom bindings, inspection checks that the effective endpoint comes from an installed source URL or enabled service override. A registry default alone supplies no such evidence. Present malformed provider or connection references withhold that service's validator. Deterministic adapter constraints include native case-sensitive MiniMax and Volcengine formats and Gemini's model-ID parser.
 
 The explicit `azure_realtime` TTS binding supports the deployed `gpt-realtime`
 model through Azure's GA `/openai/v1/realtime` WebSocket surface. It sends only
@@ -193,3 +202,26 @@ Sends audio/text to configured providers, receives/materializes audio and may us
 
 - Static evidence: owned Python sources were parsed with the standard-library AST; package selectors and file ownership are checked without importing application modules. Runtime behavior and optional-provider compatibility still require executable checks.
 - No package-specific test directory was established at `tests/services/voice`; use the repository test index to select integration coverage. No application tests were run.
+
+## 2026-11-13 companion C4: complete prepared speech
+
+`synthesize_speech` adds keyword-only `allow_truncation: bool = True`.
+The omitted default preserves native Markdown clipping and the historical
+unclipped `strip_markdown=False` path. With `allow_truncation=False`, the facade
+resolves the supplied catalog once, chooses Math Speak once and prepares once
+with `max_chars=0` (or strips raw text when Markdown cleaning is disabled).
+Empty prepared text keeps the native `VoiceProviderError`. A complete prepared
+string above a positive resolved `max_input_chars` raises the local
+`SpeechInputLimitError(ValueError)` with `voice_input_too_long`, before adapter
+acquisition or dispatch. Exact boundaries and nonpositive uncapped limits
+dispatch the complete projection once. This performs no splitting, retry,
+fallback, catalog mutation or provider observation. The known server cap is
+distinct from the companion client's 4,096 raw-character ceiling.
+
+## N4 import-safety correction — 2026-11-16
+
+The native N4 evaluation exposed a Windows subprocess during a lazy pure-configuration import: `provider_runtime.py` imports `voice.config`, while the voice package eagerly imported its concrete adapter registry, loading DashScope/aiohttp; aiohttp's platform-name check could invoke CPython's Windows version-command fallback. The process oracle retained this failure and its bounded call-site evidence; it was not filtered, pre-warmed away or exempted.
+
+The facade's `get_tts_adapter(name)` and `get_stt_adapter(name)` now forward lazily to the unchanged registry only when actual speech selection requests an adapter. Public `__all__`, config/base/facade methods, argument/error behavior, registry singleton objects and facade monkeypatch points are preserved. Speech preparation/input-cap validation still precedes adapter acquisition. Explicit speech execution/preview can load its normal adapters; no process-free claim is made for those unrelated paths.
+
+`tests/responsibility/test_effects_import_boundary.py` starts a fresh minimal-environment interpreter and rejects voice adapter/aiohttp imports plus process/socket actions while importing normalized provider configuration. Its deterministic RED reproduces the actual eager dependency and its GREEN proves the import separation. Existing voice/config/API regressions pass185 cases; complete final native/browser qualification remains separately recorded in [N4 results](../../egm/persistent-personal-agent/implementation/slice_04_results.md). No provider configuration, selection, call, dependency or credential is added by this correction.

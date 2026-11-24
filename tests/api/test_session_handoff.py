@@ -109,6 +109,41 @@ def test_private_create_public_exchange_and_complete(tmp_path, monkeypatch) -> N
     assert replayed.status_code == 400
 
 
+def test_pairing_link_carries_a_scoped_return_and_rejects_external_redirects(tmp_path, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    client, bearer = _handoff_client(tmp_path, monkeypatch)
+    headers = {
+        "x-deeptutor-frontend-host": "private.example:8443",
+        "Authorization": f"Bearer {bearer}",
+    }
+    destination = (
+        "/responsibilities?study_review=abc&revision=2&dt_workspace=biology&section=practice"
+    )
+    for unsafe in ("//outside.example", "/%2Foutside.example", "/chat\\redirect", "/handoff"):
+        reply = client.post(
+            "/api/auth/session-handoff",
+            headers=headers,
+            json={
+                "public_origin": "https://app.example",
+                "next": unsafe,
+            },
+        )
+        assert reply.status_code == 422
+    response = client.post(
+        "/api/auth/session-handoff",
+        headers=headers,
+        json={
+            "public_origin": "https://app.example",
+            "next": destination,
+        },
+    )
+    assert response.status_code == 200
+    link = urlsplit(response.json()["handoff_url"])
+    assert (link.scheme, link.netloc, link.path) == ("https", "app.example", "/handoff")
+    assert parse_qs(link.query)["next"] == [destination]
+
+
 def test_codes_and_tickets_reject_mismatched_frontend_hosts(tmp_path, monkeypatch) -> None:
     client, bearer = _handoff_client(tmp_path, monkeypatch)
     created = client.post(

@@ -9,11 +9,12 @@ not expose.  The returned id is passed to ``--resume`` on the next consult.
 
 from __future__ import annotations
 
+from contextlib import aclosing
 import logging
 import re
 from typing import Any
 
-from deeptutor.services.subagent.base import OnEvent, SubagentBackend
+from deeptutor.services.subagent.base import LocalCliBackend, OnEvent
 from deeptutor.services.subagent.config import BackendConfig
 from deeptutor.services.subagent.process import (
     not_found_detail,
@@ -34,12 +35,12 @@ logger = logging.getLogger(__name__)
 _SESSION_LINE = re.compile(r"^\s*session_id:\s*(\S+)\s*$", re.IGNORECASE)
 
 
-class HermesBackend(SubagentBackend):
+class HermesBackend(LocalCliBackend):
     kind = "hermes"
     display_name = "Hermes Agent"
     cli_command = "hermes"
 
-    async def detect(self) -> DetectResult:
+    async def _detect(self) -> DetectResult:
         ok, text = await probe_version([self.cli_command, "--version"])
         return DetectResult(
             kind=self.kind,
@@ -82,7 +83,7 @@ class HermesBackend(SubagentBackend):
         cmd += ["--query", prompt]
         return cmd
 
-    async def consult(
+    async def _consult(
         self,
         question: str,
         *,
@@ -106,26 +107,27 @@ class HermesBackend(SubagentBackend):
             await on_event(SubagentEvent(kind=kind, text=text, raw=raw, meta=meta or {}))
 
         try:
-            async for channel, line in stream_process_lines(cmd, cwd=cwd):
-                if channel == "exit":
-                    returncode = line
-                    continue
-                if channel == "stderr":
-                    match = _SESSION_LINE.match(line)
-                    if match:
-                        result.session_id = match.group(1)
-                    elif line.strip():
-                        await emit(EVENT_LOG, line, {"stream": "stderr"})
-                    continue
-                answer_lines.append(line)
-                text = "\n".join(answer_lines).strip()
-                if text:
-                    await emit(
-                        EVENT_TEXT,
-                        text,
-                        {"stream": "stdout"},
-                        {"merge_id": "hermes:final"},
-                    )
+            async with aclosing(stream_process_lines(cmd, cwd=cwd)) as lines:
+                async for channel, line in lines:
+                    if channel == "exit":
+                        returncode = line
+                        continue
+                    if channel == "stderr":
+                        match = _SESSION_LINE.match(line)
+                        if match:
+                            result.session_id = match.group(1)
+                        elif line.strip():
+                            await emit(EVENT_LOG, line, {"stream": "stderr"})
+                        continue
+                    answer_lines.append(line)
+                    text = "\n".join(answer_lines).strip()
+                    if text:
+                        await emit(
+                            EVENT_TEXT,
+                            text,
+                            {"stream": "stdout"},
+                            {"merge_id": "hermes:final"},
+                        )
         except Exception as exc:  # pragma: no cover - defensive process boundary
             logger.warning("hermes consult failed: %s", exc, exc_info=True)
             result.success = False

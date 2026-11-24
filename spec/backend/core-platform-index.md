@@ -23,6 +23,7 @@ Package contracts describe source boundaries, exact interfaces, invariants and e
 - [Distributed runtime coordination](runtime-coordination.md) — 8 owned source/resource files.
 - [Scoped external tool providers](runtime-providers.md) — 6 owned source/resource files.
 - [Tool and capability registries](runtime-registry.md) — 5 owned source/resource files.
+- [Separately run workers](core-workers.md) — 8 owned source files (Slice 2, added 2026-11-15; the historical counts above are unchanged).
 
 Cross-area boundaries: [core/runtime](core-platform-index.md), [agents/tools](agents-tools-index.md), [capabilities](capabilities-index.md), [domain](domain-index.md).
 

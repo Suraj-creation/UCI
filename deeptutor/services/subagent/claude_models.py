@@ -15,17 +15,19 @@ empty list so the caller falls back to the curated catalog.
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import suppress
 from datetime import datetime, timezone
 import json
 import logging
 import os
 import re
-import select
-import signal
+import sys
 import tempfile
-import time
 
 from deeptutor.services.path_service import get_path_service
+from deeptutor.services.subagent.process import resolve_cli_command
+from deeptutor.services.subagent.process_tree import launch_process_tree
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +37,10 @@ _CACHE_FILE = "claude_models_cache.json"
 # enough that description columns don't wrap into the model name).
 _CAPTURE_TIMEOUT = 35.0
 _COLS, _ROWS = 200, 60
+_ATTACH_TERMINAL = (
+    "import fcntl, os, sys, termios; "
+    "fcntl.ioctl(0, termios.TIOCSCTTY, 0); os.execv(sys.argv[1], sys.argv[1:])"
+)
 
 # A picker row: optional cursor marker, an index, then "Name<2+ spaces>desc".
 _ROW_RE = re.compile(r"^\s*(?:[❯>›*]\s*)?(\d+)\.\s+(.+?)\s*$")
@@ -69,13 +75,11 @@ def load_cached_claude_models() -> tuple[list[dict[str, str]], str]:
 async def sync_claude_models() -> tuple[list[dict[str, str]], str]:
     """Scrape ``/model`` live, cache the result, and return ``(models, fetched_at)``.
 
-    Runs the blocking pty capture off the event loop. On any failure returns
-    ``([], "")`` and leaves the existing cache untouched.
+    The TUI runs inside the same supervised process boundary as consultations.
+    A failed capture leaves the existing cache untouched.
     """
-    import asyncio
-
     try:
-        screen = await asyncio.to_thread(_capture_model_screen)
+        screen = await _capture_model_screen()
     except Exception:
         logger.warning("claude /model capture failed", exc_info=True)
         return [], ""
@@ -138,7 +142,7 @@ def _parse_model_screen(text: str) -> list[dict[str, str]]:
     return out
 
 
-def _capture_model_screen() -> str | None:
+async def _capture_model_screen() -> str | None:
     """Drive ``claude``'s ``/model`` TUI in a pty and return the rendered screen.
 
     Returns the full screen text (one line per terminal row) once the picker is
@@ -148,7 +152,7 @@ def _capture_model_screen() -> str | None:
     if os.name != "posix":
         return None
     try:
-        import pty
+        import termios
 
         import pyte
     except Exception:
@@ -156,83 +160,64 @@ def _capture_model_screen() -> str | None:
 
     screen = pyte.Screen(_COLS, _ROWS)
     stream = pyte.ByteStream(screen)
-    workdir = tempfile.mkdtemp(prefix="dt-claude-model-")
-    pid, fd = pty.fork()
-    if pid == 0:  # child: become the claude TUI
-        os.environ["TERM"] = "xterm-256color"
-        os.environ["COLUMNS"] = str(_COLS)
-        os.environ["LINES"] = str(_ROWS)
+    cli = resolve_cli_command(["claude"])[0]
+    loop = asyncio.get_running_loop()
+    readable = asyncio.Event()
+    env = {**os.environ, "TERM": "xterm-256color", "COLUMNS": str(_COLS), "LINES": str(_ROWS)}
+    with tempfile.TemporaryDirectory(prefix="dt-claude-model-") as workdir:
+        master, slave = os.openpty()
         try:
-            os.chdir(workdir)
-            os.execvp("claude", ["claude"])  # nosec B606 B607 — PATH-resolved CLI in a forked PTY child, no shell
-        except Exception:
-            os._exit(127)
-
-    trusted = opened = False
-    settled_at: float | None = None
-    start = time.time()
-    try:
-        while time.time() - start < _CAPTURE_TIMEOUT:
-            ready, _, _ = select.select([fd], [], [], 0.3)
-            if ready:
+            os.set_blocking(master, False)
+            termios.tcsetwinsize(slave, (_ROWS, _COLS))
+            loop.add_reader(master, readable.set)
+            async with asyncio.timeout(_CAPTURE_TIMEOUT):
+                tree = await launch_process_tree(
+                    [sys.executable, "-I", "-S", "-c", _ATTACH_TERMINAL, cli],
+                    cwd=workdir, env=env, stdin=slave, stdout=slave, stderr=slave,
+                )
                 try:
-                    data = os.read(fd, 65536)
-                except OSError:
-                    break
-                if not data:
-                    break
-                stream.feed(data)
-            packed = "".join(screen.display).replace(" ", "").lower()
-            # 1) Accept the workspace-trust prompt for our temp dir.
-            if not trusted and "trustthisfolder" in packed:
-                time.sleep(0.3)
-                os.write(fd, b"\r")
-                trusted = True
-                time.sleep(1.3)
-                continue
-            # 2) Once the composer is ready, open the model picker.
-            if (
-                trusted
-                and not opened
-                and ("forshortcuts" in packed or "tryedit" in packed or 'try"' in packed)
-            ):
-                os.write(fd, b"/model")
-                time.sleep(0.5)
-                os.write(fd, b"\r")
-                opened = True
-                time.sleep(1.5)
-                continue
-            # 3) Let the picker settle, then snapshot.
-            if opened and "selectmodel" in packed and settled_at is None:
-                settled_at = time.time()
-            if settled_at is not None and time.time() - settled_at > 1.2:
-                break
-        return "\n".join(screen.display) if opened else None
-    finally:
-        for keys in (b"\x1b", b"\x03\x03"):  # Esc, then Ctrl-C twice
-            try:
-                os.write(fd, keys)
-            except OSError:
-                pass
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except OSError:
-            pass
-        try:
-            os.waitpid(pid, 0)
-        except OSError:
-            pass
-        _cleanup_dir(workdir)
-
-
-def _cleanup_dir(path: str) -> None:
-    import shutil
-
-    shutil.rmtree(path, ignore_errors=True)
+                    trusted = opened = False
+                    settled_at: float | None = None
+                    while tree.process.returncode is None:
+                        with suppress(TimeoutError):
+                            async with asyncio.timeout(0.3):
+                                await readable.wait()
+                        if readable.is_set():
+                            readable.clear()
+                            try:
+                                data = os.read(master, 65536)
+                            except BlockingIOError:
+                                continue
+                            except OSError:
+                                break
+                            if not data:
+                                break
+                            stream.feed(data)
+                        packed = "".join(screen.display).replace(" ", "").lower()
+                        if not trusted and "trustthisfolder" in packed:
+                            await asyncio.sleep(0.3)
+                            os.write(master, b"\r")
+                            trusted = True
+                            await asyncio.sleep(1.3)
+                            continue
+                        if not opened and (
+                            "forshortcuts" in packed or "tryedit" in packed or 'try"' in packed
+                        ):
+                            os.write(master, b"/model")
+                            await asyncio.sleep(0.5)
+                            os.write(master, b"\r")
+                            opened = True
+                        if opened and "selectmodel" in packed:
+                            settled_at = settled_at or loop.time()
+                        if settled_at is not None and loop.time() - settled_at > 1.2:
+                            break
+                    return "\n".join(screen.display) if opened else None
+                finally:
+                    await tree.stop()
+        finally:
+            loop.remove_reader(master)
+            os.close(slave)
+            os.close(master)
 
 
 __all__ = ["load_cached_claude_models", "sync_claude_models"]

@@ -1,0 +1,191 @@
+{
+  "baseline_head": "410c82902c9a7fd5cb5b8da32de0bae2af4b6d51",
+  "branch": "work",
+  "current_repository": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+  "frozen_manifest_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\input_manifest.json",
+  "frozen_manifest_sha256": "b4d3609f45e710c867f9a82ca925238e373892c8e8caa461b6f4db9663ac6388",
+  "frozen_review_requirements_sha256": "3c01f1243e2d659df24e0647b66a3bc0590bc5f9439ae55261a454ab24ac7e09",
+  "frozen_vs_current": [
+    {
+      "file": "acceptance_plan.md",
+      "frozen": "72f26c85c86288a3e9e5903ded0c696dbb4ffa16288bb81e061588a3d983594f",
+      "current_before": "de57dfe09b670a38cfde0271c715c3e44cc1c7ec02170cca165c69683e0fd1fe",
+      "same": false,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\acceptance_plan.md",
+      "current_after": "1b8c57546db936aa864ff6164d8fbe07b35f49041e252e508e707b1020977b77",
+      "changed_this_pass": true,
+      "lifecycle_reviewer_read": true
+    },
+    {
+      "file": "concepts_brief.md",
+      "frozen": "5e7fa0408236229fca7e22f7dad5db7a11fa3e16d9e2fcd63fad487abc990efa",
+      "current_before": "44ade9029745456288caf520554370363ed189086795a773eb6867589cf303db",
+      "same": false,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\concepts_brief.md",
+      "current_after": "629839bb0a124b20fda697a9a0d5f8ca9f17ec61ebf90725b8ca2331448dc59c",
+      "changed_this_pass": true,
+      "lifecycle_reviewer_read": true
+    },
+    {
+      "file": "execution_and_security.md",
+      "frozen": "4ccff1b8fe735c243adfacacf23e56fe515304d73d7cab7af9dde3239b7dffb5",
+      "current_before": "6f17315df19ee43aeb8305ad3a20845857e5bd08e5e08b14859f16ae19b44d8a",
+      "same": false,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\execution_and_security.md",
+      "current_after": "315f9ee5726c42439ed94d229cfda92e7eb124cc70fc26f173e91aa45ce5bb78",
+      "changed_this_pass": true,
+      "lifecycle_reviewer_read": true
+    },
+    {
+      "file": "README.md",
+      "frozen": "2151879c9036c9b4f9dd9dffece6dd107a66d3212956a45ec2431b8fb9cabc39",
+      "current_before": "9f5b0ffa8f157e87a57063e49e0c117be44ea4ce85374efe186f41e5f2171064",
+      "same": false,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\README.md",
+      "current_after": "eff260c29014c4bf157050f0656902cfcd8717a1ffd8336344d987dd8456bea5",
+      "changed_this_pass": true,
+      "lifecycle_reviewer_read": false
+    },
+    {
+      "file": "requirements_traceability.md",
+      "frozen": "665b5b9ac7859dd6be61fe678a18fd41bc538778aa12a81087b77c3dbc8659f4",
+      "current_before": "665b5b9ac7859dd6be61fe678a18fd41bc538778aa12a81087b77c3dbc8659f4",
+      "same": true,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\requirements_traceability.md",
+      "current_after": "13216c778a1f93cb690401d49fa54f53378be14e2b22db16bb83ad986ebae6a8",
+      "changed_this_pass": true,
+      "lifecycle_reviewer_read": false
+    },
+    {
+      "file": "source_study.md",
+      "frozen": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d",
+      "current_before": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d",
+      "same": true,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\source_study.md",
+      "current_after": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d",
+      "changed_this_pass": false,
+      "lifecycle_reviewer_read": false
+    },
+    {
+      "file": "u2_workload_decision.md",
+      "frozen": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d",
+      "current_before": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d",
+      "same": true,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\u2_workload_decision.md",
+      "current_after": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d",
+      "changed_this_pass": false,
+      "lifecycle_reviewer_read": true
+    },
+    {
+      "file": "workflow_state.md",
+      "frozen": "98a2c46f0f2dec0c2b833c2809a871936b8f0c8e6f8038b82207f2575bb22254",
+      "current_before": "1dc4f275b80cf63294548180008edba383f90d155740428ac5af5bfea65acb08",
+      "same": false,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\workflow_state.md",
+      "current_after": "7f4962a4158a126c028e9070412e635a3a58878d0101400f362066d73fd86e05",
+      "changed_this_pass": true,
+      "lifecycle_reviewer_read": true
+    },
+    {
+      "file": "working_hypothesis.md",
+      "frozen": "b7bd302a445f76428bccce8930fa4bccb421092f233db1dea80be32c07706d91",
+      "current_before": "b7bd302a445f76428bccce8930fa4bccb421092f233db1dea80be32c07706d91",
+      "same": true,
+      "source": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\working_hypothesis.md",
+      "current_after": "f946d1fe9adbbd2fbef6a913b99025108add808fd65aa49b5c9a430b8d2def47",
+      "changed_this_pass": true,
+      "lifecycle_reviewer_read": false
+    }
+  ],
+  "archive_members": [
+    {
+      "member": "review_requirements.md",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review_requirements.md",
+      "sha256": "3c01f1243e2d659df24e0647b66a3bc0590bc5f9439ae55261a454ab24ac7e09",
+      "bytes": 3781
+    },
+    {
+      "member": "review-input/input_manifest.json",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\input_manifest.json",
+      "sha256": "b4d3609f45e710c867f9a82ca925238e373892c8e8caa461b6f4db9663ac6388",
+      "bytes": 2736
+    },
+    {
+      "member": "review-input/acceptance_plan.md",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\acceptance_plan.md",
+      "sha256": "72f26c85c86288a3e9e5903ded0c696dbb4ffa16288bb81e061588a3d983594f",
+      "bytes": 16391
+    },
+    {
+      "member": "review-input/concepts_brief.md",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\concepts_brief.md",
+      "sha256": "5e7fa0408236229fca7e22f7dad5db7a11fa3e16d9e2fcd63fad487abc990efa",
+      "bytes": 26384
+    },
+    {
+      "member": "review-input/execution_and_security.md",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\execution_and_security.md",
+      "sha256": "4ccff1b8fe735c243adfacacf23e56fe515304d73d7cab7af9dde3239b7dffb5",
+      "bytes": 28936
+    },
+    {
+      "member": "review-input/README.md",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\README.md",
+      "sha256": "2151879c9036c9b4f9dd9dffece6dd107a66d3212956a45ec2431b8fb9cabc39",
+      "bytes": 2726
+    },
+    {
+      "member": "review-input/requirements_traceability.md",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\requirements_traceability.md",
+      "sha256": "665b5b9ac7859dd6be61fe678a18fd41bc538778aa12a81087b77c3dbc8659f4",
+      "bytes": 9260
+    },
+    {
+      "member": "review-input/source_study.md",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\source_study.md",
+      "sha256": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d",
+      "bytes": 11014
+    },
+    {
+      "member": "review-input/u2_workload_decision.md",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\u2_workload_decision.md",
+      "sha256": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d",
+      "bytes": 9604
+    },
+    {
+      "member": "review-input/workflow_state.md",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\workflow_state.md",
+      "sha256": "98a2c46f0f2dec0c2b833c2809a871936b8f0c8e6f8038b82207f2575bb22254",
+      "bytes": 9995
+    },
+    {
+      "member": "review-input/working_hypothesis.md",
+      "original_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-personal-agent-refinement-dbk1kx3c\\review-input\\working_hypothesis.md",
+      "sha256": "b7bd302a445f76428bccce8930fa4bccb421092f233db1dea80be32c07706d91",
+      "bytes": 4467
+    },
+    {
+      "member": "review-output/lifecycle_review.md",
+      "original_path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\spec\\egm\\persistent-personal-agent\\reviews\\refinement-2026-11-03\\lifecycle_review.md",
+      "sha256": "74a569724825686a02e0a73a49234045ffffef4dd945988de326cd6f0b9a9c69",
+      "bytes": 9538
+    },
+    {
+      "member": "review-output/product_capability_review.md",
+      "original_path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\spec\\egm\\persistent-personal-agent\\reviews\\refinement-2026-11-03\\product_capability_review.md",
+      "sha256": "5d7a5cb6562816d99072019661c558e59bfaeed7c9f80e99985a0320179e937c",
+      "bytes": 7412
+    }
+  ],
+  "lifecycle_review_scope": "Five candidate documents plus criteria and manifest. Not all nine manifest documents; no later bytes reviewed.",
+  "product_review_scope": "Nine candidate documents, criteria, manifest and auxiliary using-superpowers instructions as reported in its preserved output. No new product review performed.",
+  "unavailable_required_lifecycle_inputs": [],
+  "unavailable_other_historical_evidence": "Original cloud six-lens raw GF reports remain unavailable; twelve summarized obligations retained without reconstructed evidence.",
+  "attachments": "No separate working-copy attachment bytes were supplied in this corrective turn; repository and directly available frozen files are distinguished.",
+  "prior_owner_approved_brief": {
+    "commit": "5f8616af0faa0cd411be270742f2790b50ab01e6",
+    "sha256": "44ade9029745456288caf520554370363ed189086795a773eb6867589cf303db",
+    "new_candidate_alignment": "pending"
+  },
+  "new_review": "Focused author self-review only; no independent reviewer or subagent used."
+}

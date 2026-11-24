@@ -12,6 +12,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StrictBool, field_validator
+from starlette.concurrency import run_in_threadpool
 
 from deeptutor.api.routers.auth import require_admin, require_auth
 from deeptutor.knowledge.manager import KnowledgeBaseManager
@@ -60,6 +61,7 @@ from deeptutor.reading import ReadingStore
 from deeptutor.reading.extensions import get_reading_extension_registry
 from deeptutor.services.auth import POCKETBASE_ENABLED, hash_password
 from deeptutor.services.config.model_catalog import ModelCatalogService
+from deeptutor.services.responsibility.arbitration import CONTROL
 
 router = APIRouter()
 
@@ -659,6 +661,12 @@ async def put_guardian_restrictions(
     payload: GuardianRestrictionsPayload,
     current: object = Depends(require_auth),
 ) -> dict[str, Any]:
+    return await run_in_threadpool(_put_guardian_restrictions, learner_user_id, payload, current)
+
+
+def _put_guardian_restrictions(
+    learner_user_id: str, payload: GuardianRestrictionsPayload, current: object
+) -> dict[str, Any]:
     learner_username, learner_record, actor_user_id, is_admin = _require_guardian_access(
         current, learner_user_id, "manage_restrictions"
     )
@@ -738,7 +746,7 @@ async def put_guardian_restrictions(
 
 
 @router.post("/learners/{learner_user_id}/credentials/reset")
-async def reset_learner_credentials(
+def reset_learner_credentials(
     learner_user_id: str,
     payload: GuardianCredentialResetPayload,
     current: object = Depends(require_auth),
@@ -777,7 +785,8 @@ async def get_user_grants(user_id: str, _: object = Depends(require_admin)) -> d
 
 
 @router.put("/users/{user_id}/grants")
-async def put_user_grants(
+@CONTROL.source_update()
+def put_user_grants(
     user_id: str,
     payload: GrantPayload,
     _: object = Depends(require_admin),
@@ -834,7 +843,7 @@ async def get_user_book_permission(
 
 
 @router.put("/users/{user_id}/book-permission")
-async def put_user_book_permission(
+def put_user_book_permission(
     user_id: str,
     payload: BookPermissionPayload,
     _: object = Depends(require_admin),

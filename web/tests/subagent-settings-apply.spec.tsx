@@ -8,6 +8,7 @@ import {
 } from "@/features/settings/store/SettingsStore";
 import { SettingsToolbar } from "@/components/settings/SettingsToolbar";
 import { SubagentSettingsEditor } from "@/components/settings/SubagentSettingsEditor";
+import ConnectedAgents from "@/components/agents/ConnectedAgents";
 import { UiSettingsProvider } from "@/features/settings/store/UiSettingsProvider";
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), theme: vi.fn() }));
@@ -39,6 +40,7 @@ let subagents: {
   consult_budget: number;
   backends: Record<string, Record<string, unknown>>;
 };
+let localHostBlocked: boolean;
 const reply = (value: unknown, ok = true) => ({
   ok,
   status: ok ? 200 : 422,
@@ -75,6 +77,7 @@ beforeEach(() => {
   live = defaultCatalog();
   stored = null;
   subagents = { consult_budget: 5, backends: {} };
+  localHostBlocked = false;
   mocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (url === "/api/settings")
@@ -83,8 +86,21 @@ beforeEach(() => {
         ui: { theme: "snow", language: "en", response_language: "en" },
       });
     if (url === "/api/system/status") return reply({});
-    if (url === "/api/subagents/backends/options")
-      return reply({ backends: [OPENCODE_OPTIONS] });
+    if (url === "/api/subagents/backends/options" || url === "/api/subagents/detect") {
+      const option = localHostBlocked
+        ? {
+            ...OPENCODE_OPTIONS,
+            available: false,
+            version: "",
+            models: [],
+            detail: "Not available on a shared server.",
+            blocked_reason: "shared_server",
+          }
+        : OPENCODE_OPTIONS;
+      return reply({ backends: [option] });
+    }
+    if (url === "/api/subagents/connections")
+      return reply({ connections: [{ name: "Existing local connection", agent_kind: "opencode", cwd: "" }] });
     if (url === "/api/subagents/settings") {
       if (method === "PUT") {
         // Merge per backend and per field, like the real router does.
@@ -148,6 +164,22 @@ const applyIndex = () =>
   mocks.fetch.mock.calls.findIndex(
     ([url, init]) => url === "/api/settings/apply" && init?.method === "POST",
   );
+
+it("keeps existing local connections manageable without offering shared-server setup", async () => {
+  localHostBlocked = true;
+  render(<ConnectedAgents />);
+  expect(await screen.findByText("Not available on a shared server.")).toBeVisible();
+  expect(screen.getByText("Existing local connection")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Disconnect" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Connect agent" })).toBeNull();
+});
+
+it("shows why model sync is disabled on a shared server", async () => {
+  localHostBlocked = true;
+  render(<App />);
+  expect(await screen.findByText("Not available on a shared server.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Sync" })).toBeDisabled();
+});
 
 it("persists CLI-app model edits through Apply and keeps them after a reload (#1630)", async () => {
   const view = render(<App />);

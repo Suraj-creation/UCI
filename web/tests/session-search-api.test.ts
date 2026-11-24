@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { searchAllSessions, searchSessions } from "../lib/session-api";
+import { searchAllSessions, searchSessionHistory, searchSessions } from "../lib/session-api";
 
 test("session search sends a literal bounded query and pagination", async () => {
   const original = globalThis.fetch;
@@ -85,5 +85,26 @@ test("history search fetches every account-scoped result page", async () => {
     );
   } finally {
     (globalThis as { fetch: typeof fetch }).fetch = original;
+  }
+});
+
+test("history search preserves unavailable workspace IDs across pages", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const offset = Number(new URL(String(input), "http://deeptutor.local").searchParams.get("offset"));
+    return Response.json({
+      sessions: Array.from({ length: offset === 0 ? 100 : 1 }, (_, i) => ({
+        id: "id-" + (offset + i), session_id: "id-" + (offset + i), content_workspace_id: "available",
+      })),
+      total: 101, limit: 100, offset,
+      unavailable_workspaces: offset === 0 ? ["first"] : ["first", "second"],
+    });
+  };
+  try {
+    const result = await searchSessionHistory("Bayes", undefined, { allWorkspaces: true });
+    assert.equal(result.sessions.length, 101);
+    assert.deepEqual(result.unavailableWorkspaces, ["first", "second"]);
+  } finally {
+    globalThis.fetch = original;
   }
 });

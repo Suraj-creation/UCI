@@ -23,7 +23,7 @@ from pathlib import Path
 import shutil
 import stat
 import threading
-from typing import Iterator
+from typing import Iterator, NamedTuple
 
 from deeptutor.runtime.home import get_runtime_home
 from deeptutor.services.path_service import PathService
@@ -45,6 +45,10 @@ _legacy_migration_lock = threading.Lock()
 _legacy_migration_done = False
 
 
+def legacy_multi_user_migration_pending() -> bool:
+    return not _legacy_migration_done and LEGACY_MULTI_USER_ROOT.is_dir()
+
+
 def migrate_legacy_multi_user_tree() -> None:
     """One-time move of the pre-v1.5 sibling ``multi-user/`` tree into ``data/``.
 
@@ -61,9 +65,9 @@ def migrate_legacy_multi_user_tree() -> None:
     with _legacy_migration_lock:
         if _legacy_migration_done:
             return
-        _legacy_migration_done = True
         legacy = LEGACY_MULTI_USER_ROOT
         if not legacy.is_dir():
+            _legacy_migration_done = True
             return
         leftovers: list[str] = []
         for child in sorted(legacy.iterdir()):
@@ -74,6 +78,7 @@ def migrate_legacy_multi_user_tree() -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(child), str(target))
             logger.info("Migrated legacy multi-user path %s -> %s", child, target)
+        _legacy_migration_done = True
         if leftovers:
             logger.warning(
                 "Legacy multi-user tree partially migrated; reconcile by hand: %s",
@@ -167,7 +172,7 @@ def get_current_path_service() -> PathService:
     return scoped_path_service(get_account_path_service())
 
 
-def _resolve_owner() -> tuple[str, PathService]:
+def _resolve_owner(*, ensure: bool = True) -> tuple[str, PathService]:
     """The owning account's id and its workspace, from one decision.
 
     Owner-keyed assets are addressed two ways — by directory (a workspace root)
@@ -192,7 +197,8 @@ def _resolve_owner() -> tuple[str, PathService]:
         # account, so an asset keyed to an account belongs to its owner.
         return LOCAL_ADMIN_ID, get_admin_path_service()
     if user.scope.kind == "user":
-        ensure_scope_workspace(user.scope)
+        if ensure:
+            ensure_scope_workspace(user.scope)
         return user.id, get_path_service_for_scope(user.scope)
     return LOCAL_ADMIN_ID, get_path_service_for_scope(user.scope)
 
@@ -214,6 +220,49 @@ def get_owner_path_service() -> PathService:
     return _resolve_owner()[1]
 
 
+def _owner_secrets_path(owner_id: str, system_root: Path | None = None) -> Path:
+    base = SYSTEM_ROOT if system_root is None else system_root
+    return base / USER_SECRETS_DIRNAME / (owner_id or LOCAL_ADMIN_ID)
+
+
+class OwnerInspectionPaths(NamedTuple):
+    account: PathService
+    user_root: Path
+    secrets_root: Path
+
+
+def plain_file_exists(path: Path) -> bool:
+    """Inspect a lexical owner path, distinguishing absence from redirection or error."""
+    for component in (*reversed(path.parents), path):
+        try:
+            entry = component.lstat()
+        except FileNotFoundError:
+            return False
+        is_plain = stat.S_ISREG(entry.st_mode) if component == path else stat.S_ISDIR(entry.st_mode)
+        if (
+            not is_plain
+            or getattr(entry, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            raise OSError("Unsafe account storage location")
+    return True
+
+
+def inspect_owner_paths() -> OwnerInspectionPaths:
+    """Resolve one owner without ensuring their workspace or secret directories."""
+    from .context import get_current_user_or_none
+
+    owner, account = _resolve_owner(ensure=False)
+    native_root = ADMIN_WORKSPACE_ROOT if owner == LOCAL_ADMIN_ID else USERS_ROOT / owner
+    # PathService resolves both its workspace and user directory. Retain the
+    # lexical path as well so a reader can detect redirected ancestors.
+    if native_root.resolve() == account.workspace_root:
+        workspace_root = native_root
+    else:
+        user = get_current_user_or_none()
+        workspace_root = user.scope.root if user and user.id == owner else account.workspace_root
+    return OwnerInspectionPaths(account, workspace_root / "user", _owner_secrets_path(owner))
+
+
 def owner_secrets_dir(owner_id: str, *, system_root: Path | None = None) -> Path:
     """Secrets directory of a *named* owner, independent of the request scope.
 
@@ -223,8 +272,8 @@ def owner_secrets_dir(owner_id: str, *, system_root: Path | None = None) -> Path
     whoever happens to be current.
     """
     # SYSTEM_ROOT is read per call so a monkey-patched root (tests) is honored.
-    secrets_root = (system_root if system_root is not None else SYSTEM_ROOT) / USER_SECRETS_DIRNAME
-    owner_dir = secrets_root / (owner_id or LOCAL_ADMIN_ID)
+    owner_dir = _owner_secrets_path(owner_id, system_root)
+    secrets_root = owner_dir.parent
     owner_dir.mkdir(parents=True, exist_ok=True)
     # Re-asserted rather than assumed from ``ensure_system_dirs``: this is the
     # only guarantee that holds when a directory was created by something else

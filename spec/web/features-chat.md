@@ -1,5 +1,11 @@
 # Web features-chat
 
+## Cross-device Continue on Chat home
+
+Chat home uses the active account and URL workspace to render the server's three most recent Continue targets. The list refetches while visible and on return to the tab. A chat link can carry a stable message ID and saved branch tip. After the scoped transcript loads, Chat reapplies the branch locally, then moves focus and scroll to the message. Coworker can reopen over the same transcript and show the saved reply with its own device-local editor. **Keep my place** saves the current reading position in Chat or the shown reply in Coworker. The save confirmation can open the existing device sign-in form with the same destination.
+
+An idle activity check cannot navigate away from an open editor on `401`. The normal login route preserves the saved destination. Coworker's unsent editor stays in memory on that device and is available while that editor remains open.
+
 ## Isolated Interactive candidate (2026-11-02)
 
 The coordinator accepts VOICE_ONSET only for the matching Interactive experience,
@@ -103,6 +109,25 @@ The workspace layout mounts one `[web/features/chat/ChatRuntimeProvider.tsx:Chat
 
 The request path is UI → `[web/features/chat/controllers/buildStartTurnInput.ts:buildStartTurnInput]` → state adapter runner → `[web/features/chat/transport/UnifiedTurnClient.ts:UnifiedTurnClient]` → `[web/features/chat/transport/TurnRuntimeClient.ts:TurnRuntimeClient]` → scoped `/ws`. The backend counterpart is `[deeptutor/api/routers/unified_ws.py:unified_websocket]`, which authenticates before accepting and dispatches the canonical v2 command models. Disconnect removes subscriptions, while backend turn execution has its own durable lifetime. The browser does not execute the turn locally.
 
+### Open conversation on another browser
+
+The published, visible saved Chat route checks scoped session activity every
+three seconds and on focus, visibility restoration, or reconnect. A changed
+server marker causes a background snapshot read when the local runtime is idle.
+This discovers both a fast turn that already finished and a parked question in
+an active turn. The existing turn subscription replays from its own turn ID
+and continues receiving events. An active local submission keeps its runtime,
+and the normal send path keeps the original submission ID for recovery.
+
+The browser aborts a probe when its route leaves or becomes hidden and checks
+the current route, account, workspace, and runtime generation before it applies
+the response. Authorization loss clears the cached transcript and closes its
+transport. Reopen the route or retry its load to check restored access. Drafts
+remain browser-local. A saved message anchor can restore an
+ancestral branch in the current browser. The current branch stays visible
+during background refresh, and only an explicit branch switch persists a new
+branch choice.
+
 ### Command boundary
 
 All commands carry `protocol_version: "2.0"`. Builders live in `[web/contracts/parse/turn-command.ts:buildStartTurn]`; exact generated shapes live in `[web/contracts/generated/turn-protocol.ts:ClientCommand]`.
@@ -143,7 +168,7 @@ Quiet transport alone is not proof of a failed turn: `[web/lib/chat-idle-recover
 
 Chat feature owns the state adapter, workspace/message/trace presentation and validated durable v2 turn transport. The feature coordinates persisted sessions with live event reduction.
 
-`ChatMessageList` keeps answer text, submission controls and speech ownership eager. Trace presentation, usage details, source-reference trees and credential/Partner draft cards load through explicit dynamic boundaries when their matching message metadata renders them. The eager transcript imports its small fold primitives directly rather than through the full activity presentation barrel. This shared boundary also applies to the Reading companion; it does not defer coordinator/context creation, renderer receipts, admission or playback synchronization.
+Within the transcript, answer text, submission controls and speech ownership stay eager. Trace presentation, usage details, source-reference trees and credential/Partner draft cards load through explicit dynamic boundaries when their matching message metadata renders them. The transcript imports the small fold primitives directly. Chat and Mastery load the transcript in a separate client chunk, with session reads and the first Chat send warming the download. The scroll containers and chat runtime stay mounted while it loads. Turn navigation and the initial bottom alignment for a saved Chat session wait for the transcript’s layout commit. Later layout changes follow the reader’s existing scroll preference. The Reading companion imports the transcript eagerly.
 
 ### Explanation ownership foundation (I1, 2026-10-31)
 
@@ -208,7 +233,7 @@ flags are activated by this slice.
 
 ## Key files
 
-This contract owns 32 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
+This contract owns 33 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
 
 | Source file | Declared boundary |
 | --- | --- |
@@ -226,6 +251,7 @@ This contract owns 32 eligible files, including nested modules/assets listed bel
 | `web/features/chat/controllers/reply-language-save.ts` | `waitForReplyLanguageSave` |
 | `web/features/chat/controllers/useChatRouteSession.ts` | `routeSessionId`, `shouldRevalidateCachedSession`, `useChatRouteSession` |
 | `web/features/chat/index.ts` | Re-export facade |
+| `web/features/chat/messages/LazyChatMessageList.tsx` | `LazyChatMessageList`, `preloadChatMessageList` |
 | `web/features/chat/messages/ChatMessageList.tsx` | `getModeBadgeLabel`, `GeneratedFileCards`, `AssistantMessage`, `RoughActionButton`, `CopyActionButton`, `PlayAudioButton`, `UserMessage`, `ChatMessageList` |
 | `web/features/chat/messages/UsageFooter.tsx` | `UsageFooter` |
 | `web/features/chat/messages/index.ts` | Re-export facade |
@@ -400,6 +426,70 @@ Observed direct importers: `web/app/(workspace)/chat/[sessionId]/page.tsx`, `web
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+
+### Companion ordinary turn binding
+
+The existing adapter accepts a companion start only for the reviewed principal, raw and canonical workspace, selected native conversation, ordinary capability and current operation. An exact granted profile/model and fresh client submission ID enter the ordinary snapshot and native v2 start builder. The same-key start slot is taken synchronously across composer and companion calls. On an occupied conversation the losing submission is blocked. A guarded start can replace an idle ordinary runner. Its URL pins the raw workspace selector and canonical workspace/account expectations for every generation. Canonical General is encoded in the existing payload field.
+
+The socket makes one physical start attempt after a bounded wait. A stale or closed pre-write attempt is known unsent. A successful write is locally queued. A throwing write is uncertain. Reconnect resumes the native cursor and never replays a companion start or guarded cancel. The transient selected binding follows the matching native session promotion and terminal turn/message IDs. It carries no provider settlement receipt. The optimistic companion assistant row suppresses fresh-reply autoplay, including when terminal IDs are absent. ID reconciliation and matched history revalidation preserve that suppression. Manual read-aloud and ordinary-origin fresh replies retain their normal controls.
+
+Companion cancel requires a current selected binding, assigned turn ID, the original runner and its qualified physical generation. Only the matching accepted command acknowledgement yields acknowledged. A refusal yields refused and loss or timeout yields unknown. Acknowledgement does not terminate the conversation projection. The native matching terminal stream owns that state.
+
+
+The main Workspace opts the ordinary composer into a local admission callback. The callback checks the original editor and resource selection while the session slot is held, then consumes that draft before native optimistic persistence. Preparation, card replies and file reads can outlive an edit. An edit or owner change invalidates the original claim, and a reply with uncertain delivery keeps its editor. The callback stays out of request snapshots and wire frames. The selected adapter state exposes the original key and submission of an actual draft-to-server promotion so the editor can retain its lifetime on that transition. The workspace-draft store owns conditional persistence separately.
+
+A generation loss before the first BIND leaves a written start uncertain. For an already known session, recovery can read its existing transcript and correlate a unique native submission and its persisted assistant child and turn. A missing native session address or ambiguous history leaves the binding uncertain. A retired runner can never advance its successor’s cursor. During the 15-second post-DONE grace period a follow-up takes its own socket and cursor immediately. From DONE onward, even before replacement, that socket consumes only its original account, workspace, session and turn’s ordered suffix. It applies only the generated title to session state. Account replacement or provider teardown closes both sockets, and the original deadline closes only the completed socket.
+
+
+A locally uncertain start retains the submission slot without adding a terminal error to the conversation. A matching late BIND restores its running projection. Guarded active-turn and protocol-error envelopes are checked before replay cursor or presentation changes. A delayed native history read can affect only its captured runner and binding. Each missing-ID reply remains visible until the transcript identifies that particular submission, assistant child and turn. A distinct persisted turn beneath that reply on the selected branch retires its active binding while the earlier row keeps its autoplay suppression.
+
+
+When a foreground native session load identifies a different active turn, the adapter retires the original companion runner before applying the snapshot. Its replacement ordinary runner starts with the active ID from the response and resumes that turn directly on open. A background read cannot displace a still-running guarded owner.
+
+
+Every newly created recovery runner, including one opened after a completed turn's title grace expired, queues its initial subscribe_turn for the active turn returned by native history before connecting. A parked card can retain the prior turn address in local state. That address cannot seed the next connection. The read owner admits only its selected session/turn frames, and a fresh ordinary start uses its own runner.
+
+
+### Recovered assistant rows, November 13, 2026
+
+A native session read can identify a running turn before its message rows appear. ChatStateAdapter projects that turn's replay into the assistant identified by its native trace, events or the active summary's assistant ID. When history lacks that evidence, the adapter creates a separate local assistant. ChatMessageList displays it after the selected transcript and keeps its native parent unknown until matching DONE or history supplies the relationship. An actual user row enters through native history. An older companion answer retains its text and autoplay suppression. A fresh ordinary recovery answer follows ordinary playback behavior.
+
+Matching DONE supplies the recovered assistant and user IDs independently. A legacy completion keeps its local reply visible through a lagging read. Its temporary ID cannot address a native message. Exact later history takes its place, and a stale active summary for the just-finished owner cannot reopen that subscription. A subsequent ordinary send continues from the visible reply and uses its persisted ID when available.
+
+An in-flight recovery keeps its socket-bound turn identity across a foreground read that already reports the session completed. Its remaining frames still update the same assistant.
+
+### Foreground history during native turn recovery, November 13, 2026
+
+The recovering assistant has a per-turn cursor for the prefix represented in the chat. A foreground history response can supply its native assistant ID and parent even when its text is older than the stream. The adapter keeps accepted text and events when the matching row is absent or its saved cursor falls behind. A current or ahead native row supplies its saved prefix. Replay fills omitted trace events in sequence order and appends answer text only beyond that prefix. The idle resume command uses the represented cursor for this turn.
+
+A saved answer without a positive cursor remains available for a textless replay. When a replay from zero supplies answer text, it establishes the prefix for subsequent deltas. A recovered row whose native parent has yet to appear retains its display position until the transcript supplies that parent.
+
+### Shared playback owner, November 13, 2026 (C4)
+
+`PlayAudioButton` retains its `content`, `conversationKey` and `autoPlayFresh`
+props, ordinary autoplay preference and presentation controls in
+`ChatMessageList.tsx`. It delegates speech request, stop, Audio lifecycle and
+object-URL cleanup to `useSpeechPlayback` in the [hooks contract](hooks.md).
+This supersedes only the historical Side Effects row's attribution of direct
+playback `apiFetch`, `URL.createObjectURL` and `URL.revokeObjectURL` calls to
+ChatMessageList. Other chat side effects remain with their existing owners.
+The companion suppression predicate and all native/recovered-row identity,
+display and cursor semantics above remain unchanged. This ownership correction
+does not qualify physical hardware, remote speech quality or provider stop.
+
+
+### Companion selected-route readiness, November 13, 2026 (C5, A10)
+
+The adapter context adds `selectedSessionKey` (the reducer's real selected key, `null` while only the synthesized unselected draft exists), `companionRouteReady` and `registerCompanionRouteReady(route: { pathname; rawWorkspace; sessionKey }): () => void`. A registration replaces the previous tuple. Its returned disposer withdraws only that registration's own tuple, so an older page can never clear a newer publication.
+
+`ChatWorkspace` is the only publisher. It records which session it selected for its current route: the exact local key returned by `newSession(configuration)` on `/chat`, or the route ID after a cached selection or a successfully settled current load on `/chat/<id>`. A cold load publishes nothing until its own fetch settles as the current load. It registers in a layout effect only while that recorded key equals `selectedSessionKey`, the route parameter equals the decoded live pathname ID, the selected server ID matches the route (none on `/chat`), and no load failure is shown. After the first message binds on `/chat`, the publication is withdrawn until the `/chat/<id>` page publishes its own. A draft selected by another owner while the page stays on `/chat` (for example the sidebar's new-chat action) is not the page's own selection: the panel fails closed to its Open conversation fallback until the route changes.
+
+The companion panel compares the tuple with the live pathname, raw workspace and selected key before showing current `/chat` content. Shell placement, hint consumption, draft lifetime and the own-BIND handoff are owned by the [app contract](app.md). All submission, binding, recovery, cursor and playback semantics above are unchanged.
+
+## Capability form persistence is per account — 2026-11-15
+
+`ChatWorkspace` keeps the per-session capability form (Quiz, Visualize and Research configuration and the confirmed flag, which can include free text such as a quiz topic or a paper path) under `dt:chat:capability-config:<encoded recovery principal>:<session id>`. Without a resolved principal nothing is persisted. A confirmed account change or sign-out remounts the Chat workspace, clearing the prior editor, attachments and reference selections before restoring the next account’s draft. Initial account resolution and a temporary outage followed by the same identity preserve the editor. The key follows the live principal, so another account on the same browser neither reads nor overwrites it. An entry written before this change (`dt:chat:capability-config:<session id>`, no owner) is removed when that session is next shown and is never adopted.
 
 ## Quiet player placement (2026-11-02)
 

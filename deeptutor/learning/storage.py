@@ -15,7 +15,7 @@ question lifecycle and idempotency record.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 import json
 import logging
@@ -1682,6 +1682,122 @@ class LearningStore:
 
         learning_root = get_path_service().get_workspace_dir() / "learning"
         return mastery_v2_root(learning_root) / LearningStore._DB_FILENAME
+
+    @classmethod
+    def read_due_review_snapshots(
+        cls, *, now: float, path_id: str | None = None, limit: int = 64
+    ) -> list[tuple[LearningProgress, frozenset[str]]]:
+        """Read active due paths and available source IDs without initializing a store."""
+        path = cls.default_db_path()
+        try:
+            path.stat()
+        except FileNotFoundError:
+            return []
+        with closing(
+            sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
+        ) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                """
+                WITH due_paths AS (
+                    SELECT p.path_id, p.state_json, p.revision,
+                           (
+                               SELECT MIN(json_extract(r.value, '$.next_review_at'))
+                               FROM json_each(p.state_json, '$.repetition_states') r
+                           ) AS first_due
+                    FROM mastery_paths p
+                    JOIN mastery_topic_meta m ON m.path_id = p.path_id
+                    WHERE m.status = 'active'
+                      AND (:path_id IS NULL OR p.path_id = :path_id)
+                      AND json_extract(p.state_json, '$.pending_question') IS NULL
+                      AND NOT EXISTS (
+                          SELECT 1 FROM mastery_interactions i
+                          WHERE i.path_id = p.path_id
+                            AND i.status IN (:registered, :waiting, :answered)
+                      )
+                    ORDER BY first_due, p.path_id
+                )
+                SELECT d.*, (
+                    SELECT json_group_array(s.source_id)
+                    FROM mastery_topic_sources s
+                    WHERE s.path_id = d.path_id AND s.available = 1
+                ) AS available_source_ids
+                FROM due_paths d
+                WHERE d.first_due <= :now
+                ORDER BY d.first_due, d.path_id
+                LIMIT :limit
+                """,
+                {
+                    "path_id": path_id,
+                    "registered": InteractionStatus.REGISTERED.value,
+                    "waiting": InteractionStatus.AWAITING_INPUT.value,
+                    "answered": InteractionStatus.ANSWERED.value,
+                    "now": now,
+                    "limit": min(64, max(1, limit)),
+                },
+            ).fetchall()
+        return [
+            (cls._progress_from_row(row), frozenset(json.loads(row["available_source_ids"])))
+            for row in rows
+        ]
+
+    @classmethod
+    def read_study_review_objective(
+        cls, path_id: str, objective_id: str, evidence_id: str
+    ) -> dict[str, Any] | None:
+        """Read one objective and the identity of its optional pinned evidence."""
+        cls._validate_id(path_id)
+        path = cls.default_db_path()
+        with closing(
+            sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
+        ) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN")
+            rows = conn.execute(
+                """
+                SELECT m.status AS path_status,
+                       json_extract(p.state_json, '$.name') AS path_name,
+                       json_extract(p.state_json, '$.modules[0].name') AS first_module_name,
+                       json_extract(kp.value, '$.name') AS name,
+                       json_extract(kp.value, '$.topic_source_ids') AS required_sources,
+                       (
+                           SELECT json_group_array(source_id) FROM mastery_topic_sources
+                           WHERE path_id = p.path_id AND available = 1
+                       ) AS available_sources
+                FROM mastery_paths p
+                JOIN mastery_topic_meta m ON m.path_id = p.path_id
+                JOIN json_each(p.state_json, '$.modules') module
+                JOIN json_each(module.value, '$.knowledge_points') kp
+                WHERE p.path_id = ? AND json_extract(kp.value, '$.id') = ?
+                LIMIT 2
+                """,
+                (path_id, objective_id),
+            ).fetchall()
+            if not rows:
+                return None
+            if len(rows) != 1:
+                raise ValueError("Ambiguous native objective")
+            objective = dict(rows[0])
+            objective["sources_available"] = set(
+                json.loads(objective.pop("required_sources") or "[]")
+            ).issubset(json.loads(objective.pop("available_sources")))
+            objective["evidence"] = None
+            if evidence_id:
+                evidence = conn.execute(
+                    """
+                    SELECT source, json_extract(evidence_json, '$.question_id') AS question_id
+                    FROM mastery_learning_evidence
+                    WHERE path_id = ? AND knowledge_point_id = ?
+                      AND json_extract(evidence_json, '$.evidence_id') = ?
+                    LIMIT 2
+                    """,
+                    (path_id, objective_id, evidence_id),
+                ).fetchall()
+                if len(evidence) > 1:
+                    raise ValueError("Ambiguous native evidence")
+                if evidence:
+                    objective["evidence"] = dict(evidence[0])
+            return objective
 
     def has_active_topics(self) -> bool:
         """Whether any named, unarchived topic exists.

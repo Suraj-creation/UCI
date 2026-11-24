@@ -263,7 +263,7 @@ export default function MemoryRunPanel({
   return (
     <div className="flex h-full min-h-0 flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)]">
       {/* Header */}
-      <header className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
         <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--foreground)]">
           <Bot className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
           {t("LLM workspace")}
@@ -328,11 +328,11 @@ export default function MemoryRunPanel({
               }
             >
               <Icon className="h-3 w-3 shrink-0" />
-              <span className="truncate">{t(tKey)}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{t(tKey)}</span>
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-1.5">
+        <div className="relative grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-1.5">
           {mode === "dedup" ? (
             <NumberInput
               value={iterations}
@@ -822,7 +822,7 @@ function NumberInput({
           const n = parseInt(v, 10);
           if (!Number.isNaN(n)) setValue(Math.max(min, Math.min(max, n)));
         }}
-        className="w-14 bg-transparent text-right text-[11.5px] text-[var(--foreground)] outline-none"
+        className="w-14 min-w-0 bg-transparent text-right text-[11.5px] text-[var(--foreground)] outline-none"
       />
     </label>
   );
@@ -871,7 +871,7 @@ function ModelPill({
   const inactive = disabled || loading || error || options.length === 0;
 
   return (
-    <div ref={rootRef} className="relative w-full min-w-0 [&>span]:w-full">
+    <div ref={rootRef} className="w-full min-w-0 [&>span]:w-full">
       <Tooltip label={
           selectedOption
             ? `${selectedOption.profile_name} | ${selectedOption.provider}`
@@ -893,7 +893,7 @@ function ModelPill({
       </Tooltip>
 
       {open && !inactive && (
-        <div className="absolute right-0 top-full z-30 mt-1 max-h-72 w-[min(320px,calc(100vw-32px))] overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 shadow-lg">
+        <div className="absolute right-0 top-full z-30 mt-1 max-h-72 w-80 max-w-full overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 shadow-lg">
           {options.map((opt) => {
             const active = sameLLMSelection(opt, value);
             return (

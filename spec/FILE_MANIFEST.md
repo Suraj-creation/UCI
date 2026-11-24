@@ -234,3 +234,58 @@ The 17 pre-existing component contracts were repaired with valid notes preserved
 | [web/tooling.md](web/tooling.md) | Created |
 | [web/types.md](web/types.md) | Created |
 | [web/vendor.md](web/vendor.md) | Created |
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+The opening228-document count is the historical package snapshot. Register these additive owning contracts/evidence separately:
+
+| Document | Slice 1 role |
+| --- | --- |
+| [backend/services/responsibility.md](backend/services/responsibility.md) | New service ownership for all nine lifecycle modules. |
+| [backend/api-responsibilities.md](backend/api-responsibilities.md) | New router and responsibility_protocol ownership. |
+| [web/features-responsibilities.md](web/features-responsibilities.md) | New workspace route and nine feature modules. |
+| [Evaluation guide](../docs-for-user/responsibility-lifecycle-evaluation.md) | New public isolated qualification instructions. |
+| [Slice results](egm/persistent-personal-agent/implementation/slice_01_results.md) | Append-only runtime, decisions, failures and review handoff. |
+
+Existing service/API/app/auth/multi-user/config/generated-contract/web route/sidebar/locale/test/tooling owners receive dated deltas; original snapshot bodies are retained. [A1 book contract](backend/api-book.md) owns its reviewed additional route integration. Effective implementation inventory is99 paths (44 creates/55 modifications): original 95 plus book.py/api-book.md A1 and generator/existing generator test A2; the frozen inventory is unchanged. November 12 Next declaration restoration and exact generated-config deletion are owned-output recovery, not another app capability. Research and approved next companion planning are separate outputs outside these 99. [Results](egm/persistent-personal-agent/implementation/slice_01_results.md) records exact source accounting and review limits.
+
+A3 replaces only the guide CREATE path with `docs-for-user/responsibility-lifecycle-evaluation.md` to respect the existing public-guide/ignore convention. Effective inventory remains 99 (44C55M); original frozen inventory and old source-snapshot prefixes are unchanged. The byte-identical moved guide is visible in ordinary Git status; no ignore-rule/staging change. [Results](egm/persistent-personal-agent/implementation/slice_01_results.md) records the reviewed correction and cost.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding source snapshot, the Slice 1 delta and every historical count remain unchanged. This dated addition registers the planner-handoff documents; the independent implementation review and results record are still being completed.
+
+| Document | Slice 2 role |
+| --- | --- |
+| [backend/core-workers.md](backend/core-workers.md) | Created: owning contract for `deeptutor/workers/` (wire, synthetic planner, guard, import boundary, launch and exit codes). |
+| [backend/services/responsibility.md](backend/services/responsibility.md) | Appended: three new modules, schema version 2, registration, S2-D3 kind rule and S2-D4 clarification. |
+| [backend/api-responsibilities.md](backend/api-responsibilities.md) | Appended: planning-handoff read and private listener contract. |
+| [web/features-responsibilities.md](web/features-responsibilities.md) | Appended: handoff section, model, hook and polling rule. |
+| [Evaluation guide](../docs-for-user/responsibility-lifecycle-evaluation.md) | Appended: enabling the handoff for an evaluation. |
+| `slice_02_results.md` in `egm/persistent-personal-agent/implementation/` | Evidence record, written by the slice's results step; not yet present. |
+
+Dated Slice 2 deltas are appended to [core-platform-index](backend/core-platform-index.md) (registration only), [api-main](backend/api-main.md), [core-app](backend/core-app.md), [api-contracts](backend/api-contracts.md), [api-index](backend/api-index.md), [services/index-c](backend/services/index-c.md), [web/contracts](web/contracts.md), [web/i18n-locales](web/i18n-locales.md), [web/tests](web/tests.md), [web/tooling](web/tooling.md), [tests/backend-tests](tests/backend-tests.md) and [README](README.md). The Slice 2 inventory is 79 paths (34 creates, 45 modifications, see `slice_02_file_inventory.json`) plus one amendment, `tests/responsibility/test_integration.py` (operation-id set), and eight later creates (G080-G087: `web/features/responsibilities/handoffStrings.ts`, the six `web/locales/<lang>/handoff.json` and `web/features/responsibilities/handoffApi.ts`, which keep the handoff strings and validators out of the global and sidebar bundles). The 99-path Slice 1 inventory and the opening 228-document count are not revised.
+
+
+## Slice 3 inventory reconciliation — 2026-11-16
+
+The [N3 design/plan](egm/persistent-personal-agent/implementation/slice_03_accounting_design_and_plan_2026-11-15.md), [owner decisions](egm/persistent-personal-agent/implementation/slice_03_owner_decisions_2026-11-15.md), [file inventory](egm/persistent-personal-agent/implementation/slice_03_file_inventory.json), [results](egm/persistent-personal-agent/implementation/slice_03_results.md) and [handoff](egm/persistent-personal-agent/implementation/SESSION_HANDOFF_2026-11-16.md) describe the existing synthetic whole-parent accounting slice. Ten level 3 tables and two accounting modules extend the service to fourteen modules. [Programme ledger](egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md) owns current status; historical baseline counts above are unchanged.
+
+Original inventory: H001–H060, 60 paths (23 creates, 37 modifications). Closeout amendment H061–H069 adds `backend/api-contracts.md` and `backend/api-index.md` (previous T8 edits omitted from the inventory), `web/tooling.md`, this manifest, `README.md`, the session handoff, the inventory itself, the design/plan amendment and the current service-module index correction. Review fixes modify existing inventoried production/tests/contracts/locales only; no extracted `.superpowers/` evidence is tracked. The already tracked evidence ZIPs remain committed source material. This manifest registers documents and makes no runtime pass claim.
+
+## Slice 4 documentation increment — 2026-11-16
+
+The historical baseline count above is unchanged. New N4 documents in `egm/persistent-personal-agent/implementation/` are `slice_04_investigation_2026-11-16.md`, `slice_04_owner_decisions_2026-11-16.md`, `slice_04_effects_design_2026-11-16.md`, `slice_04_effects_plan_2026-11-16.md`, `slice_04_design_review_2026-11-16.md` and `slice_04_results.md`; `slice_04_file_inventory.json` is their explicit source/test/contract ownership inventory. Existing owning contracts, programme/acceptance/traceability records and session handoff receive dated additions. Verification and unresolved qualification belong to [results](egm/persistent-personal-agent/implementation/slice_04_results.md), not to the presence of a path in this manifest.
+
+
+### N4 final review and verification ownership
+
+The N4 increment additionally owns `egm/persistent-personal-agent/implementation/slice_04_implementation_review_2026-11-16.md` and `slice_04_verification_manifest_2026-11-16.json`. They bind actual source/review/gate evidence and are distinct from design approval and private runtime artifacts. The voice-service contract receives the observed pure-configuration import correction; no new provider or runtime dependency is introduced. Final statuses remain in the results record.
+
+## N4 implementation record — 2026-11-17
+
+The trusted fake-effect slice is implemented on `work` in `7efcc0308`/`4b1c6f131`. [Results](egm/persistent-personal-agent/implementation/slice_04_results.md), [independent review](egm/persistent-personal-agent/implementation/slice_04_implementation_review_2026-11-16.md) and [verification manifest](egm/persistent-personal-agent/implementation/slice_04_verification_manifest_2026-11-16.json) distinguish the passing Windows fake/native path from broader frontend/legacy blockers and deferred Linux qualification. Parent execution remains unavailable; no N5–N9 or live product provider is activated.

@@ -54,6 +54,7 @@ async def session_index(limit: int, offset: int, query: str | None = None) -> di
         nonlocal total
         store = get_session_store()
         rows = []
+        workspace_total = 0
         # Read only the prefix needed for the globally sorted page. Store APIs
         # have their own page caps; never pass an unbounded offset+limit to them.
         for start in range(0, offset + limit, 100):
@@ -63,11 +64,13 @@ async def session_index(limit: int, offset: int, query: str | None = None) -> di
             else:
                 result = await store.search_sessions(query, limit=size, offset=start)
                 if start == 0:
-                    total += result["total"]
+                    workspace_total = result["total"]
                 page = result["sessions"]
             rows.extend(page)
             if len(page) < size:
                 break
+        # A failed prefix contributes neither its rows nor its count.
+        total += workspace_total
         return rows
 
     rows, unavailable = await read_workspace_indexes(read)

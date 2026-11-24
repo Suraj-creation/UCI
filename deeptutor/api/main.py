@@ -7,6 +7,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from deeptutor.api.contracts.export import DeepTutorAPI
 from deeptutor.api.security_guard import install_security_guard
 from deeptutor.logging import configure_logging
 from deeptutor.services.config import (
@@ -124,7 +125,54 @@ async def lifespan(app: FastAPI):
     if application_container is None:
         application_container = get_application_container()
         app.state.application_container = application_container
+    from deeptutor.services.responsibility.stream import StreamRegistry
+
+    streams = app.state.responsibility_streams = StreamRegistry()
+    app.state.responsibility_worker_listener = None
+    try:
+        async with _running_application(app, application_container):
+            try:
+                yield
+            finally:
+                app.state.ready = False
+                await _close_worker_listener(app)
+                streams.close()
+                await application_container.learning_offers.close()
+                await application_container.study_reviews.close()
+                await application_container.responsibility_owner.close()
+    except BaseException:
+        # Includes startup failures after acquiring the native owner lock.
+        await _close_worker_listener(app)
+        streams.close()
+        await application_container.close()
+        raise
+
+
+async def _start_worker_listener(app: FastAPI, application_container) -> None:
+    """Private 127.0.0.1 planner-worker listener, only for a version 2 store.
+
+    A port conflict raises, so the whole application fails closed.
+    """
+    owner = application_container.responsibility_owner
+    if not owner.handoff_enabled:
+        return
+    from deeptutor.api.responsibility_worker_listener import start_worker_listener
+
+    app.state.responsibility_worker_listener = await start_worker_listener(
+        owner, owner.handoff_binding()
+    )
+
+
+async def _close_worker_listener(app: FastAPI) -> None:
+    listener = getattr(app.state, "responsibility_worker_listener", None)
+    if listener is not None:
+        await listener.close()
+
+
+@asynccontextmanager
+async def _running_application(app: FastAPI, application_container):
     await application_container.start()
+    await _start_worker_listener(app, application_container)
     from deeptutor.api.utils.progress_broadcaster import ProgressBroadcaster
     from deeptutor.api.utils.task_log_stream import get_task_stream_manager
     from deeptutor.knowledge.progress_events import install_progress_ports
@@ -134,6 +182,8 @@ async def lifespan(app: FastAPI):
         emit_task_event=get_task_stream_manager().emit,
     )
     migration_reports = await application_container.run_startup_data_migrations()
+    application_container.study_reviews.start()
+    application_container.learning_offers.start()
     legacy_reports = migration_reports["legacy_chat"]
     migrated_reports = [report for report in legacy_reports if report.get("source_hash")]
     if migrated_reports:
@@ -400,9 +450,10 @@ async def lifespan(app: FastAPI):
         logger.warning(f"Failed to stop EventBus: {e}")
 
 
+from deeptutor.multi_user.identity import IdentityMigrationBusy, IdentityReconciliationRequired
 from deeptutor.services.workspace.activity import WorkspaceActivityMiddleware
 
-app = FastAPI(
+app = DeepTutorAPI(
     title="AVEN API",
     version="1.0.0",
     lifespan=lifespan,
@@ -413,6 +464,14 @@ app = FastAPI(
     redirect_slashes=False,
 )
 app.add_middleware(WorkspaceActivityMiddleware)
+
+
+@app.exception_handler(IdentityMigrationBusy)
+@app.exception_handler(IdentityReconciliationRequired)
+async def account_store_unavailable(
+    _request: Request, error: IdentityMigrationBusy | IdentityReconciliationRequired
+):
+    return JSONResponse(status_code=503, content={"detail": str(error)})
 
 
 @app.middleware("http")
@@ -538,12 +597,14 @@ from deeptutor.api.routers import (
     capabilities,
     capabilities_settings,
     co_writer,
+    continue_targets,
     courses,
     dashboard,
     file_preview,
     imports,
     knowledge,
     learning_journal,
+    learning_offers,
     marginnote4,
     mastery_path,
     mcp_settings,
@@ -560,11 +621,18 @@ from deeptutor.api.routers import (
     quiz_judge,
     reading,
     reading_extensions,
+    responsibilities,
+    responsibility_computer,
+    responsibility_effects,
+    responsibility_memory,
+    responsibility_occurrences,
+    responsibility_u2,
     sessions,
     settings,
     skills,
     space_cli_apps,
     space_mcp,
+    study_reviews,
     subagents,
     system,
     task_board,
@@ -581,6 +649,15 @@ from deeptutor.api.routers.file_library import router as file_library_router  # 
 from deeptutor.api.routers.multi_user import router as multi_user_router  # noqa: E402
 
 # Auth router is public — login/logout/register/status require no token
+app.include_router(responsibilities.router)
+app.include_router(responsibility_effects.router)
+app.include_router(responsibility_memory.router)
+app.include_router(responsibility_computer.router)
+app.include_router(responsibility_occurrences.router)
+app.include_router(responsibility_u2.router)
+app.include_router(study_reviews.router)
+app.include_router(continue_targets.router)
+app.include_router(learning_offers.router)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(outputs.router, prefix="/files/outputs", tags=["outputs"])
 app.include_router(

@@ -102,3 +102,40 @@ Wire-model construction itself has no explicit I/O. The exporter imports the API
 ## Verification
 
 All enums, model fields, validators and unions above were compared to the complete source AST and read implementation. The saved OpenAPI route identities were statically reconciled with API registrations after normalizing path converters. Neither Python exporter nor application tests were executed. Suggested test configuration: `python -m pytest tests/api` from repository root and `npm run contracts:check` from web (the latter checks local frontend schema outputs).
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+`deeptutor/api/contracts/responsibility_protocol.py` owns safe transport-error/access_lost wire values and publishes the domain v1 DTOs through the exporter. `deeptutor/api/contracts/export.py`, invoked by `scripts/export_frontend_contracts.py`, adds responsibility schemas without leaking ActorProof/CheckedActor/internal plans. Only `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` change for this protocol; six paths/21 schemas are added, existing560 paths/356 schemas remain equal. Both turn schema/TS raw hashes are preserved. [HTTP/SSE owner](api-responsibilities.md), [web DTO owner](../web/contracts.md).
+
+
+## November 12, 2026 correction to the initial Slice 1 evidence
+
+The four command/original/snapshot/detail HTTP operations declare the optional bounded reviewed-context precondition. Availability and SSE retain their existing parameters. Scope fields, error envelope shapes and canonical v1/turn-v2 models are unchanged. [Responsibility API](api-responsibilities.md).
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding text and corrections remain unchanged. This dated addition describes the handoff schema export; the independent implementation review and results record are still being completed.
+
+The new planning-handoff route adds one OpenAPI path and 11 component schemas (`AttemptUsage`, `CheckpointSummary`, `HandoffAssignment`, `HandoffAttempt`, `HandoffParentCut`, `HandoffProposal`, `PlanFixtureLimits`, `PlanningHandoffView`, `SyntheticPlan`, `SyntheticTrack`, `TrackFixtureLimits`), taking the generated totals from 566 paths/377 schemas to 567/388. Only `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` change, by generation. `responsibility_protocol.py`, `export.py`, `scripts/export_frontend_contracts.py`, the protocol document, every existing path and schema, and both turn-v2 artefacts are unchanged. Worker wire models are not exported. [HTTP owner](api-responsibilities.md), [web DTO owner](../web/contracts.md).
+
+
+## Slice 3 implementation delta — 2026-11-16
+
+The preceding text, corrections and Slice 2 delta remain unchanged. This dated addition describes the accounting schema export; the independent implementation review and the results record (`slice_03_results.md`) are still being completed.
+
+The new accounting route adds one OpenAPI path (`/api/responsibilities/v1/responsibilities/{id}/accounting`, operation `responsibility_v1_accounting_get`) and four component schemas (`AccountingAttempt`, `AccountingAttemptUnit`, `AccountingUnitView`, `ResponsibilityAccountingView`), taking the generated totals from 567 paths/388 schemas to 568/392; `HandoffParentCut` is reused, not copied. Only `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` change, by generation. `responsibility_protocol.py`, `export.py`, `scripts/export_frontend_contracts.py`, every existing path and schema and both turn-v2 artefacts are unchanged. Worker wire models, including the protocol 1.1 envelope, are not exported. [HTTP owner](api-responsibilities.md), [web DTO owner](../web/contracts.md).
+
+
+## Slice 3 review correction and inventory amendment — 2026-11-16
+
+`ResponsibilityAccountingView.constraint` now includes `setup` for missing/ambiguous payer configuration. The exporter and TypeScript generator were rerun; only that enum changes, with turn-v2 bytes preserved. This document and `api-index.md` were edited in T8 but omitted from its inventory: amendment H061/H062 records them explicitly. [Slice 3 results](../egm/persistent-personal-agent/implementation/slice_03_results.md) records final checks.
+
+## Slice 4 additive model export — 2026-11-16
+
+`effects_protocol.py:EffectsProtocolDocument` publishes only the strict effect command/result/summary/detail and combined accounting models through the established `DeepTutorAPI.openapi` merge. The bounded manual POST body refers to `EffectCommandEnvelope`. Existing responsibility protocol and turn-v2 schemas retain their identities; accounting GET deliberately becomes the versioned v1.0/v1.1 response union. `ProviderFact`, preparer DTOs, `CheckedEffectAuthority`, `EffectAdmission`, original ActorProof/JWT and receiver configuration secrets are private and absent from generated browser schemas. Regeneration uses `scripts/export_frontend_contracts.py` in a fresh external runtime home, then `web/scripts/generate-contracts.mjs`. [HTTP owner](api-responsibilities.md).
+
+The same detail operation now exports optional action/review UUID selectors and `historical`, `action_history`, `approval_history`, human `decision`, `decided_at` and `consumed_at`. History lists are bounded to 100; complete selected historical content stays typed and inspectable with no review context or write authority. The attempt belongs only to its selected consumed approval. Accounting quantities remain exact signed-range decimal strings; qualification of raw provider reports is a private storage/evidence rule and is not a widened public amount/grant authority. Neither internal global audit ordinals, payer balances nor private range-violation facts become browser schemas. Generated changes are source artifacts; [in-progress results](../egm/persistent-personal-agent/implementation/slice_04_results.md) do not yet claim a final contracts/export gate.

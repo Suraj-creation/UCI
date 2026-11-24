@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import styles from "./MemoryWorkbench.module.css";
+
 import { apiFetch, apiUrl, asJsonOrThrow } from "@/lib/api";
 import MemoryRunPanel from "@/components/memory/MemoryRunPanel";
 
@@ -340,16 +342,16 @@ export default function MemoryWorkbench({
   }, [loadDoc, loadLines, loadOverview]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 px-6 py-4 md:px-10">
-      <div className="flex items-center justify-between gap-3">
+    <div className={styles.workbench}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Breadcrumb layer={layer} label={nicelabel} t={t} />
         <LayerSwitcher current={layer} t={t} />
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[180px_minmax(0,1fr)_360px] gap-4">
+      <div className={styles.columns + " " + styles.documentColumns}>
         {/* ── Left rail ── */}
         <aside className="min-h-0 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2">
-          <ul className="space-y-0.5">
+          <ul className={styles.selectors}>
             {nav.map(({ key, icon: Icon, label }) => {
               const doc = overview[key];
               const active = key === docKey;
@@ -366,7 +368,7 @@ export default function MemoryWorkbench({
                     }
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="flex-1 truncate">{t(label)}</span>
+                    <span className="min-w-0 flex-1 break-words">{t(label)}</span>
                     {doc?.exists && (
                       <span className="rounded-full bg-[var(--background)] px-1.5 py-0.5 text-[10px] text-[var(--muted-foreground)]">
                         {doc.entry_count}
@@ -381,7 +383,7 @@ export default function MemoryWorkbench({
 
         {/* ── Center: preview ── */}
         <section className="flex min-h-0 flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <ViewSwitch view={view} setView={setView} t={t} />
             {!editing ? (
               <button
@@ -422,7 +424,7 @@ export default function MemoryWorkbench({
           </div>
           <div
             ref={previewRef}
-            className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5"
+            className={styles.preview + " min-h-0 flex-1 overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5"}
           >
             {editing ? (
               <textarea
@@ -485,7 +487,7 @@ function Breadcrumb({
   t: (k: string) => string;
 }) {
   return (
-    <div className="flex items-center gap-2 text-[12.5px]">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 text-[12.5px]">
       <Link
         href="/memory"
         className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[var(--muted-foreground)] transition hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
@@ -530,7 +532,7 @@ function LayerSwitcher({
     { key: "L3", href: "/memory/l3", icon: Network, label: t("L3") },
   ];
   return (
-    <nav className="flex items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] p-0.5">
+    <nav className="flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] p-0.5">
       {entries.map(({ key, href, icon: Icon, label }) => {
         const active = key === current;
         if (active) {
@@ -573,7 +575,7 @@ function ViewSwitch({
     { key: "lines", label: t("Line numbers"), icon: Hash },
   ];
   return (
-    <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--background)] p-1">
+    <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--background)] p-1">
       {items.map(({ key, label, icon: Icon }) => (
         <button
           key={key}
@@ -630,7 +632,7 @@ function LineNumberedView({
 
 function EmptyState({ t }: { t: (k: string) => string }) {
   return (
-    <div className="grid h-[300px] place-items-center text-center text-[13px] text-[var(--muted-foreground)]">
+    <div className={styles.emptyDocument + " grid place-items-center text-center text-[13px] text-[var(--muted-foreground)]"}>
       <div className="max-w-sm space-y-2">
         <Workflow className="mx-auto h-6 w-6 opacity-60" />
         <p>{t("Empty. Click Update to extract facts from your traces.")}</p>

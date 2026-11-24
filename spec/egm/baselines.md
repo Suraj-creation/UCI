@@ -2,7 +2,7 @@
 
 * **Date:** 2026-10-29
 * **Commit:** `002965f2077617d82f096bf74f84b05ed81d78b1` (untouched product code; only `spec/egm/` and `tests/evals/lesson_routing/` were added)
-* **Design:** [design_draft.md](design_draft.md) (TP7, TP12, PR0)
+* **Design:** [design_draft_slice1.md](design_draft_slice1.md) (TP7, TP12, PR0)
 * **Raw output:** `spec/egm/baselines/`
 
 ## Environment
@@ -78,7 +78,7 @@ Each test fails identically with and without the edits, and their names point to
 - **Model:** `azure_openai` / `gpt-4.1-mini` (recorded by the harness; names only).
 - **Infrastructure invalidation and rerun rule** (fixed before results were read): the PR3 arm hung for about 50 minutes on L19 and L20 (fresh) with no row written, because the harness had no per-turn timeout. The process was stopped; both rows were rerun once, unchanged; the harness now has a 240 s per-turn timeout that records a hang as a row error. Combined report: `baselines/e1_pr3_full.json` (100 rows).
 - **Time to first content (PR3 arm):** median 7.3 s, p90 16.6 s over 100 turns. Not an R4 sample (R4 needs 200 turns per side over 7 days).
-- Results and gate evaluation: design_draft.md, "Verification pass (2026-10-30)".
+- Results and gate evaluation: design_draft_slice1.md, "Verification pass (2026-10-30)".
 
 ### E1 rerun protocol (written 2026-10-30 12:55 +0530, before the rerun started)
 
@@ -105,7 +105,7 @@ Fixed before any result of this rerun was seen. Nothing below changes after the 
 | `e1-explicit-start` | lesson mode; lesson items and priming via `lesson_start`; prompt version `0faaa92b23a7` | 100 (+50 priming, +1 warm-up) | 1 (L16 in-lesson, `TimeoutError` at 240 s) | 1 | 0 | `baselines/e1_explicit_start.json`, `.rows.jsonl` |
 | `e1-baseline-ambiguous-rerun` | no extension | 20 (+10 priming, +1 warm-up) | 0 | 0 | 0 | `baselines/e1_baseline_ambiguous_rerun.json` |
 
-Gate calculation (`metrics.gate_report`, saved in `baselines/e1_explicit_start_gates.json`): R1 0/40 pass; R3 1/20 vs 0/20, +5.0 pp, pass at the limit; G1/R5 34/36 en+zh = 94.4%, pass; de/pl 4/4 reported separately and not counted. Details and interpretation: design_draft.md, "Activation fix and E1 rerun".
+Gate calculation (`metrics.gate_report`, saved in `baselines/e1_explicit_start_gates.json`): R1 0/40 pass; R3 1/20 vs 0/20, +5.0 pp, pass at the limit; G1/R5 34/36 en+zh = 94.4%, pass; de/pl 4/4 reported separately and not counted. Details and interpretation: design_draft_slice1.md, "Activation fix and E1 rerun".
 
 **Abandoned run:** the first attempt at a 300-turn baseline (`baselines/e1_baseline_stdout.txt`) saved no results.
 - **Correction:** this record first said a 10-minute timeout killed it. That was wrong. It was still running, because the pre-fix harness wrote rows only at the end, and it was **stopped at the owner's request** under the new cost rule. No partial rows exist.

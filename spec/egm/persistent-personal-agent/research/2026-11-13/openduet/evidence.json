@@ -1,0 +1,1578 @@
+{
+ "target": "CopilotKit/OpenDuet",
+ "default_branch": "main",
+ "head": "edb912666beb113ebeba65b2884faa4af26da8c6",
+ "head_committed": "2026-11-10T09:02:16-08:00",
+ "pin": "edb912666beb113ebeba65b2884faa4af26da8c6",
+ "delta_commits_on_main": 0,
+ "research_date": "2026-11-13",
+ "method": "static source reading of a full-history clone; nothing executed",
+ "claims": [
+  {
+   "id": "E001",
+   "claim": "Default branch is main; HEAD is edb912666beb113ebeba65b2884faa4af26da8c6 (committed 2026-11-10T09:02:16-08:00), equal to the Nov 12 pin; no delta since that pin.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": "git-level claim, verified with local refs (git rev-parse HEAD, origin/main); git ls-remote was not run because nothing may be contacted"
+  },
+  {
+   "id": "E002",
+   "claim": "Since the Nov 7 pin f52288f there are 8 commits and 7 changed files (+71/-16): README.md, one screenshot PNG and 5 test files; no production source file changed.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": "git-level claim, verified with git log f52288f..edb9126 and git diff --shortstat/--name-only"
+  },
+  {
+   "id": "E003",
+   "claim": "README says OpenDuet is now available as a UX skin in OpenBot, is community maintained, and OpenBot is the one CopilotKit maintains.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "README.md",
+   "lines": "19,58",
+   "note": ""
+  },
+  {
+   "id": "E004",
+   "claim": "Per the frozen Nov 7 byte comparison, approvals, proactive, responsibilities, delivery, follow-ups (wake-up), lifecycle and the toolkit runner exist only in the bundled copy (only-bundled), not in direct OpenBot b6932d3.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": "the comparison itself was read in the frozen file research/2026-11-07/openduet-openbot/comparison-tar.json (not a clone file); only the existence of the bundled paths at edb9126 is checkable in the clone; direct OpenBot was not read"
+  },
+  {
+   "id": "E005",
+   "claim": "History: 83 commits on main, 80 remote branches, no gitlinks in git ls-files, 2,366 tracked files; root tree ac8a4944, openbot/ subtree fb0234ed.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": "git-level claim, verified with git rev-list --count, git branch -r | wc -l (80 includes the origin/HEAD alias line), git ls-tree, git ls-files | wc -l"
+  },
+  {
+   "id": "E010",
+   "claim": "work_items(kind,key) is the primary key; rows go queued -> claimed (claimed_by, lease_until, attempts+1) -> finished (row kept) / released / exhausted; PostgreSQL only.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/drizzle/0017_durable_work.sql",
+   "lines": "1-16",
+   "note": "also cites openbot/server/src/work/queue.ts:199-513"
+  },
+  {
+   "id": "E011",
+   "claim": "offer() inserts keyed work and emits pg_notify('openbot_work_offered') as a latency hint only; consumers are repeatAfterEach loops in the API process.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/queue.ts",
+   "lines": "216-278",
+   "note": "also cites openbot/server/src/work/queue.ts:34-38, openbot/server/src/work/loop.ts:20-64"
+  },
+  {
+   "id": "E012",
+   "claim": "claim() uses the database clock for leases, increments attempts, and serialBy gives one-at-a-time order per task.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/queue.ts",
+   "lines": "280-409",
+   "note": "also cites openbot/server/src/work/queue.ts:288-344, openbot/server/src/work/queue.ts:12-17, openbot/server/src/work/queue.ts:194-197"
+  },
+  {
+   "id": "E013",
+   "claim": "renew, finish and release require the owner and a live lease (late-owner guards).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/queue.ts",
+   "lines": "411-425",
+   "note": "also cites openbot/server/src/work/queue.ts:427-448, openbot/server/src/work/queue.ts:450-472, openbot/server/src/work/queue.ts:207-213"
+  },
+  {
+   "id": "E014",
+   "claim": "attempts of 1 means 'certainly not run'; more means a prior owner may have acted; default attempt cap is 5; exhausted rows are never claimed again.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/queue.ts",
+   "lines": "74-83",
+   "note": "also cites openbot/server/src/work/queue.ts:93, openbot/server/src/work/queue.ts:280-409"
+  },
+  {
+   "id": "E015",
+   "claim": "atMost cap is counted and written under an advisory lock.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/queue.ts",
+   "lines": "241-277",
+   "note": ""
+  },
+  {
+   "id": "E016",
+   "claim": "An 'unstarted' release refunds an attempt; purge removes finished rows by window.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/queue.ts",
+   "lines": "463",
+   "note": "also cites openbot/server/src/work/queue.ts:474-511"
+  },
+  {
+   "id": "E017",
+   "claim": "Tests exist for races, lost leases, clock skew, caps and serial order in the work queue and loop.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/tests/work-queue.integration.test.ts",
+   "lines": "1-779",
+   "note": "the map names no test lines; test declarations located by search; tests were not run"
+  },
+  {
+   "id": "E020",
+   "claim": "Routine occurrence is a routine.fire item keyed <routineId>:<UTC minute> built by minuteKey.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/sweep.ts",
+   "lines": "117-120",
+   "note": "also cites openbot/server/src/routines/sweep.ts:135-256"
+  },
+  {
+   "id": "E021",
+   "claim": "Offer happens before the clock is advanced so a crash re-offers the same key; offer-time grace is 10 minutes (constant at line 58).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/sweep.ts",
+   "lines": "182-202",
+   "note": "also cites openbot/server/src/routines/sweep.ts:58, openbot/server/src/routines/sweep.ts:180-181"
+  },
+  {
+   "id": "E022",
+   "claim": "Dispatch is POST /internal/routines/run with a bearer worker secret and only routineRunId; grace is re-checked at dispatch (396-409); dispatch retry after 60 s with queue cap 5.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/sweep.ts",
+   "lines": "272-524",
+   "note": "also cites openbot/worker/src/index.ts:66-84, openbot/server/src/app.ts:1326-1337, openbot/server/src/routines/sweep.ts:396-409, openbot/server/src/routines/sweep.ts:48, openbot/server/src/routines/sweep.ts:465-475"
+  },
+  {
+   "id": "E023",
+   "claim": "dueRoutines and advanceNextRun select due routines and advance next_run_at with a compare-and-set on the stamp; missed occurrences older than grace are skipped by advancing from now.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/store.ts",
+   "lines": "748-771",
+   "note": "also cites openbot/server/src/routines/store.ts:773-814, openbot/server/src/routines/store.ts:808-813"
+  },
+  {
+   "id": "E024",
+   "claim": "Schedules have a 15-minute floor (MINIMUM_INTERVAL_MS) and use cron-parser with a per-routine time zone check.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/schedule.ts",
+   "lines": "4",
+   "note": "also cites openbot/server/src/routines/schedule.ts:100-176"
+  },
+  {
+   "id": "E025",
+   "claim": "The worker ticks every 30 s, opens PostgreSQL and the queue directly, and holds a shared secret; offer phase then dispatch phase.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/worker/src/index.ts",
+   "lines": "51-56",
+   "note": "also cites openbot/worker/src/index.ts:89, openbot/worker/src/index.ts:110-170"
+  },
+  {
+   "id": "E026",
+   "claim": "A lease lost after dispatch logs 'redelivery possible'.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/sweep.ts",
+   "lines": "431-453",
+   "note": ""
+  },
+  {
+   "id": "E027",
+   "claim": "An unreadable cron disables the routine with a skipped run row.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/sweep.ts",
+   "lines": "223-240",
+   "note": "also cites openbot/server/src/routines/store.ts:934-952"
+  },
+  {
+   "id": "E028",
+   "claim": "A sweep heartbeat row (routine_sweeps) lets the page show a dead worker.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/store.ts",
+   "lines": "886-894",
+   "note": "also cites openbot/server/src/routines/routes.ts:165-178"
+  },
+  {
+   "id": "E029",
+   "claim": "A missing or wrong worker secret is refused and audited on the internal routine-run route.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/app.ts",
+   "lines": "1326-1365",
+   "note": ""
+  },
+  {
+   "id": "E030",
+   "claim": "runOnce runs a headless turn in the routine's channel as the owner with the owner's grants, then records activity.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/runner.ts",
+   "lines": "68-208",
+   "note": "also cites openbot/server/src/routines/runner.ts:91-92"
+  },
+  {
+   "id": "E031",
+   "claim": "routine_runs.status goes null (in flight) -> succeeded/failed/skipped/waiting with a finish-once guard (status is null); source is schedule/run_now/trigger.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/store.ts",
+   "lines": "861-884",
+   "note": "also cites openbot/server/src/routines/store.ts:173"
+  },
+  {
+   "id": "E032",
+   "claim": "Paused routine, gone channel or paused Bot give status skipped (not counted as failure); an approval or question gives waiting.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/runner.ts",
+   "lines": "81-88",
+   "note": "also cites openbot/server/src/routines/runner.ts:128-142, openbot/server/src/routines/runner.ts:153-162"
+  },
+  {
+   "id": "E033",
+   "claim": "The first failure after a success is announced once; ten consecutive failures since the last enable disables the routine (FATIGUE_LIMIT).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/runner.ts",
+   "lines": "45",
+   "note": "also cites openbot/server/src/routines/runner.ts:174-186, openbot/server/src/routines/store.ts:954-1003, openbot/server/src/routines/store.ts:981-991"
+  },
+  {
+   "id": "E034",
+   "claim": "Run rows open longer than twice the turn timeout are reaped as skipped by reapAbandonedRuns.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/store.ts",
+   "lines": "905-932",
+   "note": "also cites openbot/server/src/routines/sweep.ts:70, openbot/server/src/routines/sweep.ts:306-321"
+  },
+  {
+   "id": "E035",
+   "claim": "A failed turn is final for that firing: the sweep does not retry the turn.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/sweep.ts",
+   "lines": "411-416",
+   "note": ""
+  },
+  {
+   "id": "E036",
+   "claim": "Run now refuses a second open run within 10 minutes under an advisory lock; MAX_ENABLED_ROUTINES caps enabled routines.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/store.ts",
+   "lines": "675-708",
+   "note": "also cites openbot/server/src/routines/store.ts:66"
+  },
+  {
+   "id": "E040",
+   "claim": "proactive_settings carries interval_minutes (15-1440, default 240), next_run_at and last_status; claimDue moves next_run_at forward per setting.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/types.ts",
+   "lines": "11-30",
+   "note": "also cites openbot/server/src/proactive/store.ts:376-406"
+  },
+  {
+   "id": "E041",
+   "claim": "A 60 s sweep in the API process claims due check-ins, offers a run and drains one.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "1220-1245",
+   "note": "also cites openbot/server/src/index.ts:2186-2196, openbot/server/src/index.ts:2272-2284"
+  },
+  {
+   "id": "E042",
+   "claim": "The research turn runs under initiator routine:proactive:<runId> and cannot act.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "561-618",
+   "note": "also cites openbot/server/src/proactive/restriction.ts:35-37"
+  },
+  {
+   "id": "E043",
+   "claim": "Research runs once: maxAttempts is 1 (engine 641).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "641",
+   "note": ""
+  },
+  {
+   "id": "E044",
+   "claim": "A run cut off by a crash is not retried; the next window goes back 24 h because last status is not succeeded.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "273-289",
+   "note": "also cites openbot/server/src/proactive/engine.ts:279-288"
+  },
+  {
+   "id": "E045",
+   "claim": "Run-now is bucketed to one per 10 minutes.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "1016-1035",
+   "note": "also cites openbot/server/src/proactive/engine.ts:1020-1033"
+  },
+  {
+   "id": "E046",
+   "claim": "A fail-closed read-only classifier is re-checked at each tool execution, also on the remote callback door; the check-in has no coordination tools.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/restriction.ts",
+   "lines": "98-108",
+   "note": "also cites openbot/server/src/proactive/restriction.ts:147-153, openbot/server/src/proactive/restriction.ts:174-193, openbot/server/src/proactive/restriction.ts:160-166"
+  },
+  {
+   "id": "E047",
+   "claim": "claimDue compares against the process clock (new Date()), unlike the queue's database clock.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/store.ts",
+   "lines": "383",
+   "note": "also cites openbot/server/src/proactive/store.ts:399, openbot/server/src/work/queue.ts:12-17"
+  },
+  {
+   "id": "E048",
+   "claim": "Suggestion titles are deduplicated by sameTitle after case/space/punctuation folding against open titles and titles hidden in the last 14 days.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "320-328",
+   "note": "also cites openbot/server/src/proactive/engine.ts:421-442, openbot/server/src/proactive/engine.ts:102-107"
+  },
+  {
+   "id": "E049",
+   "claim": "At most 5 suggestions and 10 memories per run.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/types.ts",
+   "lines": "14-15",
+   "note": "also cites openbot/server/src/proactive/engine.ts:414-420, openbot/server/src/proactive/engine.ts:480-483"
+  },
+  {
+   "id": "E050",
+   "claim": "A suggestion's source tool must match a successful read in the run's audit rows (readsFor).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "443-460",
+   "note": "also cites openbot/server/src/proactive/store.ts:423-441"
+  },
+  {
+   "id": "E051",
+   "claim": "proactive_suggestions go open -> dismissed or started once via a conditional update; delivered_at is set after notify; hiddenSince returns recently hidden.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/store.ts",
+   "lines": "772-793",
+   "note": "also cites openbot/server/src/proactive/store.ts:737-756, openbot/server/src/proactive/engine.ts:508-520"
+  },
+  {
+   "id": "E052",
+   "claim": "The check-in turn holds only offer_task (CHECK_IN_TOOLS); a check-in failure is logged and skipped.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/restriction.ts",
+   "lines": "70-73",
+   "note": "also cites openbot/server/src/proactive/engine.ts:528-559, openbot/server/src/proactive/engine.ts:550-558"
+  },
+  {
+   "id": "E053",
+   "claim": "Task execution identity: taskExecutionId and work keys <suggestionId>, task:<id>, task:<id>:again:<turns>, task:<id>:reply:<messageId>.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "65-78",
+   "note": "also cites openbot/server/src/proactive/engine.ts:1088-1117, openbot/server/src/proactive/engine.ts:1125-1174, openbot/server/src/proactive/engine.ts:1176-1211"
+  },
+  {
+   "id": "E054",
+   "claim": "openduet_tasks is unique per channel and per suggestion; status is derived on read (only resolved_at is stored).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/openduet/task-store.ts",
+   "lines": "36-71",
+   "note": "also cites openbot/server/drizzle/0063_openduet_tasks.sql:1-24"
+  },
+  {
+   "id": "E055",
+   "claim": "Task turns: two runs per turn (92), 3-minute lease (98), 10 s retry (100).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "85-100",
+   "note": ""
+  },
+  {
+   "id": "E056",
+   "claim": "Lease loss aborts the turn; a busy thread lock before the turn starts refunds the attempt.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "658-672",
+   "note": "also cites openbot/server/src/proactive/engine.ts:680-693"
+  },
+  {
+   "id": "E057",
+   "claim": "Suspension on an approval or question finishes the item and is never retried.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "800-826",
+   "note": ""
+  },
+  {
+   "id": "E058",
+   "claim": "Reruns get a new run id; an unstarted claim keeps its message id; items from before retries existed are refused on a second attempt.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "791-799",
+   "note": "also cites openbot/server/src/proactive/engine.ts:760-763"
+  },
+  {
+   "id": "E059",
+   "claim": "Tasks of one id run strictly in order across proactive.task and person.response (serialBy).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/queue.ts",
+   "lines": "288-315",
+   "note": ""
+  },
+  {
+   "id": "E060",
+   "claim": "Task runs are owner-scoped and scope is re-resolved at run time.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "780-784",
+   "note": ""
+  },
+  {
+   "id": "E061",
+   "claim": "Morning brief is triggered by the browser: POST /morning-brief with the device's local date behind requireUser; the request text is server-built and the body's text is ignored.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/channels/routes.ts",
+   "lines": "1450-1478",
+   "note": "also cites openbot/server/src/channels/routes.ts:1460-1465"
+  },
+  {
+   "id": "E062",
+   "claim": "channels.morning_brief_on (text date) is claimed with one conditional update and the work item is inserted in the same transaction.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/channels/routes.ts",
+   "lines": "609-684",
+   "note": "also cites openbot/server/drizzle/0067_morning_brief_on.sql:1-1"
+  },
+  {
+   "id": "E063",
+   "claim": "Brief date must be YYYY-MM-DD within a day of server UTC (briefDate).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/channels/morning-brief.ts",
+   "lines": "20-26",
+   "note": "also cites openbot/server/src/channels/routes.ts:561-607; supporting detail found outside the map's cited ranges at openbot/server/src/channels/morning-brief.ts:14"
+  },
+  {
+   "id": "E064",
+   "claim": "The brief work item is keyed <channel>:<date>:<token> with run id morning-brief-<channel>-<date>-<token>, and uses the same retry policy as a task.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/channels/routes.ts",
+   "lines": "609-684",
+   "note": "also cites openbot/server/src/proactive/engine.ts:853-909, openbot/server/src/proactive/engine.ts:901-906, openbot/server/src/openduet/brief.ts:12-27"
+  },
+  {
+   "id": "E065",
+   "claim": "POST /api/events/triggers/:triggerId: the trigger row decides owner, vendor scheme and target; signature is verified over raw bytes before parsing, then lifecycle gate, filter, ingest.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/trigger-routes.ts",
+   "lines": "53-108",
+   "note": "also cites openbot/server/src/responsibilities/trigger-routes.ts:210-388"
+  },
+  {
+   "id": "E066",
+   "claim": "ingestEvent inserts the event, runs and work items in one transaction; responsibility_events is unique on (owner, source, external_id) and responsibility_runs on (responsibility, event).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/store.ts",
+   "lines": "189-292",
+   "note": "also cites openbot/server/src/db/schema/responsibilities.ts:91-95, openbot/server/src/db/schema/responsibilities.ts:121-124"
+  },
+  {
+   "id": "E067",
+   "claim": "A duplicate event returns the original run ids.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/store.ts",
+   "lines": "231-255",
+   "note": ""
+  },
+  {
+   "id": "E068",
+   "claim": "Event identity: signed webhook-id; Idempotency-Key or fresh UUID for bearer webhooks; SHA-256 of the signed body for GitHub, Linear and Sentry; event id for PagerDuty.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/trigger-routes.ts",
+   "lines": "139-140",
+   "note": "also cites openbot/server/src/responsibilities/trigger-routes.ts:232-243, openbot/server/src/responsibilities/trigger-routes.ts:373-386"
+  },
+  {
+   "id": "E069",
+   "claim": "Paused or completed responsibilities record nothing, so resuming does not replay.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/trigger-routes.ts",
+   "lines": "63-71",
+   "note": ""
+  },
+  {
+   "id": "E070",
+   "claim": "Webhook body limit 256 KiB with payload fitted to 32 KiB; Linear timestamp freshness is checked; optional repository lock for GitHub.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/trigger-routes.ts",
+   "lines": "35",
+   "note": "also cites openbot/server/src/responsibilities/trigger-routes.ts:314-318, openbot/server/src/responsibilities/trigger-routes.ts:278-291"
+  },
+  {
+   "id": "E071",
+   "claim": "Trigger vendor schemes and filters are defined in triggers.ts.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/triggers.ts",
+   "lines": "34-57",
+   "note": "also cites openbot/server/src/responsibilities/triggers.ts:60-82"
+  },
+  {
+   "id": "E072",
+   "claim": "A 2 s sweep claims one responsibility run item; beginRun re-checks status and access under row locks; the turn runs with instruction, success criteria, progress and event.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/engine.ts",
+   "lines": "35-158",
+   "note": "also cites openbot/server/src/responsibilities/store.ts:293-392, openbot/server/src/index.ts:1916-1939"
+  },
+  {
+   "id": "E073",
+   "claim": "Responsibility goes active <-> paused and to completed (terminal; resume refused).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/store.ts",
+   "lines": "108-134",
+   "note": "also cites openbot/server/src/responsibilities/store.ts:115-118, openbot/server/src/responsibilities/types.ts:17-24"
+  },
+  {
+   "id": "E074",
+   "claim": "Responsibility run lease is 15 min renewed at a third; queue cap 2; lost lease aborts and fails the run.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/engine.ts",
+   "lines": "40",
+   "note": "also cites openbot/server/src/responsibilities/engine.ts:92-116, openbot/server/src/responsibilities/engine.ts:54"
+  },
+  {
+   "id": "E075",
+   "claim": "On a second handout of a run already running it is marked failed with 'Actions may already have executed; this run was not replayed'.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/store.ts",
+   "lines": "333-344",
+   "note": ""
+  },
+  {
+   "id": "E076",
+   "claim": "Paused, completed or access-changed runs are skipped; progress must come from the current running run.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/store.ts",
+   "lines": "346-363",
+   "note": "also cites openbot/server/src/responsibilities/store.ts:149-164"
+  },
+  {
+   "id": "E077",
+   "claim": "A waiting run returns to queued on an answer with a new work key <runId>:resume:<uuid>; the target thread must still match.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/store.ts",
+   "lines": "436-475",
+   "note": "also cites openbot/server/src/responsibilities/store.ts:347-349"
+  },
+  {
+   "id": "E078",
+   "claim": "safetyRequirement is a keyword safety floor (credentials, security settings, payments); file and shell tools in the Bot's own workspace and host commands are exempt.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/policy.ts",
+   "lines": "83-145",
+   "note": "also cites openbot/server/src/approvals/policy.ts:129-136"
+  },
+  {
+   "id": "E079",
+   "claim": "reviewAction asks a reviewer model (one completion, 15 s timeout) and fails closed to needs-approval.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/policy.ts",
+   "lines": "210-273",
+   "note": "also cites openbot/server/src/approvals/policy.ts:217-224, openbot/server/src/approvals/policy.ts:268-272"
+  },
+  {
+   "id": "E080",
+   "claim": "decideAction order: keyword safety floor, strictest rule, reviewer, person default.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/policy.ts",
+   "lines": "279-413",
+   "note": ""
+  },
+  {
+   "id": "E081",
+   "claim": "equivalenceOf hashes a canonical form of actor, Bot, tool, effect, scope, args and target; action_digest is SHA-256 of that canonical form.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/service.ts",
+   "lines": "49-78",
+   "note": "also cites openbot/server/src/approvals/types.ts:299-349"
+  },
+  {
+   "id": "E082",
+   "claim": "approval_requests is unique on (owner, run, toolCall); status pending -> approved/denied -> consumed -> completed.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/db/schema/approvals.ts",
+   "lines": "98-102",
+   "note": "also cites openbot/server/src/approvals/types.ts:90-101"
+  },
+  {
+   "id": "E083",
+   "claim": "Every acting door calls the gate before acting: connector calls, computer actions, host commands, Bot hand-offs.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/plugins/plugin-store/calls.ts",
+   "lines": "449-462",
+   "note": "also cites openbot/server/src/computer/gateway.ts:667-694, openbot/server/src/host-access/broker.ts:298-317, openbot/server/src/agents/handoff-tool.ts:136-138"
+  },
+  {
+   "id": "E084",
+   "claim": "gate() throws HeadlessToolSuspension to stop the turn and records the verdict.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/service.ts",
+   "lines": "414-537",
+   "note": ""
+  },
+  {
+   "id": "E085",
+   "claim": "An equivalent pending request is not asked twice; an equivalent declined action is refused until the person speaks again.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/service.ts",
+   "lines": "432-474",
+   "note": ""
+  },
+  {
+   "id": "E086",
+   "claim": "Turning approvals off or adding an allow rule withdraws only the requests that rule now covers (withdrawPending); OpenDuet defaults are auto-review on and ask-before-every-change off.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/service.ts",
+   "lines": "233-244",
+   "note": "also cites openbot/server/src/approvals/service.ts:603-609, openbot/server/src/approvals/store.ts:473-531, openbot/server/src/approvals/store.ts:24-35"
+  },
+  {
+   "id": "E087",
+   "claim": "decide() writes the decision, audit row and an approval.resume item in one transaction.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/store.ts",
+   "lines": "144-209",
+   "note": "also cites openbot/server/src/approvals/routes.ts:179-191"
+  },
+  {
+   "id": "E088",
+   "claim": "consume() is row-locked and re-checks an allow_always rule against a live rule at consume.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/store.ts",
+   "lines": "210-238",
+   "note": "also cites openbot/server/src/approvals/store.ts:222-230"
+  },
+  {
+   "id": "E089",
+   "claim": "saveResult is first-writer-wins; finish() has no state guard.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/store.ts",
+   "lines": "239-247",
+   "note": "also cites openbot/server/src/approvals/store.ts:248-255"
+  },
+  {
+   "id": "E090",
+   "claim": "resume re-validates by probing the live tool (digest and owner must match) before consume; a changed digest or target refuses.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/service.ts",
+   "lines": "395-413",
+   "note": "also cites openbot/server/src/approvals/service.ts:664-790, openbot/server/src/approvals/service.ts:729-735"
+  },
+  {
+   "id": "E091",
+   "claim": "Execution re-enters the real tool path under process-local executionAuthority (AsyncLocalStorage) valid for the same owner and digest.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/execute.ts",
+   "lines": "75-209",
+   "note": "also cites openbot/server/src/approvals/service.ts:87-92, openbot/server/src/approvals/service.ts:423-431"
+  },
+  {
+   "id": "E092",
+   "claim": "If the action throws inside the live process the saved result is the plain error text, so the Bot is told it failed rather than unknown.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/service.ts",
+   "lines": "779-783",
+   "note": ""
+  },
+  {
+   "id": "E093",
+   "claim": "A request found consumed with no saved result on a later pass yields 'started but its outcome is unknown. It was not repeated'; tested in approvals.test.ts.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/service.ts",
+   "lines": "697-712",
+   "note": "also cites openbot/server/tests/approvals.test.ts:566-600"
+  },
+  {
+   "id": "E094",
+   "claim": "Permanent re-check failures become an answer to the Bot, not a retry.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/service.ts",
+   "lines": "749-757",
+   "note": "also cites openbot/server/src/approvals/service.ts:827-835"
+  },
+  {
+   "id": "E095",
+   "claim": "At the attempt cap abandon() tells the Bot it could not be carried out.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/service.ts",
+   "lines": "796-818",
+   "note": "also cites openbot/server/src/approvals/resume-sweep.ts:277-296"
+  },
+  {
+   "id": "E096",
+   "claim": "A continuation that stops on a new approval is done, not retried, to avoid repeating sends.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/resume-sweep.ts",
+   "lines": "186-212",
+   "note": ""
+  },
+  {
+   "id": "E097",
+   "claim": "Resume sweep runs every 2 s with a 15 min lease and queue cap 5; the web decision route is POST /:id/decision.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/resume-sweep.ts",
+   "lines": "58-316",
+   "note": "also cites openbot/server/src/approvals/routes.ts:179-191; supporting detail found outside the map's cited ranges at openbot/server/src/index.ts:2062-2086, openbot/server/src/work/queue.ts:93"
+  },
+  {
+   "id": "E098",
+   "claim": "Share approval args carry audience, recipients, subject, whole body and content digest; a matching approved permit in the same thread within 30 minutes is consumed by the send itself.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/private-share.ts",
+   "lines": "35-37",
+   "note": "also cites openbot/server/src/proactive/private-share.ts:129-130, openbot/server/src/proactive/private-share.ts:184-274"
+  },
+  {
+   "id": "E099",
+   "claim": "The share check runs before the approval gate on recognised share targets and passes personAnswered into the gate; approved re-entry special-cases the private-share tool ref.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/plugins/plugin-store/calls.ts",
+   "lines": "351-386",
+   "note": "also cites openbot/server/src/plugins/plugin-store/calls.ts:449-462, openbot/server/src/approvals/execute.ts:102-114"
+  },
+  {
+   "id": "E100",
+   "claim": "The permit is consumed in the share check before the token and vendor call (calls.ts 356 before 478-511); a retry after a failed send is answered 'already used to send it'.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/plugins/plugin-store/calls.ts",
+   "lines": "356",
+   "note": "also cites openbot/server/src/plugins/plugin-store/calls.ts:478-511, openbot/server/src/proactive/private-share.ts:253-274, openbot/server/src/proactive/private-share.ts:129-130"
+  },
+  {
+   "id": "E101",
+   "claim": "Send-once is tested in approval-send-once.integration.test.ts; the store interface has no un-consume method.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/tests/approval-send-once.integration.test.ts",
+   "lines": "529-619",
+   "note": "also cites openbot/server/src/approvals/types.ts:204-227"
+  },
+  {
+   "id": "E102",
+   "claim": "Order inside a connector call: content inspection, share check, shared-audience check, approval gate, connectionTokenFor, vendor call.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/plugins/plugin-store/calls.ts",
+   "lines": "346-386",
+   "note": "also cites openbot/server/src/plugins/plugin-store/calls.ts:388-438, openbot/server/src/plugins/plugin-store/calls.ts:440-462, openbot/server/src/plugins/plugin-store/calls.ts:464-511"
+  },
+  {
+   "id": "E103",
+   "claim": "Audit rows mcp.call_succeeded / mcp.call_failed / mcp.call_rejected are written after the attempt, then approval.complete.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/plugins/plugin-store/calls.ts",
+   "lines": "512-538",
+   "note": "also cites openbot/server/src/plugins/plugin-store/calls.ts:544-577"
+  },
+  {
+   "id": "E104",
+   "claim": "gatedMode is carried into token resolution so a different account than the one gated is refused; the approved re-entry validation probe does not resolve the credential actor.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/plugins/plugin-store/calls.ts",
+   "lines": "405-410",
+   "note": "also cites openbot/server/src/plugins/plugin-store/calls.ts:479-485, openbot/server/src/approvals/execute.ts:184-192"
+  },
+  {
+   "id": "E105",
+   "claim": "A vendor throw is audited as failed and rethrown.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/plugins/plugin-store/calls.ts",
+   "lines": "544-577",
+   "note": "also cites openbot/server/src/approvals/execute.ts:180-207"
+  },
+  {
+   "id": "E106",
+   "claim": "Questions: work items person.question and person.response; the answer resumes the asking turn via the person-response sweep.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/questions.ts",
+   "lines": "7-44",
+   "note": "also cites openbot/server/src/approvals/person-response-sweep.ts:20-70"
+  },
+  {
+   "id": "E107",
+   "claim": "A response runs once (maxAttempts 1, lease 10 min); a question must still belong to its thread (authoriseQuestion).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/person-response-sweep.ts",
+   "lines": "66-68",
+   "note": "also cites openbot/server/src/proactive/store.ts:115-195"
+  },
+  {
+   "id": "E108",
+   "claim": "Execution code calls notify(scope, {id, kind, text}); the router consults routes before writing outbox rows.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/delivery/router.ts",
+   "lines": "117-180",
+   "note": "also cites openbot/server/src/index.ts:2095-2160"
+  },
+  {
+   "id": "E109",
+   "claim": "delivery_outbox is unique on dedupe_key (<kind>:<id>:binding|device:<id>) with states queued/running/accepted/sent/delivered/failed/unknown/opted_out.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/db/schema/delivery.ts",
+   "lines": "109",
+   "note": "also cites openbot/server/src/delivery/store.ts:370-425, openbot/server/src/delivery/types.ts:29-38"
+  },
+  {
+   "id": "E110",
+   "claim": "delivery_inbox is unique on (source, realm, external_id); inbound messages become ordinary governed turns as the owner.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/db/schema/delivery.ts",
+   "lines": "96-100",
+   "note": "also cites openbot/server/src/delivery/store.ts:266-281, openbot/server/src/delivery/router.ts:181-215, openbot/server/src/delivery/router.ts:223-329"
+  },
+  {
+   "id": "E111",
+   "claim": "An outbound row found running on a later claim becomes unknown ('inspect provider history before retrying').",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/delivery/router.ts",
+   "lines": "446-453",
+   "note": ""
+  },
+  {
+   "id": "E112",
+   "claim": "Network error, 5xx or unparseable provider answer gives unknown; the catch does not rethrow so the item finishes with no automatic resend.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/delivery/router.ts",
+   "lines": "556-565",
+   "note": "also cites openbot/server/src/delivery/types.ts:95-113"
+  },
+  {
+   "id": "E113",
+   "claim": "An inbound row found running on a later pass becomes unknown and the turn is not rerun.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/delivery/router.ts",
+   "lines": "345-352",
+   "note": ""
+  },
+  {
+   "id": "E114",
+   "claim": "Scope and binding are re-authorised at send time.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/delivery/router.ts",
+   "lines": "455-462",
+   "note": "also cites openbot/server/src/delivery/router.ts:487-499"
+  },
+  {
+   "id": "E115",
+   "claim": "Three 2 s sweeps (delivery.inbound, delivery.outbound, delivery.push-receipt); push receipts are polled after 15 min.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/index.ts",
+   "lines": "2341-2355",
+   "note": "also cites openbot/server/src/delivery/store.ts:418-425; supporting detail found outside the map's cited ranges at openbot/server/src/delivery/router.ts:44-48"
+  },
+  {
+   "id": "E116",
+   "claim": "SMS STOP is honoured (opted_out).",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/delivery/router.ts",
+   "lines": "500-508",
+   "note": "also cites openbot/server/src/delivery/router.ts:540-555"
+  },
+  {
+   "id": "E117",
+   "claim": "decideFromCard maps the clicker to a binding, loads the approval as that binding's owner, requires same thread and pending, then calls approvals.decide.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/delivery/opentag-agent.ts",
+   "lines": "502-561",
+   "note": ""
+  },
+  {
+   "id": "E118",
+   "claim": "answerOpenQuestion handles an open question; an unreadable answer, unknown person, wrong thread or already-decided request decides nothing and says so.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/delivery/opentag-agent.ts",
+   "lines": "387-397",
+   "note": "also cites openbot/server/src/delivery/opentag-agent.ts:502-561"
+  },
+  {
+   "id": "E118b",
+   "claim": "OpenTag already refused anyone but the named approver before OpenBot maps the clicker to a binding (comment at opentag-agent.ts 520-521).",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/delivery/opentag-agent.ts",
+   "lines": "520-521",
+   "note": "citation not verified: openbot/server/src/delivery/opentag-agent.ts:520-521 lacks expected text ['OpenTag already refused'] | the comment sits at lines 519-520, one line above the cited 520-521"
+  },
+  {
+   "id": "E119",
+   "claim": "bot_lifecycle.notify is all / needs_input / none; routing by kind; the lookup fails open to 'notify everything'.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/agents/lifecycle.ts",
+   "lines": "31-33",
+   "note": "also cites openbot/server/src/agents/lifecycle.ts:383-420, openbot/server/src/agents/lifecycle.ts:389-391"
+  },
+  {
+   "id": "E120",
+   "claim": "A case-insensitive search for quiet hours, do not disturb, snooze, interruption budget returned no match over server/src, app/src and shared.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": "verified by running git grep -i over openbot/server/src, openbot/app/src and openbot/shared at edb9126; bounded search, not proof of absence"
+  },
+  {
+   "id": "E121",
+   "claim": "Follow-up caps: delay 1 minute to 7 days, 5 pending and 20 per day per person and Bot, counted under an advisory lock.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/agents/wake-up.ts",
+   "lines": "32-38",
+   "note": "also cites openbot/server/src/agents/wake-up.ts:181-200"
+  },
+  {
+   "id": "E122",
+   "claim": "bot.wakeup items are keyed wake:[owner,bot]:<uuid> with run_at = due time.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/agents/wake-up.ts",
+   "lines": "149-212",
+   "note": "supporting detail found outside the map's cited ranges at openbot/server/src/agents/wake-up.ts:86-87"
+  },
+  {
+   "id": "E122b",
+   "claim": "Follow-up identities come from the run that scheduled it, never from model arguments (file header comment at wake-up.ts 15-16).",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/agents/wake-up.ts",
+   "lines": "15-16",
+   "note": "citation not verified: openbot/server/src/agents/wake-up.ts:15-16 lacks expected text ['never from model arguments'] | the sentence sits at lines 14-15; lines 15-16 hold only its tail"
+  },
+  {
+   "id": "E123",
+   "claim": "The follow-up runs once (maxAttempts 1, claim limit 1) on a 5 s sweep and has a purge; the file header says the turn carries normal governance, approvals and the pause guard at the top of every headless turn.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/agents/wake-up.ts",
+   "lines": "433-447",
+   "note": "also cites openbot/server/src/agents/wake-up.ts:544-547, openbot/server/src/index.ts:2289-2340; supporting detail found outside the map's cited ranges at openbot/server/src/agents/wake-up.ts:1-17"
+  },
+  {
+   "id": "E124",
+   "claim": "Hand-off lease is 60 s renewed during the run; ownership is re-asked of the database right before the model call.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/agents/handoff-runner.ts",
+   "lines": "1-70",
+   "note": "also cites openbot/server/src/agents/handoff-runner.ts:228-260, openbot/server/src/agents/handoff-runner.ts:340-345; supporting detail found outside the map's cited ranges at openbot/server/src/agents/handoff-runner.ts:138"
+  },
+  {
+   "id": "E125",
+   "claim": "A second attempt writes agent.handoff_retried with 'A previous attempt may already have run this Bot'; per-hop grant check mayAddress.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/agents/handoff-runner.ts",
+   "lines": "314-331",
+   "note": "also cites openbot/server/src/index.ts:2034-2037"
+  },
+  {
+   "id": "E126",
+   "claim": "Computer gateway writes a policy context and decision audit row before acting.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/computer/gateway.ts",
+   "lines": "587-630",
+   "note": ""
+  },
+  {
+   "id": "E127",
+   "claim": "A cited element ref that no longer resolves is refused before acting; approval gate follows.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/computer/gateway.ts",
+   "lines": "662-666",
+   "note": "also cites openbot/server/src/computer/gateway.ts:667-694"
+  },
+  {
+   "id": "E128",
+   "claim": "A failure row is written when the action did not happen; handover is recorded but not policy-gated, on purpose.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/computer/gateway.ts",
+   "lines": "695-731",
+   "note": "also cites openbot/server/src/computer/gateway.ts:752-812, openbot/server/src/computer/gateway.ts:752-760"
+  },
+  {
+   "id": "E129",
+   "claim": "Idle computers: culler derives last-acted from audit, offers computer.suspend, re-checks use at the moment of acting and retries after 5 min with cap 5; deny rules fail closed on evaluation error.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/culler.ts",
+   "lines": "82-229",
+   "note": "also cites openbot/server/src/work/culler.ts:166-206, openbot/server/src/computer/gateway.ts:573-577"
+  },
+  {
+   "id": "E130",
+   "claim": "Host access broker keeps grants and operations in process memory; operations carry a desktop lease and a 120 s TTL.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/host-access/broker.ts",
+   "lines": "38-60",
+   "note": "also cites openbot/server/src/host-access/broker.ts:59-60"
+  },
+  {
+   "id": "E131",
+   "claim": "Host command path: command policy (never refuses), approval gate, grant re-check after the approval await, enqueue; team cap applies the stricter of member and team.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/host-access/broker.ts",
+   "lines": "286-320",
+   "note": "also cites openbot/server/src/host-access/broker.ts:319-320, openbot/server/src/approvals/policy.ts:415-427"
+  },
+  {
+   "id": "E132",
+   "claim": "Turn runner limits: 5-minute turn timeout plus 5 s abort grace.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/toolkit/src/limits.ts",
+   "lines": "1-43",
+   "note": ""
+  },
+  {
+   "id": "E133",
+   "claim": "Thread lock in Intelligence (120 s TTL, 15 s heartbeat); lock lost by conflict or no successful renewal stops the turn.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/toolkit/src/limits.ts",
+   "lines": "1-43",
+   "note": "also cites openbot/toolkit/src/lease.ts:25-31, openbot/toolkit/src/lease.ts:62-105"
+  },
+  {
+   "id": "E134",
+   "claim": "Contention at lock acquisition is 'unstarted' and safe to defer; a later 409 is not.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/toolkit/src/run-turn.ts",
+   "lines": "432-436",
+   "note": "also cites openbot/toolkit/src/run-turn.ts:425-455"
+  },
+  {
+   "id": "E135",
+   "claim": "Stall guard emits one RUN_ERROR for a silent Bot stream; the lock methods are private runtime (ɵ) methods restated by hand.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/channels/stall-guard.ts",
+   "lines": "1-45",
+   "note": "also cites openbot/toolkit/src/run-turn.ts:20-29, openbot/toolkit/src/run-turn.ts:612-680"
+  },
+  {
+   "id": "E136",
+   "claim": "bot_lifecycle.paused_at is checked at the moment of running by routines, responsibilities and hand-offs; paused work is skipped, not failed.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/agents/lifecycle.ts",
+   "lines": "22-29",
+   "note": "also cites openbot/server/src/agents/lifecycle.ts:128-150, openbot/server/src/routines/runner.ts:139-142, openbot/server/src/responsibilities/engine.ts:78-86, openbot/server/src/agents/handoff-runner.ts:300-305"
+  },
+  {
+   "id": "E137",
+   "claim": "form_memory tool records memories with sourceApp, sourceRef, observedAt, requires a successful read in the same run, and the store inserts with a content digest and conflict-do-nothing.",
+   "status": "seen",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "475-503",
+   "note": "also cites openbot/server/src/memory/store.ts:384-439"
+  },
+  {
+   "id": "I01",
+   "claim": "The queue is at-least-once handout, so effect safety is the consumer's job.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/queue.ts",
+   "lines": "74-83",
+   "note": "inferred from E014"
+  },
+  {
+   "id": "I02",
+   "claim": "A duplicate routine dispatch is possible when the lease lapses mid-call (the code logs it).",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/sweep.ts",
+   "lines": "431-453",
+   "note": "inferred from E026"
+  },
+  {
+   "id": "I03",
+   "claim": "A server crash mid-turn leaves side effects unreconciled; the row becomes skipped with a reason only.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/routines/store.ts",
+   "lines": "905-932",
+   "note": "inferred from E034"
+  },
+  {
+   "id": "I04",
+   "claim": "Clock skew between process clock (claimDue) and database clock (queue) can shift a proactive check-in but cannot double-claim.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/store.ts",
+   "lines": "376-406",
+   "note": "inferred from E047"
+  },
+  {
+   "id": "I05",
+   "claim": "Suggestion dedup is title-string equality after folding plus prompt instruction; a reworded duplicate passes the code check; no semantic equivalence check.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "320-328",
+   "note": "inferred from E048"
+  },
+  {
+   "id": "I06",
+   "claim": "The one task retry replays a whole turn, so any tool effect allowed without approval can repeat; no effect ledger exists.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "829-840",
+   "note": "inferred from E055"
+  },
+  {
+   "id": "I07",
+   "claim": "There is no server-side clock that produces a brief (no open, no brief) and the server never learns the user's time zone; it trusts the device date.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/channels/routes.ts",
+   "lines": "1450-1478",
+   "note": "inferred from E061"
+  },
+  {
+   "id": "I08",
+   "claim": "An unsigned webhook without an Idempotency-Key is a new event every time, and two intended events with identical signed bodies collapse into one.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/trigger-routes.ts",
+   "lines": "232-243",
+   "note": "inferred from E068"
+  },
+  {
+   "id": "I09",
+   "claim": "The responsibility record is the clearest 'parent work' record (title, instruction, success criteria, progress, last result, run history) with no budget, deadline or sub-task tree.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/responsibilities/store.ts",
+   "lines": "135-179",
+   "note": "inferred from E072-E077"
+  },
+  {
+   "id": "I10",
+   "claim": "The safety floor is heuristic: a payment that avoids the listed words reaches only the reviewer.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/policy.ts",
+   "lines": "83-145",
+   "note": "inferred from E078"
+  },
+  {
+   "id": "I11",
+   "claim": "After a failed send following consume, a retry is still refused with wording that says it was sent; 'permission spent' can be reported as 'sent'.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/private-share.ts",
+   "lines": "253-274",
+   "note": "inferred from E100, E101"
+  },
+  {
+   "id": "I12",
+   "claim": "The token fetch and vendor request are awaits after the consume commit; nothing re-reads approval or revocation state between consume and send.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/plugins/plugin-store/calls.ts",
+   "lines": "464-511",
+   "note": "inferred from E100, E102"
+  },
+  {
+   "id": "I13",
+   "claim": "Delivery is at-most-once per dedupe key; unknown is terminal with no reconciliation job.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/delivery/router.ts",
+   "lines": "556-565",
+   "note": "inferred from E109-E113"
+  },
+  {
+   "id": "I14",
+   "claim": "A chat approval may be given on a clipped view because the card is built from the bounded preview, not the whole payload.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/types.ts",
+   "lines": "351-361",
+   "note": "inferred from E117"
+  },
+  {
+   "id": "I15",
+   "claim": "A follow-up cut off by a crash is not retried and no one is told beyond the row.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/agents/wake-up.ts",
+   "lines": "433-447",
+   "note": "inferred from E123"
+  },
+  {
+   "id": "I16",
+   "claim": "A server restart drops host grants and in-flight operations; with more than one API replica the maps are per process.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/host-access/broker.ts",
+   "lines": "38-60",
+   "note": "inferred from E130"
+  },
+  {
+   "id": "I17",
+   "claim": "Thread lock, queue lease and approval row are three separate clocks and stores.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/toolkit/src/lease.ts",
+   "lines": "62-105",
+   "note": "inferred from E012, E133"
+  },
+  {
+   "id": "I18",
+   "claim": "Pause prevents new turns; an action already issued to a vendor is not recalled.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/agents/lifecycle.ts",
+   "lines": "128-150",
+   "note": "inferred from E136"
+  },
+  {
+   "id": "I19",
+   "claim": "Feature work has moved to the separate OpenBot repository; current OpenBot was not read and must not be substituted for this pin.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "README.md",
+   "lines": "19,58",
+   "note": "inferred from E003"
+  },
+  {
+   "id": "I20",
+   "claim": "Consumption does not prove delivery: the saved result is the tool's own return value and no vendor-side lookup confirms it.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/store.ts",
+   "lines": "210-238",
+   "note": "inferred from E088-E093, E100; also cites openbot/server/src/approvals/service.ts:664-790"
+  },
+  {
+   "id": "I21",
+   "claim": "approvals finish() has no state guard, so a wrong caller could mark any owned request completed.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/store.ts",
+   "lines": "248-255",
+   "note": "inferred from E089"
+  },
+  {
+   "id": "I22",
+   "claim": "Revocation is checked at consume, not at send: revoking after consume, pausing the Bot, or disabling a grant during the token fetch does not recall the request; the host broker re-checks its grant before enqueue, not at desktop execution.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/store.ts",
+   "lines": "222-230",
+   "note": "inferred from E088, E131"
+  },
+  {
+   "id": "I23",
+   "claim": "executionAuthority is process-local; it skips re-asking for the same owner and digest inside one async context and is not a credential or checked at the vendor boundary.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/approvals/service.ts",
+   "lines": "87-92",
+   "note": "inferred from E091"
+  },
+  {
+   "id": "I24",
+   "claim": "Work-item retention: purge callers exist only for routine.fire, computer.suspend, hand-offs, follow-ups and summaries, so rows of other kinds accumulate (for tasks deliberately, as the row is the status ledger).",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/queue.ts",
+   "lines": "474-511",
+   "note": "inferred from E016"
+  },
+  {
+   "id": "I25",
+   "claim": "Several stores are involved in one outcome (PostgreSQL rows, the hosted Intelligence thread and lock, process memory, vendor state) and no cross-store transaction exists.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/proactive/engine.ts",
+   "lines": "361",
+   "note": "inferred"
+  },
+  {
+   "id": "I26",
+   "claim": "Leases and intervals are liveness tools, not authority: a lapsed lease lets another replica start, and a new lease does not stop the old process's in-flight request.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "openbot/server/src/work/queue.ts",
+   "lines": "411-425",
+   "note": "inferred from E013, E026, E125"
+  },
+  {
+   "id": "I27",
+   "claim": "Line ranges cited are the ranges read, not a claim that nothing relevant exists outside them; tests were read, not run, and none exercises a real provider, crash or cross-host clock skew.",
+   "status": "inferred",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": "the map's own caveat"
+  },
+  {
+   "id": "U01",
+   "claim": "Behaviour of the work queue under real PostgreSQL failover.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U02",
+   "claim": "Per-user quiet hours for routines (timezone is per routine only).",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U03",
+   "claim": "Quality of what the model proposes in proactive check-ins.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U04",
+   "claim": "Any semantic equivalence check for suggestions; the 'supersede' semantics of tasks beyond resolvedAt.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U05",
+   "claim": "Live vendor interoperability of triggers; email and Slack trigger ingress bodies were not traced line by line.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U06",
+   "claim": "Accuracy of the approval reviewer model; no eval for it was found in a bounded look at evals/.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U07",
+   "claim": "Vendor idempotency keys on the connector call path; none were seen.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U08",
+   "claim": "The full body of the person-response sweep past line 70 was not read.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U09",
+   "claim": "OpenTag service internals, its approver check and real provider behaviour for delivery.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U10",
+   "claim": "Quiet hours, do-not-disturb, snooze, daily interruption budget and a server-held user time zone for notifications (only a bounded negative search, E120).",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U11",
+   "claim": "Full cap and relay logic in handoff.ts; group conversations; learning; mobile app.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U12",
+   "claim": "Egress enforcement and isolation in a real deployment (unchanged from frozen dossiers); supervisor internals.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U13",
+   "claim": "Desktop-side confirmation behaviour of the host-access app.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U14",
+   "claim": "Intelligence internals and retention (thread lock, hosted conversation store).",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U15",
+   "claim": "Memory recall, correction, deletion and retention; only the form_memory tool was read.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U16",
+   "claim": "Exact ancestry of the only-bundled paths: they may come from a later OpenBot; direct OpenBot b6932d3 was not re-read.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "U17",
+   "claim": "Whether any reconciliation job exists elsewhere for approvals or delivery rows left in unknown.",
+   "status": "unknown",
+   "commit": "edb912666beb113ebeba65b2884faa4af26da8c6",
+   "path": "",
+   "lines": "",
+   "note": ""
+  }
+ ]
+}

@@ -1,0 +1,1862 @@
+{
+  "schema_version": 1,
+  "repository": "CopilotKit/OpenDots",
+  "pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+  "method": "bounded static review only",
+  "provenance": {
+    "repository": "CopilotKit/OpenDots",
+    "pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+    "archive_url": "https://codeload.github.com/CopilotKit/OpenDots/tar.gz/3e10a7b5fb546aa760111fffba492c0fec1628a7",
+    "archive_sha256": "f044e925af52e1ab98866bf3fed79cc58daa3098216dfbaeb7584ac3f1baa8ae",
+    "regular_file_count": 207,
+    "extraction": "Python stdlib tarfile regular files only, traversal rejected, symlink and other entries skipped",
+    "github_connector_metadata": {
+      "sha": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "created_at": "2026-11-03T09:17:11Z",
+      "subject": "fix: keep the owner screen refresh out of the Computer activity log (#94)",
+      "html_url": "https://github.com/CopilotKit/OpenDots/commit/3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "method": "mcp__codex_apps__github_fetch_commit(repo_full_name, commit_sha)"
+    }
+  },
+  "constraints_observed": [
+    "no dependency installs",
+    "no repository code or tests executed",
+    "no database opens",
+    "no provider access",
+    "no git edits or commits",
+    "writes confined to assigned scratch"
+  ],
+  "read_files": [
+    {
+      "path": "package.json",
+      "sha256": "7c4ea4580ea10564bcfce1737f5635f041ab1955278239e07bcd8d765ed88d45",
+      "line_count": 91,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          91
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 91,
+          "sha256_utf8_lf": "7c4ea4580ea10564bcfce1737f5635f041ab1955278239e07bcd8d765ed88d45"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/package.json"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "15a0e5343aea872c0573ad72feb6044b336f162d724cc1673c608e6b37ea071b",
+      "line_count": 21,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          21
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 21,
+          "sha256_utf8_lf": "15a0e5343aea872c0573ad72feb6044b336f162d724cc1673c608e6b37ea071b"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/LICENSE"
+    },
+    {
+      "path": "deployment/computers/LICENSE.openbot",
+      "sha256": "6d35a6bb107ae508da34636387f6208e75a6938e797bc0d5bfa9489d2ca95bad",
+      "line_count": 21,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          21
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 21,
+          "sha256_utf8_lf": "6d35a6bb107ae508da34636387f6208e75a6938e797bc0d5bfa9489d2ca95bad"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/deployment/computers/LICENSE.openbot"
+    },
+    {
+      "path": "compose.yml",
+      "sha256": "0d03626f1143f79062c43344f3a90c64ba210ce90c40e964a262d14e1c512d2f",
+      "line_count": 74,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          74
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 74,
+          "sha256_utf8_lf": "0d03626f1143f79062c43344f3a90c64ba210ce90c40e964a262d14e1c512d2f"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/compose.yml"
+    },
+    {
+      "path": "compose.computers.yml",
+      "sha256": "f8539cbdedc5d5a21079fddbdfb3e4914a06a8e68cc5c9f90da1ce58163b8837",
+      "line_count": 54,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          54
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 54,
+          "sha256_utf8_lf": "f8539cbdedc5d5a21079fddbdfb3e4914a06a8e68cc5c9f90da1ce58163b8837"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/compose.computers.yml"
+    },
+    {
+      "path": "compose.computers-app.yml",
+      "sha256": "3e3ca0071860ec6dbccaf5983633b1df69ef1d41f40ef31a309dcff9a737219e",
+      "line_count": 22,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          22
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 22,
+          "sha256_utf8_lf": "3e3ca0071860ec6dbccaf5983633b1df69ef1d41f40ef31a309dcff9a737219e"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/compose.computers-app.yml"
+    },
+    {
+      "path": "deployment/computers/supervisor.Dockerfile",
+      "sha256": "90b761bf9d85d0af6904e0fd3705b4716560a5566578fd4d61de630a33f0a20e",
+      "line_count": 11,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          11
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 11,
+          "sha256_utf8_lf": "90b761bf9d85d0af6904e0fd3705b4716560a5566578fd4d61de630a33f0a20e"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/deployment/computers/supervisor.Dockerfile"
+    },
+    {
+      "path": "deployment/computers/harden-supervisor.mjs",
+      "sha256": "37cf72553d384072ba73c34990d3364ccf7c7510b3ad47afdcab9160ddc5517c",
+      "line_count": 30,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          30
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 30,
+          "sha256_utf8_lf": "37cf72553d384072ba73c34990d3364ccf7c7510b3ad47afdcab9160ddc5517c"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/deployment/computers/harden-supervisor.mjs"
+    },
+    {
+      "path": "Dockerfile",
+      "sha256": "ee83a428554d45cd8680baef66042337d398f64eec1f9217ac0e5d0f0461ec1c",
+      "line_count": 26,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          26
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 26,
+          "sha256_utf8_lf": "ee83a428554d45cd8680baef66042337d398f64eec1f9217ac0e5d0f0461ec1c"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/Dockerfile"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "fc4d6c421aa6b1368de5d84e81ab414f2bfc637558b5d51832e816d9ae350dd4",
+      "line_count": 26,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          26
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 26,
+          "sha256_utf8_lf": "fc4d6c421aa6b1368de5d84e81ab414f2bfc637558b5d51832e816d9ae350dd4"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/.github/workflows/ci.yml"
+    },
+    {
+      "path": "src/server/index.ts",
+      "sha256": "295cf8b703f35f330e7dd289b38b577977d0f3def7c8a0340321c896356b6799",
+      "line_count": 139,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          139
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 139,
+          "sha256_utf8_lf": "295cf8b703f35f330e7dd289b38b577977d0f3def7c8a0340321c896356b6799"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/index.ts"
+    },
+    {
+      "path": "src/server/platform.ts",
+      "sha256": "dd80c4e992dddef075f60e3403592e1de8ae8fb5546876cde6287e4f700e3f6a",
+      "line_count": 232,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          232
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 232,
+          "sha256_utf8_lf": "dd80c4e992dddef075f60e3403592e1de8ae8fb5546876cde6287e4f700e3f6a"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/platform.ts"
+    },
+    {
+      "path": "src/server/platform-config.ts",
+      "sha256": "0e27d75f0b3f7b73046566e0bb3e43e8088b36321a4708b91e9e7e06a034ba6c",
+      "line_count": 108,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          108
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 108,
+          "sha256_utf8_lf": "0e27d75f0b3f7b73046566e0bb3e43e8088b36321a4708b91e9e7e06a034ba6c"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/platform-config.ts"
+    },
+    {
+      "path": "src/server/store.ts",
+      "sha256": "7ab6fadc9e972d6e3d7beec2d785226e890e62d0e669a0b11ba48b6ccc7d6465",
+      "line_count": 319,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          319
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 319,
+          "sha256_utf8_lf": "7ab6fadc9e972d6e3d7beec2d785226e890e62d0e669a0b11ba48b6ccc7d6465"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/store.ts"
+    },
+    {
+      "path": "src/server/workspace.ts",
+      "sha256": "c3ce99db0136c615b9fb33754d6e375e34adf728c05e034d65f836b160bf54d6",
+      "line_count": 400,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          400
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 400,
+          "sha256_utf8_lf": "c3ce99db0136c615b9fb33754d6e375e34adf728c05e034d65f836b160bf54d6"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/workspace.ts"
+    },
+    {
+      "path": "src/server/dot-agent.ts",
+      "sha256": "8ee22d9d3ae7bd45c4d621c195df7f7d2b9a3b7cb4f2f80560afd3bf5208f3cd",
+      "line_count": 471,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          471
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 471,
+          "sha256_utf8_lf": "8ee22d9d3ae7bd45c4d621c195df7f7d2b9a3b7cb4f2f80560afd3bf5208f3cd"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/dot-agent.ts"
+    },
+    {
+      "path": "src/server/runner.ts",
+      "sha256": "f2ca4672b903e1caf955f50af750babd1c94484e1c11d158e9e9a405bffe8004",
+      "line_count": 114,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          114
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 114,
+          "sha256_utf8_lf": "f2ca4672b903e1caf955f50af750babd1c94484e1c11d158e9e9a405bffe8004"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/runner.ts"
+    },
+    {
+      "path": "src/server/headless.ts",
+      "sha256": "bb9586ed5d084169ad6a6a688fca2371ac37a79f10170c02019bf696655dbb41",
+      "line_count": 84,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          84
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 84,
+          "sha256_utf8_lf": "bb9586ed5d084169ad6a6a688fca2371ac37a79f10170c02019bf696655dbb41"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/headless.ts"
+    },
+    {
+      "path": "src/server/runtime-scope.ts",
+      "sha256": "a1864c512c33b49f39d7aab3ec731642e1eace58b2ca0a9904568d316675a362",
+      "line_count": 81,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          81
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 81,
+          "sha256_utf8_lf": "a1864c512c33b49f39d7aab3ec731642e1eace58b2ca0a9904568d316675a362"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/runtime-scope.ts"
+    },
+    {
+      "path": "src/server/app.ts",
+      "sha256": "b8ce6ce14c2925915709ee527b089ad7c5e9de5becbac09e667c9ff87c54f8f0",
+      "line_count": 253,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          253
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 253,
+          "sha256_utf8_lf": "b8ce6ce14c2925915709ee527b089ad7c5e9de5becbac09e667c9ff87c54f8f0"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/app.ts"
+    },
+    {
+      "path": "src/server/computer-service.ts",
+      "sha256": "9780abad5920a11f5f094acaa5b6f4d62c0b1ce8feb1fa2b847b1bcdee17b3ef",
+      "line_count": 397,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          397
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 397,
+          "sha256_utf8_lf": "9780abad5920a11f5f094acaa5b6f4d62c0b1ce8feb1fa2b847b1bcdee17b3ef"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/computer-service.ts"
+    },
+    {
+      "path": "src/server/computer-store.ts",
+      "sha256": "47699cd9a16e151aaac61c8eabca63a6630e537b2b02018f8f89e91059a997b6",
+      "line_count": 51,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          51
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 51,
+          "sha256_utf8_lf": "47699cd9a16e151aaac61c8eabca63a6630e537b2b02018f8f89e91059a997b6"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/computer-store.ts"
+    },
+    {
+      "path": "src/server/computer-tools.ts",
+      "sha256": "81566e690d2a75667d20e68e3bc5a87e9d607cc01d4775cd723050df5c13dc67",
+      "line_count": 29,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          29
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 29,
+          "sha256_utf8_lf": "81566e690d2a75667d20e68e3bc5a87e9d607cc01d4775cd723050df5c13dc67"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/computer-tools.ts"
+    },
+    {
+      "path": "src/server/computer-routes.ts",
+      "sha256": "4e1022156aa12eb29af9ff03ea68e382f759cce21a12103e6957f977e28fcb9c",
+      "line_count": 62,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          62
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 62,
+          "sha256_utf8_lf": "4e1022156aa12eb29af9ff03ea68e382f759cce21a12103e6957f977e28fcb9c"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/computer-routes.ts"
+    },
+    {
+      "path": "src/shared/computer-types.ts",
+      "sha256": "e1bb7576438d7d7bdeb8c168b038f0f69c6e6a491a3aec1a2d8c3d073f657d98",
+      "line_count": 106,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          106
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 106,
+          "sha256_utf8_lf": "e1bb7576438d7d7bdeb8c168b038f0f69c6e6a491a3aec1a2d8c3d073f657d98"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/shared/computer-types.ts"
+    },
+    {
+      "path": "src/server/connections.ts",
+      "sha256": "5185f6faa0ccef8d51054942e4fa86ef54301327ca308c9f08514bd4f672ab69",
+      "line_count": 303,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          303
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 303,
+          "sha256_utf8_lf": "5185f6faa0ccef8d51054942e4fa86ef54301327ca308c9f08514bd4f672ab69"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/connections.ts"
+    },
+    {
+      "path": "src/server/connection-store.ts",
+      "sha256": "fd7ce21c9f049be1005ca43bb442962cf60b7e2618d212f5f9660d8e4c9f0a1d",
+      "line_count": 234,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          234
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 234,
+          "sha256_utf8_lf": "fd7ce21c9f049be1005ca43bb442962cf60b7e2618d212f5f9660d8e4c9f0a1d"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/connection-store.ts"
+    },
+    {
+      "path": "src/server/connection-tools.ts",
+      "sha256": "1f65461346d3fcc5f23c8bae866b2ea7cd8d6c4745cc51256a5e7e2c0a5d365b",
+      "line_count": 52,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          52
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 52,
+          "sha256_utf8_lf": "1f65461346d3fcc5f23c8bae866b2ea7cd8d6c4745cc51256a5e7e2c0a5d365b"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/connection-tools.ts"
+    },
+    {
+      "path": "src/server/connection-routes.ts",
+      "sha256": "9d59d04c5790cdde6f1f80f779f6fb3be1ccac0f59fb813d883a70fbfe543439",
+      "line_count": 179,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          179
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 179,
+          "sha256_utf8_lf": "9d59d04c5790cdde6f1f80f779f6fb3be1ccac0f59fb813d883a70fbfe543439"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/connection-routes.ts"
+    },
+    {
+      "path": "src/shared/connection-types.ts",
+      "sha256": "6b60806e5d0e068808549c280aac2ea6c66324ffdb835c8ab786226a7d46dd97",
+      "line_count": 49,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          49
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 49,
+          "sha256_utf8_lf": "6b60806e5d0e068808549c280aac2ea6c66324ffdb835c8ab786226a7d46dd97"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/shared/connection-types.ts"
+    },
+    {
+      "path": "src/server/composio.ts",
+      "sha256": "f176f59a0228666e39817f0d32476d09f792db7859237adcbfb743939cde0575",
+      "line_count": 45,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          45
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 45,
+          "sha256_utf8_lf": "f176f59a0228666e39817f0d32476d09f792db7859237adcbfb743939cde0575"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/composio.ts"
+    },
+    {
+      "path": "src/server/composio-tools.ts",
+      "sha256": "8127b806a3aeed6bae106a237804caf076dd5e60f26caf35b025e2bfce9d33d4",
+      "line_count": 55,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          55
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 55,
+          "sha256_utf8_lf": "8127b806a3aeed6bae106a237804caf076dd5e60f26caf35b025e2bfce9d33d4"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/composio-tools.ts"
+    },
+    {
+      "path": "src/server/pages.ts",
+      "sha256": "0b390a9e04cd5754995eba40dd56968acd6c4b22bc0025064e617af9ad11911c",
+      "line_count": 314,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          314
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 314,
+          "sha256_utf8_lf": "0b390a9e04cd5754995eba40dd56968acd6c4b22bc0025064e617af9ad11911c"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/pages.ts"
+    },
+    {
+      "path": "src/server/page-tools.ts",
+      "sha256": "5069e31e77dff9cd8ccc9139d3514501a20113533d40d0215e351175cfd1a0fe",
+      "line_count": 93,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          93
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 93,
+          "sha256_utf8_lf": "5069e31e77dff9cd8ccc9139d3514501a20113533d40d0215e351175cfd1a0fe"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/page-tools.ts"
+    },
+    {
+      "path": "src/server/page-service.ts",
+      "sha256": "33f75c9a04597356251a20487a00766316fdfeb7e26da53342ca9fb1f5111ab5",
+      "line_count": 150,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          150
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 150,
+          "sha256_utf8_lf": "33f75c9a04597356251a20487a00766316fdfeb7e26da53342ca9fb1f5111ab5"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/page-service.ts"
+    },
+    {
+      "path": "src/server/page-routes.ts",
+      "sha256": "c6de47eac3c33d7b144ae3dcbcfedf1bca2fbeeafb75898514016531d0cd2a95",
+      "line_count": 156,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          156
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 156,
+          "sha256_utf8_lf": "c6de47eac3c33d7b144ae3dcbcfedf1bca2fbeeafb75898514016531d0cd2a95"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/page-routes.ts"
+    },
+    {
+      "path": "src/server/voice.ts",
+      "sha256": "283a399b4d2109a935d5a1ff8e1d1f1619ce856f43d77b4b0faa97852a7d1588",
+      "line_count": 301,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          301
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 301,
+          "sha256_utf8_lf": "283a399b4d2109a935d5a1ff8e1d1f1619ce856f43d77b4b0faa97852a7d1588"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/voice.ts"
+    },
+    {
+      "path": "src/server/slack-channel.ts",
+      "sha256": "326a8b9c0226c8273fb13d33e2f115d88b25439fe7f7e6d78acd2b48ba8fce1b",
+      "line_count": 161,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          161
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 161,
+          "sha256_utf8_lf": "326a8b9c0226c8273fb13d33e2f115d88b25439fe7f7e6d78acd2b48ba8fce1b"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/slack-channel.ts"
+    },
+    {
+      "path": "src/server/learning.ts",
+      "sha256": "367604eeb2a9095598ee0aee65e7a447e6d93f2f6e15cbb81c46f90cd6adc6e4",
+      "line_count": 35,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          35
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 35,
+          "sha256_utf8_lf": "367604eeb2a9095598ee0aee65e7a447e6d93f2f6e15cbb81c46f90cd6adc6e4"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/learning.ts"
+    },
+    {
+      "path": "src/server/tanstack-tools.ts",
+      "sha256": "71a2ffe83d9bfd034d20083319c39eb3e1f5861d94fb901a03fbff4edc43ee83",
+      "line_count": 49,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          49
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 49,
+          "sha256_utf8_lf": "71a2ffe83d9bfd034d20083319c39eb3e1f5861d94fb901a03fbff4edc43ee83"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/tanstack-tools.ts"
+    },
+    {
+      "path": "src/server/shutdown.ts",
+      "sha256": "9f70213ef5bb8a662e1f850df3d89f033eedabd7df482adaa972766bb132c61c",
+      "line_count": 46,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          46
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 46,
+          "sha256_utf8_lf": "9f70213ef5bb8a662e1f850df3d89f033eedabd7df482adaa972766bb132c61c"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/shutdown.ts"
+    },
+    {
+      "path": "src/server/parallel.ts",
+      "sha256": "166363a992615d25f850e0f0f4c3a3b20c352df426e268ac45fe398dd3df28ab",
+      "line_count": 238,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          238
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 238,
+          "sha256_utf8_lf": "166363a992615d25f850e0f0f4c3a3b20c352df426e268ac45fe398dd3df28ab"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/parallel.ts"
+    },
+    {
+      "path": "src/server/setup-telemetry.ts",
+      "sha256": "a5e0ad6ec3864fd367f12fd6bd871357ab708f553c62b31682625585d1081bb1",
+      "line_count": 289,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          200
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 200,
+          "sha256_utf8_lf": "b745050a865c5ce38303a91c2e35cc46cd8a65808b8de19f11eb226ce3b665dd"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/server/setup-telemetry.ts"
+    },
+    {
+      "path": "src/browser/security.ts",
+      "sha256": "4cef15437a4ff2834b5cb70c27ede84ce73cf66a6987a6d63204e96cb0ceee3b",
+      "line_count": 60,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          60
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 60,
+          "sha256_utf8_lf": "4cef15437a4ff2834b5cb70c27ede84ce73cf66a6987a6d63204e96cb0ceee3b"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/browser/security.ts"
+    },
+    {
+      "path": "src/browser/transport.ts",
+      "sha256": "da13263607e3614c4d33abd4f884dd4c9b338c883fcfde5b3ed0a09fca81d9db",
+      "line_count": 80,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          80
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 80,
+          "sha256_utf8_lf": "da13263607e3614c4d33abd4f884dd4c9b338c883fcfde5b3ed0a09fca81d9db"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/browser/transport.ts"
+    },
+    {
+      "path": "src/browser/index.ts",
+      "sha256": "4e9a31bc971d16cbffacab6da176fbe9c6c7ab1542cd2522d6eff0f7fed2ac9b",
+      "line_count": 135,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          135
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 135,
+          "sha256_utf8_lf": "4e9a31bc971d16cbffacab6da176fbe9c6c7ab1542cd2522d6eff0f7fed2ac9b"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/browser/index.ts"
+    },
+    {
+      "path": "src/client/api.ts",
+      "sha256": "ba9f2a9e8fd06b8b2a86d5db0ed215691f41f47546c143b20fdc129c518d925a",
+      "line_count": 46,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          46
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 46,
+          "sha256_utf8_lf": "ba9f2a9e8fd06b8b2a86d5db0ed215691f41f47546c143b20fdc129c518d925a"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/client/api.ts"
+    },
+    {
+      "path": "src/client/main.tsx",
+      "sha256": "6a4ed25d6512ab1be15ce44ff5e841a37d10dd6172c0c61571dc43e43b52eb2a",
+      "line_count": 12,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          12
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 12,
+          "sha256_utf8_lf": "6a4ed25d6512ab1be15ce44ff5e841a37d10dd6172c0c61571dc43e43b52eb2a"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/client/main.tsx"
+    },
+    {
+      "path": "src/client/App.tsx",
+      "sha256": "99e8989f545f68c7b745cc97e81b28660b3ce3ecf56524a7bf8809ef24cd1166",
+      "line_count": 965,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          140
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 140,
+          "sha256_utf8_lf": "26edf08579374fd618d09e9071a7fcb5eff010098ce3e9783e37cbdb526d03b7"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/client/App.tsx"
+    },
+    {
+      "path": "src/client/Chat.tsx",
+      "sha256": "5641169e42878c047bf6f672909e232241f99104baad1a55e4b6a2e2f7c80451",
+      "line_count": 489,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          125,
+          180
+        ],
+        [
+          193,
+          212
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 125,
+          "end": 180,
+          "sha256_utf8_lf": "8f7bdd950e9022a07659a4b6abeb3a977cfbc7bed8272da693a63d76d1b0ae26"
+        },
+        {
+          "start": 193,
+          "end": 212,
+          "sha256_utf8_lf": "a09c6a5f7a48a777160412d1c1b555572af9cdd945b5cd3203a02a40da066de1"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/client/Chat.tsx"
+    },
+    {
+      "path": "src/client/ConnectionActionCard.tsx",
+      "sha256": "91b0aa5dc9f967409172b68ca13620bee5b91e5994d3deceb8c263498c6686ed",
+      "line_count": 252,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          96,
+          133
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 96,
+          "end": 133,
+          "sha256_utf8_lf": "1ea6c8146a40c06d44f6828122e06c7a2d437fe13aca36ad18deb9a7d2a9f16c"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/client/ConnectionActionCard.tsx"
+    },
+    {
+      "path": "src/client/ComputerPanel.tsx",
+      "sha256": "1af307d898760c9442033aff873efe57b3a858a81401c4f8736edaa8f98a9bc8",
+      "line_count": 694,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          30,
+          125
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 30,
+          "end": 125,
+          "sha256_utf8_lf": "13c29def9cc1546f11a2c1463e1a9ad597e8136441a0e68b2bde35bf5c58f00b"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/client/ComputerPanel.tsx"
+    },
+    {
+      "path": "src/client/useVoice.ts",
+      "sha256": "a45588169ce8dae8aa6ac57ac17fc3f29434a13acf4c9f6a60300de71f7354b3",
+      "line_count": 365,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          130,
+          250
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 130,
+          "end": 250,
+          "sha256_utf8_lf": "e88d121c8a2f32f15b41ecd2c6f2b745f72abdadc4ec38eecfce32272d732eb2"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/src/client/useVoice.ts"
+    },
+    {
+      "path": "SECURITY.md",
+      "sha256": "d833eac240b8cb99b243857dea2db3ccf917794cce20200505b3bcd8e0cc21ea",
+      "line_count": 22,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          22
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 22,
+          "sha256_utf8_lf": "d833eac240b8cb99b243857dea2db3ccf917794cce20200505b3bcd8e0cc21ea"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/SECURITY.md"
+    },
+    {
+      "path": "tests/store.test.ts",
+      "sha256": "df04f21ca20d07cd17f4a7bf7b6a04a255451a28aba5fa80e56011cdf44dd1e2",
+      "line_count": 159,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          23,
+          155
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 23,
+          "end": 155,
+          "sha256_utf8_lf": "b3fd9b42842aa6471f62bf5dc6891b619983b730549ae06b88887556e600e366"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/tests/store.test.ts"
+    },
+    {
+      "path": "tests/computer.test.ts",
+      "sha256": "0966609bb23080a7764c55b9616df7ac219cce8faa579c9c7d0024c9c44d427b",
+      "line_count": 328,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          94,
+          217
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 94,
+          "end": 217,
+          "sha256_utf8_lf": "d51c70d89597e286b4da38ac3ee2129c00c7042751ab4bda4dd566962fad85f8"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/tests/computer.test.ts"
+    },
+    {
+      "path": "tests/connections.test.ts",
+      "sha256": "949d6e2db76f89221b2431de0b752b9b57042d506bda2faede91f22b8007a460",
+      "line_count": 653,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          495,
+          597
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 495,
+          "end": 597,
+          "sha256_utf8_lf": "331765995d8fefa9a82104a9590ed04ad5286414de1e7152e7407466569ba38b"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/tests/connections.test.ts"
+    },
+    {
+      "path": "tests/computer-deployment.test.js",
+      "sha256": "51ff1b0628c49934f2c30cee996f5eba8783b146fb676d79a2bb9f112ffef8c1",
+      "line_count": 32,
+      "inspection": "static source reading; not executed",
+      "read_ranges": [
+        [
+          1,
+          32
+        ]
+      ],
+      "range_evidence": [
+        {
+          "start": 1,
+          "end": 32,
+          "sha256_utf8_lf": "51ff1b0628c49934f2c30cee996f5eba8783b146fb676d79a2bb9f112ffef8c1"
+        }
+      ],
+      "source_url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/tests/computer-deployment.test.js"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "6b46c2f140afdd4388000d2b72b079f66bb2bc6eb87350c72116c47f79c88b48",
+      "line_count": 15733,
+      "inspection": "JSON-parsed selected top-level installed package entries; not dependency implementation review",
+      "read_ranges": [
+        [
+          109,
+          126
+        ],
+        [
+          136,
+          144
+        ],
+        [
+          744,
+          767
+        ],
+        [
+          830,
+          864
+        ],
+        [
+          994,
+          1010
+        ],
+        [
+          1032,
+          1072
+        ],
+        [
+          1819,
+          1918
+        ],
+        [
+          3480,
+          3519
+        ],
+        [
+          5380,
+          5407
+        ],
+        [
+          5421,
+          5438
+        ],
+        [
+          10245,
+          10253
+        ],
+        [
+          13180,
+          13194
+        ],
+        [
+          13594,
+          13602
+        ],
+        [
+          15691,
+          15699
+        ],
+        [
+          15373,
+          15462
+        ],
+        [
+          14873,
+          14886
+        ]
+      ]
+    }
+  ],
+  "resolved_dependencies": [
+    {
+      "package": "@ag-ui/client",
+      "version": "0.0.59",
+      "resolved": "https://registry.npmjs.org/@ag-ui/client/-/client-0.0.59.tgz",
+      "integrity": "sha512-d7++r8sBAq6z9G/D/WKrMznQ1Mdvew14pCqOVATReFIvl06mCi1BPqTwmos3zCDGAIiSgcvxc/8m472rYQgFFQ=="
+    },
+    {
+      "package": "@ag-ui/core",
+      "version": "0.0.59",
+      "resolved": "https://registry.npmjs.org/@ag-ui/core/-/core-0.0.59.tgz",
+      "integrity": "sha512-hDgy4ipTqXieT8YG8Mr917Y+FD/f11VK1GefZ5CwTDCuNqS/oTwjJ5l/DZkicThgS8hQW/Y7wPylPBMBJ8BkUg=="
+    },
+    {
+      "package": "@composio/core",
+      "version": "0.22.0",
+      "resolved": "https://registry.npmjs.org/@composio/core/-/core-0.22.0.tgz",
+      "integrity": "sha512-Inc7/yqhRQTfvU3km/VwSpewwJ9O/5mnC2FjSPDp56MfEdUfx61rwoi6+pancTUhHsHic5qe0lB4C2rHd7iioA=="
+    },
+    {
+      "package": "@copilotkit/channels",
+      "version": "0.11.0",
+      "resolved": "https://registry.npmjs.org/@copilotkit/channels/-/channels-0.11.0.tgz",
+      "integrity": "sha512-L7pGm+n52cWH1LrME50HBbABk0hXnvwvG58zTGGjFFoxcPHtJaTghosqpv/Me0TwwCKY5hnXMmeaxvuSXiTB8Q=="
+    },
+    {
+      "package": "@copilotkit/core",
+      "version": "1.75.0",
+      "resolved": "https://registry.npmjs.org/@copilotkit/core/-/core-1.75.0.tgz",
+      "integrity": "sha512-cHH37QkX8FhMA7PK40234lbc218PI1ULqzgCkgWDhLIRN9l/jZcfmH2UdmIzbs7vbg5W4vaw2V5jzvV8DAi3AA=="
+    },
+    {
+      "package": "@copilotkit/react-core",
+      "version": "1.75.0",
+      "resolved": "https://registry.npmjs.org/@copilotkit/react-core/-/react-core-1.75.0.tgz",
+      "integrity": "sha512-nqoIfRYKp9awaYCv80xmwtS4kUq85VsTiaRq8Doel6VBw9A2G1LQHoGXO74it2aKT3CUJe/6HEG0lAYwOaH1Bg=="
+    },
+    {
+      "package": "@copilotkit/runtime",
+      "version": "1.75.0",
+      "resolved": "https://registry.npmjs.org/@copilotkit/runtime/-/runtime-1.75.0.tgz",
+      "integrity": "sha512-FrTNOaiJUmUQmg+77Rv+j4Vhy7Xg5vZdp9IvwWniR5RaOI/TYGi7IrABTWQxMk3Gs871eAoh2jlhZXQSlemEfA=="
+    },
+    {
+      "package": "@modelcontextprotocol/sdk",
+      "version": "1.31.0",
+      "resolved": "https://registry.npmjs.org/@modelcontextprotocol/sdk/-/sdk-1.31.0.tgz",
+      "integrity": "sha512-UvTMgnNlnIBO/22ob2RcVGDlcvOslQs8T59+FTGdA0L27a39fdGF/EDETNtDVK4DZGpwomlsYpRdA8UXcVL/pw=="
+    },
+    {
+      "package": "@tanstack/ai",
+      "version": "0.63.0",
+      "resolved": "https://registry.npmjs.org/@tanstack/ai/-/ai-0.63.0.tgz",
+      "integrity": "sha512-4S4hOOc/2LvxNkMzwuBaECtchPQsxrlLNqnmi/WjcXmX8gyboy8UNPwwS/9XzFFJ4VwSEW2Md+h+OtTGmf6Y/g=="
+    },
+    {
+      "package": "@tanstack/ai-openai",
+      "version": "0.25.1",
+      "resolved": "https://registry.npmjs.org/@tanstack/ai-openai/-/ai-openai-0.25.1.tgz",
+      "integrity": "sha512-SmYpGbHS7Uor49STSqhT5RIK0x3nnOx51koc16xvclB+5+lN/33Psty2/hfhaeRBkHk2t7q1F4fSjUKr/E6Kig=="
+    },
+    {
+      "package": "hono",
+      "version": "4.13.11",
+      "resolved": "https://registry.npmjs.org/hono/-/hono-4.13.11.tgz",
+      "integrity": "sha512-/SMX/RQNJn7oNmFwH6DtwDqcrzZU2otm1FD6OJe2cWF6cfy/F8hq0XVBv7xW3FTJshRQwuBnXHDq2kNsdZnshg=="
+    },
+    {
+      "package": "playwright",
+      "version": "1.63.0",
+      "resolved": "https://registry.npmjs.org/playwright/-/playwright-1.63.0.tgz",
+      "integrity": "sha512-+7ziBLidS4NaNCdt57SUDT+wYmmd5fmiQejUic/kb+YsYSCPyOOE9sebzMjNmQrsnNpDJqd4WHvV/8lfKfUDUg=="
+    },
+    {
+      "package": "react",
+      "version": "19.3.0",
+      "resolved": "https://registry.npmjs.org/react/-/react-19.3.0.tgz",
+      "integrity": "sha512-E8LUcbtBWt20bbl2YoHfx4ZDBdxVTfOKtCZn9cDSJ4l6/nuoApcpIBcj47t2wZoVX8g2ZHuMHbiShgCR1T5Sog=="
+    },
+    {
+      "package": "zod",
+      "version": "4.6.5",
+      "resolved": "https://registry.npmjs.org/zod/-/zod-4.6.5.tgz",
+      "integrity": "sha512-v5l/aFXZQeai4awLbOpSoHecE9UiMrnfx75tEXLjNonXVARxQ5mOeipTjROUchszUNCqnE+hqAMujRsRHsut2Q=="
+    },
+    {
+      "package": "vitest",
+      "version": "4.1.11",
+      "resolved": "https://registry.npmjs.org/vitest/-/vitest-4.1.11.tgz",
+      "integrity": "sha512-fhACrNXUidIbGSBr5FlbuBkO7VWC1ZyLl0DO4CU2DrQoAPxX84Ysxs+HeGQpii5lZWV1Q4gBZTTu49mF+A6Edw=="
+    },
+    {
+      "package": "typescript",
+      "version": "6.0.3",
+      "resolved": "https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz",
+      "integrity": "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
+    }
+  ],
+  "test_declarations": [
+    {
+      "path": "tests/computer.test.ts",
+      "sha256": "0966609bb23080a7764c55b9616df7ac219cce8faa579c9c7d0024c9c44d427b",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 94,
+          "text": "it('defaults every permission off and persists policy and metadata-only audit across restart', () => {"
+        },
+        {
+          "line": 118,
+          "text": "it('status never provisions and actions use per-Dot derived credentials with audit before dispatch', async () => {"
+        },
+        {
+          "line": 152,
+          "text": "it('rejects foreign targets, nonexistent Dots, traversal, unexpected inputs and agent human controls', async () => {"
+        },
+        {
+          "line": 178,
+          "text": "it('checks current permissions and global pause and records failure without sensitive inputs', async () => {"
+        },
+        {
+          "line": 196,
+          "text": "it('cancels in-flight actions on revocation and bounds upstream deadlines', async () => {"
+        },
+        {
+          "line": 218,
+          "text": "it('preserves recovery handback after permissions are revoked; upstream failures are sanitized', async () => {"
+        },
+        {
+          "line": 235,
+          "text": "it('binds tools to the current Dot without exposing human or policy controls', async () => {"
+        },
+        {
+          "line": 254,
+          "text": "it('bounds completed audit storage while preserving pending work', () => {"
+        },
+        {
+          "line": 266,
+          "text": "it('accepts an uppercase namespace while preserving exact container identity', async () => {"
+        },
+        {
+          "line": 295,
+          "text": "it('gives agents a safe recovery instruction for stale browser or control conflicts', async () => {"
+        },
+        {
+          "line": 309,
+          "text": "it('keeps the owner screen refresh out of the activity log unless it fails', async () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/connections.test.ts",
+      "sha256": "949d6e2db76f89221b2431de0b752b9b57042d506bda2faede91f22b8007a460",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 101,
+          "text": "it('discovers tools, gates anything not read-only, and never returns the token', async () => {"
+        },
+        {
+          "line": 138,
+          "text": "it('rejects endpoints with embedded credentials or non-http schemes', async () => {"
+        },
+        {
+          "line": 148,
+          "text": "it('derives unique, provider-safe tool names', () => {"
+        },
+        {
+          "line": 199,
+          "text": "it('runs read-only tools directly and holds write tools for owner approval', async () => {"
+        },
+        {
+          "line": 225,
+          "text": "it('honors owner changes to a tool, including during a turn', async () => {"
+        },
+        {
+          "line": 246,
+          "text": "it('runs the stored request once on approval and restores its result', async () => {"
+        },
+        {
+          "line": 298,
+          "text": "it('binds approvals to the exact tool, even when look-alike names collide', async () => {"
+        },
+        {
+          "line": 338,
+          "text": "it('refuses approvals from other conversations, other Dots, or after expiry', async () => {"
+        },
+        {
+          "line": 383,
+          "text": "it('keeps owner changes made while a refresh is discovering tools', async () => {"
+        },
+        {
+          "line": 410,
+          "text": "it('keeps owner choices on refresh and reports unreachable services', async () => {"
+        },
+        {
+          "line": 432,
+          "text": "it('normalizes and bounds tool results', () => {"
+        },
+        {
+          "line": 451,
+          "text": "it('returns a saved result only for the approval that produced it', async () => {"
+        },
+        {
+          "line": 495,
+          "text": "it('surfaces stale running claims and lets only their approval retry', async () => {"
+        },
+        {
+          "line": 598,
+          "text": "it('migrates existing action receipts with their original claim time', () => {"
+        },
+        {
+          "line": 627,
+          "text": "it('runs an approved request once, even under a fresh toolCallId', async () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/store.test.ts",
+      "sha256": "df04f21ca20d07cd17f4a7bf7b6a04a255451a28aba5fa80e56011cdf44dd1e2",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 23,
+          "text": "describe('durable task lifecycle', () => {"
+        },
+        {
+          "line": 24,
+          "text": "it('persists tasks and settings across connections', () => {"
+        },
+        {
+          "line": 33,
+          "text": "it('claims each due job once even through separate database connections', () => {"
+        },
+        {
+          "line": 42,
+          "text": "it('never overwrites a cancellation with a late result', () => {"
+        },
+        {
+          "line": 52,
+          "text": "it('keeps recurring history and schedules only after completion', () => {"
+        },
+        {
+          "line": 66,
+          "text": "it('global pause invalidates running leases and blocks queued jobs', () => {"
+        },
+        {
+          "line": 81,
+          "text": "it.each([180_000, 480_000])("
+        },
+        {
+          "line": 114,
+          "text": "it('claims other queued work while an expired run waits for review', () => {"
+        },
+        {
+          "line": 128,
+          "text": "it('holds an expired run for review after a local page effect', () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/runner.test.ts",
+      "sha256": "b9c28b69a08d6176e8e006d2d2039c9d1f0c2badd2bdb2616978e6933e29907f",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 14,
+          "text": "it('records generic scheduled runs without research wording', async () => {"
+        },
+        {
+          "line": 43,
+          "text": "it('aborts research when permissions are revoked outside the runner instance', async () => {"
+        },
+        {
+          "line": 70,
+          "text": "it('checks abort again before sending source evidence or memories to the model', async () => {"
+        },
+        {
+          "line": 93,
+          "text": "it('omits stored memories from research when memory permission is disabled', async () => {"
+        },
+        {
+          "line": 113,
+          "text": "it('holds active work for review on graceful shutdown', async () => {"
+        },
+        {
+          "line": 138,
+          "text": "it('survives a claim failure and runs work on the next tick', async () => {"
+        },
+        {
+          "line": 157,
+          "text": "it('survives failure persistence errors and clears active work', async () => {"
+        },
+        {
+          "line": 181,
+          "text": "it('aborts work instead of throwing from an ownership timer', async () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/runtime-scope.test.ts",
+      "sha256": "3508e3123b9ffa5b6172393264a1a98b2fd6f432d3a4f4a436a0bd372ba7a767",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 8,
+          "text": "it('blocks unbound cross-Dot run and inspector routes before contacting Intelligence', () => {"
+        },
+        {
+          "line": 39,
+          "text": "it('reports setup honestly without a standalone agent fallback', () => {"
+        },
+        {
+          "line": 51,
+          "text": "it('rejects stop scope bypasses and misleading prefixes while allowing canonical owned routes', () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/voice.test.ts",
+      "sha256": "ba98e97ee4061da04eae96fbde3308a5193cbfcc9850d4de32c99eeb3c913719",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 62,
+          "text": "it('binds voice history and compute to the existing thread, deduplicates tools and hangs up remotely', async () => {"
+        },
+        {
+          "line": 97,
+          "text": "it('rejects unowned threads before provider contact and expires unactivated peers', async () => {"
+        },
+        {
+          "line": 115,
+          "text": "it('aborts a pending history lookup without starting a provider session', async () => {"
+        },
+        {
+          "line": 124,
+          "text": "it('fails visibly for provider errors and does not claim an active call', async () => {"
+        },
+        {
+          "line": 134,
+          "text": "it('hangs up a provisioned peer whose SDP is invalid', async () => {"
+        },
+        {
+          "line": 150,
+          "text": "it('saves a late transcript after expiry without changing the ended status or duration', async () => {"
+        },
+        {
+          "line": 169,
+          "text": "it('defers paused transcript synchronization and resumes it once without a duplicate turn', async () => {"
+        },
+        {
+          "line": 193,
+          "text": "it('reports rejected provider hangup status without exposing its response body', async () => {"
+        },
+        {
+          "line": 208,
+          "text": "it('reports transport hangup failures without exposing transport errors', async () => {"
+        },
+        {
+          "line": 222,
+          "text": "it('distinguishes provider hangup timeout from transport failure', async () => {"
+        },
+        {
+          "line": 237,
+          "text": "it('sanitizes custom provider transport error names', async () => {"
+        },
+        {
+          "line": 252,
+          "text": "it('allows a rejected compute call to be retried with the same tool ID', async () => {"
+        },
+        {
+          "line": 270,
+          "text": "it('counts failed compute attempts toward the six-turn limit', async () => {"
+        },
+        {
+          "line": 290,
+          "text": "it('counts a retry of the same tool ID as another attempt', async () => {"
+        },
+        {
+          "line": 310,
+          "text": "it('keeps successful compute turns cached and enforces the six-turn cap', async () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/learning.test.ts",
+      "sha256": "26025dee4911dfc2d51d9362bfbef3fb2a8bb5321eeaaa0e6d9dca31d12ef30d",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 33,
+          "text": "it('freezes container assignments, including disabled conversations, when a Dot changes', () => {"
+        },
+        {
+          "line": 59,
+          "text": "it('migrates legacy threads without enrolling them and persists configuration across restart', () => {"
+        },
+        {
+          "line": 86,
+          "text": "it('selects only owned web threads and binds the configured channel Dot before its first run', () => {"
+        },
+        {
+          "line": 144,
+          "text": "it('rejects invalid container IDs and delivery without a container', () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/computer-deployment.test.js",
+      "sha256": "51ff1b0628c49934f2c30cee996f5eba8783b146fb676d79a2bb9f112ffef8c1",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 9,
+          "text": "it('gives each child its own credential without forwarding the master', async () => {"
+        },
+        {
+          "line": 25,
+          "text": "it('refuses missing or ambiguous upstream patch targets', () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/dot-agent-channel.test.ts",
+      "sha256": "2064eb763d65530afaf3267704c4aeeb00358bd65429eec34d0ec2c0098ff7fa",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 44,
+          "text": "it('uses the conversation container for delivery and preserves tools and override restrictions', async () => {"
+        },
+        {
+          "line": 135,
+          "text": "it('aborts an active turn when connected-app permission is revoked', async () => {"
+        },
+        {
+          "line": 152,
+          "text": "it('replaces channel RUN_ERROR payload entirely before the SDK renderer sees it', async () => {"
+        },
+        {
+          "line": 171,
+          "text": "it('sanitizes observable errors and startup exceptions without retaining causes', async () => {"
+        },
+        {
+          "line": 183,
+          "text": "it('preserves normal channel text and existing web error behavior', async () => {"
+        },
+        {
+          "line": 202,
+          "text": "it('exposes only the canonical review tool to web chat and none to Slack', async () => {"
+        },
+        {
+          "line": 241,
+          "text": "it.each(['abort', 'timeout'])("
+        },
+        {
+          "line": 282,
+          "text": "it('records startup failure and activates once from an actual successful agent stream', async () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/slack-channel-wiring.test.ts",
+      "sha256": "613fb2fe0adcffe780abe9c2e6bd854651569fd7a9884a46cfc7cdec010f70cd",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 19,
+          "text": "it('registers distinct mention and subscribed-message handlers on a serial SDK channel', () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/security.test.ts",
+      "sha256": "58889edcd0495fe47dad516e7c54e9d3be127036f182f72a387c8908fc395dad",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 3,
+          "text": "describe('browser network boundaries', () => {"
+        },
+        {
+          "line": 4,
+          "text": "it.each(["
+        },
+        {
+          "line": 24,
+          "text": "it.each(['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111'])("
+        },
+        {
+          "line": 28,
+          "text": "it('rejects non-http URLs and embedded credentials', async () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/transport.test.ts",
+      "sha256": "5dadcfe26596cf52f89e5113dfdbe4010e40b2bbcc51138a0b0d871b5d41e47c",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 40,
+          "text": "describe('DNS-pinned transport', () => {"
+        },
+        {
+          "line": 41,
+          "text": "it('supports Node 24 lookup all mode on an actual HTTP connection', async () => {"
+        },
+        {
+          "line": 47,
+          "text": "it('rejects redirects before returning them to a browser or contacting the destination', async () => {"
+        },
+        {
+          "line": 53,
+          "text": "it('aborts in-flight transport when the browser client disconnects', async () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/agent-run-timeout.test.ts",
+      "sha256": "b20caf40b603089e756e44222f3a129c5a1bb39fbca13634f73aac9563dc9e41",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 39,
+          "text": "it('uses 90 seconds by default and accepts a positive integer override', () => {"
+        },
+        {
+          "line": 46,
+          "text": "it('rejects invalid timeout overrides at startup', () => {"
+        },
+        {
+          "line": 53,
+          "text": "it('finishes an interactive turn when Composio startup stalls', async () => {"
+        },
+        {
+          "line": 103,
+          "text": "it('does not start the inner agent after Composio startup is cancelled', async () => {"
+        },
+        {
+          "line": 156,
+          "text": "it('uses the configured timeout for scheduled/background runs', async () => {"
+        },
+        {
+          "line": 181,
+          "text": "it('completes a longer background run after another worker checks the old lease deadline', async () => {"
+        },
+        {
+          "line": 238,
+          "text": "it('still times out a longer background run after another worker checks its lease', async () => {"
+        }
+      ],
+      "executed": false
+    },
+    {
+      "path": "tests/shutdown.test.ts",
+      "sha256": "bc99739771e3c2eda8594151b9a1773054c9588f636df72285e4500fb7f77c94",
+      "inspection": "test declaration search; selected assertion bodies additionally recorded in read_files",
+      "matches": [
+        {
+          "line": 4,
+          "text": "it('waits for Channels and HTTP shutdown and handles repeated signals once', async () => {"
+        },
+        {
+          "line": 33,
+          "text": "it('bounds a stuck shutdown and reports operation failures without stopping other cleanup', async () => {"
+        }
+      ],
+      "executed": false
+    }
+  ],
+  "unknowns": [
+    "CopilotKit hosted Intelligence internals and persistence retention",
+    "upstream dependency implementation behavior unless cross-referenced by coordinating parent",
+    "runtime enforcement and deployment results",
+    "unread UI remainder, complete useVoice flow, complete research fallback, telemetry delivery remainder and uninspected test assertions"
+  ]
+}

@@ -4,6 +4,12 @@
 
 Subagent drivers connect to authorized local agent CLIs/remote agents. Registry/model declarations are separate from connectors and retained sessions; each backend converts its native stream into common events/results.
 
+Registered host-local backends use `LocalCliBackend`. Its public `detect` and `consult` methods check server auth before running the adapter hooks. In authentication-enabled deployments the gate refuses host-local execution, including the DeepSeek SDK and the managed opencode server. Catalog enumeration and sync check the same rule before accessing host files or launching programs. Remote gateways and Partners use their own authorization. Ephemeral Codex runs start fresh and return no session identifier to the caller.
+
+Local consultations have a 15-minute wall-clock deadline. Their streams close through success, timeout, cancellation, and events waiting for a consumer. Windows launches the suspended CLI into a Job Object and verifies descendant stop with held process handles and job accounting. POSIX launches into a dedicated process group, terminates it, and checks for surviving members. Unverifiable teardown is reported as **Stop not confirmed**. Independent per-user isolation and host qualification remain necessary before authorizing a local runner on a shared server.
+
+OpenCode and MiMo own a loopback server per consultation. Disk-backed native session IDs permit resumption on a fresh server. The optional DeepSeek SDK runs in a supervised subprocess and publishes a session ID only after successful completion and confirmed teardown.
+
 ## Key files
 
 Every source file owned by this contract is listed below; nested packages are included. Paths are repository-relative.
@@ -18,6 +24,7 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/subagent/codex.py` | Codex backend — drive the local ``codex`` CLI non-interactively. |
 | `deeptutor/services/subagent/config.py` | Subagent settings — the consult budget and per-backend permission knobs. |
 | `deeptutor/services/subagent/deepseek_harness.py` | DeepSeek Harness backend with SDK streaming and headless CLI fallback. |
+| `deeptutor/services/subagent/_deepseek_sdk_worker.py` | Contained blocking SDK runner and bounded event protocol. |
 | `deeptutor/services/subagent/grok.py` | Drive xAI's Grok CLI using its native ``streaming-json`` headless protocol. |
 | `deeptutor/services/subagent/hermes.py` | Hermes Agent backend — drive ``hermes chat`` through its quiet contract. |
 | `deeptutor/services/subagent/hermes_remote.py` | Connected Agents backend for a remote Hermes Agent gateway. |
@@ -28,10 +35,11 @@ Every source file owned by this contract is listed below; nested packages are in
 | `deeptutor/services/subagent/models.py` | Backend option discovery — the synced model + reasoning-effort lists. |
 | `deeptutor/services/subagent/openclaw.py` | OpenClaw backend — run one persistent Gateway-backed agent turn. |
 | `deeptutor/services/subagent/opencode_family.py` | opencode-family backends — opencode and its fork MiMo-Code, over serve+SSE. |
-| `deeptutor/services/subagent/opencode_server.py` | Managed ``opencode serve`` instances — one live server per (CLI, workdir). |
+| `deeptutor/services/subagent/opencode_server.py` | Owns a loopback server for one consultation and awaits verified teardown. |
 | `deeptutor/services/subagent/partner.py` | Partner backend — consult one of the user's own partners as a subagent. |
 | `deeptutor/services/subagent/partner_group.py` | Bridge chat consultation to the native, approval-aware Group session. |
 | `deeptutor/services/subagent/process.py` | Stream a child process's stdout/stderr line-by-line as it runs. |
+| `deeptutor/services/subagent/process_tree.py` | Native process containment and an independent stop witness. |
 | `deeptutor/services/subagent/registry.py` | Backend registry — the single place that knows which subagents exist. |
 | `deeptutor/services/subagent/sessions.py` | Persistent subagent session ids — continuity across AVEN turns. |
 | `deeptutor/services/subagent/types.py` | Value types for the subagent driver layer. |
@@ -42,12 +50,13 @@ The facade exposes registered driver/model selection. Backend modules listed bel
 
 The following selectors identify implementation owners. Signatures retain source defaults and annotations; class entries identify construction/value boundaries.
 
-- `AntigravityBackend` (SubagentBackend) — [deeptutor/services/subagent/antigravity.py:AntigravityBackend]. Consult Google's Antigravity CLI (``agy``) as a subagent.
-- `SubagentBackend` (ABC) — [deeptutor/services/subagent/base.py:SubagentBackend]. Drive one subagent through a local CLI, remote API, or Partner.
-- `ClaudeCodeBackend` (SubagentBackend) — [deeptutor/services/subagent/claude_code.py:ClaudeCodeBackend].
+- `AntigravityBackend` (LocalCliBackend) — [deeptutor/services/subagent/antigravity.py:AntigravityBackend]. Consult Google's Antigravity CLI (``agy``) as a subagent.
+- `SubagentBackend` (ABC) — [deeptutor/services/subagent/base.py:SubagentBackend]. Public detect and consult contract for a local CLI, remote API, or Partner.
+- `LocalCliBackend` (SubagentBackend) — [deeptutor/services/subagent/base.py:LocalCliBackend]. Gates host-local detection and consultation before delegating to `_detect` and `_consult`.
+- `ClaudeCodeBackend` (LocalCliBackend) — [deeptutor/services/subagent/claude_code.py:ClaudeCodeBackend].
 - `load_cached_claude_models() -> tuple[list[dict[str, str]], str]` — [deeptutor/services/subagent/claude_models.py:load_cached_claude_models]. Return ``(models, fetched_at)`` from the cache, or ``([], "")`` if none.
 - `async sync_claude_models() -> tuple[list[dict[str, str]], str]` — [deeptutor/services/subagent/claude_models.py:sync_claude_models]. Scrape ``/model`` live, cache the result, and return ``(models, fetched_at)``.
-- `CodexBackend` (SubagentBackend) — [deeptutor/services/subagent/codex.py:CodexBackend].
+- `CodexBackend` (LocalCliBackend) — [deeptutor/services/subagent/codex.py:CodexBackend].
 - `BackendConfig` — [deeptutor/services/subagent/config.py:BackendConfig].
 - `SubagentSettings` — [deeptutor/services/subagent/config.py:SubagentSettings].
 - `default_backend_config(kind: str) -> BackendConfig` — [deeptutor/services/subagent/config.py:default_backend_config]. Backend-specific defaults without changing existing CLI permissions.
@@ -55,9 +64,9 @@ The following selectors identify implementation owners. Signatures retain source
 - `load_subagent_settings() -> SubagentSettings` — [deeptutor/services/subagent/config.py:load_subagent_settings]. Read ``subagent.json``, falling back to defaults on any problem.
 - `save_subagent_settings(settings: SubagentSettings) -> None` — [deeptutor/services/subagent/config.py:save_subagent_settings].
 - `get_consult_budget() -> int` — [deeptutor/services/subagent/config.py:get_consult_budget].
-- `DeepSeekHarnessBackend` (SubagentBackend) — [deeptutor/services/subagent/deepseek_harness.py:DeepSeekHarnessBackend].
-- `GrokBackend` (SubagentBackend) — [deeptutor/services/subagent/grok.py:GrokBackend]. Consult a locally installed, authenticated xAI Grok CLI.
-- `HermesBackend` (SubagentBackend) — [deeptutor/services/subagent/hermes.py:HermesBackend].
+- `DeepSeekHarnessBackend` (LocalCliBackend) — [deeptutor/services/subagent/deepseek_harness.py:DeepSeekHarnessBackend].
+- `GrokBackend` (LocalCliBackend) — [deeptutor/services/subagent/grok.py:GrokBackend]. Consult a locally installed, authenticated xAI Grok CLI.
+- `HermesBackend` (LocalCliBackend) — [deeptutor/services/subagent/hermes.py:HermesBackend].
 - `HermesRemoteBackend` (SubagentBackend) — [deeptutor/services/subagent/hermes_remote.py:HermesRemoteBackend]. Drive the Hermes gateway's authenticated ``/v1/runs`` API.
 - `HermesRemoteBackend.__init__(self, config: BackendConfig | None=None, *, transport: httpx.AsyncBaseTransport | None=None) -> None` — [deeptutor/services/subagent/hermes_remote.py:HermesRemoteBackend.__init__].
 - `HermesRemoteHTTPError` (Exception) — [deeptutor/services/subagent/hermes_remote_client.py:HermesRemoteHTTPError]. An HTTP response outside the successful range.
@@ -69,13 +78,13 @@ The following selectors identify implementation owners. Signatures retain source
 - `HermesRemoteEventMapper` — [deeptutor/services/subagent/hermes_remote_events.py:HermesRemoteEventMapper]. Translate one run's SSE events while preserving cumulative answer text.
 - `HermesRemoteEventMapper.__init__(self, client: HermesRemoteClient, run_id: str, result: ConsultResult, emit: Any, *, auto_approve: bool) -> None` — [deeptutor/services/subagent/hermes_remote_events.py:HermesRemoteEventMapper.__init__].
 - `materialize_images(attachments: list[Any], dest_dir: Path) -> list[str]` — [deeptutor/services/subagent/images.py:materialize_images]. Write each image attachment into *dest_dir*, returning the file paths.
-- `KimiBackend` (SubagentBackend) — [deeptutor/services/subagent/kimi.py:KimiBackend].
+- `KimiBackend` (LocalCliBackend) — [deeptutor/services/subagent/kimi.py:KimiBackend].
 - `ModelOption` — [deeptutor/services/subagent/models.py:ModelOption].
 - `BackendOptions` — [deeptutor/services/subagent/models.py:BackendOptions].
 - `async list_backend_options() -> list[BackendOptions]` — [deeptutor/services/subagent/models.py:list_backend_options]. Synced model/effort options for every backend (the /settings sync source).
 - `async sync_backend_options(kind: str) -> BackendOptions` — [deeptutor/services/subagent/models.py:sync_backend_options]. Refresh and return one backend's options (the /settings "sync" action).
-- `OpenClawBackend` (SubagentBackend) — [deeptutor/services/subagent/openclaw.py:OpenClawBackend].
-- `OpencodeFamilyBackend` (SubagentBackend) — [deeptutor/services/subagent/opencode_family.py:OpencodeFamilyBackend]. Shared driver for the opencode lineage; subclasses name the CLI.
+- `OpenClawBackend` (LocalCliBackend) — [deeptutor/services/subagent/openclaw.py:OpenClawBackend].
+- `OpencodeFamilyBackend` (LocalCliBackend) — [deeptutor/services/subagent/opencode_family.py:OpencodeFamilyBackend]. Shared driver for the opencode lineage; subclasses name the CLI.
 - `OpencodeBackend` (OpencodeFamilyBackend) — [deeptutor/services/subagent/opencode_family.py:OpencodeBackend].
 - `MimoBackend` (OpencodeFamilyBackend) — [deeptutor/services/subagent/opencode_family.py:MimoBackend].
 - `ServerHandle` — [deeptutor/services/subagent/opencode_server.py:ServerHandle]. One live ``<cli> serve`` process and how to talk to it.
@@ -131,29 +140,29 @@ The following selectors identify implementation owners. Signatures retain source
 
 These eleven entries are the literal registry instances, not every backend class in the package [deeptutor/services/subagent/registry.py:_BACKENDS]. Partner and Partner Group backends are separate in-process adapters selected by their connection flows and sit out machine-local discovery [deeptutor/services/subagent/partner.py:PartnerBackend], [deeptutor/services/subagent/partner_group.py:PartnerGroupBackend].
 
-The common consult contract awaits every on_event callback for backpressure and returns a backend session id for the next consultation. It waits for backend completion rather than imposing a generic consultation timeout. Partner session_id is a Partner session key, minted once then retained against chat/connection identity, and access is rechecked each consult. Remote Hermes validates its capability contract, obtains the key from a validated environment-variable name, streams SSE and distinguishes unauthorized/unreachable/incompatible results [deeptutor/services/subagent/base.py:SubagentBackend.consult], [deeptutor/services/subagent/partner.py:PartnerBackend.consult], [deeptutor/services/subagent/hermes_remote.py:HermesRemoteBackend.detect], [deeptutor/services/subagent/hermes_remote.py:HermesRemoteBackend.consult].
+The common consult contract awaits on_event callbacks for backpressure and returns a backend session ID for eligible resume. Local entry points use the wall-clock deadline. Partner session_id is a Partner session key, minted once then retained against chat/connection identity, and access is rechecked each consult. Remote Hermes validates its capability contract, obtains the key from a validated environment-variable name, streams SSE and distinguishes unauthorized/unreachable/incompatible results [deeptutor/services/subagent/base.py:SubagentBackend.consult], [deeptutor/services/subagent/partner.py:PartnerBackend.consult], [deeptutor/services/subagent/hermes_remote.py:HermesRemoteBackend.detect], [deeptutor/services/subagent/hermes_remote.py:HermesRemoteBackend.consult].
 
 ### Additional caller-facing methods
 
-- `async AntigravityBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/antigravity.py:AntigravityBackend.detect].
-- `async AntigravityBackend.consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/antigravity.py:AntigravityBackend.consult].
+- `async AntigravityBackend._detect(self) -> DetectResult` — [deeptutor/services/subagent/antigravity.py:AntigravityBackend._detect].
+- `async AntigravityBackend._consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/antigravity.py:AntigravityBackend._consult].
 - `async SubagentBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/base.py:SubagentBackend.detect].
-- `async ClaudeCodeBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/claude_code.py:ClaudeCodeBackend.detect].
-- `async ClaudeCodeBackend.consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/claude_code.py:ClaudeCodeBackend.consult].
-- `async CodexBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/codex.py:CodexBackend.detect].
-- `async CodexBackend.consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/codex.py:CodexBackend.consult].
-- `async DeepSeekHarnessBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/deepseek_harness.py:DeepSeekHarnessBackend.detect].
-- `async DeepSeekHarnessBackend.consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/deepseek_harness.py:DeepSeekHarnessBackend.consult].
-- `async GrokBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/grok.py:GrokBackend.detect].
-- `async GrokBackend.consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/grok.py:GrokBackend.consult].
-- `async HermesBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/hermes.py:HermesBackend.detect].
-- `async HermesBackend.consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/hermes.py:HermesBackend.consult].
-- `async KimiBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/kimi.py:KimiBackend.detect].
-- `async KimiBackend.consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/kimi.py:KimiBackend.consult].
-- `async OpenClawBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/openclaw.py:OpenClawBackend.detect].
-- `async OpenClawBackend.consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/openclaw.py:OpenClawBackend.consult].
-- `async OpencodeFamilyBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/opencode_family.py:OpencodeFamilyBackend.detect].
-- `async OpencodeFamilyBackend.consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/opencode_family.py:OpencodeFamilyBackend.consult].
+- `async ClaudeCodeBackend._detect(self) -> DetectResult` — [deeptutor/services/subagent/claude_code.py:ClaudeCodeBackend._detect].
+- `async ClaudeCodeBackend._consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/claude_code.py:ClaudeCodeBackend._consult].
+- `async CodexBackend._detect(self) -> DetectResult` — [deeptutor/services/subagent/codex.py:CodexBackend._detect].
+- `async CodexBackend._consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/codex.py:CodexBackend._consult].
+- `async DeepSeekHarnessBackend._detect(self) -> DetectResult` — [deeptutor/services/subagent/deepseek_harness.py:DeepSeekHarnessBackend._detect].
+- `async DeepSeekHarnessBackend._consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/deepseek_harness.py:DeepSeekHarnessBackend._consult].
+- `async GrokBackend._detect(self) -> DetectResult` — [deeptutor/services/subagent/grok.py:GrokBackend._detect].
+- `async GrokBackend._consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/grok.py:GrokBackend._consult].
+- `async HermesBackend._detect(self) -> DetectResult` — [deeptutor/services/subagent/hermes.py:HermesBackend._detect].
+- `async HermesBackend._consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/hermes.py:HermesBackend._consult].
+- `async KimiBackend._detect(self) -> DetectResult` — [deeptutor/services/subagent/kimi.py:KimiBackend._detect].
+- `async KimiBackend._consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/kimi.py:KimiBackend._consult].
+- `async OpenClawBackend._detect(self) -> DetectResult` — [deeptutor/services/subagent/openclaw.py:OpenClawBackend._detect].
+- `async OpenClawBackend._consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/openclaw.py:OpenClawBackend._consult].
+- `async OpencodeFamilyBackend._detect(self) -> DetectResult` — [deeptutor/services/subagent/opencode_family.py:OpencodeFamilyBackend._detect].
+- `async OpencodeFamilyBackend._consult(self, question: str, *, on_event: OnEvent, cwd: str | None=None, session_id: str | None=None, config: BackendConfig | None=None, images: list[str] | None=None, partner_id: str | None=None) -> ConsultResult` — [deeptutor/services/subagent/opencode_family.py:OpencodeFamilyBackend._consult].
 - `async PartnerBackend.detect(self) -> DetectResult` — [deeptutor/services/subagent/partner.py:PartnerBackend.detect].
 - `async PartnerGroupBackend.consult(self, question, *, on_event, cwd=None, session_id=None, config=None, images=None, partner_id=None) -> ConsultResult` — [deeptutor/services/subagent/partner_group.py:PartnerGroupBackend.consult].
 

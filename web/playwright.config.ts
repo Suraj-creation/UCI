@@ -5,6 +5,12 @@ const BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE ||
   "http://localhost:3000";
 const SERIAL_MODE = process.env.PW_SERIAL === "1";
+// Optional explicit browser for hosts without the pinned Playwright build.
+// Unset (the qualified host), launch behavior is unchanged.
+const CHROMIUM_PATH = process.env.PW_CHROMIUM_PATH;
+const browserLaunch = CHROMIUM_PATH
+  ? { launchOptions: { executablePath: CHROMIUM_PATH } }
+  : {};
 
 export default defineConfig({
   testDir: "./tests",
@@ -25,14 +31,187 @@ export default defineConfig({
         "**/epub-reader.audit.ts",
         "**/e2e/turn-lifecycle.audit.ts",
         "**/e2e/multi-worker-turns.audit.ts",
+        "**/e2e/responsibility-lifecycle.audit.ts",
+        "**/e2e/responsibility-continuity.audit.ts",
+        "**/e2e/companion.audit.ts",
+        "**/e2e/study-review.audit.ts",
+        "**/e2e/planning-handoff.audit.ts",
+        "**/e2e/responsibility-accounting.audit.ts",
+        "**/e2e/responsibility-effects.audit.ts",
+        "**/e2e/responsibility-u2.audit.ts",
+        "**/e2e/responsibility-occurrences.audit.ts",
+        "**/e2e/responsibility-memory.audit.ts",
+        "**/e2e/responsibility-computer.audit.ts",
         "**/e2e/lesson-journeys.audit.ts",
         "**/e2e/explainer-journeys.audit.ts",
         "**/e2e/figure-journeys.audit.ts",
+        "**/e2e/history-search.audit.ts",
       ],
-      use: { ...devices["Desktop Chrome"] },
+      use: { ...devices["Desktop Chrome"], ...browserLaunch },
     },
     {
-      // Deterministic model fixture (spec/egm/design_draft.md TP14). Start the
+      name: "responsibilities-desktop",
+      testMatch: "**/e2e/responsibility-lifecycle.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        reducedMotion: "reduce",
+        ...browserLaunch,
+      },
+    },
+    {
+      name: "responsibilities-mobile",
+      testMatch: "**/e2e/responsibility-lifecycle.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "native-continuity",
+      testMatch: "**/e2e/responsibility-continuity.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "handoff-desktop",
+      testMatch: "**/e2e/planning-handoff.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        reducedMotion: "reduce",
+        ...browserLaunch,
+      },
+    },
+    {
+      name: "handoff-mobile",
+      testMatch: "**/e2e/planning-handoff.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "accounting-desktop",
+      testMatch: "**/e2e/responsibility-accounting.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        reducedMotion: "reduce",
+        ...browserLaunch,
+      },
+    },
+    {
+      name: "accounting-mobile",
+      testMatch: "**/e2e/responsibility-accounting.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "effects-desktop",
+      testMatch: "**/e2e/responsibility-effects.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "effects-mobile",
+      testMatch: "**/e2e/responsibility-effects.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "u2-desktop",
+      testMatch: "**/e2e/responsibility-u2.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "u2-mobile",
+      testMatch: "**/e2e/responsibility-u2.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "n6-desktop",
+      testMatch: "**/e2e/responsibility-occurrences.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "n6-mobile",
+      testMatch: "**/e2e/responsibility-occurrences.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "n7-desktop",
+      testMatch: "**/e2e/responsibility-memory.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "n7-mobile",
+      testMatch: "**/e2e/responsibility-memory.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "n8-desktop",
+      testMatch: "**/e2e/responsibility-computer.audit.ts",
+      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "n8-mobile",
+      testMatch: "**/e2e/responsibility-computer.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "companion-desktop",
+      testMatch: "**/e2e/companion.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        reducedMotion: "reduce",
+        ...browserLaunch,
+      },
+    },
+    {
+      name: "companion-mobile",
+      testMatch: "**/e2e/companion.audit.ts",
+      use: { ...devices["Pixel 7"], reducedMotion: "reduce", ...browserLaunch },
+    },
+    {
+      name: "study-review-cross-device",
+      testMatch: "**/e2e/study-review.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
+    },
+    {
+      name: "learning-offers-browser",
+      testMatch: "**/e2e/learning-offers.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
+    },
+    {
+      name: "offer-review-browser",
+      testMatch: "**/e2e/offer-review.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
+    },
+    {
+      // Run by `verify_responsibility_slice.py --phase history-search-browser`.
+      name: "history-search-desktop",
+      testMatch: "**/e2e/history-search.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
+    },
+    {
+      name: "history-search-mobile",
+      testMatch: "**/e2e/history-search.audit.ts",
+      use: {
+        ...devices["Pixel 7"],
+        viewport: { width: 360, height: 780 },
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
+    },
+    {
+      // Deterministic model fixture (spec/egm/design_draft_slice1.md TP14). Start the
       // stack with `node scripts/e2e-fixture-stack.mjs`, which runs this project.
       name: "lesson-journeys",
       testMatch: "**/e2e/lesson-journeys.audit.ts",

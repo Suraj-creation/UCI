@@ -1,0 +1,940 @@
+{
+  "kind": "bounded read-only source reconnaissance for Slice 1 plan; not independent Goldfish review",
+  "head": "410c82902c9a7fd5cb5b8da32de0bae2af4b6d51",
+  "backend": {
+    "kind": "read-only planning inspection receipt",
+    "root": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+    "date": "2026-11-07",
+    "note": "Hashes identify current full file bytes; scope states text actually reviewed. A full hash is not a claim of full-text review. Contract batch output truncation is disclosed. No application import/test/DB/install/data or secret read.",
+    "files": [
+      {
+        "path": ".importlinter",
+        "sha256": "eb29853544259b0f460eca1e343eecb9b20474ed0f20170f9a20fe8b418a885d",
+        "bytes": 911,
+        "scope": "full text"
+      },
+      {
+        "path": "AGENT.md",
+        "sha256": "b242ef14df3291150a7a0e2f0e2766aacf358a79b6ad826990a052cd8f60ae0e",
+        "bytes": 2018,
+        "scope": "1-32 full text"
+      },
+      {
+        "path": "AGENTS.md",
+        "sha256": "0da27c1d67cc0f2722ad697e9be0552c3c95c8a5394570b436571f9facaf09b2",
+        "bytes": 8810,
+        "scope": "full text"
+      },
+      {
+        "path": "deeptutor/api/main.py",
+        "sha256": "84790f3d53b02076bde428f028126488ff42c16f2965909e263d9106ec9b4876",
+        "bytes": 30315,
+        "scope": "1-65,106-150,335-380,589-606,810-830 and symbol/route search"
+      },
+      {
+        "path": "deeptutor/api/routers/auth.py",
+        "sha256": "0a64d278eef2bc1fcfabe1c1ea9b93f2737f5fa57127b12c7f2def62210f04a9",
+        "bytes": 69338,
+        "scope": "392-720 (batch); focused 473-508,579-600,625-718,503-537 and symbol search"
+      },
+      {
+        "path": "deeptutor/api/routers/settings.py",
+        "sha256": "3e031b083969b31e0d589c3a16719ed71e2f394e936f3b95c16ba52edbf8991e",
+        "bytes": 93741,
+        "scope": "1055-1092,1138-1175 and settings-save search"
+      },
+      {
+        "path": "deeptutor/api/routers/task_board.py",
+        "sha256": "89cecc4445dfa4aa928815f5610c968f6d415a0f10b855e6d59a093d0f88ea2c",
+        "bytes": 4265,
+        "scope": "1-105"
+      },
+      {
+        "path": "deeptutor/api/run_server.py",
+        "sha256": "297dbd7c77a1c4f8f72935c864c53ca34dc20870307ace41ed971679d97da522",
+        "bytes": 3700,
+        "scope": "1-98"
+      },
+      {
+        "path": "deeptutor/app/container.py",
+        "sha256": "95d4f1e021cf0557423bc333c9353024f9d8a609a8282d46c5ea93407d779e25",
+        "bytes": 13449,
+        "scope": "1-155 and symbol search"
+      },
+      {
+        "path": "deeptutor/multi_user/context.py",
+        "sha256": "b75a410df4affe6b763a7dbd25208e725e790733d3379739b344fddbb02967a5",
+        "bytes": 1349,
+        "scope": "1-43"
+      },
+      {
+        "path": "deeptutor/multi_user/identity.py",
+        "sha256": "11578438adf698c2f4dbd8297bc84a91b0bbeda047d34b1241cc0ab9c85b6394",
+        "bytes": 18891,
+        "scope": "285-301,305-348,393-428 and identity-mutator symbol search"
+      },
+      {
+        "path": "deeptutor/multi_user/learning_access.py",
+        "sha256": "f067bf6a22113547ca9746f85528a5dd4dac9c3dd43f7beea9c5fa591a88d783",
+        "bytes": 5078,
+        "scope": "63-96"
+      },
+      {
+        "path": "deeptutor/multi_user/models.py",
+        "sha256": "4c4c386b93a516831687d7ceb13770e76e7954789eb9450779e1c86a62fe9c9d",
+        "bytes": 2969,
+        "scope": "1-88"
+      },
+      {
+        "path": "deeptutor/multi_user/paths.py",
+        "sha256": "c32d6bb6262192a325966c2e789ce6055cf1c7db8dbf7918e330097201f57f49",
+        "bytes": 10935,
+        "scope": "1-170,265-275"
+      },
+      {
+        "path": "deeptutor/runtime/home.py",
+        "sha256": "3a352f23e409a33670c3d00d513c0b50f0510f625d596ef42e838fb04b2513e3",
+        "bytes": 1675,
+        "scope": "full text"
+      },
+      {
+        "path": "deeptutor/services/auth.py",
+        "sha256": "45cf9d3e808a137ae9ad24a5175577104b0cc0ac1aa178c0ef57d0e75511edee",
+        "bytes": 15460,
+        "scope": "286-346 and token/role symbol search"
+      },
+      {
+        "path": "deeptutor/services/config/runtime_settings.py",
+        "sha256": "dbd29a93eeb8bc49b758edc95da8e374c1bc1d8a90c9321098a42a9348a201c2",
+        "bytes": 76655,
+        "scope": "16-43,509-568,914-948,1349-1385 and symbol search"
+      },
+      {
+        "path": "deeptutor/services/path_service.py",
+        "sha256": "f062145770e101c30bffbac514b7762a88b6610e575857bab481055aa3fc9758",
+        "bytes": 18983,
+        "scope": "definition/runtime-root symbol search"
+      },
+      {
+        "path": "deeptutor/services/workspace/activity.py",
+        "sha256": "cbc7fd7275922bf8aeb17cbded9406a795856ea94eafd24ce1e5c28d6399f8cb",
+        "bytes": 2555,
+        "scope": "1-79"
+      },
+      {
+        "path": "deeptutor/services/workspace/context.py",
+        "sha256": "37fee0ad7aa315f33dc67114bdedd56ae48e95e94488e3209c35afb5d849f118",
+        "bytes": 5954,
+        "scope": "definition/workspace symbol search"
+      },
+      {
+        "path": "pyproject.toml",
+        "sha256": "141a789ae6cc1d2de7eafe198b7e41058bd3619d6b6d8a803cc2bfef311fb0a7",
+        "bytes": 20486,
+        "scope": "pytest/version symbol search"
+      },
+      {
+        "path": "scripts/check_architecture.py",
+        "sha256": "b65d29e363997a39c1d6e9de1758a454bdd63578b4abaf95a8b19da8135104d4",
+        "bytes": 6544,
+        "scope": "80-175 and boundary symbol search"
+      },
+      {
+        "path": "spec/backend/api-auth.md",
+        "sha256": "d10c20022e0af2465f53647187678f63d837f2b5988c1f6ce32ef2c621699a25",
+        "bytes": 35537,
+        "scope": "full text output with truncation"
+      },
+      {
+        "path": "spec/backend/api-contracts.md",
+        "sha256": "30186d5c0be69c264681a5a807cf0d8acca71a63bda375c9382ffb704bbe7e22",
+        "bytes": 11101,
+        "scope": "contract read in batch output with truncation"
+      },
+      {
+        "path": "spec/backend/api-main.md",
+        "sha256": "9f2516a0dfd82c7e16c8e21a6b20264dade0c67aa1a530447c3a0fc7aba869a6",
+        "bytes": 7320,
+        "scope": "full text"
+      },
+      {
+        "path": "spec/backend/api-task_board.md",
+        "sha256": "dbeaf37437878f2e1022ce613d85bfcdf80cb0691a9e93efb8b04adfdae684c0",
+        "bytes": 5798,
+        "scope": "full text"
+      },
+      {
+        "path": "spec/backend/core-app.md",
+        "sha256": "51d4e37746a9b26081cfafab6bd7cf7974149dcaa75090c1df1b53a9a60f9faa",
+        "bytes": 15236,
+        "scope": "full text output with truncation"
+      },
+      {
+        "path": "spec/backend/core-entrypoints.md",
+        "sha256": "5532d6f7af33c084bd77f7e8121c906e0b8e0a20690e487e42a4e570122d5261",
+        "bytes": 3083,
+        "scope": "1-90"
+      },
+      {
+        "path": "spec/backend/multi-user.md",
+        "sha256": "6e1913c058762020b1f2548017baec4c84f7cdfdafa8fb76df6c69b9355facb8",
+        "bytes": 31438,
+        "scope": "full text output with truncation"
+      },
+      {
+        "path": "spec/backend/services/config.md",
+        "sha256": "c1493836fe63fd4bd7563f3f91574d75ff4904701c3fc75c33c5135152f2dc6f",
+        "bytes": 44360,
+        "scope": "1-125 and full text output with truncation"
+      },
+      {
+        "path": "spec/backend/services/workspace.md",
+        "sha256": "d6e599afdc629e0294ecee32f0fd148d24152e4b7781a274df3f3c0d1f8f4c1d",
+        "bytes": 21325,
+        "scope": "1-90"
+      },
+      {
+        "path": "spec/cli-infra/tooling.md",
+        "sha256": "ced8fcdeac1866f3ddff615ce6463a3cb74274eeecea9983e15c3dac4640f9b6",
+        "bytes": 15926,
+        "scope": "full text"
+      },
+      {
+        "path": "spec/egm/design_draft.md",
+        "sha256": "f08a0721ae8e7e3b1c223dc4a778dd7d169caa635f584df6707b964f6aae80d2",
+        "bytes": 175817,
+        "scope": "AVEN/lifecycle symbol search excerpts"
+      },
+      {
+        "path": "spec/egm/persistent-personal-agent/README.md",
+        "sha256": "f7e9930ba7db6e1214514960ffc36d3bcd96c1a56f3077e1fa01d42a9ea2c9aa",
+        "bytes": 22792,
+        "scope": "selected decision/status search excerpts"
+      },
+      {
+        "path": "spec/README.md",
+        "sha256": "dcf1a90dfab7e800b219b320626a196150ab4e741f3b6c881b710cab74d12c92",
+        "bytes": 23817,
+        "scope": "full text"
+      },
+      {
+        "path": "spec/tests/backend-tests.md",
+        "sha256": "151d8fc8cc43904fd624477613a29136a07636925880f5c43a706518085f832f",
+        "bytes": 5479,
+        "scope": "contract read in batch output with truncation"
+      },
+      {
+        "path": "tests/api/test_auth_contextvar.py",
+        "sha256": "5e13e926f2849265240bbabe7d9fabe540d460f88cf543687fcaffee42e76af0",
+        "bytes": 8252,
+        "scope": "1-198"
+      },
+      {
+        "path": "tests/api/test_canonical_route_surface.py",
+        "sha256": "e6b430c042cb7d55f17eb5594c7da1146f4cf628ad0dd155b99aa19a9206fa6a",
+        "bytes": 2041,
+        "scope": "1-100"
+      },
+      {
+        "path": "tests/api/test_main_exception_handler.py",
+        "sha256": "7fc5e42ad789a611bf03777f05d3a6d6b1f71f87427d4c56024c7f3504481999",
+        "bytes": 1833,
+        "scope": "test symbol search"
+      },
+      {
+        "path": "tests/app/test_startup_data_migrations.py",
+        "sha256": "9377e6db0f4dbda9ed9f6329f3613bd0ab78d0075b700dfb97cdfdca99c21411",
+        "bytes": 1069,
+        "scope": "1-110"
+      },
+      {
+        "path": "tests/architecture/test_import_boundaries.py",
+        "sha256": "4f427abe556e15a29afae111d59b2b38f4a280e90a0297bceed414a72bc8de96",
+        "bytes": 450,
+        "scope": "full text"
+      },
+      {
+        "path": "tests/conftest.py",
+        "sha256": "cc6470b1b7e82ef8502209c42f2e956d298aa134d93eb0df4c1a83e8595d3ef9",
+        "bytes": 11481,
+        "scope": "1-300"
+      },
+      {
+        "path": "tests/multi_user/conftest.py",
+        "sha256": "114431e8f6c739d71f4222a34016b2e85c866afb86934956194d715db4cce765",
+        "bytes": 4798,
+        "scope": "1-150"
+      },
+      {
+        "path": "tests/multi_user/test_identity_and_paths.py",
+        "sha256": "e00e8234f610c3683d4e6a2e01821839a751f1d8873784e5e958defc07c264e4",
+        "bytes": 3795,
+        "scope": "isolation symbol search"
+      },
+      {
+        "path": "tests/multi_user/test_learning_surface_map.py",
+        "sha256": "721a94f997436af0e4ed0c535d0d6eb7083aa5e982e4a8cbc3ceb59a4f1aba80",
+        "bytes": 22616,
+        "scope": "1-145"
+      },
+      {
+        "path": "tests/multi_user/test_owner_path_service.py",
+        "sha256": "95791fe13217e3a4aa327b85af2b98d8246bf7b3d39027610619711ace857f19",
+        "bytes": 2545,
+        "scope": "test symbol search"
+      },
+      {
+        "path": "tests/runtime/test_launcher_lifecycle.py",
+        "sha256": "b4483357b64ef5ced0512013592d8cec44170802a2b181962a9c3f6579ab0e66",
+        "bytes": 17575,
+        "scope": "test/process symbol search"
+      },
+      {
+        "path": "tests/runtime/test_run_server_memory_mode.py",
+        "sha256": "098c8eeb8e6afc8733216adb69ae84e9cdd6ef2b7e13ad5a4f46feb166592960",
+        "bytes": 1844,
+        "scope": "1-150"
+      },
+      {
+        "path": "tests/services/config/test_runtime_settings.py",
+        "sha256": "7052b5281db82cb35c34d4ff7a9ccad8778db75e8c0b36cd898e89dc3f2070ec",
+        "bytes": 28347,
+        "scope": "1-85"
+      }
+    ],
+    "report": "C:/Users/Govin/AppData/Local/Temp/aven_slice_backend_seams_20261107.md"
+  },
+  "web": {
+    "kind": "read-only scratch source dossier; no checks executed",
+    "workspace": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+    "parent_bindings": {
+      "http_prefix": "/api/responsibilities/v1",
+      "scope": "workspace-bound",
+      "subscriptions": "route-owned inside WorkspaceRuntimeBoundary",
+      "audience": "ordinary non-learning users; learners denied",
+      "execution_support": false,
+      "initial_status": "waiting_executor_unavailable",
+      "activation": "evaluation-only opt-in; no production activation"
+    },
+    "evidence": [
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\AGENT.md",
+        "repo_relative": "AGENT.md",
+        "sha256": "b242ef14df3291150a7a0e2f0e2766aacf358a79b6ad826990a052cd8f60ae0e",
+        "line_count": 32,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            32
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\spec\\README.md",
+        "repo_relative": "spec/README.md",
+        "sha256": "dcf1a90dfab7e800b219b320626a196150ab4e741f3b6c881b710cab74d12c92",
+        "line_count": 150,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            150
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\components\\layout\\AppShell.tsx",
+        "repo_relative": "web/components/layout/AppShell.tsx",
+        "sha256": "271b42dcf120e0ac3c1330e28cff242542ed98bcec7517380e6eacfeae544fe9",
+        "line_count": 132,
+        "inspected_relevant_ranges": [
+          [
+            50,
+            132
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\hooks\\useDevice.ts",
+        "repo_relative": "web/hooks/useDevice.ts",
+        "sha256": "21aae77b24448b444aa7dd4e22d02debbabf7a5b7084f23a2fe1bc4938c2c14a",
+        "line_count": 108,
+        "inspected_relevant_ranges": [
+          [
+            19,
+            44
+          ],
+          [
+            75,
+            96
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\components\\layout\\FeaturePage.tsx",
+        "repo_relative": "web/components/layout/FeaturePage.tsx",
+        "sha256": "e6d948a2fa8ef58eaff00a83c48334018dce7e4d591bbce3f39a0316391f7ae1",
+        "line_count": 108,
+        "inspected_relevant_ranges": [
+          [
+            14,
+            106
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\app\\(workspace)\\layout.tsx",
+        "repo_relative": "web/app/(workspace)/layout.tsx",
+        "sha256": "75d122f27bc5753a075eba78a449413f25e7fd9182eec8d7777c3e87d2420cda",
+        "line_count": 36,
+        "inspected_relevant_ranges": [
+          [
+            17,
+            34
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\components\\workspaces\\WorkspaceRuntimeBoundary.tsx",
+        "repo_relative": "web/components/workspaces/WorkspaceRuntimeBoundary.tsx",
+        "sha256": "6ca0350c3961d814cc6eb9c239585f705f4874d84c99104d72d50f87fed1dfaf",
+        "line_count": 19,
+        "inspected_relevant_ranges": [
+          [
+            17,
+            19
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\components\\sidebar\\nav-entries.ts",
+        "repo_relative": "web/components/sidebar/nav-entries.ts",
+        "sha256": "7cd50c35cf245dc057c869641ecde33893cefc7d8f32125fafc32744404b1327",
+        "line_count": 118,
+        "inspected_relevant_ranges": [
+          [
+            16,
+            30
+          ],
+          [
+            40,
+            86
+          ],
+          [
+            109,
+            117
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\components\\sidebar\\SidebarNav.tsx",
+        "repo_relative": "web/components/sidebar/SidebarNav.tsx",
+        "sha256": "e16f715ff9420e9629d5450297e2bf6dcf43dd9d12fce67f255622133359fcc5",
+        "line_count": 720,
+        "inspected_relevant_ranges": [
+          [
+            61,
+            61
+          ],
+          [
+            115,
+            126
+          ],
+          [
+            196,
+            200
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\components\\sidebar\\SidebarShell.tsx",
+        "repo_relative": "web/components/sidebar/SidebarShell.tsx",
+        "sha256": "75bec074f3d9970a644bc6350e03315dbdc239dfd9fb69b41a96fd5ed86ca2ae",
+        "line_count": 401,
+        "inspected_relevant_ranges": [
+          [
+            112,
+            112
+          ],
+          [
+            215,
+            220
+          ],
+          [
+            289,
+            295
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\lib\\capability-routes.ts",
+        "repo_relative": "web/lib/capability-routes.ts",
+        "sha256": "ed8878e2770c2e91f8038f28c31ddb96a777da3c7d4a85e7d7a737edd48f121d",
+        "line_count": 47,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            47
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\components\\access\\CapabilityAccessContext.tsx",
+        "repo_relative": "web/components/access/CapabilityAccessContext.tsx",
+        "sha256": "96e8c8e0aa6cd7053ccbc499e9153aa5a01b60035436d2b7fe0a2c6799620446",
+        "line_count": 117,
+        "inspected_relevant_ranges": [
+          [
+            47,
+            101
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\hooks\\useAuthStatus.ts",
+        "repo_relative": "web/hooks/useAuthStatus.ts",
+        "sha256": "90d6fecbaf67571c831e1d06611262602e1cabd1fed8d270cbc61a92e4235b74",
+        "line_count": 92,
+        "inspected_relevant_ranges": [
+          [
+            11,
+            50
+          ],
+          [
+            63,
+            92
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\lib\\auth.ts",
+        "repo_relative": "web/lib/auth.ts",
+        "sha256": "e3de66c29a5240598e82c7fd976cb090a45ba992f2163d4f241389e8334d1561",
+        "line_count": 221,
+        "inspected_relevant_ranges": [
+          [
+            12,
+            43
+          ],
+          [
+            45,
+            107
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\lib\\workspace-scope.ts",
+        "repo_relative": "web/lib/workspace-scope.ts",
+        "sha256": "a4776e6a609e403e234a6f609e3ab22ddc46afb6f4f5dcfdd20569aa314953aa",
+        "line_count": 67,
+        "inspected_relevant_ranges": [
+          [
+            2,
+            24
+          ],
+          [
+            62,
+            67
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\shared\\api\\client.ts",
+        "repo_relative": "web/shared/api/client.ts",
+        "sha256": "756fcbbded95e09d8bb03f4353573fa86a797685ee2a26182275517bf9bbbd07",
+        "line_count": 224,
+        "inspected_relevant_ranges": [
+          [
+            28,
+            48
+          ],
+          [
+            74,
+            109
+          ],
+          [
+            121,
+            166
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\shared\\api\\errors.ts",
+        "repo_relative": "web/shared/api/errors.ts",
+        "sha256": "dd0fc4679e621d9e054b7d11da3faaa5ebe86e2686fb8e9f1c1baa03b3d59485",
+        "line_count": 45,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            45
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\lib\\task-board-api.ts",
+        "repo_relative": "web/lib/task-board-api.ts",
+        "sha256": "4180924cb2ae1a82e6d40f6279ea8f21f30eb3d5aebdc61737248112ea3948b1",
+        "line_count": 132,
+        "inspected_relevant_ranges": [
+          [
+            35,
+            67
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\lib\\task-board-store.ts",
+        "repo_relative": "web/lib/task-board-store.ts",
+        "sha256": "52d870607246f6d0a82226d8db925ca96ec1686cc879907929fb1937f2528ed5",
+        "line_count": 113,
+        "inspected_relevant_ranges": [
+          [
+            24,
+            47
+          ],
+          [
+            50,
+            113
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\lib\\recovery-principal.ts",
+        "repo_relative": "web/lib/recovery-principal.ts",
+        "sha256": "c0f9272f5886202ff7e59b8a68fd1bb6e0ec2b310b270f71dce134f7931edcb1",
+        "line_count": 19,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            19
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\lib\\failed-submissions.ts",
+        "repo_relative": "web/lib/failed-submissions.ts",
+        "sha256": "bf1cff9e901e90bfcff1d2322070bade0fbad3ee5a4fb2b2d87be1ced06ba8e6",
+        "line_count": 388,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            57
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\shared\\storage\\keys.ts",
+        "repo_relative": "web/shared/storage/keys.ts",
+        "sha256": "b2ce0abea0971da19f04e34215f2dcc10e4e4f0c86b079f3725aac155e5da4b0",
+        "line_count": 27,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            27
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\package.json",
+        "repo_relative": "web/package.json",
+        "sha256": "186febbdee54a14e310b924f7a94bd589b8eb8b0499037311668d6b467f7232e",
+        "line_count": 92,
+        "inspected_relevant_ranges": [
+          [
+            5,
+            37
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\contracts\\README.md",
+        "repo_relative": "web/contracts/README.md",
+        "sha256": "0f6bc9599e81891d2272c653e31d9ac72903d70f2ddb90cfcb29c25c7f5de2dc",
+        "line_count": 15,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            15
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\scripts\\generate-contracts.mjs",
+        "repo_relative": "web/scripts/generate-contracts.mjs",
+        "sha256": "32e8d6e831508729fb938c7c2c84a67a00bbd7bb2d3fa1be883b77426057c0ee",
+        "line_count": 89,
+        "inspected_relevant_ranges": [
+          [
+            15,
+            47
+          ],
+          [
+            52,
+            89
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\deeptutor\\api\\contracts\\export.py",
+        "repo_relative": "deeptutor/api/contracts/export.py",
+        "sha256": "82289e20b1c7eb5e62d8a1bf078123b0fb19b4cd7db60a4d80e555c736fb2b6e",
+        "line_count": 110,
+        "inspected_relevant_ranges": [
+          [
+            63,
+            78
+          ],
+          [
+            81,
+            110
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\scripts\\export_frontend_contracts.py",
+        "repo_relative": "scripts/export_frontend_contracts.py",
+        "sha256": "94ca05a7311815262ea2146615fc34963063fc9782548ef95db67d54c3e9661a",
+        "line_count": 14,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            14
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\scripts\\run-node-tests.mjs",
+        "repo_relative": "web/scripts/run-node-tests.mjs",
+        "sha256": "a52d3de115d43658dd904415f9267a1bdc245bd147fcbd75bf977473c6549d71",
+        "line_count": 60,
+        "inspected_relevant_ranges": [
+          [
+            31,
+            60
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\tsconfig.node-tests.json",
+        "repo_relative": "web/tsconfig.node-tests.json",
+        "sha256": "d9a0c73a0934526e782ef043a9fb71b2d2d57bff241cad8c99daaf4aa155aace",
+        "line_count": 21,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            21
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\vitest.config.mts",
+        "repo_relative": "web/vitest.config.mts",
+        "sha256": "a08d98e4600951ffbcdf76014856c038ddbcd05c8dc4b1ddd2dc201960926a05",
+        "line_count": 23,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            23
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\playwright.config.ts",
+        "repo_relative": "web/playwright.config.ts",
+        "sha256": "2a8c85f5260b20837b6991e81c09e9dfd241d32b381c142671f681789ba3b6e6",
+        "line_count": 57,
+        "inspected_relevant_ranges": [
+          [
+            26,
+            57
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\scripts\\i18n_parity.mjs",
+        "repo_relative": "web/scripts/i18n_parity.mjs",
+        "sha256": "78718c7d9b1ad3a32e388665ac5c33234529ce39103909c2ea20153413b50599",
+        "line_count": 88,
+        "inspected_relevant_ranges": [
+          [
+            38,
+            88
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\scripts\\i18n_audit.mjs",
+        "repo_relative": "web/scripts/i18n_audit.mjs",
+        "sha256": "2be7499c9e93d9c099e466d18c1d1fd7468315287ffca3849de9aff4ad0a0010",
+        "line_count": 252,
+        "inspected_relevant_ranges": [
+          [
+            93,
+            100
+          ],
+          [
+            134,
+            213
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\i18n\\init.ts",
+        "repo_relative": "web/i18n/init.ts",
+        "sha256": "c968c73e43cadd76cd91f15cfe7c3ad0b3d90c7f96e8c1bc58d798e73c55d3b7",
+        "line_count": 66,
+        "inspected_relevant_ranges": [
+          [
+            9,
+            35
+          ],
+          [
+            40,
+            66
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\tests\\sidebar-defaults.spec.tsx",
+        "repo_relative": "web/tests/sidebar-defaults.spec.tsx",
+        "sha256": "5b82b640f9d4eb4c9246ce9c6666e1864579d742a1014d720bf746d584ff6c7a",
+        "line_count": 41,
+        "inspected_relevant_ranges": [
+          [
+            15,
+            41
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\tests\\learner-navigation.spec.tsx",
+        "repo_relative": "web/tests/learner-navigation.spec.tsx",
+        "sha256": "7e0e9a17717e15ebf4843d011f71c3f166ff2971c9290f7339170caab0a39c16",
+        "line_count": 37,
+        "inspected_relevant_ranges": [
+          [
+            10,
+            37
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\tests\\sidebar-prefetch.spec.tsx",
+        "repo_relative": "web/tests/sidebar-prefetch.spec.tsx",
+        "sha256": "14f3e1f2b93e048e1db451dfa273b729ba7f2fe272ff208267ca9d9503c65586",
+        "line_count": 93,
+        "inspected_relevant_ranges": [
+          [
+            15,
+            28
+          ],
+          [
+            81,
+            93
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\tests\\task-board.spec.tsx",
+        "repo_relative": "web/tests/task-board.spec.tsx",
+        "sha256": "a0c50e43cfce75eda3dd891f1660398b34441cce1fc8e9204d817f79e08ef5ec",
+        "line_count": 146,
+        "inspected_relevant_ranges": [
+          [
+            65,
+            145
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\tests\\task-links.spec.tsx",
+        "repo_relative": "web/tests/task-links.spec.tsx",
+        "sha256": "ff9a46b277904e2efb5ad6376016175baa1a62b87063cf7af113164378f08623",
+        "line_count": 211,
+        "inspected_relevant_ranges": [
+          [
+            182,
+            210
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\tests\\e2e\\fixtures\\task-board.ts",
+        "repo_relative": "web/tests/e2e/fixtures/task-board.ts",
+        "sha256": "ab7161cbb4e87dc7201b9324afb6953826a29e88c1007ada8fdf9f53992c723e",
+        "line_count": 8,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            8
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\tests\\e2e\\release-ui-matrix.audit.ts",
+        "repo_relative": "web/tests/e2e/release-ui-matrix.audit.ts",
+        "sha256": "e2de3489932da945d90d44399ee959866e393525888b99a747f4d4549e095875",
+        "line_count": 102,
+        "inspected_relevant_ranges": [
+          [
+            5,
+            24
+          ],
+          [
+            78,
+            102
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\tests\\partial-locale-fallback.spec.ts",
+        "repo_relative": "web/tests/partial-locale-fallback.spec.ts",
+        "sha256": "42753f88926c7ccfc76572ce872eb1d6c716ff26ff1322a8314c1f2bc2b8c5a9",
+        "line_count": 19,
+        "inspected_relevant_ranges": [
+          [
+            1,
+            19
+          ]
+        ]
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\locales\\en\\app.json",
+        "repo_relative": "web/locales/en/app.json",
+        "sha256": "dc3e1fcde8e0f9aef21b4a8504f6faeb7a406ebb8098f62bca2bb00b37c1145c",
+        "line_count": 5524,
+        "inspected_relevant_ranges": []
+      },
+      {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work\\web\\locales\\zh\\app.json",
+        "repo_relative": "web/locales/zh/app.json",
+        "sha256": "88de10cbec279c22fff78a2aa2dabb27fa5e7892604882352febee1863e5240b",
+        "line_count": 5524,
+        "inspected_relevant_ranges": []
+      }
+    ]
+  },
+  "reports": [
+    {
+      "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\aven_slice_backend_seams_20261107.md",
+      "sha256": "bc2ea0b673dd95902db03679736e3161c7627d5826542c39e18c8ea105df7642"
+    },
+    {
+      "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\aven-web-research-20261107\\web-findings.md",
+      "sha256": "cbe60ede06893952b6b965f521047599dc1bfa4247705f3e19d9ac2de7f2a94c"
+    }
+  ],
+  "runtime_metadata_observed": {
+    "python": "3.12.10",
+    "sqlite_library": "3.49.1",
+    "method": "stdlib module/version metadata only, no connection or database operation"
+  },
+  "primary_sources_opened": [
+    "https://www.sqlite.org/wal.html",
+    "https://www.sqlite.org/changes.html",
+    "https://docs.python.org/3.11/library/sqlite3.html"
+  ],
+  "limits": [
+    "No app imports, exporter/build/tests, database connection/configuration, installs, provider/account operations or source edits.",
+    "Source/test text and path checks do not prove runtime behavior."
+  ]
+}

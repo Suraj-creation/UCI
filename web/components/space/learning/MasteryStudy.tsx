@@ -23,7 +23,10 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ChatMessageList } from "@/features/chat/messages";
+import {
+  LazyChatMessageList,
+  preloadChatMessageList,
+} from "@/features/chat/messages/LazyChatMessageList";
 import { ChatViewerBridges } from "@/components/chat/home/ChatViewerBridges";
 import { buildSessionActivity } from "@/components/chat/home/SessionActivityPanel";
 import { TurnNavigator } from "@/components/chat/home/TurnNavigator";
@@ -203,6 +206,10 @@ export function MasteryStudy({
     requestedMode,
   );
   const hasMessages = state.messages.length > 0;
+  const [transcriptReady, setTranscriptReady] = useState(false);
+  useEffect(() => {
+    if (routeSessionId) preloadChatMessageList();
+  }, [routeSessionId]);
   const prefillInputRef = useRef<((text: string) => void) | null>(null);
   const viewerPanelRef = useRef<SessionViewerPanelHandle | null>(null);
 
@@ -799,7 +806,8 @@ export function MasteryStudy({
                         </Link>
                       </div>
                     )}
-                    <ChatMessageList
+                    <LazyChatMessageList
+                      onReady={setTranscriptReady}
                       messages={state.messages}
                       isStreaming={state.isStreaming}
                       sessionId={state.sessionId}
@@ -844,7 +852,7 @@ export function MasteryStudy({
               </div>
             </div>
             <TurnNavigator
-              entries={chatOutline}
+              entries={transcriptReady ? chatOutline : []}
               scrollRootRef={messagesContainerRef}
               onJump={jumpToTurn}
               onJumpToBottom={resumeFollowingLatest}

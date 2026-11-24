@@ -21,17 +21,20 @@ import {
   fetchMasteryTopicIndex,
   type MasteryTopicLabel,
 } from "@/lib/learning-api";
-import { sessionRoute } from "@/lib/mastery-session";
+import { sessionRoute, sessionSearchRoute } from "@/lib/mastery-session";
 import {
   fetchReadingCollectionIndex,
   type ReadingCollectionLabel,
 } from "@/lib/reading-workspace-api";
-import { collectArchivedConversations } from "@/lib/session-archive";
+import {
+  archivedRowKey,
+  collectArchivedConversations,
+} from "@/lib/session-archive";
 import { notifySessionsChanged } from "@/lib/session-events";
 import {
   deleteSession,
   listAllSessions,
-  searchAllSessions,
+  searchSessionHistory,
   updateSessionTitle,
   updateSessionOrganization,
   type SessionOrganizationPatch,
@@ -68,11 +71,12 @@ export default function ChatHistorySection({
     ReadingCollectionLabel[]
   >([]);
   const [loading, setLoading] = useState(true);
-  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [restoringKey, setRestoringKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SessionSearchResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState(false);
+  const [partialSearch, setPartialSearch] = useState(false);
   const [searchVersion, setSearchVersion] = useState(0);
   const searchGenerationRef = useRef(0);
   const [courseFilter] = useState("all");
@@ -119,6 +123,7 @@ export default function ChatHistorySection({
     const generation = ++searchGenerationRef.current;
     const term = query.trim();
     setSearchError(false);
+    setPartialSearch(false);
     if (!term) {
       setSearchResults([]);
       setSearchLoading(false);
@@ -130,10 +135,11 @@ export default function ChatHistorySection({
     let controller: AbortController | null = null;
     const timer = window.setTimeout(() => {
       controller = new AbortController();
-      searchAllSessions(term, controller.signal, { allWorkspaces: true })
-        .then((results) => {
+      searchSessionHistory(term, controller.signal, { allWorkspaces: true })
+        .then(({ sessions, unavailableWorkspaces }) => {
           if (generation !== searchGenerationRef.current) return;
-          setSearchResults(results);
+          setSearchResults(sessions);
+          setPartialSearch(unavailableWorkspaces.length > 0);
         })
         .catch((error: unknown) => {
           if (error instanceof DOMException && error.name === "AbortError")
@@ -179,24 +185,24 @@ export default function ChatHistorySection({
   }, [archiveFilter, courseFilter, kindFilter, query, searchResults, sessions]);
 
   const handleSelect = useCallback(
-    (sessionId: string) => {
+    (sessionId: string, selected?: SessionSummary) => {
       setActiveSessionId(sessionId);
-      const session = filteredSessions.find(
-        (item) => item.session_id === sessionId,
-      );
-      navigateTask(session ? sessionRoute(session) : `${basePath}/${sessionId}`, router.push);
+      const session = selected ?? filteredSessions.find((item) => item.session_id === sessionId);
+      const match = session as SessionSearchResult | undefined;
+      const route = query.trim() && match && typeof match.match_excerpt === "string"
+        ? sessionSearchRoute(match)
+        : session ? sessionRoute(session) : `${basePath}/${sessionId}`;
+      navigateTask(route, router.push);
     },
-    [basePath, filteredSessions, router, setActiveSessionId],
+    [basePath, filteredSessions, query, router, setActiveSessionId],
   );
 
   const handleRename = useCallback(
-    async (sessionId: string, title: string) => {
+    async (sessionId: string, title: string, selected?: SessionSummary) => {
       await updateSessionTitle(
         sessionId,
         title,
-        sessionWorkspaceId(
-          filteredSessions.find((item) => item.session_id === sessionId),
-        ),
+        sessionWorkspaceId(selected ?? filteredSessions.find((item) => item.session_id === sessionId)),
       );
       await reload(true);
     },
@@ -204,21 +210,15 @@ export default function ChatHistorySection({
   );
 
   const handleDelete = useCallback(
-    async (sessionId: string) => {
+    async (sessionId: string, selected?: SessionSummary) => {
       if (!window.confirm(t("Permanently delete this chat and its tutor threads? This cannot be undone."))) return;
-      await deleteSession(
-        sessionId,
-        sessionWorkspaceId(
-          filteredSessions.find((item) => item.session_id === sessionId),
-        ),
-      );
+      const workspaceId = sessionWorkspaceId(selected ?? filteredSessions.find((item) => item.session_id === sessionId));
+      await deleteSession(sessionId, workspaceId);
       if (activeSessionId === sessionId) setActiveSessionId(null);
-      setSessions((prev) =>
-        prev.filter((session) => session.session_id !== sessionId),
-      );
-      setSearchResults((prev) =>
-        prev.filter((session) => session.session_id !== sessionId),
-      );
+      const keep = (session: SessionSummary) =>
+        session.session_id !== sessionId || sessionWorkspaceId(session) !== workspaceId;
+      setSessions((prev) => prev.filter(keep));
+      setSearchResults((prev) => prev.filter(keep));
       setSearchVersion((version) => version + 1);
     },
     [activeSessionId, filteredSessions, setActiveSessionId, t],
@@ -237,35 +237,31 @@ export default function ChatHistorySection({
   );
 
   const handleRestore = useCallback(
-    async (sessionId: string) => {
-      setRestoringId(sessionId);
+    async (sessionId: string, selected: SessionSummary) => {
+      setRestoringKey(archivedRowKey(selected));
       try {
         await updateSessionOrganization(
           sessionId,
           { archived: false },
-          sessionWorkspaceId(
-            filteredSessions.find((item) => item.session_id === sessionId),
-          ),
+          sessionWorkspaceId(selected),
         );
         // Restoring cascades to the tutor threads under the conversation, so
         // the server's own list is what says which rows are left.
         await reload(true, true);
         notifySessionsChanged();
       } finally {
-        setRestoringId(null);
+        setRestoringKey(null);
       }
     },
-    [filteredSessions, reload],
+    [reload],
   );
 
   const handleOrganize = useCallback(
-    async (sessionId: string, patch: SessionOrganizationPatch) => {
+    async (sessionId: string, patch: SessionOrganizationPatch, selected?: SessionSummary) => {
       await updateSessionOrganization(
         sessionId,
         patch,
-        sessionWorkspaceId(
-          filteredSessions.find((item) => item.session_id === sessionId),
-        ),
+        sessionWorkspaceId(selected ?? filteredSessions.find((item) => item.session_id === sessionId)),
       );
       await reload(true);
       // Archiving or restoring here changes what the sidebar beside this page
@@ -355,7 +351,21 @@ export default function ChatHistorySection({
           </div>
         </div>
 
-        <div className="px-3 py-3">
+        <div className="px-3 py-3" aria-busy={loading || searchLoading}>
+          {query.trim() && partialSearch && !searchLoading && !searchError && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2">
+              <p role="status" className="min-w-0 text-sm text-[var(--muted-foreground)]">
+                {t("Some workspaces could not be loaded. Available content is shown.")}
+              </p>
+              <button
+                type="button"
+                onClick={() => setSearchVersion((version) => version + 1)}
+                className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium hover:bg-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+              >
+                {t("Retry")}
+              </button>
+            </div>
+          )}
           {loading || searchLoading ? (
             <div className="space-y-2 p-2">
               {[0, 1, 2, 3].map((item) => (
@@ -380,13 +390,15 @@ export default function ChatHistorySection({
           ) : archiveFilter === "archived" ? (
             <ArchivedConversations
               buckets={archiveBuckets}
-              restoringId={restoringId}
+              restoringKey={restoringKey}
               onOpen={handleSelect}
               onRestore={handleRestore}
             />
           ) : (
             <OrganizedSessionList
               sessions={filteredSessions}
+              searchQuery={query.trim() || undefined}
+              emptyLabel={query.trim() && !partialSearch ? t("No records match your search") : undefined}
               courses={[]}
               activeSessionId={activeSessionId}
               onSelect={handleSelect}

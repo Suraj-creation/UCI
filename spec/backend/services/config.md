@@ -279,3 +279,16 @@ Reads/writes/migrates JSON/YAML settings and model catalog with atomic replaceme
 
 - Static evidence: owned Python sources were parsed with the standard-library AST; package selectors and file ownership are checked without importing application modules. Runtime behavior and optional-provider compatibility still require executable checks.
 - Focused verification target exists: `pytest tests/services/config`. This command was not run for this documentation task.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+`deeptutor/services/config/runtime_settings.py` adds closed `responsibility_lifecycle`: default `{mode: off, profile: null}`, or explicit inspection/evaluation with evaluation-v1. It is restart-bound, not an environment authority override. No missing marker/default may synthesize admission identity or expiry. Exact operator marker at `<DEEPTUTOR_HOME>/data/system/aven/evaluation.json` binds synthetic UIDs, store/instance, issued/evaluation/inspection times, qualified-local storage and full caps.2 h writes plus 30 min inspection; restart/revision cannot extend them. Native auth, one worker/no reload, strict SQLite floor and local filesystem qualification must pass. [Responsibility config owner](responsibility.md) describes refusal and initialization; no production activation by this setting.
+
+## Read-only selection snapshots — 2026-11-12
+
+`ModelCatalogService.read_selection_snapshot()` reads the installed JSON under the catalog instance lock and returns detached data. Missing, empty, unreadable or unparseable catalogs produce an empty snapshot. The read preserves explicit active profile/model IDs. The separate LLM picker projection normalizes a detached copy of the LLM service and its referenced provider sources and uses the same stable legacy IDs as the subsequent persisted load. Picker normalization applies the ordinary loader's connection overrides before grant filtering. Explicit voice evidence stays in the original snapshot.
+
+`resolve_connections(catalog, *, exact=False)` mirrors linked credentials into detached profiles. The selection snapshot uses `exact=True` to mirror only identified, unambiguous installed connections and preserve dangling or ambiguous references for rejection. Existing draft and runtime callers keep the default resolution behavior. The voice selection service checks the snapshot's explicit target against its native adapter and passes the checked snapshot to guarded execution.

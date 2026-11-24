@@ -183,6 +183,7 @@ export async function sendPrompt(page: Page, prompt: string): Promise<void> {
   const composer = page.getByRole("textbox").last();
   await expect(composer).toBeVisible();
   await composer.fill(prompt);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
   await composer.press("Enter");
 }
 

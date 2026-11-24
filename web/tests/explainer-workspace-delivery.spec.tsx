@@ -23,8 +23,14 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
   useRouter: () => ({ replace: () => { throw new Error("Quiet owner must not navigate"); } }),
 }));
-vi.mock("next/dynamic", () => ({ default: () => () => null }));
-vi.mock("@/lib/recovery-principal", () => ({ recoveryPrincipal: () => "single-user", RECOVERY_PRINCIPAL_CHANGED: "fixture:principal" }));
+vi.mock("next/dynamic", async original => {
+  const { default: dynamic } = await original<typeof import("next/dynamic")>();
+  // This integration requires the real deferred transcript and its renderer
+  // receipts. The workspace pickers and other optional surfaces stay outside it.
+  return { default: (loader: Parameters<typeof dynamic>[0], options: Parameters<typeof dynamic>[1]) =>
+    String(loader).includes("ChatMessageList") ? dynamic(loader, options) : () => null };
+});
+vi.mock("@/lib/recovery-principal", () => ({ recoveryPrincipal: () => "single-user", recoveryAccountRevision: () => 0, RECOVERY_PRINCIPAL_CHANGED: "fixture:principal" }));
 vi.mock("@/features/capabilities/useCapabilityCatalog", () => ({ useCapabilityCatalog: () => ({
   capabilities: [{ value: "", label: "Chat", allowedTools: [], defaultTools: [] }],
   visibleCapabilities: [{ value: "", label: "Chat", allowedTools: [] }], isLoading: false,
@@ -110,7 +116,7 @@ it.each(["completed", "failed", "cancelled", undefined, "", "unknown"] as const)
   } else {
     expect(live.messages[1].turnStatus).toBeUndefined();
   }
-  expect(document.querySelector('[data-chat-message-id="2"] [data-lesson-units="settled"]')).not.toBeNull();
+  await waitFor(() => expect(document.querySelector('[data-chat-message-id="2"] [data-lesson-units="settled"]')).not.toBeNull());
   // The figure writer's list rides on DONE next to the units (RECONCILE_TURN).
   expect(live.messages[1].lessonFigures).toEqual(FIGURES);
   if (status === "completed") {

@@ -102,3 +102,40 @@ Observed direct importers: `web/features/chat/ChatStateAdapter.tsx`, `web/featur
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Responsibility-v1 DTOs/events are generated from backend OpenAPI in `web/contracts/schema/openapi.json` → `web/contracts/generated/api.ts`; hand-authored client validators consume unknown data and verify protocol/scope/epoch/sequence/versions before use. Error outcomes distinguish unknown/not_applied and canonical applied/rejected; opaque cursor is echoed intact. Turn schema SHA256 `ec6e85e64bb1c8d95da033b842c03ef370639433f3fec845d7c589f246b77e02`, TS `b88e141e6d56681679ec56364e311039f67e8844b907b59280b5d7f285267a45` remain unchanged. A2 direct CRLF-equivalent comparisons preserve raw bytes and still reject content drift; [tooling](tooling.md), [API owner](../backend/api-responsibilities.md).
+
+
+## November 12, 2026 correction to the initial Slice 1 evidence
+
+The corrected OpenAPI and generated API instructions expose one optional `X-Responsibility-Context` header on commands POST, original GET, snapshot GET and detail GET. The matched browser requires the precondition once qualified. All canonical model fields and raw turn-v2 artifacts retain their existing contracts.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding text and corrections remain unchanged. This dated addition describes the handoff DTO ownership; the independent implementation review and results record are still being completed.
+
+`PlanningHandoffView` and its ten component schemas (`HandoffParentCut`, `HandoffAssignment`, `HandoffAttempt`, `HandoffProposal`, `AttemptUsage`, `CheckpointSummary`, `SyntheticPlan`, `SyntheticTrack`, `PlanFixtureLimits`, `TrackFixtureLimits`) are generated from backend OpenAPI into `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` with the operation `responsibility_v1_planning_handoff_get`; neither file is hand edited (567 paths/388 schemas). The hand-authored validators in `web/features/responsibilities/handoffModel.ts` consume unknown data and add the literal and pairing checks the schema cannot express. The new operation carries the same optional `X-Responsibility-Context` header as detail. Every previous path, schema and the turn-v2 artefacts are unchanged. Worker wire models are not exported. [Feature](features-responsibilities.md), [backend contracts](../backend/api-contracts.md).
+
+
+## Slice 3 implementation delta — 2026-11-16
+
+The preceding text, corrections and Slice 2 delta remain unchanged. This dated addition describes the accounting DTO ownership; the independent implementation review and the results record (`slice_03_results.md`) are still being completed.
+
+`ResponsibilityAccountingView` and three component schemas (`AccountingUnitView`, `AccountingAttempt`, `AccountingAttemptUnit`) are generated from backend OpenAPI into `web/contracts/schema/openapi.json` and `web/contracts/generated/api.ts` with the operation `responsibility_v1_accounting_get`; neither file is hand edited (568 paths/392 schemas). The view reuses the existing `HandoffParentCut` schema. The hand-authored validators in `web/features/responsibilities/accountingModel.ts` consume unknown data and add the literal, ordering and pairing checks the schema cannot express. The operation carries the same optional `X-Responsibility-Context` header as detail. Every previous path, schema and the turn-v2 artefacts are unchanged, and the worker protocol 1.1 wire models are not exported. [Feature](features-responsibilities.md), [backend contracts](../backend/api-contracts.md).
+
+
+## Slice 3 review correction — 2026-11-16
+
+The generated accounting constraint enum now includes `setup`; all generation uses the existing contracts phase. No path, component count, worker wire schema or turn-v2 byte changed. See [Slice 3 results](../egm/persistent-personal-agent/implementation/slice_03_results.md) for the actual checks.
+
+## Slice 4 additive browser schema — 2026-11-16
+
+`contracts/schema/openapi.json` and `contracts/generated/api.ts` add the four scoped effect paths and strict public effect/combined accounting DTOs. Root exports include `SchemaEffectsView`, `SchemaEffectDetail`, `SchemaEffectCommandEnvelope`, `SchemaEffectCommandResult` and `SchemaCombinedAccountingView`; private session/receiver/preparer values never export. Accounting's response is the explicit v1.0/v1.1 union, and v1.1 resource amounts are decimal strings. Turn protocol JSON/TypeScript remain byte-identical; independent browser parsers still validate runtime input. [API contract](../backend/api-contracts.md), [feature owner](features-responsibilities.md).
+
+The existing detail operation also carries optional `action_id`/`approval_id` query selectors. `EffectDetail` adds `historical`, bounded action/review metadata and recorded decision timestamps. Selected historical payload/permission data remain complete; historical reviews and every metadata review have no review context. Parsers enforce scoped identity, current-versus-historical pairing, the 100-item history bounds and selected consumed-review attribution. All five combined-accounting attribution sources contain the four ordered units, including old-planning execution slots. No payer balance or internal global audit ordinal is introduced. Final generated-contract equality/export verification remains a separate pending gate.

@@ -237,12 +237,13 @@ export interface SessionSummary {
   message_count: number;
   last_message: string;
   status?:
-    "idle" | "running" | "completed" | "failed" | "cancelled" | "rejected";
+    "idle" | "queued" | "running" | "waiting_input" | "completed" | "failed" | "cancelled" | "rejected";
   active_turn_id?: string;
   preferences?: SessionPreferences;
 }
 
 export interface SessionSearchResult extends SessionSummary {
+  content_workspace_name?: string;
   match_excerpt: string;
   match_role?: "user" | "assistant" | null;
   match_message_id?: number | string | null;
@@ -254,6 +255,7 @@ export interface SessionSearchPage {
   total: number;
   limit: number;
   offset: number;
+  unavailable_workspaces?: string[];
 }
 
 export interface ActiveTurnSummary {
@@ -261,7 +263,7 @@ export interface ActiveTurnSummary {
   turn_id: string;
   session_id: string;
   capability: string;
-  status: "running" | "completed" | "failed" | "cancelled" | "rejected";
+  status: "queued" | "running" | "waiting_input" | "completed" | "failed" | "cancelled" | "rejected";
   error: string;
   created_at: number;
   updated_at: number;
@@ -276,7 +278,7 @@ export interface SessionDetail {
   created_at: number;
   updated_at: number;
   status?:
-    "idle" | "running" | "completed" | "failed" | "cancelled" | "rejected";
+    "idle" | "queued" | "running" | "waiting_input" | "completed" | "failed" | "cancelled" | "rejected";
   active_turn_id?: string;
   compressed_summary?: string;
   summary_up_to_msg_id?: number | string;
@@ -384,25 +386,34 @@ export async function searchAllSessions(
   signal?: AbortSignal,
   options?: { allWorkspaces?: boolean },
 ): Promise<SessionSearchResult[]> {
+  const result = await searchSessionHistory(query, signal, options);
+  return result.sessions;
+}
+
+/** Collect matches and preserve workspace availability across pages. */
+export async function searchSessionHistory(
+  query: string,
+  signal?: AbortSignal,
+  options?: { allWorkspaces?: boolean },
+): Promise<{ sessions: SessionSearchResult[]; unavailableWorkspaces: string[] }> {
   const pageSize = 100;
   const sessions: SessionSearchResult[] = [];
   const seen = new Set<string>();
+  const unavailable = new Set<string>();
   for (let offset = 0; ; offset += pageSize) {
-    const page = await searchSessions(
-      query,
-      pageSize,
-      offset,
-      signal,
-      options,
-    );
+    const page = await searchSessions(query, pageSize, offset, signal, options);
+    for (const id of page.unavailable_workspaces ?? []) unavailable.add(id);
     for (const session of page.sessions) {
-      const key = `${sessionWorkspaceId(session)}:${session.session_id}`;
+      const key = JSON.stringify([sessionWorkspaceId(session), session.session_id]);
       if (seen.has(key)) continue;
       seen.add(key);
       sessions.push(session);
     }
-    if (sessions.length >= page.total || page.sessions.length < pageSize) {
-      return sessions;
+    if (offset + page.sessions.length >= page.total || page.sessions.length < pageSize) {
+      return {
+        sessions: sessions.filter((session) => !unavailable.has(sessionWorkspaceId(session))),
+        unavailableWorkspaces: Array.from(unavailable),
+      };
     }
   }
 }
@@ -416,6 +427,21 @@ export async function getSession(
     signal,
   });
   return expectJson<SessionDetail>(response);
+}
+
+export interface SessionActivity {
+  updated_at: number;
+  active_turn_id: string | null;
+}
+
+export async function getSessionActivity(
+  sessionId: string,
+  signal: AbortSignal,
+): Promise<SessionActivity | null> {
+  const path = `/api/sessions/${encodeURIComponent(sessionId)}/activity`;
+  const response = await apiFetch(apiUrl(path), { cache: "no-store", signal, skipAuthRedirect: true });
+  if (response.status === 403 || response.status === 404) return null;
+  return expectJson<SessionActivity>(response);
 }
 
 /** Direct selection-tutor threads of a session; empty when the flag is off. */
@@ -623,6 +649,6 @@ export async function updateBranchSelection(
   await expectJson<{ selected_branches: Record<string, number> }>(response);
 }
 
-export function sessionWorkspaceId(session?: SessionSummary): string {
+export function sessionWorkspaceId(session?: Pick<SessionSummary, "content_workspace_id" | "preferences">): string {
   return session?.content_workspace_id ?? session?.preferences?.workspace_id ?? '';
 }

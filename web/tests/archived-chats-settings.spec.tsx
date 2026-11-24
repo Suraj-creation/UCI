@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import ArchivedChatsSettingsSection from "@/features/settings/sections/ArchivedChatsSettingsSection";
 import type { SessionSummary } from "@/lib/session-api";
+import { navigateTask } from "@/lib/workspace-scope";
 
 const fixture = vi.hoisted(() => ({
   sessions: [] as SessionSummary[],
@@ -27,6 +28,10 @@ vi.mock("@/lib/session-api", async importOriginal => ({
   listAllSessions: (...args: unknown[]) => fixture.list(...args),
   deleteSession: (...args: unknown[]) => fixture.remove(...args),
   updateSessionOrganization: (...args: unknown[]) => fixture.organize(...args),
+}));
+vi.mock("@/lib/workspace-scope", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/workspace-scope")>()),
+  navigateTask: vi.fn(),
 }));
 vi.mock("@/lib/learning-api", () => ({
   fetchMasteryTopicIndex: async () => [],
@@ -134,4 +139,48 @@ it("restores a record in its originating workspace from the account-wide archive
   fireEvent.change(screen.getByRole("textbox", { name: "Search archived chats" }), { target: { value: "algebra" } });
   fireEvent.click(screen.getByRole("button", { name: "Unarchive" }));
   await waitFor(() => expect(fixture.organize).toHaveBeenCalledWith("archive-a", { archived: false }, "ws_other"));
+});
+
+it("restores, opens and deletes exactly the same-ID archived row that was clicked", async () => {
+  const twin = { ...fixture.sessions[1], session_id: "twin", id: "twin" };
+  fixture.sessions = [
+    { ...twin, title: "Math twin", updated_at: 3, content_workspace_id: "math" },
+    { ...twin, title: "Study twin", updated_at: 2, content_workspace_id: "study" },
+  ];
+  let finish = () => {};
+  fixture.organize.mockImplementationOnce(
+    () => new Promise<void>((resolve) => { finish = resolve; }),
+  );
+  render(<ArchivedChatsSettingsSection />);
+  await screen.findByText("Study twin");
+
+  fireEvent.click(screen.getByRole("button", { name: /Study twin/ }));
+  expect(navigateTask).toHaveBeenLastCalledWith("/chat/twin?dt_workspace=study", fixture.push);
+
+  const [mathRestore, studyRestore] = screen.getAllByRole("button", { name: "Unarchive" });
+  fireEvent.click(studyRestore);
+  expect(fixture.organize).toHaveBeenCalledWith("twin", { archived: false }, "study");
+  expect(studyRestore.querySelector(".animate-spin")).not.toBeNull();
+  expect(mathRestore.querySelector(".animate-spin")).toBeNull();
+  finish();
+  await waitFor(() => expect(studyRestore).toBeEnabled());
+
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  fireEvent.click(screen.getAllByRole("button", { name: "Delete permanently" })[1]);
+  await waitFor(() => expect(fixture.remove).toHaveBeenCalledWith("twin", "study"));
+  expect(fixture.remove).toHaveBeenCalledTimes(1);
+});
+
+it("deletes every same-ID archived row in its own workspace", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const twin = { ...fixture.sessions[1], session_id: "twin", id: "twin" };
+  fixture.sessions = [
+    { ...twin, content_workspace_id: "math" },
+    { ...twin, content_workspace_id: "study" },
+  ];
+  render(<ArchivedChatsSettingsSection />);
+  await screen.findAllByText("Archived algebra");
+  fireEvent.click(screen.getByRole("button", { name: "Delete all archived chats" }));
+  await waitFor(() => expect(fixture.remove).toHaveBeenCalledTimes(2));
+  expect(fixture.remove.mock.calls.map(([, workspace]) => workspace).sort()).toEqual(["math", "study"]);
 });

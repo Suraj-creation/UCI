@@ -3,6 +3,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 import hashlib
+import json
 import os
 from pathlib import Path
 import stat
@@ -28,6 +29,72 @@ def _credentials(token: str) -> CodexCredentials:
         expires_at=2_000_000_000,
         generation=0,
     )
+
+
+def test_inspect_current_account_preserves_absent_and_generation_zero_store(tmp_path):
+    store = CodexCredentialStore(tmp_path)
+    assert store.inspect_current_account_id() is None
+    assert list(tmp_path.iterdir()) == []
+    store.root.mkdir(parents=True)
+    contents = json.dumps(_credentials("fixture").to_dict()).encode()
+    store.credentials_path.write_bytes(contents)
+    assert store.inspect_current_account_id() == "account-123"
+    assert list(store.root.iterdir()) == [store.credentials_path]
+    assert store.credentials_path.read_bytes() == contents
+    store.state_path.write_text('{"generation": 1}', encoding="utf-8")
+    assert store.inspect_current_account_id() is None
+    assert not store.lock_path.exists()
+
+
+def test_inspect_current_account_rechecks_generation_after_read(tmp_path, monkeypatch):
+    store = CodexCredentialStore(tmp_path)
+    store.root.mkdir(parents=True)
+    store.credentials_path.write_text(
+        json.dumps(_credentials("fixture").to_dict()), encoding="utf-8"
+    )
+    read = store._read_json
+
+    def read_during_rotation(path, **kwargs):
+        result = read(path, **kwargs)
+        if path == store.credentials_path:
+            store.state_path.write_text('{"generation": 1}', encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(store, "_read_json", read_during_rotation)
+    assert store.inspect_current_account_id() is None
+    assert not store.lock_path.exists()
+
+
+@pytest.mark.parametrize("failure", ["corrupt", "redirect", "unreadable"])
+def test_inspect_current_account_rejects_invalid_storage_without_creating_lock(
+    tmp_path,
+    monkeypatch,
+    failure,
+):
+    from deeptutor.services.codex_auth import storage
+
+    owner = tmp_path / "owner"
+    store = CodexCredentialStore(owner)
+    store.root.mkdir(parents=True)
+    store.credentials_path.write_text(
+        json.dumps(_credentials("fixture").to_dict()), encoding="utf-8"
+    )
+    if failure == "redirect":
+        monkeypatch.setattr(storage, "_is_reparse_point", lambda path: path == owner)
+    elif failure == "corrupt":
+        store.credentials_path.write_text("malformed", encoding="utf-8")
+    else:
+        read = Path.read_text
+
+        def unreadable(path, **kwargs):
+            if path == store.credentials_path:
+                raise PermissionError("fixture")
+            return read(path, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", unreadable)
+    with pytest.raises(CodexAuthError):
+        store.inspect_current_account_id()
+    assert not store.lock_path.exists()
 
 
 def test_store_is_scoped_below_deeptutor_user_root(tmp_path: Path) -> None:
