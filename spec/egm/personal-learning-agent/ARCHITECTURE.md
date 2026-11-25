@@ -7,6 +7,7 @@
 | Code revision analysed | `d5c45ac`, whose code is byte-identical to `b63d235e9a123eac245c2dc1d472c529c7dd600f`. Later commits up to `06cadbd` add research documents only. |
 | Audit base | `e796dd104a07920a41fd212573d62e6f6730cd59` (`research/research/aven/backend-architecture-current-state-2026-11-25.md`) |
 | Date | 2026-11-25 |
+| Review | Revised after three independent reviews ([reviews/](./reviews/)); every finding's disposition is in [REVIEW_DISPOSITIONS.md](./REVIEW_DISPOSITIONS.md). Package index: [README.md](./README.md). |
 | Sibling documents | [FIRST_SLICE.md](./FIRST_SLICE.md) (full first-slice plan), [EVIDENCE_MATRIX.md](./EVIDENCE_MATRIX.md) (merged study matrix; rows E1–E24 from R1 and F1–F24 from R2), [BRANCH_RECONCILIATION.md](./BRANCH_RECONCILIATION.md) (audit vs branch vs pilot vs closed evaluation), research inputs [R1](./research/R1-studies-aionui-opendots-openduet.md), [R2](./research/R2-studies-openfuse-superbot.md), [R3](./research/R3-runtime-reconstruction.md), [R4](./research/R4-learning-evidence-path.md), [R5](./research/R5-coworker-work-path-and-reconciliation.md), [R6](./research/R6-prior-programme-decisions.md), [R7](./research/R7-completeness-critic.md), [R8](./research/R8-gap-fill.md) |
 
 ---
@@ -21,13 +22,13 @@ Evidence levels follow the programme convention. **L1** means a frontend afforda
 | --- | --- | --- |
 | Attended tutoring (Chat, Mastery, Practice, Reading, Courses) | L3 by deployment, not re-qualified here | Ordinary product paths. Chat turns have durable identity, fenced terminal writes and event replay. A lost coroutine, including one parked on `ask_user`, is failed `worker_lost` and must be regenerated (`services/session/turns/executor.py:181-206`; `runtime/coordination/recovery.py:45-100`) [code] [test-run R5, R8]. |
 | Study Suggestions (offer pilot) | L2, live-capable | Local scan of native Mastery and Practice due state every 60 s with no model. Consent, quiet window, daily cap, shadow, visible and holdout phases, and correction controls (`app/learning_offers.py:198-248`; `services/learning_offer_store.py:67-104, 385-497`). 24 tests passed [test-run R5]. It runs in every API worker; it does **not** require one worker (R7 §2.2 correction). No consented cohort data exists. |
-| Private study review | L2; L3 only per a doc-only Windows run | Separate ledger `study-reviews-v1.sqlite3` with fenced attempts, stage checkpoints, per-stage token reservation and command receipts, driven by an in-process asyncio executor (`app/study_review.py:344-377, 407-514`; `services/responsibility/study_review_ledger.py:669-963`). 225 tests passed [test-run R5]. The Linux live run was inconclusive (`stop_not_confirmed`) [doc: claims audit 6.2]. |
+| Private study review | L2; L3 only per a doc-only Windows run | Separate ledger `study-reviews-v1.sqlite3` with fenced attempts, stage checkpoints, per-stage token reservation and command receipts, driven by an in-process asyncio executor (`app/study_review.py:344-377, 407-514`; `services/responsibility/study_review_ledger.py:669-963`). 225 tests passed [test-run R5]. The Linux live run was inconclusive (`stop_not_confirmed`) [doc: claims audit 6.2]; a provider timeout leads to exactly that state today (§7.5), which is the plausible cause [inference]. |
 | Guided review and the later check | L2 | Practice on saved generated questions, `help`/`reveal` recorded, a check scheduled 12 h after the last comparison, stored only in `study_review_guidance` (`study_review_guidance.py:10-144`; `study_review_ledger.py:572-631`) [code] [test-run R5]. The check is **ungraded**, **not unaided by construction** (its question and answer are visible on the result page and in the download), **never reaches Mastery or Practice**, has **no due-time notice**, and is deleted at review expiry (R4 §4, R7 V2–V3). |
 | Continue re-entry | L2 | Exact revision re-entry, guided due checks first, cues hidden (`api/routers/continue_targets.py:170-243, 324`) [test-run R8: 6 passed]. Returns 404 with auth disabled or a device credential (`:76-79`). |
 | Responsibility parent (tracking) | L2, evaluation window only | Admission receipts, pause, resume, revise, cancel, HTTP plus SSE (`api/routers/responsibilities.py`). `execution_supported` is the literal `False`; every admission ends `waiting / execution_unavailable` (`services/responsibility/models.py:116, 195-202`; `lifecycle.py:143-182`). A fixed 2 h evaluation window and `synthetic_uids` (`config.py:204-262`). |
 | Exact effects, accounting, U2, occurrences, governed memory | L2 fixture only | Fake receiver with two operations (`fake_effect_receiver.py:1-7`); fixture units, no tokens or money (`accounting.py`). Occurrences and governed memory **cannot open on the product server** because the container never passes an occurrence clock (`owner.py:405-406`) [code, R7 V7]. |
-| Computer worksheet and takeover | L2, Windows only | Server-side `owner_control` state (`computer_store.py:317-333`). Linux NOT RUN (`computer_runtime.py:17-19`) [doc + code]. |
-| Coworker panel | L1–L3 | A floating panel over ordinary Chat. Its "Scheduled task saved" notice reports a legacy cron job that sits outside every responsibility rule (`CompanionConversation.tsx:272-279`; `tools/cron_tool.py:75-110`) [code]. Legacy cron re-arms a job cancelled during its run (`services/cron/service.py:274-286, 367-403`) [synthetic-run R3 V4, R5 §2b]. |
+| Computer worksheet and takeover | L2, Windows only | Server-side `owner_control` state (`computer_store.py:317-333`) [code]. The qualified runtime identity is Windows-only (`services/responsibility/computer_runtime.py:17-19`, `runtime_id="windows_appcontainer_worksheet"`) [code]. Linux takeover is NOT RUN (`research/research/aven/implementation-status.md:150`) [doc]. |
+| Coworker panel | L1 (notice); L2 (cron re-arm, synthetic) | A floating panel over ordinary Chat. Its "Scheduled task saved" notice reports a legacy cron job that sits outside every responsibility rule (`CompanionConversation.tsx:272-279`; `tools/cron_tool.py:75-110`) [code]. Legacy cron re-arms a job cancelled during its run (`services/cron/service.py:274-286, 367-403`) [synthetic-run R3 V4, R5 §2b]. Cron is live-capable in a deployed topology; no deployed observation is cited here, so no L3 claim is made. |
 | Student eligibility | — | Every durable-work path denies `preset == "learner"` and any `learning_policy` (`app/container.py:124-125, 206-207`) [code, R7 V1]. Students also cannot run the Mastery tutoring capability, because `mastery_path` is not in `LEARNING_CAPABILITIES` (`multi_user/grants.py:23-26`) [code]. |
 
 Every pilot and evaluation path needs native auth without PocketBase, one non-reloading backend worker for the review ledger and the owner, CPython with SQLite ≥ 3.51.3, and qualified local storage (R5 §2f). That is the only deployment profile this document plans for until an owner reopens D03 and D06 (§16, OD-16).
@@ -45,7 +46,7 @@ Every pilot and evaluation path needs native auth without PocketBase, one non-re
 
 ### 0.3 The first change worth delivering
 
-**Slice S1, "Verified later check".** For an adult pilot member who accepts a Practice-sourced Study Suggestion and works through guided review, AVEN turns the delayed check into a native Practice re-attempt of the pinned question. The Practice owner grades it and records it with origin, aid and exposure provenance. An outcome link ties it back to the offer and the review. An in-app due notice that respects the learner's quiet window replaces "due is computed on read". Reviews that are not bound to a native item keep a private check, but the held-back question disappears from the result and the download until the check is submitted, and the check records a self-assessment. S1 also renews the study-review lease, which fixes the 180 s lease that is never renewed (R5 G4). It adds no student access, external delivery, new parent state or model call. §17 compares it with three alternatives, and [FIRST_SLICE.md](./FIRST_SLICE.md) carries the full plan. The student barrier it prepares for is the blanket learner deny in the native access adapter (§17.4).
+**Slice S1, "Verified later check".** For an adult pilot member who accepts a Practice-sourced Study Suggestion and works through guided review, AVEN turns the delayed check into a native Practice re-attempt of the pinned question. The Practice owner grades it and records it with origin, aid, reference-access and exposure provenance. The check is **not** claimed to be unaided: the check view offers no hint or reference, but the learner can still retrieve the reference elsewhere (the review result, its download, the question notebook), and the record says so (`reference_access = 'retrievable'`, §5.4). An outcome link ties the Practice event back to the offer and the review. An in-app due notice that respects the learner's quiet window replaces "due is computed on read". Reviews that are not bound to a native item keep a private check, but the held-back question disappears from the result and the download until the check is submitted, and the check records a self-assessment. S1 also renews the study-review lease, which fixes the 180 s lease that is never renewed (R5 G4), and makes a provider timeout retryable instead of leaving the review in `stop_not_confirmed` (§7.6). It adds no student access, external delivery, new parent state or model call. §17 compares it with three alternatives, and [FIRST_SLICE.md](./FIRST_SLICE.md) carries the full plan. The student barriers it prepares for are the blanket learner deny in the native access adapter and the per-member `adult_confirmed` attestation in both pilot schemas (§17.4).
 
 ---
 
@@ -87,8 +88,10 @@ New terms, each defined once:
 | **Native operation** | A write to a native AVEN owner on behalf of work, keyed by a deterministic operation ID. It is distinct from an effect operation, which reaches an external provider. |
 | **Outcome link** | A record joining an intervention (offer, review, check) to the native owner's record of the learner's later attempt. |
 | **Exposure** | What reference material the learner saw before an attempt, and when. |
-| **Aid** | What help was available or used during an attempt: none, hint, reveal or tutor. |
+| **Aid** | What help the attempt surface itself offered or the learner used during an attempt: `none_offered`, `hint`, `reveal` or `tutor`. `none_offered` describes the check view only; it is not a claim about other surfaces. |
+| **Reference access** | Whether the learner could retrieve the item's reference answer from any AVEN surface between the start of the attempt and its submission: `withheld` (the server can show no surface returned it) or `retrievable`. Only `aid = none_offered` together with `reference_access = withheld` supports an "unaided" claim (§5.4). |
 | **Due notice** | A notice (R6 §5) whose identity is one scheduled check of one review revision. |
+| **Revocation point** | For a membership or access change that has no commit point AVEN can order against (a hand-edited pilot file, `users.json`, a grant file, the workspace catalog), the first owner poll or request that **observes** the change. AVEN guarantees no write it *initiates* after that observation (§12.4). |
 | **Standing request** | A learner-originated durable instruction. It is a responsibility with a D09 standing grant and an occurrence policy. It is distinct from an offer, which the system originates and the learner may ignore. |
 | **Entitlement** | A versioned, revocable grant of one work kind to one learner account and workspace, carrying its consent provenance (§5.6). |
 | **Control interval** | The server-recorded period in which a verified human, not the agent, holds input authority over a session (§9.4). |
@@ -205,10 +208,11 @@ flowchart TB
 | Boundary | Needed for S1? | Owner and store | Seam it leaves for the platform vision |
 | --- | --- | --- | --- |
 | Native evidence owner API with provenance | Yes | `PracticeStore.review` gains an optional origin record in `outcome_json` (`services/practice/storage.py:334`) | The same pattern for `record_assessment` (Mastery linkage, S2) and for Reading. |
-| Outcome link and due notice records | Yes | Study-review ledger, schema v3, still a closed domain (OD-1) | Folded into the canonical ledger as `native_operations` and notices in S2. |
+| Outcome link and due notice records | Yes | Study-review ledger, schema v3, still a closed domain (OD-1), upgraded in place (OD-21) | Folded into the canonical ledger as `native_operations` and notices in S2. |
 | Lease renewal and restart closure for the in-process executor | Yes | `StudyReviewLedger` plus `StudyReviewService` | The `WorkExecutor` port and the executor tiers (§7.2). |
 | Offer store as a declared derived-suggestion store | Yes (classification only) | `learning-offers-v1.sqlite3` per workspace (OD-14) | Cross-workspace aggregation through the learner view, not through one offer store. |
 | Entitlement record read by the access adapter | Built and tested, **not enabled** | `deeptutor/multi_user/entitlements.py` (new) | The student route in S3 after D-5, D-13 and D-14. |
+| Study-review store exclusivity lock | Yes | `study-reviews.lock` beside the store, held for the process lifetime (§7.4) | The same pattern as the canonical owner's `owner.lock` (`owner.py:69-95`). |
 | Executable responsibility parent with work kinds | No (S2) | Responsibility owner, new schema level | Specialist delegation, standing requests, remote placement. |
 | Product occurrence clock | No (S2) | Container wiring (`app/container.py:293-302`) | Standing requests and monitors. |
 | Enrollment, placement, takeover on Linux | No (S4–S6) | Owner plus enrolled workers | Browser and computer work. |
@@ -225,19 +229,19 @@ The design respects all seventeen owner-approved non-negotiables in R6 §4a. The
 | 1 | UCI is the single responsibility authority. Views, specialists and channels are projections or contributors. | §4.4, §7.1 |
 | 2 | Canonical atomic admission and receipt (D01) | §7.3, §13 |
 | 3 | The parent lifecycle relation is fixed. `stopping` or `ready` must not become parent states. | §7.4 maps study-review statuses onto attempt and control records |
-| 4 | Single host, single process, stop-confirmed owner; `workers != 1` is unsupported | §4.5, §12.5, OD-16 |
+| 4 | Single host, single process, stop-confirmed owner; `workers != 1` is unsupported | §4.5, §12.5, OD-16. S1 adds a kernel lock so a second process cannot run the study-review loop on the same store (§7.4). |
 | 5 | No network call inside a ledger transaction. Unknown stays unknown. No blind resend. | §7.5–§7.9 |
 | 6 | Workers never open canonical storage | §9.2; the owner-hosted executor is recast as part of the owner (OD-2) |
 | 7 | Exact-action approval, per surface and operation, five-minute expiry, no chat or voice "yes" | §10.2 |
 | 8 | Shared ceilings with atomic worst-case reservation | §10.5 |
 | 9 | Standing admission is explicit, versioned, bounded and revocable | §6.2 |
 | 10 | One scoped learned-memory write owner | §5.5, OD-11 |
-| 11 | Record-class governance and coordinated backup | §12.7, OD-5 |
+| 11 | Record-class governance and coordinated backup | §12.7, OD-5. S1's code rollback restores the pre-upgrade copy only through the restore-fencing step of §12.7, so a restored copy cannot re-run cancelled or erased work. |
 | 12 | Public responsibility interface is HTTP commands and reads plus SSE | §11.3 |
-| 13 | Fresh-only schema levels until in-place upgrade ships with backup and restore fencing | §15.2; S2 builds the upgrade together with D14 rather than reopening S3-D2 |
+| 13 | Fresh-only schema levels until in-place upgrade ships with backup and restore fencing | The canonical ledger stays fresh-only; S2 builds its upgrade together with D14. **The study-review store is upgraded in place (v2 → v3) in S1.** That store is a closed domain, which S3-D2 did not name, and the precedent is the unreceipted v1 → v2 upgrade (R6 M1). This document does not assume S3-D2 is silent on closed domains: **OD-21** asks the owner to decide it, and S1 ships the upgrade only with a pre-upgrade copy and restore fencing (§12.7). |
 | 14 | Slice-by-slice delivery with independent review and owner approval | §17 |
 | 15 | Child-safety exclusions stay | S1 keeps them. S3 expands only behind OD-4. |
-| 16 | Assisted and independent evidence stay separate | §5.4, §17.3; writing a check through Practice is still listed as OD-3 |
+| 16 | Assisted and independent evidence stay separate | §5.2, §5.4, §17.3. An S1 check is recorded with `reference_access = 'retrievable'` and is never classified as independent; writing it through Practice is still listed as OD-3 |
 | 17 | A/B/C persistence levels; show availability with freshness, never a stale animated "running" | §11.5 |
 
 Three items in R6 §4b look stale. This document resolves each one as an owner decision rather than by assumption: D05 placement (OD-2), the separate study-review and offer stores (OD-1, OD-14), and the "Ready to review" mapping (OD-19).
@@ -334,10 +338,22 @@ The learner view is built on demand by `deeptutor/app/learner_view.py` (new, S2;
 
 1. **Explicit learner intent:** a deferred objective, a learner mastery override, an offer correction (`already_know`, `wrong_topic`), offer preferences, course instructions.
 2. **Teacher assignment** inside a class the learner belongs to (S3). It scopes materials and due dates. It never overrides the learner's own corrections about what they know.
-3. **Settled assessment:** independent, non-voided quiz attempts; Practice re-checked objective answers; linked assessments with trusted linkage.
-4. **Activity:** reading positions, guided progress, Practice self-reports (labelled `self_report`).
+3. **Settled assessment:** independent, non-voided quiz attempts; Practice re-checked objective answers **whose event carries no `origin`**; linked assessments with trusted linkage.
+4. **Activity:** reading positions, guided progress, Practice self-reports (labelled `self_report`), and every origin-bearing Practice event (rule below).
 5. **Inference:** repetition state, review queue, learning stage, offer eligibility.
 6. **Model summary:** journal, memory L2 and L3, course `agent_notes`, teaching observations. These are never presented as evidence. R4 §2 found that `course_study/capability.py:208-214` frames `agent_notes` "as evidence". S3 relabels that prompt block "earlier assistant notes (unverified)" [decision].
+
+**Origin-keyed category rule** [decision]. The category of a Practice event is decided by its `origin`, never by Practice's grade alone:
+
+| Practice event | Category | Label |
+| --- | --- | --- |
+| No `origin`, objective, re-checked by Practice | `settled_assessment` | Native review |
+| No `origin`, `self_report = true` | `self_report` | Self-rated |
+| `origin.kind = guided_check`, objective, `reference_access = retrievable` | `activity`, qualified as `delayed_retrieval_after_review` | "Check after guided review" |
+| `origin.kind = guided_check`, `self_report = true` (prose) | `self_report` | "Self-rated check after guided review" |
+| Any `origin` with `reference_access = withheld` (none exists before S3) | `activity`, qualified as `delayed_retrieval_after_review`; never `settled_assessment` without an owner decision | — |
+
+`LearnerViewReader` applies this rule, and a conformance test fails any reader or projection that maps an origin-bearing event to `settled_assessment` or to an "independent" label. Teacher and guardian projections exclude origin-bearing events entirely (§13.3).
 
 A learner override never impersonates evidence (`policy.py:140-148`), and that rule is kept. The two "I know this" claims, the offer `already_know` correction and `LearnerMasteryOverride`, live in two stores and are not reconciled (R4 §3). The target reconciles them by reading, not by copying. The offer evaluator treats a current `LearnerMasteryOverride` as a suppression reason `learner_claim`. The `already_know` action offers an explicit second step, "Also mark this as known in Mastery", which calls the existing override route. Neither writes the other's store implicitly.
 
@@ -389,17 +405,19 @@ Revision semantics differ by owner, and the reference records the owner's own re
 | --- | --- | --- |
 | Mastery objective | `mastery_paths.revision` (CAS) plus the objective fingerprint `(name.casefold(), type)` | Evidence ordinals are not stable identities, and native quiz evidence has `evidence_id = ""` (R4 §1.1). A pin to Mastery evidence therefore pins the **objective**, not an attempt. |
 | Mastery schedule (offers) | `sha256(due_at, last_scheduled_at)` (`learning_offer_signals.py:80`) | A schedule revision only. Kept as the offer key. |
-| Practice entry | `practice_review_state.version` plus the passage digest | `version` changes when the question, options or key change (`practice/storage.py:58-85`). |
+| Practice entry | The passage **content digest** (question, options, key, explanation; `app/study_review_learning_source.py:37-53`) decides staleness. `practice_review_state.version` is read immediately before each write and recorded for audit only. | `version` increments on **every** review (`services/practice/scheduler.py:59`), and also on a content edit through the trigger at `practice/storage.py:58-85`. `review()` refuses a mismatched version (`storage.py:373-376`). A version pinned at scheduling would therefore refuse every check preceded by a native review (FIRST_SLICE F1). |
 | Reading position | none; `updated_at` only | Category `activity`, with `valid_until = None`. Never pinned as evidence. |
 | Journal, memory, course notes | none | Category `model_summary`. Never pinned into work as evidence. |
+
+**Aggregation and objective identity.** `LearnerViewReader.read` takes exactly one `workspace_id`. Cross-workspace and cross-course aggregation is **not supported** in S1 or S2, and objective identity is per Mastery path: the fingerprint `(name.casefold(), type)` identifies an objective inside one path only, and no join across paths, courses or workspaces is made (R4 §1.1, §6). A `read_many` with a purpose allow-list, consent provenance and a cross-path concept identity is an owner decision (**OD-23**), not an implementation choice.
 
 ### 5.4 Fact, inference, activity, settled assessment and model summary in practice
 
 Every record this design creates names its category, and every surface labels it. Three rules matter most.
 
 - **An agent-originated or retried assessment defaults to assisted unless it is proved unaided.** `QuizAttempt.independent` defaults to `True` (`learning/models.py:139`), which is a hazard for any new writer (R1 C1). A new writer must pass `independent`, `hints_used` and the aid record explicitly. A conformance test fails any agent-originated write that relies on the default.
-- **A check counts as unaided only if the server can show that no hint, reveal or reference was available between the start of the attempt and its submission.** Exposure before the attempt (for example, the reference seen in a review 12 h earlier) is recorded separately. It does not make the attempt "aided", but it changes the claim from "independent mastery" to "delayed retrieval after review" (§17.3).
-- **Linked retention evidence is not mastery.** `record_assessment` with trusted linkage writes `LearningEvidence` and reschedules the objective (`learning/assessment.py:301-387`). It does not create a `QuizAttempt`, so `learning_stage` reports at most `practiced_not_demonstrated` for it (`learning/policy.py:110-125`) [code]. This is the correct semantics for an agent-mediated check, and S2 relies on it.
+- **A check counts as unaided only if the server can show that no hint, reveal or reference was available between the start of the attempt and its submission.** That needs both `aid = none_offered` (the check view offered nothing) and `reference_access = withheld` (no AVEN surface returned the reference). In S1 the second condition does not hold: the pinned source passages include "Reference answer:" and "Explanation:" (`app/study_review_learning_source.py:36-53`), the result page and the download show those citations (`StudyReviewResultPage.tsx:98-100`; `api/routers/study_reviews.py:690-697`), and `GET /api/question-notebook/entries/{id}` returns `correct_answer` (`api/routers/question_notebook.py:48-59, 442`). Every S1 check is therefore recorded `reference_access = 'retrievable'` and labelled "no hints in the check", never "unaided" [decision]. Exposure before the attempt (the reference seen in a review 12 h earlier) is recorded separately as `exposure`. It changes the claim from "independent mastery" to "delayed retrieval after review" (§17.3).
+- **Linked retention evidence is not mastery.** `record_assessment` with trusted linkage writes `LearningEvidence` and reschedules the objective (`learning/assessment.py:301-387`). It does not create a `QuizAttempt`. `learning_stage` therefore never reports `independently_demonstrated` for it, **because linked evidence is written with `assessment_type` `quiz` or `review`, never `qualitative`** (`learning/assessment.py:327`; the qualitative branch is at `learning/policy.py:116-117`). It reports `practiced_with_help` when `hints_used` is set and `practiced_not_demonstrated` otherwise (`policy.py:120-123`) [code]. This is the correct semantics for an agent-mediated check. S2 relies on it, and OD-18 makes "linked evidence is never written as `qualitative`" a conformance check.
 
 ### 5.5 Corrections, withdrawal and derived views
 
@@ -434,20 +452,32 @@ class Entitlement:
     version: int                      # monotonic; any change is a new version
     granted_by: str                   # guardian or institution-admin account id
     grantor_role: Literal["guardian", "institution_admin"]
-    consent_record_id: str            # the guardian consent record (S3)
-    age_band: Literal["6-8", "9-12", "13-15", "16-17"]
+    consent_record_id: str            # consent record of the source named per grantor role (below)
     model_profile_id: str             # pinned, age-appropriate model profile
     issued_at: float
     expires_at: float                 # finite; no open-ended grant
     revoked_at: float | None
+    # No age band is stored. The learning policy (grants/<uid>.json, bands 6-8, 9-12, 13-15,
+    # multi_user/grants.py:24) is the single source, read at every use.
 
 class EntitlementReader(Protocol):
     def current(self, account_id: str, workspace_id: str, kind: WorkKind, now: float) -> Entitlement | None: ...
 ```
 
-Table sketch, `learner_entitlements`: primary key `entitlement_id`; `UNIQUE(account_id, workspace_id, work_kind) WHERE revoked_at IS NULL AND expires_at > now` (enforced by the owner, since SQLite partial indexes cannot use `now`); `CHECK(expires_at > issued_at)`; append-only `entitlement_events(entitlement_id, version, action ∈ {issue, revoke, expire}, actor, at)`.
+Table sketch, `learner_entitlements`: primary key `entitlement_id`; `UNIQUE(account_id, workspace_id, work_kind) WHERE revoked_at IS NULL AND expires_at > now` (enforced by the owner, since SQLite partial indexes cannot use `now`); `CHECK(expires_at > issued_at)`; append-only `entitlement_events(entitlement_id, version, action ∈ {issue, revoke, expire, withdraw_consent, decline, pause, resume}, actor, at)`.
 
-When the S3 flag is on, the adapter's learner branch changes from "deny" to "deny unless `EntitlementReader.current(...)` returns a live entitlement for the requested work kind". Every other predicate stays: native JWT, no device credential, role and username stability, workspace scope, and archive-on-write. §17.4 lists the evidence required before that flag can be turned on.
+When the S3 flag is on, the adapter's learner branch changes from "deny" to "deny unless `EntitlementReader.current(...)` returns a live entitlement for the requested work kind **and every use-time rule below holds**". Every other predicate stays: native JWT, no device credential, role and username stability, workspace scope, and archive-on-write. §17.4 lists the evidence required before that flag can be turned on.
+
+**Consent and authority rules (S3; recommended for OD-4, owner-confirmed before G4)** [decision].
+
+| Rule | Specification |
+| --- | --- |
+| Consent source per grantor role | A guardian grant cites a guardian consent record whose guardian is linked to the learner in `guardians.json` with `manage_restrictions`. An institution-admin grant cites an institution consent record (an enrolment agreement that names the guardian's consent and the work kinds) for a learner rostered in that institution. A grant never cites a consent record of another role. |
+| Conflict | Any linked guardian's refusal or consent withdrawal overrides an institution grant for that learner and work kind. Two live grants for one `(account, workspace, work_kind)` are refused at issue. The narrowest live rule wins at use. |
+| Grantor authority at use | At every use, the reader re-checks that the grantor still holds the authority it held at issue: the guardian link and `manage_restrictions`, or the admin role and the roster entry. A lost authority makes the entitlement inactive (`grantor_authority_lost`) until a current grantor re-issues it. |
+| Age band | Read from the learning policy at use. An account without a learning policy (for example a 16–17-year-old on the standard preset) cannot hold an entitlement until OD-4 names the age source and the band for ages 16–17 (D-13). |
+| Learner narrowing | The learner may `decline`, `pause` or `stop` an entitled work kind at any time (§17.4). These only narrow a grant; a learner can never widen or issue one. |
+| Consent withdrawal: data disposition | Withdrawal revokes the entitlement at once (writes stop within one poll, reads at once). Open work is fenced. Learner-private work records (reviews, guidance, notices) are deleted at the next sweep. Outcome links are deleted at withdrawal, not kept to 180 days. Practice events already written stay in the learner's Practice record with their `origin` label, because they are the learner's own answers and Practice deletion is the learner's and the guardian's native action, not AVEN's. Oracle: after withdrawal, no study-review row of that learner and work kind remains, and no new Practice event carries an `origin` from AVEN. |
 
 ---
 
@@ -480,7 +510,7 @@ Every scheduler writes its occurrence row **before** it does any work and in the
 
 ### 6.3 Schedules, timezone, catch-up and coalescing
 
-- **Timezone.** Every learner-facing schedule stores an IANA zone (`LearningOfferPreferences.timezone`, `occurrence_policy` `zone`). Slots are computed in that zone and stored in UTC. A DST gap skips the nonexistent local time. A DST repeat fires once, because the occurrence key is the UTC slot.
+- **Timezone.** Every learner-facing schedule stores an IANA zone (`LearningOfferPreferences.timezone`, `occurrence_policy` `zone`). Slots are computed in that zone and stored in UTC. A DST gap skips the nonexistent local time. A DST repeat fires once because the policy builds **one candidate slot per local date, with `fold=0`** (`occurrence_policy.py:49-60`); the two UTC instants of a repeated local time never both become candidates. The UTC occurrence key alone would not prevent a double fire, since a repeated local time is two distinct UTC instants. "One slot per local date, `fold=0`" is kept as an invariant for the S2 product clock, with a DST-repeat oracle.
 - **Catch-up for notices.** A late notice slot within the policy's `grace_minutes` fires. One beyond grace is recorded `suppressed/grace_elapsed` and is not replayed (E2, E3, `occurrence_policy.py:64-65`). Several due checks coalesce into one Inbox count and one Continue ordering, not into several notices.
 - **Catch-up for learning due-ness.** None is needed, because due-ness is never dropped. Practice and Mastery due state stays owned by their schedulers. A missed notice changes nothing about what is due (R1 C2). The guided check stays due until it is submitted, the review expires or the source is withdrawn.
 - **Catch-up for standing-request work.** At most one occurrence per policy is admitted after downtime, the latest slot within grace. Older slots are recorded `suppressed/grace_elapsed`. This prevents legacy cron's "run once now" from producing Monday's review on Thursday (R1 C2).
@@ -489,11 +519,11 @@ Every scheduler writes its occurrence row **before** it does any work and in the
 
 | Control | Offers (existing) | Due notices (S1) | Standing requests (S2) |
 | --- | --- | --- | --- |
-| Daily cap | `daily_cap` 1–3 per phase (`learning_offer_store.py:79`) | At most one due notice made available per account per local day; further checks are shown in Continue without a notice | `max_notices_per_day` 1–3 (`occurrence_schema.py:106`) plus grant `max_occurrences` |
+| Daily cap | `daily_cap` 1–3 per phase (`learning_offer_store.py:79`) | At most one due notice made available per account **per workspace** per local day; further checks are shown in Continue without a notice. The cap is per workspace because notices are listed only in their own workspace (pilot membership is per workspace); a per-account cap would let a notice the learner cannot see in workspace B suppress B's notice. | `max_notices_per_day` 1–3 (`occurrence_schema.py:106`) plus grant `max_occurrences` |
 | Quiet window | `days`, `start_minute`, `end_minute`, `timezone` | Snapshot of the learner's window at scheduling (default 08:00–21:00 local, editable) | Policy `quiet_start_minute`, `quiet_end_minute` |
 | In-window behaviour | Offer becomes eligible | Notice `deferred` until the window opens, then `available` | Notice `deferred`; the occurrence's work may still run |
-| Feedback | `dismiss`, `snooze_*`, `already_know`, `wrong_topic`, `stop_kind`, `undo` | `acknowledge`, "Not now" (defer to the next window), "Stop reminders for this check" | Pause, revoke, revise policy |
-| Consent withdrawal | Preferences revision fences visible state; shadow consent never enables visible (`:115-128`) | Turning reminders off suppresses pending notices with reason `opt_in_off` | Grant revocation; the trigger refuses further admitted occurrences (`n6_occurrence_grant_limit`) |
+| Feedback | `dismiss`, `snooze_*`, `already_know`, `wrong_topic`, `stop_kind`, `undo` | Open (acknowledges), "Not now" (acknowledges; no re-release; the check stays first in Continue), "Stop reminders for this check" (reversible while the check is not submitted) | Pause, revoke, revise policy |
+| Consent withdrawal | Preferences revision fences visible state; shadow consent never enables visible (`:115-128`) | Turning reminders off suppresses pending notices with reason `opt_in_off`; turning them back on reopens a notice that was never released (`suppressed/opt_in_off` → `pending` or `deferred`, the only transition out of `suppressed`) | Grant revocation; the trigger refuses further admitted occurrences (`n6_occurrence_grant_limit`) |
 | Interruption limit | Offers never interrupt; they appear in Study Suggestions | A notice adds one Inbox count and a Continue chip. No banner on the current page, no sound, no external delivery. | Same as due notices until an external channel exists (S5) |
 | Explanation | Live title plus kind | "You scheduled this check on Mon 19:20 after guided review of …" | "Your weekday 18:00 request found 3 due Practice items" |
 
@@ -512,14 +542,15 @@ Every scheduler writes its occurrence row **before** it does any work and in the
 
 ### 6.6 Invalidating queued work when a source changes or a later outcome arrives
 
-| Event | Offer | Review in queue or working | Scheduled check and its due notice |
-| --- | --- | --- | --- |
-| Native schedule revision changes (any new graded review) | `suppressed/stale` on the next checked scan | Unaffected; passages exclude schedule state (R4 §3, [test-run R8]) | Unaffected. The check is about the pinned item. |
-| Pinned passage or question changes (digest mismatch) | Stale when the revision also moved | Worker raises `ReviewSourceChanged` and blocks; reads project `withdrawn` | Check unavailable. Notice `suppressed/stale`. |
-| Learner reviews the same Practice entry natively before the check is due | Stale (new revision) | n/a | **New in S1:** the notice is suppressed `superseded_by_native`. The check stays available, labelled "You practised this in Practice on Tue 09:12". The outcome link records `preceded_by_native = true`. |
-| Learner loses pilot membership, workspace or account | Evaluator stops for that member | `fence_ineligible` blocks queued and working revisions (`study_review_ledger.py:853-874`) | Notice `suppressed/access_lost`. The check route returns the generic 404. |
-| Review expires (retention ≤ 30 days) | n/a | `retire_expired` scrubs content (`:876-907`) | Guidance scrubbed. The outcome link keeps identifiers only (§13.4). |
-| Teacher withdraws assigned material (S3) | Offers citing it become stale (C6) | Withdrawn by the read-time availability check (OD-13) | Suppressed `stale` |
+| Event | Offer | Review in queue or working | Scheduled check and its due notice | Queued standing-request occurrence (S2) |
+| --- | --- | --- | --- | --- |
+| Native schedule revision changes (any new graded review) | `suppressed/stale` on the next checked scan | Unaffected; passages exclude schedule state (R4 §3, [test-run R8]) | Unaffected. The check is about the pinned item. | The local precondition is rechecked at admission; if nothing is due any more, the occurrence is recorded `suppressed/superseded_by_native` and no model is consumed |
+| Pinned passage or question changes (digest mismatch) | Stale when the revision also moved | Worker raises `ReviewSourceChanged` and blocks; reads project `withdrawn` | Check unavailable. Notice `suppressed/stale`. | Recorded `suppressed/stale` at admission; no model consumed |
+| Learner reviews the same Practice entry natively before the check is due | Stale (new revision) | n/a | **New in S1:** the notice is suppressed `superseded_by_native`. The check stays available, labelled "You practised this in Practice on Tue 09:12". The outcome link records `preceded_by_native = true`. | As the first row |
+| Learner is removed from the pilot file | Evaluator stops for that member | `fence_ineligible` blocks queued and working revisions on the next poll, because the eligible set is built from profile members (`study_review_ledger.py:853-874`; `app/study_review.py:355-363`) [code] | Notice `suppressed/access_lost`. The check route returns the generic 404. | Grant or membership recheck at admission refuses it; recorded `suppressed/access_lost` |
+| Account disabled, learning policy applied, workspace archived or deleted | Evaluator stops for that member | **Today** these are not in the eligible set's inputs: `claim()` still inserts an attempt row and increments `attempts` (`study_review_ledger.py:669-711`), and only `_work`'s first `current_account` recheck (`app/study_review.py:379-387`; deny rules `app/container.py:197-233`) raises `AccessError`, which blocks the revision as `access_changed` (`:484-495`). No model is called, but the ledger writes after the change, and queued items are not fenced until claimed. **S1 fixes this**: each poll rechecks `current_account` per listed member and removes definite denials from the eligible set before `fence_ineligible`, the claim and notice suppression (FIRST_SLICE §8.4, §8.6). | Notice `suppressed/access_lost` in the same poll. Generic 404. | As above |
+| Review expires (retention ≤ 30 days) | n/a | `retire_expired` scrubs content (`:876-907`) | Guidance scrubbed. The outcome link keeps identifiers only (§13.4). | n/a |
+| Teacher withdraws assigned material (S3) | Offers citing it become stale (C6) | Withdrawn by the read-time availability check (OD-13) | Suppressed `stale` | Recorded `suppressed/stale` at admission |
 
 ---
 ## 7. Domain 3: durable orchestration and system ownership
@@ -571,14 +602,15 @@ stateDiagram-v2
   working --> working: checkpoint or renew (S1)
   working --> ready: finish verified
   working --> partial: finish with gaps
-  working --> failed: verification_failed or provider_unavailable (retry allowed if known ended)
+  working --> failed: verification_failed or provider_unavailable, including a 65 s timeout (retryable, usage held when the call did not return)
   working --> blocked: access_changed or source withdrawn (fence_ineligible)
   working --> stopping: cancel while a call may be in flight
-  stopping --> cancelled: known ended
-  stopping --> stop_not_confirmed: lease expired, call may still be in flight
+  stopping --> cancelled: call returned, timed out or died with the process (S1, fenced_no_effect)
+  stopping --> stop_not_confirmed: lease expired while the executor is still alive and has not returned
   queued --> cancelled: cancel
-  failed --> queued: retry (attempts below 3)
+  failed --> queued: retry (attempts below 3, member daily ceiling free)
   blocked --> queued: retry after access returns
+  stop_not_confirmed --> queued: retry after the attempt expired (S1)
   ready --> completed: owner Mark complete
   partial --> accepted_partial: owner Accept as partial
   ready --> queued: request_changes (new revision)
@@ -613,13 +645,16 @@ stateDiagram-v2
   [*] --> pending: scheduled with remind, due_at inside window
   pending --> available: due_at reached inside window, daily allowance free
   deferred --> available: window opens, still due
-  pending --> suppressed: superseded_by_native, stale, access_lost, opt_in_off, cap
+  pending --> suppressed: superseded_by_native, superseded_by_revision, stale, access_lost, opt_in_off, cap (no day taken)
   deferred --> suppressed: same reasons
-  available --> acknowledged: learner opens check or acknowledges
-  available --> suppressed: check submitted elsewhere, stale, access_lost
+  available --> acknowledged: learner opens check, chooses Not now, or submits the check in tx1
+  available --> suppressed: stale, access_lost, superseded_by_revision
+  suppressed --> pending: reminders re-enabled (or to deferred), only from opt_in_off and only if never released
   acknowledged --> [*]
   suppressed --> [*]
 ```
+
+A check submitted while its notice is `pending` or `deferred` suppresses the notice as `stale` in tx1; a notice is never acknowledged in tx2 (FIRST_SLICE Q6). A cap-suppressed notice keeps `available_day` NULL, so it never occupies the day's allowance (§13.4).
 
 **Mapping to the parent relation after the S2 fold (OD-19).** The parent relation is not extended. Run outcome and owner closure stay separate (R6 §5).
 
@@ -627,10 +662,10 @@ stateDiagram-v2
 | --- | --- | --- |
 | `queued` | `running` | Assignment queued; execution is authorized and outstanding |
 | `working` | `running` | Attempt open |
-| `ready`, `partial` | `waiting` | Blocker `owner_review` (a new blocker value; today the CHECK allows only `execution_unavailable`, `ledger.py:293`) |
+| `ready`, `partial` | `waiting` | Blocker `owner_review`, a new blocker value. `responsibilities.blocker` is an unconstrained `TEXT` column (`ledger.py:266`); the only value written today is `execution_unavailable`, fixed in lifecycle code (`lifecycle.py:157, 271`). The CHECK at `ledger.py:291-293` constrains `planning_intents.reason`, not the blocker. |
 | `failed` (retryable) | `waiting` | Blocker `needs_decision`. A retry is a new attempt. |
 | `blocked` | `waiting` | Blocker `access_changed` or `source_withdrawn` |
-| `stopping`, `stop_not_confirmed` | `cancelled` | Control record `stop_requested`, not yet `stop_confirmed`. "Stopping…" and "Stop not confirmed" in the UI. |
+| `stopping`, `stop_not_confirmed` | `cancelled` | Control record `stop_requested`, not yet `stop_confirmed`. "Stopping…" and "Stop not confirmed" in the UI. For a model-only work kind, stop is confirmed with basis `fenced_no_effect` when the call returns, times out or dies with the process (§7.6, OD-2). |
 | `completed` | `completed` | Owner closure |
 | `accepted_partial` | `partially_completed` | Owner closure |
 | `failed` with attempts exhausted and owner closed | `failed` | Owner closure |
@@ -641,14 +676,14 @@ This follows the concept: `cancelled` commits at once, and acknowledgment lags o
 
 | Concern | Rule | Where |
 | --- | --- | --- |
-| Claim | One transaction: select the oldest eligible revision, insert an attempt with a fresh `lease_id`, set `working`, increment `attempts` (cap 3) | `StudyReviewLedger.claim` (`study_review_ledger.py:669-713`), kept |
-| Lease renewal | **New in S1.** While a stage runs, the executor renews every 60 s: `UPDATE … SET lease_expires_at = min(now + 180, expires_at) WHERE id = ? AND revision = ? AND lease_id = ? AND status = 'working' AND lease_expires_at > now`. A renewal that touches 0 rows means the executor lost the lease. It cancels its local task and writes nothing further. | `StudyReviewLedger.renew` (new); `StudyReviewService._work` heartbeat |
-| Fencing | Every checkpoint, usage settlement and finish requires `_active(row, revision, lease_id, now)` (`:715-722`). A stale holder's writes return `False` [synthetic-run R3 V3]. | Kept |
-| Incarnation | **New in S1.** `study_review_attempts.owner_incarnation`. At startup the owner closes every open attempt of an earlier incarnation with basis `owner_restart` and marks unsettled usage `held`. It does not wait 180 s for the lease to lapse. This mirrors `close_restart_attempts` in the canonical ledger (`ledger.py:3001`). | `StudyReviewLedger.close_restart_attempts(incarnation)` |
+| Claim | One transaction: select the oldest eligible revision, insert an attempt with a fresh `lease_id`, set `working`, increment `attempts` (cap 3) | `StudyReviewLedger.claim` (`study_review_ledger.py:669-711`), kept. The eligible set it receives excludes members with a definite access denial (§6.6, S1). |
+| Lease renewal | **New in S1.** While a stage runs, the executor renews every 60 s, in one transaction that updates both rows: `UPDATE study_review_revisions SET lease_expires_at = min(:now + 180, (SELECT expires_at FROM study_review_items WHERE id = :id)) WHERE id = :id AND revision = :rev AND lease_id = :lease AND status = 'working' AND lease_expires_at > :now`, then the same new value on `study_review_attempts.expires_at WHERE lease_id = :lease AND ended_at IS NULL` (the column `_stop_state` reads, `study_review_ledger.py:815-825`). The review expiry lives on `study_review_items`; the revision row has no `expires_at` column (`:88-112`). A result of 0 rows means the lease is lost: the executor cancels its local task and writes nothing further. A busy or I/O error (the connection's busy timeout is 0.25 s, `:272`) is **not** a loss: the heartbeat retries at the next tick, and the lease still has at least 120 s left. | `StudyReviewLedger.renew` (new); `StudyReviewService._work` heartbeat |
+| Fencing | Every checkpoint, usage settlement and finish requires `_active(row, revision, lease_id, now)` (`:713-721`). A stale holder's writes return `False` [synthetic-run R3 V3]. | Kept |
+| Incarnation | **New in S1.** `study_review_attempts.owner_incarnation`. At startup the owner closes every open attempt of an earlier incarnation with basis `owner_restart` and leaves unsettled usage `held`. It does not wait 180 s for the lease to lapse. This mirrors `close_restart_attempts` in the canonical ledger (`ledger.py:3001`). Closing without waiting is safe only if the earlier process is dead, so `StudyReviewService` first takes a non-blocking kernel lock on `study-reviews.lock` (the `owner.lock` pattern, `owner.py:69-95`) and holds it for the process lifetime. If the lock is busy it reports `unsupported_topology` and runs no loop. The per-process topology check (`owner.py:302-303`) cannot detect a second independently started process, and the canonical owner lock is not taken when Responsibilities is `off` (`owner.py:321-325`), while study review runs in either mode. | `StudyReviewLedger.start_incarnation()`; the lock in `StudyReviewService.start` |
 | Checkpoint | Stage-level: `reading`, then `drafting` with the draft saved, then `verifying`, then `verified`. A replacement attempt resumes at `verifying` when a draft exists. A model call inside an interrupted stage is repeated and metered again. | Kept |
 | Contention | One claim in flight per process. Members are served oldest first. A study review never shares a lease with a chat turn or a Mastery path lease. | Kept |
 | Timeout | 65 s per provider stage. Lease 180 s, renewed. Absolute deadline is the review expiry. | `app/study_review.py:31-33` |
-| Revocation | `fence_ineligible(eligible)` each poll (2 s), plus a read-time recheck on every request (`study_reviews.py:162-173`) | Kept |
+| Revocation | `fence_ineligible(eligible)` each poll (2 s), plus a read-time recheck on every request (`study_reviews.py:162-185`). **S1** builds `eligible` from profile members **minus** members whose `current_account(owner, workspace, write=True)` raises a definite `access_denied` this poll. A transient error keeps the member out of the claim but does not fence its work. The revocation point is the first poll or request that observes the change (§1.3, §12.4). | Extended |
 
 For the canonical ledger after S2, the same rules apply with an integer `fence` per assignment and the in-memory `LeaseTable` (`leases.py:38-83`) as the timer. The durable truth stays in SQLite: the open attempt row, its fence and its incarnation. Lease age never authorizes takeover of work that can act outside the owner (S2-D3).
 
@@ -658,7 +693,7 @@ For the canonical ledger after S2, the same rules apply with an integer `fence` 
 | --- | --- | --- | --- |
 | Review admission | `(owner, workspace, command_id)` plus fingerprint | Original receipt | 409 |
 | Guided action | **S1:** `(owner, workspace, command_id)` in `study_review_receipts` with action `guided:<action>`, plus the existing `version + 1` replay | Current projection | 409 |
-| Native check operation | `native_request_id = uuid5(NS, f"{review_id}:{revision}:check:{guidance_version}")` | Practice returns the prior event (`practice/storage.py:349-360`) | `ReviewConflict`; recorded as `refused/conflict`, never retried with a new key |
+| Native check operation | `native_request_id = uuid5(NS, f"{review_id}:{revision}:check:{guidance_version_at_tx1}")`. The full payload (answer, rating, `self_report` and the complete `origin` record) is frozen in the outcome link at tx1, and every write, foreground or reconciler, is built only from that row. | Practice returns the prior event (`practice/storage.py:346-359`); its replay compares entry, rating, answer and `self_report`, not `version` | A version race (no event under the key) re-reads the version and retries; it is not a conflict. A payload mismatch under the key is an integrity defect: logged at ERROR and recorded `refused/native_conflict`, never retried with a new key. Before any `pending → refused` transition the owner first calls `read_event(native_request_id)`; if an event exists, the link is recorded, flagged late (FIRST_SLICE §8.1). |
 | Effect operation | `effect_attempts.operation_id` = `idempotency_key` (`effects_store.py:1660-1710`) | Original-operation lookup only | Impossible: one attempt per approval consumption |
 | Offer action | Offer `version` | Conflict-free repeat | 409 |
 
@@ -666,11 +701,12 @@ Retry eligibility is a function of the failure class (§8.6), not of the attempt
 
 | Failure class | Automatic retry? | Learner retry? | Notes |
 | --- | --- | --- | --- |
-| `provider_unavailable` with the call known to have ended | Yes, next claim, up to 3 attempts | Yes | Each attempt reserves again |
-| `provider_unavailable` with the call possibly in flight | No new attempt until the lease lapses | After lease lapse | Usage stays `held` |
+| `provider_unavailable` with the call known to have returned | Yes, next claim, up to 3 attempts | Yes | Each attempt reserves again |
+| `provider_unavailable` after a 65 s timeout, an exception while the call was outstanding, or process death (model-only work kind) | Yes, next claim, up to 3 attempts | Yes | **S1 change.** Today these fence the revision to `stop_not_confirmed`, which no action leaves (`app/study_review.py:507-513`; `study_review_ledger.py:933-940`). For a work kind with no tools and no effects, an orphaned provider call can only cost tokens: every write is fenced. The attempt closes `fenced_no_effect`, and its usage stays `held` (OD-2). |
+| `stop_not_confirmed` (legacy rows, or an executor alive past its lease) | No | `retry` and `request_changes` are allowed once every attempt of the revision has expired (S1) | Operator reconciliation: confirm the held usage or write it off; the alert in §12.3 still fires after 24 h |
 | `verification_failed` | Yes, up to 3 | Yes | |
 | `access_changed`, `source_withdrawn` | No | Only after access returns, or never for withdrawal | `blocked` |
-| `budget_exhausted` | No | After the allowance renews | |
+| `budget_exhausted` | No | After the allowance renews | S1: the member's rolling 24 h reserved-token ceiling (§10.5) |
 | `capability_missing` | No | No | Typed refusal (§8.6) |
 | `native_conflict` (native operation) | No | No; shown as "Practice changed this question" | |
 | Effect outcome `unknown` | **Never** | Never resend; lookup only | R6 §4a-5 |
@@ -680,16 +716,20 @@ Retry eligibility is a function of the failure class (§8.6), not of the attempt
 A stop is two facts. The UI shows both (R6 §5 "Fenced vs stop confirmed").
 
 1. **Stop requested** commits at once. The record moves to `stopping` (study review) or the parent to `cancelled` (after S2) with a control record `stop_requested`. No new step can start: the attempt is fenced.
-2. **Stop confirmed** is recorded only when every in-flight step has provably ended. For the owner-hosted executor that means the provider call returned or was cancelled locally *and* the HTTP client confirmed the connection closed (`known_ended`). If the lease lapses first, the status becomes `stop_not_confirmed`, and usage stays `held`.
-3. For a separate worker, confirmation requires the worker's signed `attempt_closed` report or, for a session host, a cleanup witness (§9.5). Lease expiry alone is never confirmation for work that can act outside the owner (S2-D3).
+2. **Stop confirmed** is recorded only when no in-flight step can produce a further owner-visible effect. The basis is recorded with it. AVEN has no way to cancel an in-flight provider HTTP call or to observe its connection closing: an owner cancel sets `stopping`, and the executor waits for the call to return or for the 65 s `asyncio.timeout` (`app/study_review.py:395-399`). `known_ended` is `True` only when the awaited call returned, and stays `False` on a timeout or exception (`:437-439, 458-462`). The `pinned_completion` adapter therefore declares `cancel: requested_only` (§8.3). For the owner-hosted executor the two bases are:
+   - `call_returned`: the awaited call returned before the lease lapsed (today's `known_ended`).
+   - `fenced_no_effect` (**S1, needs OD-2**): the work kind has no tools and no effects, every write of the attempt is fenced, and the call timed out, raised, or died with the process. The only possible remaining effect is provider spend, which stays `held`. This applies equally to a local timeout and to process death, because for model-only work the provider-side outcome is the same in both cases. FIRST_SLICE Q9 is answered accordingly.
+   If the lease lapses while the executor is still alive and has not returned (it should not happen, since 65 s < 180 s), the status becomes `stop_not_confirmed` and usage stays `held`.
+3. For a separate worker, confirmation requires the worker's signed `attempt_closed` report or, for a session host, a cleanup witness (§9.5). Lease expiry alone is never confirmation for work that can act outside the owner (S2-D3). Those two reports stay accepted after revocation and across an owner restart (§9.2).
 
 ### 7.7 Restart, unreachable worker, revocation and uncertain outcomes
 
 | Situation | Behaviour |
 | --- | --- |
-| API process restart (owner-hosted executor) | New incarnation. Earlier open attempts close `owner_restart`. Revisions with a draft resume at `verifying` on the next claim. Pending native operations are reconciled (§7.8). Due notices are recomputed from `due_at` and the window. No restart is an implicit resume of a *parent* (R6 §4a-3). Only the bounded attempt is re-claimed. |
-| Separate worker unreachable | Its lease lapses. Owner-mediated work (planning, study review in a worker) is fenced and re-offered. Work that can act outside the owner (browser, desktop, effects) moves to `stop_not_confirmed` and needs stop evidence before replacement (S2-D3). |
-| Source revoked mid-attempt | The next checkpoint's source recheck raises; the attempt closes `blocked/access_changed`. Content already drafted is withheld on read (`_exact_detail`, `study_reviews.py:515`). |
+| API process restart (owner-hosted executor) | The new process takes the store lock, then starts a new incarnation. Earlier open attempts close `owner_restart`; a `stopping` revision becomes `cancelled` with basis `fenced_no_effect` and usage `held` (§7.6). Revisions with a draft resume at `verifying` on the next claim. Pending native operations are reconciled (§7.8). Due notices are recomputed from `due_at` and the window. No restart is an implicit resume of a *parent* (R6 §4a-3). Only the bounded attempt is re-claimed. |
+| Separate worker unreachable | Its lease lapses. Owner-mediated work (planning, study review in a worker) is fenced and re-offered. Work that can act outside the owner (browser, desktop, effects) moves to `stop_not_confirmed` and needs stop evidence before replacement (S2-D3). Workers self-fence at `lease_expires_at` minus a skew margin (§9.2), so a partitioned worker stops acting before the owner's lease lapses. |
+| Owner restart with remote attempts open (S2+) | Restart closure as above applies to owner-hosted attempts only. An open attempt on a separate worker is marked `stop_requested` and **adopted** by the new incarnation: the owner bumps the assignment fence, records the attempt's opening generation and fence, and keeps accepting the restricted report set (`heartbeat` for that attempt, `attempt_closed`, `cleanup_witness`) verified against the opening generation, not against the new `owner_incarnation`. The attempt then closes on its own report or on a cleanup witness, never on lease age alone (S2-D3). |
+| Source or access revoked mid-attempt | The next poll's per-member access recheck (S1) fences the revision, or the next checkpoint's source recheck raises; the attempt closes `blocked/access_changed`. Content already drafted is withheld on read (`_exact_detail`, `study_reviews.py:515`). |
 | Uncertain external outcome | Effect attempt `outcome = unknown`. The reconciliation inbox shows "Needs a check". A lookup by original operation ID runs if the adapter declares `lookup`. Nothing is resent. |
 
 ### 7.8 Sequence diagrams
@@ -705,27 +745,33 @@ sequenceDiagram
   participant P as PracticeStore (chat_history.db)
   participant W as StudyReviewService loop
   UI->>API: POST /{id}/guided {command_id, revision, version, action: check, answer}
-  API->>API: native access proof, pilot membership, source recheck
-  API->>L: tx1 guided_action(check) writes receipt, phase submitted, outcome row pending(native_request_id, answer, entry_id, entry_version)
+  API->>API: native access proof, pilot membership, content digest current
+  API->>L: tx1 submit_check: receipt, phase submitted, notice acknowledged (or suppressed stale), outcome row pending with the frozen payload (native_request_id, answer, rating derived from check_answer, origin)
   L-->>API: committed
-  API->>P: review(entry_id, native_request_id, entry_version, rating, answer, origin)
-  Note over API,P: Practice re-checks objective answers and forces again if incorrect
+  API->>P: in one worker thread: recheck access and digest, read current version, then review(entry_id, native_request_id, version, rating, answer, origin)
+  Note over API,P: The port derives again or good from check_answer. Practice re-checks and refuses a mismatched rating (ValueError), it never picks one.
   alt Practice recorded
     P-->>API: event (rating, outcome)
-    API->>L: tx2 outcome recorded, phase checked, notice acknowledged
+    API->>L: tx2 outcome recorded (access_checked_at), phase checked
     API-->>UI: projection with reference and "Recorded in Practice"
   else process dies after tx1
     Note over W,L: on restart or next 2 s poll W lists outcome rows still pending
-    W->>P: review(same native_request_id, same payload)
+    W->>P: same recheck, then review(same native_request_id, payload rebuilt from the row)
     P-->>W: prior event or new event (idempotent)
     W->>L: tx2 outcome recorded, phase checked
-  else Practice conflict (entry changed)
-    P-->>API: ReviewConflict
-    API->>L: tx2 outcome refused(native_conflict), phase checked, label "not recorded"
+  else digest changed, entry gone, or access definitely lost
+    API->>P: read_event(native_request_id)
+    alt an event exists under the key
+      API->>L: tx2 outcome recorded, flagged late
+    else no event
+      API->>L: tx2 outcome refused(native_conflict or access_lost), phase checked, label "not recorded"
+    end
   end
   UI->>API: GET /{id}/guided after reconnect
   API->>L: read projection (pending shows "Saving to Practice")
 ```
+
+The version passed to Practice is read immediately before each write; staleness is decided by the content digest, not by the version (§5.3, FIRST_SLICE F1). A version race (another tab reviewed natively) re-reads the version and retries, so a native review between tx1 and the write never refuses the learner's accepted check.
 
 **SD-2. Study-review attempt: lease renewal and a crash after the provider accepted the model request.**
 
@@ -795,8 +841,8 @@ sequenceDiagram
 | Claim | One transaction: attempt row plus revision update | At most one live attempt per revision |
 | Checkpoint, renew, settle, finish | One fenced transaction each | Stale holders cannot write |
 | Provider call | **No** transaction open (R6 §4a-5) | At least once per attempt; cost metered per attempt |
-| Native check | tx1 (ledger) → native write (Practice, its own `BEGIN IMMEDIATE`) → tx2 (ledger) | Exactly one Practice event per `native_request_id`; eventual `checked` state through reconciliation |
-| Notice release | One transaction per notice: state plus daily allowance | At most one `available` notice per `(review, revision, check)`; at most one per account per local day |
+| Native check | tx1 (ledger, payload frozen) → access and digest recheck plus native write in one worker thread (Practice, its own `BEGIN IMMEDIATE`) → tx2 (ledger) | Exactly one Practice event per `native_request_id`; a link is `refused` only if `read_event` finds no event under its key; eventual `checked` state through reconciliation |
+| Notice release | One transaction per notice: state plus daily allowance. An exception skips that notice, is logged, and does not stop the batch. | At most one `available` notice per `(review, revision, check)`; at most one per account per workspace per local day |
 | Projection to UI (Continue, Inbox, SSE after S2) | Read-only | At least once, ordered by cursor where a feed exists; every read rechecks access |
 | Effect dispatch | Ledger transaction ends before the network call, under `G` | At most one dispatch per approval consumption; `unknown` when unconfirmed |
 
@@ -866,7 +912,7 @@ class HarnessAdapter(Protocol):
 
 | Adapter | Module | Capabilities | Allowed use |
 | --- | --- | --- | --- |
-| `pinned_completion` | `deeptutor/app/harness/pinned_completion.py`, wrapping `TurnEngine.complete_private_study_review` (`runtime/turn_engine.py:34-56`) | One model, no tools, usage `required`, output `typed` (validated JSON), checkpoint `app_state` (the owner saves stage output), continuation `replan_from_checkpoint`, cancel `confirmed` via `known_ended` | Unattended, owner-hosted. The only adapter S1 uses. |
+| `pinned_completion` | `deeptutor/app/harness/pinned_completion.py`, wrapping `TurnEngine.complete_private_study_review` (`runtime/turn_engine.py:34-56`) | One model, no tools, usage `required`, output `typed` (validated JSON), checkpoint `app_state` (the owner saves stage output), continuation `replan_from_checkpoint`, cancel `requested_only` (no in-flight cancel exists; §7.6 defines stop confirmation by basis `call_returned` or `fenced_no_effect`) | Unattended, owner-hosted. The only adapter S1 uses. |
 | `aven_loop` | `deeptutor/app/harness/aven_loop.py`, wrapping `run_agentic_loop` (`runtime/agentic/loop.py:84,178`) through `TurnApplicationService` | Server tool registry, deferred tools (`scoped_registry.py:105`), usage `best_effort`, checkpoint `none` | **Attended only.** Unattended use waits for `app_state` checkpoints (S4). |
 | `remote_worker` | `deeptutor/app/harness/remote_worker.py` with the signed listener (`api/responsibility_worker_listener.py`) | Declared by the enrolled worker; the owner verifies it against the enrollment record | Separate-worker tier, S4 |
 | `simulated` | `deeptutor/testing/harness_fixture.py` | Deterministic, scripted | Parity tests only. It must not be importable from production modules; an `.importlinter` contract is added (R5 G6). |
@@ -889,10 +935,10 @@ class HarnessAdapter(Protocol):
 | `ask_user` | durable human input | Process-local waiter | Replaced by a durable `waiting_input` blocker (F10) |
 | `write_memory` | act on memory | Builtin whitelist (R8 M-6: no learner gate found) | **Propose only**, to the D11 owner (OD-11) |
 | `learning_update` | act on journal | Builtin whitelist | Propose only (OD-11) |
-| `cron` | act: creates an ungoverned schedule | Builtin whitelist | **Never.** Removed from learning-policy accounts and from Coworker sends in S1 (OD-7). |
+| `cron` | act: creates an ungoverned schedule | Builtin whitelist | **Never.** Removed from learning-policy accounts and from Coworker sends in S1 (OD-7), inside `compose_enabled_tools` itself so every pipeline that composes tools inherits it (loop and question pipelines; the research pipeline already filters by allow-list, `agents/research/pipeline.py:2142-2146`). Existing cron jobs owned by a learning-policy or learner-preset account are skipped by the cron executor (§15.2). |
 | Effects catalogue (`message.send`, `document.update`) | act | Effects owner under `G` with exact approval | Only through the effects owner |
 
-Policy enforcement points, in order: (1) `apply_learning_policy` for learning accounts (`multi_user/learning_access.py:69-95`). (2) `allowed_optional_tools` intersection in the preparer, "the single enforcement point for every capability's turn" (`turns/request_preparer.py:571-598`). (3) For unattended work, a new `UnattendedToolProfile` intersection in `deeptutor/app/work_executor.py` (S2). It allows only read, propose and generate. (4) Act-class tools reach the outside world only through the effects owner and `TrustedDispatcher` (`effects_dispatcher.py:66-143`). R8 found that `apply_learning_policy` blanks *requested* tools while the always-on mounts are gated only by the builtin whitelist. S1 verifies whether learning accounts receive `write_memory`, `learning_update` and `cron`, and if so removes them (§15.3).
+Policy enforcement points, in order: (1) `apply_learning_policy` for learning accounts (`multi_user/learning_access.py:69-95`). (2) `allowed_optional_tools` intersection in the preparer, "the single enforcement point for every capability's turn" (`turns/request_preparer.py:571-598`). (3) For unattended work, a new `UnattendedToolProfile` intersection in `deeptutor/app/work_executor.py` (S2). It allows only read, propose and generate. (4) Act-class tools reach the outside world only through the effects owner and `TrustedDispatcher` (`effects_dispatcher.py:66-143`). R8 found that `apply_learning_policy` blanks *requested* tools while the always-on mounts are gated only by the builtin whitelist. S1 verifies whether learning accounts receive `write_memory`, `learning_update` and `cron`, removes `cron`, and records the other two as input to OD-11 (§15.3). The S1 suppression takes an explicit owner-policy argument derived from the turn's recorded owner, not the ambient `current_learning_policy()`, because `get_current_user()` falls back to the local admin when no user context is bound (`multi_user/context.py:22-23`), which would fail open.
 
 ### 8.6 Failure classification, missing capabilities and observability
 
@@ -921,7 +967,7 @@ Every proposed module was placed against `.importlinter` and `scripts/check_arch
 | `deeptutor/api/routers/study_reviews.py`, `continue_targets.py` (extended) | adapter | app, services | Unchanged pattern |
 | `deeptutor/testing/harness_fixture.py` | test support | anything | A new `.importlinter` forbidden contract: no production package imports `deeptutor.testing` or `deeptutor.u2_fixture` (closes R5 G6 once the existing imports move) |
 | `deeptutor/services/classroom/` (S3) | domain | `sqlite3`, `multi_user` | Not under `services.responsibility`; shares are effects through the effects owner |
-| Worker-side code for P3–P6 (S4–S6) | `deeptutor/workers/*` | stdlib allowlist only | `worker-isolation`; talks to the owner only over the signed wire |
+| Worker-side code for P3–P6 (S4–S6) | `deeptutor/workers/*` | stdlib allowlist only | `worker-isolation`; talks to the owner only over the signed wire. Because workers cannot import `deeptutor.core`, `HarnessCapabilities`, `WorkerEnrollment` and the command envelopes are defined once as a **versioned JSON wire schema** (`deeptutor/workers/wire_schema_v1.json`, the existing `*_wire` module pattern). A conformance test checks that the schema and the `core.harness` / `core.placement` dataclasses describe the same fields and enums, so the two declarations cannot drift. |
 
 ---
 ## 9. Domain 5: remote worker, browser and computer placement
@@ -959,15 +1005,24 @@ class WorkerEnrollment:
     revoked_at: float | None
 ```
 
-Table `worker_enrollments` in the canonical ledger: primary key `worker_id`; `UNIQUE(worker_id, generation)`; a revoked or expired row refuses every command. The owner remains the only storage holder (R6 §4a-6). Workers send signed commands; they never poll storage.
+Table `worker_enrollments` in the canonical ledger: primary key `worker_id`; `UNIQUE(worker_id, generation)`; a revoked or expired row refuses every command except the restricted set below. The owner remains the only storage holder (R6 §4a-6). Workers send signed commands; they never poll storage.
+
+**This amends S2-D1 and S2-D2** (loopback 127.0.0.1 listener; registered HMAC workers; `api/responsibility_worker_listener.py:3, 51`). Remote P3–P6 workers on other hosts with asymmetric keys need the owner's approval under OD-15. The replay protection of the current listener, which rejects a sequence not strictly greater than the last accepted one (`responsibility_worker_listener.py:265-271`), carries over:
+
+| Element | Rule |
+| --- | --- |
+| Channel | Mutual TLS between worker and owner, with the worker certificate bound to `public_key`; or, on loopback, the existing listener. A signature is never accepted over an unauthenticated channel. |
+| Signed envelope | Every command and every `artifact_put` signs `{worker_id, generation, attempt_id, fence, seq, issued_at, body_digest}`. `seq` is strictly monotonic per `(worker_id, generation)` and recorded before dispatch, as today. `issued_at` must be within 60 s of the owner clock. |
+| Restricted set after revocation or owner restart | `attempt_closed`, `cleanup_witness`, and `heartbeat` for an attempt that was already open, each verified against the generation and fence **that opened the attempt**. Nothing else is accepted from a revoked generation. This lets a revoked or partitioned worker still confirm a stop (§7.6 item 3), so a placement does not stay `cleanup_required` for ever. |
+| Lease skew | Remote leases carry `lease_expires_at` in owner time. A worker self-fences (stops acting and sends `attempt_closed`) at `lease_expires_at − 15 s` by its own monotonic clock, measured from the owner-issued lease duration, so worker clock skew cannot extend authority. |
 
 - **Account-bound enrollment (P6).** The account holder starts pairing on the native web surface with a fresh native session. That surface shows a short code, and the device presents it with its public key. The owner records the enrollment with the account and the chosen workspaces. Device credentials remain unable to approve effects or admit work, as today (`container.py:59-62`). A paired device can execute and stream; it cannot authorize.
-- **Revocation** is one owner command. It sets `revoked_at`, bumps `generation`, fences every open attempt on that worker as `stop_requested`, and refuses the next signed command. For P4–P6 it also starts cleanup verification (§9.5).
+- **Revocation** is one owner command. It sets `revoked_at`, bumps `generation`, fences every open attempt on that worker as `stop_requested`, and refuses every later signed command outside the restricted set above. For P4–P6 it also starts cleanup verification (§9.5).
 - **Model-blind authentication.** Worker keys, provider credentials and session cookies live in the worker supervisor or the session runtime. The model sees opaque handles, for example `browser_session:<id>`. A sign-in is a typed durable wait answered on the native surface, and the credential value never enters chat, prompts or logs (E23). Tool outputs that could carry a secret, such as page HTML containing a token, are filtered by the supervisor before they reach the harness.
 
 ### 9.3 Artifact transfer
 
-A worker uploads an artifact with a signed `artifact_put {attempt_id, fence, digest, size, media_type, source_refs}`. The owner checks the fence and the size limit, stores the bytes under custody, and links them to the attempt as `produced`. A mechanical check (schema, citation validation as in study review) adds `mechanically_checked`. A download link is short-lived and **rechecks the current grant when served**. A link never carries input authority (F19, R2 C3).
+A worker uploads an artifact with `artifact_put {attempt_id, fence, digest, size, media_type, source_refs}` inside the signed envelope of §9.2 (sequence, `issued_at`, generation). The owner checks the fence and the size limit, stores the bytes under custody, and links them to the attempt as `produced`. A mechanical check (schema, citation validation as in study review) adds `mechanically_checked`. A download link is short-lived and **rechecks the current grant when served**. A link never carries input authority (F19, R2 C3).
 
 ### 9.4 Watch, request takeover, verified human control, handback, stop, lost contact
 
@@ -1003,7 +1058,16 @@ stateDiagram-v2
 | `contact_lost` | none | none | none | unknown, treated as possibly running | "Contact lost at 14:02. Last screen shown is not live." |
 | `stop_not_confirmed`, `cleanup_required` | none | none | none | unknown | "Stop not confirmed" with remediation |
 
-"Verified human control" requires three things recorded on the server: the agent's input channel closed with stop confirmed, the controlling viewer authenticated with a native proof for the owning account (not a device credential, not a signed link), and a control interval row opened. A screenshot or a live stream proves none of these (R2 §3.2). Work done during a control interval is attributed to the human. Learning evidence from that interval counts as unaided only if the agent provably did not act, which the interval establishes (R2 C4).
+"Verified human control" requires three things recorded on the server: the agent's input channel closed with stop confirmed, the controlling viewer authenticated with a native proof for the owning account (not a device credential, not a signed link), and a control interval row opened. A screenshot or a live stream proves none of these (R2 §3.2). Work done during a control interval is attributed to the human. The control interval is **necessary but not sufficient** for unaided learning evidence: it establishes that the agent did not act (R2 C4), but a human controlling a browser still has the web and other references available. Evidence from an interval counts as unaided only if the attempt surface also meets the aid and reference-access rule of §5.4 (`aid = none_offered` and `reference_access = withheld`).
+
+**Enforcement point for input authority** [decision]. The **session host** enforces input authority, because only the host sees keyboard, pointer and terminal input; the owner records and authorizes it.
+
+| Rule | Specification |
+| --- | --- |
+| Human input | Accepted by the host only with an owner-issued control token: short-lived (60 s), bound to `(session, control_interval_id, viewer principal)`, renewed by the owner while the interval is open and the owner heartbeat is live. |
+| Agent input | Accepted only from an attempt holding the current fenced lease. |
+| Expiry | Both expire on host timers. On a missed owner heartbeat (3 × 5 s) the host **freezes all input**, human and agent, and reports `contact_lost` when contact returns. A human therefore cannot keep typing while the owner shows "no input authority", and the agent cannot resume. |
+| P6 local input | On a paired personal device, local keyboard or pointer input at the device closes the agent's input channel at once (the host fences the agent locally) and is reported to the owner as a control interval opened by the device, `opened_by = device_local`. The owner records it; it cannot refuse it, because the device holder already has physical control. |
 
 ### 9.5 Verified cleanup
 
@@ -1011,7 +1075,7 @@ A stop is complete when the supervisor reports a witness: process tree ended, th
 
 ### 9.6 Validation with isolated fixtures
 
-S6 qualifies P4 on Linux with a fixture origin server, a fixture browser image and synthetic accounts. The cases are: takeover with a concurrent agent step that must be refused, handback starting a fresh attempt, host kill during `owner_control` producing `contact_lost` then `cleanup_required`, revocation during `agent_control`, and download links refused after membership change. The Windows AppContainer worksheet (N8/N9) stays the reference fixture until then.
+S6 qualifies P4 on Linux with a fixture origin server, a fixture browser image and synthetic accounts. The cases are: takeover with a concurrent agent step that must be refused, handback starting a fresh attempt, host kill during `owner_control` producing `contact_lost` then `cleanup_required`, revocation during `agent_control`, download links refused after membership change, **owner heartbeat lost during `owner_control` (host freezes human and agent input within 15 s), an expired control token refused by the host, agent input with a stale fence refused by the host, and (P6) local device input closing the agent channel and appearing as a `device_local` control interval**. The Windows AppContainer worksheet (N8/N9) stays the reference fixture until then.
 
 ---
 
@@ -1098,8 +1162,8 @@ Today three meters are disjoint. `llm_calls` meters interactive Chat (`services/
 
 **Decision proposed: unify reporting and ceilings, not storage** (OD-17).
 
-- Every meter emits a common usage leg: `{payer_id, account_id, workspace_id, work_ref, attempt_ref, meter, unit, reserved, settled, certainty ∈ settled|held|unknown, at}`. A read model joins the legs for the usage panel and the operator report.
-- Ceilings are enforced by the owner that reserves, with atomic worst-case reservation (D10). S1 keeps the existing bound: at most 3 attempts × 2 stages × 3,072 reserved output tokens per review (`study_review_ledger.py:116-127`), reported beside chat usage. S2 moves the reservation to the payer ceiling when the domain folds.
+- Every meter emits a common usage leg: `{payer_id, account_id, workspace_id, work_ref, attempt_ref, meter, unit, reserved, settled, certainty ∈ reserved|settled|held, at}`. `reserved` means reserved and not yet settled; `held` means the attempt ended without a settlement, so the cost is unknown. The §13.4 sketch uses the same enum. A read model joins the legs for the usage panel and the operator report.
+- Ceilings are enforced by the owner that reserves, with atomic worst-case reservation (D10). **Today nothing bounds spend per review.** One claim cycle is at most 3 attempts × 2 stages × 3,072 reserved output tokens (`study_review_ledger.py:116-127`), but `action('retry')` resets `attempts` to 0 (`:1013-1018`) and `request_changes` adds a revision with fresh attempts; only three concurrently open reviews per member are limited (`_MAX_OPEN`, `:34`). A reviewer's probe made 12 claims in 4 retry cycles [synthetic-run, REVIEW-systems-correctness Probe A]. **S1 adds a bound** enforced inside `reserve_usage`'s transaction: a member's reserved output tokens over the trailing 24 h may not exceed 61,440 (20 stage reservations). A refused reservation finishes the attempt `failed/budget_exhausted`, retryable after the allowance renews (§7.5). The figure is a proposed default; the owner sets it under OD-17. S2 moves the reservation to the payer ceiling when the domain folds.
 - Attended chat usage is reported beside unattended usage but is not charged to agent ceilings until an owner decides otherwise. Mixing them would let a long tutoring session block a learner's scheduled review.
 - Money stays "pricing unavailable" until a price table has an owner. Tokens are shown as tokens.
 
@@ -1112,7 +1176,7 @@ There is no single "living thread". OpenDuet's README claims one, but its source
 ---
 ## 11. Domain 7: continuity, UI and accessibility
 
-### 11.1 Eight questions every work surface answers
+### 11.1 Nine questions every work surface answers
 
 | Question | Element | Source of truth |
 | --- | --- | --- |
@@ -1124,6 +1188,7 @@ There is no single "living thread". OpenDuet's README claims one, but its source
 | What needs a decision? | Inbox Decisions; the item's primary action | Blockers `owner_review`, `needs_decision`; pending approvals |
 | What is safely stopped? | "Stopping…", "Stop not confirmed", "Cancelled" | Control record and stop confirmation |
 | How do I reopen the same result? | A Continue entry and a stable link carrying the exact `revision` | Continue places; exact revision routes |
+| Under which permission, and what can it read? ("Who allowed this?") | The authority behind the item: "You started this" (adult), "Allowed by {guardian or institution} until {date}" (entitlement, S3), or "Your standing request of {date}" (D09 grant, S2); plus the data scope it may reach, for example "Reads: this workspace's Practice question 14. Sends nothing." and, for a specialist or session, the egress allow-list. For a student, the same line links to the learner's own controls to decline, pause or stop the work kind (§17.4). | Authority envelope, entitlement or grant row; the work kind's read scope and egress allow-list |
 
 Two stop controls stay distinct and are labelled differently (F24): "Stop reply" ends an attended chat turn (`app/service.py:518-541`), and "Cancel work item" or "Stop review" requests a stop on durable work. Stopping a reply never cancels work that the reply proposed.
 
@@ -1134,7 +1199,7 @@ Two stop controls stay distinct and are labelled differently (F24): "Stop reply"
 | Chat | Attended tutoring stays primary and unchanged. The Coworker panel proposes work through the draft handoff. | The Coworker "Scheduled task saved" notice is relabelled "Saved as a scheduled chat job (not a work item)", and the cron tool is not mounted for Coworker sends (OD-7) | Agent-initiated turns with an origin label (S2) |
 | Continue | Cross-device re-entry: at most three items, due checks first, cues hidden | A due check shows the notice state, "Saving to Practice…" while the native operation is pending, and "You practised this in Practice on …" when superseded | Standing-request results (S2) |
 | Study Suggestions | Optional offers with a why line and controls | No change | `learner_claim` suppression and the "also mark in Mastery" step (S2) |
-| Practice | Native item, grade and schedule | Practice history labels a check: "Check after guided review · no hints available · 12 h after review" | Teacher-assigned practice sets (S3) |
+| Practice | Native item, grade and schedule | The Practice question view's "Last review" caption labels a check: "Check after guided review · no hints in the check · 12 h after review" (objective) or "Self-rated check after guided review · 12 h after review" (prose). Practice analytics count check events as reviews; the operator summary separates them by origin. | Teacher-assigned practice sets (S3) |
 | Mastery | Native objectives, evidence, stage | No change | Linked retention checks shown as "retention check, not mastery" (S2) |
 | Reading | Sources and positions | No change | Assigned materials, withdrawal propagation (S3) |
 | Work (`/responsibilities`) | Work items, study reviews, guided review | Check view for native binding, the "Remind me in AVEN" toggle with window, outcome state | Executable parents, standing requests, specialist runs, session viewer |
@@ -1156,7 +1221,7 @@ Commands are HTTP with a client command ID. Reads are HTTP snapshots. Change fee
 
 ### 11.5 Stale actions, interrupted connectivity, saved decisions and temporary presence
 
-- **Stale actions.** Every command carries its expected version. A 409 refetches and explains: "This check was submitted on another device at 08:14." The stale control is replaced, not merely disabled.
+- **Stale actions.** Every command carries its expected version. A 409 refetches and explains: "This check was submitted on another device at 08:14." The stale control is replaced, not merely disabled; focus moves to the replacing message, and the polite live region announces it (FIRST_SLICE §2.5).
 - **Interrupted connectivity.** The client persists the command ID with the draft answer in `sessionStorage`, keyed by review and revision (F1). After reconnecting it first looks up the receipt (`GET /api/study-reviews/commands/{command_id}`) and shows "Check saved result" before it offers to resubmit. It never auto-resends.
 - **Availability.** A work item shows `available`, `unavailable` or `unknown` with the time of the last observation, never an animated "running" after freshness lapses (D02, R6 §4a-17).
 
@@ -1182,9 +1247,9 @@ Commands are HTTP with a client command ID. Reads are HTTP snapshots. Change fee
 | Confidence calibration | For native checks: the optional pre-submission confidence (one tap, skippable) against the server grade. For private checks: the self-assessment against nothing, so they are reported but not used for calibration. | Own | Aggregates |
 | Agency | Share of checks scheduled with a reminder; reminders stopped; offers opened natively instead of reviewed; undo and snooze use | Own | Aggregates |
 | Retention | Native check result for objectively gradable items, at a delay of at least 12 h after the review | Own | Aggregates |
-| Later unaided performance | The **next native Practice review** of the same entry after the check, recorded by the Practice owner without AVEN involvement. Transfer to new problems needs native objective items (S2). | Own | Aggregates, holdout comparison |
+| Next native review outcome | For each recorded check, the **first Practice event of the same entry with no `origin`** after the check, provided no study review of that entry was admitted between the check and that event. It is not called "unaided": the notebook exposes the reference at any time (§5.4). Reported in delay buckets (1–3 d, 3–7 d, 7–21 d after the check) and compared only with delay-matched native events of the S1-B arm and the holdout, descriptively. Transfer to new problems needs native objective items (S2). | Own | Aggregates, delay-matched cohorts |
 
-S1 can report these descriptively for a small adult pilot. It cannot support causal claims. The holdout phase gives a comparison group for the offer path only (`learning_offers.py:61-71`). Its results are reported with counts and intervals, never as percentages from fewer than 20 events.
+S1 can report these descriptively for a small adult pilot. It cannot support causal claims: the S1-B arm ("Open in Practice") is self-selected, and holdout outcomes arise at different delays. The holdout phase gives a comparison group for the offer path only (`learning_offers.py:61-71`). Results are reported with counts and intervals, never as percentages from fewer than 20 events. The next native review outcome is computed by the operator summary (FIRST_SLICE §9.3); the analysis plan for the comparison arms is named before G3.
 
 ### 12.2 Shadow measurement
 
@@ -1198,8 +1263,9 @@ Proposed defaults. The owner sets the final values under D-6.
 
 | Signal | Threshold | Action |
 | --- | --- | --- |
-| Duplicate native writes (more than one Practice event per `native_request_id`) | More than 0 | Stop the slice; integrity defect |
-| Any write after revocation or membership removal | More than 0 | Stop the slice |
+| Duplicate native writes (more than one Practice event per `native_request_id`), or a link `refused` while Practice holds an event under its key | More than 0 | Stop the slice; integrity defect |
+| Any write initiated after the revocation point (§1.3): a ledger write or a Practice write whose access check (`access_checked_at`) is later than the first observation of the removal, disabling, policy change or archive | More than 0 | Stop the slice |
+| Member's rolling 24 h reserved tokens at the ceiling (§10.5) | Any member, on 3 days in 7 | Operator review of retry patterns |
 | `wrong_topic` plus `dismiss` | Above 40 % of shown offers over 14 days, with at least 20 shown | Pause visible offers for that source kind; review signal rules |
 | Due notices acknowledged | Below 20 % over at least 20 notices | Treat reminders as distracting; default the toggle off |
 | Due checks submitted, of scheduled | Below 25 % over at least 20 | Re-examine the 12 h delay and the reminder copy before S2 |
@@ -1215,10 +1281,10 @@ Targets are stated as oracles that must hold on the fixture suite first (L2). Th
 | Re-entry | From any device, Continue shows the due check with no title, source or reference cue, and the exact revision opens (`test_continue_reopens_guided_progress_and_a_due_check_without_clues` extended) | Due check visible on next open from any device, 100 % |
 | Elapsed time | With a controlled clock, a notice becomes `available` within one poll (2 s) of `max(due_at, window_open)` | p95 lag under 10 s, measured |
 | Duplicate effects | Kill the process after tx1, after the Practice write and after tx2: exactly one Practice event and one `recorded` link in every case | 0 duplicates |
-| Stop | Cancel during a stage: `stopping`, then `cancelled` when the call ends, or `stop_not_confirmed` when the lease lapses first | Stop confirmed within 65 s plus one poll for 99 % |
-| Revocation | Remove the member during each phase: no ledger write and no native operation after the removal commit; reads return the generic 404 | 0 writes after revocation |
+| Stop | Cancel during a stage: `stopping`, then `cancelled` with basis `call_returned` when the call returns or `fenced_no_effect` when it times out; a provider timeout with no cancel ends `failed/provider_unavailable`, retryable, usage `held` | Stop confirmed within 65 s plus one poll for 99 % |
+| Revocation | For each of: member removed from the pilot file, account disabled, learning policy applied, workspace archived, workspace deleted, and during each phase (queued, drafting, scheduled, submitted): no ledger write and no Practice write initiated after the first poll or request that observes the change; queued items are fenced in that poll without an attempt row; reads return the generic 404 | 0 writes after the revocation point |
 | Cost | Reserved is at least settled for every leg; an attempt killed mid-call leaves `held`, never zero (`EffectsStore.restart` pattern) | Held usage reconciled or written off within 7 days |
-| Restore | Not supported until D14. Oracle: after a cold restore of both files from one cut, `verify_outcome_links()` flags every link whose Practice event is missing and re-sends nothing. | Gate for S2 |
+| Restore | Not supported until D14. Oracle: after a cold restore of both files from one cut, `verify_outcome_links()` flags every link whose Practice event is missing and every refused link whose event is present, re-sends nothing, and the erasure sweep re-runs before the loop claims (§12.7). | Gate for S2 |
 
 ### 12.5 Deployment profiles
 
@@ -1239,19 +1305,20 @@ Targets are stated as oracles that must hold on the fixture suite first (L2). Th
 
 ### 12.7 Rollback, backup and migrations
 
-- **Rollback.** S1 adds `native_check: true|false` to the study-review pilot profile. Turning it off makes new schedules use the private binding. Pending native operations are still reconciled, because a submitted answer is never abandoned mid-flight. Code rollback below schema v3 needs the pre-upgrade copy (§15.2).
-- **Backup.** D14 has not started (R6 §1a). Until it ships, the S1 operating rule is a cold copy of `study-reviews-v1.sqlite3` and the pilot members' `chat_history.db` taken together, with the process stopped, at pilot start, weekly and at pilot end. Restore replaces all of them from one cut and then runs `verify_outcome_links()`.
-- **Migrations.** S1 has three: study-review schema v2 to v3, additive and tested like v1 to v2; Practice `outcome_json` gains an optional `origin` object with no table change; and a new, empty entitlement store. The canonical responsibility ledger does not change in S1.
+- **Rollback.** S1 adds `native_check: true|false` to the study-review pilot profile. Turning it off makes new schedules use the private binding. Pending native operations are still reconciled, because a submitted answer is never abandoned mid-flight. Flags are the preferred rollback. Code rollback below schema v3 needs the pre-upgrade copy **and restore fencing** (§15.2).
+- **Restore fencing for code rollback** [decision]. A restored pre-v3 copy is older than the live state: a review the learner cancelled after the copy was taken is still `queued` in it, and the old code's `claim()` selects `queued` revisions (`study_review_ledger.py:677-688`), so it would call the model again on material the learner cancelled. Erasures and receipts made after the copy would also come back. Procedure: (1) stop the process; (2) set `enabled: false` in the pilot file, which the old code honours; (3) run `study_review_rollback_fence`, shipped with S1 code and able to read v3, which writes into the restored copy: every revision that is `queued`, `working` or `stopping` in the copy becomes `cancelled` with reason `rollback_fenced`, whatever v3 says; every review retired in v3 or absent from it (expired or erased) is retired in the copy with content scrubbed; every owner erased in v3 is erased from the copy; (4) only then start the old code, and (5) set `enabled: true`. Consequences, stated to the owner: reviews admitted after the upgrade are lost; offer-store `accepted` rows that point at them become dangling references, and opening them returns the generic "This review is unavailable." 404; Practice events written by S1 stay, labelled. OD-21 records the decision to upgrade in place.
+- **Backup.** D14 has not started (R6 §1a). Until it ships, the S1 operating rule is a cold copy of `study-reviews-v1.sqlite3` and the pilot members' `chat_history.db` taken together, with the process stopped, at pilot start, weekly and at pilot end. Restore replaces all of them from one cut, runs the erasure sweep against the current `users.json` before the loop claims, and then runs `verify_outcome_links()`. Copies and backups are retained as OD-5 states: the pre-upgrade copy for at most 30 days, cold backups for at most 35 days, and both are deleted early when the operator erases an account that appears in them.
+- **Migrations.** S1 has three: study-review schema v2 to v3, additive and tested like v1 to v2, run in place on first open by S1 code (OD-21); Practice `outcome_json` gains an optional `origin` object with no table change; and a new, empty entitlement store. The canonical responsibility ledger does not change in S1.
 
 ### 12.8 Phase gates tied to observed evidence
 
 | Gate | Opens | Evidence required |
 | --- | --- | --- |
-| G1 | S1 build | OD-1, OD-2, OD-3, OD-5, OD-6, OD-7 approved; FIRST_SLICE plan approved; baseline suites green (the R5 847 plus 622 set) |
-| G2 | S1 pilot | All S1 acceptance cases pass at L2 on Linux; one live provider run on a qualified Linux host with a real pilot member reaches `ready` (closes claims audit 6.2); rollback rehearsed |
+| G1 | S1 build | OD-1, OD-2, OD-3, OD-5, OD-6, OD-7, OD-17 (S1 ceiling value only), OD-21 and OD-22 approved; FIRST_SLICE plan approved (OD-20); baseline suites green (the R5 847 plus 622 set) |
+| G2 | S1 pilot | All S1 acceptance cases pass at L2 on Linux; one live provider run on a qualified Linux host with a real pilot member reaches `ready` (closes claims audit 6.2; the earlier `stop_not_confirmed` is plausibly the provider-timeout path of §7.5 [inference]); rollback with restore fencing rehearsed |
 | G3 | S2 build | S1 pilot: at least 30 native checks across at least 5 members (or the owner's D-6 numbers); zero integrity violations (§12.3); D14 minimum (cold backup and restore drill) done |
-| G4 | S3 (students and teachers) | OD-4 (D-5, D-13, D-14) and OD-10 approved; entitlement negative matrix passes; guardian revocation oracle passes; child-safety review of model profiles |
-| G5 | S4 (remote placement, specialists) | OD-15 approved; enrollment and revocation oracles; adapter conformance at L2; one L3 remote run |
+| G4 | S3 (students and teachers) | OD-4 (D-5, D-13, D-14) and OD-10 approved; entitlement negative matrix passes; guardian revocation oracle and consent-withdrawal disposition oracle pass; learner narrowing controls pass; scenario F denial cases for origin-bearing evidence pass; child-safety review of model profiles |
+| G5 | S4 (remote placement, specialists) | OD-15 approved (amends S2-D1 and S2-D2); enrollment and revocation oracles; restricted post-revocation command set; restart adoption of remote attempts; worker self-fence with skew margin; replayed `seq` and stale `issued_at` refused; wire-schema conformance; adapter conformance at L2; one L3 remote run |
 | G6 | S5 (real connectors) | OD-9 approved; per-adapter lookup qualified; outbox `unknown` path exercised |
 | G7 | S6 (browser, computer, takeover) | Linux P4 fixture qualification (§9.6); cleanup witness oracle; control-interval oracle |
 
@@ -1278,8 +1345,8 @@ stateDiagram-v2
   check_scheduled --> check_due: clock (notice per learner window)
   check_due --> native_recorded: Practice owner grades and records
   check_due --> private_checked: private binding, self-assessment
-  native_recorded --> later_native_review: Practice scheduler, no AVEN involvement
-  later_native_review --> measured: outcome link joins both
+  native_recorded --> next_native_review: first origin-free Practice event of the entry, no review admitted in between
+  next_native_review --> measured: outcome link joins both
   native_practice --> measured: holdout and open paths measured the same way
   offer_closed --> [*]
   offer_suppressed --> [*]
@@ -1325,21 +1392,35 @@ Legend: **O** creates, edits and deletes; **R** reads; **P** proposes, and the o
 
 | Record class | Student (minor, learning policy) | Independent learner (adult) | Teacher | Guardian | Institution admin |
 | --- | --- | --- | --- | --- | --- |
-| Private learner evidence: Mastery, Practice, Reading positions | O (native surfaces only) | O | — → R for permitted fields of rostered students, read-time roster check (S3) | — → R summary when the `view_reports` permission is granted (S3) | — → R aggregates only (S3) |
-| Private learner work: offers, study reviews, guided progress, outcome links | — → O behind an entitlement (S3) | O | — | — → R status: what is enabled and when it last ran (S3) | — |
+| Private learner evidence on **teacher-assigned items** (S3): Mastery objectives and Practice sets the teacher assigned | O (native surfaces only) | O | — → R the OD-10 field list, computed **only from origin-free events**, read-time roster check (S3) | — → R the guardian report (definition below) when `view_reports` is granted (S3) | — → R aggregates only, cells under 5 suppressed (S3) |
+| Private learner evidence on the learner's **own** items: notebook entries, own Mastery paths, Reading positions | O (native surfaces only) | O | — (only an explicit learner share, an exact action) | — (only an explicit learner share) | — |
+| Origin-bearing Practice events (guided checks) and their scheduling effects | O | O | — | — | — |
+| Private learner work: offers, study reviews, guided progress, outcome links | — → O behind an entitlement (S3) | O | — | — → R status only: which work kinds are enabled, granted by whom, until when, and when one last ran (S3) | — |
 | Learner-derived summaries: journal, memory, course notes | O by model today → P to the D11 owner (OD-11) | O, with a correction route (S3) | — | — | — |
-| Learner profile and accommodations | R own; edit per policy | O | — → R accommodations relevant to class work (S3) | O guardian-set fields | O institution-set fields |
+| Learner profile (non-sensitive: reading level, explanation style) | R own; edit per policy | O | — → R fields relevant to class work (S3) | O guardian-set fields | O institution-set fields |
+| Accommodations (health- or disability-adjacent) | R own | O | — (share-only: the learner, or for a minor the guardian, shares named items with a named class) | O guardian-set items | O institution-set items, visible to the institution's designated staff only |
 | Teacher work: drafts, worksheets, prep notes | — | — | O in the teacher's workspace | — | — → R per institution policy |
 | Shared classroom resources: shared worksheets, assigned materials | R as assigned | R if enrolled | O, share with **A** | R for their learner | O policy |
 | Class rosters and assignments (institution-managed) | R own membership | R own membership | O within own classes (S3) | R own learner's | O |
-| Policies, entitlements, consent records | R what applies to self | R | — | O issue and revoke for own learner | O |
-| Work records: receipts, attempts, usage | R own | R own | R own teacher work | — | R aggregates and audit |
+| Policies, entitlements, consent records | R what applies to self; narrow own entitlements (decline, pause, stop) | R | — | O issue and revoke for own learner | O |
+| Work records: receipts, attempts, usage | R own | R own | R own teacher work | — | R aggregates (cells under 5 suppressed) and audit |
+| Live session watch (S6) | Watch own sessions | Watch own sessions | — (never by default; only a session the learner or guardian explicitly shares, for its duration) | — (same) | — |
 
-Two rules apply to every cell. Access is re-resolved at read time from current native records; cached projections and signed links never carry authority (R2 C3). And private learner work never becomes visible to a teacher by being moved: it is *shared* only through an explicit exact action whose audience and principal are recorded (§10.2).
+Three rules apply to every cell. Access is re-resolved at read time from current native records; cached projections and signed links never carry authority (R2 C3). Private learner work never becomes visible to a teacher or guardian by being moved: it is *shared* only through an explicit exact action whose audience and principal are recorded (§10.2). And origin-bearing Practice events are learner-private work, not settled assessment (§5.2): S1 writes private guided-check results into the learner's own notebook entries, and no S3 teacher or guardian projection may read those events or a due count derived from them. A teacher sees, for teacher-assigned items only, origin-free results and the teacher's own assigned due dates, not the Practice scheduler's due state.
+
+**Guardian report** (one definition for §5.6, §17.4 and FIRST_SLICE §12.4). It lists work kinds enabled for the learner, who granted each and until when, the learner's own narrowing (declined, paused, stopped), and when each last ran. It contains no learner content and no evidence: no answers, grades, ratings or items. The `view_reports` row above extends it only to OD-10's field list on teacher-assigned items.
+
+**Age, consent and record-class rule (S3)** [decision, owner-confirmed under OD-4 and OD-10]. Each cell above that grants a non-owner read carries its consent provenance, by age band:
+
+| Learner age | Teacher read of assigned-item fields | Guardian report | Accommodations shared to a class | Institution aggregates |
+| --- | --- | --- | --- | --- |
+| 6–15 (learning policy) | Institution consent record naming the class and field list | Guardian link with `view_reports` | Guardian share only | Institution consent record; cells under 5 suppressed |
+| 16–17, or unknown age | As 6–15 until D-13 is decided (OD-4) | As 6–15 for audiences beyond self | Learner or guardian share | As 6–15 |
+| Adult (attested) | The learner's own enrolment consent for that class | None unless the adult creates one | Learner share only | Learner's enrolment consent; cells under 5 suppressed |
 
 ### 13.4 Work, attempt, receipt and outcome schema sketch
 
-**S1: study-review ledger, schema v3** (`deeptutor/services/responsibility/study_review_ledger.py`, the only module allowed `sqlite3` in that package besides `ledger.py`, per `scripts/check_architecture.py:258-266`). The guidance table is rebuilt in one transaction, because SQLite cannot alter a CHECK constraint.
+**S1: study-review ledger, schema v3** (`deeptutor/services/responsibility/study_review_ledger.py`, the only module allowed `sqlite3` in that package besides `ledger.py`, per `scripts/check_architecture.py:258-266`). The guidance table is rebuilt in one transaction, because SQLite cannot alter a CHECK constraint. This is a sketch; [FIRST_SLICE.md §5.1](./FIRST_SLICE.md) is the authoritative DDL and adds the columns listed in its Q17.
 
 ```sql
 -- rebuilt study_review_guidance (v3)
@@ -1365,16 +1446,21 @@ CREATE TABLE study_review_check_outcomes (
   id TEXT NOT NULL, revision INTEGER NOT NULL,
   owner_id TEXT NOT NULL, workspace_id TEXT NOT NULL,
   native_owner TEXT NOT NULL CHECK(native_owner = 'practice'),
-  native_request_id TEXT NOT NULL UNIQUE,     -- uuid5(review:revision:check:guidance_version)
-  entry_id INTEGER NOT NULL, entry_version INTEGER NOT NULL,
+  native_request_id TEXT NOT NULL UNIQUE,     -- uuid5(review:revision:check:guidance_version_at_tx1)
+  entry_id INTEGER NOT NULL,
+  entry_version INTEGER NOT NULL,             -- Practice version read at tx1, audit only; never passed to Practice (§5.3)
   state TEXT NOT NULL CHECK(state IN ('pending','recorded','refused')),
   refusal TEXT CHECK(refusal IN ('native_conflict','native_source_unavailable','access_lost')),
-  pending_answer TEXT,                        -- held only while pending, then scrubbed
+  pending_answer TEXT,                        -- frozen at tx1, held only while pending, then scrubbed
+  origin_json TEXT NOT NULL,                  -- the complete origin record, frozen at tx1; replays rebuild the payload from it
   confidence INTEGER CHECK(confidence BETWEEN 1 AND 4),
   rating TEXT NOT NULL CHECK(rating IN ('again','hard','good','easy')),  -- requested while pending; Practice's recorded rating after
   correct INTEGER CHECK(correct IN (0,1)),    -- set from Practice's re-check; NULL for self-reported prose items
-  aid TEXT NOT NULL DEFAULT 'none' CHECK(aid = 'none'),
+  aid TEXT NOT NULL DEFAULT 'none_offered' CHECK(aid = 'none_offered'),            -- what the check view offered
+  reference_access TEXT NOT NULL DEFAULT 'retrievable' CHECK(reference_access = 'retrievable'),  -- §5.4
   exposure TEXT NOT NULL DEFAULT 'reviewed_reference',
+  access_checked_at REAL,                     -- time of the access recheck immediately before the Practice write
+  late INTEGER NOT NULL DEFAULT 0 CHECK(late IN (0,1)),  -- recorded after a refusal path found the event (read_event)
   delay_seconds REAL NOT NULL CHECK(delay_seconds >= 43200),
   preceded_by_native INTEGER NOT NULL DEFAULT 0 CHECK(preceded_by_native IN (0,1)),
   offer_id TEXT, offer_version INTEGER, signal_revision TEXT,  -- copied from the pin before retirement scrubs it
@@ -1393,20 +1479,21 @@ CREATE TABLE study_review_notices (
   owner_id TEXT NOT NULL, workspace_id TEXT NOT NULL,
   due_at REAL NOT NULL, window_json TEXT NOT NULL,
   state TEXT NOT NULL CHECK(state IN ('pending','deferred','available','acknowledged','suppressed')),
-  reason TEXT CHECK(reason IN ('quiet','cap','stale','superseded_by_native','access_lost','opt_in_off','expired')),
+  reason TEXT CHECK(reason IN ('quiet','cap','stale','superseded_by_native','superseded_by_revision','access_lost','opt_in_off','expired')),
   available_at REAL, available_day TEXT, acknowledged_at REAL,
   UNIQUE(id, revision, kind),
-  CHECK((state IN ('available','acknowledged')) = (available_at IS NOT NULL AND available_day IS NOT NULL)),
+  CHECK((state IN ('available','acknowledged')) = (available_at IS NOT NULL AND available_day IS NOT NULL)
+        OR (state = 'suppressed' AND available_at IS NOT NULL AND available_day IS NOT NULL)),  -- a released notice keeps its day; a cap-suppressed one never has one
   CHECK((state = 'acknowledged') = (acknowledged_at IS NOT NULL)),
   CHECK((state IN ('deferred','suppressed')) = (reason IS NOT NULL))
 ) STRICT;
--- at most one notice made available per account per local day
-CREATE UNIQUE INDEX study_review_notice_daily ON study_review_notices(owner_id, available_day)
+-- at most one notice made available per account per workspace per local day
+CREATE UNIQUE INDEX study_review_notice_daily ON study_review_notices(owner_id, workspace_id, available_day)
   WHERE available_day IS NOT NULL;
 
 ALTER TABLE study_review_attempts ADD COLUMN owner_incarnation INTEGER;
 ALTER TABLE study_review_attempts ADD COLUMN close_basis TEXT
-  CHECK(close_basis IN ('finished','lease_expired','owner_restart','fenced','stopped'));
+  CHECK(close_basis IN ('finished','lease_expired','owner_restart','fenced','stopped','fenced_no_effect'));
 ```
 
 `retire_expired` keeps its current behavior for content and also deletes notices of retired reviews. It leaves `study_review_check_outcomes` rows in place until `retain_until` (proposed 180 days, OD-5), because they hold identifiers and grades only. The offer and signal identifiers are copied into the outcome row at check time, since retirement blanks the pin (`study_review_ledger.py:892-895`).
@@ -1421,7 +1508,9 @@ ALTER responsibilities ADD execution_policy TEXT NOT NULL DEFAULT 'tracking_only
 ALTER responsibilities ADD origin TEXT NOT NULL DEFAULT 'learner'
   CHECK(origin IN ('learner','offer','standing_request','teacher'));
 ALTER responsibilities ADD origin_ref TEXT;     -- offer id and version, or occurrence id
--- blocker CHECK widened from 'execution_unavailable' to also allow 'owner_review','needs_decision','access_changed','source_withdrawn'
+-- blocker values widened in lifecycle.py (:157, :271) and models.py (:209, :356) from 'execution_unavailable' to also allow
+-- 'owner_review','needs_decision','access_changed','source_withdrawn'; optionally a new
+-- CHECK(blocker IS NULL OR blocker IN (...)) at the new schema level, since responsibilities.blocker is unconstrained TEXT today (ledger.py:266)
 
 CREATE TABLE work_assignments (
   account_id, workspace_id, responsibility_id, assignment_id,
@@ -1461,8 +1550,9 @@ CREATE TABLE native_operations (
   account_id, workspace_id, responsibility_id, attempt_id,
   target_owner TEXT NOT NULL CHECK(target_owner IN ('practice','mastery','notebook','classroom')),
   target_key TEXT NOT NULL, payload_digest TEXT NOT NULL,
-  state TEXT NOT NULL CHECK(state IN ('pending','recorded','refused')),
-  UNIQUE(target_owner, target_key, payload_digest)
+  state TEXT NOT NULL CHECK(state IN ('pending','recorded','refused'))
+  -- no UNIQUE(target_owner, target_key, payload_digest): two legitimate operations can carry an
+  -- identical payload (two checks of one entry with the same answer); operation_id is the identity
 ) STRICT;
 
 CREATE TABLE usage_legs (
@@ -1487,8 +1577,8 @@ Fencing rule for every attempt write, enforced in the owner and verified by the 
 | --- | --- | --- | --- |
 | **An old client is still open** (a second tab or device shows a check that was submitted elsewhere) | The stale tab's `POST /guided` carries an old `version`. The ledger returns 409 unless the request exactly repeats the last accepted command, which returns the current projection (`study_review_ledger.py:595-600`). | "This check was submitted on another device at 08:14", with the recorded result. No second Practice event. | Extend `test_study_review_guidance.py` with a two-client case; vitest for the 409 copy |
 | **The worker restarts** (API process restart during drafting, or between the check's ledger write and the Practice write) | New incarnation closes old attempts (`owner_restart`), usage `held`. A drafting revision is re-claimed; a revision with a draft resumes at `verifying`. Pending native operations are re-issued with the same `native_request_id`. Notices are recomputed. | Review: "Preparing… (restarted)". Check: "Saving to Practice…" then "Recorded". | Crash-point oracle (§12.4); SD-1 and SD-2 |
-| **The learner moves workspace** (opens AVEN in another workspace) | Nothing moves. Every record is keyed by `(account, workspace)`. Continue in the other workspace does not list the check. | The check appears only in its own workspace. Inbox shows "1 due check in Workspace A", with a link that switches workspace. | `test_continue` workspace isolation case (new) |
-| **The learner loses access** (pilot membership removed, account disabled, workspace archived) | `fence_ineligible` blocks queued and working reviews within one poll. Notices become `suppressed/access_lost`. Check routes return the generic 404. A pending native operation is refused `access_lost`; nothing is written to Practice. Outcome links already recorded stay as identifiers. | The item disappears from Continue and Inbox. An archived workspace stays readable where the platform allows reads, with no actions. | Revocation oracle (§12.4); existing `fence_ineligible` tests |
+| **The learner moves workspace** (opens AVEN in another workspace) | Nothing moves. Every record is keyed by `(account, workspace)`. Continue and the Inbox in the other workspace do not list the check, and its notice counts only against its own workspace's daily allowance (§6.4). No cross-workspace hint is shown in S1: pilot membership is per workspace, so a request in the other workspace may have no actor that could read it (FIRST_SLICE Q11). | The check appears only in its own workspace, where it is listed first in Continue on return. | `test_continue` workspace isolation case (new); AC-7 per-workspace cap |
+| **The learner loses access** (pilot membership removed, account disabled, learning policy applied, workspace archived or deleted) | Each 2 s poll rechecks `current_account` for every listed member. The first poll that observes a definite denial (or the membership removal) is the revocation point: in that poll `fence_ineligible` blocks queued and working reviews **without inserting an attempt row**, notices become `suppressed/access_lost`, and pending native operations are resolved (recorded if `read_event` finds the event, otherwise refused `access_lost` with nothing written to Practice). Every request rechecks access, and the Practice write rechecks it in the same worker thread immediately before `PracticeStore.review`. Check routes return the generic 404. Outcome links already recorded stay as identifiers. **Before S1**, only pilot-file removal is fenced this way; the other changes are caught only when a claimed attempt reaches its first access recheck (§6.6). | The item disappears from Continue and Inbox. An archived workspace stays readable where the platform allows reads, with no actions. | Revocation oracle for every cause (§12.4); AC-8 |
 | **A teacher edits an assignment** | S1: there are no teacher assignments (R4 §7), so this cannot occur. Target (S3): the assignment has versions. Open work keeps the version it pinned and shows "Assignment changed on Tue (v4)". New work uses the new version. A withdrawn material withdraws dependent pins at read time. | S3: a banner on affected items, with "Open the new version". | S3 acceptance |
 | **A notification becomes stale** (the check was done elsewhere, the source changed, the learner practised natively, or the review expired) | The notice moves to `suppressed` with `stale`, `superseded_by_native` or `expired`, and the Inbox count drops. If a stale notice link is opened, the server re-projects the current state. | "This check is no longer due" or "You practised this in Practice on Tue 09:12. You can still take the check." No action is shown on a withdrawn item. | Notice state tests; Continue projection tests |
 | **The host vanishes during takeover** | S1: computer work and takeover are not available on the product server (Windows fixture only). Target (S6): the heartbeat lapses, the session moves to `contact_lost` with no input authority for anyone, the last frame is labelled "not live", the agent does not resume, and the session needs a cleanup witness before any new attempt (§9.4–§9.5). | S6: "Contact lost at 14:02. Nothing is running that you control. Stop or wait for the computer to reconnect." | S6 fixture case (§9.6) |
@@ -1509,9 +1599,9 @@ Fencing rule for every attempt write, enforced in the owner and verified by the 
 | --- | --- | --- | --- |
 | Existing turns and sessions | Untouched | Untouched. Turn IDs are recorded only as provenance. | n/a |
 | Memory (L1–L3, journal, course notes, partner memory) | Untouched; repairs M-1, M-2 and M-4 are code changes behind a re-consolidation the user starts | S3: learning-policy accounts' `write_memory` and `learning_update` become proposals (OD-11). Existing content is labelled "written by AVEN" and stays editable. | Revert the code; content is unchanged |
-| Legacy cron jobs | The cron tool is no longer mounted for Coworker sends or learning-policy accounts (OD-7). Existing jobs keep running. The rearm repair ships with a regression test. | S2: "Convert to a standing request" for adult chat jobs, as an explicit user action that creates the request and then cancels the job through the repaired cancel | Re-mount the tool by setting; jobs were never deleted |
+| Legacy cron jobs | The cron tool is no longer mounted for Coworker sends or learning-policy accounts (OD-7). Existing adult jobs keep running. **Jobs whose owner currently has a learning policy or the learner preset are skipped** by the cron executor (status `skipped`, error `learning_policy`), because cron chat jobs build `UnifiedContext` directly and bypass `apply_learning_policy` and model grants (`services/cron/executor.py:133-165`; BR-E3). They are inventoried, not deleted. The rearm repair ships with a regression test. | S2: "Convert to a standing request" for adult chat jobs, as an explicit user action that creates the request and then cancels the job through the repaired cancel | Re-mount the tool by setting; jobs were never deleted |
 | Partners | Untouched | Repairs to actor attribution and the owner key (§15.3) | Revert code |
-| Study reviews | Schema v2 to v3 when `native_check` is first enabled. The upgrade writes a pre-upgrade copy next to the file. In-flight scheduled checks keep the `private` binding; only new schedules can bind to Practice. | S2 fold: an in-place upgrade copies reviews into the canonical ledger's new level under D14 backup fencing. The old file is kept read-only for one retention period (30 days), then retired. | S1: disable the flag (preferred) or restore the pre-upgrade copy, which loses outcome links but not Practice events. S2: the fold's restore cut. |
+| Study reviews | Schema v2 to v3 in place on the first open by S1 code, independent of `native_check`, because lease renewal and restart closure need v3 columns (FIRST_SLICE Q2; OD-21). The upgrade writes a pre-upgrade copy next to the file. Existing guidance keeps the `private` binding; the binding is fixed when a guidance row is created (FIRST_SLICE Q3). | S2 fold: an in-place upgrade copies reviews into the canonical ledger's new level under D14 backup fencing. The old file is kept read-only for one retention period (30 days), then retired. | S1: disable the flag (preferred) or restore the pre-upgrade copy through the restore-fencing procedure of §12.7, which loses reviews and outcome links made since the upgrade but not Practice events. S2: the fold's restore cut. |
 | Study Suggestions | Untouched | S2: the evaluator runs under the leader; `learner_claim` suppression added | Revert code |
 | User data in native owners | Practice `outcome_json` may carry `origin` | Mastery linked evidence with source `study_review` (S2, OD-18) | Records stay; labels stay |
 
@@ -1521,8 +1611,8 @@ Fencing rule for every attempt write, enforced in the owner and verified by the 
 | --- | --- | --- |
 | Cron re-arms a job cancelled during its run (`cron/service.py:274-286, 395-399`) | **Repair**: write the post-run state only if the row still exists at the revision read before the run (conditional update, not upsert) | A cancel-during-run regression test (none exists today, R8 §5) and the R3 V4 synthetic probe both pass |
 | Cron writes run state after the run, so a crash repeats the job | **Repair** for adult chat cron in S2 (occurrence row `UNIQUE(job_id, slot)` written before the run); **retire** for learner reminders in favour of standing requests | A kill-during-run test shows one run per slot |
-| Cron tool mounted in Coworker sends and for learning-policy accounts | **Retire** in those contexts in S1 (OD-7) | Tool-composition tests for both contexts; the Coworker notice relabelled |
-| Cron chat jobs bypass model grants, tool whitelist, learning policy and workspace (`cron/executor.py:123-196`) | **Repair** in S2: run through `TurnApplicationService` with the stored owner and workspace | Grant and whitelist tests on cron-originated turns |
+| Cron tool mounted in Coworker sends and for learning-policy accounts | **Retire** in those contexts in S1 (OD-7), enforced in `compose_enabled_tools` | Tool-composition tests for both contexts and for the loop and question pipelines; the Coworker notice relabelled |
+| Cron chat jobs bypass model grants, tool whitelist, learning policy and workspace (`cron/executor.py:123-196`) | **S1**: skip jobs whose owner has a learning policy or the learner preset (child safety). **Repair** in S2 for adults: run through `TurnApplicationService` with the stored owner and workspace | S1: an executor test with a learning-policy owner shows `skipped/learning_policy` and no turn; S2: grant and whitelist tests on cron-originated turns |
 | Partner-wide cron owner key; scheduled Partner replay without an actor (R5 §2c) | **Repair** in S2: key by partner and linked actor; refuse unresolved senders (R1 C3) | The `partner_key` synthetic probe shows the second user cannot list or cancel the first user's job |
 | Partner lazy start uses a process-local lock | **Keep** under T1a, document it; repair with leader routing only if T2 is ever qualified | n/a |
 | `ask_user` parks a process-local coroutine | **Keep** for attended chat; **adapter**: unattended work uses a durable waiting blocker | n/a |
@@ -1531,7 +1621,10 @@ Fencing rule for every attempt write, enforced in the owner and verified by the 
 | Study-review ledger in DELETE journal mode (R6 M1) | **Repair** in S1: WAL with `synchronous=FULL` (OD-1) | The journal-mode probe reports `wal`; the 225-test study suite passes |
 | Study-review lease never renewed (R5 G4) | **Repair** in S1 | Long-stage fixture: no second claim while the first is alive |
 | In-process study-review executor outside D05 | **Adapter**: the owner-hosted executor tier (OD-2) | Owner receipt |
-| Private check: ungraded, not unaided, no notice | **Repair** in S1 | S1 acceptance cases |
+| Private check: ungraded, not unaided, no notice | **Repair** in S1: graded by Practice (or self-assessed) and noticed. It is **not** made unaided; the record says `reference_access = retrievable` (§5.4) | S1 acceptance cases |
+| A provider timeout or exception fences the revision to `stop_not_confirmed`, which no action leaves (`app/study_review.py:507-513`) | **Repair** in S1: `failed/provider_unavailable`, retryable, usage held, basis `fenced_no_effect` (OD-2) | Provider-timeout acceptance case; legacy `stop_not_confirmed` rows become retryable once expired |
+| Spend per review is unbounded through `retry` and `request_changes` (§10.5) | **Repair** in S1: member rolling 24 h reserved-token ceiling | Ceiling acceptance case |
+| A second process can run the study-review loop on the same store | **Repair** in S1: `study-reviews.lock` | Two-service acceptance case |
 | Offers run in every worker | **Repair** in S2: leader-gated evaluation | Multi-process test: one evaluation per member per interval |
 | Two unreconciled "I know this" claims | **Adapter** in S2: read-time reconciliation (§5.2) | Offer tests with an override present |
 | Memory seen-set ignores later corrections (R8 M-1) | **Repair**: select by entity fingerprint | The R8 synthetic probe yields one LLM call and the correction |
@@ -1548,26 +1641,29 @@ Each decision follows the S2/S3 receipt style: the question, the recommended opt
 
 | ID | Owner | Question | Recommended | Alternative | Consequence of the recommendation | Evidence needed | Gate |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OD-1 | Platform | What is the study-review ledger's status beside the D03/D10 canonical database (R6 M1)? | Declare it a closed domain (the retained D03/D10 alternative) for S1, switch it to WAL with `synchronous=FULL`, and fold it into the canonical ledger in S2 | Fold now, at a new canonical level | S1 ships without in-place upgrade or D14. One more release runs two SQLite authorities. | Journal-mode probe; study suite green; S2 fold plan | G1 |
-| OD-2 | Platform, security | Amend D05: is an owner-hosted, model-only executor tier allowed beside separately provisioned workers (R6 M3)? | Yes, for work kinds whose adapter has no tools and no egress other than the pinned model provider. Everything else uses separate workers. | Move study review to a separate worker | Model work shares the API process's failure domain, and a slow provider call cannot block the owner thread, because the executor is an asyncio task | Adapter conformance shows no tools and no storage access; lease renewal and restart closure tests | G1 |
-| OD-3 | Product, learning | May a guided check for a Practice-sourced review record through the Practice owner with origin, aid and exposure? R6 §4a-16 keeps assisted and independent evidence apart; this writes an unaided, exposure-labelled attempt and nothing to Mastery. | Yes, in S1, Practice only | Keep the check private and add only a self-assessment | Practice scheduling responds to the check. The learner sees the event, labelled, in Practice history. | Duplicate-write oracle; label review; holdout comparison plan | G1 |
-| OD-4 | Privacy, child safety (D-5, D-13, D-14) | Is there a learner route to durable work, and who grants it? | An entitlement per work kind, issued by a guardian or institution admin with a consent record. Unknown age is treated as a minor. Ages 16–17 are treated as minors for any audience beyond self. | Keep the blanket exclusion | Students can use guided review and native checks only after a consented grant | §17.4 negative matrix, revocation oracle, child-safety review of the model profile | G4 |
-| OD-5 | Privacy (D12) | How long do outcome links live? | 180 days, holding identifiers and grades only, deleted on account erasure | Delete them with the review (at most 30 days) | Retention can be measured across a term | Record-class entry; erasure test | G1 |
-| OD-6 | Product, privacy | May AVEN make a due check visible as an in-app notice? | Yes: explicit per-check opt-in, a window defaulting to 08:00–21:00 local, at most one a day, in-app only | No notices (status quo) | Learners who opt in are told on next open from any device | Shadow notice counts; acknowledgment rate threshold (§12.3) | G1 |
-| OD-7 | Product, platform | Should the model-callable cron tool stay mounted for Coworker sends and learning-policy accounts (R6 M9)? | Unmount it in both contexts, repair the re-arm defect, and relabel the Coworker notice | Keep it and relabel only | Panel users cannot create chat schedules; main Chat for adults keeps them | Inventory of existing Coworker-created jobs before the switch | G1 |
+| OD-1 | Platform | What is the study-review ledger's status beside the D03/D10 canonical database (R6 M1)? | Declare it a closed domain (the retained D03/D10 alternative) for S1, switch it to WAL with `synchronous=FULL`, upgrade it in place to v3 with a pre-upgrade copy and restore fencing (OD-21), and fold it into the canonical ledger in S2 | Fold now, at a new canonical level | S1 runs an in-place v2 → v3 upgrade of this authoritative store on first open, without D14; its code rollback depends on the restore-fencing procedure (§12.7). One more release runs two SQLite authorities. | Journal-mode probe; study suite green; migration and restore-fencing tests (FIRST_SLICE AC-21, AC-49); S2 fold plan | G1 |
+| OD-2 | Platform, security | Amend D05: is an owner-hosted, model-only executor tier allowed beside separately provisioned workers (R6 M3)? And for such work kinds, is stop confirmed by the fence (basis `fenced_no_effect`) when the provider call times out, raises or dies with the process? | Yes to both, for work kinds whose adapter has no tools and no egress other than the pinned model provider; every write of the attempt is fenced, and the orphaned call's cost stays `held`. Everything else uses separate workers and S2-D3 stop evidence. | Move study review to a separate worker; keep `stop_not_confirmed` for timeouts | Model work shares the API process's failure domain, and a slow provider call cannot block the owner thread, because the executor is an asyncio task. A timeout becomes retryable instead of a dead end (§7.5, §7.6). | Adapter conformance shows no tools and no storage access; lease renewal, restart closure and provider-timeout tests | G1 |
+| OD-3 | Product, learning | May a guided check for a Practice-sourced review record through the Practice owner with origin, aid, reference access and exposure? R6 §4a-16 keeps assisted and independent evidence apart. The check view offers no hint or reference, but the reference stays retrievable from the review result, its download and the question notebook, so the event is recorded `aid = none_offered`, `reference_access = retrievable`, `exposure = reviewed_reference`, classified `activity` (delayed retrieval after review), never independent; nothing is written to Mastery. | Yes, in S1, Practice only, with the origin-keyed category rule (§5.2) | Keep the check private and add only a self-assessment; or also hide the reference passages from the result page and download while the check is scheduled (not chosen for S1: the notebook still returns `correct_answer`, so the reference remains retrievable) | Practice scheduling responds to the check. The learner sees the event, labelled "no hints in the check", in the Practice question view. Practice analytics count it as a review. In S3 these events stay learner-private: no teacher or guardian projection reads them or a due count derived from them (§13.3). | Duplicate-write oracle; label review; holdout comparison plan | G1 |
+| OD-4 | Privacy, child safety (D-5, D-13, D-14) | Is there a learner route to durable work, and who grants it? Sub-questions: (a) the age source and band for ages 16–17 and unknown age, which no learning policy carries (`multi_user/grants.py:24`); (b) the consent source per grantor role and the conflict rule; (c) data disposition on consent withdrawal. | An entitlement per work kind, issued by a guardian or institution admin with a consent record, under the rules of §5.6: age band from the learning policy only; grantor authority re-checked at use; guardian refusal overrides an institution grant; the learner may decline, pause or stop; on withdrawal, learner-private work and outcome links are deleted and Practice events stay labelled. Unknown age is treated as a minor on the student route. Ages 16–17 are treated as minors for any audience beyond self. | Keep the blanket exclusion | Students can use guided review and native checks only after a consented grant | §17.4 negative matrix, revocation and withdrawal oracles, child-safety review of the model profile | G4 |
+| OD-5 | Privacy (D12) | How long do outcome links, the pre-upgrade copy and cold backups live, and how are logs pseudonymized? | Outcome links 180 days, holding identifiers and grades only, deleted on account erasure and on consent withdrawal. Pre-upgrade copy at most 30 days; cold backups at most 35 days; erasure re-runs after any restore. `owner_hash` in logs is a keyed HMAC-SHA-256 with a per-install key, not an unkeyed hash of a low-entropy ID. | Delete links with the review (at most 30 days) | Retention can be measured across a term. An erased account can reappear only in a copy or backup within its window, and the post-restore sweep removes it again. | Record-class entry; erasure test; post-restore erasure test | G1 |
+| OD-6 | Product, privacy | May AVEN make a due check visible as an in-app notice? | Yes: explicit per-check opt-in, a per-check window defaulting to 08:00–21:00 local, at most one a day per account per workspace, in-app only | No notices (status quo) | Learners who opt in are told on next open from any device, in the check's workspace | Shadow notice counts; acknowledgment rate threshold (§12.3) | G1 |
+| OD-7 | Product, platform, child safety | Should the model-callable cron tool stay mounted for Coworker sends and learning-policy accounts (R6 M9), and may existing cron jobs of learning-policy accounts keep running? | Unmount it in both contexts inside `compose_enabled_tools`, skip existing jobs of learning-policy and learner-preset owners (not deleted), repair the re-arm defect, and relabel the Coworker notice | Keep it and relabel only | Panel users cannot create chat schedules; main Chat for adults keeps them; minors have no ungoverned scheduled model path | Inventory of existing Coworker-created jobs and of jobs owned by learning-policy or learner-preset accounts before the switch | G1 |
 | OD-8 | Platform | Inject a product occurrence clock so N6 can run outside the evaluation harness? | Yes in S2: wall clock for slots, monotonic timer for leases | Keep N6 fixture-only | Standing requests become possible | DST, restart and grace oracles | G3 |
 | OD-9 | Product, privacy, security (D-8) | How do off-platform reminders coexist with S4-D2 (exact approval for every send, no standing mutation)? | A distinct `notice.deliver_self` operation to a verified self channel, under a D09 standing grant, through an outbox | In-app only | Reminders reach email or push without a per-send approval, limited to the learner's own verified channel | Channel verification; outbox `unknown` path; opt-out | G6 |
-| OD-10 | Teacher, institution (D-11) | What is the teacher model: classes, rosters, assignments, permitted evidence fields? | Institution-scoped classes with versioned rosters and assignments. Teachers see a fixed field list per learner (stage, due counts, last check result), never raw answers by default. | Guardian-only supervision | Teacher journeys become possible | Teacher interviews; scenario F cross-user denial matrix | G4 |
+| OD-10 | Teacher, institution (D-11) | What is the teacher model: classes, rosters, assignments, permitted evidence fields? | Institution-scoped classes with versioned rosters and assignments. For teacher-assigned items only, teachers see a fixed field list per learner (stage, assigned due dates, last **native** check result, all computed from origin-free events), never raw answers by default, never origin-bearing events, accommodations only when shared (§13.3). | Guardian-only supervision | Teacher journeys become possible | Teacher interviews; scenario F cross-user denial matrix, including a denial case for an origin-bearing event | G4 |
 | OD-11 | Privacy (D11) | What happens to model-written statements about learners (R8 M-6)? | For learning-policy accounts, `write_memory`, `learning_update` and course notes become proposals to the D11 owner. Adults get a correction route and a "written by AVEN" label. | Leave as is | Minors no longer accumulate unreviewable model statements | S1 verification of which tools learning accounts actually mount | G4 |
 | OD-12 | Learning, product | Is branch abandonment a withdrawal of learning evidence (R8 §3.4)? | No. Evidence is turn-independent. Memory consolidation reads only the selected branch. | Treat abandonment as withdrawal | Answers given on an abandoned branch still count | Product review of examples | G3 |
 | OD-13 | Platform | How does source deletion reach offers and pins (R8 §4)? | Compute availability at read time in S2; publish withdrawal events in S3 | Status quo | Offers and reviews stop citing deleted material | Deletion tests | G3 |
 | OD-14 | Platform | Is the offer store a responsibility record (R6 M2)? | No. It is a derived suggestion store, per workspace, outside the canonical domain. Cross-workspace views come from the learner view. | Fold offers into the canonical ledger | Offers keep their own retention and scope | None beyond the classification | G1 |
-| OD-15 | Security | How are remote workers enrolled, and what egress do they get? | Key-based enrollment, generation fencing, per-work-kind egress allow-lists through a proxy, model-blind credentials | No remote placement | Specialists and browser work become possible | §9 oracles; threat model review | G5 |
+| OD-15 | Security | How are remote workers enrolled, and what egress do they get? **This amends S2-D1 (loopback 127.0.0.1 listener) and S2-D2 (registered HMAC workers).** | Key-based enrollment, generation fencing, mutual TLS or channel binding, a signed envelope with monotonic `seq` and `issued_at` (the listener's replay protection carried over), a restricted post-revocation command set, per-work-kind egress allow-lists through a proxy, model-blind credentials (§9.2) | No remote placement | Specialists and browser work become possible | §9 oracles; threat model review | G5 |
 | OD-16 | Platform | Reopen D03 and D06 for multi-instance operation? | Not now. Measure pilot capacity first. | Reopen now | Single host through S3 | Capacity and availability data from pilots | — |
-| OD-17 | Product, finance | How are the three meters unified? | Common usage legs and per-owner ceilings. Attended chat is reported but not charged to agent ceilings. No money until a price table has an owner. | One shared ceiling for everything | A learner's tutoring cannot exhaust their scheduled work | Usage read model | G3 |
-| OD-18 | Learning | How does a Mastery objective check count? | Through `record_assessment` with a new source `study_review` and trusted linkage. It updates retention scheduling and is reported as "retention check", not mastery. | A `QuizAttempt` marked independent | Mastery level is unchanged by agent-mediated checks | Policy tests on `learning_stage` | G3 |
+| OD-17 | Product, finance | How are the three meters unified, and what bounds S1 spend? | Common usage legs and per-owner ceilings. S1: a member rolling 24 h reserved-token ceiling (proposed 61,440 output tokens) in the reservation transaction. Attended chat is reported but not charged to agent ceilings. No money until a price table has an owner. | One shared ceiling for everything | A learner's tutoring cannot exhaust their scheduled work; retries cannot spend without bound | Usage read model; ceiling test | G1 for the S1 ceiling value; G3 for unification |
+| OD-18 | Learning | How does a Mastery objective check count? | Through `record_assessment` with a new source `study_review` and trusted linkage, **only for a native item with deterministic grading**: trusted linkage to a native question ID, graded by `check_answer`. A generated or model-graded item never calls `record_assessment`. Linked evidence is never written as `assessment_type = 'qualitative'`. It updates retention scheduling and is reported as "retention check", not mastery. | A `QuizAttempt` marked independent | Mastery level is unchanged by agent-mediated checks | Policy tests on `learning_stage`; a negative conformance test that a generated or model-graded item cannot reach `record_assessment`; a conformance test that linked evidence is never `qualitative` | G3 |
 | OD-19 | Product | What parent state shows "Ready to review"? | `waiting` with blocker `owner_review` | `running` (UX spec) | The parent relation stays as approved | n/a | G3 |
-| OD-20 | Product owner | Approve S1 as the first slice and its exact plan ([FIRST_SLICE.md](./FIRST_SLICE.md)) | Approve | Choose an alternative from §17.1 | Implementation can be planned | This document and the independent review | G1 |
+| OD-20 | Product owner | Approve S1 as the first slice and its exact plan ([FIRST_SLICE.md](./FIRST_SLICE.md)), with the architect's answers to its questions Q1–Q3 recorded in FIRST_SLICE §14 | Approve | Choose an alternative from §17.1 | Implementation can be planned | This document, the independent review and its dispositions ([REVIEW_DISPOSITIONS.md](./REVIEW_DISPOSITIONS.md)) | G1 |
+| OD-21 | Platform | Does S3-D2 ("fresh-only, never upgraded" until in-place upgrade ships with backup and restore fencing) bind closed domains such as the study-review store? | No for closed domains: allow the S1 in-place v2 → v3 upgrade of `study-reviews-v1.sqlite3`, conditional on a pre-upgrade copy and the restore-fencing procedure of §12.7. The canonical ledger stays fresh-only until S2 with D14. | Treat S3-D2 as binding: S1 ships a fresh v3 store and abandons v2 data, or S1 waits for D14 | The precedent (the unreceipted v1 → v2 upgrade, R6 M1) becomes an explicit owner receipt. Code rollback loses post-upgrade reviews and leaves offer `accepted` rows pointing at reviews that no longer exist. | Migration tests (AC-21, AC-22); restore-fencing rehearsal (AC-49, X4) | G1 |
+| OD-22 | Privacy, child safety (pilot-scoped part of D-13) | What evidence makes an S1 pilot member an adult? Today `adult_confirmed: Literal[True]` is an operator-typed boolean (`app/study_review.py:98`; `app/learning_offers.py:143-144`), and a standard-preset account aged 16–17 or of unknown age passes it. | The server refuses membership when the account's `learner_profile.age` is present and below 18 (a definite denial, in the pilot member check, foreground and background). For accounts without a recorded age, the operator records an attestation (method, date, attester) per member before listing them (FIRST_SLICE E10). Learner-preset accounts, the only accounts a guardian can be linked to (`multi_user/guardians.py:89-91`), are already denied. | Keep the operator boolean alone | Pilots cannot include a known minor; unknown-age adults are admitted only on a recorded attestation. `learner_profile.age` is self-editable (`api/routers/auth.py:1579`), so the check refuses known minors but proves nothing about adults. | Negative acceptance case (AC-50); attestation procedure | G1 |
+| OD-23 | Product, privacy, learning | May a learner view aggregate across workspaces or courses, and how are objectives identified across Mastery paths? | Not before S3. `LearnerViewReader.read` stays single-workspace; objective identity stays per path. A later `read_many` needs a purpose allow-list, consent provenance and a concept-identity policy, decided here first. | Define `read_many` now | No cross-workspace or cross-course offers or views; per-workspace offer stores stay sufficient (OD-14) | Use cases from pilots; a concept-identity proposal | G4 |
 
 ---
 
@@ -1577,12 +1673,12 @@ Each decision follows the S2/S3 receipt style: the question, the recommended opt
 
 | Option | Journey | New authority | Reuses or duplicates | Proves an outcome? | Approvals and risk |
 | --- | --- | --- | --- | --- | --- |
-| **S1-A, Verified later check (chosen)** | Practice signal, offer, review, guided practice, delayed native re-attempt, outcome link, in-app due notice | A native operation into Practice with provenance; in-app notice | Extends guided review, offers, Continue and Practice. Duplicates nothing. | Yes: delayed retrieval recorded and graded by the Practice owner, linked to the intervention | OD-1, OD-2, OD-3, OD-5, OD-6, OD-7; adult pilot only |
-| S1-B, Direct native due review | Offer, then `open` goes straight to Practice; measure later native outcomes | None | Already exists: the offer's `open` action returns the native href (`learning_offer_store.py:385-497`) | Partly: native outcomes without any agent contribution | None. It adds no agent value, so it becomes S1-A's **comparison arm**. |
+| **S1-A, Verified later check (chosen)** | Practice signal, offer, review, guided practice, delayed native re-attempt, outcome link, in-app due notice | A native operation into Practice with provenance; in-app notice | Extends guided review, offers, Continue and Practice. Duplicates nothing. | Yes: delayed retrieval after review, recorded and graded by the Practice owner, linked to the intervention; not an unaided-performance claim (§5.4) | OD-1, OD-2, OD-3, OD-5, OD-6, OD-7, OD-17 (S1 ceiling), OD-21, OD-22; adult pilot only |
+| S1-B, Direct native due review | Offer, then `open` goes straight to Practice; measure later native outcomes | None | Already exists: the offer's `open` action returns the native href, built in `app/learning_offers.py:276-281` after the store records the disposition (`learning_offer_store.py:385-497`) | Partly: native outcomes without any agent contribution | None. It adds no agent value, so it becomes S1-A's **comparison arm**. |
 | S1-C, Executable parent first | Make the responsibility parent execute study review, then build learner features | `execution_policy` beyond tracking; a new canonical level | Re-plumbs working code | No learner-visible change | In-place upgrade and D14 first; highest migration risk |
 | S1-D, Student route first | Open guided review to consented students | Entitlements | Reuses guided review as is | No: the check is still private and ungraded | D-5, D-13, D-14 unresolved. Students also produce little native signal without `mastery_path` (R4 §5). |
 
-**Decision: S1-A.** It is the smallest change that makes a learner-visible progression end in a native, graded, later outcome. It closes the three defects R4 found in guided review: not graded, not unaided, no native trace. It adds the missing due-time wake-up. It reuses the qualified mechanics rather than re-deriving them. S1-B is kept as the comparison arm: learners who choose "Open in Practice", and the holdout cohort, are measured the same way (§13.1). S1-C is deferred to S2, where a real need for standing work justifies it. S1-D waits for OD-4, and S1-A's Practice binding is chosen partly because it is the path a learning-policy student could reach later without making `mastery_path` grantable (§17.4).
+**Decision: S1-A.** It is the smallest change that makes a learner-visible progression end in a native, graded, later outcome. Of the three defects R4 found in guided review (not graded, not unaided, no native trace), it closes two for the Practice binding: the check is graded by Practice and leaves a native, labelled trace. It does **not** make the check unaided; it records honestly that the reference stays retrievable (§5.4). For the private binding it removes the held-back question from the result page and download, stores a self-assessment, and keeps two known exposures: a one-question review still checks the question already practised (FIRST_SLICE Q16), and the source-conversation link stays on the result page. It adds the missing due-time wake-up. It reuses the qualified mechanics rather than re-deriving them. S1-B is kept as the comparison arm: learners who choose "Open in Practice", and the holdout cohort, are measured the same way (§13.1). S1-C is deferred to S2, where a real need for standing work justifies it. S1-D waits for OD-4, and S1-A's Practice binding is chosen partly because it is the path a learning-policy student could reach later without making `mastery_path` grantable (§17.4).
 
 ### 17.2 What guided review already delivers, and what S1 corrects
 
@@ -1593,10 +1689,12 @@ Each decision follows the S2/S3 receipt style: the question, the recommended opt
 | Continue projection that hides cues | none | Adds notice state and "superseded" label |
 | Source withdrawal rechecked on every read and write | none | Kept; also suppresses notices |
 | Check answer stored as free text | Not graded; "private self-comparison evidence" is claimed by the spec but no judgment is stored (R4 mismatch 3) | Practice binding: graded by Practice. Private binding: a self-assessment is stored. |
-| Check question is the last generated question | Visible on the result page and in the download; a one-question brief repeats a practised question (R4 §4) | Practice binding uses the native entry as the check, and all generated questions become practice. Private binding hides the held-back question in the result and download until the check is submitted. |
+| Check question is the last generated question | Visible on the result page and in the download; a one-question brief repeats a practised question (R4 §4) | Practice binding uses the native entry as the check, and all generated questions become practice; the entry's reference stays retrievable from the review and the notebook, and the record says so. Private binding hides the held-back question in the result and download until the check is submitted, except in a one-question review (Q16); the source-conversation link remains. |
 | Outcome stays in `study_review_guidance` and is deleted at expiry | No native trace; no link to the offer (R4 §3) | Outcome link to the Practice event, retained under OD-5 |
 | Five-question reviews leave Q4 unused (`study_review_guidance.py:38-40`) | Wasted item | Practice binding uses up to three generated questions for practice. Private binding is unchanged. |
-| Lease of 180 s, never renewed | Duplicate spend possible (R5 G4) | Renewal plus restart closure |
+| Lease of 180 s, never renewed | Duplicate spend possible (R5 G4) | Renewal plus restart closure, under a store lock |
+| A provider timeout leaves `stop_not_confirmed` | No action leaves it before expiry (§7.5) | `failed/provider_unavailable`, retryable, usage held (OD-2) |
+| Spend per review | Unbounded through `retry` and `request_changes` (§10.5) | Member rolling 24 h reserved-token ceiling |
 
 ### 17.3 S1 "Verified later check": decisive summary for FIRST_SLICE.md
 
@@ -1605,26 +1703,26 @@ Each decision follows the S2/S3 receipt style: the question, the recommended opt
 1. Monday 19:05. Study Suggestions shows "Review: derivative of ln x (Practice, due since Sunday)" with its why line. This is existing behavior.
 2. The learner accepts. The brief is prepared and admitted through `/api/study-reviews/offers/{offer_id}`. Existing.
 3. The owner-hosted executor drafts and verifies the review with lease renewal. The review appears as Ready in Inbox and Continue.
-4. The learner starts guided review. They practise up to three generated questions, and help and reveal are recorded. After the last comparison the schedule step says: "Your check is the original Practice question, with no hints, from Tuesday 07:05. [ ] Remind me in AVEN (08:00–21:00, Europe/London)." The learner ticks the box. The guidance becomes `scheduled` with `binding = practice`, and a notice row is created as `deferred` (07:05 is before the window).
+4. The learner starts guided review. They practise up to three generated questions, and help and reveal are recorded. After the last comparison the schedule step says: "Your check is the original Practice question, with no hints in the check, from Tuesday 07:05. [ ] Remind me in AVEN (08:00–21:00, Europe/London)." The learner ticks the box. The guidance becomes `scheduled` with `binding = practice`, and a notice row is created as `deferred` (07:05 is before the window).
 5. Tuesday 08:00. The notice becomes `available`. Inbox shows "Due checks (1)". Continue lists the check first on any device, with no title, source or reference cue.
-6. On a phone, the learner opens the check. They see only the Practice question and its options, with no hint, reveal, source link or reference. They optionally tap a confidence level, then submit.
-7. The server records the pending native operation, then calls `PracticeStore.review` with the deterministic `native_request_id` and `origin = {kind: "guided_check", review_id, revision, aid: "none", exposure: "reviewed_reference", delay_s}`. Practice re-checks the answer: incorrect forces `again`, and correct records `good`. For a prose item, `check` stores the answer and moves to `submitted`; the comparison then shows the reference, the learner self-rates with `rate`, and only then is the native operation created and recorded with `self_report = true`.
-8. The comparison shows the reference and "Recorded in Practice: Good. Next due Friday." Practice history shows the event labelled "Check after guided review · no hints available · 12 h after review".
+6. On a phone, the learner opens the check. They see only the Practice question and its options, with no hint, reveal, source link or reference in the check view. They optionally tap a confidence level, then submit.
+7. The server records the pending native operation, then calls `PracticeStore.review` with the deterministic `native_request_id` and `origin = {kind: "guided_check", review_id, revision, aid: "none_offered", reference_access: "retrievable", exposure: "reviewed_reference", delay_s, preceded_by_native}`, frozen in the outcome link at tx1. The port derives the rating from `check_answer`: `again` when incorrect, `good` when correct. Practice re-checks the answer at its transaction boundary and refuses a mismatched rating (`ValueError`, `services/practice/storage.py:379-382`); it never chooses a rating itself. For a prose item, `check` stores the answer and moves to `submitted`; the comparison then shows the reference, the learner self-rates with `rate`, and only then is the native operation created and recorded with `self_report = true`.
+8. The comparison shows the reference and "Recorded in Practice: Good. Next due Friday." The Practice question view's "Last review" caption shows "Check after guided review · no hints in the check · 12 h after review".
 9. If the learner had already practised the entry natively before Tuesday, the notice is suppressed `superseded_by_native`, and the check stays available with that label.
 
 **Owned components.**
 
 | Component | Change |
 | --- | --- |
-| `deeptutor/services/responsibility/study_review_ledger.py` | Schema v3 (§13.4); WAL and FULL; `renew`; `close_restart_attempts`; check outcome and notice methods: `schedule_check`, `submit_check`, `record_outcome`, `pending_outcomes`, `release_due_notices`, `acknowledge_notice`, `suppress_notices`; `retire_expired` covers notices |
+| `deeptutor/services/responsibility/study_review_ledger.py` | Schema v3 (§13.4); WAL and FULL; `renew`; `start_incarnation`; `fenced_no_effect` closure; member reserved-token ceiling in `reserve_usage`; `retry` and `request_changes` from expired `stop_not_confirmed`; check outcome and notice methods: `schedule_check`, `submit_check`, `record_outcome`, `refuse_outcome`, `pending_outcomes`, `release_due_notices`, `acknowledge_notice`, `suppress_notices`; `retire_expired` covers notices |
 | `deeptutor/services/responsibility/study_review_guidance.py` | `binding`; `submitted` phase; `rate` and `self_assess` actions; question split for Practice binding |
 | `deeptutor/services/responsibility/study_review_checks.py` (new, pure) | `native_request_id()`, `notice_release(due_at, window, now, day_taken) -> (state, available_at)`, rating rules |
-| `deeptutor/app/study_review.py` | Heartbeat renewal in `_work`; incarnation at start; loop steps for notice release and pending-outcome reconciliation; availability reason for unsupported topologies |
+| `deeptutor/app/study_review.py` | Store lock at start; per-member access recheck each poll; heartbeat renewal in `_work`; timeout handling; incarnation at start; loop steps for notice release and pending-outcome reconciliation; availability reason for unsupported topologies; pilot age check (OD-22) |
 | `deeptutor/app/study_review_checks.py` (new) | `PracticeCheckPort`: resolve the binding from the pin at scheduling, read the entry for the check view, call `PracticeStore.review` with origin, map conflicts |
-| `deeptutor/services/practice/storage.py` | `review(..., origin: dict | None = None)` stored in `outcome_json`; history projection exposes the origin label |
+| `deeptutor/services/practice/storage.py` | `review(..., origin: dict \| None = None)` stored in `outcome_json`; history projection exposes the origin label |
 | `deeptutor/api/routers/study_reviews.py` | Extended guided payloads; `GET /notices`, `POST /notices/{id}/acknowledge`; private binding hides the held-back question in detail and download |
 | `deeptutor/api/routers/continue_targets.py` | Notice state and superseded label |
-| `deeptutor/agents/_shared/tool_composition.py` and the turn request surface hint | `cron` not mounted for learning-policy accounts or Coworker sends (OD-7) |
+| `deeptutor/agents/_shared/tool_composition.py` (`compose_enabled_tools` takes an explicit owner-policy argument), its callers in the loop and question pipelines, the turn request surface hint, and `deeptutor/services/cron/executor.py` | `cron` not mounted for learning-policy accounts or Coworker sends; existing jobs of learning-policy or learner-preset owners skipped (OD-7) |
 | `deeptutor/multi_user/entitlements.py` (new) and `app/container.py` | Entitlement reader behind `learner_entitlements_enabled = false`; negative tests only |
 | `web/features/study-review/GuidedReviewPage.tsx`, `StudyReviewResultPage.tsx`; `web/features/responsibilities/Inbox.tsx`; `web/features/companion/CompanionConversation.tsx`; the Practice history view | Check view, remind control, Due checks section, Coworker label, origin label |
 | Contracts in the same change | `spec/backend/api-responsibilities.md` (private study review section), `spec/backend/api-practice.md`, `spec/backend/api-learning-offers.md` (unchanged API, note on notices), `spec/web/features-responsibilities.md` |
@@ -1639,7 +1737,7 @@ Each decision follows the S2/S3 receipt style: the question, the recommended opt
 
 **Entry criteria.** Gate G1 (§12.8).
 
-**Exit criteria.** Gate G2: every acceptance case below passes at L2 on Linux; one live provider run on a qualified Linux host reaches `ready` for a real pilot member; rollback (flag off, then restore of the pre-upgrade copy) rehearsed; contracts updated; `check_architecture.py` and `lint-imports` pass.
+**Exit criteria.** Gate G2: every acceptance case below passes at L2 on Linux; one live provider run on a qualified Linux host reaches `ready` for a real pilot member; rollback (flag off, then restore of the pre-upgrade copy through restore fencing) rehearsed; contracts updated; `check_architecture.py` and `lint-imports` pass.
 
 **Key acceptance cases.**
 
@@ -1651,8 +1749,8 @@ Each decision follows the S2/S3 receipt style: the question, the recommended opt
 | AC-4 | Practice question edited after the pin | Review withdrawn; check unavailable; notice `suppressed/stale`; no Practice write |
 | AC-5 | Native Practice review of the entry before due | Notice `superseded_by_native`; check still available; `preceded_by_native = 1` |
 | AC-6 | `due_at` before the window | `deferred`, then `available` at the window start, within one poll |
-| AC-7 | Two checks due the same day | One notice `available`; the other in Continue only, `suppressed/cap` |
-| AC-8 | Member removed during `scheduled`, during `submitted` and during drafting | No writes after removal; notices `access_lost`; generic 404 |
+| AC-7 | Two checks due the same day in one workspace; and one in each of two workspaces | One workspace: one notice `available`, the other in Continue only, `suppressed/cap` with no `available_day`. Two workspaces: one `available` notice in each |
+| AC-8 | Member removed from the pilot file, account disabled, learning policy applied, workspace archived, workspace deleted; each during queued, drafting, `scheduled` and `submitted` | No ledger or Practice write initiated after the first poll or request that observes the change; queued items fenced without an attempt row; notices `access_lost`; generic 404 |
 | AC-9 | Learning-policy account on every route, foreground and background, with entitlements off | Denied, as today |
 | AC-10 | Private binding (chat-sourced review) | Held-back question absent from the result and the download before the check; self-assessment stored |
 | AC-11 | Stage longer than 180 s | Lease renewed; no second claim |
@@ -1664,22 +1762,24 @@ Each decision follows the S2/S3 receipt style: the question, the recommended opt
 | AC-17 | `native_check = false` | New schedules use the private binding; pending native operations still reconcile |
 | AC-18 | Coworker send asking to "remind me daily" | No cron job is created; the reply says scheduling is not available from the panel |
 
-**Rollback.** Set `native_check` to false. If code must roll back below v3, restore the pre-upgrade copy. Practice events written by S1 stay, labelled.
+FIRST_SLICE §10.3 is the authoritative list. Cases added in review include a provider timeout without a cancel (retryable, not `stop_not_confirmed`), the member reserved-token ceiling, a second service on the same store (store lock), a refusal path that finds an existing Practice event, origin-bearing events in Practice analytics, the restore-fencing rehearsal, a pilot member with a recorded age below 18, and cron jobs of learning-policy owners being skipped.
+
+**Rollback.** Set `native_check` to false. If code must roll back below v3, restore the pre-upgrade copy through the restore-fencing procedure (§12.7). Practice events written by S1 stay, labelled.
 
 **Out of scope for S1.** Students, Mastery-bound checks, standing requests, external delivery, the parent fold, payer ceilings, and teacher surfaces.
 
 ### 17.4 The student eligibility barrier and how to prove its authorized expansion
 
-**The barrier.** `NativeResponsibilityAccess.current` and `current_account` deny any account whose preset is `learner` or whose grant has a `learning_policy` (`app/container.py:124-125, 206-207`) [code, R7 V1]. It applies before any pilot file is read, in the foreground and in the background evaluator. An operator cannot enroll a child, even by editing the pilot JSON, and every account aged 6–15 has a learning policy by construction (R4 §5).
+**The barrier.** `NativeResponsibilityAccess.current` and `current_account` deny any account whose preset is `learner` or whose grant has a `learning_policy` (`app/container.py:124-125, 206-207`) [code, R7 V1]. It applies before any pilot file is read, in the foreground and in the background evaluator. An operator cannot enroll a child, even by editing the pilot JSON, and every account aged 6–15 has a learning policy by construction (R4 §5). A second barrier sits in the pilot schemas: both require `adult_confirmed: Literal[True]` per member (`app/study_review.py:98`; `app/learning_offers.py:143-144`), and S1 adds the server-side refusal of a recorded age below 18 (OD-22). A student expansion must open both: the adapter branch and a pilot or entitlement path that does not require `adult_confirmed`.
 
-**Why S1 is shaped around it.** A second barrier sits behind the first: `mastery_path` is not grantable to learning accounts (`multi_user/grants.py:23-26`), so students produce little native Mastery evidence. Practice, by contrast, is reachable through the `chat` surface mapping for `/api/question-notebook` (`api/routers/auth.py:680-726`), and Practice entries arise from Book focus-checks when the `books` surface is granted (R4 §1.1, §5). Binding S1's check to Practice means a student expansion needs only the adapter barrier opened, not a new tutoring capability.
+**Why S1 is shaped around it.** A second barrier sits behind the first: `mastery_path` is not grantable to learning accounts (`multi_user/grants.py:23-26`), so students produce little native Mastery evidence. Practice, by contrast, is reachable through the `chat` surface mapping for `/api/question-notebook` (`api/routers/auth.py:680-726`), and Practice entries arise from Book focus-checks when the `books` surface is granted (R4 §1.1, §5). Binding S1's check to Practice means a student expansion needs the access barriers above opened, not a new tutoring capability.
 
 **Proving the expansion before broader release.** Each step is a gate with evidence, in order.
 
 1. **Seam, off.** S1 ships `entitlements.py` and the adapter branch behind `learner_entitlements_enabled = false`. Evidence: AC-9 passes with the flag both off and on but with no entitlement present.
-2. **Negative matrix (L2).** With the flag on in the evaluation harness, these must hold: no entitlement means denied (foreground and background); an entitlement for one work kind does not grant another; an entitlement in workspace A does not grant B; expired and revoked entitlements are denied; a guardian without `manage_restrictions` cannot issue one; a learner cannot self-issue; a device credential cannot use one; an admin cannot issue one without a consent record. This extends `tests/responsibility/test_handoff_access.py::test_token_free_recheck_applies_every_slice1_predicate_except_token`.
-3. **Revocation oracle.** Revoking an entitlement stops every write within one poll and every read at once. Notices become `access_lost`. Queued work is fenced through `fence_ineligible`.
-4. **Guardian visibility.** The guardian report lists what is enabled, when it was granted and when it last ran, with no learner content.
+2. **Negative matrix (L2).** With the flag on in the evaluation harness, these must hold: no entitlement means denied (foreground and background); an entitlement for one work kind does not grant another; an entitlement in workspace A does not grant B; expired and revoked entitlements are denied; a guardian without `manage_restrictions` cannot issue one; a learner cannot self-issue; a device credential cannot use one; an admin cannot issue one without a consent record; **a teacher cannot issue one; a guardian not linked to this learner cannot issue one; an entitlement issued by a guardian whose link or `manage_restrictions` was later removed is inactive at use (`grantor_authority_lost`); an institution grant is inactive while a linked guardian has refused or withdrawn consent; an account without a learning policy cannot hold one until OD-4(a) is decided**. This extends `tests/responsibility/test_handoff_access.py::test_token_free_recheck_applies_every_slice1_predicate_except_token`.
+3. **Revocation and withdrawal oracles.** Revoking an entitlement stops every write within one poll and every read at once. Notices become `access_lost`. Queued work is fenced through `fence_ineligible` with the per-member access recheck, so no attempt row is written. Consent withdrawal also applies the disposition of §5.6: no study-review row of that learner and work kind remains after the next sweep.
+4. **Learner agency and guardian visibility.** The student holds controls that only narrow a grant: **decline** (before first use), **pause** (no new work, open work fenced, resumable by the learner) and **stop** (equivalent to declining until the grantor re-issues). The learner sees exactly what the guardian report shows, and every work surface answers "Who allowed this?" (§11.1). The guardian report is defined once in §13.3: what is enabled, who granted it and until when, the learner's own narrowing, and when it last ran, with no learner content. S3 acceptance: a paused or stopped work kind admits nothing and the guardian report shows the learner's choice.
 5. **Child-safety review.** The model profile for minors (age band, locked persona, output limits) is reviewed. OD-11 memory gating is verified. Cron is unmounted (S1).
 6. **Shadow, then consented pilot.** First synthetic learner accounts in the evaluation harness. Then one consented pilot under owner-approved D-5, D-13 and D-14, with its own measurement window.
 
@@ -1699,9 +1799,9 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- |
 | **S2 Durable learning work on the parent** | S1 at G3; D14 minimum; OD-8, OD-12, OD-13, OD-17, OD-18, OD-19 | An adult sets "on weekdays at 18:00, if items are due, prepare my review" and returns on any device to a ready review. Mastery objective checks are recorded as retention evidence. Study artifacts save to the notebook. | D09 standing grant on a real clock (in-app notices only); `execution_policy = bounded_model_v1`; native operations into Mastery linked evidence and the notebook | Product clock, in-place upgrade with backup and restore drill, payer ceilings with real tokens, leader-gated offer evaluation | Occurrence oracles (DST, restart, grace); fold upgrade and restore drill; no duplicate occurrence work; revocation stops future occurrences; SSE re-entry |
 | **S3 Students and teachers** | S2; OD-4, OD-10, OD-11 | A consented student uses guided review with native checks. A teacher prepares differentiated worksheets from assigned materials, shares one with a group after exact approval, and sees only permitted evidence. A guardian sees what is enabled. | Entitlements; teacher class role; the first real authorized action, `classroom.share_artifact`, internal to the platform, with the principal rule | Consent records, rosters, support, child-safety review | §17.4 proof; scenario F cross-user denial matrix; share and withdraw; audit trail |
-| **S4 Host placement and specialist delegation** | S2's executor port; OD-15 | An independent learner asks for a source-linked brief from authorized sources. A specialist runs on a managed remote worker and returns cited artifacts, which the learner reopens on another device. | Enrolled P3 workers; a specialist principal with an authority envelope; egress allow-list; read and generate only | A second host, key management, egress proxy, monitoring | Enrollment and revocation oracles; adapter conformance across local, remote and simulated runs; one L3 remote run; unreachable-worker semantics (S2-D3) |
+| **S4 Host placement and specialist delegation** | S2's executor port; OD-15 | An independent learner asks for a source-linked brief from authorized sources. A specialist runs on a managed remote worker and returns cited artifacts, which the learner reopens on another device. **Organizing an authorized workspace** starts here as read and propose only: the specialist reads the files of one named workspace (scope shown as "Reads: workspace X. Proposes moves. Changes nothing.") and returns a proposed reorganization; applying it is a staged exact action (S5) approved by the workspace owner. | Enrolled P3 workers; a specialist principal with an authority envelope; egress allow-list; read and generate only | A second host, key management, egress proxy, monitoring | Enrollment and revocation oracles; adapter conformance across local, remote and simulated runs; one L3 remote run; unreachable-worker semantics (S2-D3) |
 | **S5 Real authorized connector actions** | S4 for monitors, S2 for reminders, S3 for class sharing to an LMS; OD-9 | Monitor an authorized course feed and get a review offer when it changes. Opt-in email reminders to a verified own address. Add a study session to the learner's calendar after exact approval. | Provider credentials held by the dispatcher; operations with lookup; `notice.deliver_self` | Provider registration, token refresh, rate limits, reconciliation-inbox operations | Per-adapter lookup qualification; outbox `unknown` path exercised; provider-side revocation; scenario D and E cuts |
-| **S6 Browser and computer work, takeover, cross-device** | S4; Linux isolation qualification; OD-15 | A learner delegates "find the primary source for my project" to an isolated browser, watches from a phone, takes over on a laptop to sign in to the library, hands back, and reopens the result from the phone. | P4 and P5 sessions; control intervals; P6 paired device (watch and local helper) | Session hosts, image updates, cleanup verification, abuse monitoring | §9.6 fixtures; control-interval oracle; contact-lost and cleanup-witness oracles; scenario C |
+| **S6 Browser and computer work, takeover, cross-device** | S4; Linux isolation qualification; OD-15 | A learner delegates "find the primary source for my project" to an isolated browser, watches from a phone, takes over on a laptop to sign in to the library, hands back, and reopens the result from the phone. Organizing folders on the learner's own computer runs as a P6 local helper bound to the folders the account holder chose at pairing, with each file move staged for the holder's approval. | P4 and P5 sessions; control intervals; P6 paired device (watch and local helper) | Session hosts, image updates, cleanup verification, abuse monitoring | §9.6 fixtures; control-interval oracle; contact-lost and cleanup-witness oracles; scenario C |
 
 Cross-device continuity grows across the sequence: S1 makes a due check reachable from any device through Continue and the notice; S2 adds the SSE feed for work items; S6 adds paired devices and takeover handoff between devices.
 
@@ -1725,6 +1825,10 @@ No slice changes Chat turn admission, model selection, tool composition for adul
 | 8 | Teacher semantics do not exist in code (R4 §7) | Open question | OD-10 before S3 |
 | 9 | Every widening needs an owner round (R6 §7) | Process cost | Gates listed per slice (§12.8) |
 | 10 | The studies' recovery claims have no L3 evidence (R1 §8, R2 §9) | Limitation | Patterns are adopted only as mechanisms and are qualified in AVEN |
+| 11 | S1 checks are not unaided: the reference is retrievable from the review and the notebook | Limitation | Recorded as `reference_access = retrievable`; classified as delayed retrieval after review (§5.2, §5.4) |
+| 12 | A file-edited revocation has no commit point; a Practice write already inside its transaction when the change lands still completes | Residual risk | The revocation point is the first observation; the access recheck runs in the same thread immediately before the write and is recorded (§12.4) |
+| 13 | Code rollback below S1 depends on a manual restore-fencing step | Risk | Rehearsed before the pilot (G2); flags are the preferred rollback; OD-21 |
+| 14 | `learner_profile.age` is self-editable, so the pilot age check refuses only known minors | Limitation | Operator attestation for unknown-age members (OD-22) |
 
 Assumptions: the qualified single-host profile remains the deployment target through S3; the pilot JSON files remain the enrollment mechanism for adults until S2's durable pilot profile; owners keep the slice-by-slice process (R6 §4a-14).
 
