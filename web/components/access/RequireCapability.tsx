@@ -14,8 +14,10 @@ import { useCapabilityAccess } from "./CapabilityAccessContext";
  */
 export function LockedFeatureNotice({
   capability,
+  chat = false,
 }: {
   capability: Capability;
+  chat?: boolean;
 }) {
   const { t } = useTranslation();
   const modelLabel = t(CAPABILITY_LABEL[capability]);
@@ -31,7 +33,9 @@ export function LockedFeatureNotice({
         </h2>
         <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">
           {t(
-            "Your account doesn't have {{model}} assigned yet. Please contact your administrator to get access.",
+            chat
+              ? "companion.modelAccessRequired"
+              : "Your account doesn't have {{model}} assigned yet. Please contact your administrator to get access.",
             { model: modelLabel },
           )}
         </p>
@@ -47,13 +51,15 @@ export function LockedFeatureNotice({
 export function RequireCapability({
   capability,
   children,
+  chat = false,
 }: {
   capability: Capability | null;
   children: React.ReactNode;
+  chat?: boolean;
 }) {
   const { has } = useCapabilityAccess();
   if (capability && !has(capability)) {
-    return <LockedFeatureNotice capability={capability} />;
+    return <LockedFeatureNotice capability={capability} chat={chat} />;
   }
   return <>{children}</>;
 }

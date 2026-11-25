@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import { ArrowUp, ArrowUpRight, ClipboardPlus, Mic } from "lucide-react";
 import PartnerAvatar from "@/components/partners/PartnerAvatar";
 import { WorkspaceScopeLabel } from "@/components/workspaces/WorkspaceScopeLabel";
 import {
@@ -33,6 +34,7 @@ import { buildVisiblePath } from "@/lib/message-branches";
 import { randomUuid } from "@/lib/random-uuid";
 import { recoveryPrincipal } from "@/lib/recovery-principal";
 import { retireResponsibilityDraftSource, stageResponsibilityDraft } from "@/lib/responsibility-draft";
+import { displaySessionTitle } from "@/lib/session-title";
 import { activeWorkspaceId, scopedUrl } from "@/lib/workspace-scope";
 import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
@@ -188,11 +190,16 @@ function TrackingActions({
     }
   }
   return (
-    <div className="space-y-1 border-t border-border pt-2">
+    <div className="space-y-2 border-t border-border pt-3">
+      <div className="space-y-0.5">
+        <p className="text-sm font-semibold">{t("responsibilities.title")}</p>
+        {canDraft && <p className="text-xs leading-5 text-muted-foreground">{t("companion.trackingHint")}</p>}
+      </div>
       {failed && <InlineAlert tone="warning">{t("responsibilities.draftUnavailable")}</InlineAlert>}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-1.5">
         {canDraft && (
           <Button variant="secondary" className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]" disabled={busy} onClick={() => void draft(false)}>
+            <ClipboardPlus aria-hidden className="size-4 shrink-0" />
             {t("responsibilities.draftAction")}
           </Button>
         )}
@@ -203,10 +210,11 @@ function TrackingActions({
         )}
         <Link
           href={scopedUrl("/responsibilities", rawWorkspace)}
-          className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:underline"
+          className="inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={(event) => { if (!current()) event.preventDefault(); }}
         >
           {t("View tracked responsibilities")}
+          <ArrowUpRight aria-hidden className="size-4 shrink-0" />
         </Link>
       </div>
     </div>
@@ -256,6 +264,19 @@ function Panel({
     (row) => row.role === "assistant" && row.content.trim(),
   );
   const shownReply = (savedMessage ? visible.find(row => row.id === savedMessage) : undefined) ?? latest;
+  const firstMessageTitle = editor.sessionId
+    ? visible.find(row => row.role === "user")?.content.trim().replace(/\s+/g, " ").slice(0, 80)
+    : undefined;
+  const conversationTitle = displaySessionTitle(state.sessionTitle, firstMessageTitle ||
+    t(editor.sessionId ? "Untitled conversation" : "New conversation"));
+  const scheduledTaskSaved = !!binding?.turnId && visible.some(row =>
+    row.role === "assistant" && row.events?.some(event => {
+      if (event.type !== "tool_result" || event.turn_id !== binding.turnId || event.metadata.tool !== "cron") return false;
+      const result = event.metadata.tool_metadata;
+      return typeof result === "object" && result !== null && "job_id" in result &&
+        typeof result.job_id === "string" && result.job_id.trim().length > 0;
+    })
+  );
   // Only the positively identified, completed, still visible reply of the
   // tracked submission may be spoken from here.
   const reply =
@@ -269,10 +290,10 @@ function Panel({
     !state.isStreaming
       ? latest
       : null;
-  const draftContext = useRef({ reply, sessionId: editor.sessionId, title: state.sessionTitle, sourceGeneration });
+  const draftContext = useRef({ reply, sessionId: editor.sessionId, title: conversationTitle, sourceGeneration });
   useLayoutEffect(() => {
-    draftContext.current = { reply, sessionId: editor.sessionId, title: state.sessionTitle, sourceGeneration };
-  }, [reply, editor.sessionId, state.sessionTitle, sourceGeneration]);
+    draftContext.current = { reply, sessionId: editor.sessionId, title: conversationTitle, sourceGeneration };
+  }, [reply, editor.sessionId, conversationTitle, sourceGeneration]);
   async function createDraft(gate: Qualified, carryReply: boolean) {
     const chosen = draftContext.current;
     const checked = await verify();
@@ -560,9 +581,10 @@ function Panel({
     <Link
       href={conversationHref}
       onClick={minimize}
-      className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-secondary px-4 text-sm font-medium text-secondary-foreground hover:bg-muted focus-visible:outline-2"
+      className="inline-flex min-h-11 max-w-full items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {t("Open conversation")}
+      <ArrowUpRight aria-hidden className="size-4 shrink-0" />
     </Link>
   );
   const status = recorder.requesting
@@ -599,10 +621,11 @@ function Panel({
       <Dialog
         open
         title={t("companion.name")}
+        description={ready ? t("companion.sharedChat") : undefined}
         closeLabel={t("companion.close")}
         onClose={minimize}
         size="md"
-        className="max-h-[calc(100dvh-2rem)] self-end pb-[env(safe-area-inset-bottom)] sm:ml-auto motion-reduce:transition-none [&>header_button]:min-h-11 [&>header_button]:min-w-11"
+        className="max-h-[calc(100dvh-2rem)] self-end pb-[env(safe-area-inset-bottom)] sm:ml-auto sm:max-w-[28rem] [&>header]:items-center [&>header]:px-4 [&>header]:py-2.5 [&>header_button]:min-h-11 [&>header_button]:min-w-11 [&>header+div]:px-4"
       >
         {!ready ? (
           <div className="flex flex-col gap-4">
@@ -614,16 +637,17 @@ function Panel({
             </div>
           </div>
         ) : (
-          <div className="flex min-w-0 flex-col gap-4">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-col gap-3.5">
+            <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-2">
+              <div className="flex min-w-0 items-center gap-2.5 sm:flex-1">
               <PartnerAvatar
                 name={t("companion.name")}
                 color="var(--primary)"
-                size={36}
+                size={30}
               />
               <div className="min-w-0">
-                <p className="break-words text-sm font-semibold leading-5">
-                  {state.sessionTitle || t(editor.sessionId ? "Untitled conversation" : "New conversation")}
+                <p className="break-words text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
+                  {conversationTitle}
                 </p>
                 <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   <WorkspaceScopeLabel workspace={rawWorkspace} />
@@ -637,6 +661,10 @@ function Panel({
                   </p>
                 ) : null}
               </div>
+              </div>
+              {editor.sessionId && ordinary && !needsNative && !editor.notice && (
+                <div className="ps-8 sm:ps-0">{openConversation}</div>
+              )}
             </div>
             {!ordinary ? (
               <InlineAlert tone="info" action={openConversation}>
@@ -645,12 +673,17 @@ function Panel({
             ) : (
               <>
                 {shownReply ? (
-                  <div className="max-h-48 min-w-0 overflow-y-auto rounded-xl border border-border bg-muted/40 px-3 py-2">
-                    <p className="whitespace-pre-wrap break-words text-sm leading-6">
+                  <div className="max-h-36 min-w-0 overflow-y-auto rounded-lg bg-muted/60 px-3 py-2.5">
+                    <p className="whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
                       {shownReply.content}
                     </p>
                   </div>
                 ) : null}
+                {scheduledTaskSaved && (
+                  <InlineAlert tone="success" title={t("companion.scheduleSaved")}>
+                    {t("companion.scheduleLocation")}
+                  </InlineAlert>
+                )}
                 {editor.sessionId && chatPath && shownReply?.id && shownReply.id > 0 && (
                   <KeepPlaceButton key={shownReply.id} workspace={rawWorkspace} place={{
                     kind: "conversation", id: editor.sessionId, message_id: shownReply.id,
@@ -685,12 +718,12 @@ function Panel({
                     </p>
                   )
                 ) : null}
-                <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
                   {t("Message draft")}
                   <textarea
                     data-autofocus
-                    rows={3}
-                    className="w-full min-w-0 resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6"
+                    rows={2}
+                    className="min-h-16 w-full min-w-0 resize-y rounded-xl border border-input bg-background px-3 py-2 text-base leading-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
                     value={editor.draft}
                     onChange={(event) => {
                       const draft = event.target.value;
@@ -705,7 +738,7 @@ function Panel({
                 <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
                   {t("Conversation model")}
                   <select
-                    className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm"
+                    className="min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
                     value={choice ?? ""}
                     onChange={(event) =>
                       setEditor((prev) => ({
@@ -769,6 +802,7 @@ function Panel({
                         disabled={busy !== null}
                         onClick={() => void record()}
                       >
+                        <Mic aria-hidden className="size-4 shrink-0" />
                         {t("Record a message")}
                       </Button>
                     )
@@ -801,6 +835,7 @@ function Panel({
                     onClick={() => void send()}
                   >
                     {t("Send")}
+                    <ArrowUp aria-hidden className="size-4 shrink-0" />
                   </Button>
                 </div>
               </>
@@ -814,6 +849,7 @@ function Panel({
                 {t(status)}
                 {model ? " · " + model.model_name : ""}
               </p>
+              {editor.draft.trim() && <p className="text-xs leading-5 text-muted-foreground">{t("companion.draftLocal")}</p>}
             </div>
             {principal.startsWith("user:") && !auth.learningPolicy && !access.companion.learningRestricted ? (
               <>

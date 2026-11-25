@@ -281,7 +281,9 @@ test('retains native scoped tracking, receipts and feed across process restart',
     expect(await snap()).toEqual(before)
     expect(await detail(id)).toEqual(d)
     for (const original of receipts) expect(await receipt(original.command_id)).toEqual(original)
+    await page.getByRole('link', { name: 'Activity', exact: true }).click()
     await expect(page.locator('section[aria-label="Current scope"] ol li')).toHaveCount(d.history.length)
+    await page.getByRole('link', { name: 'Overview', exact: true }).click()
     expect(operations).toHaveLength(count)
     log('retained-store restart', { old, current, state, snapshot: before, detail: d, receipts: receipts.length })
   }
@@ -414,6 +416,7 @@ test('retains native scoped tracking, receipts and feed across process restart',
     expect(await read(api, '/api/task-board')).toEqual(manualBoard)
     await ready(button('Pause tracking'))
     await capture('reopened')
+    await page.getByRole('link', { name: 'Activity', exact: true }).click()
     await page.getByRole('heading', { name: 'History' }).scrollIntoViewIfNeeded()
     await capture('history')
     expect(operations.map(x => x.command.operation)).toEqual(['admit', 'pause', 'revise', 'resume', 'cancel', 'revise'])

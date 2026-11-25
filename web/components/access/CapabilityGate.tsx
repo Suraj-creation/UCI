@@ -18,7 +18,8 @@ export default function CapabilityGate({
 }) {
   const pathname = usePathname() ?? "";
   const capability = capabilityForPath(pathname);
+  const chat = pathname === "/" || /^\/chat(?:\/|$)/.test(pathname);
   return (
-    <RequireCapability capability={capability}>{children}</RequireCapability>
+    <RequireCapability capability={capability} chat={chat}>{children}</RequireCapability>
   );
 }

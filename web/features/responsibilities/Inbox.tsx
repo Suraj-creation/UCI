@@ -287,30 +287,34 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
   }
   return (
     <section ref={section} tabIndex={-1} aria-label={t('responsibilitiesInbox.title')} className="space-y-4 outline-offset-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label={t('responsibilitiesInbox.filter')} className="flex min-w-0 flex-wrap gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <div role="group" aria-label={t('responsibilitiesInbox.filter')} className="flex min-w-0 flex-wrap gap-1 rounded-xl bg-muted/70 p-1">
           {filters.map(option => (
-            <Button key={option} variant={filter === option ? 'secondary' : 'ghost'} className="min-h-11 whitespace-normal"
+            <Button key={option} variant="ghost" className="min-h-11 max-w-full whitespace-normal rounded-lg aria-pressed:bg-background aria-pressed:shadow-sm"
               aria-pressed={filter === option} onClick={() => choose(option)}>
-              {t(option === 'results' && studyReviewScope ? 'studyReview.ready' : prefix + option)}
+              {t(prefix + option)}
             </Button>
           ))}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {showOffers && <Link href={offersInboxHref(owner.workspace)} prefetch={false}
-            className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {t('learningOffers.tab')}
           </Link>}
-        </div>
         {phase !== 'unsupported' && (
-          <Button variant="secondary" disabled={phase === 'loading'} onClick={refresh}>
+          <Button variant="ghost" className="min-h-11" disabled={phase === 'loading'} onClick={refresh}>
             {t('responsibilitiesInbox.refresh')}
           </Button>
         )}
+        </div>
       </div>
       {pageChanged && (
         <InlineAlert>{t('responsibilitiesInbox.pageChanged')}</InlineAlert>
       )}
       {studyReviewScope && ((filter === 'results' && !history) || filter === 'reconciliation') && (
-        <StudyReviewInbox scope={studyReviewScope} filter={filter === 'results' ? 'ready' : 'commands'} />
+        <div className="rounded-xl border border-border p-4 sm:p-5">
+          <StudyReviewInbox scope={studyReviewScope} filter={filter === 'results' ? 'ready' : 'commands'} />
+        </div>
       )}
       {filter === 'reconciliation' && lifecycle.pending.length > 0 && (
           <ul className="divide-y divide-border border-y border-border">
@@ -342,14 +346,17 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
       ) : (
         <>
           {filter === 'results' && (
-            <Button variant="ghost" aria-pressed={history} onClick={() => choose('results', !history)}>
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">{t('responsibilitiesInbox.routineResults')}</h2>
+            <Button variant="ghost" className="min-h-11 max-w-full whitespace-normal aria-pressed:bg-muted" aria-pressed={history} onClick={() => choose('results', !history)}>
               {t('responsibilitiesInbox.acknowledged')}
             </Button>
+            </div>
           )}
           {currentRows.length ? (
-            <ul className="divide-y divide-border border-y border-border">
+            <ul className="divide-y divide-border rounded-xl border border-border">
               {currentRows.map(item => (
-                <li key={keyOf(item)} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
+                <li key={keyOf(item)} className="flex min-w-0 flex-wrap items-center justify-between gap-3 px-4 py-4">
                   <div className="min-w-0 space-y-1">
                     <p className="text-sm font-medium [overflow-wrap:anywhere]">
                       {parents.get(item.responsibility_id)?.title ?? t('responsibilitiesInbox.responsibility')}

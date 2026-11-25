@@ -286,6 +286,11 @@ it.each(Object.keys(dictionaries))(
       'openAccepted', 'openOriginalReceipt', 'originalReceiptConfirmed', 'checkingWorkspaceAccess',
       'accessCheckFailed', 'accessDeniedTitle', 'accessDeniedDescription',
       'sourceReadFailed', 'nextTrackingAction', 'legacyReceipt',
+      'controlNoLongerAvailable', 'evaluationRuntimeRequired', 'evaluationToolsTitle',
+      'evaluationToolsDescription', 'evaluationToolsEmpty', 'evaluationOutputsDescription', 'criteriaHint',
+      ...['study', 'planning', 'usage', 'actions', 'routines', 'memory', 'computer'].flatMap(
+        tool => ['tools.' + tool, 'tools.' + tool + 'Description']
+      ),
     ].map(key => 'responsibilities.' + key)
     const entries = dictionaries[locale]
     expect(
@@ -299,13 +304,30 @@ it.each(Object.keys(dictionaries))(
         contract.en[key as keyof typeof contract.en].match(/{{\w+}}/g) ?? []
       )
       if (locale === 'en' || locale === 'zh') {
-        // Preserve the archived Slice 1 contract and verify the revised warning separately.
-        const copy = key === 'responsibilities.connectionLost'
-          ? {
-              en: 'Live updates are disconnected. Saved information is still available.',
-              zh: '实时更新已断开。仍可查看已保存的信息。',
-            }[locale]
-          : contract[locale][key as keyof typeof contract.en]
+        // Keep the archived locale contract and name intentional copy updates.
+        const revised: Record<string, { en: string; zh: string }> = {
+          'responsibilities.connectionLost': {
+            en: 'Live updates are disconnected. Saved information is still available.',
+            zh: '实时更新已断开。仍可查看已保存的信息。',
+          },
+          'responsibilities.intro': {
+            en: 'Save the outcomes you want to track and see what changed.',
+            zh: '保存想要跟踪的目标，并查看后续变化。',
+          },
+          'responsibilities.emptyDescription': {
+            en: 'Save an outcome and the checks that will tell you it is done.',
+            zh: '保存目标，以及判断它是否完成的条件。',
+          },
+          'responsibilities.waitingExplanation': {
+            en: 'Your outcome is saved for tracking. Automatic execution is unavailable, so work has not started.',
+            zh: '目标已保存以便跟踪。自动执行不可用，因此工作尚未开始。',
+          },
+          'responsibilities.noExecution': {
+            en: 'Automatic execution is unavailable for tracked outcomes.',
+            zh: '跟踪中的目标无法自动执行。',
+          },
+        }
+        const copy = revised[key]?.[locale] ?? contract[locale][key as keyof typeof contract.en]
         expect(entries[key]).toBe(copy)
       }
     }
@@ -471,12 +493,14 @@ it('rechecks the exact source conversation before returning from the accepted pa
   const http = server()
   const original = http.fetch.getMockImplementation()!
   let sessionWorkspace = 'moved_workspace'
+  let waitForNextSessionRead: Promise<void> | undefined
   const conversationReads: string[] = []
   http.fetch.mockImplementation(async (input, init) => {
     const url = String(input)
     if (url.includes('/api/sessions/session_a')) {
       conversationReads.push(url)
       expect(init?.method ?? 'GET').toBe('GET')
+      await waitForNextSessionRead
       return Response.json({ session_id: 'session_a', content_workspace_id: sessionWorkspace })
     }
     return original(input, init)
@@ -494,7 +518,13 @@ it('rechecks the exact source conversation before returning from the accepted pa
   expect(await screen.findByText(text('responsibilities.sourceReadFailed'))).toBeVisible()
   expect(navigation.push).not.toHaveBeenCalledWith('/chat/session_a?dt_workspace=ws_test')
   sessionWorkspace = 'ws_test'
+  let completeSessionRead!: () => void
+  waitForNextSessionRead = new Promise<void>(resolve => { completeSessionRead = resolve })
   fireEvent.click(source)
+  await waitFor(() => expect(conversationReads).toHaveLength(2))
+  window.history.replaceState(null, '', detailPath.replace('view=overview', 'view=activity'))
+  view.rerender(<I18nextProvider i18n={language}><ResponsibilitiesRoute /></I18nextProvider>)
+  completeSessionRead()
   await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/chat/session_a?dt_workspace=ws_test'))
   expect(conversationReads.map(url => new URL(url, window.location.origin).searchParams.get('dt_workspace'))).toEqual(['ws_test', 'ws_test'])
   expect(http.posts).toHaveLength(1)
@@ -598,6 +628,12 @@ it('renders the waiting blocker, immutable accepted scope, version labels, and d
   expect(screen.getByText(initial.scope.outcome)).toBeVisible()
   expect(screen.getByText(initial.scope.completion_criteria[0])).toBeVisible()
   expect(screen.getByText('Record version 2 · Scope version 1')).toBeVisible()
+  expect(screen.getByRole('link', { name: text('responsibilities.overviewView') })).toHaveAttribute('aria-current', 'page')
+  expect(screen.queryByRole('heading', { name: text('responsibilities.history') })).toBeNull()
+  expect(h.calls.some(({ url }) => /\/(?:handoff|accounting|effects|u2)(?:\/|\?|$)/.test(url))).toBe(false)
+  const activity = screen.getByRole('link', { name: text('responsibilities.activityView') }).getAttribute('href')!
+  window.history.replaceState(null, '', activity)
+  h.view.rerender(<I18nextProvider i18n={language}><ResponsibilitiesRoute /></I18nextProvider>)
   const events = screen
     .getByRole('heading', { name: text('responsibilities.history') })
     .closest('section')!
@@ -708,6 +744,33 @@ it('requires a new confirmation after a concurrent version change and does not s
   expect(within(dialog).getByText(text('responsibilities.versionConflict'))).toBeVisible()
   fireEvent.click(within(dialog).getByRole('button', { name: text('responsibilities.pause') }))
   expect(h.posts).toHaveLength(0)
+  fireEvent.click(await within(dialog).findByRole('button', { name: text('responsibilities.refresh') }))
+  expect(h.posts).toHaveLength(0)
+  expect(within(dialog).getByText('Record version 3 · Scope version 2')).toBeVisible()
+  fireEvent.click(within(dialog).getByRole('button', { name: text('responsibilities.pause') }))
+  await waitFor(() => expect(h.posts).toHaveLength(1))
+  expect(h.posts[0].command).toMatchObject({ expected_record_version: 3, expected_scope_version: 2, expected_control_version: 2 })
+})
+
+it('opens a fresh status confirmation after a previous version conflict', async () => {
+  const h = await selected(detail(), 'rejected')
+  const pause = () => screen.getByRole('button', { name: text('responsibilities.pause') })
+  fireEvent.click(pause())
+  const first = screen.getByRole('dialog')
+  fireEvent.click(within(first).getByRole('button', { name: text('responsibilities.pause') }))
+  await within(first).findByText(text('responsibilities.versionConflict'))
+  const latest = detail(2)
+  h.replace(latest)
+  act(() => Feed.all.at(-1)!.changed(latest.record))
+  await waitFor(() => expect(screen.getByRole('region', { name: text('responsibilities.currentScope') }))
+    .toHaveTextContent('Record version 3 · Scope version 2'))
+  fireEvent.click(within(first).getAllByRole('button', { name: text('responsibilities.close') }).at(-1)!)
+  await waitFor(() => expect(pause()).toBeEnabled())
+  fireEvent.click(pause())
+  const next = screen.getByRole('dialog')
+  expect(within(next).getByText('Record version 3 · Scope version 2')).toBeVisible()
+  expect(within(next).getByRole('button', { name: text('responsibilities.pause') })).toBeEnabled()
+  expect(h.posts).toHaveLength(1)
 })
 
 it.each([false, true])(
@@ -856,6 +919,17 @@ it('keeps an exhausted native availability busy response distinct from confirmed
   expect(screen.getByRole('button', { name: text('responsibilities.retryRead') })).toBeEnabled()
   expect(fetch).toHaveBeenCalledTimes(3)
   expect(Feed.all).toHaveLength(0)
+})
+
+it('explains a missing evaluation clock without offering a tracking action', async () => {
+  const http = server()
+  http.fetch.mockImplementation(async () => Response.json({
+    ...availability, available: false, reason: 'occurrence_clock_unavailable',
+  }))
+  page()
+  expect(await screen.findByText(text('responsibilities.evaluationRuntimeRequired'))).toBeVisible()
+  expect(screen.queryByRole('button', { name: text('responsibilities.new') })).toBeNull()
+  expect(http.posts).toHaveLength(0)
 })
 
 it.each([1, 20])('preserves every criterion on a title-only revision of %i items', async count => {

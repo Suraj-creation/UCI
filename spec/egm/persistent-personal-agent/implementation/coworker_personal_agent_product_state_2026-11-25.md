@@ -1,0 +1,51 @@
+# What AVEN Coworker and Personal Agent can do today
+
+November 25, 2026. This walkthrough describes the interface delivered with the November 25 changes. The November 24 Linux audit records the earlier screens and the behavior reproduced on that setup. [Linux audit](coworker_personal_agent_claims_audit_2026-11-24.md) · [Browser contract and current checks](../../../web/features-responsibilities.md#coworker-and-responsibilities-experience-2026-11-25)
+
+## Start here
+
+**Coworker opens the Chat you already have.** A message sent from the floating window uses the same conversation. Sending your first message can create and save a new Chat. You can open that conversation to see the full exchange. Coworker now says where the message will appear and identifies the conversation and workspace. The blue **C** button opens it. A shared-server account needs an administrator-assigned model. [Coworker walkthrough](../../../../research/research/aven-coworker-implemented-capabilities.md#1-talk-to-coworker-in-the-current-conversation)
+
+**A responsibility is a saved outcome and the checks you would use to call it done.** An eligible account can save it in a workspace and return to see what was agreed and what changed. Acceptance starts with **Waiting for execution support**. General execution of the saved outcome is still pending. The sample tools have their own inputs and controls. [Tracking contract](../../../web/features-responsibilities.md)
+
+## From a Chat reply to a saved responsibility
+
+1. Open Coworker and send a message. Watch the reply in the same Chat. On a supported page outside Chat, the panel can lead back to the conversation. A Coworker draft stays on the current page. Reopening the panel on that page can restore it.
+2. Choose **Draft a responsibility** for a blank review or **Use this reply as a starting point** for a review with the answer available as a reference. Type the outcome and completion criteria yourself. The form identifies the account and workspace. The reply reference is temporary. The saved record uses the fields you accept.
+3. Choose **Accept and track**. **Tracking accepted** appears when AVEN has a matching saved receipt. **Overview** shows what you agreed to and the current status. **Activity** shows previous changes and lets you open the receipt for a particular change. **Return to conversation** can take you back after checking that you can still open the source.
+4. Revise the outcome or pause, resume, or cancel tracking from **Overview**. If the record changed while you reviewed an action, load the latest version and decide again. If the connection drops while saving, **Check saved result** tries to find that exact request.
+5. Open **Inbox** to find **Decisions**, **Results** or requests that **Need a check**. Each item opens its exact action, result or original request. Choose **Outputs** on the saved record for eligible sample-study files. Open **Work tools** for the evaluation tools available to your workspace.
+
+[Tracking walkthrough and controls](../../../../research/research/aven-coworker-implemented-capabilities.md#2-draft-review-and-accept-a-responsibility) · [Evaluation setup](../../../../docs-for-user/responsibility-lifecycle-evaluation.md)
+
+## What each feature does
+
+| Feature | What you can do today | Where it works |
+| --- | --- | --- |
+| **Coworker messages and history** | Choose an available model, send to the open Chat, read its reply, or open the full conversation. **Cancel response** targets the reply initiated from Coworker. Chat History search and Continue can help you find saved conversations and return to a pinned place. | Eligible workspace and account. |
+| **Voice** | Record, discard or transcribe a clip into an editable draft. Choose when to send it. Ask Coworker to play its finished reply aloud or stop playback. | Configured speech services and browser permissions. |
+| **Chat scheduling** | The ordinary Chat model can use its scheduling tool. Coworker shows **Scheduled task saved** when it receives the job ID from that send. The job belongs to Chat. | Ordinary Chat when the model calls the tool. The Linux audit forced the scheduling call with a stub and observed the saved job. |
+| **Responsibilities and Inbox** | Save and review outcomes, keep an activity history, open original receipts, and find precise decisions, results and uncertain requests. Current access is checked again when an item opens. | Tracking is off by default. The enabled account, workspace and access window determine whether you can read or change a record. |
+| **Sample plan** | Inspect a worker's saved proposal and progress. The sample proposal can use the title inside a fixed template. | Planning evaluation. The plan stays available for inspection and has no adoption control. |
+| **Usage and limits** | See tries used, allowance left, and amounts held for work or recovery. Test levels have different numbers and labels. For example, the audited U2 setup has eight tries. | Evaluation setup. The displayed amounts count test usage. |
+| **Test actions** | Prepare an exact test message or document change. Review the target and text, approve it once or reject it, and inspect the original outcome. | Registered local test receiver and targets. |
+| **Offline sample study** | Run a fixed comparison of Requests, HTTPX and Python's `urllib.request`. In **Outputs**, inspect the four files, recorded sources, and checks the study ran. Its own brief supplies the question, even if the responsibility asks for something else. | Offline evaluation workers and retained sample sources. |
+| **Test routines** | Give a bounded schedule or simulated event permission to repeat the sample study. Pause or revoke future runs, open a result, and acknowledge its notice. Quiet hours and notice limits apply. | The evaluation fixture supplies the test clock. |
+| **Reviewed memory** | Propose a statement or an interpretation of a retained study file. Approve, search, correct or delete it, or withdraw access to an exact file. Chat follows its own memory path. | The evaluation fixture with reviewed memory enabled. |
+| **Computer worksheet** | Supervise a fixed offline worksheet. Request takeover, wait for confirmed stop and cleanup, enter an answer, and save its report under the record. | Qualified isolated Windows evaluation setup. |
+| **Private study review** | Pick saved Chat messages, review a short brief and ask AVEN to prepare private study material. Open the finished result and its citations from Chat or Inbox. Save your place to continue later. | Eligible adult pilot. It can appear in **Results**, or as **Ready** where only the review Inbox is available. |
+| **Guided review and later check** | Practice a question from a saved private review, compare your answer, and return later to try it without the worked example. | Eligible saved private review. |
+| **Study Suggestions** | Choose whether to receive suggestions from supported learning signals. Open a suggestion, see why it appeared, snooze it or manage it in **Offers**. A supported offer can open a learning activity or enable preparation of a private review. | Separate pilot and consent. **Offers** appears when that pilot is available. |
+
+The evaluation setup for routines and reviewed memory uses a clock supplied by the test runtime. A normal backend with those settings cannot open that setup and the Responsibilities page explains why. An eligible private study review has its own narrow workflow for preparing a result. A saved ordinary responsibility still tracks the outcome while execution support is pending. [Work tools in depth](../../../../research/research/aven-coworker-implemented-capabilities.md#5-inspect-sample-planning-and-usage-limits) · [Learning pilots](../../../web/features-responsibilities.md#private-study-review)
+
+AVEN also has **Partners** for named profiles in connected messaging channels and **My Agents** for configured agent connections. Partners keep their own session and channel setup. My Agents supports local consultations on a permitted installation, with a deadline and confirmation when the local run stops. A shared server blocks local consultations and can use a separately configured remote gateway. A common identity and exact return to the same work across those entry points are still pending. [Capability inventory](../../../../research/research/aven/existing-capability-inventory.md) · [My Agents safeguards](../../../../research/research/aven/coworker-implementation-plan.md#1-shared-server-my-agents-safety)
+
+## What still needs product work
+
+1. **Carry one accepted outcome all the way to a real result.** Choose a narrow job the product can do from the actual accepted brief. Make the permission, progress, ability to stop, source evidence and final result understandable in the same record. The current sample study can test the mechanics of saving files and recovering work.
+2. **Make the next step clear at every screen.** Check whether a first-time user understands shared Chat, tracking, sample tools and pilot features before clicking. Walk the phone experience from first message through approval or refusal, lost connection, and return to the exact record. Compare screenshots of all meaningful states.
+3. **Qualify enablement and recovery on a real installation.** Track what each listener or worker requires and make unavailable states actionable. Recheck current tests with the pinned browser on Linux and on physical devices. Check live speech and model behavior with authorized services. Use fixture results for the behavior they exercised.
+4. **Make launch decisions for work beyond the first job.** Cross-device and linked-channel identity, recurring real work, approved memory across normal Chat and other surfaces, and real external delivery need their own access, stop, retention and recovery rules. [Remaining implementation scope](../../../../research/research/aven/implementation-status.md#pending-capability-scope)
+
+EGM is the project's way of writing down and reviewing a design before building it. A spec can describe a future capability. Use the current browser and backend checks to tell whether the capability has reached a user and under which setup. [Project spec workflow](../../../../AGENT.md#spec-workflow-elephant-goldfish-model-plugin-egmegm)

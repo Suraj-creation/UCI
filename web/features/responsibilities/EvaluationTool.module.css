@@ -1,0 +1,4 @@
+.tool:has(> .contents:empty),
+.tool:has(> .contents:not(:empty)) ~ .empty {
+  display: none;
+}

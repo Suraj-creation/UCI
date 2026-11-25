@@ -51,7 +51,8 @@ async function login(page: Page, account: Account, next: string) {
   await page.getByLabel('Password', { exact: true }).fill(account.password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   expect((await reply).status()).toBe(200)
-  await expect(page).not.toHaveURL(/\/login/)
+  // In development the signed-in route can recompile after the login response.
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 120_000 })
   const status = await read<{ user_id: string }>(page.context().request, '/api/auth/status')
   expect(status.user_id).toBe(account.uid)
 }
@@ -288,7 +289,7 @@ test('Continue restores Coworker and a private review across signed-in browsers'
       await expect(phone).toHaveURL(origin + inbox)
       await expect(phone.getByRole('region', { name: 'Inbox', exact: true })
         .or(phone.getByRole('heading', { name: 'Inbox', exact: true })).first()).toBeVisible()
-      await expect(phone.getByRole('button', { name: 'Ready', exact: true })
+      await expect(phone.getByRole('button', { name: 'Results', exact: true })
         .or(phone.getByRole('link', { name: 'Ready', exact: true })).first()).toBeVisible()
       const card = phone.locator(`[data-study-review-id="${receipt!.id}"]`)
       await expect(card).toHaveAttribute('data-study-review-revision', '1')

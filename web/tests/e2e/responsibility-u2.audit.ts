@@ -1,3 +1,4 @@
+import { openEvaluationTool } from './fixtures/evaluation-navigation'
 import { expect, test } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -139,6 +140,7 @@ test('U2 specialists resume through owner restart without repeating an accepted 
   if (await retryRead.isVisible()) await retryRead.click()
   await expect(heading).toBeVisible({ timeout: 35_000 })
   const outputs = page.getByRole('link', { name: 'Outputs', exact: true })
+  await openEvaluationTool(page, 'Offline sample study')
 
   const studyPath = prefix + '/responsibilities/' + record.responsibility_id + '/u2'
   const commandPath = studyPath + '/commands'

@@ -1798,8 +1798,16 @@ async def serve(
         # count any process creation (a computer action) by the owner process.
         observations = HandoffObservations()
         deny_outbound(observations)
+        platform_probe = (home / "effects-platform-probe").exists()
+        if os.name == "nt" and not platform_probe:
+            # CPython can use the Windows version command on its first platform
+            # read. Resolve only that startup metadata before observing work.
+            # The dedicated platform diagnostic still measures the cold read.
+            import platform
+
+            platform.system()
         profile_cleanup = count_process_actions(
-            observations, platform_probe=(home / "effects-platform-probe").exists()
+            observations, platform_probe=platform_probe
         )
     # The default fixture is built exactly as before.
     if mode == "companion":

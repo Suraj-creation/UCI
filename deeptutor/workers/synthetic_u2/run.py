@@ -52,6 +52,9 @@ def run(client, *, once=False, stop=None, monotonic=time.monotonic):
                 _step(client, stop)
             except StaleHolder:
                 needs_hello, prior_incarnation = True, client.holder[1]
+                # An authenticated replacement is progress. Bound registration
+                # separately from the old holder's interruption.
+                recovery_deadline = monotonic() + _RECOVERY_SECONDS
             except Unavailable:
                 if once:
                     raise

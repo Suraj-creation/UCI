@@ -2,6 +2,12 @@
 
 Implementation baseline `09436286f1771bd68e543ee370abc93a68ea9117` on `work`, checked November 23, 2026. This is the delivery status index. The linked designs and acceptance cases define the intended behavior. Pending includes remaining implementation, qualification, and owner decisions.
 
+## November 25 interface update
+
+Coworker identifies the shared Chat. Responsibilities gives scope, activity, outputs and evaluation tools distinct views, with exact approval and recovery links. When a status decision goes stale, the updated flow lets the owner load the current version and decide again. The capability and rollout gaps are listed below.
+
+[Current product walkthrough](../../../spec/egm/persistent-personal-agent/implementation/coworker_personal_agent_product_state_2026-11-25.md) · [Updated browser contract](../../../spec/web/features-responsibilities.md#coworker-and-responsibilities-experience-2026-11-25) · [Linux baseline audit](../../../spec/egm/persistent-personal-agent/implementation/coworker_personal_agent_claims_audit_2026-11-24.md)
+
 ## Verified delivery
 
 | Scope | Evidence |

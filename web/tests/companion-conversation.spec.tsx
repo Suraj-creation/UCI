@@ -1151,6 +1151,23 @@ describe("authorisation of Play and Cancel", () => {
 /* -------------------------------------------------------------------------- */
 
 describe("a typed yes", () => {
+  it("shows scheduling confirmed by the scoped chat tool, independent of the reply wording", async () => {
+    await mountApp();
+    await openPanel();
+    const socket = await sendTyped("Remind me about the chapter");
+    bind(socket);
+    act(() => {
+      socket.event("tool_result", 2, { tool: "cron" }, "native-turn", "Could not schedule");
+      socket.event("tool_result", 3, { tool: "calendar", tool_metadata: { job_id: "other" } }, "native-turn", "Unrelated result");
+    });
+    await settle();
+    expect(panel().queryByText("Scheduled task saved")).toBeNull();
+    act(() => socket.event("tool_result", 4, { tool: "cron", tool_metadata: { job_id: "scheduled-1" } }, "native-turn", "Task stored"));
+    await settle();
+    expect(panel().getByText("Scheduled task saved")).toBeVisible();
+    expect(panel().getByText("Remind me about the chapter", { exact: true })).toBeVisible();
+    expect(panel().getByRole("link", { name: "Open conversation" })).toHaveAttribute("href", "/chat/native-session?dt_workspace=builtinGeneral");
+  });
   it("is one ordinary chat message and no responsibility or canonical request", async () => {
     await mountApp();
     await openPanel();

@@ -1235,7 +1235,11 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(bobProjection.companion.chatAllowed).toBe(false)
       expect(bobProjection.options).toEqual([])
       // Native lock screen for an account without a model assignment: no composer, no launcher.
-      await expect(page.getByText("Your account doesn't have an LLM model assigned yet.")).toBeVisible({ timeout: 90_000 })
+      const modelLock = page.getByText(
+        'Chat and Coworker need a model assigned to your account. Ask your administrator to assign one.',
+        { exact: true },
+      )
+      await expect(modelLock).toBeVisible({ timeout: 90_000 })
       await expect(pageComposer()).toHaveCount(0)
       await expect(launcher()).toHaveCount(0)
       // Which browser-storage keys still name Alice's session after the account switch? Every one
@@ -1255,7 +1259,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       })
       // Bob's own pages asked for none of Alice's session before the audit navigated him there.
       expect(bobTrace.filter(t => t.path.includes(sessionId))).toEqual([])
-      await capture('bob-locked', page.getByText("Your account doesn't have an LLM model assigned yet."))
+      await capture('bob-locked', modelLock)
       expect((await savedDrafts()).rows).toEqual(before)
       for (const route of [`/api/sessions/${sessionId}?dt_workspace=${ws}`, `/api/sessions?dt_workspace=${ws}`]) {
         const denial = await api.get(route, { maxRedirects: 0 })
@@ -1287,10 +1291,10 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const installationStatus = await statusResponse
       expect(installationStatus.status()).toBe(200)
       expect(new URL(installationStatus.url()).searchParams.get('dt_workspace')).toBe('')
-      await expect(page.getByText("Your account doesn't have an LLM model assigned yet.")).toBeVisible({ timeout: 90_000 })
+      await expect(modelLock).toBeVisible({ timeout: 90_000 })
       await expect(launcher()).toHaveCount(0)
       expect(await page.locator('body').innerText()).not.toContain(text + edit)
-      await capture('denied-private-route', page.getByText("Your account doesn't have an LLM model assigned yet."))
+      await capture('denied-private-route', modelLock)
       await signOut()
       phase = 'alice'
       await login(fixture.alice, chatUrl(sessionId))

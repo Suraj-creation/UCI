@@ -1,3 +1,4 @@
+import { openEvaluationTool } from './fixtures/evaluation-navigation'
 import { expect as baseExpect, test, type APIRequestContext, type Locator } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -364,6 +365,7 @@ test('responsibility accounting shows used, in use, uncertain and remaining thro
       baseline = accepted.record!.record_version
       await ready(page.getByRole('heading', { name: title }), false)
       await ready(button('Pause tracking'))
+      await openEvaluationTool(page, 'Usage and limits')
       assignmentId = (await handoff()).assignments[0].assignment_id
       expect(baseline).toBeGreaterThan(0)
     })

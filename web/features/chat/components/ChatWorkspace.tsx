@@ -2830,25 +2830,25 @@ function AccountChatWorkspace() {
             className="chat-preview-shell flex h-full flex-col overflow-hidden bg-[var(--background)]"
           >
             <div className="mx-auto flex w-full max-w-[960px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-6 pt-3 pb-0">
-              <div className="group/title min-w-0 flex flex-1 items-center gap-2">
+              <div className="group/title flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:flex-1 sm:gap-2">
                 {/* Where this conversation lives, ahead of its title — the same
                     breadcrumb the composer pill writes, so an opened
                     conversation says which workspace's files it can see without
                     the learner opening a menu to find out. */}
                 {activeWorkspace ? (
-                  <Tooltip label={activeWorkspace.path} side="bottom">
+                  <Tooltip label={activeWorkspace.path} side="bottom" className="min-w-0 max-w-[40%] shrink-0">
                     <Link
                       href="/settings/workspace"
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[12.5px] text-[var(--muted-foreground)] transition hover:bg-[var(--muted)]/55 hover:text-[var(--foreground)]"
+                      className="inline-flex min-w-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[12.5px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)]/55 hover:text-[var(--foreground)]"
                     >
-                      <FolderOpen size={13} strokeWidth={1.7} />
-                      <span className="max-w-[140px] truncate">
+                      <FolderOpen size={13} strokeWidth={1.7} className="shrink-0" />
+                      <span className="min-w-0 max-w-[140px] truncate">
                         {activeWorkspace.display_name}
                       </span>
                       <ChevronRight
                         size={12}
                         strokeWidth={2}
-                        className="-mr-1 opacity-60"
+                        className="-mr-1 shrink-0 opacity-60"
                       />
                     </Link>
                   </Tooltip>
@@ -2873,6 +2873,7 @@ function AccountChatWorkspace() {
                       ? t("Click to rename session")
                       : t("Start a conversation to rename")}
                     side="bottom"
+                    className="min-w-0"
                   >
                     <button
                       type="button"
@@ -2880,7 +2881,7 @@ function AccountChatWorkspace() {
                       disabled={!canRenameSession}
                       className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-xl px-2 py-1 text-left font-serif text-[17px] font-semibold tracking-[-0.01em] text-[var(--foreground)] transition hover:bg-[var(--muted)]/55 disabled:cursor-default disabled:hover:bg-transparent"
                     >
-                      <span className="truncate">{displaySessionTitle}</span>
+                      <span className="min-w-0 truncate">{displaySessionTitle}</span>
                       {canRenameSession ? (
                         <PenLine className="h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)] opacity-0 transition-opacity group-hover/title:opacity-100" />
                       ) : null}

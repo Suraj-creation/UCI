@@ -14,10 +14,11 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-function page(pending: Lifecycle['pending'] = [], initialFilter: 'decisions' | 'results' | 'reconciliation' = 'decisions') {
+function page(pending: Lifecycle['pending'] = [], initialFilter: 'decisions' | 'results' | 'reconciliation' = 'decisions', pilots = false) {
   const gate = { owner, availability, current: () => true }
   const lifecycle = { cut: { ...snapshot(1), records: [summary(1)] }, readCurrent: true, pending, recover, busy: false, storageFailed: false }
-  render(<Inbox gate={gate} lifecycle={lifecycle} initialFilter={initialFilter} />)
+  render(<Inbox gate={gate} lifecycle={lifecycle} initialFilter={initialFilter}
+    studyReviewScope={pilots ? { principal: owner.principal, workspace: owner.workspace } : null} showOffers={pilots} />)
 }
 
 beforeEach(() => {
@@ -29,6 +30,17 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+it('keeps the native Results filter and offers a separate suggestions link when both pilots are available', async () => {
+  fetch.mockResolvedValue(Response.json({ read_only: false, has_more: false, next_after: null, items: [] }))
+  page([], 'decisions', true)
+  expect(screen.getByRole('button', { name: 'responsibilitiesInbox.results' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'studyReview.ready' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'learningOffers.tab' })).toHaveAttribute(
+    'href', '/responsibilities?view=inbox&filter=offers&dt_workspace=ws_test'
+  )
+  expect(await screen.findByText('responsibilitiesInbox.noDecisions')).toBeVisible()
 })
 
 it('links two decisions on the same parent to their exact opaque action and review without writing', async () => {

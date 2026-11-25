@@ -1,3 +1,4 @@
+import { openEvaluationTool } from './fixtures/evaluation-navigation'
 import { expect as baseExpect, test, type APIRequestContext, type Locator } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -190,8 +191,8 @@ test('planning handoff shows ownership, freshness and proposal through kill and 
   })
   const scope = page.getByRole('region', { name: 'Current scope' })
   // The parent's own state banner (history rows repeat the same words, so scope by its explanation).
-  const waitingBanner = scope.getByRole('status').filter({ hasText: 'Execution support is unavailable, so work has not started.' })
-  const pausedBanner = scope.getByRole('status').filter({ hasText: 'automatic execution is not available in this slice.' })
+  const waitingBanner = scope.getByRole('status').filter({ hasText: 'Automatic execution is unavailable, so work has not started.' })
+  const pausedBanner = scope.getByRole('status').filter({ hasText: 'Automatic execution is unavailable for tracked outcomes.' })
   const observed = async () => (await section.getByText(/^Observed /).innerText()).trim()
   const view = (id: string) => read<SchemaPlanningHandoffView>(api, scoped(`responsibilities/${id}/planning-handoff`, ws))
   const detail = (id: string) => read<SchemaResponsibilityDetail>(api, scoped('responsibilities/' + id, ws))
@@ -240,7 +241,6 @@ test('planning handoff shows ownership, freshness and proposal through kill and 
     expect((await view(id)).parent, where).toMatchObject({
       state: 'waiting', blocker: 'execution_unavailable', record_version: recordVersion,
     })
-    await expect(waitingBanner.getByText('Waiting for execution support', { exact: true })).toBeVisible()
     await expect(scope.getByText('Record version ' + recordVersion + ' ·')).toBeVisible()
     const entry = page.getByRole('link', { name: 'View ' + title, exact: true })
     if (narrow) {
@@ -259,6 +259,7 @@ test('planning handoff shows ownership, freshness and proposal through kill and 
       await expect(waitingBanner.getByText('Waiting for execution support', { exact: true })).toBeVisible()
       await expect(scope.getByText('Record version ' + recordVersion + ' ·')).toBeVisible()
       // The reopened detail remounts the handoff section; let its first read land.
+      await openEvaluationTool(page, 'Sample plan')
       await expect(section.getByText(/^Observed /)).toBeVisible()
       await expect(article).toHaveCount(1)
     } else {
@@ -298,6 +299,8 @@ test('planning handoff shows ownership, freshness and proposal through kill and 
       baseline = accepted.record!.record_version
       await ready(page.getByRole('heading', { name: title }), false)
       await ready(button('Pause tracking'))
+      await expect(waitingBanner.getByText('Waiting for execution support', { exact: true })).toBeVisible()
+      await openEvaluationTool(page, 'Sample plan')
     })
 
     // ---- 2. The section is labelled as a synthetic exercise; the assignment is queued.
@@ -465,15 +468,19 @@ test('planning handoff shows ownership, freshness and proposal through kill and 
     // ---- 7. Existing controls still work; a pause then resume does not re-offer after the proposal.
     await test.step('pause then resume leaves the recorded proposal and offers no new attempt', async () => {
       const proposed = await assignment(id)
+      await page.getByRole('link', { name: 'Overview', exact: true }).click()
       await choose('Pause tracking')
       await submit('Pause tracking', 'paused')
       await expect(pausedBanner.getByText('Paused', { exact: true })).toBeVisible()
+      await openEvaluationTool(page, 'Sample plan')
       await expect(article.getByText('Awaiting validation', { exact: true })).toBeVisible()
       await expect(article.getByRole('heading', { name: 'Attempts (2 of 3)' })).toBeVisible()
       await capture('07-paused')
+      await page.getByRole('link', { name: 'Overview', exact: true }).click()
       await choose('Resume tracking')
       await submit('Resume tracking', 'waiting')
       await expect(waitingBanner.getByText('Waiting for execution support', { exact: true })).toBeVisible()
+      await openEvaluationTool(page, 'Sample plan')
       // A real worker looks for work after the resume and is offered nothing.
       await signal('handoff-start-c')
       const settled = await observed()

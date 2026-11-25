@@ -4,7 +4,7 @@ Current instructions: 2026-11-12. [Results](../spec/egm/persistent-personal-agen
 
 ## Prerequisites and runtime boundary
 
-Use the existing declared server/dev Python and locked frontend dependencies, an ordinary clean evaluation checkout without actual root/web dotenv candidates, installed Node and the installed pinned Playwright Chromium. The public runner does not install/download dependencies or browsers. Select the explicit executable of 64-bit CPython with stdlib SQLite >=3.51.3; older/backported runtimes refuse before DB connection. A path is an argument, never a shell command string. The exercised interpreter was CPython 3.13.15/SQLite 3.53.1 on Windows 11 build 26200 fixed local NTFS, Node 24.14.1/npm 11.11.0, Chromium 143.0.7499.4 build 1200. Linux local mount support is source-reviewed, not run here; no physical-phone, provider or production qualification.
+Use the existing declared server/dev Python and locked frontend dependencies, an ordinary clean evaluation checkout without actual root/web dotenv candidates, installed Node and the installed pinned Playwright Chromium. The public runner does not install/download dependencies or browsers. Select the executable of 64-bit CPython with stdlib SQLite >=3.51.3. Older runtimes refuse before connecting to the database. The original run used CPython 3.13.15/SQLite 3.53.1 on Windows 11 build 26200 fixed local NTFS, Node 24.14.1/npm 11.11.0, and Chromium 143.0.7499.4 build 1200. See the later Linux walkthrough below for its profile and evidence. These are scoped evaluation runs.
 
 Run from repository root in PowerShell. Replace the first path with a qualified interpreter; the tested local executable is shown only as an example, not a required .superpowers dependency:
 
@@ -288,3 +288,11 @@ These commands are entry points, not results claimed by this guide. Keep one hea
 In Responsibilities, open the selected responsibility's **Outputs** view. A completed U2 study can show **Inspect source evidence** beneath the `sources.jsonl` download. The preview identifies the study run and displays the retained curated paraphrases with their evidence IDs and source locations. Recorded references appear as text, and the preview reports that retrieval details were not recorded. When access is rechecked, the preview closes. Choose **Inspect source evidence** again if the current result offers it.
 
 Run `scripts/verify_responsibility_slice.py --phase u2-browser` with the qualified interpreter for the signed-in browser, owner and worker check. The optional `--packaged-browser` flag runs the same audit against the standalone frontend. `--phase n7-browser` exercises owner withdrawal in a separate synthetic evaluation. [G11 U2 preview](../spec/egm/persistent-personal-agent/coworker-programme/U2_SOURCE_EVIDENCE.md)
+
+## Which runtime to use
+
+The tracking page and each Work tool use the setup for the selected workspace. Usage and attempt allowances vary by store level. The offline study uses its fixed Python comparison and publishes its own files. The wording of the responsibility stays in the saved scope.
+
+The test routines and reviewed-memory profiles require the evaluation runtime's injected clock. A normal product server with those bindings reports `occurrence_clock_unavailable` and cannot open that responsibility setup. Use the repository's evaluation fixture for the clock-driven profiles. Keep the store and its matched settings together. Existing stores pin their level at creation.
+
+See the [November 24 Linux walkthrough](../spec/egm/persistent-personal-agent/implementation/coworker_personal_agent_claims_audit_2026-11-24.md#8-how-to-reproduce) for the tested setup through the offline study and the separate fixture run through routines and reviewed memory.

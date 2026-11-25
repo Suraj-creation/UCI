@@ -2,6 +2,38 @@
 
 Implementation contract, 2026-11-12. [API](../backend/api-responsibilities.md), [service](../backend/services/responsibility.md), [evaluation](../../docs-for-user/responsibility-lifecycle-evaluation.md).
 
+## Coworker and Responsibilities experience, 2026-11-25
+
+```mermaid
+flowchart LR
+  C["Coworker in Chat"] -->|Draft a responsibility| B["Review the outcome and completion criteria"]
+  B -->|Accept and track| O["Overview"]
+  O --> A["Activity and original receipts"]
+  O --> F["Outputs from the fixed sample study"]
+  O --> W["Available evaluation tools"]
+  O -->|Return to conversation| C
+```
+
+- A responsibility link opens **Overview** with the tracked state, saved outcome, completion criteria, and allowed controls. **Activity** owns history and original receipts. **Outputs** owns the fixed offline study's files. **Work tools** is an explicit view for available evaluation tools, with a one-at-a-time disclosure for each tool. Opening a tool remembers its selection in the URL. Older exact action links still open the right tool. Inbox links to a pinned decision, routine result, or original operation continue to open their existing focus views.
+- Scope edits and status actions retain their separate confirmations. If a different version arrives with a status dialog open, **Load latest version** rebinds the dialog to the current record. The user still makes the decision on that version. If it no longer allows the action, the dialog explains the limitation.
+- **Return to conversation** checks the source on the same account, workspace and responsibility. Switching among the detail views of that record leaves the check active. Leaving the record or losing access retires it.
+- The evaluation view distinguishes the sample planner, the fixed offline study, the test receiver, and clock-driven fixtures from the saved outcome. Accounting reads show the configured allowances and labels for the active level. An installation using routine and memory settings without the evaluation clock reports that setup problem when Responsibilities is opened directly. Those tools still require the evaluation runtime and the matched storage binding.
+- The native Inbox keeps **Decisions**, **Results**, and **Needs a check** as its three filters. Eligible private study reviews appear in their own Results section, and a routine result stays separately labeled. When only the private review pilot is present, the review-only Inbox still offers **Ready**. **Offers** is a separate link when Study Suggestions is available.
+- Coworker identifies the open Chat and names the draft's page lifetime. A saved Chat task signal appears when the matching Coworker turn receives a successful scheduling tool result with a job ID. The task stays in Chat. It creates no responsibility record or new grant. A locked Chat explains that a model grant is also required to use Coworker.
+
+[Current product walkthrough](../egm/persistent-personal-agent/implementation/coworker_personal_agent_product_state_2026-11-25.md) · [Hands-on baseline and corrections](../egm/persistent-personal-agent/implementation/coworker_personal_agent_claims_audit_2026-11-24.md)
+
+### Local verification
+
+- Chromium desktop and phone projects passed the tracking lifecycle audit during the layout work, including original receipts, a lost acknowledgment, and retained-store restarts. Focused runs captured the shared Chat, selected-reply review, accepted scope, and original receipt. The source-return regression delays the scoped source read while the detail view changes.
+- Both packaged Coworker projects passed. They exercised the shared Chat, reply-to-review handoff, draft boundaries, account-specific model access, and native Chat draft recovery.
+- The standalone Windows build ran a private study review from brief to saved, verified result with a deterministic model. The cross-device browser project reopened the same revision from phone-width Inbox and Continue, and removed the citation when source access was withdrawn.
+- Both packaged offline study projects passed. Chromium downloaded all four files, checked their contents and saved source evidence. Four workers stayed alive across both backend replacements, and the study retained the checkpoint that had already been accepted.
+- Desktop reviewed memory passed correction, original receipt recovery and source withdrawal. Windows standby interrupted an initial phone run. The routine replay reached a recovered study and downloaded its files on desktop, then lost access during standby. Subsequent attempts also encountered a specialist's bounded outage limit. A clean pass of the full routine browser replay is still pending.
+- The focused web suite passed 756 tests across 24 files. The first run passed 23 files and the occurrence file's worker timed out starting. The isolated rerun passed all 23 tests in that file. The frontend architecture, locale and generated contract checks passed.
+- The focused backend suite passed 189 tests, including the compatibility and listener tests reported in the Linux baseline and a worker regression for replacement near the end of an outage. The worker gets a new, bounded registration window after it receives a signed stale-owner refusal.
+- All browser evidence here comes from local signed-in fixtures. Live model and speech quality, physical devices, and production rollout need their own evidence.
+
 ## Private study review
 
 Eligible Chat presents a scoped message picker and a private brief. The accepted command stays associated with its original ID through interrupted transport. The conversation card and Inbox **Ready** use the same workspace URL with the exact study review ID and result revision. The result view rechecks access before showing the recap, worked example, practice answers, citations, or owner actions. The pilot Ready view can open independently of the historical tracking profile.

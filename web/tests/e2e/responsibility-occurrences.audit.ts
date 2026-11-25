@@ -1,3 +1,4 @@
+import { openEvaluationTool } from './fixtures/evaluation-navigation'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -168,6 +169,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
   const authority = await availability(context.request, scoped(prefix + '/availability'))
   expect(authority).toMatchObject({ available: true, read_only: false,
     principal_id: account.uid, workspace_id: workspace, instance_id: fixture.instance })
+  await openEvaluationTool(page, 'Test routines')
   const region = page.getByRole('region', { name: 'Synthetic occurrences', exact: true })
   const refresh = region.getByRole('button', { name: 'Refresh occurrences', exact: true })
   const grant = region.getByRole('button', { name: 'Authorize synthetic routine', exact: true })
@@ -412,6 +414,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
     .getByRole('link', { name: 'Responsibilities', exact: true }).click()
   await expect(entry).toBeVisible({ timeout: 30_000 })
   await entry.click()
+  await openEvaluationTool(page, 'Test routines')
   await expect(page).toHaveURL(workTools)
   await expect(region).toBeVisible({ timeout: 30_000 })
 
@@ -442,6 +445,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
     const exact = await detail()
     expect(exact.approval?.status).toBe('pending')
     expect(exact.action?.payload.body).toContain(deferred.digest)
+    await openEvaluationTool(page, 'Test actions')
     const effects = page.getByRole('region', { name: 'Test actions', exact: true })
     const exactReview = effects.getByRole('article', { name: 'Exact action review', exact: true })
     await expect.poll(() => exactReview.getByTestId('effect-full-content').textContent()).toBe(exact.action!.payload.body)
@@ -469,6 +473,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
       const originalOperation = originalNotice!.operation_id
       expect(receiver()).toEqual([expect.objectContaining({ operation_id: originalOperation,
         action_id: exact.action?.action_id, invocations: 1, committed_effects: 1 })])
+      await openEvaluationTool(page, 'Test routines')
       const savedAction = region.getByRole('link', { name: 'View saved action', exact: true })
       const href = await savedAction.getAttribute('href')
       const originalUrl = new URL(href!, origin)
@@ -495,6 +500,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
         { exact: true })
       const viewport = page.viewportSize()!
       const openOriginal = async () => {
+        await openEvaluationTool(page, 'Test routines')
         await expect(savedAction).toHaveAttribute('href', href!)
         await savedAction.focus()
         await expect(savedAction).toBeFocused()
@@ -539,6 +545,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
       fakeOperation = actual[0]
       expect(firstRow(await view())?.notice?.fake).toMatchObject({ intent_id: prepared.intent_id,
         operation_id: originalOperation, effect_certainty: 'succeeded' })
+      await openEvaluationTool(page, 'Test routines')
       await expect(savedAction).toHaveAttribute('href', href!)
     } finally {
       unlinkSync(scenario)
@@ -602,6 +609,7 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
     'POST ' + commandPath, 'POST ' + effectCommands, 'POST ' + effectCommands])
   expect(receiver()).toEqual(fakeOperation ? [fakeOperation] : [])
   expect(outside).toEqual([])
+  await openEvaluationTool(page, 'Test routines')
   await region.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('occurrences.png'), animations: 'disabled', scale: 'css' })
   writeFileSync(info.outputPath('observations.json'), JSON.stringify({ configuration, deferred, released,
