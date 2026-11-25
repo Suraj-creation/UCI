@@ -501,7 +501,8 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
     subject_id: rejectedReviewId,
   })
   await expect(panel.getByText('Memory change confirmed.', { exact: true })).toBeVisible()
-  expect((await memoryView()).reviews).toEqual([])
+  const finalMemory = await memoryView()
+  expect(finalMemory.reviews).toEqual([])
 
   const outsider = await playwright.request.newContext({ baseURL: backend })
   try {
@@ -541,7 +542,7 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
         recoveredPreview: true,
         lostRejectReceipt: true,
         sourcePreviewWithdrawal: !mobile,
-        finalStates: (await memoryView()).memories.map(entry => entry.state),
+        finalStates: finalMemory.memories.map(entry => entry.state),
         browserExternalRequests: outside.length,
       },
       null,

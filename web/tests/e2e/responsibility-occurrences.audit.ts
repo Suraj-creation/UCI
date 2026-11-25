@@ -256,8 +256,18 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
     await advance('09:00')
     if (!mobile) {
       await refresh.click()
+      const signalEvent = region.getByRole('button', { name: 'Signal synthetic event', exact: true })
+      const staleScope = page.getByRole('status')
+        .filter({ hasText: 'This view may be out of date. Refresh before making a change.' })
+        .getByRole('button', { name: 'Retry loading', exact: true })
+      const failedRoutine = region.getByText('Synthetic occurrences could not be loaded.', { exact: true })
+      await expect(async () => {
+        if (await staleScope.isVisible()) await staleScope.click()
+        else if (await failedRoutine.isVisible()) await refresh.click()
+        await expect(signalEvent).toBeEnabled({ timeout: 3_000 })
+      }).toPass({ timeout: 30_000, intervals: [150, 350, 1_000] })
       const signalled = posted(commandPath)
-      await region.getByRole('button', { name: 'Signal synthetic event', exact: true }).click()
+      await signalEvent.click()
       const reply = await signalled
       expect(reply.status(), await reply.text()).toBe(200)
       const signal: ReturnType<typeof signalFor> = reply.request().postDataJSON()
