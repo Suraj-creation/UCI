@@ -1390,6 +1390,54 @@ def test_budget_exhaustion_is_distinguishable_from_a_stale_lease(store):
     assert not ledger.reserve_usage(*old, "draft") and not ledger.reserve_usage(*new, "draft")
 
 
+def test_a_stop_fenced_lease_is_lost_not_a_budget_refusal_at_the_ceiling(store):
+    """A lease the stop fenced reads `lost` (section 8.2), even when the account is at the ceiling."""
+    ledger, path, clock = store
+    granted, _, _ = fill_ceiling(ledger, clock)
+    assert granted == 61_440
+    review_b, lease_b = lease_in(ledger, SCOPE_B, "ws-b")
+    assert ledger.action(*SCOPE_B, review_b["id"], 1, "cancel")["status"] == "stopping"
+    before = usage(path)
+    assert ledger.reserve_usage_result(*lease_b, "draft") == "lost"
+    assert not ledger.reserve_usage(*lease_b, "draft")
+    assert usage(path) == before
+    # The same account's live lease in another workspace still reads as the budget refusal.
+    _, live_b = lease_in(ledger, SCOPE_B, "ws-b-live")
+    assert ledger.reserve_usage_result(*live_b, "draft") == "budget_exhausted"
+
+
+def test_two_ledger_connections_cannot_both_take_the_last_stage_of_allowance(tmp_path):
+    """The sum-check-insert is atomic: of two racing reservations only one reaches the ceiling."""
+    clock = Clock()
+    path = tmp_path / "review.sqlite3"
+    first, second = StudyReviewLedger(path, clock=clock), StudyReviewLedger(path, clock=clock)
+    for index in range(19):  # 58,368 of 61,440 reserved across both workspaces
+        scope = SCOPE if index % 2 else SCOPE_B
+        _, lease = lease_in(first, scope, f"fill-{index}")
+        assert first.reserve_usage_result(*lease, "draft") == "reserved"
+        assert first.finish(  # the reservation stays held; the scope's capacity is freed
+            *lease,
+            state="failed",
+            reason="provider_unavailable",
+            stop_basis="fenced_no_effect",
+        )
+    _, lease_a = lease_in(first, SCOPE, "last-a")
+    _, lease_b = lease_in(first, SCOPE_B, "last-b")
+    assert first.reserved_tokens_24h(OWNER) == 19 * 3072
+    barrier = Barrier(2)
+
+    def reserve(args):
+        ledger, lease = args
+        barrier.wait(timeout=3)
+        return ledger.reserve_usage_result(*lease, "draft")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(reserve, [(first, lease_a), (second, lease_b)]))
+    assert sorted(results) == ["budget_exhausted", "reserved"]
+    assert first.reserved_tokens_24h(OWNER) == 61_440
+    assert len(usage(path)) == 20
+
+
 def test_a_duplicate_at_the_ceiling_is_a_duplicate_not_a_budget_refusal(store):
     ledger, path, clock = store
     _, lease_b = lease_in(ledger, SCOPE_B, "ws-b")
