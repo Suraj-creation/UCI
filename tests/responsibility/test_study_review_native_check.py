@@ -85,6 +85,7 @@ class _Access:
     def __init__(self):
         self.deny: str | None = None
         self.gone = False
+        self.gone_owners: set[str] = set()  # accounts whose record is missing (others still open)
         self.archived = False
         self.on = True
         self.calls: list[tuple[str, str, bool]] = []
@@ -96,6 +97,8 @@ class _Access:
     @contextmanager
     def current_account(self, owner, workspace, *, write):
         self.calls.append((owner, workspace, write))
+        if owner in self.gone_owners:
+            raise AccessError("access_denied")
         if self.deny or (write and self.archived):
             raise AccessError(self.deny or "access_denied")
         with workspace_context(workspace):
@@ -104,7 +107,7 @@ class _Access:
     @contextmanager
     def bookkeeping_account(self, owner, workspace, *, write=False):
         self.bookkeeping_calls.append((owner, workspace))
-        if self.gone:
+        if self.gone or owner in self.gone_owners:
             raise AccessError("access_denied")
         with workspace_context(workspace):
             yield SimpleNamespace(archived=False)
@@ -180,18 +183,19 @@ def _events(env, entry_id):
         ).fetchall()
 
 
-async def _due_check(env, *, answer="B", correct=True, prose=None, **seed_changes):
+async def _due_check(env, *, answer="B", correct=True, prose=None, scope=None, **seed_changes):
     """A practice-bound review whose check is due and submitted (tx1): a pending link.
 
     `prose` is the learner's rating for a prose entry (the link then exists after `rate`).
     """
+    scope = scope or env.scope
     entry_id, pin, sessions = await _seed(env, **seed_changes)
-    rid = publish(env.ledger, env.scope, entry=entry_id, source=pin)
-    scheduled = schedule(env.ledger, rid, scope=env.scope)
+    rid = publish(env.ledger, scope, entry=entry_id, source=pin)
+    scheduled = schedule(env.ledger, rid, scope=scope)
     env.clock.now += DELAY
     if prose is None:
         frozen = env.ledger.submit_check(
-            *env.scope,
+            *scope,
             rid,
             1,
             scheduled["version"],
@@ -203,7 +207,7 @@ async def _due_check(env, *, answer="B", correct=True, prose=None, **seed_change
         )
     else:
         submitted = env.ledger.guided_action(
-            *env.scope,
+            *scope,
             rid,
             1,
             scheduled["version"],
@@ -214,7 +218,7 @@ async def _due_check(env, *, answer="B", correct=True, prose=None, **seed_change
             due_notices="visible",
         )
         frozen = env.ledger.rate(
-            *env.scope,
+            *scope,
             rid,
             1,
             submitted["version"],
@@ -223,7 +227,7 @@ async def _due_check(env, *, answer="B", correct=True, prose=None, **seed_change
             entry_id=entry_id,
             entry_version=0,
         )
-    op = CheckOp.from_frozen(frozen, owner_id=OWNER, review_id=rid, revision=1)
+    op = CheckOp.from_frozen(frozen, owner_id=scope[0], review_id=rid, revision=1)
     return SimpleNamespace(
         rid=rid,
         entry_id=entry_id,
@@ -1237,6 +1241,51 @@ async def test_loop_a_transient_practice_write_leaves_the_link_pending_and_the_n
     assert await env.service.reconcile_pending_outcomes() == 0  # idempotent
 
 
+async def test_loop_reaches_a_live_link_behind_more_stuck_links_than_one_batch(loop_env):
+    """B4 N1: nine gone-account links stay transient; the rotating cursor still records the tenth."""
+    from deeptutor.app import study_review
+
+    env = loop_env
+    batch = study_review._RECONCILE_BATCH
+    gone = [f"gone-{i}" for i in range(batch + 1)]
+    env.write_profile(
+        members=[_pilot_member(env.workspace)]
+        + [_pilot_member(env.workspace, member) for member in gone]
+    )
+    stuck = []
+    for member in gone:  # older than the live link, so they fill the oldest-first batch
+        stuck.append(await _due_check(env, scope=(member, env.workspace)))
+        env.clock.now += 1
+    live = await _due_check(env)
+    env.access.gone_owners = set(gone)  # their records are missing: transient, not refused
+    env.clock.now += 10
+    polls = 0
+    while _link(env, live)["state"] == "pending":
+        polls += 1
+        assert polls <= 3, "the live link starved behind the stuck ones"
+        await env.service.reconcile_pending_outcomes()
+        assert all(link(env.ledger, each.rid)["state"] == "pending" for each in stuck)
+    assert polls == 2  # page one holds eight stuck links, page two the ninth and the live link
+    assert _link(env, live)["state"] == "recorded" and len(_events(env, live.entry_id)) == 1
+    assert all(_events(env, each.entry_id) == [] for each in stuck)
+    # The queue wraps: the next poll starts again from the oldest stuck link.
+    seen = []
+    real = env.service._reconcile_one
+
+    async def spy(ledger, row):
+        seen.append(row["owner_id"])
+        return await real(ledger, row)
+
+    env.service._reconcile_one = spy
+    await env.service.reconcile_pending_outcomes()
+    assert seen == gone[:batch]
+    # Once the accounts are readable again every stuck link settles, none left behind.
+    env.access.gone_owners = set()
+    for _ in range(3):
+        await env.service.reconcile_pending_outcomes()
+    assert all(link(env.ledger, each.rid)["state"] != "pending" for each in stuck)
+
+
 async def test_loop_records_a_link_whose_event_exists_but_tx2_never_ran(loop_env):
     """AC-3 recovery shape: crash after the Practice write, before tx2."""
     env = loop_env
@@ -2048,8 +2097,16 @@ async def test_close_keeps_the_store_lock_until_an_in_flight_resolver_is_done(lo
     writer.cancel()  # the request is cancelled; its thread is not
     with pytest.raises(asyncio.CancelledError):
         await writer
+    draining = threading.Event()
+    real_drain = env.service.port.drain
+
+    def drain(timeout):
+        draining.set()  # `close` has reached its wait for the resolver
+        return real_drain(timeout)
+
+    env.service.port.drain = drain
     closing = asyncio.create_task(env.service.close())
-    await asyncio.sleep(0.05)
+    await _wait(draining)
     assert not closing.done() and env.service.holds_store_lock()
     other = env.make_service(lock=False)
     assert other._take_lock() is False  # no other service resolves the key meanwhile

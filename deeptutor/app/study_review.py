@@ -268,6 +268,7 @@ class StudyReviewService:
         self._next_sweep = 0.0
         self._absent_before: set[str] = set()
         self._native_after: tuple[str, int] | None = None
+        self._pending_after: tuple[float, str, int] | None = None
         self._erasure_after: str | None = None
 
     def profile(self) -> _Pilot | None:
@@ -826,12 +827,29 @@ class StudyReviewService:
         if profile is None or not profile.enabled:
             return 0  # `enabled: false` stops every write; pending links wait (AC-39)
         settled = 0
-        for row in ledger.pending_outcomes(_PENDING_MIN_AGE_SECONDS, limit):
+        for row in self._pending_page(ledger, limit):
             try:
                 settled += await self._reconcile_one(ledger, row)
             except Exception as exc:
                 logger.warning("Study review could not reconcile a link (%s)", type(exc).__name__)
         return settled
+
+    def _pending_page(self, ledger, limit: int) -> list[dict]:
+        """The next page of the pending queue, rotating so no link starves behind stuck ones.
+
+        Links that stay transient (a gone account waits for the erasure sweep) remain `pending`,
+        so a fixed oldest-first page would never reach the links behind them. The cursor moves
+        past each full page and wraps to the start after a short or empty one, so every pending
+        link is attempted within ceil(queue / limit) + 1 polls.
+        """
+        rows = ledger.pending_outcomes(_PENDING_MIN_AGE_SECONDS, limit, after=self._pending_after)
+        if not rows and self._pending_after is not None:
+            rows = ledger.pending_outcomes(_PENDING_MIN_AGE_SECONDS, limit)
+        last = rows[-1] if len(rows) == limit else None
+        self._pending_after = (
+            (last["created_at"], last["review_id"], last["revision"]) if last else None
+        )
+        return rows
 
     def _log_pending_age(self, row: dict) -> None:
         age = self._clock() - row["created_at"]

@@ -1121,7 +1121,14 @@ async def test_cancel_stops_the_heartbeat_and_closes_stopped_when_the_call_retur
         return outcomes[-1]
 
     monkeypatch.setattr(ledger, "renew", renew)
-    entered, release = asyncio.Event(), asyncio.Event()
+    entered, release, beat_ended = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    real_heartbeat = service._heartbeat
+
+    async def heartbeat(*args):
+        await real_heartbeat(*args)
+        beat_ended.set()  # only a normal return gets here; a cancel or error would skip it
+
+    monkeypatch.setattr(service, "_heartbeat", heartbeat)
 
     async def complete(selection, text, instructions):
         entered.set()
@@ -1133,10 +1140,9 @@ async def test_cancel_stops_the_heartbeat_and_closes_stopped_when_the_call_retur
     await asyncio.wait_for(entered.wait(), 3)
     await _until(lambda: outcomes)
     assert ledger.action("adult", "", review["id"], 1, "cancel")["status"] == "stopping"
-    await _until(lambda: "stopping" in outcomes)
-    seen = len(outcomes)
-    await asyncio.sleep(0.05)
-    assert len(outcomes) == seen and not task.done()  # no renewal after `stopping`, no cancel
+    await asyncio.wait_for(beat_ended.wait(), 3)  # the heartbeat saw `stopping` and returned
+    assert outcomes.count("stopping") == 1 and outcomes[-1] == "stopping"  # no renewal after it
+    assert not task.done()  # and the stage was not cancelled
     release.set()
     await task
     assert ledger.get("adult", "", review["id"], 1)["status"] == "cancelled"
@@ -1357,6 +1363,14 @@ async def test_a_second_service_on_one_home_takes_no_lock_runs_no_loop_and_repor
     for each in (first, second):
         monkeypatch.setattr(each, "source", service.source)
         monkeypatch.setattr(each, "assert_model", lambda _: None)
+    polls = [0]
+    real_poll = first.poll_once
+
+    async def counted_poll():
+        await real_poll()
+        polls[0] += 1
+
+    monkeypatch.setattr(first, "poll_once", counted_poll)
     first.start()
     try:
         await asyncio.wait_for(entered.wait(), 3)
@@ -1369,7 +1383,9 @@ async def test_a_second_service_on_one_home_takes_no_lock_runs_no_loop_and_repor
         ].__len__() == 1
         assert second.availability_reason() == "unsupported_topology"
         assert first.availability_reason() == ""
-        await asyncio.sleep(0.1)
+        assert second._worker is None  # no loop task exists, so no second claim can happen
+        mark = polls[0]
+        await _until(lambda: polls[0] >= mark + 2)  # whole polls of the lock holder pass
         assert len(calls) == 1  # no second draft call
         (attempt,) = _attempts(ledger, review["id"])
         assert attempt["ended_at"] is None
@@ -1909,7 +1925,7 @@ async def test_a_withdrawn_source_after_a_timeout_starts_no_provider_attempt(
     monkeypatch.setattr(service, "source", _withdrawn)
     await _poll_and_finish(service)
     saved = ledger.get("adult", "", review["id"], 1)
-    assert saved["status"] == "blocked"
+    assert (saved["status"], saved["reason"]) == ("blocked", "access_changed")
     assert len(calls) == 1 and len(_usage(ledger)) == 1  # no call, no new reservation
 
 

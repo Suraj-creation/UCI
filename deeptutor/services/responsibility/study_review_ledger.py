@@ -2244,8 +2244,11 @@ class StudyReviewLedger:
             self._settle_link(connection, row, now, recorded=None, refusal=refusal)
             return self._outcome_view(self._link(connection, review_id, revision))
 
-    def pending_outcomes(self, older_than, limit) -> list[dict]:
-        """Pending links at least `older_than` seconds old, oldest first (the reconciler's queue)."""
+    def pending_outcomes(self, older_than, limit, *, after=None) -> list[dict]:
+        """Pending links at least `older_than` seconds old, oldest first (the reconciler's queue).
+
+        `after` is the `(created_at, id, revision)` of the last link of the previous page.
+        """
         if (
             isinstance(older_than, bool)
             or not isinstance(older_than, (int, float))
@@ -2254,13 +2257,33 @@ class StudyReviewLedger:
             or not 1 <= limit <= 100
         ):
             raise ValueError("Invalid pending outcome query")
+        if after is not None and not (
+            isinstance(after, (tuple, list))
+            and len(after) == 3
+            and isinstance(after[0], (int, float))
+            and isinstance(after[1], str)
+            and type(after[2]) is int
+        ):
+            raise ValueError("Invalid pending outcome cursor")
+        after = (-1.0, "", 0) if after is None else tuple(after)
         with self._transaction(write=False) as connection:
             now = self._clock()
             rows = connection.execute(
                 """SELECT o.*, (i.expires_at>? AND i.retired_at IS NULL) AS review_live
                    FROM study_review_check_outcomes AS o JOIN study_review_items AS i ON i.id=o.id
-                   WHERE o.state='pending' AND o.created_at<=? ORDER BY o.created_at, o.id LIMIT ?""",
-                (now, self._guided_clock() - older_than, limit),
+                   WHERE o.state='pending' AND o.created_at<=?
+                     AND (o.created_at>? OR (o.created_at=? AND (o.id>? OR (o.id=? AND o.revision>?))))
+                   ORDER BY o.created_at, o.id, o.revision LIMIT ?""",
+                (
+                    now,
+                    self._guided_clock() - older_than,
+                    after[0],
+                    after[0],
+                    after[1],
+                    after[1],
+                    after[2],
+                    limit,
+                ),
             ).fetchall()
             return [
                 {

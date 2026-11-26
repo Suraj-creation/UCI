@@ -856,6 +856,43 @@ def test_pending_outcomes_lists_old_unresolved_links_with_their_frozen_payload(l
         ledger.pending_outcomes(-1, 8)
 
 
+def test_pending_outcomes_pages_after_a_cursor_in_a_total_order(ledger, clock, seq):
+    """B4 N1: the reconciler pages the queue by `(created_at, id, revision)` without gaps."""
+    links = []
+    for entry in range(1, 6):
+        rid = due_check(ledger, clock, entry=entry)
+        version = ledger.guided(*OWNER, rid, 1, "practice")["version"]
+        ledger.submit_check(
+            *OWNER,
+            rid,
+            1,
+            version,
+            command_id=seq(),
+            answer="B",
+            entry_id=entry,
+            entry_version=0,
+            correct=True,
+        )
+        links.append(rid)
+    clock.now += 11
+    everything = ledger.pending_outcomes(10, 100)
+    assert [row["review_id"] for row in everything] == links  # the unpaged order is unchanged
+    seen, cursor = [], None
+    while True:
+        page = ledger.pending_outcomes(10, 2, after=cursor)
+        seen += [row["review_id"] for row in page]
+        if len(page) < 2:
+            break
+        cursor = (page[-1]["created_at"], page[-1]["review_id"], page[-1]["revision"])
+    assert seen == links
+    last = everything[-1]
+    tail = (last["created_at"], last["review_id"], last["revision"])
+    assert ledger.pending_outcomes(10, 2, after=tail) == []
+    for bad in ((1.0, "x"), ("1", "x", 1), (1.0, 5, 1), (1.0, "x", True), "cursor"):
+        with pytest.raises(ValueError):
+            ledger.pending_outcomes(10, 2, after=bad)
+
+
 def test_outcome_reads_are_scoped_to_the_member(ledger, clock, seq):
     rid = due_check(ledger, clock)
     version = ledger.guided(*OWNER, rid, 1, "practice")["version"]

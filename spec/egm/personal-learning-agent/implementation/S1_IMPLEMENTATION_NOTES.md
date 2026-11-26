@@ -642,3 +642,38 @@ Review: `implementation/reviews/B6-review.md`. Every finding was verified agains
 Open issues added: **T16/T17 runbook:** the F4 manual recovery; the §9.1 `copy_purged` row also needs the `named` field.
 
 Checks: `tests/cli/test_study_review_cmd.py`, `tests/responsibility/test_study_review_ledger.py`, `tests/responsibility/test_handoff_access.py`, `tests/multi_user/test_entitlements.py`, `tests/services/cron`, `tests/app/test_turn_owner_policy_metadata.py`, `tests/agents/chat/test_agent_loop.py`, `tests/agents/question/test_pipeline.py` pass; `scripts/check_architecture.py` and `lint-imports` pass.
+
+## BC — backend carry-overs from the B4 and B5 reviews
+
+Base `0685296`. Scope: FIRST_SLICE.md §13 T7 carry-overs (B4 N1, B4 m4, the test pauses). Backend only.
+
+### Tasks done
+
+- **B4 review N1 (reconciler starvation): fixed.** `reconcile_pending_outcomes` now takes its page from `_pending_page`, which keeps a cursor `(created_at, id, revision)` in `StudyReviewService._pending_after`. A full page moves the cursor past its last link. A short or empty page (the end of the queue) wraps to the start; an empty page behind a cursor re-reads from the start in the same call. Every pending link is therefore attempted within `ceil(queue / 8) + 1` polls, including links behind eight or more that stay transient (a gone account waits for the erasure sweep). The unpaged behaviour of `pending_outcomes` (oldest first) is unchanged.
+- **B4 review m4 (attempt row before the source check): recorded as a rebuttal, not changed.** See deviation 1.
+- **Test pauses: replaced.** The two negative-assertion sleeps in `test_study_review_execution.py` are gone. The `close` negative wait in `test_study_review_native_check.py` (B4 fix note m1, one `asyncio.sleep(0.05)`) is gone too.
+
+### Files changed
+
+- `deeptutor/app/study_review.py`: `_pending_after`, `_pending_page`, `reconcile_pending_outcomes` uses it.
+- `deeptutor/services/responsibility/study_review_ledger.py`: `pending_outcomes(older_than, limit, *, after=None)`; ordering is now `created_at, id, revision` (total), and a malformed cursor raises `ValueError`.
+- `tests/responsibility/test_study_review_native_check.py`, `test_study_review_execution.py`, `test_study_review_notices.py`.
+
+### Acceptance and review items covered
+
+- **B4 N1:** `test_loop_reaches_a_live_link_behind_more_stuck_links_than_one_batch` (nine gone-account links that stay `pending` and one live link: the live link is recorded on the second poll, the stuck links stay pending with no event, the next poll wraps to the oldest stuck link, and all settle once the accounts are readable). It fails without the cursor (checked by removing it). `test_pending_outcomes_pages_after_a_cursor_in_a_total_order` covers the ledger paging and cursor validation. The test `_Access` gained `gone_owners` (a per-account missing record) and `_due_check` a `scope` argument.
+- **Sleeps:** `test_cancel_stops_the_heartbeat_and_closes_stopped_when_the_call_returns` waits for the heartbeat coroutine to return normally (a wrapper sets an event) and asserts exactly one `stopping` outcome, last, with the stage not cancelled. `test_a_second_service_on_one_home_takes_no_lock_runs_no_loop_and_reports_topology` asserts the locked-out service has no loop task and waits for two further whole polls of the lock holder (counted through `poll_once`) before asserting no second provider call. `test_close_keeps_the_store_lock_until_an_in_flight_resolver_is_done` sets a `threading.Event` from a wrapper around `port.drain`, so the negative assertion starts once `close` is inside its drain wait. The only remaining `asyncio.sleep` in the execution file is the positive `_until` poll helper with a timeout.
+- **AC-48 (b), withdrawal:** the existing test now also asserts `blocked/access_changed`.
+
+### Deviations
+
+1. **B4 m4 is not changed (rebuttal).** A source check before `claim` needs the candidate before the claim transaction chooses it, and a withdrawal found there needs a lease-less transition (`queued` or an expired `working` lease to `blocked/access_changed`, closing the expired attempt and handling a held reservation). That is a new ledger authority with its own races against `claim`, `renew`, `action` and `retire_expired`, not a cheap and safe change, and the brief asks for no new authority. The behaviour stays as B4 deviation 5: a withdrawn source ends `blocked/access_changed` with no provider call and no reservation, but the claim wrote one attempt row and incremented `attempts`. AC-48 (b) is read as "no new provider attempt". FIRST_SLICE.md AC-48 (b) says "no new attempt"; the owner or architect should either accept the wording "no new provider attempt" (a one-line spec edit, not made here) or schedule the ledger transition. T16 should state the attempt row in the contract.
+2. **The ledger gained an `after` keyword** although the brief limits the task to `app/study_review.py`. A cursor needs a keyed query; the alternative (a larger fixed page) only moves the starvation threshold. The change is additive and the default is unchanged.
+3. **Total order.** `pending_outcomes` now orders by `(created_at, id, revision)`; before, `(created_at, id)`. Revision is the primary-key tail, so this only fixes ties.
+
+### Open issues
+
+- **B4 m4** needs the owner or architect decision in deviation 1.
+- A stuck link still logs `study_review.native_pending_age` at ERROR on every attempt; with the cursor that is once per link per rotation instead of every poll. The erasure sweep (OD-5) remains the only thing that removes a gone owner's links.
+- B4 N2 (the duplicate `_inflight` and `_idle` assignment in `PracticeCheckPort.__init__`) was not part of this batch and is untouched.
+- `ls tests/api | grep -i study` finds no router test file; the study-review router tests are the `test_route_*` cases in `test_study_review_native_check.py`, which pass.
