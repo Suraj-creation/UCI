@@ -176,9 +176,9 @@ sequenceDiagram
 
 | # | Precondition | Evidence that it holds |
 | --- | --- | --- |
-| E1–E5 | Owner decisions recorded, as ARCHITECTURE.md §16 recommends them: OD-1 (closed domain, WAL and FULL, fold in S2), OD-2 (owner-hosted model-only tier; stop confirmed as `fenced_no_effect` for timeouts and process death), OD-3 (Practice-only native check with origin, aid, reference access, exposure), OD-5 (180-day outcome links, erased with the account; copy and backup retention; keyed `owner_hash`), OD-6 (per-check opt-in in-app notice, 08:00–21:00 default, one a day per workspace), OD-17 (the S1 member reserved-token ceiling value), OD-21 (in-place v2 → v3 upgrade of the closed study-review domain, with restore fencing), OD-22 (pilot age refusal and attestation) | One owner decision record each in the programme ledger |
-| E6 | OD-7 recorded: `cron` unmounted for Coworker sends and learning-policy accounts; existing jobs of learning-policy and learner-preset owners skipped; re-arm repaired; notice relabelled. Inventory of existing Coworker-created cron jobs, and of cron jobs owned by learning-policy or learner-preset accounts, taken before the switch. | Owner decision plus an inventory file kept by the operator (job ids and owner keys only) |
-| E7 | OD-20: this plan approved; the architect's answers to Q1–Q3 (§14) recorded with it | Owner approval record |
+| E1–E5 | **Recorded 2026-11-26 ([OWNER_DECISIONS_2026-11-26.md](./OWNER_DECISIONS_2026-11-26.md)).** Owner decisions recorded, as ARCHITECTURE.md §16 recommends them: OD-14 (offers stay a derived per-workspace store), OD-1 (closed domain, WAL and FULL, fold in S2), OD-2 (owner-hosted model-only tier; stop confirmed as `fenced_no_effect` for timeouts and process death), OD-3 (Practice-only native check with origin, aid, reference access, exposure), OD-5 (180-day outcome links, erased with the account; copy and backup retention; keyed `owner_hash`), OD-6 (per-check opt-in in-app notice, 08:00–21:00 default, one a day per workspace), OD-17 (the S1 member reserved-token ceiling value), OD-21 (in-place v2 → v3 upgrade of the closed study-review domain, with restore fencing), OD-22 (pilot age refusal and attestation) | One owner decision record each in the programme ledger |
+| E6 | **OD-7 recorded 2026-11-26; job inventory is an operator step.** OD-7 recorded: `cron` unmounted for Coworker sends and learning-policy accounts; existing jobs of learning-policy and learner-preset owners skipped; re-arm repaired; notice relabelled. Inventory of existing Coworker-created cron jobs, and of cron jobs owned by learning-policy or learner-preset accounts, taken before the switch. | Owner decision plus an inventory file kept by the operator (job ids and owner keys only) |
+| E7 | **Recorded 2026-11-26.** OD-20: this plan approved; the architect's answers to Q1–Q3 (§14) recorded with it | Owner approval record |
 | E8 | Baseline suites green on the build host: the R5 set (847 pytest, 622 vitest) plus F12 | Command output attached to the results record |
 | E9 | A qualified Linux T1a host and a cold-backup procedure exist for `study-reviews-v1.sqlite3` and each member's `chat_history.db` (ARCHITECTURE.md §12.7), including the post-restore erasure sweep and the restore-fencing procedure of §5.3 | Operator runbook entry |
 | E10 | Adult attestation (OD-22): for every member without a recorded `learner_profile.age`, the operator records how adulthood was established (method, date, attester) before listing the member with `adult_confirmed: true` | Runbook attestation log (member id, method, date; no documents) |
@@ -514,8 +514,8 @@ The owner enforces one live entitlement per `(account, workspace, work_kind)` in
 | Outcome link, `recorded` or `refused` | `retain_until = created_at + 180 days` (OD-5) | `retire_expired` deletes rows past `retain_until`, in batches of 16 |
 | Outcome link, still `pending` at review expiry | Review expiry | Resolved per §8.1 (`read_event` first): recorded `late` if Practice holds the event, else `refused/native_source_unavailable`; `pending_answer` scrubbed; kept to `retain_until` |
 | Any row of a deleted account | Up to 24 h plus one 60 s sweep after the account record disappears (two observations at least 24 h apart, §8.6) | Erasure sweep (§8.6) |
-| Pre-upgrade copy | Deleted by the operator no later than 30 days after the upgrade, when every review it holds has expired; earlier if an account in it is erased and the copy is not needed for rollback | Runbook step; logged (OD-5) |
-| Cold backups (ARCHITECTURE.md §12.7) | At most 35 days | Runbook step; a restore re-runs the erasure sweep before the loop claims (OD-5) |
+| Pre-upgrade copy | Deleted by the operator no later than 30 days after the upgrade, when every review it holds has expired. Account erasure takes priority (OD-5, 2026-11-26): when an account in it is erased, the operator runs `deeptutor study-review purge-copy` on the copy, or deletes it, within the same erasure window as the live store | Runbook step; logged (OD-5) |
+| Cold backups (ARCHITECTURE.md §12.7) | At most 35 days; erased accounts are purged from retained backups within the erasure window, as for the pre-upgrade copy | Runbook step; a restore re-runs the erasure sweep before the loop claims (OD-5) |
 | Practice events written by S1 | Practice's own retention (none today) | Learner's own record; never deleted by AVEN |
 
 ---
@@ -1221,8 +1221,8 @@ Rules: work test-first; never touch `.env`, `data/` or keys; run focused files o
 
 **T18. Restore-fencing command**
 - Files: `deeptutor_cli/study_review_cmd.py` (new); the command registration in `deeptutor_cli/__main__.py`; `tests/responsibility/test_study_review_ledger.py`.
-- Do: `deeptutor study-review fence-restore <restored-copy>` obtains the ledger through the owner port and calls `fence_restored_copy` (T4). It refuses to run while the store lock is held (the process must be stopped) and prints counts only.
-- Done: AC-49; `check_architecture.py` OK.
+- Do: `deeptutor study-review fence-restore <restored-copy>` obtains the ledger through the owner port and calls `fence_restored_copy` (T4). It refuses to run while the store lock is held (the process must be stopped) and prints counts only. Also add `deeptutor study-review purge-copy <copy>` (OD-5, 2026-11-26): it opens the stopped copy through the owner port, applies `erase_account` for every owner in the copy whose account record no longer exists (a single observation is enough because the operator runs it after the live erasure), and prints counts only. It refuses while the store lock on that file is held.
+- Done: AC-49; a test that `purge-copy` removes rows of an absent account and keeps rows of a present one; `check_architecture.py` OK.
 - Test: `timeout 300 python -m pytest tests/responsibility/test_study_review_ledger.py -q -p no:cacheprovider -k fence`
 
 ---

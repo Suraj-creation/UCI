@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Purpose | The target architecture for AVEN's personal learning agent, the first slice worth building, and the evidence behind both. It answers the assignment in `research/research/aven/personal-agent-architecture-claude-handoff.md`. |
-| Status | **Reviewed draft — awaiting owner approval.** Nothing here authorizes implementation. |
+| Status | **Reviewed design. S1 gate decisions approved by the owner on 2026-11-26** ([OWNER_DECISIONS_2026-11-26.md](./OWNER_DECISIONS_2026-11-26.md)). S1 implementation is authorized against FIRST_SLICE.md. Later-slice decisions remain open. |
 | Handoff commit | `d5c45ac9847825fe6f66d95a0bcca4561b3591bd` (branch `work`), which added the handoff document |
 | Code revision analysed | `d5c45ac`, whose code is identical to `b63d235e9a123eac245c2dc1d472c529c7dd600f`. Every `path:line` citation refers to that code. |
 | Audit base | `e796dd104a07920a41fd212573d62e6f6730cd59` (`research/research/aven/backend-architecture-current-state-2026-11-25.md`) |
@@ -25,6 +25,7 @@
 | [FIRST_SLICE.md](./FIRST_SLICE.md) | The S1 "Verified later check" specification: journey, entry and exit gates, owned files, schema v3 DDL and migration, API, controls, recovery, observability, AC-1 to AC-63 (plus AC-3P), rollback, student barrier, tasks T1 to T18, and the architect's answers to its questions. |
 | [EVIDENCE_MATRIX.md](./EVIDENCE_MATRIX.md) | Merged comparative-study matrix: patterns P1 onward from AionUi, OpenDots, OpenDuet, OpenFuse and Superbot, with upstream verification, AVEN's current state and a decision per pattern, plus counterexamples under AVEN rules. |
 | [BRANCH_RECONCILIATION.md](./BRANCH_RECONCILIATION.md) | Each material claim where the older audit, the branch head, the status documents, the pilots or the closed evaluation disagree, with a verdict and evidence level. |
+| [OWNER_DECISIONS_2026-11-26.md](./OWNER_DECISIONS_2026-11-26.md) | The owner's S1 gate decisions, including the OD-5 rule that erasure takes priority over the rollback copy |
 | [REVIEW_DISPOSITIONS.md](./REVIEW_DISPOSITIONS.md) | One row per review finding (48): disposition, the change made and where, or the rejection evidence, plus residual risks. |
 | [research/R1-studies-aionui-opendots-openduet.md](./research/R1-studies-aionui-opendots-openduet.md) | Study analysis of AionUi, OpenDots and OpenDuet (rows E1 to E24). |
 | [research/R2-studies-openfuse-superbot.md](./research/R2-studies-openfuse-superbot.md) | Study analysis of OpenFuse and Superbot (rows F1 to F24). |
@@ -42,9 +43,9 @@
 
 S1 turns the delayed check of guided review into a native Practice re-attempt of the pinned question, for adult pilot members who accept a Practice-sourced Study Suggestion. Practice grades and records the attempt with origin, aid, reference-access and exposure provenance, and an outcome link ties it to the offer and the review. The attempt is recorded as delayed retrieval after review, not as unaided performance. S1 also adds an opt-in in-app due notice and repairs the study-review executor (lease renewal, restart closure under a store lock, timeout handling, a per-member access recheck and a spend ceiling), while adding no student access, external delivery, new parent state or model call.
 
-## Owner decisions that block implementation
+## Owner decisions that blocked implementation
 
-Gate G1 ([ARCHITECTURE.md §12.8](./ARCHITECTURE.md)) needs these decisions recorded before any S1 code is written:
+Gate G1 ([ARCHITECTURE.md §12.8](./ARCHITECTURE.md)) needed these decisions. All were **approved on 2026-11-26** with the recommended defaults, and OD-14 was added, see [OWNER_DECISIONS_2026-11-26.md](./OWNER_DECISIONS_2026-11-26.md):
 
 | Decision | Subject |
 | --- | --- |
@@ -58,6 +59,7 @@ Gate G1 ([ARCHITECTURE.md §12.8](./ARCHITECTURE.md)) needs these decisions reco
 | OD-20 | Approval of S1 and of FIRST_SLICE.md as the plan |
 | OD-21 | Whether S3-D2 binds closed domains, which allows the in-place v2 → v3 upgrade with restore fencing |
 | OD-22 | Pilot adult attestation and refusal of a recorded age below 18 |
+| OD-14 | Offers stay a derived per-workspace suggestion store outside the canonical domain |
 
 The other decisions (OD-4, OD-8 to OD-16, OD-18, OD-19, OD-23) gate later slices.
 
