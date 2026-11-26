@@ -9,8 +9,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -19,7 +21,7 @@ import time
 from typing import Literal
 from uuid import uuid4
 
-from .study_review_errors import StudyReviewConflict, StudyReviewNotFound
+from .study_review_errors import StudyReviewConflict, StudyReviewNotFound, StudyReviewUnavailable
 from .study_review_guidance import (
     ANSWER_LIMIT,
     GuidanceAction,
@@ -28,8 +30,17 @@ from .study_review_guidance import (
     visible_phase,
 )
 
+logger = logging.getLogger(__name__)
+
 _APPLICATION_ID = 0x41565256
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 3
+_UPGRADE_ATTEMPTS = 8
+_MIGRATION_BUSY_SECONDS = 5.0
+_COPY_RETRY_SECONDS = 0.2
+_WAL_TRIES = 5
+_WAL_BACKOFF_SECONDS = 0.4
+_MEMBER_TOKEN_CEILING = 61_440  # OD-17: reserved output tokens per member per rolling day
+_MEMBER_TOKEN_WINDOW = 86_400
 _TRANSACTION_SECONDS = 1.0
 _MAX_OPEN = 3
 _MAX_ATTEMPTS = 3
@@ -68,9 +79,10 @@ _CONTROL_STATES = {
         "failed",
         "blocked",
         "cancelled",
+        "stop_not_confirmed",
     },
     "cancel": {"queued", "working", "blocked", "failed", "partial"},
-    "retry": {"failed", "blocked"},
+    "retry": {"failed", "blocked", "stop_not_confirmed"},
 }
 _SCHEMA = (
     """CREATE TABLE study_review_items (
@@ -154,6 +166,132 @@ _GUIDANCE_SCHEMA = """CREATE TABLE study_review_guidance (
     CHECK((phase IN ('scheduled','checked')) = (due_at IS NOT NULL)),
     CHECK((phase = 'checked') = (check_answer IS NOT NULL))
 ) STRICT"""
+# Frozen v2 definition above and `_SCHEMA` are kept only to recognise legacy stores.
+_GUIDANCE_SCHEMA_V3 = """CREATE TABLE study_review_guidance (
+    id TEXT NOT NULL, revision INTEGER NOT NULL,
+    version INTEGER NOT NULL CHECK(version >= 1),
+    binding TEXT NOT NULL DEFAULT 'private' CHECK(binding IN ('private','practice')),
+    phase TEXT NOT NULL CHECK(phase IN ('question','comparison','scheduled','submitted','checked','finished')),
+    position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 3),
+    responses TEXT NOT NULL,
+    due_at REAL,
+    check_answer TEXT,
+    submitted_at REAL,
+    self_assessment TEXT CHECK(self_assessment IN ('got_it','partly','not_yet')),
+    remind INTEGER NOT NULL DEFAULT 0 CHECK(remind IN (0,1)),
+    window_json TEXT,
+    last_command TEXT NOT NULL, updated_at REAL NOT NULL,
+    PRIMARY KEY(id, revision),
+    FOREIGN KEY(id, revision) REFERENCES study_review_revisions(id, revision),
+    CHECK((phase IN ('scheduled','submitted','checked')) = (due_at IS NOT NULL)),
+    CHECK((phase IN ('submitted','checked')) = (submitted_at IS NOT NULL)),
+    CHECK(binding = 'practice' OR phase != 'submitted'),
+    CHECK(binding = 'practice' OR (phase = 'checked') = (check_answer IS NOT NULL)),
+    CHECK(binding = 'private' OR (phase IN ('submitted','checked')) = (check_answer IS NOT NULL)),
+    CHECK(self_assessment IS NULL OR (binding = 'private' AND phase = 'checked')),
+    CHECK(remind = 0 OR window_json IS NOT NULL)
+) STRICT"""
+_GUIDANCE_REBUILD = (
+    _GUIDANCE_SCHEMA_V3.replace(
+        "CREATE TABLE study_review_guidance (", "CREATE TABLE study_review_guidance_v3 (", 1
+    ),
+    """INSERT INTO study_review_guidance_v3
+       (id, revision, version, binding, phase, position, responses, due_at, check_answer,
+        submitted_at, self_assessment, remind, window_json, last_command, updated_at)
+       SELECT id, revision, version, 'private', phase, position, responses, due_at, check_answer,
+              CASE WHEN phase = 'checked' THEN updated_at END, NULL, 0, NULL, last_command, updated_at
+       FROM study_review_guidance""",
+    "DROP TABLE study_review_guidance",
+    "ALTER TABLE study_review_guidance_v3 RENAME TO study_review_guidance",
+)
+_V3_STATEMENTS = (
+    """CREATE TABLE study_review_check_outcomes (
+        id TEXT NOT NULL, revision INTEGER NOT NULL,
+        owner_id TEXT NOT NULL, workspace_id TEXT NOT NULL,
+        native_owner TEXT NOT NULL CHECK(native_owner = 'practice'),
+        native_request_id TEXT NOT NULL UNIQUE CHECK(length(native_request_id) = 32),
+        entry_id INTEGER NOT NULL CHECK(entry_id > 0),
+        entry_version INTEGER NOT NULL CHECK(entry_version >= 0),
+        state TEXT NOT NULL CHECK(state IN ('pending','recorded','refused')),
+        refusal TEXT CHECK(refusal IN ('native_conflict','native_source_unavailable','access_lost')),
+        pending_answer TEXT,
+        self_report INTEGER NOT NULL CHECK(self_report IN (0,1)),
+        confidence INTEGER CHECK(confidence BETWEEN 1 AND 4),
+        rating TEXT NOT NULL CHECK(rating IN ('again','hard','good','easy')),
+        correct INTEGER CHECK(correct IN (0,1)),
+        native_due_at REAL,
+        origin_json TEXT NOT NULL,
+        aid TEXT NOT NULL DEFAULT 'none_offered' CHECK(aid = 'none_offered'),
+        reference_access TEXT NOT NULL DEFAULT 'retrievable' CHECK(reference_access = 'retrievable'),
+        exposure TEXT NOT NULL DEFAULT 'reviewed_reference' CHECK(exposure = 'reviewed_reference'),
+        delay_seconds REAL NOT NULL CHECK(delay_seconds >= 43200),
+        preceded_by_native INTEGER NOT NULL DEFAULT 0 CHECK(preceded_by_native IN (0,1)),
+        access_checked_at REAL,
+        late INTEGER NOT NULL DEFAULT 0 CHECK(late IN (0,1)),
+        offer_id TEXT, offer_version INTEGER, signal_revision TEXT,
+        created_at REAL NOT NULL, recorded_at REAL, retain_until REAL NOT NULL,
+        PRIMARY KEY(id, revision),
+        FOREIGN KEY(id, revision) REFERENCES study_review_revisions(id, revision),
+        CHECK((state = 'pending') = (pending_answer IS NOT NULL)),
+        CHECK((state = 'refused') = (refusal IS NOT NULL)),
+        CHECK((state = 'recorded') = (recorded_at IS NOT NULL)),
+        CHECK(state != 'recorded' OR self_report = 1 OR correct IS NOT NULL),
+        CHECK(self_report = 0 OR correct IS NULL),
+        CHECK(state != 'recorded' OR access_checked_at IS NOT NULL OR late = 1),
+        CHECK(retain_until > created_at)
+    ) STRICT""",
+    """CREATE INDEX study_review_pending_outcomes
+       ON study_review_check_outcomes(created_at) WHERE state = 'pending'""",
+    "CREATE INDEX study_review_outcome_retention ON study_review_check_outcomes(retain_until)",
+    "CREATE INDEX study_review_outcome_owner ON study_review_check_outcomes(owner_id)",
+    """CREATE TABLE study_review_notices (
+        notice_id TEXT PRIMARY KEY CHECK(length(notice_id) = 32),
+        id TEXT NOT NULL, revision INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK(kind = 'check_due'),
+        owner_id TEXT NOT NULL, workspace_id TEXT NOT NULL,
+        due_at REAL NOT NULL, window_json TEXT NOT NULL,
+        state TEXT NOT NULL CHECK(state IN ('pending','deferred','available','acknowledged','suppressed')),
+        reason TEXT CHECK(reason IN (
+            'quiet','cap','stale','superseded_by_native','superseded_by_revision',
+            'access_lost','opt_in_off','expired'
+        )),
+        created_at REAL NOT NULL,
+        available_at REAL, available_day TEXT, acknowledged_at REAL,
+        UNIQUE(id, revision, kind),
+        FOREIGN KEY(id, revision) REFERENCES study_review_revisions(id, revision),
+        CHECK((state IN ('available','acknowledged')) = (available_at IS NOT NULL AND available_day IS NOT NULL)
+              OR (state = 'suppressed' AND available_at IS NOT NULL AND available_day IS NOT NULL)),
+        CHECK((state = 'acknowledged') = (acknowledged_at IS NOT NULL)),
+        CHECK((state IN ('deferred','suppressed')) = (reason IS NOT NULL))
+    ) STRICT""",
+    """CREATE UNIQUE INDEX study_review_notice_daily
+       ON study_review_notices(owner_id, workspace_id, available_day)
+       WHERE available_day IS NOT NULL""",
+    """CREATE INDEX study_review_open_notices ON study_review_notices(due_at)
+       WHERE state IN ('pending','deferred','available')""",
+    "CREATE INDEX study_review_notice_scope ON study_review_notices(owner_id, workspace_id, state)",
+    """CREATE TABLE study_review_shadow_notices (
+        id TEXT NOT NULL, revision INTEGER NOT NULL,
+        owner_id TEXT NOT NULL, workspace_id TEXT NOT NULL,
+        due_at REAL NOT NULL, window_json TEXT NOT NULL,
+        state TEXT NOT NULL CHECK(state IN ('waiting','would_release','would_cap','closed')),
+        would_release_at REAL, would_release_day TEXT,
+        PRIMARY KEY(id, revision),
+        FOREIGN KEY(id, revision) REFERENCES study_review_revisions(id, revision),
+        CHECK((state IN ('would_release','would_cap')) = (would_release_at IS NOT NULL))
+    ) STRICT""",
+    """CREATE TABLE study_review_erasure_candidates (
+        owner_id TEXT PRIMARY KEY,
+        absent_since REAL NOT NULL
+    ) STRICT""",
+    """CREATE TABLE study_review_incarnations (
+        incarnation INTEGER PRIMARY KEY CHECK(incarnation >= 1),
+        started_at REAL NOT NULL
+    ) STRICT""",
+    "ALTER TABLE study_review_attempts ADD COLUMN owner_incarnation INTEGER",
+    """ALTER TABLE study_review_attempts ADD COLUMN close_basis TEXT
+       CHECK(close_basis IN ('finished','lease_expired','owner_restart','fenced','stopped','fenced_no_effect'))""",
+)
 _GUIDANCE_SCOPE = """
     WHERE i.owner_id=? AND i.workspace_id=? AND r.id=? AND r.revision=?
       AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL AND r.result IS NOT NULL
@@ -229,6 +367,30 @@ def _usage_report(usage: dict[str, int]) -> tuple[int, str] | None:
     return output.pop(), _encode(report)
 
 
+def _is_busy(error: sqlite3.OperationalError) -> bool:
+    code = getattr(error, "sqlite_errorcode", None)
+    if code is not None:
+        return code & 0xFF in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+    return "locked" in str(error).lower() or "busy" in str(error).lower()
+
+
+def _unsafe_path(path: Path) -> bool:
+    """A symlink, or on Windows a reparse point."""
+    return path.is_symlink() or (
+        os.name == "nt" and path.exists() and path.lstat().st_file_attributes & 0x400 != 0
+    )
+
+
+def _backup_copy(source: Path, target: Path) -> None:
+    with closing(sqlite3.connect(source, timeout=_MIGRATION_BUSY_SECONDS)) as origin:
+        with closing(sqlite3.connect(target)) as copy:
+            origin.backup(copy)
+
+
+class _CopyExists(Exception):
+    """Another opener owns the pre-upgrade copy path."""
+
+
 @dataclass(frozen=True)
 class ReviewRetention:
     expires_at: float
@@ -248,25 +410,166 @@ class StudyReviewLedger:
             pass
         else:
             os.close(descriptor)
-        with self._transaction(write=True) as connection:
-            version = connection.execute("PRAGMA user_version").fetchone()[0]
-            application_id = connection.execute("PRAGMA application_id").fetchone()[0]
-            if (application_id, version) == (_APPLICATION_ID, _SCHEMA_VERSION):
-                return
-            existing = connection.execute(
+        self._open_store()
+
+    # -- schema v3 open, upgrade and journal mode (FIRST_SLICE.md section 5.2) --
+
+    @staticmethod
+    def _classify(connection) -> str:
+        """Name the store held by this connection or refuse it."""
+        application_id = connection.execute("PRAGMA application_id").fetchone()[0]
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        if (application_id, version) == (_APPLICATION_ID, _SCHEMA_VERSION):
+            return "v3"
+        existing = {
+            row[0]
+            for row in connection.execute(
                 "SELECT sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'"
-            ).fetchall()
-            if (application_id, version) == (_APPLICATION_ID, 1):
-                if {row["sql"] for row in existing} != set(_SCHEMA):
-                    raise StudyReviewConflict("Incompatible study review store")
-            elif (application_id, version) == (0, 0) and not existing:
-                for statement in _SCHEMA:
+            )
+        }
+        if (application_id, version) == (_APPLICATION_ID, 1) and existing == set(_SCHEMA):
+            return "v1"
+        if (application_id, version) == (_APPLICATION_ID, 2) and existing == {
+            *_SCHEMA,
+            _GUIDANCE_SCHEMA,
+        }:
+            return "v2"
+        if (application_id, version) == (0, 0) and not existing:
+            return "empty"
+        raise StudyReviewConflict("Incompatible study review store")
+
+    def _open_store(self) -> None:
+        for _ in range(_UPGRADE_ATTEMPTS):
+            copy = None
+            try:
+                with closing(
+                    sqlite3.connect(self.path, isolation_level=None, timeout=0.25)
+                ) as probe:
+                    kind = self._classify(probe)  # a fast path outside the write lock
+                    reviews = (
+                        probe.execute("SELECT count(*) FROM study_review_items").fetchone()[0]
+                        if kind in {"v1", "v2"}
+                        else 0
+                    )
+                if kind == "v3":
+                    self._enable_wal()
+                    return
+                if reviews:
+                    copy = self._pre_upgrade_copy()
+                outcome, guidance_rows = self._migrate(kind)
+            except _CopyExists:
+                time.sleep(_COPY_RETRY_SECONDS)  # another opener is taking its copy
+                continue
+            except sqlite3.OperationalError as error:
+                if not _is_busy(error):
+                    raise
+                time.sleep(_COPY_RETRY_SECONDS)
+                continue
+            if outcome == "restart":
+                continue
+            mode = self._enable_wal()
+            if outcome == "migrated":
+                logger.info(
+                    "study_review.upgrade",
+                    extra={
+                        "event": "study_review.upgrade",
+                        "copy_path": str(copy) if copy is not None else None,
+                        "bytes": copy.stat().st_size if copy is not None else None,
+                        "from_version": 0 if kind == "empty" else int(kind[1]),
+                        "to_version": _SCHEMA_VERSION,
+                        "guidance_rows": guidance_rows,
+                        "journal_mode": mode,
+                    },
+                )
+            return
+        raise StudyReviewUnavailable("store_busy")
+
+    def _pre_upgrade_copy(self) -> Path:
+        stamp = datetime.fromtimestamp(self._clock(), timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        target = self.path.with_name(f"{self.path.name}.pre-v3-{stamp}")
+        if _unsafe_path(target):
+            raise StudyReviewUnavailable("upgrade_copy_unsafe")
+        try:
+            descriptor = os.open(
+                target,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                0o600,
+            )
+        except FileExistsError:
+            raise _CopyExists from None
+        except OSError:
+            raise StudyReviewUnavailable("upgrade_copy_failed") from None
+        os.close(descriptor)
+        try:
+            _backup_copy(self.path, target)
+        except BaseException as error:
+            target.unlink(missing_ok=True)  # only the file this call created
+            if isinstance(error, (sqlite3.Error, OSError)):
+                raise StudyReviewUnavailable("upgrade_copy_failed") from None
+            raise
+        return target
+
+    def _migrate(self, kind: str) -> tuple[str, int]:
+        """Upgrade `kind` to v3 in one transaction, or report why nothing was done."""
+        with closing(
+            sqlite3.connect(self.path, isolation_level=None, timeout=_MIGRATION_BUSY_SECONDS)
+        ) as connection:
+            connection.execute("PRAGMA foreign_keys=OFF")  # cannot change inside a transaction
+            try:
+                connection.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError as error:
+                if _is_busy(error):
+                    raise StudyReviewUnavailable("store_busy") from None
+                raise
+            try:
+                current = self._classify(connection)
+                if current != kind:
+                    connection.rollback()
+                    return ("v3" if current == "v3" else "restart"), 0
+                guidance_rows = (
+                    connection.execute("SELECT count(*) FROM study_review_guidance").fetchone()[0]
+                    if kind == "v2"
+                    else 0
+                )
+                if kind == "empty":
+                    for statement in _SCHEMA:
+                        connection.execute(statement)
+                    connection.execute(f"PRAGMA application_id={_APPLICATION_ID}")
+                if kind == "v2":
+                    for statement in _GUIDANCE_REBUILD:
+                        connection.execute(statement)
+                else:
+                    connection.execute(_GUIDANCE_SCHEMA_V3)
+                for statement in _V3_STATEMENTS:
                     connection.execute(statement)
-                connection.execute(f"PRAGMA application_id={_APPLICATION_ID}")
-            else:
-                raise StudyReviewConflict("Incompatible study review store")
-            connection.execute(_GUIDANCE_SCHEMA)
-            connection.execute(f"PRAGMA user_version={_SCHEMA_VERSION}")
+                if connection.execute("PRAGMA foreign_key_check").fetchall():
+                    raise StudyReviewConflict("Incompatible study review store")
+                connection.execute(f"PRAGMA user_version={_SCHEMA_VERSION}")
+                connection.commit()
+            except BaseException as error:
+                if connection.in_transaction:
+                    connection.rollback()
+                if isinstance(error, sqlite3.OperationalError) and _is_busy(error):
+                    raise StudyReviewUnavailable("store_busy") from None
+                raise
+        return "migrated", guidance_rows
+
+    def _enable_wal(self) -> str:
+        """Switch to WAL outside any transaction, retrying while another connection holds the file."""
+        for attempt in range(_WAL_TRIES):
+            try:
+                with closing(
+                    sqlite3.connect(self.path, isolation_level=None, timeout=0.25)
+                ) as connection:
+                    mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+                if str(mode).lower() == "wal":
+                    return "wal"
+            except sqlite3.OperationalError as error:
+                if not _is_busy(error):
+                    raise
+            if attempt + 1 < _WAL_TRIES:
+                time.sleep(_WAL_BACKOFF_SECONDS)
+        raise StudyReviewUnavailable("store_busy")
 
     @contextmanager
     def _transaction(self, *, write: bool):
@@ -609,11 +912,13 @@ class StudyReviewLedger:
             state.last_command = fingerprint
             connection.execute(
                 """INSERT INTO study_review_guidance
-                   (id,revision,version,phase,position,responses,due_at,check_answer,last_command,updated_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?)
+                   (id,revision,version,phase,position,responses,due_at,check_answer,submitted_at,
+                    last_command,updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)
                    ON CONFLICT(id,revision) DO UPDATE SET version=excluded.version,
                    phase=excluded.phase, position=excluded.position, responses=excluded.responses,
                    due_at=excluded.due_at, check_answer=excluded.check_answer,
+                   submitted_at=excluded.submitted_at,
                    last_command=excluded.last_command, updated_at=excluded.updated_at""",
                 (
                     review_id,
@@ -624,6 +929,7 @@ class StudyReviewLedger:
                     _encode(state.responses),
                     state.due_at,
                     state.check_answer,
+                    now if state.phase == "checked" else None,
                     fingerprint,
                     now,
                 ),
@@ -666,7 +972,9 @@ class StudyReviewLedger:
             ).fetchall()
             return [dict(row) for row in rows]
 
-    def claim(self, eligible: set[tuple[str, str]], *, lease_seconds=180):
+    def claim(self, eligible: set[tuple[str, str]], *, lease_seconds=180, incarnation=None):
+        if incarnation is not None and (type(incarnation) is not int or incarnation < 1):
+            raise ValueError("Invalid study review owner incarnation")
         if not eligible:
             return None
         scope_json = _encode(sorted(eligible))
@@ -689,10 +997,17 @@ class StudyReviewLedger:
             review_id, revision, expires_at, draft = next_claim
             lease_id = str(uuid4())
             lease_expires_at = min(_deadline(now, lease_seconds), expires_at)
+            # Re-claiming an expired lease ends the attempts it replaces (F6).
             connection.execute(
-                """INSERT INTO study_review_attempts (lease_id,id,revision,started_at,expires_at)
-                   VALUES (?,?,?,?,?)""",
-                (lease_id, review_id, revision, now, lease_expires_at),
+                """UPDATE study_review_attempts SET ended_at=?, close_basis='lease_expired'
+                   WHERE id=? AND revision=? AND ended_at IS NULL""",
+                (now, review_id, revision),
+            )
+            connection.execute(
+                """INSERT INTO study_review_attempts
+                   (lease_id,id,revision,started_at,expires_at,owner_incarnation)
+                   VALUES (?,?,?,?,?,?)""",
+                (lease_id, review_id, revision, now, lease_expires_at, incarnation),
             )
             connection.execute(
                 """UPDATE study_review_revisions SET status='working', phase=?, reason='',
@@ -719,6 +1034,118 @@ class StudyReviewLedger:
             and row["lease_id"] == lease_id
             and now < min(row["expires_at"], row["lease_expires_at"])
         )
+
+    def renew(
+        self, review_id, revision, lease_id, *, lease_seconds=180
+    ) -> Literal["renewed", "stopping", "lost"]:
+        """Extend a live lease in one transaction (FIRST_SLICE.md section 8.2).
+
+        A busy or I/O error propagates: it is not a loss, and the caller tries again.
+        """
+        if type(revision) is not int or revision < 1 or type(lease_id) is not str or not lease_id:
+            return "lost"
+        with self._transaction(write=True) as connection:
+            now = self._clock()
+            row = self._lookup(connection, review_id, revision)
+            if (
+                row is None
+                or row["retired"]
+                or row["expires_at"] <= now
+                or row["latest_revision"] != revision
+                or row["lease_id"] != lease_id
+            ):
+                return "lost"
+            if row["status"] == "stopping":
+                return "stopping"  # the stop is still the lease holder's to confirm
+            if not self._active(row, revision, lease_id, now):
+                return "lost"
+            lease_expires_at = max(
+                row["lease_expires_at"], min(_deadline(now, lease_seconds), row["expires_at"])
+            )
+            if not connection.execute(
+                """UPDATE study_review_attempts SET expires_at=?
+                   WHERE lease_id=? AND id=? AND revision=? AND ended_at IS NULL""",
+                (lease_expires_at, lease_id, review_id, revision),
+            ).rowcount:
+                return "lost"
+            connection.execute(
+                "UPDATE study_review_revisions SET lease_expires_at=? WHERE id=? AND revision=?",
+                (lease_expires_at, review_id, revision),
+            )
+            return "renewed"
+
+    def start_incarnation(self) -> int:
+        """Record a new owner start and close what the previous owners left open."""
+        with self._transaction(write=True) as connection:
+            now = self._clock()
+            incarnation = (
+                connection.execute(
+                    "SELECT coalesce(max(incarnation), 0) FROM study_review_incarnations"
+                ).fetchone()[0]
+                + 1
+            )
+            connection.execute(
+                "INSERT INTO study_review_incarnations (incarnation, started_at) VALUES (?,?)",
+                (incarnation, now),
+            )
+            open_attempts: dict[tuple[str, int], list[str]] = {}
+            for attempt in connection.execute(
+                """SELECT lease_id, id, revision FROM study_review_attempts
+                   WHERE ended_at IS NULL AND (owner_incarnation IS NULL OR owner_incarnation < ?)
+                   ORDER BY started_at, rowid""",
+                (incarnation,),
+            ):
+                open_attempts.setdefault((attempt["id"], attempt["revision"]), []).append(
+                    attempt["lease_id"]
+                )
+            requeued = 0
+            for (review_id, revision), leases in open_attempts.items():
+                row = self._lookup(connection, review_id, revision)
+                stopping = row is not None and row["status"] == "stopping"
+                connection.executemany(
+                    "UPDATE study_review_attempts SET ended_at=?, close_basis=? WHERE lease_id=?",
+                    (
+                        (now, "fenced_no_effect" if stopping else "owner_restart", lease)
+                        for lease in leases
+                    ),
+                )
+                if row is None or row["lease_id"] not in leases:
+                    continue
+                if stopping:
+                    # The in-process call died with its owner. Every write of the attempt is
+                    # fenced, so the only possible effect is spend, which stays reserved.
+                    self._fence(connection, row, now, row["stop_target"] or "cancelled")
+                elif row["status"] == "working":
+                    exhausted = row["attempts"] >= _MAX_ATTEMPTS
+                    requeued += not exhausted
+                    connection.execute(
+                        """UPDATE study_review_revisions SET status=?, phase=?, reason=?,
+                           lease_id=NULL, lease_expires_at=NULL, updated_at=?
+                           WHERE id=? AND revision=?""",
+                        (
+                            "failed" if exhausted else "queued",
+                            _resume_phase(row["draft"]),
+                            "attempts_exhausted" if exhausted else "owner_restart",
+                            now,
+                            review_id,
+                            revision,
+                        ),
+                    )
+            unconfirmed = connection.execute(
+                """SELECT count(*) FROM study_review_revisions
+                   WHERE status='stop_not_confirmed' AND retired_at IS NULL"""
+            ).fetchone()[0]
+        logger.info(
+            "study_review.incarnation",
+            extra={
+                "event": "study_review.incarnation",
+                "incarnation": incarnation,
+                "closed_attempts": sum(len(leases) for leases in open_attempts.values()),
+                "requeued": requeued,
+                "stop_not_confirmed": unconfirmed,
+            },
+        )
+        return incarnation
 
     def checkpoint(self, review_id, revision, lease_id, *, phase, draft=None):
         if phase not in _PHASES[1:]:
@@ -764,6 +1191,13 @@ class StudyReviewLedger:
                 or (row["draft"] is not None) != (stage == "verification")
             ):
                 return False
+            # OD-17: the member's reserved output tokens over a rolling day, one transaction.
+            if (
+                self._reserved_tokens(connection, row["owner_id"], row["workspace_id"], now)
+                + max_output_tokens
+                > _MEMBER_TOKEN_CEILING
+            ):
+                return False
             return bool(
                 connection.execute(
                     """INSERT INTO study_review_usage
@@ -772,6 +1206,21 @@ class StudyReviewLedger:
                     (lease_id, stage, max_output_tokens, now),
                 ).rowcount
             )
+
+    @staticmethod
+    def _reserved_tokens(connection, owner_id, workspace_id, now) -> int:
+        return connection.execute(
+            """SELECT coalesce(sum(u.reserved_output_tokens), 0) FROM study_review_usage AS u
+               JOIN study_review_attempts AS a USING(lease_id)
+               JOIN study_review_items AS i ON i.id=a.id
+               WHERE i.owner_id=? AND i.workspace_id=? AND u.reserved_at>?""",
+            (owner_id, workspace_id, now - _MEMBER_TOKEN_WINDOW),
+        ).fetchone()[0]
+
+    def reserved_tokens_24h(self, owner_id, workspace_id) -> int:
+        """Output tokens this member reserved in the last 24 hours (settled or not)."""
+        with self._transaction(write=False) as connection:
+            return self._reserved_tokens(connection, owner_id, workspace_id, self._clock())
 
     def settle_usage(self, review_id, revision, lease_id, stage, usage: dict[str, int]) -> bool:
         """Attach a provider's exact numeric evidence to its original dispatch."""
@@ -802,12 +1251,12 @@ class StudyReviewLedger:
             return True
 
     @staticmethod
-    def _end_attempt(connection, review_id, revision, lease_id, now):
+    def _end_attempt(connection, review_id, revision, lease_id, now, close_basis):
         return bool(
             connection.execute(
-                """UPDATE study_review_attempts SET ended_at=?
+                """UPDATE study_review_attempts SET ended_at=?, close_basis=?
                WHERE id=? AND revision=? AND lease_id=? AND ended_at IS NULL""",
-                (now, review_id, revision, lease_id),
+                (now, close_basis, review_id, revision, lease_id),
             ).rowcount
         )
 
@@ -906,6 +1355,111 @@ class StudyReviewLedger:
             )
             return len(items) + len(revisions)
 
+    def fence_restored_copy(self, restored_path, *, erased_owners: Iterable[str] = ()) -> dict:
+        """Make a stopped pre-upgrade copy safe to restore (FIRST_SLICE.md section 5.3).
+
+        In the copy, open work is cancelled so old code never re-runs what the learner
+        stopped, reviews retired in (or absent from) this live store are scrubbed, and
+        every owner erased from this store, or named in `erased_owners`, is erased.
+        Returns counts only.
+        """
+        copy_path = Path(restored_path)
+        owners = {_check_text(owner) for owner in erased_owners}
+        problem = "Restored study review copy is unavailable"
+        if _unsafe_path(copy_path) or not copy_path.is_file():
+            raise StudyReviewConflict(problem)
+        if copy_path.resolve() == self.path.resolve():
+            raise StudyReviewConflict("The live study review store cannot be fenced as a copy")
+        for suffix in ("-journal", "-wal"):
+            sidecar = copy_path.with_name(copy_path.name + suffix)
+            if sidecar.exists() and (suffix == "-journal" or sidecar.stat().st_size):
+                raise StudyReviewConflict("The restored study review copy is not stopped")
+        with self._transaction(write=False) as live:
+            now = self._clock()
+            held = {
+                row["id"]: (
+                    row["owner_id"],
+                    row["retired_at"] is not None or row["expires_at"] <= now,
+                )
+                for row in live.execute(
+                    "SELECT id, owner_id, retired_at, expires_at FROM study_review_items"
+                )
+            }
+        live_owners = {owner for owner, _ in held.values()}
+        with closing(sqlite3.connect(copy_path, isolation_level=None, timeout=5.0)) as copy:
+            copy.execute("PRAGMA foreign_keys=ON")
+            copy.execute("BEGIN IMMEDIATE")
+            try:
+                kind = self._classify(copy)
+                if kind not in {"v1", "v2"}:
+                    raise StudyReviewConflict(problem)
+                copy.execute("PRAGMA secure_delete=ON")
+                items = copy.execute(
+                    "SELECT id, owner_id, retired_at FROM study_review_items"
+                ).fetchall()
+                erase = owners | {owner for _, owner, _ in items if owner not in live_owners}
+                erased = [(id_, owner) for id_, owner, _ in items if owner in erase]
+                for id_, owner in erased:
+                    if kind == "v2":
+                        copy.execute("DELETE FROM study_review_guidance WHERE id=?", (id_,))
+                    copy.execute("DELETE FROM study_review_receipts WHERE id=?", (id_,))
+                    copy.execute(
+                        "DELETE FROM study_review_usage WHERE lease_id IN "
+                        "(SELECT lease_id FROM study_review_attempts WHERE id=?)",
+                        (id_,),
+                    )
+                    for table in ("study_review_attempts", "study_review_revisions"):
+                        copy.execute(f"DELETE FROM {table} WHERE id=?", (id_,))
+                    copy.execute("DELETE FROM study_review_items WHERE id=?", (id_,))
+                open_work = (
+                    "SELECT id, revision FROM study_review_revisions "
+                    "WHERE status IN ('queued','working','stopping')"
+                )
+                copy.execute(
+                    f"UPDATE study_review_attempts SET ended_at=? WHERE ended_at IS NULL "
+                    f"AND (id, revision) IN ({open_work})",
+                    (now,),
+                )
+                cancelled = copy.execute(
+                    """UPDATE study_review_revisions SET status='cancelled', reason='rollback_fenced',
+                       stop_target='cancelled', lease_id=NULL, lease_expires_at=NULL, updated_at=?
+                       WHERE status IN ('queued','working','stopping')""",
+                    (now,),
+                ).rowcount
+                scrub = [
+                    id_
+                    for id_, owner, retired_at in items
+                    if owner not in erase and (id_ not in held or held[id_][1])
+                ]
+                retired = 0
+                for id_ in scrub:
+                    if kind == "v2":
+                        copy.execute("DELETE FROM study_review_guidance WHERE id=?", (id_,))
+                    retired += copy.execute(
+                        """UPDATE study_review_items SET title='', session_id='', source='{}',
+                           criteria='[]', model='{}', retired_at=? WHERE id=? AND retired_at IS NULL""",
+                        (now, id_),
+                    ).rowcount
+                    copy.execute(
+                        """UPDATE study_review_revisions SET note='', reason='', draft=NULL,
+                           result=NULL, lease_id=NULL, lease_expires_at=NULL, retired_at=?
+                           WHERE id=? AND retired_at IS NULL""",
+                        (now, id_),
+                    )
+                if copy.execute("PRAGMA foreign_key_check").fetchall():
+                    raise StudyReviewConflict(problem)
+                copy.commit()
+            except BaseException:
+                if copy.in_transaction:
+                    copy.rollback()
+                raise
+        return {
+            "cancelled": cancelled,
+            "retired": retired,
+            "erased_owners": len({owner for _, owner in erased}),
+            "erased_reviews": len(erased),
+        }
+
     def finish(
         self,
         review_id,
@@ -917,9 +1471,15 @@ class StudyReviewLedger:
         reason="",
         retry=False,
         stop_confirmed=True,
+        stop_basis: Literal["fenced_no_effect"] | None = None,
     ):
         if state not in _FINISH_STATES or (state in _RESULT_STATES) != (result is not None):
             raise ValueError("Invalid study review outcome")
+        if stop_basis not in (None, "fenced_no_effect") or (
+            stop_basis is not None and (not stop_confirmed or state == "stop_not_confirmed")
+        ):
+            # A no-effect closure confirms the stop; it cannot also leave it unconfirmed.
+            raise ValueError("Invalid study review stop basis")
         if type(revision) is not int or revision < 1 or not lease_id:
             return False
         result_json = _document(result) if result is not None else None
@@ -941,7 +1501,10 @@ class StudyReviewLedger:
                 target = row["stop_target"] or ("blocked" if state == "blocked" else "failed")
                 self._fence(connection, row, now, target, unconfirmed=True)
                 return True
-            if not self._end_attempt(connection, review_id, revision, lease_id, now):
+            close_basis = stop_basis or (
+                "stopped" if row["stop_target"] is not None else "finished"
+            )
+            if not self._end_attempt(connection, review_id, revision, lease_id, now, close_basis):
                 return False
             if row["retired"] or row["expires_at"] <= now or row["latest_revision"] != revision:
                 return False
@@ -998,6 +1561,15 @@ class StudyReviewLedger:
                 raise StudyReviewConflict("Study review revision changed")
             if current["status"] not in _CONTROL_STATES[action]:
                 raise StudyReviewConflict("Study review action is unavailable")
+            if (
+                current["status"] == "stop_not_confirmed"
+                and action in {"retry", "request_changes"}
+                and connection.execute(
+                    "SELECT 1 FROM study_review_attempts WHERE id=? AND revision=? AND expires_at>?",
+                    (review_id, revision, now),
+                ).fetchone()
+            ):
+                raise StudyReviewConflict("Study review action is unavailable")  # may still run
 
             if action in {"request_changes", "retry"}:
                 self._capacity(connection, owner_id, workspace_id, now)

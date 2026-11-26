@@ -435,7 +435,7 @@ def test_existing_v1_store_migrates_and_retires_guidance_with_the_review(tmp_pat
         pilot_ends_at=90_000,
     )
     with sqlite3.connect(path) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
         assert connection.execute("SELECT count(*) FROM study_review_guidance").fetchone()[0] == 1
     clock.now = 100_000
     assert ledger.retire_expired() >= 1

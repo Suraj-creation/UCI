@@ -2,7 +2,10 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+import os
+from pathlib import Path
 import sqlite3
+import stat
 from threading import Barrier
 from types import SimpleNamespace
 
@@ -13,6 +16,7 @@ from deeptutor.services.responsibility.study_review_ledger import (
     StudyReviewConflict,
     StudyReviewLedger,
     StudyReviewNotFound,
+    StudyReviewUnavailable,
 )
 
 OWNER = "owner-adult"
@@ -58,6 +62,106 @@ def publish(ledger, status="ready"):
         run["id"], run["revision"], run["lease_id"], state=status, result={"recap": "Checked"}
     )
     return run
+
+
+def attempts(path):
+    """lease_id -> (owner_incarnation, close_basis, ended_at)."""
+    with closing(sqlite3.connect(path)) as raw:
+        return {
+            row[0]: row[1:]
+            for row in raw.execute(
+                "SELECT lease_id, owner_incarnation, close_basis, ended_at FROM study_review_attempts"
+            )
+        }
+
+
+def reopen_attempt(ledger, lease_id):
+    with closing(sqlite3.connect(ledger.path)) as raw:
+        raw.execute(
+            "UPDATE study_review_attempts SET ended_at=NULL, close_basis=NULL WHERE lease_id=?",
+            (lease_id,),
+        )
+        raw.commit()
+
+
+def usage(path):
+    with closing(sqlite3.connect(path)) as raw:
+        return raw.execute(
+            "SELECT lease_id, stage, reserved_output_tokens, output_tokens, settled_at "
+            "FROM study_review_usage ORDER BY rowid"
+        ).fetchall()
+
+
+def journal_mode(path):
+    with closing(sqlite3.connect(path)) as raw:
+        return raw.execute("PRAGMA journal_mode").fetchone()[0]
+
+
+def pragma(path, name):
+    with closing(sqlite3.connect(path)) as raw:
+        return raw.execute(f"PRAGMA {name}").fetchone()[0]
+
+
+def copies(path):
+    return sorted(path.parent.glob(path.name + ".pre-v3-*"))
+
+
+RESULT_JSON = '{"questions":[]}'
+
+
+def legacy_store(path, version=2, *, items=("alpha",), guidance=False):
+    """A published v1 or v2 file, built from the frozen schema constants."""
+    with closing(sqlite3.connect(path)) as raw:
+        for sql in study_review_ledger._SCHEMA:
+            raw.execute(sql)
+        if version == 2:
+            raw.execute(study_review_ledger._GUIDANCE_SCHEMA)
+        raw.execute(f"PRAGMA application_id={study_review_ledger._APPLICATION_ID}")
+        raw.execute(f"PRAGMA user_version={version}")
+        for name in items:
+            status, phase, result = (
+                ("ready", "verified", RESULT_JSON)
+                if guidance
+                else (
+                    "queued",
+                    "queued",
+                    None,
+                )
+            )
+            raw.execute(
+                "INSERT INTO study_review_items VALUES (?,?,?,?,?,?,?,?,?,?,?,1)",
+                (
+                    name,
+                    OWNER,
+                    WORKSPACE,
+                    "chat",
+                    "Old title",
+                    "{}",
+                    '["c"]',
+                    "{}",
+                    90,
+                    10**10,
+                    None,
+                ),
+            )
+            raw.execute(
+                """INSERT INTO study_review_revisions
+                   (id,revision,created_at,updated_at,status,phase,result)
+                   VALUES (?,1,90,95,?,?,?)""",
+                (name, status, phase, result),
+            )
+        if guidance:
+            raw.execute(
+                "INSERT INTO study_review_guidance VALUES "
+                "('alpha',1,4,'checked',3,'[]',500.0,'my answer','c',600.0)"
+            )
+            if "beta" in items:
+                raw.execute(
+                    "INSERT INTO study_review_guidance VALUES "
+                    "('beta',1,2,'scheduled',3,'[]',900.0,NULL,'c',700.0)"
+                )
+        raw.commit()
+    return path
 
 
 def test_admission_and_action_commands_replay_their_exact_revision(store):
@@ -251,18 +355,37 @@ def test_cancel_queued_is_immediate_and_running_waits_for_stop_evidence(store):
     assert confirmed["result"] is None
 
 
-def test_cancel_cannot_confirm_stop_while_a_replaced_attempt_might_be_running(store):
+def test_cancel_cannot_confirm_stop_while_an_unclosed_attempt_might_be_running(store):
     ledger, _, clock = store
     original = admit(ledger)
     first = ledger.claim(ELIGIBLE, lease_seconds=3)
     clock.now += 3
+    # A v2-era store can hold an expired attempt that no claim ever closed.
     second = ledger.claim(ELIGIBLE)
+    reopen_attempt(ledger, first["lease_id"])
     assert ledger.action(*SCOPE, original["id"], 1, "cancel")["status"] == "stopping"
     assert ledger.finish(original["id"], 1, second["lease_id"], state="failed", retry=True)
     assert ledger.get(*SCOPE, original["id"], 1)["status"] == "stop_not_confirmed"
     assert ledger.finish(original["id"], 1, first["lease_id"], state="failed", retry=True)
     assert ledger.get(*SCOPE, original["id"], 1)["status"] == "cancelled"
     assert ledger.claim(ELIGIBLE) is None
+
+
+def test_reclaim_closes_the_replaced_attempt_so_a_later_stop_is_confirmed(store):
+    ledger, path, clock = store
+    original = admit(ledger)
+    first = ledger.claim(ELIGIBLE, lease_seconds=3)
+    clock.now += 3
+    second = ledger.claim(ELIGIBLE)
+    assert attempts(path) == {
+        first["lease_id"]: (None, "lease_expired", clock.now),
+        second["lease_id"]: (None, None, None),
+    }
+    assert ledger.action(*SCOPE, original["id"], 1, "cancel")["status"] == "stopping"
+    assert ledger.finish(original["id"], 1, second["lease_id"], state="failed", retry=True)
+    assert ledger.get(*SCOPE, original["id"], 1)["status"] == "cancelled"
+    assert not ledger.finish(original["id"], 1, first["lease_id"], state="failed", retry=True)
+    assert attempts(path)[second["lease_id"]] == (None, "stopped", clock.now)
 
 
 def test_uncertain_finish_preserves_owner_fence_until_late_stop_evidence(store):
@@ -475,3 +598,856 @@ def test_atomic_open_cap_keeps_other_scopes_usable(store):
     assert admit(ledger, scope=(OWNER, "another-workspace"))["status"] == "queued"
     ledger.action(*SCOPE, rows[0]["id"], 1, "cancel")
     assert admit(ledger, "replacement")["status"] == "queued"
+
+
+# ---- T3: schema v3 and migration (AC-21, AC-22, AC-59) -----------------------------------
+
+
+V3_TABLES = {
+    "study_review_check_outcomes",
+    "study_review_notices",
+    "study_review_shadow_notices",
+    "study_review_erasure_candidates",
+    "study_review_incarnations",
+}
+
+
+def test_fresh_store_is_v3_in_wal_without_a_pre_upgrade_copy(tmp_path):
+    path = tmp_path / "fresh.sqlite3"
+    StudyReviewLedger(path)
+    assert pragma(path, "user_version") == 3
+    assert pragma(path, "application_id") == study_review_ledger._APPLICATION_ID
+    assert journal_mode(path) == "wal"
+    assert copies(path) == []
+    with closing(sqlite3.connect(path)) as raw:
+        names = {row[0] for row in raw.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+        assert V3_TABLES <= names
+        assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
+        guidance = {row[1] for row in raw.execute("PRAGMA table_info(study_review_guidance)")}
+        attempt_columns = {
+            row[1] for row in raw.execute("PRAGMA table_info(study_review_attempts)")
+        }
+    assert {"binding", "submitted_at", "self_assessment", "remind", "window_json"} <= guidance
+    assert {"owner_incarnation", "close_basis"} <= attempt_columns
+
+
+def test_v2_store_upgrades_in_place_with_a_private_pre_upgrade_copy(tmp_path):
+    path = legacy_store(tmp_path / "old.sqlite3", items=("alpha", "beta"), guidance=True)
+    with closing(sqlite3.connect(path)) as raw:
+        before_rows = raw.execute("SELECT * FROM study_review_guidance ORDER BY id").fetchall()
+    clock = Clock()
+    clock.now = 1_767_225_600  # 2026-01-01T00:00:00Z
+    ledger = StudyReviewLedger(path, clock=clock)
+
+    [copy] = copies(path)
+    assert copy.name == path.name + ".pre-v3-20260101T000000Z"
+    assert stat.S_IMODE(os.stat(copy).st_mode) == 0o600
+    assert pragma(copy, "user_version") == 2
+    with closing(sqlite3.connect(copy)) as raw:
+        assert (
+            raw.execute("SELECT * FROM study_review_guidance ORDER BY id").fetchall() == before_rows
+        )
+        assert raw.execute("SELECT count(*) FROM study_review_items").fetchone() == (2,)
+
+    assert pragma(path, "user_version") == 3
+    assert journal_mode(path) == "wal"
+    with closing(sqlite3.connect(path)) as raw:
+        assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
+        rows = raw.execute(
+            """SELECT id, version, binding, phase, position, due_at, check_answer, submitted_at,
+                      self_assessment, remind, window_json, last_command, updated_at
+               FROM study_review_guidance ORDER BY id"""
+        ).fetchall()
+    assert rows == [
+        ("alpha", 4, "private", "checked", 3, 500.0, "my answer", 600.0, None, 0, None, "c", 600.0),
+        ("beta", 2, "private", "scheduled", 3, 900.0, None, None, None, 0, None, "c", 700.0),
+    ]
+    assert ledger.get(OWNER, WORKSPACE, "alpha", 1)["title"] == "Old title"
+
+    # Reopening is a no-op: no second copy, and the file is left alone.
+    clock.now += 60
+    StudyReviewLedger(path, clock=clock)
+    assert copies(path) == [copy]
+    assert pragma(path, "user_version") == 3
+
+
+def test_v1_store_with_reviews_upgrades_with_a_copy_and_gains_the_v3_guidance_table(tmp_path):
+    path = legacy_store(tmp_path / "v1.sqlite3", version=1)
+    StudyReviewLedger(path)
+    [copy] = copies(path)
+    assert pragma(copy, "user_version") == 1
+    assert pragma(path, "user_version") == 3
+    with closing(sqlite3.connect(path)) as raw:
+        assert raw.execute("SELECT count(*) FROM study_review_guidance").fetchone() == (0,)
+        assert V3_TABLES <= {
+            row[0] for row in raw.execute("SELECT name FROM sqlite_schema WHERE type='table'")
+        }
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_a_legacy_store_without_reviews_upgrades_without_a_copy(tmp_path, version):
+    path = legacy_store(tmp_path / "empty.sqlite3", version=version, items=())
+    StudyReviewLedger(path)
+    assert copies(path) == []
+    assert pragma(path, "user_version") == 3
+    assert journal_mode(path) == "wal"
+
+
+def test_the_upgrade_is_refused_when_the_copy_cannot_be_written(tmp_path, monkeypatch):
+    path = legacy_store(tmp_path / "old.sqlite3")
+    before = path.read_bytes()
+    clock = Clock()
+
+    def fail(source, target):
+        raise sqlite3.OperationalError("disk full")
+
+    monkeypatch.setattr(study_review_ledger, "_backup_copy", fail)
+    with pytest.raises(StudyReviewUnavailable):
+        StudyReviewLedger(path, clock=clock)
+    assert path.read_bytes() == before
+    assert copies(path) == []  # the partial copy is not left behind
+
+
+def test_the_upgrade_refuses_a_copy_path_that_is_a_symlink(tmp_path, monkeypatch):
+    path = legacy_store(tmp_path / "old.sqlite3")
+    before = path.read_bytes()
+    clock = Clock()
+    clock.now = 1_767_225_600
+    target = tmp_path / "elsewhere"
+    target.write_bytes(b"")
+    (tmp_path / "old.sqlite3.pre-v3-20260101T000000Z").symlink_to(target)
+    monkeypatch.setattr(study_review_ledger, "_COPY_RETRY_SECONDS", 0)
+    with pytest.raises(StudyReviewUnavailable):
+        StudyReviewLedger(path, clock=clock)
+    assert path.read_bytes() == before
+    assert target.read_bytes() == b""
+
+
+def altered_v2(path):
+    legacy_store(path)
+    with closing(sqlite3.connect(path)) as raw:
+        raw.execute("ALTER TABLE study_review_receipts ADD COLUMN extra TEXT")
+        raw.commit()
+
+
+def future_version(path):
+    legacy_store(path)
+    with closing(sqlite3.connect(path)) as raw:
+        raw.execute("PRAGMA user_version=4")
+
+
+def foreign_application(path):
+    with closing(sqlite3.connect(path)) as raw:
+        raw.execute("CREATE TABLE unrelated (x TEXT)")
+        raw.execute("PRAGMA application_id=7")
+        raw.commit()
+
+
+def foreign_tables_in_a_blank_file(path):
+    with closing(sqlite3.connect(path)) as raw:
+        raw.execute("CREATE TABLE unrelated (x TEXT)")
+        raw.commit()
+
+
+@pytest.mark.parametrize(
+    "build", [altered_v2, future_version, foreign_application, foreign_tables_in_a_blank_file]
+)
+def test_an_incompatible_store_is_refused_and_left_byte_identical(tmp_path, build):
+    path = tmp_path / "incompatible.sqlite3"
+    build(path)
+    before = path.read_bytes()
+    with pytest.raises(StudyReviewConflict, match="Incompatible study review store"):
+        StudyReviewLedger(path)
+    assert path.read_bytes() == before
+    assert copies(path) == []
+    assert not path.with_name(path.name + "-wal").exists()
+
+
+def test_concurrent_openers_migrate_once_and_neither_fails(tmp_path):
+    path = legacy_store(tmp_path / "old.sqlite3", items=("alpha", "beta"), guidance=True)
+    barrier = Barrier(2)
+
+    def open_store(_):
+        barrier.wait(timeout=3)
+        return StudyReviewLedger(path)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        ledgers = list(pool.map(open_store, range(2)))
+    assert all(ledger.get(OWNER, WORKSPACE, "alpha", 1) for ledger in ledgers)
+    assert len(copies(path)) == 1
+    assert pragma(path, "user_version") == 3
+    assert journal_mode(path) == "wal"
+    with closing(sqlite3.connect(path)) as raw:
+        assert raw.execute("SELECT count(*) FROM study_review_guidance").fetchone() == (2,)
+
+
+def test_the_version_is_reread_inside_the_write_lock(tmp_path, monkeypatch):
+    """Another opener commits v3 between the fast-path read and BEGIN IMMEDIATE."""
+    path = legacy_store(tmp_path / "old.sqlite3", guidance=True)
+    other = Clock()
+    other.now = 5_000_000_000
+    real_copy = study_review_ledger._backup_copy
+    calls = []
+
+    def copy_then_lose_the_race(source, target):
+        real_copy(source, target)
+        if not calls:
+            calls.append(target)
+            StudyReviewLedger(path, clock=other)  # migrates and commits v3 first
+
+    monkeypatch.setattr(study_review_ledger, "_backup_copy", copy_then_lose_the_race)
+    ledger = StudyReviewLedger(path, clock=Clock())
+    assert len(calls) == 1
+    assert pragma(path, "user_version") == 3
+    assert journal_mode(path) == "wal"
+    assert len(copies(path)) == 2  # one per opener that saw v2; neither migrated twice
+    with closing(sqlite3.connect(path)) as raw:
+        assert raw.execute("SELECT count(*) FROM study_review_guidance").fetchone() == (1,)
+        assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert ledger.get(OWNER, WORKSPACE, "alpha", 1)["title"] == "Old title"
+
+
+def test_a_busy_wal_switch_retries_then_reports_a_transient_store_busy(tmp_path, monkeypatch):
+    path = tmp_path / "busy.sqlite3"
+    StudyReviewLedger(path)
+    with closing(sqlite3.connect(path)) as raw:
+        assert raw.execute("PRAGMA journal_mode=DELETE").fetchone()[0] == "delete"
+    monkeypatch.setattr(study_review_ledger, "_WAL_BACKOFF_SECONDS", 0.01)
+    reader = sqlite3.connect(path, isolation_level=None)
+    try:
+        reader.execute("BEGIN")
+        reader.execute("SELECT count(*) FROM study_review_items").fetchone()
+        with pytest.raises(StudyReviewUnavailable) as busy:
+            StudyReviewLedger(path)
+        assert busy.value.reason == "store_busy"
+        assert not isinstance(busy.value, StudyReviewConflict)
+    finally:
+        reader.close()
+    assert journal_mode(path) == "delete"
+    StudyReviewLedger(path)
+    assert journal_mode(path) == "wal"
+
+
+# ---- T4: lease renewal, incarnation, attempt closure --------------------------------------
+
+
+def begin(ledger, name="command-a", *, lease_seconds=180, incarnation=None):
+    review = admit(ledger, name)
+    run = ledger.claim(ELIGIBLE, lease_seconds=lease_seconds, incarnation=incarnation)
+    assert run is not None
+    return review, run, (run["id"], run["revision"], run["lease_id"])
+
+
+def lease_row(path, review_id):
+    with closing(sqlite3.connect(path)) as raw:
+        return raw.execute(
+            "SELECT status, lease_expires_at FROM study_review_revisions WHERE id=?", (review_id,)
+        ).fetchone()
+
+
+def test_renew_extends_the_revision_and_the_attempt_together(store):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger)
+    assert run["lease_expires_at"] == clock.now + 180
+    clock.now += 60
+    assert ledger.renew(*lease) == "renewed"
+    assert lease_row(path, review["id"]) == ("working", clock.now + 180)
+    with closing(sqlite3.connect(path)) as raw:
+        assert raw.execute(
+            "SELECT expires_at FROM study_review_attempts WHERE lease_id=?", (lease[2],)
+        ).fetchone() == (clock.now + 180,)
+    clock.now += 100  # past the original lease, inside the renewed one
+    assert ledger.claim(ELIGIBLE) is None
+    assert ledger.checkpoint(*lease, phase="drafting")
+    assert ledger.renew(*lease, lease_seconds=30) == "renewed"
+    assert lease_row(path, review["id"])[1] == clock.now + 80  # never shortened
+
+
+def test_renew_is_capped_by_the_review_expiry(store):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger, lease_seconds=1100)
+    clock.now = review["expires_at"] - 150
+    assert ledger.renew(*lease) == "renewed"
+    assert lease_row(path, review["id"])[1] == review["expires_at"]
+    clock.now = review["expires_at"]
+    assert ledger.renew(*lease) == "lost"
+
+
+def test_renew_reports_stopping_without_extending(store):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger)
+    assert ledger.action(*SCOPE, review["id"], 1, "cancel")["status"] == "stopping"
+    expires = lease_row(path, review["id"])[1]
+    clock.now += 60
+    assert ledger.renew(*lease) == "stopping"
+    assert lease_row(path, review["id"]) == ("stopping", expires)
+    clock.now = expires + 1  # rendered stop_not_confirmed, but the stop is still ours to confirm
+    assert ledger.renew(*lease) == "stopping"
+
+
+def test_renew_is_lost_for_every_writer_that_no_longer_holds_the_lease(store):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger, lease_seconds=10)
+    assert ledger.renew(review["id"], 1, "another-lease") == "lost"
+    assert ledger.renew(review["id"], 2, lease[2]) == "lost"
+    assert ledger.renew("another-review", 1, lease[2]) == "lost"
+    assert ledger.renew(review["id"], True, lease[2]) == "lost"
+    assert ledger.renew(review["id"], 1, "") == "lost"
+    clock.now += 10  # lapsed
+    assert ledger.renew(*lease) == "lost"
+    replacement = ledger.claim(ELIGIBLE)
+    assert ledger.renew(*lease) == "lost"
+    assert ledger.renew(review["id"], 1, replacement["lease_id"]) == "renewed"
+    assert ledger.finish(review["id"], 1, replacement["lease_id"], state="failed")
+    assert ledger.renew(review["id"], 1, replacement["lease_id"]) == "lost"
+
+
+def test_renew_raises_on_a_busy_store_and_changes_nothing(store):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger)
+    before = lease_row(path, review["id"])
+    clock.now += 60
+    holder = sqlite3.connect(path, isolation_level=None)
+    try:
+        holder.execute("BEGIN IMMEDIATE")
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            ledger.renew(*lease)
+    finally:
+        holder.rollback()
+        holder.close()
+    assert lease_row(path, review["id"]) == before
+    assert ledger.renew(*lease) == "renewed"  # the lease was never treated as lost
+
+
+def test_start_incarnation_numbers_each_owner_start(store):
+    ledger, path, clock = store
+    assert ledger.start_incarnation() == 1
+    clock.now += 5
+    assert ledger.start_incarnation() == 2
+    with closing(sqlite3.connect(path)) as raw:
+        assert raw.execute(
+            "SELECT incarnation, started_at FROM study_review_incarnations"
+        ).fetchall() == [
+            (1, 1000),
+            (2, 1005),
+        ]
+
+
+def test_restart_requeues_a_working_revision_and_holds_its_reservation(store):
+    """AC-12 (ledger part)."""
+    ledger, path, clock = store
+    assert ledger.start_incarnation() == 1
+    review, run, lease = begin(ledger, incarnation=1)
+    assert attempts(path)[lease[2]] == (1, None, None)
+    assert ledger.checkpoint(*lease, phase="drafting")
+    assert ledger.reserve_usage(*lease, "draft")
+    assert ledger.checkpoint(*lease, phase="verifying", draft={"recap": "Saved draft"})
+    clock.now += 7
+
+    restarted = StudyReviewLedger(path, clock=clock)  # a new process
+    assert restarted.start_incarnation() == 2
+    assert attempts(path)[lease[2]] == (1, "owner_restart", clock.now)
+    revived = restarted.get(*SCOPE, review["id"], 1)
+    assert (revived["status"], revived["phase"], revived["reason"]) == (
+        "queued",
+        "verifying",
+        "owner_restart",
+    )
+    assert revived["lease_id"] is None and revived["draft"] == {"recap": "Saved draft"}
+    assert usage(path) == [(lease[2], "draft", 3072, None, None)]  # held, never settled
+    # The restarted owner's lease is dead for writes.
+    assert not ledger.checkpoint(*lease, phase="verified")
+
+    again = restarted.claim(ELIGIBLE, incarnation=2)
+    assert again["attempts"] == 2 and again["phase"] == "verifying"
+    assert attempts(path)[again["lease_id"]] == (2, None, None)
+    assert restarted.finish(
+        review["id"], 1, again["lease_id"], state="ready", result={"recap": "Checked"}
+    )
+    assert attempts(path)[again["lease_id"]] == (2, "finished", clock.now)
+    assert restarted.get(*SCOPE, review["id"], 1)["status"] == "ready"
+
+
+def test_restart_without_a_draft_requeues_at_the_start(store):
+    ledger, path, _ = store
+    review, run, lease = begin(ledger)
+    assert ledger.checkpoint(*lease, phase="drafting")
+    assert ledger.start_incarnation() == 1
+    record = ledger.get(*SCOPE, review["id"], 1)
+    assert (record["status"], record["phase"], record["reason"]) == (
+        "queued",
+        "queued",
+        "owner_restart",
+    )
+    assert attempts(path)[lease[2]][1] == "owner_restart"
+
+
+def test_restart_fails_a_revision_that_has_used_every_attempt(store):
+    ledger, path, clock = store
+    review = admit(ledger)
+    for _ in range(3):
+        run = ledger.claim(ELIGIBLE, lease_seconds=5)
+        if _ < 2:
+            clock.now += 5
+    ledger.start_incarnation()
+    record = ledger.get(*SCOPE, review["id"], 1)
+    assert (record["status"], record["reason"]) == ("failed", "attempts_exhausted")
+    assert ledger.action(*SCOPE, review["id"], 1, "retry")["status"] == "queued"
+
+
+def test_restart_confirms_a_stopping_revision_as_fenced_no_effect(store):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger)
+    assert ledger.reserve_usage(*lease, "draft") is False  # phase is still reading
+    assert ledger.checkpoint(*lease, phase="drafting")
+    assert ledger.reserve_usage(*lease, "draft")
+    assert ledger.action(*SCOPE, review["id"], 1, "cancel")["status"] == "stopping"
+    clock.now += 3
+    ledger.start_incarnation()
+    record = ledger.get(*SCOPE, review["id"], 1)
+    assert (record["status"], record["reason"]) == ("cancelled", "owner_cancelled")
+    assert attempts(path)[lease[2]] == (None, "fenced_no_effect", clock.now)
+    assert usage(path) == [(lease[2], "draft", 3072, None, None)]
+    assert ledger.claim(ELIGIBLE) is None
+
+
+def test_restart_keeps_the_blocked_target_of_a_revoked_stopping_revision(store):
+    ledger, path, _ = store
+    review, run, lease = begin(ledger)
+    assert ledger.fence_ineligible({("someone-else", "")}) == 1
+    assert ledger.get(*SCOPE, review["id"], 1)["status"] == "stopping"
+    ledger.start_incarnation()
+    record = ledger.get(*SCOPE, review["id"], 1)
+    assert (record["status"], record["reason"]) == ("blocked", "pilot_access_changed")
+    assert attempts(path)[lease[2]][1] == "fenced_no_effect"
+
+
+def test_restart_closes_unstamped_attempts_but_not_the_current_incarnation(store):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger)  # a v2-era attempt: no incarnation
+    assert ledger.start_incarnation() == 1
+    assert attempts(path)[lease[2]][:2] == (None, "owner_restart")
+    second = ledger.claim(ELIGIBLE, incarnation=1)
+    assert attempts(path)[second["lease_id"]] == (1, None, None)
+    assert ledger.start_incarnation() == 2
+    assert attempts(path)[second["lease_id"]][1] == "owner_restart"
+
+
+def test_claim_stamps_the_incarnation_and_closes_older_open_attempts(store):
+    ledger, path, clock = store
+    review = admit(ledger)
+    first = ledger.claim(ELIGIBLE, lease_seconds=4, incarnation=1)
+    other_review = admit(ledger, "other")
+    clock.now += 4
+    second = ledger.claim(ELIGIBLE, incarnation=1)
+    assert second["id"] == review["id"]  # oldest first; the other review is untouched
+    assert attempts(path) == {
+        first["lease_id"]: (1, "lease_expired", clock.now),
+        second["lease_id"]: (1, None, None),
+    }
+    assert ledger.get(*SCOPE, other_review["id"], 1)["status"] == "queued"
+
+
+def test_finish_records_why_each_attempt_closed(store):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger)
+    assert ledger.finish(*lease, state="failed", reason="verification_failed")
+    assert attempts(path)[lease[2]][1] == "finished"
+
+    stopped = admit(ledger, "stopped")
+    run = ledger.claim(ELIGIBLE)
+    ledger.action(*SCOPE, stopped["id"], 1, "cancel")
+    assert ledger.finish(stopped["id"], 1, run["lease_id"], state="failed", retry=True)
+    assert attempts(path)[run["lease_id"]][1] == "stopped"
+    assert ledger.get(*SCOPE, stopped["id"], 1)["status"] == "cancelled"
+
+
+def test_a_provider_timeout_closes_fenced_no_effect_and_retries(store):
+    """AC-48 (ledger part), timeout path."""
+    ledger, path, clock = store
+    review, run, lease = begin(ledger)
+    assert ledger.checkpoint(*lease, phase="drafting")
+    assert ledger.reserve_usage(*lease, "draft")
+    assert ledger.finish(
+        *lease,
+        state="failed",
+        reason="provider_unavailable",
+        retry=True,
+        stop_basis="fenced_no_effect",
+    )
+    record = ledger.get(*SCOPE, review["id"], 1)
+    assert (record["status"], record["reason"], record["phase"]) == (
+        "queued",
+        "provider_unavailable",
+        "queued",
+    )
+    assert attempts(path)[lease[2]][1] == "fenced_no_effect"
+    assert usage(path) == [(lease[2], "draft", 3072, None, None)]  # held
+    assert ledger.claim(ELIGIBLE)["attempts"] == 2
+
+
+def test_a_provider_timeout_on_the_last_attempt_fails_retryably(store):
+    ledger, path, clock = store
+    review = admit(ledger)
+    for _ in range(3):
+        run = ledger.claim(ELIGIBLE)
+        lease = (review["id"], 1, run["lease_id"])
+        assert ledger.finish(
+            *lease,
+            state="failed",
+            reason="provider_unavailable",
+            retry=True,
+            stop_basis="fenced_no_effect",
+        )
+    record = ledger.get(*SCOPE, review["id"], 1)
+    assert (record["status"], record["reason"]) == ("failed", "provider_unavailable")
+    assert ledger.action(*SCOPE, review["id"], 1, "retry")["status"] == "queued"
+
+
+def test_a_timeout_after_cancel_closes_cancelled_fenced_no_effect(store):
+    """AC-41 (ledger part): cancel requested, then the call times out."""
+    ledger, path, clock = store
+    review, run, lease = begin(ledger)
+    assert ledger.checkpoint(*lease, phase="drafting")
+    assert ledger.reserve_usage(*lease, "draft")
+    ledger.action(*SCOPE, review["id"], 1, "cancel")
+    clock.now += 65
+    assert ledger.finish(
+        *lease,
+        state="failed",
+        reason="provider_unavailable",
+        retry=True,
+        stop_basis="fenced_no_effect",
+    )
+    assert ledger.get(*SCOPE, review["id"], 1)["status"] == "cancelled"
+    assert attempts(path)[lease[2]][1] == "fenced_no_effect"
+    assert usage(path)[0][3:] == (None, None)
+
+
+def test_a_stop_basis_needs_a_confirmed_stop_and_a_known_value(store):
+    ledger, _, _ = store
+    _, _, lease = begin(ledger)
+    with pytest.raises(ValueError):
+        ledger.finish(*lease, state="failed", stop_basis="stopped")
+    with pytest.raises(ValueError):
+        ledger.finish(*lease, state="failed", stop_basis="fenced_no_effect", stop_confirmed=False)
+
+
+def stuck(ledger, clock):
+    """A v2-era revision left in stop_not_confirmed with every attempt expired."""
+    review, run, lease = begin(ledger, f"stuck-{clock.now}", lease_seconds=5)
+    ledger.action(*SCOPE, review["id"], 1, "cancel")
+    assert ledger.finish(*lease, state="failed", stop_confirmed=False)
+    assert ledger.get(*SCOPE, review["id"], 1)["status"] == "stop_not_confirmed"
+    return review, lease
+
+
+def test_retry_and_request_changes_leave_an_expired_stop_not_confirmed(store):
+    """AC-48 (ledger part), legacy row."""
+    ledger, path, clock = store
+    review, lease = stuck(ledger, clock)
+    for action in ("retry", "request_changes"):
+        with pytest.raises(StudyReviewConflict):  # the attempt may still be running
+            ledger.action(*SCOPE, review["id"], 1, action, note="again")
+    clock.now += 5
+    retried = ledger.action(*SCOPE, review["id"], 1, "retry")
+    assert retried["status"] == "queued" and retried["attempts"] == 0
+    assert ledger.claim(ELIGIBLE)["id"] == review["id"]
+
+    second, _ = stuck(ledger, clock)
+    clock.now += 5
+    changed = ledger.action(*SCOPE, second["id"], 1, "request_changes", note="again")
+    assert changed["revision"] == 2 and changed["status"] == "queued"
+    assert ledger.get(*SCOPE, second["id"], 1)["status"] == "stop_not_confirmed"
+
+
+def test_a_lapsed_stopping_revision_can_be_retried_once_every_attempt_expired(store):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger, lease_seconds=5)
+    ledger.action(*SCOPE, review["id"], 1, "cancel")
+    clock.now += 5
+    assert ledger.get(*SCOPE, review["id"], 1)["status"] == "stop_not_confirmed"
+    assert ledger.action(*SCOPE, review["id"], 1, "retry")["status"] == "queued"
+    assert ledger.claim(ELIGIBLE)["attempts"] == 1
+
+
+def test_other_states_still_refuse_retry(store):
+    ledger, _, _ = store
+    review, _, _ = begin(ledger)
+    with pytest.raises(StudyReviewConflict):
+        ledger.action(*SCOPE, review["id"], 1, "retry")  # working, lease live
+
+
+def fill_ceiling(ledger, clock, *, scope=SCOPE):
+    """Reserve full stages on fresh attempts until one is refused; return the granted tokens."""
+    granted = 0
+    review = ledger.admit(
+        *scope,
+        f"fill-{clock.now}-{scope}",
+        SOURCE,
+        "Fill",
+        CRITERIA,
+        MODEL,
+        retention_seconds=10**6,
+    )
+    for _ in range(40):
+        run = ledger.claim({scope}, lease_seconds=5)
+        if run is None:
+            ledger.action(*scope, review["id"], 1, "retry")
+            run = ledger.claim({scope}, lease_seconds=5)
+        lease = (review["id"], 1, run["lease_id"])
+        assert ledger.checkpoint(*lease, phase="drafting")
+        if not ledger.reserve_usage(*lease, "draft"):
+            return granted, lease, review
+        granted += 3072
+        assert ledger.finish(
+            *lease,
+            state="failed",
+            reason="provider_unavailable",
+            retry=True,
+            stop_basis="fenced_no_effect",
+        )
+    raise AssertionError("the ceiling was never reached")
+
+
+def test_member_reserved_tokens_stop_at_the_ceiling_for_24_hours(store):
+    """AC-54 (ledger part)."""
+    ledger, path, clock = store
+    granted, lease, review = fill_ceiling(ledger, clock)
+    assert granted == 61_440
+    assert ledger.reserved_tokens_24h(*SCOPE) == 61_440
+    assert usage(path)[-1][3:] == (None, None)
+    assert ledger.finish(
+        *lease,
+        state="failed",
+        reason="budget_exhausted",
+        retry=False,
+    )
+    assert ledger.get(*SCOPE, review["id"], 1)["reason"] == "budget_exhausted"
+
+    clock.now += 86_399
+    assert ledger.reserved_tokens_24h(*SCOPE) == 61_440
+    ledger.action(*SCOPE, review["id"], 1, "retry")
+    run = ledger.claim(ELIGIBLE)
+    lease = (review["id"], 1, run["lease_id"])
+    assert ledger.checkpoint(*lease, phase="drafting")
+    assert not ledger.reserve_usage(*lease, "draft")  # still inside the rolling day
+
+    clock.now += 2  # the first reservations age out together
+    assert ledger.reserved_tokens_24h(*SCOPE) < 61_440
+    assert ledger.reserve_usage(*lease, "draft")
+
+
+def test_another_members_spend_never_counts_against_this_member(store):
+    ledger, path, clock = store
+    granted, _, _ = fill_ceiling(ledger, clock, scope=("other-owner", ""))
+    assert granted == 61_440
+    assert ledger.reserved_tokens_24h(*SCOPE) == 0
+    review, run, lease = begin(ledger)
+    assert ledger.checkpoint(*lease, phase="drafting")
+    assert ledger.reserve_usage(*lease, "draft")
+    assert ledger.reserved_tokens_24h(*SCOPE) == 3072
+
+
+def test_the_ceiling_is_per_member_workspace_and_owner(store):
+    ledger, path, clock = store
+    granted, _, _ = fill_ceiling(ledger, clock)
+    assert granted == 61_440
+    other = (OWNER, "another-workspace")
+    review = ledger.admit(*other, "ws", SOURCE, "Other", CRITERIA, MODEL, retention_seconds=1200)
+    run = ledger.claim({other})
+    lease = (review["id"], 1, run["lease_id"])
+    assert ledger.checkpoint(*lease, phase="drafting")
+    assert ledger.reserve_usage(*lease, "draft")
+
+
+def test_one_token_over_the_ceiling_is_refused_in_the_same_transaction(store):
+    ledger, path, clock = store
+    # Pre-load 61,440 - 100 reserved tokens through a retired history, then probe the edge.
+    granted, lease, review = fill_ceiling(ledger, clock)
+    assert granted == 61_440
+    with closing(sqlite3.connect(path)) as raw:
+        raw.execute(
+            "UPDATE study_review_usage SET reserved_output_tokens=reserved_output_tokens-? "
+            "WHERE rowid=(SELECT min(rowid) FROM study_review_usage)",
+            (100,),
+        )
+        raw.commit()
+    assert ledger.reserved_tokens_24h(*SCOPE) == 61_340
+    assert not ledger.reserve_usage(*lease, "draft", max_output_tokens=101)
+    assert ledger.reserve_usage(*lease, "draft", max_output_tokens=100)
+    assert ledger.reserved_tokens_24h(*SCOPE) == 61_440
+    assert ledger.checkpoint(*lease, phase="verifying", draft={"recap": "x"})
+    assert not ledger.reserve_usage(*lease, "verification", max_output_tokens=1)
+
+
+# ---- T4: restore fencing (AC-49) ----------------------------------------------------------
+
+
+def sealed(path, name):
+    with closing(sqlite3.connect(path)) as raw:
+        return raw.execute(
+            "SELECT title, session_id, source, criteria, model, retired_at FROM study_review_items WHERE id=?",
+            (name,),
+        ).fetchone()
+
+
+def counts(path, table, **where):
+    clause = " AND ".join(f"{key}=?" for key in where) or "1"
+    with closing(sqlite3.connect(path)) as raw:
+        return raw.execute(
+            f"SELECT count(*) FROM {table} WHERE {clause}", tuple(where.values())
+        ).fetchone()[0]
+
+
+V2_CLAIM = """SELECT i.id FROM study_review_items AS i
+   JOIN study_review_revisions AS r ON r.id=i.id AND r.revision=i.latest_revision
+   WHERE i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL AND r.attempts<3
+   AND (r.status='queued' OR (r.status='working' AND r.lease_expires_at<=?))"""
+
+
+def test_fence_restored_copy_cancels_open_work_scrubs_retired_and_erases_absent_owners(tmp_path):
+    """AC-49."""
+    path = legacy_store(
+        tmp_path / "live.sqlite3", items=("kept", "queued-then-cancelled", "erased"), guidance=False
+    )
+    with closing(sqlite3.connect(path)) as raw:
+        raw.execute("UPDATE study_review_items SET owner_id='erased-owner' WHERE id='erased'")
+        raw.execute(
+            "UPDATE study_review_revisions SET status='ready', phase='verified', result=? WHERE id='kept'",
+            (RESULT_JSON,),
+        )
+        raw.execute(
+            "INSERT INTO study_review_receipts VALUES ('erased-owner','','cmd','f','erased',1,'admit',90)"
+        )
+        raw.commit()
+    clock = Clock()
+    ledger = StudyReviewLedger(path, clock=clock)  # upgrade; writes the pre-upgrade copy
+    [copy] = copies(path)
+
+    # After the upgrade: the learner cancels one review, an account is erased, a new review arrives.
+    cancelled = ledger.action(*SCOPE, "queued-then-cancelled", 1, "cancel")
+    assert cancelled["status"] == "cancelled"
+    with closing(sqlite3.connect(path)) as raw:
+        for table in ("study_review_receipts", "study_review_revisions", "study_review_items"):
+            key = "id" if table != "study_review_receipts" else "id"
+            raw.execute(f"DELETE FROM {table} WHERE {key}='erased'")
+        raw.commit()
+    fresh = admit(ledger, "after-upgrade", title="Created after the upgrade")
+
+    summary = ledger.fence_restored_copy(copy)
+    assert summary == {"cancelled": 1, "retired": 0, "erased_owners": 1, "erased_reviews": 1}
+
+    with closing(sqlite3.connect(copy)) as raw:
+        assert raw.execute(
+            "SELECT id, status, reason, lease_id FROM study_review_revisions ORDER BY id"
+        ).fetchall() == [
+            ("kept", "ready", "", None),
+            ("queued-then-cancelled", "cancelled", "rollback_fenced", None),
+        ]
+        assert (
+            raw.execute("SELECT id FROM study_review_items WHERE id=?", (fresh["id"],)).fetchone()
+            is None
+        )
+        assert raw.execute("SELECT count(*) FROM study_review_receipts").fetchone() == (0,)
+        assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert raw.execute("PRAGMA user_version").fetchone() == (2,)
+        assert raw.execute(V2_CLAIM, (clock.now, clock.now)).fetchall() == []
+    assert counts(copy, "study_review_items", owner_id="erased-owner") == 0
+
+
+def test_fence_restored_copy_ends_open_attempts_and_scrubs_reviews_retired_in_v3(tmp_path):
+    path = legacy_store(tmp_path / "live.sqlite3", items=("old", "live"))
+    with closing(sqlite3.connect(path)) as raw:
+        raw.execute("UPDATE study_review_items SET expires_at=2000 WHERE id='old'")
+        raw.execute("INSERT INTO study_review_attempts VALUES ('lease-a','live',1,95,99999,NULL)")
+        raw.execute(
+            """UPDATE study_review_revisions SET status='working', lease_id='lease-a',
+               lease_expires_at=99999, draft='{"d":1}', note='private note' WHERE id='live'"""
+        )
+        raw.commit()
+    clock = Clock()
+    ledger = StudyReviewLedger(path, clock=clock)
+    [copy] = copies(path)
+    clock.now = 2500
+    assert ledger.retire_expired() >= 1  # 'old' is retired in the live store
+
+    summary = ledger.fence_restored_copy(copy)
+    assert summary == {"cancelled": 2, "retired": 1, "erased_owners": 0, "erased_reviews": 0}
+    assert sealed(copy, "old") == ("", "", "{}", "[]", "{}", 2500)
+    assert sealed(copy, "live")[0] == "Old title"  # live review content is untouched
+    with closing(sqlite3.connect(copy)) as raw:
+        assert raw.execute(
+            "SELECT status, reason, draft, result, note, retired_at FROM study_review_revisions WHERE id='old'"
+        ).fetchone() == ("cancelled", "", None, None, "", 2500)
+        assert raw.execute(
+            "SELECT status, reason, lease_id, lease_expires_at, draft FROM study_review_revisions WHERE id='live'"
+        ).fetchone() == ("cancelled", "rollback_fenced", None, None, '{"d":1}')
+        assert raw.execute("SELECT ended_at FROM study_review_attempts").fetchall() == [(2500,)]
+        assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_fence_restored_copy_scrubs_a_review_that_is_absent_from_the_live_store(tmp_path):
+    path = legacy_store(tmp_path / "live.sqlite3", items=("alpha", "gone"), guidance=True)
+    ledger = StudyReviewLedger(path)
+    [copy] = copies(path)
+    with closing(sqlite3.connect(path)) as raw:
+        raw.execute("DELETE FROM study_review_revisions WHERE id='gone'")
+        raw.execute("DELETE FROM study_review_items WHERE id='gone'")
+        raw.commit()
+    # The owner still has another review in the live store, so only the review is scrubbed.
+    summary = ledger.fence_restored_copy(copy)
+    assert summary["retired"] == 1 and summary["erased_owners"] == 0
+    assert sealed(copy, "gone")[0] == "" and sealed(copy, "gone")[5] is not None
+    assert sealed(copy, "alpha")[0] == "Old title"
+
+
+def test_fence_restored_copy_also_erases_owners_named_by_the_caller(tmp_path):
+    path = legacy_store(tmp_path / "live.sqlite3", items=("kept",))
+    ledger = StudyReviewLedger(path)
+    [copy] = copies(path)
+    summary = ledger.fence_restored_copy(copy, erased_owners={OWNER})
+    assert summary["erased_owners"] == 1 and summary["erased_reviews"] == 1
+    assert counts(copy, "study_review_items") == 0
+    assert counts(copy, "study_review_revisions") == 0
+
+
+def test_fence_restored_copy_refuses_anything_but_a_stopped_v1_or_v2_copy(tmp_path):
+    path = legacy_store(tmp_path / "live.sqlite3")
+    ledger = StudyReviewLedger(path)
+    with pytest.raises(StudyReviewConflict):
+        ledger.fence_restored_copy(path)  # the live file itself
+    with pytest.raises(StudyReviewConflict):
+        ledger.fence_restored_copy(tmp_path / "missing.sqlite3")
+    v3_copy = tmp_path / "v3-copy.sqlite3"
+    StudyReviewLedger(v3_copy)
+    with pytest.raises(StudyReviewConflict):
+        ledger.fence_restored_copy(v3_copy)  # already v3
+    odd = tmp_path / "odd.sqlite3"
+    altered_v2(odd)
+    with pytest.raises(StudyReviewConflict):
+        ledger.fence_restored_copy(odd)
+    [copy] = copies(path)
+    link = tmp_path / "link.sqlite3"
+    link.symlink_to(copy)
+    with pytest.raises(StudyReviewConflict):
+        ledger.fence_restored_copy(link)
+    wal = Path(str(copy) + "-wal")
+    wal.write_bytes(b"x")
+    with pytest.raises(StudyReviewConflict):
+        ledger.fence_restored_copy(copy)
+    wal.unlink()
+    assert ledger.fence_restored_copy(copy)["cancelled"] == 1
+
+
+def test_fence_restored_copy_is_idempotent(tmp_path):
+    path = legacy_store(tmp_path / "live.sqlite3", items=("alpha", "beta"))
+    ledger = StudyReviewLedger(path)
+    [copy] = copies(path)
+    assert ledger.fence_restored_copy(copy)["cancelled"] == 2
+    assert ledger.fence_restored_copy(copy) == {
+        "cancelled": 0,
+        "retired": 0,
+        "erased_owners": 0,
+        "erased_reviews": 0,
+    }

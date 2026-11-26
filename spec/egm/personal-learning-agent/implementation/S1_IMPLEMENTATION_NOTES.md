@@ -65,3 +65,67 @@ Review: `implementation/reviews/B1-review.md` (4 minor findings, all verified ag
 - **F4: fixed.** `state()` opens one deferred `BEGIN` on its connection before the two SELECTs, so the state row and the newest event come from one snapshot (the connection context manager commits on exit).
 
 Verification: `tests/api` (1284 passed, 30 skipped), `tests/responsibility/test_study_review_checks.py`, `check_architecture.py` (OK), `lint-imports` (5 kept, 0 broken), ruff check clean.
+
+## B2 — study-review ledger schema v3, migration, lease renewal, incarnation, attempt closure, restore fencing
+
+Tasks: T3, T4. Ledger only: no loop, router or CLI change (T7, T8, T18 consume this API).
+
+### Files changed
+
+- `deeptutor/services/responsibility/study_review_ledger.py` (T3, T4)
+- `deeptutor/services/responsibility/study_review_errors.py` (new `StudyReviewUnavailable`)
+- `tests/responsibility/test_study_review_ledger.py` (extended; one test rewritten, see deviation 8)
+- `tests/responsibility/test_study_review_guidance.py` (the v1 migration test now expects `user_version == 3`)
+
+### T3 behaviour
+
+- `_SCHEMA_VERSION = 3`. `_SCHEMA` and the v2 `_GUIDANCE_SCHEMA` stay as frozen recognition constants; `_GUIDANCE_SCHEMA_V3`, `_GUIDANCE_REBUILD` and `_V3_STATEMENTS` carry FIRST_SLICE.md §5.1 verbatim (guidance rebuild, outcome links, notices, shadow notices, erasure candidates, incarnations, `owner_incarnation` and `close_basis` on attempts).
+- `__init__` runs §5.2: fast-path classify on a plain connection (v3 returns to the WAL step); `v1`/`v2` need the exact frozen schema set, `(0, 0)` needs an empty file, anything else raises `StudyReviewConflict("Incompatible study review store")` before any write or copy; `sqlite3.Connection.backup()` to `<file>.pre-v3-<UTC yyyymmddTHHMMSSZ>` (`O_CREAT|O_EXCL|O_NOFOLLOW`, mode 0600, symlink or reparse refused, partial copy removed on failure) only when the store holds at least one review; a migration connection with `foreign_keys=OFF` (not `_transaction`) and `BEGIN IMMEDIATE`, which re-classifies inside the lock (v3 means rollback and continue to WAL; any other change means rollback and restart); `foreign_key_check` empty or rollback; `user_version = 3`; then `PRAGMA journal_mode=WAL` outside any transaction, 5 tries with backoff, else `StudyReviewUnavailable("store_busy")`. `study_review.upgrade` is logged with the §9.1 fields.
+- Every existing `StudyReviewLedger(path)` open now ends in WAL. `_transaction` is unchanged and never sets the journal mode.
+- Guidance rows written by the existing `guided_action` now set `submitted_at` when the phase is `checked`, because the v3 CHECK ties `submitted_at` to the `submitted` and `checked` phases. This is the only change to the existing guided write path; T5 owns the rest.
+
+### T4 behaviour
+
+- `renew(review_id, revision, lease_id, *, lease_seconds=180)`: one write transaction updates the open attempt first (a 0-row update returns `lost`) and then the revision. `renewed` when the lease is live, `stopping` when the revision is stopping under that lease, `lost` otherwise. A busy or I/O error propagates.
+- `start_incarnation()`: inserts incarnation `k = max + 1`, closes every open attempt with `owner_incarnation` NULL or `< k` (`owner_restart`, or `fenced_no_effect` when its revision is `stopping`), requeues the revision that holds the lease (`working` becomes `queued/owner_restart` with phase `verifying` when a draft exists, or `failed/attempts_exhausted` at 3 attempts; `stopping` resolves to its stop target), leaves usage reservations unsettled, logs `study_review.incarnation`.
+- `claim(eligible, *, lease_seconds=180, incarnation=None)` stamps `owner_incarnation` and closes the revision's earlier open attempts as `lease_expired` in the same transaction.
+- `_end_attempt` takes `close_basis`; `finish` records `finished`, `stopped` (a stop target was set) or `fenced_no_effect`. `finish(..., stop_basis="fenced_no_effect")` ends the attempt, leaves reservations unsettled and applies the normal retry rule (so a timeout becomes `queued` with the caller's reason, or `failed` at 3 attempts) or, when a stop was requested, the stop target.
+- `reserve_usage` refuses a reservation that would take the member's reserved output tokens over 61,440 in the last 86,400 s (OD-17), in the same transaction as the insert. New read helper `reserved_tokens_24h(owner_id, workspace_id)`.
+- `_CONTROL_STATES` allows `retry` and `request_changes` from `stop_not_confirmed`, and `action()` refuses them while any attempt of the revision has `expires_at > now`.
+- `fence_restored_copy(restored_path, *, erased_owners=())`: refuses a symlink, a missing path, the live file itself, a non-v1/v2 copy, a copy with a hot journal or non-empty `-wal`. In one transaction it erases the rows of every owner absent from the live store (or named in `erased_owners`), ends open attempts, cancels `queued`/`working`/`stopping` revisions with `reason='rollback_fenced'`, and scrubs every review retired, expired or absent in the live store. Returns counts only: `cancelled`, `retired`, `erased_owners`, `erased_reviews`. Idempotent.
+
+### Acceptance cases covered
+
+| AC | Test |
+| --- | --- |
+| AC-21 | `test_fresh_store_is_v3_in_wal_without_a_pre_upgrade_copy`, `test_v2_store_upgrades_in_place_with_a_private_pre_upgrade_copy`, `test_v1_store_with_reviews_upgrades_with_a_copy_and_gains_the_v3_guidance_table`, `test_a_legacy_store_without_reviews_upgrades_without_a_copy`, `test_the_upgrade_is_refused_when_the_copy_cannot_be_written`, `test_the_upgrade_refuses_a_copy_path_that_is_a_symlink`; `test_study_review_guidance.py::test_existing_v1_store_migrates_and_retires_guidance_with_the_review` (expects 3) |
+| AC-22 | `test_an_incompatible_store_is_refused_and_left_byte_identical` (altered v2, `user_version = 4`, foreign application id, foreign table in a blank file) |
+| AC-59 | `test_concurrent_openers_migrate_once_and_neither_fails`, `test_the_version_is_reread_inside_the_write_lock`, `test_a_busy_wal_switch_retries_then_reports_a_transient_store_busy` |
+| AC-12 (ledger) | `test_restart_requeues_a_working_revision_and_holds_its_reservation` and the other `test_restart_*` tests |
+| AC-48 (ledger) | `test_a_provider_timeout_closes_fenced_no_effect_and_retries`, `test_a_provider_timeout_on_the_last_attempt_fails_retryably`, `test_retry_and_request_changes_leave_an_expired_stop_not_confirmed`, `test_a_lapsed_stopping_revision_can_be_retried_once_every_attempt_expired` |
+| AC-41 (ledger part, unlisted in T4) | `test_a_timeout_after_cancel_closes_cancelled_fenced_no_effect` |
+| AC-49 | `test_fence_restored_copy_cancels_open_work_scrubs_retired_and_erases_absent_owners` (includes the v2 claim query against the fenced copy), plus the other `test_fence_restored_copy_*` tests |
+| AC-54 (ledger) | `test_member_reserved_tokens_stop_at_the_ceiling_for_24_hours`, `test_one_token_over_the_ceiling_is_refused_in_the_same_transaction`, `test_the_ceiling_is_per_member_workspace_and_owner`, `test_another_members_spend_never_counts_against_this_member` |
+| AC-60 (ledger) | `test_renew_raises_on_a_busy_store_and_changes_nothing`; return values: `test_renew_extends_the_revision_and_the_attempt_together`, `test_renew_is_capped_by_the_review_expiry`, `test_renew_reports_stopping_without_extending`, `test_renew_is_lost_for_every_writer_that_no_longer_holds_the_lease` |
+
+### Deviations and conservative choices
+
+1. `StudyReviewUnavailable(reason)` lives in `study_review_errors.py` (the spec names it without a home). `reason` is `store_busy`, `upgrade_copy_failed`, `upgrade_copy_unsafe`. T7's availability mapping should report `store_busy` as transient and the other two as `store_busy`-class operator errors; only `StudyReviewConflict` maps to `store_incompatible`.
+2. `claim(..., incarnation=None)` is optional so the current loop (`app/study_review.py`, not in this batch) and every existing test keep working; the attempt then carries `owner_incarnation = NULL`. T7 must always pass it. The spec's "no claim before the incarnation exists" is a loop rule.
+3. `start_incarnation` resolves a `stopping` revision to its `stop_target` (`cancelled`, `blocked` or `failed`), not always `cancelled`: a revision fenced `blocked` by a revoked member must not become `cancelled`. For the owner-cancel case this is exactly the spec's `cancelled`.
+4. `renew` returns `stopping` for a `stopping` revision under the caller's lease even after the lease lapsed, so the stage task is not cancelled before it can confirm the stop. It never shortens an existing lease (`max` of the current and the new expiry). Only the latest revision can renew, as for `checkpoint`.
+5. The ceiling is per member = `(owner_id, workspace_id)`, the unit of the pilot file and of `eligible`, not per account. An account in two workspaces has two allowances.
+6. `reserve_usage` still returns `bool`. T7 distinguishes `budget_exhausted` from a fence with `reserved_tokens_24h(...)` after a `False` (the helper is new and tiny). `study_review.budget_exhausted` can log that value.
+7. `fence_restored_copy` takes the optional keyword `erased_owners`. The ledger cannot read `users.json`, so "without a current native record" (§5.3) is the caller's input (T18 passes it through the owner port); "erased from v3" is "owner has no review row in the live store". A review is scrubbed when it is retired, past `expires_at`, or absent in the live store. The copy's `retired_at` is the live clock's now. A copy of a v1 store is accepted.
+8. Mandated behaviour change to an existing test: `test_cancel_cannot_confirm_stop_while_a_replaced_attempt_might_be_running` relied on a re-claimed expired attempt staying open. F6 and §8.2 close it at re-claim, so that test now reopens the attempt by hand to keep covering a v2-era unclosed attempt, and `test_reclaim_closes_the_replaced_attempt_so_a_later_stop_is_confirmed` pins the new behaviour. Practical effect: a stop is confirmed once the live attempt ends, without waiting for a replaced attempt's late call (its writes are fenced; its spend stays reserved).
+9. The pre-upgrade copy collision rule: a second opener in the same UTC second finds the path taken and retries from step 1 (it then sees v3), instead of refusing. A stale copy of the same second makes the open fail with `upgrade_copy_failed`-class `StudyReviewUnavailable` after the retries (`_UPGRADE_ATTEMPTS = 8`).
+10. A busy migration lock (`BEGIN IMMEDIATE` or `COMMIT`, 5 s wait) is reported as `StudyReviewUnavailable("store_busy")`, not a raw `OperationalError`.
+
+### Open issues for later batches
+
+- T7 must pass `incarnation=` to `claim`, call `start_incarnation()` once before the first claim, wrap renewal in the heartbeat (`renew` raises on busy), use `stop_basis="fenced_no_effect"` on provider timeouts, and map `StudyReviewUnavailable.reason` and `StudyReviewConflict` to the availability reasons.
+- `study_review.attempt_closed` (§9.1) is not logged by the ledger: it needs `stage` and `failure_class`, which only the loop knows. T7 should log it after `finish`.
+- `retire_expired`, `erase_account`, guidance binding, outcome links, notices and shadow rows still need T5; the v3 tables exist but nothing writes them yet. `retire_expired` already deletes guidance rows only; outcome, notice and shadow rows of a retired review are T5's extension.
+- `deeptutor study-review fence-restore` and `purge-copy` (T18) call `fence_restored_copy` and must supply `erased_owners` from `identity.read_current_native_record`; the AC-49 offer-store 404 half is router level.
+- `spec/backend/*` contracts are untouched (T16).
+- Existing opens of a v2 pilot file by the running app now create the pre-upgrade copy on the first S1 start regardless of `native_check` (Q2). The operator runbook (E9) must delete the copy within 30 days and purge erased accounts from it (OD-5).
