@@ -144,7 +144,7 @@ function guidedProjection(raw: GuidedReview, target: ReviewTarget): GuidedReview
     // The answer options exist only for a Practice-bound check; a private check never carries them.
     check: binding === 'practice' ? raw.check ?? null : null,
     outcome: raw.outcome ?? null, needs_rating: raw.needs_rating === true, notice: raw.notice ?? null,
-    remind: raw.remind === true, window: raw.window ?? null, scheduled_at: raw.scheduled_at ?? null,
+    remind: raw.remind === true, can_remind: raw.can_remind === true, window: raw.window ?? null, scheduled_at: raw.scheduled_at ?? null,
     submitted_at: raw.submitted_at ?? null, self_assessment: raw.self_assessment ?? null,
     practised_at: raw.practised_at ?? null,
   }

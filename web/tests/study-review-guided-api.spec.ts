@@ -10,7 +10,7 @@ const commandId = '4b0d3a9e-5d9c-4d3e-8d5f-3f6f7a1b2c3d'
 const view = {
   ...target, version: 5, phase: 'due', source_kind: 'practice', position: 1, total: 1, used_help: false,
   title: 'Leak', source_title: 'Leak', source_label: 'Leak', source_href: '/learning/practice?x=1', question: 'Q?',
-  hint: 'H', answer: 'A', reference: 'R', due_at: 1, answered: 1, assisted: 0, can_write: true,
+  hint: 'H', answer: 'A', reference: 'R', due_at: 1, answered: 1, assisted: 0, can_write: true, can_remind: true,
   binding: 'practice', check: { kind: 'objective', options: { A: 'One' }, multi: false },
   outcome: { state: 'recorded', refusal: null, rating: 'good', correct: true, self_report: false, recorded_at: 1, native_due_at: 2, preceded_by_native: false },
   practised_at: 3, needs_rating: true, self_assessment: 'got_it', submitted_at: 4,
@@ -34,11 +34,11 @@ it('keeps every cue, the outcome and the practice time out of a due projection',
 })
 
 it('drops the answer options of a private binding and fills the fields an older server does not send', async () => {
-  const { binding, check, outcome, practised_at, needs_rating, self_assessment, submitted_at, ...old } = view
-  void binding, check, outcome, practised_at, needs_rating, self_assessment, submitted_at
+  const { binding, check, outcome, practised_at, needs_rating, self_assessment, submitted_at, can_remind, ...old } = view
+  void binding, check, outcome, practised_at, needs_rating, self_assessment, submitted_at, can_remind
   fetch.mockResolvedValueOnce(Response.json({ ...old, phase: 'checked' }))
   expect(await readGuidedReview('lab', target, signal)).toMatchObject({
-    binding: 'private', check: null, outcome: null, needs_rating: false, notice: null, remind: false, window: null,
+    binding: 'private', check: null, outcome: null, needs_rating: false, notice: null, remind: false, can_remind: false, window: null,
     scheduled_at: null, submitted_at: null, self_assessment: null, practised_at: null,
   })
   fetch.mockResolvedValueOnce(Response.json({ ...view, binding: 'private', phase: 'checked' }))

@@ -20453,6 +20453,11 @@ export interface components {
        * @enum {string}
        */
       readonly binding: "private" | "practice";
+      /**
+       * Can Remind
+       * @default false
+       */
+      readonly can_remind: boolean;
       /** Can Write */
       readonly can_write: boolean;
       readonly check?: components["schemas"]["GuidedCheckItem"] | null;

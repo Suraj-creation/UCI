@@ -1222,6 +1222,34 @@ def test_operator_counts_report_identifiers_and_counts_only(ledger, clock, seq):
         ledger.operator_counts(5, 1)
 
 
+def test_operator_counts_define_the_notice_open_numerator(ledger, clock, seq):
+    """FINAL F7: released notices are the denominator; acknowledged ones (opened, not now, or
+    settled by the submitted check) the numerator, so a check opened outside Due checks counts."""
+    scopes = [OWNER, OTHER_SPACE, OTHER_OWNER]
+    rids = [publish(ledger, scope, entry=n) for n, scope in enumerate(scopes, start=1)]
+    for rid, scope in zip(rids, scopes, strict=True):
+        schedule(ledger, rid, scope=scope)
+    opened_id = released_notice(ledger, clock, rids[0])
+    ledger.acknowledge_notice(*OWNER, opened_id, seq(), "opened")
+    skipped_id = notice(ledger, rids[1])["notice_id"]
+    ledger.acknowledge_notice(*OTHER_SPACE, skipped_id, seq(), "not_now")
+    version = ledger.guided(*OTHER_OWNER, rids[2], 1, "practice")["version"]
+    ledger.submit_check(
+        *OTHER_OWNER,
+        rids[2],
+        1,
+        version,
+        command_id=seq(),
+        answer="B",
+        entry_id=3,
+        entry_version=0,
+        correct=True,
+    )  # acknowledged by the check itself, with no reason
+    counts = ledger.operator_counts(0, clock.now + 1)["notices"]
+    assert (counts["released"], counts["acknowledged"]) == (3, 3)
+    assert counts["by_state"] == {"acknowledged/": 3}
+
+
 def test_an_event_without_a_grade_cannot_make_an_objective_link_recorded(ledger, clock, seq):
     rid = due_check(ledger, clock)
     version = ledger.guided(*OWNER, rid, 1, "practice")["version"]
@@ -1448,7 +1476,9 @@ def test_notice_and_schedule_logs_carry_identifiers_and_states_only(ledger, cloc
     assert set(allowed) <= set(by_event)
     for name, fields in allowed.items():
         for record in by_event[name]:
-            extra = {k for k in vars(record) if k not in base and k not in {"message", "asctime"}}
+            # `log_context` is added by a ContextFilter that another test module may have installed
+            ignored = {"message", "asctime", "log_context"}
+            extra = {k for k in vars(record) if k not in base and k not in ignored}
             assert extra <= fields, (name, extra - fields)
     text = json.dumps([vars(r).get("event") for r in records]) + " ".join(
         str({k: v for k, v in vars(r).items() if k in allowed[r.event]})

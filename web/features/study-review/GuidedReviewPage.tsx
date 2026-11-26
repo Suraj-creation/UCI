@@ -425,6 +425,7 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
             {t(prefix + 'next')}<ArrowRight aria-hidden size={16} />
           </Button>}
           {compareActions && lastQuestion && <ScheduleStep practice={practice} total={state.total} busy={busy} refusals={reminderRefusals}
+            remindable={state.can_remind}
             onSchedule={({ remind, window }) => void send(build({ action: 'advance', window, ...(remind ? { remind: true } : {}) }))} />}
         </section>}
         {phase === 'scheduled' && <ScheduledView state={state} busy={busy}

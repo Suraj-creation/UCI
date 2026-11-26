@@ -113,3 +113,34 @@ def test_configure_logging_uses_private_directory_and_file_modes(monkeypatch, tm
 
     assert stat.S_IMODE(log_dir.stat().st_mode) == 0o700
     assert stat.S_IMODE((log_dir / "deeptutor.jsonl").stat().st_mode) == 0o600
+
+
+def test_managed_sinks_carry_the_allow_listed_fields_of_a_structured_event(
+    monkeypatch, tmp_path: Path
+):
+    """FINAL F2: the §9.1 fields reach the console stream and the JSONL file, not just the name."""
+    import io
+
+    configure_module = importlib.import_module("deeptutor.logging.configure")
+    monkeypatch.setattr(
+        configure_module,
+        "load_logging_config",
+        lambda: LoggingConfig(console_output=True, file_output=True, log_dir=str(tmp_path)),
+    )
+    stream = io.StringIO()
+    configure_module.configure_logging(force=True, console_stream=stream)
+    logging.getLogger("deeptutor.tests.events").error(
+        "study_review.native_integrity",
+        extra={
+            "event": "study_review.native_integrity",
+            "native_request_id": "req-1",
+            "kind": "payload_mismatch",
+            "answer": "never logged",
+        },
+    )
+    _flush_root_handlers()
+    assert "native_request_id=req-1 kind=payload_mismatch" in stream.getvalue()
+    assert "never logged" not in stream.getvalue()
+    line = json.loads((tmp_path / "deeptutor.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    assert line["event"] == "study_review.native_integrity"
+    assert line["fields"] == {"native_request_id": "req-1", "kind": "payload_mismatch"}

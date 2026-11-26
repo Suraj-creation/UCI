@@ -19664,6 +19664,11 @@
             "title": "Binding",
             "type": "string"
           },
+          "can_remind": {
+            "default": false,
+            "title": "Can Remind",
+            "type": "boolean"
+          },
           "can_write": {
             "title": "Can Write",
             "type": "boolean"

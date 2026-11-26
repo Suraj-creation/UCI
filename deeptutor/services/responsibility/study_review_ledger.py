@@ -1613,8 +1613,11 @@ class StudyReviewLedger:
         )
         return opened.timestamp()
 
-    def release_due_notices(self, batch=16) -> list[dict]:
+    def release_due_notices(self, batch=16, *, notices=True) -> list[dict]:
         """Release due notices, one transaction each; also settle shadow rows (section 9.4).
+
+        With `notices=False` (`due_notices: "shadow"`) no learner-visible notice is released and
+        only the shadow rows are settled.
 
         Due notices are paged by `(due_at, notice_id)` so overdue notices outside their window
         never crowd out in-window ones; a poll reads at most `_RELEASE_PAGES` pages. A failure
@@ -1625,7 +1628,7 @@ class StudyReviewLedger:
         now = self._guided_clock()
         released: list[dict] = []
         cursor = (-math.inf, "")
-        for _ in range(_RELEASE_PAGES):
+        for _ in range(_RELEASE_PAGES if notices else 0):
             with self._transaction(write=False) as connection:
                 due = [
                     (row["due_at"], row["notice_id"])
@@ -2436,6 +2439,15 @@ class StudyReviewLedger:
                     window,
                 ).fetchall()
             }
+            # D-6 notice-open rule: released notices are the denominator, acknowledged ones the
+            # numerator (opened from Due checks, "not now", or settled by the submitted check).
+            # The acknowledgement reason is not persisted; `notice_transition` logs it.
+            released, acknowledged = connection.execute(
+                """SELECT count(*) FILTER (WHERE available_at IS NOT NULL),
+                          count(*) FILTER (WHERE state='acknowledged')
+                   FROM study_review_notices WHERE created_at>=? AND created_at<?""",
+                window,
+            ).fetchone()
             lags = []
             for row in connection.execute(
                 """SELECT due_at, window_json, available_at FROM study_review_notices
@@ -2504,6 +2516,8 @@ class StudyReviewLedger:
                 "by_state": {
                     f"{state}/{reason or ''}": n for (state, reason), n in notices.items()
                 },
+                "released": released,
+                "acknowledged": acknowledged,
                 "release_lag_median_s": percentile(0.5),
                 "release_lag_p95_s": percentile(0.95),
             },
@@ -2971,6 +2985,10 @@ class StudyReviewLedger:
 
     def retire_expired(self, *, native_event=None) -> int:
         """Drop expired review content in bounded batches, retaining proof metadata.
+
+        `native_event` is for ledger tests only: no product code passes it (a guard test fails
+        if one does), because a settlement outside the port's per-key path would bypass AC-64.
+        The product settles every pending link through `PracticeCheckPort`.
 
         A link still pending at review expiry is resolved here (section 5.7). `native_event`
         maps such a link to the Practice event under its key (`{rating, correct, native_due_at}`)

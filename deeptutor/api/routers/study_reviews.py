@@ -244,6 +244,7 @@ class StudyReviewGuidedView(BaseModel):
     needs_rating: bool = False
     notice: GuidedNotice | None = None
     remind: bool = False
+    can_remind: bool = False
     window: GuidedWindow | None = None
     scheduled_at: float | None = None
     submitted_at: float | None = None
@@ -703,7 +704,7 @@ def _notice_href(review_id: str, revision: int, workspace: str) -> str:
 
 @router.get("/notices", dependencies=[Depends(_private)], response_model=DueNoticeList)
 async def list_notices(request: Request, payload=Depends(require_auth)):
-    with _actor(request, payload) as (service, proof, _, _):
+    with _actor(request, payload) as (service, proof, profile, _):
         ledger = _ledger(service)
         owner, workspace = proof.principal_id, proof.workspace_id
         items = []
@@ -716,13 +717,14 @@ async def list_notices(request: Request, payload=Depends(require_auth)):
             except StudySourceUnavailable:
                 continue  # an unreadable source is not a withdrawal: omit it, change nothing
             if current is None:
-                ledger.suppress_notices(
-                    owner,
-                    workspace,
-                    "stale",
-                    review_id=row["review_id"],
-                    revision=row["revision"],
-                )
+                if profile.enabled:  # `enabled: false` suppresses nothing (8.4)
+                    ledger.suppress_notices(
+                        owner,
+                        workspace,
+                        "stale",
+                        review_id=row["review_id"],
+                        revision=row["revision"],
+                    )
                 continue
             items.append(
                 DueNotice(
@@ -1187,6 +1189,7 @@ async def _guide(request, payload, review_id, revision, command=None):
             revision=revision,
             source_kind=reviewed.get("source_kind", "chat"),
             can_write=profile.active(),
+            can_remind=profile.due_notices == "visible",  # V6: `shadow` shows no remind control
             **{
                 key: None if question_only else reviewed.get(key)
                 for key in ("title", "source_title", "source_label", "source_href")

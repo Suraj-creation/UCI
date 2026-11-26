@@ -1803,6 +1803,21 @@ async def test_expiry_calls_retire_expired_without_a_native_event_callback(execu
     assert seen == [{}]
 
 
+def test_no_product_code_passes_a_native_event_callback_to_the_ledger():
+    """FINAL F5: the ledger's callback path is test-only; products settle through the port (AC-64)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    users = [
+        path.relative_to(root).as_posix()
+        for package in ("deeptutor", "deeptutor_cli")
+        for path in (root / package).rglob("*.py")
+        if path.name != "study_review_ledger.py"  # the definition and its docstring
+        and "native_event=" in path.read_text(encoding="utf-8")
+    ]
+    assert users == []
+
+
 async def test_the_crash_hook_is_a_no_op_by_default(execution):
     service, *_ = execution
     assert [service._crash(label) for label in ("after_tx1", "after_practice", "after_tx2")] == [

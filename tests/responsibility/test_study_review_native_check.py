@@ -2117,6 +2117,56 @@ async def test_close_keeps_the_store_lock_until_an_in_flight_resolver_is_done(lo
     assert env.service.port.drain(0) is True
 
 
+async def _due_notice(env, *, remind=True, question_id="q1", advance=True):
+    """A scheduled review whose notice window has opened; the loop has not released it yet."""
+    entry_id, pin, _ = await _seed(env, question_id=question_id)
+    rid = publish(env.ledger, env.scope, entry=entry_id, source=pin)
+    schedule(env.ledger, rid, remind=remind, scope=env.scope)
+    if advance:
+        env.clock.now += DELAY + 3600
+    return rid
+
+
+async def test_loop_the_operator_stop_releases_and_suppresses_no_notice(loop_env):
+    """FINAL F1 (8.4): `enabled: false` leaves a due notice deferred; re-enabling releases it."""
+    env = loop_env
+    rid = await _due_notice(env)
+    env.write_profile(enabled=False)
+    await env.service.poll_once()
+    assert notice(env.ledger, rid)["state"] == "deferred"
+    env.write_profile(enabled=True)
+    await env.service.poll_once()
+    assert notice(env.ledger, rid)["state"] == "available"
+
+
+async def test_loop_shadow_releases_no_notice_but_still_settles_shadow_rows(loop_env):
+    """FINAL F1 (11.2 step 1): `due_notices: "shadow"` releases nothing; shadow rows settle."""
+    env = loop_env
+    deferred = await _due_notice(env, advance=False)
+    silent = await _due_notice(env, remind=False, question_id="q-silent")
+    env.write_profile(due_notices="shadow")
+    await env.service.poll_once()
+    assert notice(env.ledger, deferred)["state"] == "deferred"
+    states = table(env.ledger, "SELECT id, state FROM study_review_shadow_notices")
+    assert [row["state"] for row in states if row["id"] == silent] == ["would_release"]
+    env.write_profile(due_notices="visible")
+    await env.service.poll_once()
+    assert notice(env.ledger, deferred)["state"] == "available"
+
+
+async def test_loop_a_member_denied_in_the_poll_has_the_notice_suppressed_never_released(
+    loop_env,
+):
+    """FINAL F1: suppression runs before release, so a denied member's notice never opens."""
+    env = loop_env
+    rid = await _due_notice(env)
+    env.access.deny = "access_denied"
+    await env.service.poll_once()
+    row = notice(env.ledger, rid)
+    assert (row["state"], row["reason"]) == ("suppressed", "access_lost")
+    assert row["available_at"] is None and row["available_day"] is None
+
+
 async def test_loop_the_injected_clock_drives_pilot_end_notice_suppression(loop_env):
     env = loop_env
     profile = env.service.profile()
@@ -2508,6 +2558,19 @@ async def test_route_an_unreadable_practice_store_is_503_and_nothing_is_written(
     guidance = table(env.ledger, "SELECT phase, version FROM study_review_guidance")
     assert guidance == [{"phase": "scheduled", "version": due["version"]}]
     assert (await _get(env, review.path, {"revision": 1})).status_code == 503
+
+
+async def test_route_the_stale_notice_write_waits_for_an_enabled_pilot(route_env):
+    """FINAL F1: a read under `enabled: false` omits a withdrawn notice and suppresses nothing."""
+    env = route_env
+    before = await _routed(env)
+    _edit_question(before)
+    env.write_profile(enabled=False)
+    assert (await _get(env, f"{BASE}/notices")).json() == {"items": [], "count": 0}
+    assert notice(env.ledger, before.rid)["state"] == "available"  # a stop writes nothing (8.4)
+    env.write_profile(enabled=True)
+    assert (await _get(env, f"{BASE}/notices")).json() == {"items": [], "count": 0}
+    assert notice(env.ledger, before.rid)["reason"] == "stale"
 
 
 async def test_route_an_edited_entry_withdraws_the_review_or_refuses_the_link(route_env):

@@ -16,6 +16,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 | [deeptutor/logging/config.py](../../deeptutor/logging/config.py) | Logging configuration loaded from runtime settings. |
 | [deeptutor/logging/configure.py](../../deeptutor/logging/configure.py) | AVEN logging bootstrap. |
 | [deeptutor/logging/context.py](../../deeptutor/logging/context.py) | Request-scoped logging context. |
+| [deeptutor/logging/events.py](../../deeptutor/logging/events.py) | Allow-listed structured fields per named event (`EVENT_FIELDS`, `event_fields`). |
 | [deeptutor/logging/formatters.py](../../deeptutor/logging/formatters.py) | Formatters for AVEN's stdlib logging pipeline. |
 | [deeptutor/logging/loguru_bridge.py](../../deeptutor/logging/loguru_bridge.py) | Bridge optional loguru records into stdlib logging. |
 | [deeptutor/logging/process_stream.py](../../deeptutor/logging/process_stream.py) | Process-log event capture for user-visible operational logs. |
@@ -57,7 +58,7 @@ Observed direct importing consumers in the analyzed platform/domain scope: [deep
 
 ## Invariants
 
-- configure_logging installs managed handlers once; force removes/closes only managed handlers. Root/deeptutor loggers stay at DEBUG while each sink enforces configured level. ContextFilter copies request ContextVars onto records. [deeptutor/logging/configure.py:configure_logging] [deeptutor/logging/formatters.py:ContextFilter]
+- configure_logging installs managed handlers once; force removes/closes only managed handlers. Root/deeptutor loggers stay at DEBUG while each sink enforces configured level. ContextFilter copies request ContextVars onto records. A record with `event` set to a name in `EVENT_FIELDS` has only that event's allow-listed `extra` attributes written, as `event` and `fields` in JSONL and as `key=value` pairs on the console; unlisted events and keys are never written (S1 section 9.1). [deeptutor/logging/events.py:event_fields] [deeptutor/logging/configure.py:configure_logging] [deeptutor/logging/formatters.py:ContextFilter]
 
 ## Side Effects
 

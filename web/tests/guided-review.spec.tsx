@@ -31,6 +31,7 @@ const base = {
   used_help: false, title: 'ATP is made by chemiosmosis', source_title: 'The chemiosmosis lesson',
   source_label: 'Chemiosmosis', source_href: source, question: 'What drives ATP synthesis?',
   hint: null, answer: null, reference: null, due_at: null, answered: 0, assisted: 0, can_write: true,
+  can_remind: true,
 }
 const uuid = expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
 const projectedCheck = {
@@ -313,6 +314,24 @@ it('never says recorded for a pending link and never offers a resubmit for a sav
   expect(screen.queryByText(/Next due/)).not.toBeInTheDocument()
   for (const name of ['Submit check', 'Submit again', /^Again /]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+})
+
+it('refetches a pending outcome on its own and shows the recorded one without a reload (FINAL F6)', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    let state: Record<string, unknown> = checkedView(
+      { ...recorded(), state: 'pending', recorded_at: null, native_due_at: null, correct: null }, { phase: 'submitted' })
+    route({ get: () => Response.json(state) })
+    render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(screen.getByText('Saving to Practice…')).toBeVisible()
+    state = checkedView(recorded())
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
+    expect(screen.queryByText('Saving to Practice…')).not.toBeInTheDocument()
+    expect(screen.getByText(/^Recorded in Practice/)).toBeVisible()
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('shows a refused link as not recorded, with its reason and no way to send it again', async () => {
@@ -606,6 +625,26 @@ it('sends the reminder hours with a schedule that has no reminder, and says noth
   expect(posts).toEqual([{ command_id: uuid, revision: 2, version: 3, action: 'advance',
     window: { tz: expect.any(String), start: 480, end: 1260 } }])
   expect(posts[0]).not.toHaveProperty('remind')
+})
+
+it('shows no remind control while reminders are in shadow, and offers none after scheduling (V6)', async () => {
+  let state: Record<string, unknown> = { ...lastComparison, can_remind: false }
+  const { posts } = route({
+    get: () => Response.json(state),
+    post: command => {
+      state = { ...base, can_remind: false, version: 4, phase: 'scheduled', question: null, due_at: 1795350000,
+        remind: false, window: command.window,
+        notice: { state: 'suppressed', reason: 'opt_in_off', available_at: null } }
+      return Response.json(state)
+    },
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByRole('button', { name: 'Schedule check' })).toBeVisible()
+  expect(screen.queryByRole('checkbox', { name: /^Remind me in AVEN/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule check' }))
+  expect(await screen.findByText('No reminder for this check.')).toBeVisible()
+  expect(posts[0]).not.toHaveProperty('remind')
+  expect(screen.queryByRole('button', { name: 'Remind me in AVEN' })).not.toBeInTheDocument()
 })
 
 it('unticks a refused reminder, says nothing was scheduled, and then schedules without it (F3)', async () => {

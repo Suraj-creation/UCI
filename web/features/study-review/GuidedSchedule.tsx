@@ -60,12 +60,15 @@ function HoursField({ hours, onChange, disabled }: { hours: Hours; onChange: (ho
  * always go with the request (the server records the window whether or not a reminder is wanted, FIRST_SLICE.md 9.4).
  * The preview names no absolute time: the server decides when, or whether, the check opens (8.7).
  */
-export function ScheduleStep({ practice, total, busy, refusals, onSchedule }: {
+export function ScheduleStep({ practice, total, busy, refusals, remindable, onSchedule }: {
   practice: boolean; total: number; busy: boolean; refusals: number
+  /** False while reminders are in shadow: the control is not shown (FIRST_SLICE.md 2.3 V6). */
+  remindable: boolean
   onSchedule: (schedule: { remind: boolean; window: GuidedWindow }) => void
 }) {
   const { t } = useTranslation()
-  const [remind, setRemind] = useState(false)
+  const [ticked, setRemind] = useState(false)
+  const remind = remindable && ticked
   const [seenRefusals, setSeenRefusals] = useState(refusals)
   // A refused reminder unticks the box, so the next press schedules the check without one.
   if (seenRefusals !== refusals) {
@@ -81,12 +84,12 @@ export function ScheduleStep({ practice, total, busy, refusals, onSchedule }: {
       <CalendarClock aria-hidden size={18} className="mt-0.5 shrink-0 text-primary" />
       <span>{t(prefix + (practice ? 'schedulePractice' : total > 1 ? 'schedulePrivate' : 'scheduleSame'))}</span>
     </p>
-    <label className="flex min-h-11 items-center gap-3 text-sm">
+    {remindable && <label className="flex min-h-11 items-center gap-3 text-sm">
       <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={remind} disabled={busy}
         onChange={event => setRemind(event.target.checked)} />
       <span>{t(prefix + 'remindLabel', { hours: summary, tz })}</span>
-    </label>
-    {remind && <HoursField hours={hours} onChange={setHours} disabled={busy} />}
+    </label>}
+    {remindable && remind && <HoursField hours={hours} onChange={setHours} disabled={busy} />}
     <Button className="min-h-11 w-full sm:w-auto" disabled={busy || !valid} onClick={() => {
       if (!remind) return onSchedule({ remind: false, window: { tz, ...(validHours(hours) ? hours : DEFAULT_HOURS) } })
       rememberReminderHours(hours)
@@ -98,7 +101,7 @@ export function ScheduleStep({ practice, total, busy, refusals, onSchedule }: {
 /** A reminder is offered again only while its notice was never released (FIRST_SLICE.md 6.1.1). */
 function canRemind(state: GuidedReview) {
   const notice = state.notice
-  return state.can_write && !state.remind &&
+  return state.can_write && state.can_remind && !state.remind &&
     (!notice || (notice.state === 'suppressed' && notice.reason === 'opt_in_off' && notice.available_at === null))
 }
 

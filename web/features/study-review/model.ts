@@ -111,6 +111,7 @@ export type GuidedReview = ReviewTarget & {
   needs_rating: boolean
   notice: GuidedNotice | null
   remind: boolean
+  can_remind: boolean
   window: GuidedWindow | null
   scheduled_at: number | null
   submitted_at: number | null

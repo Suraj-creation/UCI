@@ -46,6 +46,7 @@ _CLOSE_DRAIN_SECONDS = 10
 _PROVIDER_SECONDS = 65
 _POLL_SECONDS = 2
 _SWEEP_SECONDS = 60
+_REVOCATION_SCAN = 1000  # newest links compared by the revocation oracle (the ledger maximum)
 _RELEASE_BATCH = 16
 _RECONCILE_BATCH = 8
 _PENDING_MIN_AGE_SECONDS = 10
@@ -643,8 +644,8 @@ class StudyReviewService:
         active = bool(profile and profile.active())
         await self._step("fence", ledger.fence_ineligible, (allowed | unknown) if active else set())
         await self._step("retire", self._retire_expired, ledger)
-        await self._step("release", ledger.release_due_notices, _RELEASE_BATCH)
         await self._step("suppress", self._suppress_for_profile, ledger, profile, allowed | unknown)
+        await self._step("release", self._release_for_profile, ledger, profile)
         await self._step("reconcile", self.reconcile_pending_outcomes, ledger)
         now = self._clock()
         if now >= self._next_sweep:
@@ -776,7 +777,7 @@ class StudyReviewService:
         if self._incarnation_started is None:
             return 0
         flagged = 0
-        for link in await asyncio.to_thread(ledger.outcome_links, 200):
+        for link in await asyncio.to_thread(ledger.outcome_links, _REVOCATION_SCAN):
             checked = link["access_checked_at"]
             key = link["native_request_id"]
             if checked is None or checked < self._incarnation_started or key in self._flagged:
@@ -807,6 +808,16 @@ class StudyReviewService:
         link of an expired review is settled by the reconciler through the port's coordination
         path (FIRST_SLICE.md 8.1 item 6), never by a lookup outside the key."""
         return asyncio.to_thread(ledger.retire_expired)
+
+    def _release_for_profile(self, ledger, profile) -> None:
+        """Release due notices after suppression, and only for an enabled pilot (8.4, 11.2).
+
+        `enabled: false` releases nothing. `due_notices: "shadow"` releases no notice, so an
+        already deferred one stays as it is; shadow rows are still settled.
+        """
+        if profile is None or not profile.enabled:
+            return
+        ledger.release_due_notices(_RELEASE_BATCH, notices=profile.due_notices == "visible")
 
     def _suppress_for_profile(self, ledger, profile, reachable) -> None:
         """Notices of members that left, or of a pilot that ended. Never while `enabled` is false."""

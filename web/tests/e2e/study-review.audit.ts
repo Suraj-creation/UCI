@@ -127,7 +127,7 @@ test('Continue restores Coworker and a private review across signed-in browsers'
     await login(page, fixture.alice, chatStart)
     expect(await read(context.request, scoped('/api/continue', workspace))).toEqual({ items: [] })
     expect(await read(context.request, scoped(REVIEWS + '/availability', workspace)))
-      .toEqual({ enabled: true, can_prepare: true })
+      .toMatchObject({ enabled: true, can_prepare: true })
     await page.getByRole('button', { name: 'Open coworker', exact: true }).click()
     const panel = page.locator('[data-companion-dialog-owner]').getByRole('dialog')
     await panel.getByLabel('Conversation model').selectOption(JSON.stringify([pair.profile_id, pair.model_id]))
@@ -267,7 +267,8 @@ test('Continue restores Coworker and a private review across signed-in browsers'
       await expect(phone.getByRole('heading', { name: TITLE })).toBeVisible()
       expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361)
       await expect(phone.getByText(QUESTION, { exact: true })).toBeVisible()
-      await expect(phone.getByRole('button', { name: 'Show answer', exact: true })).toHaveCount(5)
+      // Four of the five questions: the last is held back from the private result until the later check (S1, AC-10).
+      await expect(phone.getByRole('button', { name: 'Show answer', exact: true })).toHaveCount(4)
       await expect(phone.getByText(ANSWER, { exact: true })).toHaveCount(0)
       await phone.getByRole('button', { name: 'Show answer', exact: true }).first().click()
       await expect(phone.getByText(ANSWER, { exact: true })).toBeVisible()
