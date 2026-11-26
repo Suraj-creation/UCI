@@ -106,3 +106,25 @@ Fix range verified: `4dabb0ab1d10be4d5d3f876a841d109ca9902d46..4aa90bd075af2c706
 - `grep` for `provider_unavailable`, `access_checked_at`, `write_after_revocation`, `revocation_observed` and the superseded markers in the notes.
 - Code facts: `deeptutor/app/learning_offers.py` (`phase`, `review_source`) and `deeptutor/api/routers/study_reviews.py` (`_offer_pin`, admission routes).
 - No tests were run: the range changes no code.
+
+## Verification
+
+Round 2. Fix range verified: `c40e13a5a108dc6ae71377019f3723fb3b1ee4b8..43ccf2961b5bc5fedc5ef726770b9c0e4b8b49bf` (spec only: FIRST_SLICE.md, ARCHITECTURE.md §1.3 glossary row, implementation notes). The brief `S1_CONTINUATION_PROMPT_2026-11-26.md` was the reference. It requires blocking new work after an *observed* revocation and does not make a revocation permanent, so a restoration point is consistent with it.
+
+**Verdict: N1 is resolved in FIRST_SLICE.** One new major finding and one minor leftover follow, and N2 from round 1 is still open. None of them blocks starting T7, but N3 should be fixed in the spec text before T7 builds the interval map.
+
+| Finding | Status | Evidence |
+| --- | --- | --- |
+| N1 | Resolved (one leftover in ARCHITECTURE, N4) | §6.9 adds the restoration point: the first loop recheck or `service.actor` call that finds a member with an open revoked interval passing all three conditions logs `study_review.access_restored_observed`. `unknown` neither opens nor closes an interval. §8.6 has the loop close the interval. The §9.1 event table adds the event and bounds `write_after_revocation` by the interval (after `revocation_observed`, not after the next restoration), and the §9.6 stop row agrees. AC-67 (f) covers readmission after a poll and before any poll, expects `enabled` to stay `true`, and still flags a forced in-interval write. The T7 text and the ARCHITECTURE §1.3 glossary row are updated. The ordering claim holds: `actor` (step 3) runs before the in-thread recheck (step 7), so `restored_at` precedes the first post-readmission `access_checked_at`. |
+
+### New findings
+
+- **N3 (major): intervals open on a set delta but can now close per request, so a re-revocation can go unrecorded.** §8.6 logs `revocation_observed` only on "a change of the denied set or of the profile digest" against the previous poll, while §6.9 now lets `service.actor` close an interval between polls. Two sequences leave a member revoked with no open interval. (1) Genuine flap: the member is denied at poll P1; an operator restores access and a request closes the interval; the operator revokes again before poll P2. P2's denied set (or digest) equals P1's, so nothing reopens the interval. (2) Stale check: a request reads the profile and `current_account` before P1 observes the removal, then takes the interval mutex after P1 opened the interval and closes it on stale data. The in-thread recheck still blocks the write. But §6.9 now says the guarantee and the oracle "apply only inside a revoked interval", so in both cases the stated guarantee and the hard integrity stop no longer cover a revocation that is in effect. Before this change, intervals were never closed, so the gap did not exist. **Fix:** open intervals from per-member state rather than a set delta: every poll, a member who is denied, age-refused or no longer listed and has no open interval opens one (cause as today). Let `actor` record a restoration only when its own profile read and `current_account` check started after the open interval's `observed_at`; otherwise it changes nothing. Add both sequences to AC-67 (f).
+- **N4 (minor): the ARCHITECTURE stop criterion still uses the old bound.** ARCHITECTURE line 1268 (stop the slice) flags "a ledger write or a Practice write whose access check (`access_checked_at`) is later than the first observation", which a readmitted member trips. Only the §1.3 glossary row was updated. **Fix:** reword the row to "inside an observed revoked interval (§1.3)", matching FIRST_SLICE §9.6.
+- **N2 (minor, carried from round 1, still open):** the third cell of the FIRST_SLICE F14 row (line 71) still reads "`failed/provider_unavailable`, retryable". The round-2 notes do not mention it. **Fix:** as in round 1, `queued/provider_unavailable` below three attempts, then `failed/provider_unavailable` (learner-retryable) at the third.
+
+### Checks run
+- `git diff --stat` and `git diff --word-diff` over the fix range.
+- Read FIRST_SLICE §6.9 (steps 3, 7, revocation and restoration points), §8.6 loop order, the §9.1 event rows, the §9.6 stop row, AC-8, AC-67 and the T7 text, and the new notes section.
+- `grep` for `revocation_observed`, `restoration`, `revoked interval`, `write_after_revocation`, `denied set` and `profile_removed` in FIRST_SLICE, and for `revocation` and `first observation` in ARCHITECTURE (§1.3, §6 revocation row, the stop table, §12.4).
+- No tests were run: the range changes no code.
