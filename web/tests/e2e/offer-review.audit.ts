@@ -342,7 +342,8 @@ test('prepare exact private reviews from both native study suggestion sources', 
       const comparison = guidedPhase(page, 'comparison')
       await expect(comparison.getByText(GUIDED_ANSWER, { exact: true })).toBeVisible()
       const finishing = Math.floor(Date.now() / 1000)
-      await comparison.getByRole('button', { name: 'Finish guided review', exact: true }).click()
+      // The last comparison shows the schedule step; its primary button schedules the later check (no reminder ticked).
+      await comparison.getByRole('button', { name: 'Schedule check', exact: true }).click()
       await expect(guidedPhase(page, 'scheduled').getByRole('heading', { name: 'Later check scheduled', exact: true })).toBeVisible()
       const scheduled = await read<Guided>(page.request, guidedPath(practiceReview))
       expect(scheduled).toMatchObject({ phase: 'scheduled', question: null, answer: null, reference: null })

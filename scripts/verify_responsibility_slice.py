@@ -92,6 +92,7 @@ BROWSER_KEYS = [
     "DEEPTUTOR_EVAL_STUDY_REVIEW_BROWSER_TIMEOUT_SECONDS",
     "DEEPTUTOR_EVAL_LEARNING_OFFERS_BROWSER_TIMEOUT_SECONDS",
     "DEEPTUTOR_EVAL_OFFER_REVIEW_BROWSER_TIMEOUT_SECONDS",
+    "DEEPTUTOR_EVAL_NATIVE_CHECK_BROWSER_TIMEOUT_SECONDS",
     "DEEPTUTOR_EVAL_HISTORY_SEARCH_BROWSER_TIMEOUT_SECONDS",
 ]
 # Turn protocol from origin/work f23fa3e7e before this AVEN integration.
@@ -1254,6 +1255,7 @@ def browser(
     history_search=False,
     companion_dev=False,
     packaged_browser=False,
+    native_check=False,
 ):
     browser_cache = None
     packaged = packaged_browser or (companion and not companion_dev)
@@ -1295,11 +1297,15 @@ def browser(
         fixture_args.append("--learning-offers")
     if offer_review:
         fixture_args.append("--offer-review")
+    if native_check:
+        fixture_args.append("--native-check")
     if history_search:
         fixture_args.append("--history-search")
     projects = (
         ("history-search-desktop", "history-search-mobile")
         if history_search
+        else ("native-check-browser",)
+        if native_check
         else ("offer-review-browser",)
         if offer_review
         else ("learning-offers-browser",)
@@ -1758,9 +1764,10 @@ def browser(
             # These audits read stored records only: no model turn may start.
             expected_turns = 0
         if offer_review:
+            # The native-check audit accepts only the Practice suggestion.
             review_stages = [
                 f"{kind}:{stage}"
-                for kind in ("mastery", "practice")
+                for kind in (("practice",) if native_check else ("mastery", "practice"))
                 for stage in ("draft", "verifying", "verified")
             ]
             if (
@@ -1992,6 +1999,7 @@ def main():
             "study-review-browser",
             "learning-offers-browser",
             "offer-review-browser",
+            "native-check-browser",
             "history-search-browser",
             "handoff-browser",
             "accounting-browser",
@@ -2067,6 +2075,7 @@ def main():
             "study-review-browser",
             "learning-offers-browser",
             "offer-review-browser",
+            "native-check-browser",
             "history-search-browser",
             "handoff-browser",
             "accounting-browser",
@@ -2165,6 +2174,8 @@ def main():
             browser(python, env, home, companion=True, learning_offers=True)
         elif a.phase == "offer-review-browser":
             browser(python, env, home, companion=True, offer_review=True)
+        elif a.phase == "native-check-browser":
+            browser(python, env, home, companion=True, offer_review=True, native_check=True)
         elif a.phase == "history-search-browser":
             browser(python, env, home, companion=True, history_search=True)
         else:

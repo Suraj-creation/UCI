@@ -1,0 +1,543 @@
+"""Process-kill cuts of the verified later check (FIRST_SLICE.md 10.1, AC-3P, AC-64, T15).
+
+Every case runs the real evaluation app in its own process (`evaluation_app.py serve --mode
+companion --offer-review --native-check`: the real routers, native auth, the real ledger, the
+real Practice store and the real loop), drives one practice-bound objective check over HTTP with
+the synthetic clock of the existing audit (`guided-review-clock-advanced`), and cuts the process
+at a label of the check: `os._exit(97)`, or a real SIGKILL while the writer is parked at the
+label. A second process then starts on the same home and the loop reconciles. The oracle is read
+from the two SQLite files directly: exactly one Practice event under the original key and one
+matching `recorded` link, or a `refused` link with no event under the key, never a refused link
+beside a committed event; the original `native_request_id`, frozen answer, rating and origin are
+byte-identical; the entry's Practice schedule changed once or not at all.
+
+Linux only (real process kill); the harness reports other hosts NOT RUN.
+"""
+
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from uuid import uuid4
+
+import httpx
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+APP = REPO / "tests/responsibility/evaluation_app.py"
+OS_KEYS = "PATH SystemRoot WINDIR COMSPEC PATHEXT TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA LANG LC_ALL".split()
+FLAGS = ["--mode", "companion", "--offer-review", "--native-check"]
+REVIEWS = "/api/study-reviews"
+EXIT = 97
+
+pytestmark = pytest.mark.skipif(
+    not sys.platform.startswith("linux"),
+    reason="real-process kill evidence is Linux-only; the harness reports NOT RUN",
+)
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def wait_until(predicate, timeout, message):
+    deadline = time.monotonic() + timeout
+    while True:
+        value = predicate()
+        if value:
+            return value
+        if time.monotonic() >= deadline:
+            raise AssertionError("Timed out waiting for " + message)
+        time.sleep(0.1)
+
+
+class Run:
+    """One owned evaluation home and the app process on it."""
+
+    def __init__(self):
+        self.home = Path(tempfile.mkdtemp(prefix="aven-evaluation-")).resolve()
+        (self.home / ".evaluation-owner").write_text(self.home.name)
+        self.port = free_port()
+        settings = self.home / "data/user/settings"
+        settings.mkdir(parents=True)
+        (settings / "system.json").write_text(
+            json.dumps(
+                dict(
+                    responsibility_lifecycle=dict(mode="evaluation", profile="evaluation-v1"),
+                    version_check_enabled=False,
+                    backend_port=self.port,
+                    backend_workers=1,
+                    frontend_port=free_port(),
+                    next_public_api_base=self.base,
+                )
+            )
+        )
+        (settings / "auth.json").write_text(json.dumps({"enabled": True, "cookie_secure": False}))
+        self.env = {key: os.environ[key] for key in OS_KEYS if key in os.environ}
+        self.env.update(
+            DEEPTUTOR_HOME=str(self.home),
+            PYTHONPATH=str(REPO),
+            PYTHONUNBUFFERED="1",
+            PYTHONDONTWRITEBYTECODE="1",
+        )
+        self.proc = None
+        self.generation = 0
+        subprocess.run(
+            [sys.executable, str(APP), "bootstrap", *FLAGS],
+            env=self.env,
+            cwd=REPO,
+            check=True,
+            capture_output=True,
+            timeout=120,
+        )
+        self.fixture = json.loads((self.home / "browser-fixture.json").read_text())
+        assert self.fixture["native_check"] is True
+        self.workspace = self.fixture["learning_offers"]["workspace"]
+        self.entry = self.fixture["learning_offers"]["practice"][0]["id"]
+        self.owner = self.fixture["alice"]["uid"]
+        self.params = {"dt_workspace": self.workspace}
+
+    @property
+    def base(self):
+        return f"http://127.0.0.1:{self.port}"
+
+    @property
+    def ledger_path(self):
+        return self.home / "data/system/aven/study-reviews-v1.sqlite3"
+
+    @property
+    def practice_path(self):
+        return next(
+            self.home.glob(
+                f"data/users/{self.owner}/user/workspaces/{self.workspace}/**/chat_history.db"
+            )
+        )
+
+    def start(self):
+        self.generation += 1
+        log = (self.home / f"backend-{self.generation}.log").open("wb")
+        self.proc = subprocess.Popen(
+            [sys.executable, str(APP), "serve", "--port", str(self.port), *FLAGS],
+            env=self.env,
+            cwd=REPO,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
+        log.close()
+
+        def up():
+            assert self.proc.poll() is None, "The evaluation app exited during start"
+            try:
+                reply = httpx.get(self.base + "/api/evaluation-instance", timeout=2)
+            except httpx.TransportError:
+                return None
+            return reply.status_code == 200 and reply.json()["instance"] == self.fixture["instance"]
+
+        wait_until(up, 90, "the evaluation app to serve")
+        self.client = httpx.Client(base_url=self.base, timeout=30, params=self.params)
+        alice = self.fixture["alice"]
+        login = self.client.post(
+            "/api/auth/login", json=dict(username=alice["username"], password=alice["password"])
+        )
+        assert login.status_code == 200
+
+    def kill(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.send_signal(signal.SIGKILL)
+        if self.proc:
+            self.proc.wait(30)
+        self.client.close()
+
+    def close(self):
+        try:
+            self.kill()
+        finally:
+            assert (self.home / ".evaluation-owner").read_text() == self.home.name
+            assert self.home.parent == Path(tempfile.gettempdir()).resolve()
+            shutil.rmtree(self.home)
+
+    # -- the learner's journey, steps 1-5 (accept, review, schedule), then due on the synthetic clock --
+
+    def json(self, method, path, status=200, **kwargs):
+        reply = self.client.request(method, path, **kwargs)
+        assert reply.status_code == status, (method, path, reply.status_code, reply.text[:300])
+        return reply.json()
+
+    def prepare(self):
+        offers = self.json("GET", "/api/learning-offers")
+        self.json(
+            "PUT",
+            "/api/learning-offers/preferences",
+            json={**offers["preferences"], "enabled": True},
+        )
+        offer = wait_until(
+            lambda: next(
+                (
+                    row
+                    for row in self.json("GET", "/api/learning-offers")["items"]
+                    if row["kind"] == "practice"
+                ),
+                None,
+            ),
+            60,
+            "the practice study suggestion",
+        )
+        brief = self.json(
+            "GET",
+            f"{REVIEWS}/offers/{offer['id']}",
+            params={**self.params, "version": offer["version"]},
+        )
+        review = self.json(
+            "POST",
+            f"{REVIEWS}/offers/{offer['id']}",
+            status=201,
+            json=dict(
+                offer_version=offer["version"],
+                source_revision=brief["source_revision"],
+                command_id=str(uuid4()),
+                title=brief["title"],
+                criteria=brief["criteria"],
+            ),
+        )
+        self.review_id, self.revision = review["id"], review["revision"]
+        wait_until(
+            lambda: self.detail()["status"] == "ready", 60, "the private review to become ready"
+        )
+        self.command("answer", answer="I think oxygen")
+        self.command("advance", window=dict(tz="UTC", start=0, end=1440), remind=False)
+        # The synthetic clock of the existing audit: Alice's guided ledger is 12 h and 5 min ahead.
+        (self.home / "guided-review-clock-advanced").write_text("")
+        due = wait_until(
+            lambda: self.guided()["phase"] == "due" and self.guided(), 30, "the check to be due"
+        )
+        assert due["binding"] == "practice" and due["check"]["kind"] == "objective"
+        self.practice_before = self.practice_state()
+        assert self.practice_before["review_count"] == 2
+        return due
+
+    def detail(self):
+        return self.json(
+            "GET", f"{REVIEWS}/{self.review_id}", params={**self.params, "revision": self.revision}
+        )
+
+    def guided(self):
+        return self.json(
+            "GET",
+            f"{REVIEWS}/{self.review_id}/guided",
+            params={**self.params, "revision": self.revision},
+        )
+
+    def command(self, action, **fields):
+        return self.json(
+            "POST",
+            f"{REVIEWS}/{self.review_id}/guided",
+            json=dict(
+                revision=self.revision,
+                version=self.guided()["version"],
+                action=action,
+                command_id=str(uuid4()),
+                **fields,
+            ),
+        )
+
+    def check_body(self, version):
+        return dict(
+            revision=self.revision,
+            version=version,
+            action="check",
+            command_id=str(uuid4()),
+            answer="B",
+            confidence=3,
+        )
+
+    def post_check(self, body):
+        return self.client.post(f"{REVIEWS}/{self.review_id}/guided", json=body)
+
+    # -- cuts --
+
+    def cut(self, words, body):
+        """Post the check with the cut armed; return once the process is gone."""
+        (self.home / "study-review-crash-cut").write_text(words)
+        hold = "hold" in words.split()
+        outcome = {}
+
+        def post():
+            try:
+                outcome["response"] = httpx.Client(
+                    base_url=self.base, timeout=60, params=self.params, cookies=self.client.cookies
+                ).post(f"{REVIEWS}/{self.review_id}/guided", json=body)
+            except httpx.TransportError as exc:  # the process died under the request
+                outcome["error"] = type(exc).__name__
+
+        poster = threading.Thread(target=post, daemon=True)
+        poster.start()
+        if hold:
+            wait_until(
+                lambda: (self.home / "study-review-crash-reached").exists(),
+                60,
+                "the app to park at the cut",
+            )
+            self.proc.send_signal(signal.SIGKILL)
+        self.proc.wait(60)
+        poster.join(30)
+        assert "response" not in outcome, "The request answered although the process was cut"
+        self.client.close()
+        return self.proc.returncode
+
+    # -- the oracle, read from the two files of a stopped or running app --
+
+    @staticmethod
+    def rows(path, sql, *args):
+        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
+        connection.row_factory = sqlite3.Row
+        try:
+            return [dict(row) for row in connection.execute(sql, args)]
+        finally:
+            connection.close()
+
+    def link(self):
+        rows = self.rows(
+            self.ledger_path,
+            "SELECT * FROM study_review_check_outcomes WHERE id=? AND revision=?",
+            self.review_id,
+            self.revision,
+        )
+        return rows[0] if rows else None
+
+    def receipts(self):
+        return self.rows(
+            self.ledger_path,
+            "SELECT * FROM study_review_receipts WHERE id=? ORDER BY command_id",
+            self.review_id,
+        )
+
+    def events(self):
+        return self.rows(
+            self.practice_path,
+            "SELECT * FROM practice_review_events WHERE entry_id=? ORDER BY reviewed_at",
+            self.entry,
+        )
+
+    def checks(self):
+        return [event for event in self.events() if "origin" in json.loads(event["outcome_json"])]
+
+    def practice_state(self):
+        return self.rows(
+            self.practice_path, "SELECT * FROM practice_review_state WHERE entry_id=?", self.entry
+        )[0]
+
+    FROZEN = (
+        "native_request_id",
+        "origin_json",
+        "rating",
+        "entry_id",
+        "entry_version",
+        "self_report",
+        "confidence",
+        "offer_id",
+        "created_at",
+    )
+
+    def frozen(self):
+        link = self.link()
+        return {key: link[key] for key in self.FROZEN}
+
+    def verify(self):
+        """The operator's check (AC-36) against both files: no link contradicts its event."""
+        keys = {event["request_id"] for event in self.events()}
+        links = self.rows(self.ledger_path, "SELECT * FROM study_review_check_outcomes")
+        assert [
+            row
+            for row in links
+            if row["state"] == "recorded" and row["native_request_id"] not in keys
+        ] == []
+        assert [
+            row for row in links if row["state"] == "refused" and row["native_request_id"] in keys
+        ] == []
+
+    # -- causes applied while the process is dead --
+
+    def remove_member(self):
+        path = self.home / "data/system/aven/study-review-pilot.json"
+        profile = json.loads(path.read_text())
+        profile["members"] = []
+        path.write_text(json.dumps(profile))
+        (self.home / "study-review-member-removed").write_text("")
+
+    def edit_entry(self):
+        connection = sqlite3.connect(self.practice_path, timeout=10)
+        try:
+            with connection:
+                connection.execute(
+                    "UPDATE notebook_entries SET explanation='Edited.' WHERE id=?", (self.entry,)
+                )
+        finally:
+            connection.close()
+
+
+@pytest.fixture
+def run():
+    harness = Run()
+    try:
+        harness.start()
+        yield harness
+    finally:
+        harness.close()
+
+
+def restart(run, cause):
+    """Apply a refusal cause to the stopped home, start a new process and let the loop reconcile."""
+    if cause == "member_removed":
+        run.remove_member()
+    elif cause == "entry_changed":
+        run.edit_entry()
+    (run.home / "study-review-crash-cut").unlink()
+    run.start()
+    # The link must be older than the reconciler's minimum; age it on the synthetic clock.
+    (run.home / "guided-review-clock-advanced").write_text("30")
+    wait_until(lambda: run.link()["state"] != "pending", 60, "the loop to settle the link")
+
+
+def assert_one_event_one_link(run, frozen, receipts, *, late):
+    link = run.link()
+    assert link["state"] == "recorded" and link["late"] == late
+    assert {key: link[key] for key in run.FROZEN} == frozen  # nothing recomputed
+    assert link["pending_answer"] is None  # scrubbed by tx2
+    assert link["access_checked_at"] is not None  # persisted by the writer before the commit
+    assert [event["request_id"] for event in run.checks()] == [frozen["native_request_id"]]
+    assert len(run.events()) == run.practice_before["review_count"] + 1
+    state = run.practice_state()  # the schedule changed exactly once
+    assert (state["version"], state["review_count"]) == (
+        run.practice_before["version"] + 1,
+        run.practice_before["review_count"] + 1,
+    )
+    assert run.receipts() == receipts  # the original command receipt, untouched
+    run.verify()
+
+
+def assert_refused_without_event(run, frozen, refusal):
+    link = run.link()
+    assert (link["state"], link["refusal"]) == ("refused", refusal)
+    assert link["pending_answer"] is None
+    assert {key: link[key] for key in run.FROZEN} == frozen
+    assert run.checks() == []
+    assert len(run.events()) == run.practice_before["review_count"]  # no later write
+    state = run.practice_state()
+    assert (state["version"], state["review_count"]) == (
+        run.practice_before["version"],
+        run.practice_before["review_count"],
+    )
+    run.verify()
+
+
+def assert_replay(run, body):
+    """The learner's client retries its original command and meets the true, recovered state."""
+    receipt = run.json("GET", f"{REVIEWS}/commands/{body['command_id']}")
+    assert receipt["command_id"] == body["command_id"] and receipt["action"] == "guided:check"
+    assert receipt["review_id"] == run.review_id and receipt["available"] is True
+    replay = run.post_check(body)
+    assert replay.status_code == 200 and replay.json()["outcome"]["state"] == "recorded"
+    assert len(run.checks()) == 1  # a replay writes nothing
+
+
+@pytest.mark.parametrize("cause", [None, "member_removed", "entry_changed"])
+def test_a_process_killed_after_tx1_recovers_the_original_request(run, cause):
+    """AC-3P and AC-64 (5): the process dies after tx1 and before the writer takes the key."""
+    due = run.prepare()
+    body = run.check_body(due["version"])
+    assert run.cut("after_tx1", body) == EXIT
+    pending = run.link()
+    assert pending["state"] == "pending" and pending["pending_answer"] == "B"
+    assert run.checks() == []  # no Practice event yet
+    frozen, receipts = run.frozen(), run.receipts()
+    assert body["command_id"] in {r["command_id"] for r in receipts}  # tx1 committed the receipt
+    restart(run, cause)
+    if cause is None:
+        assert_one_event_one_link(run, frozen, receipts, late=0)
+        assert_replay(run, body)
+    else:
+        assert_refused_without_event(
+            run, frozen, "access_lost" if cause == "member_removed" else "native_conflict"
+        )
+        # A cut after tx1 with a refusal cause never reaches Practice, however often the loop runs.
+        assert run.proc.poll() is None
+
+
+@pytest.mark.parametrize(
+    "cut, how, cause",
+    [
+        ("after_practice contend", "exit", None),
+        ("after_practice contend hold", "kill", None),
+        ("after_practice contend hold", "kill", "member_removed"),
+        ("after_practice contend hold", "kill", "entry_changed"),
+    ],
+    ids=["exit", "sigkill", "sigkill-member_removed", "sigkill-entry_changed"],
+)
+def test_a_process_killed_after_the_practice_commit_with_a_resolver_blocked_on_the_key(
+    run, cut, how, cause
+):
+    """AC-64 (5): the writer dies under the key after the commit while a resolver waits on it."""
+    due = run.prepare()
+    body = run.check_body(due["version"])
+    code = run.cut(cut, body)
+    assert code == (EXIT if how == "exit" else -signal.SIGKILL)
+    pending = run.link()
+    assert pending["state"] == "pending"  # the resolver blocked on the key settled nothing
+    assert len(run.checks()) == 1  # the writer's Practice commit is durable
+    assert run.checks()[0]["request_id"] == pending["native_request_id"]
+    committed = run.practice_state()
+    persisted = pending["access_checked_at"]
+    assert persisted is not None  # recorded by the writer before its commit
+    frozen, receipts = run.frozen(), run.receipts()
+    restart(run, cause)
+    link = run.link()
+    assert link["access_checked_at"] == persisted  # kept, never overwritten
+    assert run.practice_state() == committed  # no second schedule change
+    if cause is None:
+        assert_one_event_one_link(run, frozen, receipts, late=0)
+        assert_replay(run, body)
+    else:
+        # An event under the key wins over any refusal cause: recorded from the event, late.
+        assert_one_event_one_link(run, frozen, receipts, late=1)
+
+
+def test_a_resolver_whose_key_wait_expires_is_transient_and_the_writer_is_recovered(run):
+    """AC-64 (5): `key_wait_seconds = 0`; the resolver gives up (transient) and the process dies."""
+    due = run.prepare()
+    body = run.check_body(due["version"])
+    assert run.cut("after_practice contend-expired", body) == EXIT
+    result = json.loads((run.home / "study-review-contend-result").read_text())
+    assert result == {"kind": "transient", "reason": "key_wait"}
+    assert run.link()["state"] == "pending" and len(run.checks()) == 1
+    frozen, receipts = run.frozen(), run.receipts()
+    restart(run, None)
+    assert_one_event_one_link(run, frozen, receipts, late=0)
+    assert_replay(run, body)
+
+
+def test_a_process_killed_after_tx2_leaves_one_recorded_link_and_one_event(run):
+    """AC-3P: the last label; nothing is left to recover and nothing is repeated."""
+    due = run.prepare()
+    body = run.check_body(due["version"])
+    assert run.cut("after_tx2", body) == EXIT
+    link = run.link()
+    assert (link["state"], link["late"]) == ("recorded", 0)
+    frozen, receipts = run.frozen(), run.receipts()
+    restart_without_wait(run)
+    assert_one_event_one_link(run, frozen, receipts, late=0)
+    assert_replay(run, body)
+
+
+def restart_without_wait(run):
+    (run.home / "study-review-crash-cut").unlink()
+    run.start()

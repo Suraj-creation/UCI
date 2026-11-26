@@ -46,6 +46,7 @@ export default defineConfig({
         "**/e2e/explainer-journeys.audit.ts",
         "**/e2e/figure-journeys.audit.ts",
         "**/e2e/history-search.audit.ts",
+        "**/e2e/native-check.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"], ...browserLaunch },
     },
@@ -182,6 +183,17 @@ export default defineConfig({
     {
       name: "offer-review-browser",
       testMatch: "**/e2e/offer-review.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
+    },
+    {
+      // Run by `verify_responsibility_slice.py --phase native-check-browser` (X2, FIRST_SLICE.md 3.2).
+      name: "native-check-browser",
+      testMatch: "**/e2e/native-check.audit.ts",
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1280, height: 800 },
