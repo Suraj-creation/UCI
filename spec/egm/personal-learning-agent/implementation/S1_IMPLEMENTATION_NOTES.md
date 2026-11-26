@@ -453,3 +453,84 @@ Files: `deeptutor/app/study_review_checks.py`, `deeptutor/app/study_review.py`, 
 - **m7: fixed.** The formatting-only hunk of `_VERIFY_INSTRUCTIONS` and `_LEARNING_VERIFY_INSTRUCTIONS` is reverted (the file diff there is now empty). The port calls the synchronous `_resolve` of `study_review_learning_source` directly from its worker thread (lazy import, as before) instead of `asyncio.run(resolve_learning_review_source(...))`; the contextvars of `current_account` are those of the same thread.
 
 Verification: `tests/responsibility/test_study_review_*.py` and `test_handoff_access.py` pass (see the commit); `python scripts/check_architecture.py` prints "Architecture boundaries: OK"; `lint-imports`: 5 kept, 0 broken.
+
+## B5 — study-review router and Continue targets
+
+Tasks: T8 (router) and T9 (Continue). Base `a77a632`. The router consumes the B4 port (`service.port.record`, `check_item`, `native_since`, `bind_reason`) and the B3 ledger API; it writes no `record_outcome` or `refuse_outcome` for a native write (the port commits tx2 under the key). Contracts (T16) and web (T12 to T14) are untouched.
+
+### Files changed
+
+- `deeptutor/api/routers/study_reviews.py` (T8)
+- `deeptutor/api/routers/continue_targets.py` (T9)
+- `deeptutor/app/study_review_checks.py`: new `PracticeCheckPort.practised_at` (see deviation 3)
+- `deeptutor/services/responsibility/study_review_ledger.py`: new `receipt()` read (see deviation 2)
+- Tests: `tests/responsibility/test_study_review_native_check.py` (router section, `test_route_*`; `_Access` gained `archived` and `on`; `_seed` pins carry `source_title`), `tests/api/test_continue.py`, `tests/responsibility/test_study_review_notices.py` (one `receipt` test), `tests/responsibility/test_study_review_execution.py` and `tests/responsibility/test_study_review_live.py` (expectations moved with the new response shape; see deviation 6)
+
+### T8 behaviour
+
+- **Command** (`StudyReviewGuidedCommand`): `command_id`, `confidence`, `rating`, `self_assessment`, `remind`, `window` (`GuidedWindow`, validated through `Window.parse`) with the §6.1.1 field-per-action matrix as a model validator: a field an action does not take, a missing required field, a blank answer, hours without a reminder and a reminder without hours are 422. A `ValueError` from the ledger is a 422 with a fixed message (never the exception text).
+- **Binding** is computed once, only when no guidance row exists (`ledger.guided_status` is `None`): `native_check` on, practice pin, `port.bind_reason == "bound"`. A withdrawn entry is the generic 404 with no row (AC-42); an unreadable one binds `private`. `study_review.guidance_bound` is logged once, with the reason, when a command creates the row. A stored row keeps its binding whatever the pilot file says now (AC-17).
+- **Native check (`_apply`)**: a practice-bound `check` or `rate` needs a `command_id` (422). If a receipt for that command exists the call is a replay: the ledger projects the link's true state, nothing is written and Practice is not read. Otherwise: stale version or wrong phase is 409 before any Practice read; a process without the store lock is 503 ("Study review is temporarily unavailable.") before tx1; the item is read (`NativeUnavailable` is 503 `native_source_unavailable`, nothing written); a prose item takes the `guided_action` path (phase `submitted`, no link yet); an objective item runs `submit_check` (tx1), `service._crash("after_tx1")`, then `port.record` unless `replayed`. `rate` runs `ledger.rate` the same way. The reply is always projected from the ledger, so it shows `pending`, `recorded` or `refused` as committed, never a guess.
+- **View** (`StudyReviewGuidedView`) adds `binding`, `check`, `outcome`, `needs_rating`, `notice`, `remind`, `window`, `scheduled_at`, `submitted_at`, `self_assessment`, `practised_at`. For a practice binding the Practice question and `check` item appear in `due`, `submitted` and `checked`; `reference` (the key with option text, `B. Oxygen`) only in `submitted` and `checked`; in `due` every cue field stays null. `practised_at` is read (best effort) in `scheduled` and `due`.
+- **503 for an unreadable Practice source**: the review's own projection reads Practice, so an outage fails there first. `_guide_source` maps that to 503 `native_source_unavailable` when the guidance is `due` (AC-23), and to the generic 503 when it is `submitted` or `checked` (the true state cannot be confirmed; the copy does not claim "still due"). Withdrawn and lost scope stay 404.
+- **Notices**: `GET /notices` (oldest first, at most 20, `href` and `why` per §6.2; a withdrawn source is suppressed `stale` on the read and omitted; an unreadable one is only omitted), `POST /notices/{id}/acknowledge` and `/stop` (receipts `notice:acknowledge` and `notice:stop`). Declared before `/{review_id}`.
+- **Receipts**: `GET /commands/{id}` answers `guided:*` and `notice:*` receipts with `{command_id, action, review_id, revision, accepted_at, available}`; `available` is false when the source is withdrawn; a retired review is 404 `review_unavailable` ("This check is no longer available."); a command that never committed stays 404 `receipt_missing`.
+- **Detail and download**: `held_back` (0 or 1) in the detail (also inside `review` for `include_custody`); for a private binding, actual or prospective, the last generated question is omitted from the result and the download says "One question is held back for your later check."
+- **Availability**: `reason` is `""`, `not_member`, `unavailable` for a learner, and the service's reason (`auth_disabled`, `unsupported_topology`, `unsupported_sqlite_runtime`, `unsupported_storage`, `store_incompatible`, `store_busy`) for an admin. A home with no pilot file opens nothing.
+- **Operator routes**: `GET /operator/summary?days=7|30|90` (every count below 5 becomes `null`, `suppressed: true`) and `GET /operator/outcome-links/verify?limit=` (identifiers only). Both use `require_admin` plus a native proof (device credentials are 404).
+- **B2 F4**: `StudyReviewUnavailable` and an incompatible store (`StudyReviewConflict` raised by the store open, mapped through the new `_ledger()` helper to a `ProfileError`) are 503, never 409 or 500, in the study-review routes and in Continue.
+
+### T9 behaviour
+
+`ContinueTarget` gains `guided: "submitted"`, `check_notice`, `check_notice_reason`, `check_outcome`, `practised_at` (set only when known). A `submitted` check is returned like a due one (first in the ordering, replaces other revisions of its review, title and source stay visible: only `due` hides them). The notice and outcome come from `ledger.guided`; `practised_at` (practice binding, `due`) from `port.practised_at`, so a native review shows at once while the notice is suppressed `superseded_by_native` at the next sweep. An archived workspace is 404 for all of Continue (`_privacy`, existing); a revoked member gets no review targets (`_review_actor` refusal).
+
+### Acceptance cases covered (route and Continue parts)
+
+| AC | Test |
+| --- | --- |
+| AC-1, AC-2 | `test_route_a_practice_review_runs_the_journey_and_records_one_event` |
+| AC-4 | `test_route_an_edited_entry_withdraws_the_review_or_refuses_the_link` |
+| AC-5 | `test_route_a_native_review_before_the_check_is_preceded_and_counted_once` |
+| AC-8, AC-9, AC-50, AC-67 (d) | `test_route_after_a_revocation_is_observed_every_protected_read_is_a_404[removed_from_pilot, account_denied_or_policy, age_refused, archived_workspace]` |
+| AC-14 | `test_route_two_clients_one_submits_and_the_other_gets_409_and_the_result` |
+| AC-17 | `test_route_a_check_in_a_review_bound_before_native_check_went_off_still_records` |
+| AC-23 | `test_route_an_unreadable_practice_store_is_503_and_nothing_is_written` |
+| AC-25 | `test_route_a_prose_check_waits_for_the_learners_rating` |
+| AC-26 | `test_route_a_wrong_option_records_again_with_the_short_relearning_step` |
+| AC-31 | `test_route_notices_and_the_check_stay_inside_their_own_workspace`; `test_continue.py` (list and archived tests) |
+| AC-32 | `test_route_every_protected_route_is_a_generic_404_for_a_device_credential` |
+| AC-33 | `test_route_availability_names_the_reason_only_to_an_admin`, `test_route_a_store_that_cannot_open_is_a_503_and_never_a_conflict_or_a_500` |
+| AC-35, AC-36 | `test_route_the_operator_summary_suppresses_small_cells_and_is_admin_only`, `test_route_verify_lists_a_recorded_link_without_its_event_and_a_refused_one_with_it` |
+| AC-42 | `test_route_a_withdrawn_entry_is_a_404_with_no_row_and_an_unreadable_one_stays_private` |
+| AC-48 (API status codes) | `test_route_no_status_of_a_stopped_or_failed_review_claims_what_the_provider_did` |
+| AC-49 (offer part) | `test_route_a_review_that_a_restore_dropped_is_the_generic_404` |
+| AC-51 (route) | `test_route_a_cut_after_the_write_is_recorded_late_never_refused_when_the_cause_applies[entry_edited, review_expired]` |
+| AC-63 | `test_route_a_check_receipt_is_available_withdrawn_or_gone`, `test_route_notices_list_acknowledge_and_stop_with_receipts` |
+| AC-64 (route) | `test_route_a_replay_and_a_stale_client_during_a_paused_writer_see_the_true_state`, `test_route_a_refusal_that_takes_the_key_first_leaves_one_terminal_answer`, `test_route_a_process_death_at_each_cut_recovers_one_event_and_the_original_request[after_tx1, after_practice, after_tx2]`, `test_route_a_process_without_the_store_lock_refuses_check_and_rate_before_tx1`, `test_route_a_replay_writes_nothing_even_when_practice_is_down` |
+| AC-67 (route and Continue) | `test_route_a_write_admitted_before_the_revocation_finishes_but_the_reply_is_a_404`, `test_route_readmission_restores_true_states_and_new_checks_follow_the_restoration`, `test_route_continue_reports_the_notice_the_outcome_and_the_practice_the_link_has`, `test_continue_reopens_guided_progress_and_a_due_check_without_clues` (extended), `test_a_submitted_check_stays_in_continue_...`, `test_continue_lists_nothing_for_an_archived_workspace` |
+| §6.1.1, §6.1.3 | `test_route_the_field_matrix_is_a_422_before_anything_is_written` (25 cases), `test_route_a_value_error_of_the_ledger_is_a_422_never_a_500`, `test_route_a_practice_check_and_a_rating_need_a_command_id`, `test_route_a_rating_on_a_private_review_and_a_confidence_on_a_private_check_are_409`, `test_route_a_check_before_it_is_due_is_409_and_reads_no_practice` |
+| §6.2, §6.3 | `test_route_stopping_a_notice_bumps_the_guided_version_for_stale_tabs`, `test_route_the_result_hides_the_private_check_question_until_the_check_is_done` |
+
+Tests drive the real routers over ASGI against the real ledger and a real temporary Practice database, with the synthetic clock; writer pauses use the port's `before_practice_commit` and `key_waiting` hooks and `threading.Event`s (no sleeps). Mutation checks (removing the store-lock guard, the replay branch, the practice binding, the Practice write) each fail the `test_route_*` selection.
+
+### Deviations and conservative choices
+
+1. **`command_id` is required only where the native path needs it.** FIRST_SLICE.md 6.1.1 lists it as "required for check, rate, self_assess, remind". The router requires it (422) for a practice-bound `check` and for `rate`; a private `check`, `self_assess`, `remind` and the other actions keep the legacy `version + 1` replay without it, so the unchanged web client keeps working until T12/T13. T13 should send it for every command.
+2. **New ledger read `receipt(owner, workspace, command_id)`** (not in T8's file list). `command()` hides the receipt of a retired review, and the spec's "404 `review_unavailable` after retirement, `receipt_missing` for a command that never committed" cannot be told apart without it. The receipt rows survive retirement (the spec sentence "a retired review keeps no receipts" is not what the code does; they are erased only with the account).
+3. **New port method `PracticeCheckPort.practised_at`** (not in T8's file list). One best-effort read (`None` on an unreadable Practice) used by the guided view and Continue, so the id validation of the pin stays in the port. `preceded_by_native` at tx1 uses the strict `native_since` instead (an unreadable Practice there is 503).
+4. **The 503 body and the unreadable-source mapping** (above): `native_source_unavailable` only while the check is due; generic 503 once it is submitted. The guided GET of a due practice check is also 503 when Practice is unreadable.
+5. **`check` and `rate` of a practice binding are 503 without the store lock; a private check is not.** The spec says "a `check` or `rate`"; the private check writes no Practice, and the existing guidance tests and the web client run without a started service. A practice prose `check` is included (it is the first step of a native check). A replay is allowed without the lock (it writes nothing).
+6. **Result shape changes**: `held_back` is part of the detail (also under `review` for `include_custody`), so two existing execution assertions and the live-provider availability assertion moved with it (`held_back: 0` for a one-question review; the private five-question review omits its last question; `reason: ""`). The live test is opt-in and was edited, not run.
+7. **A 404 after a refusal.** When the Practice entry is edited between tx1 and the write, the link is `refused/native_conflict` as specified, but the HTTP reply of that request is the generic 404, because the review is withdrawn by the time the reply is built (the post-write projection, existing rule). The next read shows the same. A client that needs the refused outcome sees it only through the receipt (`available: false`).
+8. **Availability when no pilot file exists** answers `not_member` without opening the store. `availability_reason()` (which opens the store) runs only when a pilot file exists. `auth_disabled` and the topology reasons are therefore reported only to admins on a home with a pilot.
+9. **`practised_at` and Continue's `check_notice*`/`check_outcome`** are computed for `scheduled`/`due` (`practised_at`) and `due`/`submitted` (notice, outcome) only; a `checked` review is a normal Continue review with no check fields.
+10. **Operator summary suppression** replaces every integer below 5 (including zero) with `null`; floats (release lags) and strings are left. `verify` is not suppressed (identifiers, no learner content).
+
+### Open issues for later batches
+
+- **T12/T13 (web):** send `command_id` on every guided command; read `check`, `outcome`, `notice`, `reference`, `practised_at`, `held_back` and `reason`; use `GET /commands/{id}` (`available`, `review_unavailable`) per §6.1.3; `due_notices` links go to `/responsibilities?study_review=&revision=&guided=1&dt_workspace=`. The generated contracts did not change (`contracts:check` passes), so T12 must regenerate and review the new schema.
+- **T14:** the status copy of §8.2 (`studyReview.notice.budget_exhausted`) is web-only; the API returns codes (`failed/budget_exhausted`, `failed/provider_unavailable`, `stop_not_confirmed`) and no sentence that says the provider stopped or billed.
+- **T15:** the router calls `service._crash("after_tx1")`; the port calls the other two labels. The process-kill cuts need the harness to wire `service.port.key_waiting` and `key_wait_seconds = 0`.
+- **T16:** document the route changes above, `receipt`, `practised_at`, the 503 mapping and deviations 1, 4, 5 and 7.
+- **B4 review N1 (reconciler starvation behind permanently transient links)** is still open: it lives in `app/study_review.py`, outside this batch.
+- **B4 m4** is unchanged (the claim writes an attempt row before the source check).

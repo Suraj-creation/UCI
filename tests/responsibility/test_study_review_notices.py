@@ -1396,3 +1396,29 @@ def test_notice_and_schedule_logs_carry_identifiers_and_states_only(ledger, cloc
     )
     for content in ("Title", "Explain it", "Reference", "Question", "Source"):
         assert content not in text
+
+
+def test_a_receipt_outlives_its_retired_review_with_a_live_flag_and_stays_in_scope(
+    ledger, clock, seq
+):
+    rid = publish(ledger, OWNER, entry=7, result=ONE_QUESTION, retention=86400)
+    command = seq()
+    ledger.guided_action(
+        *OWNER, rid, 1, 0, "reveal", pilot_ends_at=FAR, binding="practice", command_id=command
+    )
+    seen = ledger.receipt(*OWNER, command)
+    assert (seen["id"], seen["revision"], seen["action"], seen["live"]) == (
+        rid,
+        1,
+        "guided:reveal",
+        True,
+    )
+    assert ledger.command(*OWNER, command)["id"] == rid
+    assert (
+        ledger.receipt(*OTHER_OWNER, command) is None and ledger.receipt(*OWNER, "unknown") is None
+    )
+    clock.now += 2 * 86400
+    assert ledger.retire_expired() > 0
+    assert ledger.command(*OWNER, command) is None  # a retired review hides its receipt ...
+    retired = ledger.receipt(*OWNER, command)  # ... but the lookup can still say it committed
+    assert (retired["id"], retired["live"]) == (rid, False)

@@ -2,7 +2,8 @@
 
 The port tests run against a real temporary Practice database and a real temporary ledger; the
 coordination tests (AC-64, AC-67) pause the foreground writer with the port's test hooks and
-never sleep. The router tests of the same file (T8) are added by a later batch.
+never sleep. The router tests (T8, `test_route_*`) drive the real routers over ASGI against the
+same real stores, with the pilot, access, clock and writer pauses under the test's control.
 """
 
 from __future__ import annotations
@@ -10,14 +11,20 @@ from __future__ import annotations
 import asyncio
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+import itertools
 import json
 import logging
 import sqlite3
 import threading
 from types import SimpleNamespace
+from uuid import uuid4
 
+from fastapi import FastAPI, HTTPException, Request
+import httpx
 import pytest
 
+from deeptutor.api.routers import auth as auth_router
+from deeptutor.api.routers import continue_targets, study_reviews
 from deeptutor.app.study_review import PilotUnavailable, StudyReviewService
 from deeptutor.app.study_review_checks import (
     CheckOp,
@@ -35,12 +42,19 @@ from deeptutor.services.responsibility.study_review_checks import (
     objective_rating,
     origin_record,
 )
+from deeptutor.services.responsibility.study_review_errors import (
+    StudyReviewConflict,
+    StudyReviewUnavailable,
+)
 from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
 from deeptutor.services.session import get_sqlite_session_store
+from deeptutor.services.session.resume_places import ResumePlaces
 from deeptutor.services.workspace.context import workspace_context
 from tests.responsibility.test_study_review_notices import (
     DELAY,
     MONDAY_1920,
+    RESULT,
+    WINDOW,
     link,
     notice,
     publish,
@@ -70,19 +84,21 @@ class _Access:
     def __init__(self):
         self.deny: str | None = None
         self.gone = False
+        self.archived = False
+        self.on = True
         self.calls: list[tuple[str, str, bool]] = []
         self.bookkeeping_calls: list[tuple[str, str]] = []
 
     def enabled(self):
-        return True
+        return self.on
 
     @contextmanager
     def current_account(self, owner, workspace, *, write):
         self.calls.append((owner, workspace, write))
-        if self.deny:
-            raise AccessError(self.deny)
+        if self.deny or (write and self.archived):
+            raise AccessError(self.deny or "access_denied")
         with workspace_context(workspace):
-            yield SimpleNamespace(archived=False)
+            yield SimpleNamespace(archived=self.archived)
 
     @contextmanager
     def bookkeeping_account(self, owner, workspace, *, write=False):
@@ -94,10 +110,10 @@ class _Access:
 
     @contextmanager
     def current(self, proof, *, write):
-        if self.deny:
-            raise AccessError(self.deny)
+        if self.deny or (write and self.archived):
+            raise AccessError(self.deny or "access_denied")
         with workspace_context(proof.workspace_id):
-            yield SimpleNamespace(archived=False)
+            yield SimpleNamespace(archived=self.archived)
 
 
 @pytest.fixture
@@ -145,7 +161,8 @@ async def _seed(env, **changes):
             "item_id": str(entry["id"]),
             "evidence_id": "",
         }
-        pin["digest"] = (await resolve_learning_review_source(env.workspace, pin))["digest"]
+        source = await resolve_learning_review_source(env.workspace, pin)
+        pin["digest"], pin["source_title"] = source["digest"], source["source_title"]
         return entry["id"], pin, sessions
 
 
@@ -2070,3 +2087,1421 @@ async def test_port_a_busy_ledger_at_a_terminal_link_is_transient(port_env):
     env.ledger.outcome = busy
     again = await _record(env, check)
     assert (again.kind, again.reason) == ("transient", "ledger")
+
+
+# -- T8 router: the real routes over ASGI, against the real ledger and Practice stores --
+
+ANSWERS = {
+    "prose": {
+        "question_id": "q2",
+        "question": "Explain photosynthesis.",
+        "question_type": "short_answer",
+        "options": {},
+        "correct_answer": "Light becomes chemical energy.",
+    },
+}
+BASE = "/api/study-reviews"
+
+
+@pytest.fixture
+def route_env(loop_env, monkeypatch, tmp_path):
+    env = loop_env
+    app = FastAPI()
+    app.state.application_container = SimpleNamespace(
+        study_reviews=env.service, responsibility_owner=SimpleNamespace(profile=None)
+    )
+    app.include_router(study_reviews.router)
+    app.include_router(continue_targets.router)
+
+    async def signed_in(request: Request):
+        device = "dev" if request.headers.get("x-device") else None
+        return SimpleNamespace(
+            device_credential_id=device, role=request.headers.get("x-role", "learner")
+        )
+
+    async def admin(request: Request):
+        if request.headers.get("x-role") != "admin":
+            raise HTTPException(403, "Admin access required")
+        return SimpleNamespace(device_credential_id=None, role="admin")
+
+    app.dependency_overrides[auth_router.require_auth] = signed_in
+    app.dependency_overrides[auth_router.require_admin] = admin
+
+    def capture(request, payload):
+        if request.headers.get("x-device"):
+            raise AccessError("authentication_required")
+        return SimpleNamespace(
+            principal_id=request.headers.get("x-user", OWNER),
+            workspace_id=request.headers.get("x-space", env.workspace),
+        )
+
+    monkeypatch.setattr(study_reviews, "_capture", capture)
+    where = SimpleNamespace(workspace=env.workspace)
+
+    class Sessions:
+        async def list_sessions(self, **_):
+            return []
+
+        async def get_session(self, _):
+            return None
+
+    monkeypatch.setattr(continue_targets, "current_workspace_id", lambda: where.workspace)
+    monkeypatch.setattr(
+        continue_targets,
+        "get_workspace_scope",
+        lambda: SimpleNamespace(archived=env.access.archived),
+    )
+    monkeypatch.setattr(
+        continue_targets, "_places", lambda: ResumePlaces(tmp_path / "places.sqlite3")
+    )
+    monkeypatch.setattr(continue_targets, "get_session_store", Sessions)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+    return SimpleNamespace(**vars(env), client=client, app=app, where=where)
+
+
+def _who(user=None, space=None, role=None, device=None):
+    names = {"x-user": user, "x-space": space, "x-role": role, "x-device": device}
+    return {key: value for key, value in names.items() if value is not None}
+
+
+async def _get(env, path, params=None, **who):
+    return await env.client.get(path, params=params, headers=_who(**who))
+
+
+async def _post(env, path, body, **who):
+    return await env.client.post(path, json=body, headers=_who(**who))
+
+
+async def _routed(env, *, due=True, release=True, remind=True, prose=False, **seed_changes):
+    """A practice-bound review of a fresh Practice entry, scheduled (and by default due, with
+    its notice released), ready for the router to take the check."""
+    if prose:
+        seed_changes = {**ANSWERS["prose"], **seed_changes}
+    entry_id, pin, sessions = await _seed(env, **seed_changes)
+    rid = publish(env.ledger, env.scope, entry=entry_id, source=pin)
+    scheduled = schedule(env.ledger, rid, remind=remind, scope=env.scope)
+    if due:
+        env.clock.now += DELAY + 3600  # 08:20 on Tuesday, inside the notice window
+    if release:
+        env.ledger.release_due_notices()
+    return SimpleNamespace(
+        rid=rid,
+        entry_id=entry_id,
+        pin=pin,
+        sessions=sessions,
+        scheduled=scheduled,
+        path=f"{BASE}/{rid}/guided",
+    )
+
+
+async def _state(env, review, **who):
+    response = await _get(env, review.path, {"revision": 1}, **who)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _check(state, answer="B", **fields):
+    return {
+        "revision": 1,
+        "version": state["version"],
+        "action": "check",
+        "command_id": str(uuid4()),
+        "answer": answer,
+        **fields,
+    }
+
+
+def _guided_receipts(env):
+    return table(env.ledger, "SELECT * FROM study_review_receipts WHERE action LIKE 'guided:%'")
+
+
+def _origin_events(env, entry_id):
+    store = _store(env)
+    with store.connect() as conn:
+        return conn.execute(
+            "SELECT count(*) FROM practice_review_events WHERE entry_id=?"
+            " AND json_extract(outcome_json,'$.origin') IS NOT NULL",
+            (entry_id,),
+        ).fetchone()[0]
+
+
+async def test_route_a_practice_review_runs_the_journey_and_records_one_event(route_env):
+    """AC-1 and AC-2: binding, schedule with reminder, due, check, replay."""
+    env = route_env
+    entry_id, pin, _ = await _seed(env)
+    rid = publish(env.ledger, env.scope, entry=entry_id, source=pin)
+    path = f"{BASE}/{rid}/guided"
+    first = await _get(env, path, {"revision": 1})
+    assert first.status_code == 200 and first.headers["cache-control"] == "private, no-store"
+    state = first.json()
+    assert (state["binding"], state["phase"], state["version"], state["total"]) == (
+        "practice",
+        "question",
+        0,
+        1,
+    )
+    assert table(env.ledger, "SELECT * FROM study_review_guidance") == []  # a read creates no row
+    revealed = (await _post(env, path, {"revision": 1, "version": 0, "action": "reveal"})).json()
+    assert revealed["phase"] == "comparison" and revealed["used_help"]
+    advance = {
+        "revision": 1,
+        "version": revealed["version"],
+        "action": "advance",
+        "remind": True,
+        "window": WINDOW,
+    }
+    scheduled = (await _post(env, path, advance)).json()
+    assert (scheduled["phase"], scheduled["remind"], scheduled["window"]) == (
+        "scheduled",
+        True,
+        WINDOW,
+    )
+    assert scheduled["notice"]["state"] == "deferred"  # due 07:20, the window opens at 08:00
+    assert scheduled["scheduled_at"] == scheduled["due_at"] - DELAY
+
+    env.clock.now += DELAY + 3600  # 08:20 on Tuesday, inside the window
+    env.ledger.release_due_notices()
+    due = await _state(env, SimpleNamespace(path=path))
+    assert due["phase"] == "due" and due["notice"]["state"] == "available"
+    assert due["question"] == "Which gas is released?"
+    assert due["check"] == {
+        "kind": "objective",
+        "options": {"A": "Nitrogen", "B": "Oxygen", "C": "Neon", "D": "Argon"},
+        "multi": False,
+    }
+    for hidden in ("title", "source_title", "source_label", "source_href", "hint", "answer"):
+        assert due[hidden] is None
+    assert due["reference"] is None and due["outcome"] is None and due["practised_at"] is None
+
+    body = _check(due, "B", confidence=3)
+    done = await _post(env, path, body)
+    assert done.status_code == 200, done.text
+    view = done.json()
+    assert (view["phase"], view["answer"], view["reference"]) == ("checked", "B", "B. Oxygen")
+    assert view["question"] == "Which gas is released?"
+    assert view["outcome"]["state"] == "recorded"
+    assert (view["outcome"]["rating"], view["outcome"]["correct"]) == ("good", True)
+    assert view["outcome"]["self_report"] is False and view["outcome"]["native_due_at"]
+    assert view["notice"]["state"] == "acknowledged" and view["needs_rating"] is False
+    row = link(env.ledger, rid)
+    assert (row["state"], row["correct"], row["rating"], row["late"], row["confidence"]) == (
+        "recorded",
+        1,
+        "good",
+        0,
+        3,
+    )
+    assert row["pending_answer"] is None and row["access_checked_at"] is not None
+    assert len(_events(env, entry_id)) == 1 and _origin_events(env, entry_id) == 1
+    assert _store(env).state(entry_id)["last_review"]["origin"]["kind"] == "guided_check"
+    guidance = table(env.ledger, "SELECT phase FROM study_review_guidance WHERE id=?", rid)
+    assert guidance == [{"phase": "checked"}]
+
+    replay = await _post(env, path, body)  # AC-2: same command, same payload
+    assert replay.status_code == 200 and replay.json() == view
+    assert len(_events(env, entry_id)) == 1 and link(env.ledger, rid) == row
+    changed = await _post(env, path, {**body, "answer": "A"})
+    assert changed.status_code == 409
+    assert len(_events(env, entry_id)) == 1
+
+
+async def test_route_a_wrong_option_records_again_with_the_short_relearning_step(route_env):
+    """AC-26."""
+    env = route_env
+    review = await _routed(env)
+    done = await _post(env, review.path, _check(await _state(env, review), "A"))
+    outcome = done.json()["outcome"]
+    assert (outcome["state"], outcome["rating"], outcome["correct"]) == ("recorded", "again", False)
+    key = link(env.ledger, review.rid)["native_request_id"]
+    event = _store(env).read_event(key)
+    assert (
+        event["rating"] == "again" and 500 < outcome["native_due_at"] - event["reviewed_at"] < 700
+    )
+
+
+async def test_route_a_prose_check_waits_for_the_learners_rating(route_env):
+    """AC-25."""
+    env = route_env
+    review = await _routed(env, prose=True)
+    due = await _state(env, review)
+    assert due["check"] == {"kind": "prose", "options": None, "multi": False}
+    submitted = await _post(env, review.path, _check(due, "It absorbs light"))
+    assert submitted.status_code == 200, submitted.text
+    view = submitted.json()
+    assert (view["phase"], view["needs_rating"], view["outcome"]) == ("submitted", True, None)
+    assert view["reference"] == "Light becomes chemical energy."
+    assert view["notice"]["state"] == "acknowledged"
+    assert _events(env, review.entry_id) == [] and link(env.ledger, review.rid) is None
+
+    rate = {
+        "revision": 1,
+        "version": view["version"],
+        "action": "rate",
+        "command_id": str(uuid4()),
+        "rating": "hard",
+    }
+    rated = await _post(env, review.path, rate)
+    assert rated.status_code == 200, rated.text
+    outcome = rated.json()["outcome"]
+    assert (outcome["state"], outcome["rating"], outcome["correct"], outcome["self_report"]) == (
+        "recorded",
+        "hard",
+        None,
+        True,
+    )
+    assert rated.json()["phase"] == "checked" and rated.json()["needs_rating"] is False
+    assert (
+        _store(env).read_event(link(env.ledger, review.rid)["native_request_id"])["outcome"][
+            "self_report"
+        ]
+        is True
+    )
+    again = await _post(
+        env, review.path, {**rate, "version": rated.json()["version"], "command_id": str(uuid4())}
+    )
+    assert again.status_code == 409
+    assert (await _post(env, review.path, rate)).json() == rated.json()  # replay of the first
+    assert len(_events(env, review.entry_id)) == 1
+
+
+async def test_route_two_clients_one_submits_and_the_other_gets_409_and_the_result(route_env):
+    """AC-14: the second device sees the recorded result and exactly one event exists."""
+    env = route_env
+    review = await _routed(env)
+    due = await _state(env, review)
+    first = await _post(env, review.path, _check(due, "B"))
+    assert first.status_code == 200
+    second = await _post(env, review.path, _check(due, "B"))
+    assert second.status_code == 409
+    refetch = await _state(env, review)
+    assert refetch["phase"] == "checked" and refetch["submitted_at"] is not None
+    assert refetch["outcome"]["state"] == "recorded"
+    assert len(_events(env, review.entry_id)) == 1
+
+
+async def test_route_a_check_in_a_review_bound_before_native_check_went_off_still_records(
+    route_env, monkeypatch
+):
+    """AC-17: A stays practice-bound, B starts private, and a pending link of A reconciles."""
+    env = route_env
+    a = await _routed(env)
+    b_entry, b_pin, _ = await _seed(env, question_id="q-b")
+    b_id = publish(env.ledger, env.scope, entry=b_entry, source=b_pin)
+    env.write_profile(native_check=False)
+    started = await _post(
+        env, f"{BASE}/{b_id}/guided", {"revision": 1, "version": 0, "action": "reveal"}
+    )
+    assert started.status_code == 200 and started.json()["binding"] == "private"
+    assert table(env.ledger, "SELECT binding FROM study_review_guidance WHERE id=?", b_id) == [
+        {"binding": "private"}
+    ]
+
+    real = PracticeStore.review
+    failures = []
+
+    def once(*args, **kwargs):
+        if not failures:
+            failures.append(True)
+            raise sqlite3.OperationalError("database is locked")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(PracticeStore, "review", once)
+    due = await _state(env, a)
+    assert due["binding"] == "practice"
+    pending = await _post(env, a.path, _check(due, "B"))
+    assert pending.status_code == 200 and pending.json()["outcome"]["state"] == "pending"
+    assert pending.json()["phase"] == "submitted" and _events(env, a.entry_id) == []
+    env.clock.now += 11
+    assert await env.service.reconcile_pending_outcomes() == 1
+    assert link(env.ledger, a.rid)["state"] == "recorded"
+    assert (await _state(env, a))["outcome"]["state"] == "recorded"
+    assert len(_events(env, a.entry_id)) == 1
+
+
+async def test_route_an_unreadable_practice_store_is_503_and_nothing_is_written(route_env):
+    """AC-23."""
+    env = route_env
+    review = await _routed(env)
+    due = await _state(env, review)
+    with workspace_context(env.workspace):
+        get_path_service().get_chat_history_db().unlink()
+    refused = await _post(env, review.path, _check(due, "B"))
+    assert refused.status_code == 503
+    assert refused.json()["detail"] == {
+        "code": "native_source_unavailable",
+        "message": "Practice is temporarily unavailable. Your check is still due.",
+    }
+    assert link(env.ledger, review.rid) is None
+    assert _guided_receipts(env) == []
+    guidance = table(env.ledger, "SELECT phase, version FROM study_review_guidance")
+    assert guidance == [{"phase": "scheduled", "version": due["version"]}]
+    assert (await _get(env, review.path, {"revision": 1})).status_code == 503
+
+
+async def test_route_an_edited_entry_withdraws_the_review_or_refuses_the_link(route_env):
+    """AC-4: edited before due, and edited after tx1 before the write."""
+    env = route_env
+    before = await _routed(env)
+    assert [item["review_id"] for item in (await _get(env, f"{BASE}/notices")).json()["items"]] == [
+        before.rid
+    ]
+    _edit_question(before)
+    assert (await _get(env, before.path, {"revision": 1})).status_code == 404
+    listed = await _get(env, f"{BASE}/notices")
+    assert listed.json() == {"items": [], "count": 0}
+    assert (notice(env.ledger, before.rid)["state"], notice(env.ledger, before.rid)["reason"]) == (
+        "suppressed",
+        "stale",
+    )
+    assert _events(env, before.entry_id) == [] and link(env.ledger, before.rid) is None
+
+    after = await _routed(env, question_id="q-after")
+    due = await _state(env, after)
+    env.service._crash = lambda label: _edit_question(after) if label == "after_tx1" else None
+    done = await _post(env, after.path, _check(due, "B"))
+    assert done.status_code == 404  # the review is withdrawn by the time the reply is built
+    assert _events(env, after.entry_id) == []
+    row = link(env.ledger, after.rid)
+    assert (row["state"], row["refusal"], row["pending_answer"]) == (
+        "refused",
+        "native_conflict",
+        None,
+    )
+    guidance = table(env.ledger, "SELECT phase FROM study_review_guidance WHERE id=?", after.rid)
+    assert guidance == [{"phase": "checked"}]
+    assert (await _get(env, after.path, {"revision": 1})).status_code == 404
+
+
+async def test_route_a_native_review_before_the_check_is_preceded_and_counted_once(route_env):
+    """AC-5."""
+    env = route_env
+    review = await _routed(env)
+    _store(env).review(review.entry_id, "native-1", 0, "good", "B")
+    assert await env.service.native_sweep() == 1
+    assert notice(env.ledger, review.rid)["reason"] == "superseded_by_native"
+    due = await _state(env, review)
+    assert due["phase"] == "due" and due["practised_at"] is not None
+    assert due["notice"] == {
+        "state": "suppressed",
+        "reason": "superseded_by_native",
+        "available_at": due["notice"]["available_at"],
+    }
+    done = await _post(env, review.path, _check(due, "B"))
+    assert done.status_code == 200, done.text
+    assert done.json()["outcome"]["preceded_by_native"] is True
+    assert link(env.ledger, review.rid)["entry_version"] == 1  # the current version, not 0
+    assert len(_events(env, review.entry_id)) == 2 and _origin_events(env, review.entry_id) == 1
+    assert _store(env).state(review.entry_id)["version"] == 2
+
+
+_BAD_COMMANDS = [
+    ({"action": "help", "answer": "x"}, "help takes nothing"),
+    ({"action": "reveal", "confidence": 2}, "reveal takes nothing"),
+    ({"action": "advance", "rating": "good"}, "advance takes only remind and window"),
+    ({"action": "advance", "remind": True}, "a reminder needs its hours"),
+    ({"action": "answer"}, "an answer is needed"),
+    ({"action": "answer", "answer": "x", "confidence": 2}, "confidence belongs to check"),
+    ({"action": "check", "answer": "x", "rating": "good"}, "check takes no rating"),
+    ({"action": "check", "answer": "x", "confidence": 5}, "confidence is 1 to 4"),
+    ({"action": "check", "answer": "x", "confidence": True}, "confidence is a strict integer"),
+    ({"action": "check", "answer": "   "}, "a blank answer"),
+    ({"action": "check", "answer": "a\0b"}, "a NUL in the answer"),
+    ({"action": "rate"}, "a rating is needed"),
+    ({"action": "rate", "rating": "great"}, "an unknown rating"),
+    ({"action": "rate", "rating": "good", "answer": "x"}, "rate takes no answer"),
+    ({"action": "self_assess"}, "a self-assessment is needed"),
+    ({"action": "self_assess", "self_assessment": "mostly"}, "an unknown self-assessment"),
+    ({"action": "remind"}, "remind needs a choice"),
+    ({"action": "remind", "remind": True}, "remind on needs hours"),
+    ({"action": "remind", "remind": False, "window": WINDOW}, "remind off takes no hours"),
+    ({"action": "remind", "remind": True, "window": {**WINDOW, "tz": "Mars/Base"}}, "unknown zone"),
+    ({"action": "remind", "remind": True, "window": {**WINDOW, "end": 520}}, "under an hour"),
+    ({"action": "remind", "remind": True, "window": {**WINDOW, "start": 1500}}, "out of the day"),
+    ({"action": "help", "item_id": "wrong"}, "an unknown field"),
+    ({"action": "help", "command_id": "not-a-uuid"}, "a command id that is no UUID"),
+    ({"action": "reveal", "answer": None}, "an explicit null is still a field the action refuses"),
+]
+
+
+@pytest.mark.parametrize(
+    "fields", [fields for fields, _ in _BAD_COMMANDS], ids=[why for _, why in _BAD_COMMANDS]
+)
+async def test_route_the_field_matrix_is_a_422_before_anything_is_written(route_env, fields):
+    env = route_env
+    review = await _routed(env, due=False, release=False)
+    state = await _state(env, review)
+    refused = await _post(env, review.path, {"revision": 1, "version": state["version"], **fields})
+    assert refused.status_code == 422, refused.text
+    after = await _state(env, review)
+    assert after == state and _guided_receipts(env) == []
+
+
+async def test_route_a_value_error_of_the_ledger_is_a_422_never_a_500(route_env, monkeypatch):
+    env = route_env
+    review = await _routed(env, due=False, release=False)
+    state = await _state(env, review)
+
+    def invalid(*args, **kwargs):
+        raise ValueError("A reminder needs its hours")
+
+    monkeypatch.setattr(StudyReviewLedger, "guided_action", invalid)
+    refused = await _post(
+        env,
+        review.path,
+        {"revision": 1, "version": state["version"], "action": "remind", "remind": False},
+    )
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "This command is not valid for this review."
+
+
+async def test_route_a_practice_check_and_a_rating_need_a_command_id(route_env):
+    env = route_env
+    review = await _routed(env)
+    due = await _state(env, review)
+    body = _check(due, "B")
+    del body["command_id"]
+    refused = await _post(env, review.path, body)
+    assert refused.status_code == 422
+    assert link(env.ledger, review.rid) is None and _events(env, review.entry_id) == []
+    # The unchanged web client sends no command id for the private actions: they still work.
+    assert (
+        await _post(env, review.path, {"revision": 1, "version": due["version"], "action": "help"})
+    ).status_code == 409
+
+
+async def test_route_a_rating_on_a_private_review_and_a_confidence_on_a_private_check_are_409(
+    route_env,
+):
+    env = route_env
+    env.write_profile(native_check=False)
+    entry_id, pin, _ = await _seed(env)
+    rid = publish(env.ledger, env.scope, entry=entry_id, source=pin, result=RESULT)
+    path = f"{BASE}/{rid}/guided"
+    started = (await _post(env, path, {"revision": 1, "version": 0, "action": "reveal"})).json()
+    assert started["binding"] == "private"
+    rate = {
+        "revision": 1,
+        "version": started["version"],
+        "action": "rate",
+        "rating": "good",
+        "command_id": str(uuid4()),
+    }
+    assert (await _post(env, path, rate)).status_code == 409
+    schedule_state = await _post(
+        env, path, {"revision": 1, "version": started["version"], "action": "advance"}
+    )
+    assert schedule_state.status_code == 200, schedule_state.text
+    state = schedule_state.json()
+    # Walk the private review to its due check with plain actions.
+    while state["phase"] in {"question", "comparison"}:
+        action = "reveal" if state["phase"] == "question" else "advance"
+        state = (
+            await _post(env, path, {"revision": 1, "version": state["version"], "action": action})
+        ).json()
+    assert state["phase"] == "scheduled"
+    env.clock.now += DELAY + 60
+    due = await _state(env, SimpleNamespace(path=path))
+    assert due["phase"] == "due" and due["binding"] == "private" and due["check"] is None
+    with_confidence = await _post(env, path, _check(due, "mine", confidence=2))
+    assert with_confidence.status_code == 409
+    done = await _post(env, path, {**_check(due, "mine"), "command_id": None})
+    assert done.status_code == 200 and done.json()["phase"] == "checked"
+    assert link(env.ledger, rid) is None and _events(env, entry_id) == []  # no Practice write
+
+
+async def test_route_a_check_before_it_is_due_is_409_and_reads_no_practice(route_env, monkeypatch):
+    env = route_env
+    review = await _routed(env, due=False, release=False)
+    state = await _state(env, review)
+    reads = []
+    real = PracticeStore.read_check_item
+    monkeypatch.setattr(
+        PracticeStore,
+        "read_check_item",
+        lambda self, entry: reads.append(entry) or real(self, entry),
+    )
+    early = await _post(env, review.path, _check(state, "B"))
+    assert early.status_code == 409 and reads == []
+    assert link(env.ledger, review.rid) is None
+
+
+async def test_route_a_process_without_the_store_lock_refuses_check_and_rate_before_tx1(route_env):
+    """AC-64 route part: only the process holding `study-reviews.lock` writes Practice."""
+    env = route_env
+    review = await _routed(env)
+    prose = await _routed(env, prose=True, question_id="q-prose")
+    due = await _state(env, review)
+    env.service._release_lock()
+    assert not env.service.holds_store_lock()
+    refused = await _post(env, review.path, _check(due, "B"))
+    assert refused.status_code == 503
+    assert refused.json()["detail"] == "Study review is temporarily unavailable."
+    assert link(env.ledger, review.rid) is None and _events(env, review.entry_id) == []
+    assert _guided_receipts(env) == []
+    refused_prose = await _post(env, prose.path, _check(await _state(env, prose), "x"))
+    assert refused_prose.status_code == 503
+    assert table(env.ledger, "SELECT phase FROM study_review_guidance WHERE id=?", prose.rid) == [
+        {"phase": "scheduled"}
+    ]
+    assert (await _get(env, review.path, {"revision": 1})).status_code == 200  # reads still work
+    assert env.service._take_lock()
+    assert (await _post(env, review.path, _check(due, "B"))).status_code == 200
+
+
+async def test_route_a_replay_writes_nothing_even_when_practice_is_down(route_env, monkeypatch):
+    env = route_env
+    review = await _routed(env)
+    body = _check(await _state(env, review), "B")
+    first = await _post(env, review.path, body)
+    assert first.status_code == 200
+    reads, writes = [], []
+    real_read, real_review = PracticeStore.read_check_item, PracticeStore.review
+    monkeypatch.setattr(
+        PracticeStore, "read_check_item", lambda self, e: reads.append(e) or real_read(self, e)
+    )
+    monkeypatch.setattr(
+        PracticeStore,
+        "review",
+        lambda self, *a, **k: writes.append(a) or real_review(self, *a, **k),
+    )
+    with workspace_context(env.workspace):
+        database = get_path_service().get_chat_history_db()
+        held = database.with_name("held.db")
+        database.rename(held)
+        # Practice is unreadable now: the replay is neither a new write nor a new read of the
+        # item, and it claims no result it cannot confirm.
+        unavailable = await _post(env, review.path, body)
+        assert unavailable.status_code == 503
+        assert unavailable.json()["detail"] == "Study review is temporarily unavailable."
+        assert reads == [] and writes == []
+        held.rename(database)
+    replay = await _post(env, review.path, body)
+    assert replay.status_code == 200 and replay.json() == first.json()
+    assert writes == []  # the projection reads the key back; the replay writes nothing
+    assert len(_events(env, review.entry_id)) == 1
+
+
+_ROUTES = {
+    "guided_get": ("GET", "{guided}", None),
+    "guided_post": ("POST", "{guided}", "help"),
+    "detail": ("GET", "{review}", None),
+    "download": ("GET", "{review}/download", None),
+    "notices": ("GET", "notices", None),
+    "acknowledge": ("POST", "notices/{notice}/acknowledge", "ack"),
+    "stop": ("POST", "notices/{notice}/stop", "stop"),
+    "commands": ("GET", "commands/{command}", None),
+}
+
+
+async def _every_route(env, review, command, **who):
+    """Every protected study-review route for one review, with the status each one answers."""
+    notice_id = notice(env.ledger, review.rid)["notice_id"]
+    statuses = {}
+    for name, (method, path, body) in _ROUTES.items():
+        url = f"{BASE}/" + path.format(
+            guided=f"{review.rid}/guided",
+            review=review.rid,
+            notice=notice_id,
+            command=command,
+        )
+        params = {"revision": 1} if "{review}" in _ROUTES[name][1] or name == "guided_get" else None
+        if method == "GET":
+            response = await _get(env, url, params, **who)
+        else:
+            payload = {
+                "help": {"revision": 1, "version": 99, "action": "help"},
+                "ack": {"command_id": str(uuid4()), "reason": "opened"},
+                "stop": {"command_id": str(uuid4())},
+            }[body]
+            response = await _post(env, url, payload, **who)
+        statuses[name] = response
+    return statuses
+
+
+async def test_route_every_protected_route_is_a_generic_404_for_a_device_credential(route_env):
+    """AC-32 (and the device part of AC-9)."""
+    env = route_env
+    review = await _routed(env)
+    done = await _post(env, review.path, _check(await _state(env, review), "B"))
+    command = _guided_receipts(env)[0]["command_id"]
+    ok = await _every_route(env, review, command)
+    assert all(response.status_code in {200, 409} for response in ok.values()), {
+        name: response.status_code for name, response in ok.items()
+    }
+    for name, response in (await _every_route(env, review, command, device="dev")).items():
+        assert response.status_code == 404, name
+        assert response.json() == {"detail": "This review is unavailable."}, name
+    assert (await _get(env, "/api/continue", device="dev")).status_code == 404
+    assert done.status_code == 200
+
+
+def _remove_member(env):
+    env.write_profile(members=[])
+
+
+def _deny_account(env):
+    env.access.deny = "access_denied"
+
+
+def _age_refuse(env):
+    env.service._age_refused = lambda account: True
+
+
+def _archive(env):
+    env.access.archived = True
+
+
+@pytest.mark.parametrize(
+    "cause",
+    [_remove_member, _deny_account, _age_refuse, _archive],
+    ids=["removed_from_pilot", "account_denied_or_policy", "age_refused", "archived_workspace"],
+)
+async def test_route_after_a_revocation_is_observed_every_protected_read_is_a_404(route_env, cause):
+    """AC-8, AC-9, AC-50 and AC-67 (d): no protected projection once access is gone."""
+    env = route_env
+    review = await _routed(env)
+    done = await _post(env, review.path, _check(await _state(env, review), "B"))
+    assert done.status_code == 200
+    command = _guided_receipts(env)[0]["command_id"]
+    cause(env)
+    await env.service.poll_once()
+    for name, response in (await _every_route(env, review, command)).items():
+        assert response.status_code == 404, name
+        assert response.json() == {"detail": "This review is unavailable."}, name
+    availability = (await _get(env, f"{BASE}/availability")).json()
+    assert availability["enabled"] is False
+    continued = await _get(env, "/api/continue")
+    if cause is _archive:
+        assert continued.status_code == 404  # no Continue target at all for an archived space
+    else:
+        assert continued.status_code == 200 and continued.json() == {"items": []}
+    # Native Practice keeps its ordinary archive behaviour: the entry is still readable.
+    assert _store(env).state(review.entry_id)["review_count"] == 1
+
+
+async def test_route_availability_names_the_reason_only_to_an_admin(route_env):
+    """AC-33 and section 6.6."""
+    env = route_env
+    member = (await _get(env, f"{BASE}/availability")).json()
+    assert member == {"enabled": True, "can_prepare": True, "reason": ""}
+    stranger = (await _get(env, f"{BASE}/availability", user="someone-else")).json()
+    assert stranger == {"enabled": False, "can_prepare": False, "reason": "not_member"}
+    pilot_file = env.home / "data" / "system" / "aven" / "study-review-pilot.json"
+    saved = pilot_file.read_bytes()
+    pilot_file.unlink()  # no pilot on this home: nothing is opened and nothing is explained
+    opened = []
+    env.service.owner = SimpleNamespace(study_review_ledger=lambda: opened.append(1))
+    no_pilot = (await _get(env, f"{BASE}/availability", role="admin")).json()
+    assert no_pilot == {"enabled": False, "can_prepare": False, "reason": "not_member"}
+    assert opened == []
+    pilot_file.write_bytes(saved)
+    env.service.owner = SimpleNamespace(study_review_ledger=lambda: env.ledger)
+
+    second = env.make_service(lock=False)
+    second.start()  # the lock is held by the first service: a loop-less process
+    assert second._worker is None and second.availability_reason() == "unsupported_topology"
+    env.app.state.application_container.study_reviews = second
+    learner = (await _get(env, f"{BASE}/availability")).json()
+    admin = (await _get(env, f"{BASE}/availability", role="admin")).json()
+    assert learner == {"enabled": False, "can_prepare": False, "reason": "unavailable"}
+    assert admin == {"enabled": False, "can_prepare": False, "reason": "unsupported_topology"}
+
+    env.app.state.application_container.study_reviews = env.service
+    env.access.on = False  # auth disabled: no native session and no loop
+    assert (await _get(env, f"{BASE}/availability", role="admin")).json() == {
+        "enabled": False,
+        "can_prepare": False,
+        "reason": "auth_disabled",
+    }
+    assert (await _get(env, f"{BASE}/availability")).json()["reason"] == "unavailable"
+    fresh = env.make_service(lock=False)
+    fresh.start()
+    assert fresh._worker is None and not fresh.holds_store_lock()
+
+
+async def test_route_a_store_that_cannot_open_is_a_503_and_never_a_conflict_or_a_500(route_env):
+    """B2 F4: `StudyReviewUnavailable` and an incompatible store map to 503."""
+    env = route_env
+    review = await _routed(env)
+    healthy = env.service.owner
+
+    def busy():
+        raise StudyReviewUnavailable("store_busy")
+
+    def incompatible():
+        raise StudyReviewConflict("Incompatible study review store")
+
+    for opener, reason in ((busy, "store_busy"), (incompatible, "store_incompatible")):
+        env.service.owner = SimpleNamespace(study_review_ledger=opener)
+        for method, url, body in (
+            ("GET", review.path, None),
+            ("POST", review.path, {"revision": 1, "version": 0, "action": "help"}),
+            ("GET", f"{BASE}/notices", None),
+            ("GET", f"{BASE}/{review.rid}", None),
+        ):
+            response = (
+                await _get(env, url, {"revision": 1})
+                if method == "GET"
+                else await _post(env, url, body)
+            )
+            assert response.status_code == 503, (reason, url, response.text)
+            assert response.json() == {"detail": "Study review is temporarily unavailable."}
+        admin = (await _get(env, f"{BASE}/availability", role="admin")).json()
+        learner = (await _get(env, f"{BASE}/availability")).json()
+        assert admin["reason"] == reason and learner["reason"] == "unavailable"
+        assert (await _get(env, "/api/continue")).json() == {"items": []}
+    env.service.owner = healthy
+    assert (await _get(env, review.path, {"revision": 1})).status_code == 200
+
+
+async def test_route_the_operator_summary_suppresses_small_cells_and_is_admin_only(route_env):
+    """AC-35."""
+    env = route_env
+    for index in range(3):
+        check = await _due_check(env, question_id=f"q-op-{index}")
+        assert (await _record(env, check)).kind == "recorded"
+    admin = await _get(env, f"{BASE}/operator/summary", {"days": 7}, role="admin")
+    assert admin.status_code == 200 and admin.headers["cache-control"] == "private, no-store"
+    summary = admin.json()
+    assert summary["days"] == 7 and summary["suppressed"] is True
+    assert summary["practice_events_by_origin"]["guided_check"] is None  # 3 events: below 5
+    today = next(day for day in summary["per_day"] if "recorded" in day["outcomes"]["by_state"])
+    assert today["outcomes"]["by_state"]["recorded"] is None
+    assert all(isinstance(day["day"], str) for day in summary["per_day"])
+    for learner_text in ("Which gas", "Oxygen", "scope-test", "Practice notes"):
+        assert learner_text not in admin.text
+    assert (await _get(env, f"{BASE}/operator/summary", role="learner")).status_code == 403
+    assert (
+        await _get(env, f"{BASE}/operator/summary", {"days": 14}, role="admin")
+    ).status_code == 422
+    assert (
+        await _get(env, f"{BASE}/operator/summary", role="admin", device="dev")
+    ).status_code == 404
+
+    for index in range(3):
+        check = await _due_check(env, question_id=f"q-op-more-{index}")
+        assert (await _record(env, check)).kind == "recorded"
+    more = (await _get(env, f"{BASE}/operator/summary", {"days": 7}, role="admin")).json()
+    assert more["practice_events_by_origin"]["guided_check"] == 6  # a cell of 5 or more shows
+
+
+async def test_route_verify_lists_a_recorded_link_without_its_event_and_a_refused_one_with_it(
+    route_env,
+):
+    """AC-36: bidirectional, identifiers only, and no Practice write."""
+    env = route_env
+    lost = await _due_check(env)
+    assert (await _record(env, lost)).kind == "recorded"
+    forced = await _due_check(env, question_id="q-forced")
+    assert (await _record(env, forced)).kind == "recorded"
+    with sqlite3.connect(env.ledger.path) as connection:  # a refusal forced beside its event
+        connection.execute(
+            "UPDATE study_review_check_outcomes SET state='refused', refusal='native_conflict',"
+            " pending_answer=NULL, recorded_at=NULL, correct=NULL, native_due_at=NULL"
+            " WHERE native_request_id=?",
+            (forced.key,),
+        )
+    store = _store(env)
+    with store.connect() as conn:  # Practice restored from a cut before the write
+        conn.execute("DELETE FROM practice_review_events WHERE request_id=?", (lost.key,))
+    before = len(_events(env, forced.entry_id))
+    response = await _get(env, f"{BASE}/operator/outcome-links/verify", role="admin")
+    assert response.status_code == 200
+    report = response.json()
+    assert report["checked"] == 2
+    assert report["recorded_missing_in_practice"] == [
+        {"review_id": lost.rid, "revision": 1, "native_request_id": lost.key}
+    ]
+    assert report["refused_but_present_in_practice"] == [
+        {"review_id": forced.rid, "revision": 1, "native_request_id": forced.key}
+    ]
+    assert len(_events(env, forced.entry_id)) == before == 1 and _events(env, lost.entry_id) == []
+    assert (await _get(env, f"{BASE}/operator/outcome-links/verify")).status_code == 403
+    assert (
+        await _get(env, f"{BASE}/operator/outcome-links/verify", {"limit": 0}, role="admin")
+    ).status_code == 422
+    for learner_text in ("Which gas", "Oxygen"):
+        assert learner_text not in response.text
+
+
+async def test_route_a_withdrawn_entry_is_a_404_with_no_row_and_an_unreadable_one_stays_private(
+    route_env, monkeypatch, caplog
+):
+    """AC-42."""
+    env = route_env
+    entry_id, pin, sessions = await _seed(env)
+    rid = publish(env.ledger, env.scope, entry=entry_id, source=pin)
+    path = f"{BASE}/{rid}/guided"
+    with sessions._connect() as connection:
+        connection.execute("UPDATE notebook_entries SET result='voided' WHERE id=?", (entry_id,))
+    first = await _post(env, path, {"revision": 1, "version": 0, "action": "reveal"})
+    assert first.status_code == 404
+    assert table(env.ledger, "SELECT * FROM study_review_guidance") == []
+
+    # The bind step alone names the entry withdrawn (the projection could still resolve it).
+    other_id, other_pin, _ = await _seed(env, question_id="q-other")
+    other = publish(env.ledger, env.scope, entry=other_id, source=other_pin)
+
+    async def reason(workspace, pin):
+        return "withdrawn"
+
+    monkeypatch.setattr(env.service.port, "bind_reason", reason)
+    gone = await _post(
+        env, f"{BASE}/{other}/guided", {"revision": 1, "version": 0, "action": "reveal"}
+    )
+    assert (
+        gone.status_code == 404
+        and table(env.ledger, "SELECT * FROM study_review_guidance WHERE id=?", other) == []
+    )
+
+    async def unreadable(workspace, pin):
+        return "entry_unreadable"
+
+    monkeypatch.setattr(env.service.port, "bind_reason", unreadable)
+    with caplog.at_level(logging.INFO):
+        private = await _post(
+            env, f"{BASE}/{other}/guided", {"revision": 1, "version": 0, "action": "reveal"}
+        )
+    assert private.status_code == 200 and private.json()["binding"] == "private"
+    bound = _events_logged(caplog, "study_review.guidance_bound")
+    assert [(r.binding, r.reason, r.review_id) for r in bound] == [
+        ("private", "entry_unreadable", other)
+    ]
+
+
+async def test_route_a_check_receipt_is_available_withdrawn_or_gone(route_env):
+    """AC-63."""
+    env = route_env
+    review = await _routed(env)
+    body = _check(await _state(env, review), "B")
+    assert (await _post(env, review.path, body)).status_code == 200
+    command = body["command_id"]
+    found = await _get(env, f"{BASE}/commands/{command}")
+    assert found.status_code == 200
+    receipt = found.json()
+    assert receipt == {
+        "command_id": command,
+        "action": "guided:check",
+        "review_id": review.rid,
+        "revision": 1,
+        "accepted_at": receipt["accepted_at"],
+        "available": True,
+    }
+    assert (await _get(env, f"{BASE}/commands/{uuid4()}")).json()["detail"]["code"] == (
+        "receipt_missing"
+    )
+    _edit_question(review)  # the source changes: the receipt stands, the check is not available
+    withdrawn = await _get(env, f"{BASE}/commands/{command}")
+    assert withdrawn.status_code == 200 and withdrawn.json()["available"] is False
+    expires = table(env.ledger, "SELECT expires_at FROM study_review_items")[0]["expires_at"]
+    env.clock.now = expires + 1
+    env.ledger.retire_expired()
+    gone = await _get(env, f"{BASE}/commands/{command}")
+    assert gone.status_code == 404
+    assert gone.json()["detail"] == {
+        "code": "review_unavailable",
+        "message": "This check is no longer available.",
+    }
+    never = await _get(env, f"{BASE}/commands/{uuid4()}")
+    assert (
+        never.json()["detail"]["code"] == "receipt_missing"
+    )  # only a command that never committed
+
+
+async def test_route_a_review_that_a_restore_dropped_is_the_generic_404(route_env):
+    """AC-49: an offer row that points at a review the restored store does not hold."""
+    env = route_env
+    absent = uuid4()
+    for method, url, body in (
+        ("GET", f"{BASE}/{absent}", {"revision": 1}),
+        ("GET", f"{BASE}/{absent}", {"revision": 1, "include_custody": "true"}),
+        ("GET", f"{BASE}/{absent}/guided", {"revision": 1}),
+        ("GET", f"{BASE}/{absent}/download", {"revision": 1}),
+        ("POST", f"{BASE}/{absent}/guided", {"revision": 1, "version": 0, "action": "reveal"}),
+        ("POST", f"{BASE}/{absent}/action", {"revision": 1, "action": "cancel"}),
+    ):
+        response = await _get(env, url, body) if method == "GET" else await _post(env, url, body)
+        assert response.status_code == 404, url
+        assert response.json() == {"detail": "This review is unavailable."}, url
+
+
+async def test_route_notices_list_acknowledge_and_stop_with_receipts(route_env):
+    """Section 6.2: oldest first, no cue, idempotent actions, and routes before `/{review_id}`."""
+    env = route_env
+    first = await _routed(env, due=False, release=False)
+    second = await _routed(env, question_id="q-second", release=False)  # both are due at 08:20
+    env.ledger.release_due_notices()  # one notice a day for the workspace: the other is capped
+    listed = await _get(env, f"{BASE}/notices")
+    assert listed.status_code == 200 and listed.headers["cache-control"] == "private, no-store"
+    body = listed.json()
+    assert body["count"] == 1 and len(body["items"]) == 1
+    item = body["items"][0]
+    open_review = item["review_id"]
+    assert open_review in {first.rid, second.rid}
+    assert item["href"] == (
+        f"/responsibilities?study_review={open_review}&revision=1&guided=1"
+        f"&dt_workspace={env.workspace}"
+    )
+    row = notice(env.ledger, open_review)
+    assert item["notice_id"] == row["notice_id"] and item["due_at"] == row["due_at"]
+    assert item["why"] == {
+        "trigger": "check_due",
+        "rule_id": "s1.check_due.v1",
+        "scheduled_at": row["due_at"] - DELAY,
+        "due_at": row["due_at"],
+        "window": WINDOW,
+    }
+    for cue in ("Which gas", "Oxygen", "Practice notes", "Title"):
+        assert cue not in listed.text  # a notice never cues the answer
+
+    ack = {"command_id": str(uuid4()), "reason": "not_now"}
+    acknowledged = await _post(env, f"{BASE}/notices/{item['notice_id']}/acknowledge", ack)
+    assert acknowledged.status_code == 200
+    assert acknowledged.json()["state"] == "acknowledged"
+    assert (await _post(env, f"{BASE}/notices/{item['notice_id']}/acknowledge", ack)).json() == (
+        acknowledged.json()
+    )
+    other = {"command_id": str(uuid4()), "reason": "opened"}
+    assert (await _post(env, f"{BASE}/notices/{item['notice_id']}/acknowledge", other)).json()[
+        "state"
+    ] == "acknowledged"  # a repeat on an acknowledged notice is 200
+    stopped = await _post(
+        env, f"{BASE}/notices/{item['notice_id']}/stop", {"command_id": str(uuid4())}
+    )
+    assert stopped.status_code == 409  # terminal: nothing to stop
+    assert (await _get(env, f"{BASE}/notices")).json() == {"items": [], "count": 0}
+    receipt = await _get(env, f"{BASE}/commands/{ack['command_id']}")
+    assert receipt.status_code == 200 and receipt.json()["action"] == "notice:acknowledge"
+    assert receipt.json()["review_id"] == open_review and receipt.json()["available"] is True
+    assert (
+        await _post(
+            env, f"{BASE}/notices/{item['notice_id']}/acknowledge", {**ack, "reason": "opened"}
+        )
+    ).status_code == 409  # the same command with another payload
+    assert (
+        await _post(
+            env, f"{BASE}/notices/{'0' * 32}/acknowledge", {**ack, "command_id": str(uuid4())}
+        )
+    ).status_code == 404
+    assert (
+        await _post(env, f"{BASE}/notices/not-a-notice/stop", {"command_id": str(uuid4())})
+    ).status_code == 422
+    assert (
+        await _post(env, f"{BASE}/notices/{item['notice_id']}/stop", {"command_id": "x"})
+    ).status_code == 422
+
+
+async def test_route_stopping_a_notice_bumps_the_guided_version_for_stale_tabs(route_env):
+    env = route_env
+    review = await _routed(env)
+    before = await _state(env, review)
+    (item,) = (await _get(env, f"{BASE}/notices")).json()["items"]
+    command = {"command_id": str(uuid4())}
+    stopped = await _post(env, f"{BASE}/notices/{item['notice_id']}/stop", command)
+    assert stopped.status_code == 200
+    assert (stopped.json()["state"], stopped.json()["reason"]) == ("suppressed", "opt_in_off")
+    assert (await _post(env, f"{BASE}/notices/{item['notice_id']}/stop", command)).json() == (
+        stopped.json()
+    )
+    after = await _state(env, review)
+    assert after["version"] == before["version"] + 1 and after["remind"] is False
+    stale = await _post(env, review.path, _check(before, "B"))
+    assert stale.status_code == 409  # the tab that still holds the old version refetches
+    assert link(env.ledger, review.rid) is None and _events(env, review.entry_id) == []
+    assert (await _post(env, review.path, _check(after, "B"))).status_code == 200
+
+
+async def test_route_notices_and_the_check_stay_inside_their_own_workspace(route_env, account):
+    """AC-31 (API part): a due check in workspace A is not listed or accepted in workspace B."""
+    env = route_env
+    other = account.create_workspace("Algebra")["workspace_id"]
+    env.write_profile(members=[_pilot_member(env.workspace), _pilot_member(other)])
+    review = await _routed(env)
+    due = await _state(env, review)
+    assert len((await _get(env, f"{BASE}/notices")).json()["items"]) == 1
+    in_b = await _get(env, f"{BASE}/notices", space=other)
+    assert in_b.status_code == 200 and in_b.json() == {"items": [], "count": 0}
+    env.where.workspace = other
+    assert (await _get(env, "/api/continue")).json() == {"items": []}
+    env.where.workspace = env.workspace
+    listed = (await _get(env, "/api/continue")).json()["items"]
+    assert [(item["id"], item["guided"]) for item in listed] == [(review.rid, "due")]
+    wrong = await _post(env, review.path, _check(due, "B"), space=other)
+    assert wrong.status_code == 404
+    assert (await _get(env, review.path, {"revision": 1}, space=other)).status_code == 404
+    assert link(env.ledger, review.rid) is None and _events(env, review.entry_id) == []
+    # The notice of A is still there for A.
+    assert len((await _get(env, f"{BASE}/notices")).json()["items"]) == 1
+
+
+async def test_route_continue_reports_the_notice_the_outcome_and_the_practice_the_link_has(
+    route_env,
+):
+    """T9 against the real ledger: due, then saving to Practice, then nothing once checked."""
+    env = route_env
+    review = await _routed(env)
+    (due,) = (await _get(env, "/api/continue")).json()["items"]
+    assert due["guided"] == "due" and due["title"] is None and due["source_title"] is None
+    assert (due["check_notice"], due["check_notice_reason"]) == ("available", None)
+    assert "check_outcome" not in due and "practised_at" not in due
+    assert due["href"].startswith("/responsibilities?study_review=")
+
+    _store(env).review(review.entry_id, "native-before", 0, "good", "B")
+    (practised,) = (await _get(env, "/api/continue")).json()["items"]
+    assert practised["practised_at"] is not None and practised["check_notice"] == "available"
+    await env.service.native_sweep()
+    (swept,) = (await _get(env, "/api/continue")).json()["items"]
+    assert (swept["check_notice"], swept["check_notice_reason"]) == (
+        "suppressed",
+        "superseded_by_native",
+    )
+
+    state = await _state(env, review)
+    pause = _Pause()
+    env.service.port.before_practice_commit = pause.hook
+    foreground = asyncio.create_task(_post(env, review.path, _check(state, "B")))
+    await _wait(pause.reached)
+    (saving,) = (await _get(env, "/api/continue")).json()["items"]
+    assert saving["guided"] == "submitted" and saving["check_outcome"] == "pending"
+    assert saving["title"] is not None  # a submitted check is not a cue any more
+    pause.release.set()
+    assert (await foreground).json()["outcome"]["state"] == "recorded"
+    checked = (await _get(env, "/api/continue")).json()["items"]
+    assert [item for item in checked if "guided" in item] == []  # checked: no check to return to
+
+
+async def test_route_the_result_hides_the_private_check_question_until_the_check_is_done(route_env):
+    """Section 6.3: `held_back` in the detail and the download; a practice binding hides nothing."""
+    env = route_env
+    env.write_profile(native_check=False)
+    entry_id, pin, _ = await _seed(env)
+    rid = publish(env.ledger, env.scope, entry=entry_id, source=pin, result=RESULT)
+    path = f"{BASE}/{rid}"
+    detail = (await _get(env, path, {"revision": 1})).json()
+    assert detail["held_back"] == 1
+    assert [q["question"] for q in detail["result"]["questions"]] == [
+        f"Question {i}" for i in range(1, 5)
+    ]
+    assert "Question 5" not in (await _get(env, path, {"revision": 1})).text
+    custody = (await _get(env, path, {"revision": 1, "include_custody": "true"})).json()
+    assert (
+        custody["review"]["held_back"] == 1 and len(custody["review"]["result"]["questions"]) == 4
+    )
+    download = await _get(env, path + "/download", {"revision": 1})
+    assert download.status_code == 200
+    assert "One question is held back for your later check." in download.text
+    assert "Question 4" in download.text and "Question 5" not in download.text
+    assert "Reference 5" not in download.text
+
+    # Walk the private review through its check; afterwards the whole review is readable.
+    guided = path + "/guided"
+    state = (await _post(env, guided, {"revision": 1, "version": 0, "action": "reveal"})).json()
+    while state["phase"] != "scheduled":
+        action = "reveal" if state["phase"] == "question" else "advance"
+        state = (
+            await _post(env, guided, {"revision": 1, "version": state["version"], "action": action})
+        ).json()
+    env.clock.now += DELAY + 60
+    due = await _state(env, SimpleNamespace(path=guided))
+    assert (await _get(env, path, {"revision": 1})).json()["held_back"] == 1
+    await _post(env, guided, {**_check(due, "mine"), "command_id": str(uuid4())})
+    after = (await _get(env, path, {"revision": 1})).json()
+    assert after["held_back"] == 0 and len(after["result"]["questions"]) == 5
+    assert "Question 5" in (await _get(env, path + "/download", {"revision": 1})).text
+
+    env.write_profile(native_check=True)
+    bound_entry, bound_pin, _ = await _seed(env, question_id="q-bound")
+    bound = publish(env.ledger, env.scope, entry=bound_entry, source=bound_pin, result=RESULT)
+    shown = (await _get(env, f"{BASE}/{bound}", {"revision": 1})).json()
+    assert shown["held_back"] == 0 and len(shown["result"]["questions"]) == 5
+
+
+async def test_route_no_status_of_a_stopped_or_failed_review_claims_what_the_provider_did(
+    route_env,
+):
+    """AC-48 (API part): the codes carry no claim that the provider stopped, finished or billed."""
+    env = route_env
+    for reason in ("budget_exhausted", "provider_unavailable", "attempts_exhausted"):
+        entry_id, pin, _ = await _seed(env, question_id=f"q-{reason}")
+        row = env.ledger.admit(
+            *env.scope,
+            f"admit-{reason}",
+            pin,
+            "Title",
+            ["Explain it"],
+            {"profile_id": "pilot", "model_id": "qualified"},
+            retention_seconds=5 * 86400,
+        )
+        run = env.ledger.claim({env.scope})
+        assert run is not None and run["id"] == row["id"]
+        assert env.ledger.finish(
+            run["id"], run["revision"], run["lease_id"], state="failed", reason=reason
+        )
+        detail = await _get(env, f"{BASE}/{row['id']}", {"revision": 1})
+        listing = await _get(env, BASE)
+        assert detail.status_code == 200 and listing.status_code == 200
+        body = detail.json()
+        assert (body["status"], body["reason"]) == ("failed", reason)
+        for text in (detail.text.lower(), listing.text.lower()):
+            for claim in ("stopped", "billed", "charged", "provider finished", "terminated"):
+                assert claim not in text
+
+
+# -- AC-64 (route part): the foreground request against expiry, reconciliation and refusal --
+
+
+async def test_route_a_replay_and_a_stale_client_during_a_paused_writer_see_the_true_state(
+    route_env,
+):
+    """The writer holds the key after its recheck; replays and the reconciler change nothing."""
+    env = route_env
+    review = await _routed(env)
+    body = _check(await _state(env, review), "B")
+    pause = _Pause()
+    env.service.port.before_practice_commit = pause.hook
+    waiting = _count_waiters(env.service.port, 1)
+    foreground = asyncio.create_task(_post(env, review.path, body))
+    await _wait(pause.reached)
+
+    # tx1 committed: the original request id and the frozen payload, an access check persisted.
+    row = link(env.ledger, review.rid)
+    assert (row["state"], row["pending_answer"], row["late"]) == ("pending", "B", 0)
+    assert row["access_checked_at"] is not None and _events(env, review.entry_id) == []
+    frozen = {key: row[key] for key in ("native_request_id", "origin_json", "rating", "entry_id")}
+
+    # A replay of the same command answers "saving", never "recorded", and writes nothing.
+    replay = await _post(env, review.path, body)
+    assert replay.status_code == 200
+    assert (replay.json()["phase"], replay.json()["outcome"]["state"]) == ("submitted", "pending")
+    assert replay.json()["needs_rating"] is False and replay.json()["reference"] == "B. Oxygen"
+    # Another tab with the old version is a 409, not a second write.
+    assert (
+        await _post(env, review.path, _check({"version": body["version"]}, "B"))
+    ).status_code == 409
+    assert link(env.ledger, review.rid) == row and _events(env, review.entry_id) == []
+    # The receipt lookup says the check was saved, not that it was recorded.
+    saved = await _get(env, f"{BASE}/commands/{body['command_id']}")
+    assert saved.status_code == 200 and saved.json()["available"] is True
+
+    # The reconciler reaches the same link while the writer holds the key: it waits, no lookup.
+    env.clock.now += 11
+    reconcile = asyncio.create_task(env.service.reconcile_pending_outcomes())
+    await _wait(waiting)
+    assert link(env.ledger, review.rid) == row
+    pause.release.set()
+    done = await foreground
+    assert done.status_code == 200 and done.json()["outcome"]["state"] == "recorded"
+    await reconcile
+    final = link(env.ledger, review.rid)
+    assert (final["state"], final["late"]) == ("recorded", 0)  # the writer recorded its own link
+    assert {key: final[key] for key in frozen} == frozen
+    assert len(_events(env, review.entry_id)) == 1
+    assert (await _post(env, review.path, body)).json() == done.json()  # replay after the commit
+    verified = await env.service.verify_outcome_links()
+    assert verified["recorded_missing_in_practice"] == []
+    assert verified["refused_but_present_in_practice"] == []
+
+
+async def test_route_a_refusal_that_takes_the_key_first_leaves_one_terminal_answer(route_env):
+    """The other ordering: expiry or refusal wins the key, finds no event, commits its refusal."""
+    env = route_env
+    review = await _routed(env)
+    state = await _state(env, review)
+
+    def refuse_first(label):
+        if label != "after_tx1":
+            return
+        (pending,) = env.ledger.pending_outcomes(0, 1)
+        # The review expired for the loop's resolver, which reaches the key before the writer.
+        result = env.service.port.resolve_sync(
+            env.workspace,
+            None,
+            CheckOp.from_frozen(pending),
+            env.ledger,
+            "native_source_unavailable",
+        )
+        assert result.kind == "refused"
+
+    env.service._crash = refuse_first
+    done = await _post(env, review.path, _check(state, "B"))
+    assert done.status_code == 200, done.text
+    outcome = done.json()["outcome"]
+    assert (outcome["state"], outcome["refusal"]) == ("refused", "native_source_unavailable")
+    assert done.json()["phase"] == "checked" and done.json()["notice"]["state"] == "acknowledged"
+    assert _events(env, review.entry_id) == []  # the released writer found a refused link
+    row = link(env.ledger, review.rid)
+    assert (row["state"], row["pending_answer"]) == ("refused", None)
+    again = await _post(env, review.path, _check(state, "B"))
+    assert again.status_code == 409  # a new command on the old version
+    verified = await env.service.verify_outcome_links()
+    assert verified["refused_but_present_in_practice"] == []
+
+
+@pytest.mark.parametrize("label", ["after_tx1", "after_practice", "after_tx2"])
+async def test_route_a_process_death_at_each_cut_recovers_one_event_and_the_original_request(
+    route_env, label
+):
+    env = route_env
+    review = await _routed(env)
+    body = _check(await _state(env, review), "B")
+    _crash_at(env.service, label)
+    with pytest.raises(SimulatedCrash):
+        await _post(env, review.path, body)
+    cut = link(env.ledger, review.rid)
+    key = cut["native_request_id"]
+    frozen = {k: cut[k] for k in ("native_request_id", "origin_json", "rating", "entry_id")}
+    assert cut["state"] == ("recorded" if label == "after_tx2" else "pending")
+    assert len(_events(env, review.entry_id)) == (0 if label == "after_tx1" else 1)
+
+    restarted = env.make_service()  # the old process released the store lock when it died
+    env.app.state.application_container.study_reviews = restarted
+    env.clock.now += 11
+    await restarted.poll_once()
+    row = link(env.ledger, review.rid)
+    assert row["state"] == "recorded" and row["native_request_id"] == key
+    assert {k: row[k] for k in frozen} == frozen  # nothing recomputed
+    assert len(_events(env, review.entry_id)) == 1 and _origin_events(env, review.entry_id) == 1
+    state = _store(env).state(review.entry_id)
+    assert (state["version"], state["review_count"]) == (1, 1)  # the schedule changed once
+    replay = await _post(env, review.path, body)  # the learner's client retries its command
+    assert replay.status_code == 200 and replay.json()["outcome"]["state"] == "recorded"
+    assert len(_events(env, review.entry_id)) == 1
+    verified = await restarted.verify_outcome_links()
+    assert verified["recorded_missing_in_practice"] == []
+    assert verified["refused_but_present_in_practice"] == []
+
+
+# -- AC-67 (route part): authority at every new write, and true states under revocation --
+
+
+async def test_route_a_write_admitted_before_the_revocation_finishes_but_the_reply_is_a_404(
+    route_env, caplog
+):
+    """(a), (b), (c), (e): an admitted transaction may commit; nothing new starts afterwards."""
+    env = route_env
+    review = await _routed(env, due=False, release=False)
+    other = await _routed(env, question_id="q-new", due=False, release=False)
+    env.clock.now += DELAY + 3600
+    body = _check(await _state(env, review), "B")
+    await env.service.poll_once()  # baseline: the member is listed and allowed
+    pause = _Pause()
+    env.service.port.before_practice_commit = pause.hook
+    foreground = asyncio.create_task(_post(env, review.path, body))
+    await _wait(pause.reached)
+    checked = link(env.ledger, review.rid)["access_checked_at"]
+    env.write_profile(members=[])  # the member leaves the pilot
+    env.clock.now += 1
+    with caplog.at_level(logging.INFO):
+        await env.service.poll_once()  # the loop observes the revocation
+    observed = [r.observed_at for r in _events_logged(caplog, "study_review.revocation_observed")]
+    assert len(observed) == 1 and checked < observed[0]
+    pause.release.set()
+    done = await foreground
+    assert done.status_code == 404  # the request re-validated after the write: revoked
+    row = link(env.ledger, review.rid)
+    assert (row["state"], row["late"], row["access_checked_at"]) == ("recorded", 0, checked)
+    assert len(_events(env, review.entry_id)) == 1
+    assert await env.service.revocation_check() == 0  # the writer's check preceded the observation
+
+    # (c) a new write after the observation is not initiated; (e) a stale client sees a 404.
+    receipts = table(env.ledger, "SELECT count(*) AS n FROM study_review_receipts")
+    fresh = await _post(env, other.path, _check({"version": 2}, "B"))
+    assert fresh.status_code == 404
+    assert (await _post(env, review.path, body)).status_code == 404
+    assert (await _get(env, review.path, {"revision": 1})).status_code == 404
+    assert (await _get(env, f"{BASE}/commands/{body['command_id']}")).status_code == 404
+    assert link(env.ledger, other.rid) is None and _events(env, other.entry_id) == []
+    assert table(env.ledger, "SELECT count(*) AS n FROM study_review_receipts") == receipts
+    assert len(_events(env, review.entry_id)) == 1
+
+
+async def test_route_readmission_restores_true_states_and_new_checks_follow_the_restoration(
+    route_env, caplog
+):
+    """(e), (f): after a poll, and before any poll."""
+    env = route_env
+    ticks = itertools.count()  # a clock that moves on every read, as a real one does
+    env.service._clock = env.service.port._clock = lambda: env.clock.now + next(ticks) * 0.001
+    first = await _routed(env, due=False, release=False)
+    second = await _routed(env, question_id="q-second", due=False, release=False)
+    third = await _routed(env, question_id="q-third", due=False, release=False)
+    env.clock.now += DELAY + 3600  # all three checks are due
+    body = _check(await _state(env, first), "B")
+    assert (await _post(env, first.path, body)).status_code == 200
+    await env.service.poll_once()
+    env.write_profile(members=[])
+    env.clock.now += 1
+    await env.service.poll_once()
+    assert (await _post(env, first.path, body)).status_code == 404  # unavailable, not "recorded"
+
+    env.write_profile()  # the operator lists the member again
+    env.clock.now += 1
+    with caplog.at_level(logging.INFO):
+        await env.service.poll_once()
+    restored = _events_logged(caplog, "study_review.access_restored_observed")
+    assert len(restored) == 1 and restored[0].restored_at > restored[0].observed_at
+    replay = await _post(env, first.path, body)  # the stale client's replay: the true state
+    assert replay.status_code == 200 and replay.json()["outcome"]["state"] == "recorded"
+    due = await _state(env, second)
+    env.clock.now += 1
+    done = await _post(env, second.path, _check(due, "B"))
+    assert done.status_code == 200 and done.json()["outcome"]["state"] == "recorded"
+    assert link(env.ledger, second.rid)["access_checked_at"] > restored[0].restored_at
+
+    # Before any poll: the readmitted member's own request closes the interval.
+    env.write_profile(members=[])
+    env.clock.now += 1
+    await env.service.poll_once()
+    env.write_profile()
+    env.clock.now += 1
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        again = await _post(env, third.path, _check(await _state(env, third), "B"))
+    assert again.status_code == 200 and again.json()["outcome"]["state"] == "recorded"
+    closed = _events_logged(caplog, "study_review.access_restored_observed")
+    assert len(closed) == 1
+    assert link(env.ledger, third.rid)["access_checked_at"] > closed[0].restored_at
+    assert await env.service.revocation_check() == 0
+    assert env.service.profile().enabled is True
+
+
+@pytest.mark.parametrize("cause", ["entry_edited", "review_expired"])
+async def test_route_a_cut_after_the_write_is_recorded_late_never_refused_when_the_cause_applies(
+    route_env, cause
+):
+    """AC-51 (a), (c) through the route: the event under the key wins over the refusal cause."""
+    env = route_env
+    review = await _routed(env)
+    body = _check(await _state(env, review), "B")
+    _crash_at(env.service, "after_practice")
+    with pytest.raises(SimulatedCrash):
+        await _post(env, review.path, body)
+    persisted = link(env.ledger, review.rid)["access_checked_at"]
+    assert persisted is not None and link(env.ledger, review.rid)["state"] == "pending"
+    if cause == "entry_edited":
+        _edit_question(review)
+    else:
+        env.clock.now = (
+            table(env.ledger, "SELECT expires_at FROM study_review_items")[0]["expires_at"] + 1
+        )
+    restarted = env.make_service()
+    env.app.state.application_container.study_reviews = restarted
+    env.clock.now += 11
+    await restarted.poll_once()
+    row = link(env.ledger, review.rid)
+    assert (row["state"], row["late"], row["refusal"]) == ("recorded", 1, None)
+    assert row["access_checked_at"] == persisted and row["pending_answer"] is None
+    assert len(_events(env, review.entry_id)) == 1
+    verified = await restarted.verify_outcome_links()
+    assert verified["recorded_missing_in_practice"] == []
+    assert verified["refused_but_present_in_practice"] == []
+    assert await restarted.revocation_check() == 0
+    # The learner's client is told the review is gone (withdrawn or expired), never "recorded".
+    gone = await _post(env, review.path, body)
+    assert gone.status_code == 404
+    receipt = await _get(env, f"{BASE}/commands/{body['command_id']}")
+    if cause == "entry_edited":
+        assert receipt.status_code == 200 and receipt.json()["available"] is False
+    else:
+        assert receipt.status_code == 404
+        assert receipt.json()["detail"]["code"] == "review_unavailable"

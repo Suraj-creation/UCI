@@ -2457,6 +2457,23 @@ class StudyReviewLedger:
             ).fetchone()
             return dict(row) if row is not None else None
 
+    def receipt(self, owner_id, workspace_id, command_id):
+        """A command's receipt even after its review expired or was retired, with `live`.
+
+        `command` hides the receipts of retired reviews; the lookup route uses this to tell a
+        command that committed (its review is gone) from one that never did.
+        """
+        with self._transaction(write=False) as connection:
+            row = connection.execute(
+                """SELECT e.command_id, e.id, e.revision, e.action, e.created_at,
+                          (i.expires_at>? AND i.retired_at IS NULL) AS live
+                   FROM study_review_receipts AS e
+                   JOIN study_review_items AS i USING(id, owner_id, workspace_id)
+                   WHERE e.owner_id=? AND e.workspace_id=? AND e.command_id=?""",
+                (self._clock(), owner_id, workspace_id, command_id),
+            ).fetchone()
+            return None if row is None else {**dict(row), "live": bool(row["live"])}
+
     def list_commands(self, owner_id, workspace_id):
         with self._transaction(write=False) as connection:
             rows = connection.execute(

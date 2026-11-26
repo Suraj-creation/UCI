@@ -265,7 +265,11 @@ async def test_native_review_checks_numbered_passages_before_publishing(
         async with _custody_client(service, monkeypatch) as client:
             exact = await client.get(_custody_path(review))
             assert exact.status_code == 200
-            assert exact.json() == {**_custody_proof(review, "available"), "review": projected}
+            # One question: nothing to hold back (FIRST_SLICE.md 6.3).
+            assert exact.json() == {
+                **_custody_proof(review, "available"),
+                "review": {**projected, "held_back": 0},
+            }
             download = await client.get(f"/api/study-reviews/{review['id']}/download?revision=1")
             assert download.status_code == 200
             assert "Source passage 1: Chlorophyll absorbs light." in download.text
@@ -592,7 +596,9 @@ async def test_exact_custody_keeps_admission_deadline_through_revision_and_clean
                 **_custody_proof(review, "available", revision),
                 "review": plain.json(),
             }
-            assert plain.json()["result"] == result
+            # The generated check question stays out of the result until the check is done.
+            assert plain.json()["held_back"] == 1
+            assert plain.json()["result"] == {**result, "questions": result["questions"][:-1]}
             assert plain.json()["latest_revision"] == 2
         assert (await client.get(download)).status_code == 200
 

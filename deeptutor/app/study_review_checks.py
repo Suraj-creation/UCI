@@ -323,6 +323,27 @@ class PracticeCheckPort:
             self.read_native_since, workspace_id, entry_id, since, exclude=exclude
         )
 
+    async def practised_at(
+        self,
+        workspace_id: str,
+        pin: Mapping[str, Any],
+        since: float | None,
+        *,
+        exclude: tuple[str, int],
+    ) -> float | None:
+        """When the pinned entry was last reviewed natively after `since`, for the learner view.
+
+        `None` when it was not, when `since` is unknown, when the pin is no Practice entry, or
+        when Practice cannot be read right now: this read is a hint, never a reason to refuse.
+        """
+        entry_id = _entry_id(pin)
+        if entry_id is None or since is None:
+            return None
+        try:
+            return await self.native_since(workspace_id, entry_id, since, exclude=exclude)
+        except (NativeUnavailable, sqlite3.Error, OSError):
+            return None
+
     # -- reads in a member's own scope (loop, expiry, verification, summary) --
 
     @contextmanager
