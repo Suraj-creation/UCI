@@ -134,6 +134,16 @@ class Deployment:
     def inventory(self):
         return json.loads(self.inventory_path.read_text())
 
+    def relist(self, copy):
+        """Re-list a changed cold copy's SHA-256 so it still passes the inventory check."""
+        document = self.inventory()
+        for backup in document["backups"]:
+            for member in backup["files"]:
+                if member["role"] == "study_review" and Path(member["path"]) == Path(copy):
+                    member["sha256"] = hashlib.sha256(Path(copy).read_bytes()).hexdigest()
+        self.inventory_path.write_text(json.dumps(document))
+        self.inventory_path.chmod(0o600)
+
     def record(self, *names, date="2026-11-26", file="operator-record.json"):
         path = self.home / file
         path.write_text(
@@ -537,6 +547,88 @@ def test_purge_marks_the_whole_recovery_set_delete_when_a_safe_purge_cannot_be_e
     assert event.outcome == "delete_required" and event.rows == 0
 
 
+def unreadable_cold(d):
+    """A cold backup (with Practice backups) that can no longer be read in any schema, and a
+    deployment where pilot-a and pilot-b are both still current."""
+    d.v3_live("pilot-a", "pilot-b")
+    cold = d.cold(practice=("pilot-a", "pilot-b"))
+    cold.write_bytes(b"not a database" * 64)
+    d.relist(cold)
+    return cold
+
+
+@pytest.mark.parametrize("named", ["current_account", "unknown_account"])
+def test_an_unreadable_copy_is_not_marked_for_deletion_without_deletion_evidence(deployment, named):
+    """OD-5 / AC-66 (b): only authoritative evidence or a verified operator record justifies a
+    delete; an unreadable copy cannot cross-check its owners, so evidence is never assumed."""
+    d = deployment
+    cold = unreadable_cold(d)
+    inventory_before = d.inventory_path.read_bytes()
+    copy_before = cold.read_bytes()
+    practice = [Path(f["path"]).read_bytes() for f in d.inventory()["backups"][0]["files"][1:]]
+
+    if named == "current_account":
+        refused(d.purge(cold, "pilot-b"), "account_still_current")
+        refused(d.purge(cold, "pilot-b", record=d.record("pilot-b")), "account_still_current")
+    else:
+        refused(d.purge(cold, raw=["nobody"]), "no_evidence")
+    assert d.inventory_path.read_bytes() == inventory_before  # byte-identical: nothing marked
+    assert cold.read_bytes() == copy_before
+    assert [
+        Path(f["path"]).read_bytes() for f in d.inventory()["backups"][0]["files"][1:]
+    ] == practice
+    assert "delete_marked_at" not in d.inventory()["backups"][0]
+
+
+def test_an_unreadable_copy_is_marked_for_deletion_with_a_verified_record_of_an_erased_account(
+    deployment,
+):
+    d = deployment
+    cold = unreadable_cold(d)
+    d.keep_only("pilot-b")
+    result = d.purge(cold, "pilot-a", record=d.record("pilot-a"))
+    assert result.exit_code == 1 and "delete the recovery set" in result.stderr
+    entry = d.inventory()["backups"][0]
+    assert entry["delete_marked_at"]
+    assert {f["disposition"] for f in entry["files"] if f["role"] != "sidecar"} == {"delete"}
+
+
+def test_a_copy_whose_schema_does_not_match_its_generation_is_refused_not_deleted(deployment):
+    """The same refusal as fence-restore: `generation_unknown`, nothing written."""
+    d = deployment
+    d.v3_live("pilot-a", "pilot-b")
+    d.keep_only("pilot-b")
+    stamp = d.directory / "study-reviews-v1.sqlite3.pre-v3-20261126T100000Z"
+    with closing(sqlite3.connect(d.live)) as origin, closing(sqlite3.connect(stamp)) as c:
+        origin.backup(c)  # a v3 file where a pre-upgrade (v1/v2) copy is expected
+    before = stamp.read_bytes()
+    refused(d.purge(stamp, "pilot-a", record=d.record("pilot-a")), "generation_unknown")
+    refused(d.fence(stamp, d.record("pilot-a")), "generation_unknown")
+    assert stamp.read_bytes() == before
+
+
+def test_purge_reports_the_accounts_actually_purged_not_the_accounts_named(
+    deployment, caplog, log_key
+):
+    d = deployment
+    d.v3_live("pilot-a", "pilot-b")
+    cold = d.cold()
+    d.keep_only("pilot-b")
+    with caplog.at_level(logging.INFO, logger=LOG):
+        # pilot-c never held a row in this copy; pilot-a did.
+        result = d.purge(cold, "pilot-a", "pilot-c", record=d.record("pilot-a", "pilot-c"))
+    assert result.exit_code == 0, result.output
+    assert "Purged 1 of 2 named account(s)" in result.output
+    assert d.inventory()["backups"][0]["purged_accounts"] == 1
+    event = [r for r in caplog.records if getattr(r, "event", None) == "study_review.copy_purged"][
+        0
+    ]
+    assert (event.accounts, event.named) == (1, 2)
+    # A re-run that finds nothing keeps the earlier count.
+    assert d.purge(cold, "pilot-c", record=d.record("pilot-c")).exit_code == 0
+    assert d.inventory()["backups"][0]["purged_accounts"] == 1
+
+
 # -- fence-restore: (c) restores from purged copies ------------------------------------------------
 
 
@@ -604,6 +696,11 @@ def test_fence_restore_of_a_purged_v3_cold_backup_with_the_live_store_removed(de
     study = [f for f in entry["files"] if f["role"] == "study_review"][0]
     assert study["sha256"] == hashlib.sha256(cold.read_bytes()).hexdigest()  # re-runnable
     assert d.fence(cold, d.record("pilot-a", file="restore-record.json")).exit_code == 0
+    # The fence keeps the purge's audit record: only the SHA-256 and `fenced_at` changed.
+    kept = {Path(f["path"]).name: f["disposition"] for f in d.inventory()["backups"][0]["files"]}
+    assert kept[cold.name] == "purged"
+    assert kept["chat_history-pilot-a.db"] == "deleted"  # the operator removed it
+    assert kept["chat_history-pilot-b.db"] == "kept"
     # Replace the live store with the fenced backup and run a fresh S1 ledger over it.
     Path(cold).replace(d.live)
     for suffix in ("-wal", "-shm"):
@@ -710,6 +807,6 @@ def test_a_refused_purge_is_logged_as_a_warning_with_its_code_and_counts_only(
         "no_evidence",
         "pre_upgrade",
     )
-    assert (event.accounts, event.rows) == (1, 0)
+    assert (event.accounts, event.named, event.rows) == (0, 1, 0)
     assert d.ids["pilot-a"] not in caplog.text and TITLE not in caplog.text
     assert not hasattr(event, "owner_hashes")  # nothing was purged, so nothing is named

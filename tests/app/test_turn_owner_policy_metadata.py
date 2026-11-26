@@ -60,7 +60,22 @@ def _isolated(tmp_path, monkeypatch: pytest.MonkeyPatch):
 _COUNTER = iter(range(10_000))
 
 
-async def _turn(tmp_path, *, config=None, **extra) -> dict:
+async def _turn(tmp_path, *, config=None, bound=True, **extra) -> dict:
+    from deeptutor.multi_user.context import (
+        local_admin_user,
+        reset_current_user,
+        set_current_user,
+    )
+
+    token = set_current_user(local_admin_user()) if bound else None
+    try:
+        return await _run_turn(tmp_path, config, extra)
+    finally:
+        if token is not None:
+            reset_current_user(token)
+
+
+async def _run_turn(tmp_path, config, extra) -> dict:
     store = SQLiteSessionStore(tmp_path / f"turns-{next(_COUNTER)}.db")
     engine = _CapturingEngine()
     runtime = TurnRuntimeManager(store, turn_engine=engine)
@@ -125,13 +140,37 @@ async def test_a_learning_policy_owner_is_recorded(
     assert OwnerToolPolicy.from_metadata(metadata).cron_allowed is False
 
 
+@pytest.mark.asyncio
+async def test_a_turn_with_no_bound_user_is_recorded_as_having_a_policy(tmp_path) -> None:
+    """FIRST_SLICE F20: an unbound turn must not read as the local admin (fail open)."""
+    metadata = await _turn(tmp_path, config={}, bound=False)
+    assert metadata["learning_policy"] is True
+    from deeptutor.agents._shared.tool_composition import OwnerToolPolicy
+
+    assert OwnerToolPolicy.from_metadata(metadata).cron_allowed is False
+
+
 def test_a_failed_policy_lookup_counts_as_having_a_policy(monkeypatch: pytest.MonkeyPatch) -> None:
+    from deeptutor.multi_user.context import (
+        local_admin_user,
+        reset_current_user,
+        set_current_user,
+    )
     from deeptutor.services.session.turns.executor import _owner_has_learning_policy
 
-    assert _owner_has_learning_policy() is False
+    assert _owner_has_learning_policy() is True  # no user bound
+    token = set_current_user(local_admin_user())
+    try:
+        assert _owner_has_learning_policy() is False
+    finally:
+        reset_current_user(token)
 
     def broken():
         raise OSError("grant store unreadable")
 
     monkeypatch.setattr("deeptutor.multi_user.learning_access.current_learning_policy", broken)
-    assert _owner_has_learning_policy() is True
+    token = set_current_user(local_admin_user())
+    try:
+        assert _owner_has_learning_policy() is True
+    finally:
+        reset_current_user(token)

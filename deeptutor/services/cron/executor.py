@@ -14,13 +14,15 @@ logger = logging.getLogger(__name__)
 
 
 LEARNING_POLICY_SKIP = "learning_policy"
+OWNER_UNVERIFIED_SKIP = "owner_unverified"
 
 
-def _owner_has_learning_policy(job: CronJob) -> bool:
+def _owner_has_learning_policy(job: CronJob) -> bool | None:
     """Whether the job's account is a learner-preset or learning-policy account (OD-7).
 
-    Only chat jobs have an account. An unverifiable account counts as one, so the job is
-    skipped rather than run: its record stays and the next due time tries again.
+    Only chat jobs have an account. ``None`` means the account could not be verified (a
+    transient identity or grant read failure): the job is skipped rather than run, under its
+    own reason, so the record stays and the next due time tries again.
     """
     owner = job.owner
     if owner.kind != "chat" or owner.is_admin:
@@ -34,12 +36,15 @@ def _owner_has_learning_policy(job: CronJob) -> bool:
             return True
         return learning_policy_for_user(owner.user_id) is not None
     except Exception:
-        return True
+        return None
 
 
 async def execute_job(job: CronJob) -> tuple[str, str | None]:
     """Returns ``(status, error)`` — status is ok/error/skipped."""
-    if _owner_has_learning_policy(job):
+    policy = _owner_has_learning_policy(job)
+    if policy is None:
+        return "skipped", OWNER_UNVERIFIED_SKIP
+    if policy:
         return "skipped", LEARNING_POLICY_SKIP
     if job.owner.kind == "partner":
         return await _execute_partner_job(job)

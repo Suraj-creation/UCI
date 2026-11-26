@@ -65,10 +65,14 @@ logger = logging.getLogger(__name__)
 
 
 def _owner_has_learning_policy() -> bool:
-    """Whether the turn's own owner has a learning policy; any failure counts as yes (OD-7)."""
+    """Whether the turn's own owner has a learning policy; any failure, and a turn with no
+    bound user (which `get_current_user()` would read as the local admin), count as yes (OD-7)."""
     try:
+        from deeptutor.multi_user.context import get_current_user_or_none
         from deeptutor.multi_user.learning_access import current_learning_policy
 
+        if get_current_user_or_none() is None:
+            return True
         return current_learning_policy() is not None
     except Exception:
         return True

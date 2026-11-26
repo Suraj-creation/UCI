@@ -397,6 +397,21 @@ def _dispose(copy: _Copy, members: list[_Member], purged: set[str], *, safe: boo
             member.disposition = "kept"
 
 
+def _carry_dispositions(copy: _Copy, members: list[_Member]) -> None:
+    """A fence changes only the copy's SHA-256 and `fenced_at`: every disposition the purge
+    recorded stays (the OD-5 audit record), except that a listed file that no longer exists
+    reads `deleted`."""
+    previous = {
+        _real(Path(member["path"])): member.get("disposition", "kept")
+        for member in (copy.entry or {}).get("files", ())
+    }
+    for member in members:
+        if member.role != "study_review" and not os.path.lexists(member.path):
+            member.disposition = "deleted"
+        else:
+            member.disposition = previous.get(member.path, "kept")
+
+
 def _update_inventory(paths: _Home, copy: _Copy, members: list[_Member], **fields) -> None:
     """Rewrite a cold backup's inventory entry (new SHA-256, dates, counts, dispositions)."""
     if copy.inventory is None or copy.entry is None:
@@ -435,11 +450,12 @@ class PurgeReport:
     outcome: str  # "purged" or "delete_required"
     generation: str
     schema: str | None
-    accounts: int
+    accounts: int  # accounts actually purged (the copy held rows of them)
     rows: int
     members: list[_Member]
     owner_hashes: list[str]
     hash_of: Any = None
+    named: int = 0  # accounts named on the command line
 
 
 def purge_copy_run(
@@ -461,7 +477,8 @@ def purge_copy_run(
                 "outcome": "refused",
                 "refusal": refusal.code,
                 "copy_generation": seen["generation"],
-                "accounts": len(set(accounts)),
+                "accounts": 0,
+                "named": len(set(accounts)),
                 "rows": 0,
             },
         )
@@ -491,13 +508,19 @@ def _purge_copy(
         members = _members(copy)
         try:
             schema, owners = StudyReviewLedger.inspect_copy(copy.path)
-            expected = {"pre_upgrade": {"v1", "v2"}, "cold_backup": {"v3"}}[copy.generation]
-            if schema not in expected:
-                raise StudyReviewConflict("Unexpected study review schema for this generation")
         except (StudyReviewConflict, sqlite3.Error, OSError):
-            # A copy in a recognised place that cannot be read in its own schema holds data of
-            # an erased account that cannot be purged safely: the recovery set is deleted.
+            # The copy's owners cannot be read, so the cross-check cannot run. Only deletion
+            # evidence may then justify marking the recovery set for deletion (OD-5): every
+            # named account needs the verified operator record and no current native record.
+            listed_unread = set(record or ())
+            for account in named:
+                if account in source.ids:
+                    raise Refused("account_still_current")
+                if account not in listed_unread:
+                    raise Refused("no_evidence")
             return _unsafe(paths, copy, members, owner_hash, named, schema=None)
+        if schema not in {"pre_upgrade": {"v1", "v2"}, "cold_backup": {"v3"}}[copy.generation]:
+            raise Refused("generation_unknown")  # as fence-restore: refused, never deleted
         # Verify before any write. Every owner that is not named for purge must still have a
         # current native record, so a wrong or empty identity source is caught.
         others = owners - set(named)
@@ -525,17 +548,18 @@ def _purge_copy(
             copy,
             members,
             purged_at=datetime.now(timezone.utc).date().isoformat(),
-            purged_accounts=len(named),
+            purged_accounts=(copy.entry or {}).get("purged_accounts", 0) + result["accounts"],
         )
         report = PurgeReport(
             "purged",
             copy.generation,
             result["schema"],
-            len(named),
+            result["accounts"],
             result["rows"],
             members,
             [owner_hash(account) for account in named],
             owner_hash,
+            len(named),
         )
         _log_purge(report)
         return report
@@ -552,11 +576,12 @@ def _unsafe(paths, copy, members, owner_hash, named, *, schema) -> PurgeReport:
         "delete_required",
         copy.generation,
         schema,
-        len(named),
+        0,
         0,
         members,
         [owner_hash(account) for account in named],
         owner_hash,
+        len(named),
     )
     _log_purge(report)
     return report
@@ -574,6 +599,7 @@ def _log_purge(report: PurgeReport) -> None:
             "copy_generation": report.generation,
             "schema": report.schema,
             "accounts": report.accounts,
+            "named": report.named,
             "owner_hashes": report.owner_hashes,
             "rows": report.rows,
             "sidecars": sum(member.role == "sidecar" for member in report.members),
@@ -638,10 +664,12 @@ def fence_restore_run(home: Path, copy_argument: Path, operator_record: Path | N
         except (sqlite3.Error, OSError):
             raise Refused("copy_unsafe") from None
         if copy.generation == "cold_backup":
+            members = _members(copy)
+            _carry_dispositions(copy, members)
             _update_inventory(
                 paths,
                 copy,
-                _members(copy),
+                members,
                 fenced_at=datetime.now(timezone.utc).date().isoformat(),
             )
         return counts
@@ -707,8 +735,8 @@ def register(app: typer.Typer) -> None:
             raise typer.Exit(2) from None
         if report.outcome == "purged":
             typer.echo(
-                f"Purged {report.accounts} account(s) from the {report.generation} copy "
-                f"(schema {report.schema}): {report.rows} row(s) removed."
+                f"Purged {report.accounts} of {report.named} named account(s) from the "
+                f"{report.generation} copy (schema {report.schema}): {report.rows} row(s) removed."
             )
         else:
             typer.echo(

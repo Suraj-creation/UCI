@@ -532,3 +532,4 @@ def test_the_container_reads_the_entitlement_flag_and_warns_when_it_is_on(caplog
     assert on.responsibility_access._entitlements_enabled is True
     flagged = [r for r in caplog.records if r.getMessage() == "entitlements.flag"]
     assert len(flagged) == 1 and flagged[0].levelno == logging.WARNING
+    assert flagged[0].enabled is True  # the field FIRST_SLICE.md 9.1 names

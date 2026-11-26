@@ -373,7 +373,7 @@ class ApplicationContainer:
         if entitlements_enabled:
             logger.warning(
                 "entitlements.flag",
-                extra={"event": "entitlements.flag", "learner_entitlements_enabled": True},
+                extra={"event": "entitlements.flag", "enabled": True},
             )
         self.responsibility_access = NativeResponsibilityAccess(
             entitlements_enabled=entitlements_enabled

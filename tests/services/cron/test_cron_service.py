@@ -317,6 +317,33 @@ class TestCancelDuringRun:
         assert leader.get_job(job.id) is None
 
     @pytest.mark.asyncio
+    async def test_a_job_cancelled_by_an_earlier_job_of_the_same_tick_never_runs(self, tmp_path):
+        ran: list[str] = []
+        service: CronService
+        ids: dict[str, str] = {}
+
+        async def on_job(job):
+            ran.append(job.name)
+            if job.name == "a":
+                assert service.cancel_job(ids["b"])  # a cancels b before b's turn comes
+            return "ok", None
+
+        service = CronService(store_path=tmp_path / "jobs.sqlite3", on_job=on_job)
+        for name in ("a", "b"):
+            job = service.add_job(
+                name=name,
+                message="x",
+                schedule=CronSchedule(kind="every", every_seconds=3600),
+                owner=_chat_owner(),
+            )
+            ids[name] = job.id
+            job.state.next_run_at_ms = _now_ms() - 10
+        await service._tick()
+        assert ran == ["a"]
+        assert service.get_job(ids["b"]) is None
+        assert [row["id"] for row in service.repository.list_payloads()] == [ids["a"]]
+
+    @pytest.mark.asyncio
     async def test_an_uncancelled_job_is_still_rearmed(self, tmp_path):
         async def on_job(job):
             return "ok", None
@@ -451,8 +478,65 @@ class TestLearnerJobsAreSkipped:
 
         monkeypatch.setattr("deeptutor.multi_user.learning_access.load_grant", broken)
         job = CronJob_for(accounts["adult"])
-        assert await executor.execute_job(job) == ("skipped", "learning_policy")
+        # Not a learning policy: a distinct reason, so the one-shot is not disarmed for good.
+        assert await executor.execute_job(job) == ("skipped", "owner_unverified")
         assert calls == []
+
+    @pytest.mark.asyncio
+    async def test_an_unverified_one_shot_is_retried_and_survives_a_restart(
+        self, tmp_path, accounts, monkeypatch
+    ):
+        """A transient identity/grant read failure must not disarm an adult's reminder."""
+        from deeptutor.multi_user import grants
+        from deeptutor.services.cron import executor
+
+        ran: list[str] = []
+
+        async def fake_chat_job(job):
+            ran.append(job.id)
+            return "ok", None
+
+        monkeypatch.setattr(executor, "_execute_chat_job", fake_chat_job)
+        real = grants.load_grant
+        broken = {"on": True}
+
+        def flaky(user_id):
+            if broken["on"]:
+                raise grants.GrantStorageError("unreadable")
+            return real(user_id)
+
+        monkeypatch.setattr("deeptutor.multi_user.learning_access.load_grant", flaky)
+        service = CronService(store_path=tmp_path / "jobs.sqlite3", on_job=executor.execute_job)
+        job = service.add_job(
+            name="one-shot",
+            message="x",
+            schedule=CronSchedule(kind="at", at_ms=_now_ms() + 60_000),
+            owner=CronOwner(
+                kind="chat", user_id=accounts["adult"], is_admin=False, session_id="s1"
+            ),
+        )
+        job.state.next_run_at_ms = _now_ms() - 10
+        await service._tick()
+
+        kept = service.get_job(job.id)
+        assert kept is not None and ran == []
+        assert (kept.state.last_status, kept.state.last_error) == ("skipped", "owner_unverified")
+        assert kept.state.next_run_at_ms and kept.state.next_run_at_ms > _now_ms()  # retried
+        # A restart past its time does not drop it as an expired one-shot.
+        kept.schedule.at_ms = _now_ms() - 1
+        service.repository.update_if_present(asdict(kept))
+        restarted = CronService(store_path=tmp_path / "jobs.sqlite3", on_job=executor.execute_job)
+        await restarted.start()
+        try:
+            assert restarted.get_job(job.id) is not None
+        finally:
+            await restarted.stop()
+        # Once the read works the job runs and, being a one-shot, is removed.
+        broken["on"] = False
+        again = service.get_job(job.id)
+        again.state.next_run_at_ms = _now_ms() - 10
+        await service._tick()
+        assert ran == [job.id] and service.get_job(job.id) is None
 
     @pytest.mark.asyncio
     async def test_admin_and_partner_jobs_are_not_account_policy_jobs(self, monkeypatch):
