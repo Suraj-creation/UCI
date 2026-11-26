@@ -114,7 +114,7 @@ it('compares a saved response and opens the delayed check state while preserving
   expect(sent).toEqual([
     { command_id: uuid, revision: 2, version: 1, action: 'help' },
     { command_id: uuid, revision: 2, version: 2, action: 'answer', answer: 'My explanation' },
-    { command_id: uuid, revision: 2, version: 3, action: 'advance' },
+    { command_id: uuid, revision: 2, version: 3, action: 'advance', window: { tz: expect.any(String), start: 480, end: 1260 } },
   ])
   expect(new Set(sent.map(command => command.command_id)).size).toBe(3)
 })
@@ -132,7 +132,7 @@ it('routes a due check directly to its cue-free guided projection and reveals co
     return Response.json(state)
   })
   render(<ResponsibilitiesPage />)
-  expect(await screen.findByRole('heading', { name: 'Unaided check' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Later check' })).toBeVisible()
   expect(screen.getByRole('heading', { name: projectedCheck.question })).toBeVisible()
   expect(screen.getByText('Revision 2')).toBeVisible()
   for (const cue of [base.title, base.source_title, base.source_label, projectedCheck.hint, projectedCheck.answer, projectedCheck.reference]) {
@@ -142,7 +142,7 @@ it('routes a due check directly to its cue-free guided projection and reveals co
   expect(screen.queryByRole('link', { name: 'Open learning source' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Show reference answer' })).not.toBeInTheDocument()
   fireEvent.change(screen.getByRole('textbox', { name: 'Your response' }), { target: { value: 'My independent explanation' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Submit unaided response' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Submit check' }))
   expect(await screen.findByRole('heading', { name: 'Check complete' })).toBeVisible()
   expect(screen.getByText('My independent explanation')).toBeVisible()
   expect(screen.getByText('The saved reference')).toBeVisible()
@@ -456,7 +456,7 @@ it('replaces a stale check control with the other device\'s result, focuses it a
 })
 
 it('schedules with a reminder, the hours disclosure closes on Escape, and the scheduled view tells the truth about it', async () => {
-  const lastComparison = { ...base, version: 3, phase: 'comparison', answer: 'Mine', reference: 'The saved reference', answered: 1 }
+  const lastComparison = { ...base, version: 3, phase: 'comparison', position: 2, total: 2, answer: 'Mine', reference: 'The saved reference', answered: 1 }
   let state: Record<string, unknown> = lastComparison
   const { posts } = route({
     get: () => Response.json(state),
@@ -468,7 +468,7 @@ it('schedules with a reminder, the hours disclosure closes on Escape, and the sc
     },
   })
   render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
-  expect(await screen.findByText(/^One question from this review is held back for your later check, from /)).toBeVisible()
+  expect(await screen.findByText('One question from this review is held back for your later check, about 12 hours from now.')).toBeVisible()
   fireEvent.click(screen.getByRole('checkbox', { name: /^Remind me in AVEN \(08:00–21:00, \S+\)$/ }))
   const toggle = screen.getByRole('button', { name: 'Change hours' })
   fireEvent.click(toggle)
@@ -553,4 +553,142 @@ it('looks a stored command up once, however often the parent rebuilds the target
   expect(screen.getByText('Not saved yet. Submit again?')).toBeVisible()
   expect(lookups).toEqual([commandId])
   expect(posts).toEqual([])
+})
+
+/* ── Review round 1: recovery, the schedule request and truthful copy ── */
+
+const lastComparison = { ...base, version: 3, phase: 'comparison', answer: 'Mine', reference: 'The saved reference', answered: 1 }
+
+it('rates a prose check after its lost reply is recovered, without a reload (F1)', async () => {
+  let committed = false
+  let rated = false
+  const { posts, lookups } = route({
+    get: () => Response.json(rated ? checkedView(recorded({ rating: 'good', correct: null, self_report: true }),
+      { check: proseDue.check, answer: 'It releases oxygen' })
+      : committed ? { ...proseDue, phase: 'submitted', version: 6, answer: 'It releases oxygen',
+        reference: 'Oxygen', needs_rating: true, submitted_at: nowSeconds() } : proseDue),
+    post: command => {
+      if (command.action === 'check') {
+        committed = true
+        throw new TypeError('Network dropped after the server committed')
+      }
+      rated = true
+      return Response.json(checkedView(recorded({ rating: 'good', correct: null, self_report: true }), { check: proseDue.check, answer: 'It releases oxygen' }))
+    },
+    command: id => Response.json(receipt(id)),
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Your response' }), { target: { value: 'It releases oxygen' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Submit check' }))
+  expect(await screen.findByRole('heading', { name: 'How did you do?' })).toBeVisible()
+  expect(screen.getByText('Check saved', visible)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: /^Good|^Mastered/ }))
+  expect(await screen.findByText(/^Recorded in Practice as your own rating/)).toBeVisible()
+  expect(posts.map(post => post.action)).toEqual(['check', 'rate'])
+  expect(posts[1]).toMatchObject({ version: 6, rating: 'good' })
+  expect(lookups).toEqual([posts[0].command_id])
+})
+
+it('sends the reminder hours with a schedule that has no reminder, and says nothing about a time it cannot know (F2, F9)', async () => {
+  let state: Record<string, unknown> = lastComparison
+  const { posts } = route({
+    get: () => Response.json(state),
+    post: command => {
+      state = { ...base, version: 4, phase: 'scheduled', question: null, due_at: 1795350000, remind: false, window: command.window }
+      return Response.json(state)
+    },
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByText('Your later check repeats this question, about 12 hours from now.')).toBeVisible()
+  expect(screen.getByRole('checkbox', { name: /^Remind me in AVEN/ })).not.toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule check' }))
+  expect(await screen.findByRole('heading', { name: 'Later check scheduled' })).toBeVisible()
+  expect(posts).toEqual([{ command_id: uuid, revision: 2, version: 3, action: 'advance',
+    window: { tz: expect.any(String), start: 480, end: 1260 } }])
+  expect(posts[0]).not.toHaveProperty('remind')
+})
+
+it('unticks a refused reminder, says nothing was scheduled, and then schedules without it (F3)', async () => {
+  let state: Record<string, unknown> = lastComparison
+  const { posts } = route({
+    get: () => Response.json(state),
+    post: command => {
+      if (command.remind) return problem(409)
+      state = { ...base, version: 4, phase: 'scheduled', question: null, due_at: 1795350000, remind: false, window: command.window }
+      return Response.json(state)
+    },
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('checkbox', { name: /^Remind me in AVEN/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule check' }))
+  expect(await screen.findByText(/^Nothing was scheduled\. Reminders may not be available/)).toBeVisible()
+  expect(screen.queryByText('This review changed. Check the current question before submitting.')).not.toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: /^Remind me in AVEN/ })).not.toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule check' }))
+  expect(await screen.findByRole('heading', { name: 'Later check scheduled' })).toBeVisible()
+  expect(posts[0]).toMatchObject({ action: 'advance', remind: true })
+  expect(posts[1]).toMatchObject({ action: 'advance', window: { start: 480, end: 1260 } })
+  expect(posts[1]).not.toHaveProperty('remind')
+})
+
+it('uses non-claiming copy for the private check and never says unaided (F4)', async () => {
+  const locale = (await import('@/locales/en/app.json')).default as Record<string, string>
+  route({ get: () => Response.json(projectedCheck) })
+  const { container } = render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByRole('heading', { name: 'Later check' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Submit check' })).toBeVisible()
+  expect(container.textContent).not.toMatch(/unaided/i)
+  for (const [key, value] of Object.entries(locale)) {
+    if (key.startsWith('studyReview.guided.') || key.startsWith('continue.guided.')) expect(value, key).not.toMatch(/unaided|without help/i)
+  }
+})
+
+it('holds a question back only when the review has more than one (F5)', async () => {
+  route({ get: () => Response.json({ ...lastComparison, position: 3, total: 3 }) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByText(/^One question from this review is held back for your later check/)).toBeVisible()
+})
+
+it('keeps the stored command and says it could not confirm when the receipt lookup is not authorised (F6)', async () => {
+  const commandId = '4b0d3a9e-5d9c-4d3e-8d5f-3f6f7a1b2c3d'
+  window.sessionStorage.setItem(pendingKey(), JSON.stringify({ command_id: commandId, action: 'check', version: 5, answer: 'B' }))
+  const { posts, lookups } = route({ get: () => Response.json(practiceDue), command: () => problem(401) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByText(/couldn’t confirm whether your check was saved/)).toBeVisible()
+  expect(screen.queryByText('This check is no longer available.')).not.toBeInTheDocument()
+  expect(window.sessionStorage.getItem(pendingKey())).not.toBeNull()
+  expect(lookups).toEqual([commandId])
+  expect(posts).toEqual([])
+})
+
+it('forgets a stored command that never committed when another command already settled the check (F7)', async () => {
+  const commandId = '4b0d3a9e-5d9c-4d3e-8d5f-3f6f7a1b2c3d'
+  window.sessionStorage.setItem(pendingKey(), JSON.stringify({ command_id: commandId, action: 'check', version: 5, answer: 'B' }))
+  const { posts, lookups } = route({
+    get: () => Response.json(checkedView(recorded())),
+    command: () => problem(404, 'receipt_missing'),
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByText(/^Recorded in Practice: Good/, visible)).toBeVisible()
+  await waitFor(() => expect(lookups).toEqual([commandId]))
+  await waitFor(() => expect(window.sessionStorage.getItem(pendingKey())).toBeNull())
+  expect(screen.queryByText('Not saved yet. Submit again?')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Submit again' })).not.toBeInTheDocument()
+  expect(posts).toEqual([])
+})
+
+it('says the plain review changed, not that this device submitted, when a rating meets a 409 (F8)', async () => {
+  let rated = false
+  route({
+    get: () => Response.json(rated ? checkedView(recorded({ rating: 'easy', correct: null, self_report: true }), { check: proseDue.check })
+      : { ...proseDue, phase: 'submitted', version: 6, answer: 'Mine', reference: 'Oxygen', needs_rating: true, submitted_at: nowSeconds() }),
+    post: () => {
+      rated = true
+      return problem(409)
+    },
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Easy / }))
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'How did you do?' })).not.toBeInTheDocument())
+  expect(screen.queryByText(/submitted on another device/)).not.toBeInTheDocument()
 })

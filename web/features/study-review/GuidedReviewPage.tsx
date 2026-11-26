@@ -30,9 +30,14 @@ const screenTitle = {
 
 type Confidence = typeof confidenceLevels[number]
 type Fields = Omit<GuidedCommand, 'command_id' | 'revision' | 'version'>
-type ErrorKind = 'changed' | 'uncertain' | 'practice' | 'rejected' | 'remind'
+type ErrorKind = 'changed' | 'uncertain' | 'practice' | 'rejected' | 'remind' | 'remindSchedule'
 /** What the learner may know about a check or rating that was sent: never a guess about whether it committed. */
-type Recovery = { kind: 'checking' | 'saved' | 'gone' | 'unconfirmed' } | { kind: 'missing'; command: PendingGuidedCommand }
+type Recovery = { kind: 'checking' | 'saved' | 'gone' | 'unconfirmed'; version: number } | { kind: 'missing'; command: PendingGuidedCommand }
+/** The review version the recovered command was sent against: once the view moves past it, its controls are free again. */
+const recoveredVersion = (recovery: Recovery) => recovery.kind === 'missing' ? recovery.command.version : recovery.version
+/** A command that never committed can be sent again only while the view still asks for exactly that action. */
+const accepts = (state: GuidedReview, command: PendingGuidedCommand) => state.version === command.version &&
+  (command.action === 'check' ? state.phase === 'due' : state.phase === 'submitted' && state.needs_rating)
 
 /** State that belongs to one review revision: it falls back to its initial value when the page moves to another. */
 function useScoped<T>(key: string | null, initial: T) {
@@ -66,6 +71,7 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
   const [error, setError] = useScoped<ErrorKind | null>(targetKey, null)
   const [stale, setStale] = useScoped(targetKey, false)
   const [recovery, setRecovery] = useScoped<Recovery | null>(targetKey, null)
+  const [reminderRefusals, setReminderRefusals] = useScoped(targetKey, 0)
   const [announcement, announce] = useScoped(targetKey, '')
   const active = useRef<AbortController | null>(null)
   const looking = useRef<AbortController | null>(null)
@@ -105,7 +111,8 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
   const href = state && !due ? guidedSourceHref(state, workspace) : null
   const source = state && !due ? state.source_label || state.source_title : null
   const title = t(prefix + (phase === 'due' && practice ? 'practiceCheck' : phase ? screenTitle[phase] : 'title'))
-  const formLocked = recovery !== null
+  const recoveryShown = recovery?.kind === 'missing' && state && !accepts(state, recovery.command) ? null : recovery
+  const formLocked = recoveryShown !== null && !(state && state.version !== recoveredVersion(recoveryShown))
   const staleMessage = staleVisible ? t(prefix + 'stale', { time: formatTime(i18n.language, state?.submitted_at) }) : null
 
   useEffect(() => {
@@ -151,30 +158,31 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
     const timeout = setTimeout(() => request.abort(), 10_000)
     const live = () => looking.current === request && isReviewScopeCurrent(scope)
     acted.current = targetKey
-    setRecovery({ kind: 'checking' })
+    setRecovery({ kind: 'checking', version: pending.version })
     try {
       const found = await readCommand(workspace, pending.command_id, request.signal)
       if (!live()) return
       if (found.state === 'saved') {
         forgetPendingCheck(scope, target, pending.command_id)
-        setRecovery({ kind: 'saved' })
+        setRecovery({ kind: 'saved', version: pending.version })
         announce(t(prefix + 'announce.saved'))
         refresh()
       } else if (found.state === 'unavailable') {
         forgetPendingCheck(scope, target, pending.command_id)
-        setRecovery({ kind: 'gone' })
+        setRecovery({ kind: 'gone', version: pending.version })
         refresh()
       } else {
         setRecovery({ kind: 'missing', command: pending })
       }
     } catch (failure) {
       if (!live()) return
-      if (failure instanceof StudyReviewHttpError && [401, 403, 404].includes(failure.status)) {
+      // Only a 404 says the check is gone; an expired session (401, 403) proves nothing about the receipt.
+      if (failure instanceof StudyReviewHttpError && failure.status === 404) {
         forgetPendingCheck(scope, target, pending.command_id)
-        setRecovery({ kind: 'gone' })
+        setRecovery({ kind: 'gone', version: pending.version })
         refresh()
       } else {
-        setRecovery({ kind: 'unconfirmed' })
+        setRecovery({ kind: 'unconfirmed', version: pending.version })
       }
     } finally {
       clearTimeout(timeout)
@@ -192,6 +200,14 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
     const pending = readPendingCheck(current, review)
     if (pending) void ask(pending)
   }, [checking, targetKey])
+
+  // A command that never committed, for a view another command has already settled, is forgotten rather than offered again.
+  const staleMissing = recovery?.kind === 'missing' && recoveryShown === null ? recovery.command : null
+  useEffect(() => {
+    if (!staleMissing || !scope || !target) return
+    forgetPendingCheck(scope, target, staleMissing.command_id)
+    setRecovery(null)
+  }, [staleMissing, scope, target, setRecovery])
 
   // Back online with an unconfirmed command: ask again, still without resending.
   const unconfirmed = recovery?.kind === 'unconfirmed'
@@ -258,12 +274,18 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
     const rejected = () => native && forgetPendingCheck(scope, target, command.command_id)
     if (status === 409) {
       rejected()
-      if (native) setStale(true)
-      setError(command.action === 'remind' ? 'remind' : 'changed')
+      if (command.action === 'check') setStale(true)
+      if (command.action === 'advance' && command.remind) {
+        // The server refuses a reminder it has not enabled, or the review moved: nothing was scheduled either way.
+        setReminderRefusals(reminderRefusals + 1)
+        setError('remindSchedule')
+      } else {
+        setError(command.action === 'remind' ? 'remind' : 'changed')
+      }
     } else if (status === 503 && failure instanceof StudyReviewHttpError && failure.code === 'native_source_unavailable') {
       rejected()
       setError('practice')
-    } else if (status === 401 || status === 403 || status === 404) {
+    } else if (status === 404) {
       rejected()
     } else if (status !== null && status >= 400 && status < 500) {
       rejected()
@@ -333,7 +355,7 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
       {state && <>
         {error && !staleVisible && <InlineAlert tone="warning">{t(prefix + (error === 'changed' || error === 'uncertain' ? error : 'error.' + error))}</InlineAlert>}
         {staleMessage && <h2 ref={staleHeading} tabIndex={-1} className={'font-serif text-lg font-semibold ' + headingFocus}>{staleMessage}</h2>}
-        {recovery && <RecoveryNotice recovery={recovery} busy={busy}
+        {recoveryShown && <RecoveryNotice recovery={recoveryShown} busy={busy}
           onResubmit={resubmit} onCheckAgain={() => {
             const pending = scope && target && readPendingCheck(scope, target)
             if (pending) void lookup(pending)
@@ -365,7 +387,7 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
                 className="min-h-28 w-full resize-y rounded-lg border border-border bg-background px-3 py-2.5 text-base leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
             </Field>}
             <Button type="submit" className="min-h-11 w-full sm:w-auto" disabled={!text.trim() || busy}>
-              {t(prefix + (due ? (practice ? 'submitCheck' : 'submit') : 'compareAction'))}<ArrowRight aria-hidden size={16} />
+              {t(prefix + (due ? 'submitCheck' : 'compareAction'))}<ArrowRight aria-hidden size={16} />
             </Button>
           </form>}
           {phase === 'question' && state.can_write && <div className="flex min-w-0 flex-wrap gap-1 border-t border-border pt-2">
@@ -402,8 +424,8 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
             disabled={busy} onClick={() => void send(build({ action: 'advance' }))}>
             {t(prefix + 'next')}<ArrowRight aria-hidden size={16} />
           </Button>}
-          {compareActions && lastQuestion && <ScheduleStep practice={practice} busy={busy}
-            onSchedule={reminder => void send(build({ action: 'advance', ...(reminder ?? {}) }))} />}
+          {compareActions && lastQuestion && <ScheduleStep practice={practice} total={state.total} busy={busy} refusals={reminderRefusals}
+            onSchedule={({ remind, window }) => void send(build({ action: 'advance', window, ...(remind ? { remind: true } : {}) }))} />}
         </section>}
         {phase === 'scheduled' && <ScheduledView state={state} busy={busy}
           onRemind={window => void send(build({ action: 'remind', remind: true, window }))}

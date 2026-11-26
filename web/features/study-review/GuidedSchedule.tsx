@@ -11,7 +11,6 @@ import { ReviewDate } from './ReviewCards'
 
 const prefix = 'studyReview.guided.'
 const DEFAULT_HOURS = { start: 480, end: 1260 }
-const SCHEDULE_DELAY_SECONDS = 43_200
 const select = 'min-h-11 rounded-lg border border-border bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 type Hours = { start: number; end: number }
@@ -56,13 +55,23 @@ function HoursField({ hours, onChange, disabled }: { hours: Hours; onChange: (ho
   </div>
 }
 
-/** The last step of the guided review: when the check opens, and whether to be reminded in AVEN. */
-export function ScheduleStep({ practice, busy, onSchedule }: {
-  practice: boolean; busy: boolean; onSchedule: (reminder: { remind: true; window: GuidedWindow } | null) => void
+/**
+ * The last step of the guided review: that a check follows, and whether to be reminded in AVEN. The reminder hours
+ * always go with the request (the server records the window whether or not a reminder is wanted, FIRST_SLICE.md 9.4).
+ * The preview names no absolute time: the server decides when, or whether, the check opens (8.7).
+ */
+export function ScheduleStep({ practice, total, busy, refusals, onSchedule }: {
+  practice: boolean; total: number; busy: boolean; refusals: number
+  onSchedule: (schedule: { remind: boolean; window: GuidedWindow }) => void
 }) {
-  const { t, i18n } = useTranslation()
-  const [from] = useState(() => Date.now() / 1000 + SCHEDULE_DELAY_SECONDS)
+  const { t } = useTranslation()
   const [remind, setRemind] = useState(false)
+  const [seenRefusals, setSeenRefusals] = useState(refusals)
+  // A refused reminder unticks the box, so the next press schedules the check without one.
+  if (seenRefusals !== refusals) {
+    setSeenRefusals(refusals)
+    setRemind(false)
+  }
   const [hours, setHours] = useState<Hours>(() => initialHours(null))
   const tz = deviceTimeZone()
   const valid = !remind || validHours(hours)
@@ -70,7 +79,7 @@ export function ScheduleStep({ practice, busy, onSchedule }: {
   return <div className="space-y-3 border-t border-border pt-4">
     <p className="flex items-start gap-2 text-sm font-medium">
       <CalendarClock aria-hidden size={18} className="mt-0.5 shrink-0 text-primary" />
-      <span>{t(prefix + (practice ? 'schedulePractice' : 'schedulePrivate'), { when: formatMoment(i18n.language, from) })}</span>
+      <span>{t(prefix + (practice ? 'schedulePractice' : total > 1 ? 'schedulePrivate' : 'scheduleSame'))}</span>
     </p>
     <label className="flex min-h-11 items-center gap-3 text-sm">
       <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={remind} disabled={busy}
@@ -79,7 +88,7 @@ export function ScheduleStep({ practice, busy, onSchedule }: {
     </label>
     {remind && <HoursField hours={hours} onChange={setHours} disabled={busy} />}
     <Button className="min-h-11 w-full sm:w-auto" disabled={busy || !valid} onClick={() => {
-      if (!remind) return onSchedule(null)
+      if (!remind) return onSchedule({ remind: false, window: { tz, ...(validHours(hours) ? hours : DEFAULT_HOURS) } })
       rememberReminderHours(hours)
       onSchedule({ remind: true, window: { tz, ...hours } })
     }}>{t(prefix + 'scheduleCheck')}<ArrowRight aria-hidden size={16} /></Button>
